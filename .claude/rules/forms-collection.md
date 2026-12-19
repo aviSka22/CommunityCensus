@@ -1,0 +1,48 @@
+---
+paths:
+  - "server/app/modules/forms/**/*"
+  - "apps/mobile/src/services/form-engine/**/*"
+  - "apps/mobile/src/screens/collection/**/*"
+  - "apps/mobile/src/screens/forms/**/*"
+  - "data/reference/forms/**/*"
+---
+
+# Forms and collection
+
+Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-bounded-builder.md`.
+
+## Form definitions
+
+- The form is a versioned definition. Every record keeps the version it was made on. The server accepts every version for the whole census.
+- Never allowed: deleting a question, changing its type, reusing its code for a new meaning. Options are retired, not removed; a retired option stays in old records.
+- A version can be withdrawn from new use. It is never deleted.
+- Mandatory applies only to households started after the change takes effect.
+- One simple condition per question: show only when one earlier question has, or does not have, a chosen answer.
+- A Kannada and an English label are both required before a question can be published.
+- A form already open on a phone finishes on the version it started with.
+- Reports must be able to tell "not asked" from "not answered".
+
+## The questions
+
+- The first release asks only the questions in Part 7. Do not add a question, even a useful one. Future expansion is not permission to collect more.
+- Core questions change only with an owner's approval, and only after the committee's form freeze (decision D4).
+- No Aadhaar, card numbers, health questions or photographs.
+
+## The collection flow
+
+- Five steps: consent, place, household, members, review. Form steps show "Step 2 of 5".
+- Every answer is written to storage as it is given. Leaving a form never asks a question, because the draft is already saved.
+- Nothing times out while a form is open.
+- If the family does not agree to be counted, nothing about it is stored (see OQ-11 for the declined tally).
+- Each household stores its consent record: time, notice version, the two answers, the adult who answered, the collector.
+- Hard checks block Next with the reason beside the question. Soft checks warn, can be passed with one tap, and flag the record.
+- Names are the only free typing in the core form. Number questions open the number keypad.
+
+## Location
+
+- Attempted only while a form is open, for up to a minute. Never between households.
+- The rule is Off, Try or Required, for the state or per district. A missing location never blocks saving. Under Required the collector gives a reason and the record is flagged.
+
+## Conventions added during implementation
+
+None yet.

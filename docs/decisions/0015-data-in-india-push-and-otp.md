@@ -1,0 +1,20 @@
+# ADR-0015: Data stays in India; push carries no family data; two OTP routes
+
+- **Status:** Approved decision
+- **Source:** Master plan Parts 9 and 11; OP4
+- **Related:** ADR-0003; S03; S18; S32; S34
+
+## Decision
+
+- Servers, backups and the file store are in India. OTP goes through an Indian provider.
+- Push alerts carry a title only and no family data. Error reports are stripped of personal details.
+- OTP is sent only to invited or member numbers, with a second route ready before the pilot.
+
+## Reason
+
+- The register holds names, numbers, sub-community, location and ration card type for lakhs of families.
+- One SMS route failing on an onboarding day would leave hundreds of new members outside.
+
+## What follows from it
+
+- Real family data exists only on the live environment. Test servers never hold it.
