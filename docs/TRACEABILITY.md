@@ -240,7 +240,7 @@ Built from the "Blocking open decisions" table of every stage file. D numbers ar
 | OQ-11 | - | - | S10 |
 | OQ-12 | - | - | S19, S23 |
 | OQ-13 | - | - | S01, S42 |
-| OQ-14 | S27 | - | S11 |
+| OQ-14 | - | S27 | S11 |
 | OQ-15 | - | - | S08, S12 |
 | OQ-16 | - | - | S04, S38 |
 | OQ-17 | - | - | S24, S25 |
@@ -267,7 +267,7 @@ No stage adds a feature or a technology that the master plan does not contain. W
 
 The first release is split into 42 stages: 41 build stages and the pilot. That is two more than the range asked for. The reasons:
 
-- Six stages are blocked by a decision or an outside input (S03, S24, S27, S39, S41, S42). Each is kept as its own stage so that it blocks nothing else. Merging any of them into a neighbour would block that neighbour too.
+- Six stages were blocked by a decision or an outside input when this was planned (S03, S24, S27, S39, S41, S42; S27 has since been unblocked). Each is kept as its own stage so that it blocks nothing else. Merging any of them into a neighbour would block that neighbour too.
 - The master plan sizes the first release at about 1,300 hours. At 42 stages each is already a large single session; fewer stages would make several of them too big to finish and test in one sitting.
 - Each phase ends with a stage that runs the plan's own acceptance list for that phase, so that the plan's rule holds: a stage that has not passed does not hand over.
 
@@ -290,6 +290,7 @@ Carried out on 2026-12-19 at the end of the planning session, by script and by r
 | ROADMAP, PROGRESS and stage files agree on status | Script compared the roadmap table with each stage file; PROGRESS's blocked list compared by reading | Pass. |
 | Open decisions are linked to the stages they affect | Script: every D and OQ ID used in a stage file is defined in OPEN-QUESTIONS; the stage lists under each OQ match the stage files | Pass. Table in section 5. |
 | Blocked stages name the decision that blocks them | Read | Pass. S03: D14. S24: D2, D3, D6. S27: boundary files, OQ-14, D5. S39: D2, D8, D17. S41: D7. S42: D2. |
+| Update, same day: the boundary files arrived | The user supplied them; saved in `data/boundaries/` and checked (see PROVENANCE there). Status script and link script run again | S27 moved from BLOCKED to PLANNED in its stage file, ROADMAP and PROGRESS. Now 37 PLANNED, 5 BLOCKED. Rows above record the state before this. |
 | Links between documents resolve | Script over every relative link in the new files | Pass. No broken link. |
 | Size limits | `wc -l` | Pass. `CLAUDE.md` 87 lines (limit 100). Rules files 25 to 64 lines (limit about 150). Stage files 102 to 121 lines (target about 120). PROGRESS 66 lines. Decision files at most 23 lines. |
 | The master plan and the earlier draft are unchanged | `git status` | Pass. |

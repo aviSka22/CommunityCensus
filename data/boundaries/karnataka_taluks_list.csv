@@ -1,0 +1,241 @@
+district_name,district_former_name,division,taluk_name,taluk_lgd_code,kgis_taluk_code,district_lgd_code,area_sq_km,source
+Bagalkote,,Belagavi,Badami,5446,0204,524,1065.54,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Bagalkote,5447,0205,524,929.89,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Bilagi,5444,0202,524,777.39,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Guledagudda,7061,0207,524,324.97,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Hungund,5448,0206,524,701.04,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Ilkal,7062,0208,524,650.91,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Jamakhandi,5443,0201,524,859.53,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Mudhol,5445,0203,524,870.93,KGIS 2022 taluk layer
+Bagalkote,,Belagavi,Rabakavi Banahatti,7063,0209,524,257.0,"KGIS 2022 (absent from KGIS taluk layer; rebuilt as the part of the KGIS district not covered by other taluks, matches KGIS village layer); Teradal carved out"
+Bagalkote,,Belagavi,Teradal,7398,,524,122.44,New taluk: drawn from KGIS village boundaries of its 9 LGD villages (carved out of Rabakavi Banahatti)
+Ballari,,Kalaburagi,Ballari,5500,1205,528,1142.89,KGIS 2022 taluk layer
+Ballari,,Kalaburagi,Kampli,7107,1210,528,324.52,KGIS 2022 taluk layer
+Ballari,,Kalaburagi,Kurugodu,7109,1208,528,466.62,KGIS 2022 taluk layer
+Ballari,,Kalaburagi,Sandur,5501,1206,528,1243.21,KGIS 2022 taluk layer
+Ballari,,Kalaburagi,Siruguppa,5499,1204,528,1044.24,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Athani,5434,0102,527,1557.54,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Bailhongal,5440,0109,527,760.62,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Belagavi,5438,0106,527,1031.47,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Chikkodi,5433,0101,527,842.84,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Gokak,5436,0104,527,982.91,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Hukkeri,5437,0105,527,983.46,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Kagwad,7100,0113,527,437.91,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Khanapur,5439,0107,527,1722.07,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Kittur,7043,0111,527,359.72,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Mudalgi,7099,0114,527,551.55,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Nippani,7105,0112,527,425.62,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Raibag,5435,0103,527,952.37,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Ramdurg,5442,0110,527,1213.69,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Savadatti,5441,0108,527,1148.24,KGIS 2022 taluk layer
+Belagavi,,Belagavi,Yaragatti,7195,0115,527,424.7,KGIS 2022 taluk layer
+Bengaluru North,Bengaluru Rural,Bengaluru,Devanahalli,5603,2103,526,448.63,KGIS 2022 taluk layer
+Bengaluru North,Bengaluru Rural,Bengaluru,Doddaballapur,5602,2102,526,794.23,KGIS 2022 taluk layer
+Bengaluru North,Bengaluru Rural,Bengaluru,Hosakote,5604,2104,526,544.92,KGIS 2022 taluk layer
+Bengaluru North,Bengaluru Rural,Bengaluru,Nelamangala,5601,2101,526,508.58,KGIS 2022 taluk layer
+Bengaluru South,Ramanagara,Bengaluru,Channapatna,5607,2903,631,540.32,KGIS 2022 taluk layer
+Bengaluru South,Ramanagara,Bengaluru,Harohalli,7196,2905,631,501.58,KGIS 2022 taluk layer
+Bengaluru South,Ramanagara,Bengaluru,Kanakapura,5608,2904,631,1056.22,KGIS 2022 taluk layer
+Bengaluru South,Ramanagara,Bengaluru,Magadi,5605,2901,631,793.69,KGIS 2022 taluk layer
+Bengaluru South,Ramanagara,Bengaluru,Ramanagara,5606,2902,631,630.8,KGIS 2022 taluk layer
+Bengaluru Urban,,Bengaluru,Anekal,5545,2003,525,532.3,KGIS 2022 taluk layer
+Bengaluru Urban,,Bengaluru,Bengaluru East,5544,2004,525,329.01,KGIS 2022 taluk layer
+Bengaluru Urban,,Bengaluru,Bengaluru North,5542,2001,525,391.9,KGIS 2022 taluk layer
+Bengaluru Urban,,Bengaluru,Bengaluru South,5543,2002,525,539.29,KGIS 2022 taluk layer
+Bengaluru Urban,,Bengaluru,Yelahanka,7103,2005,525,398.85,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Aurad,5456,0503,529,769.13,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Basavakalyan,5454,0501,529,990.66,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Bhalki,5455,0502,529,1120.08,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Bidar,5457,0504,529,907.8,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Chitguppa,7084,0506,529,456.35,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Hulsoor,7086,0508,529,214.35,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Humnabad,5458,0505,529,524.88,KGIS 2022 taluk layer
+Bidar,,Kalaburagi,Kamalnagar,7085,0507,529,461.47,KGIS 2022 taluk layer
+Chamarajanagar,,Mysuru,Chamarajanagar,5577,2702,531,1208.61,KGIS 2022 taluk layer
+Chamarajanagar,,Mysuru,Gundlupet,5576,2701,531,1379.8,KGIS 2022 taluk layer
+Chamarajanagar,,Mysuru,Hanur,7077,2705,531,2384.89,KGIS 2022 taluk layer
+Chamarajanagar,,Mysuru,Kollegal,5579,2704,531,388.1,KGIS 2022 taluk layer
+Chamarajanagar,,Mysuru,Yelandur,5578,2703,531,271.03,KGIS 2022 taluk layer
+Chikkaballapur,,Bengaluru,Bagepalli,5598,2804,630,606.1,KGIS 2022 taluk layer; part carved out for Cheluru
+Chikkaballapur,,Bengaluru,Cheluru,,,630,429.72,New taluk: drawn from KGIS village boundaries; villages chosen by Survey of India boundary (carved out of Bagepalli and Chintamani)
+Chikkaballapur,,Bengaluru,Chikkaballapur,5596,2802,630,638.29,KGIS 2022 taluk layer
+Chikkaballapur,,Bengaluru,Chintamani,5600,2806,630,785.41,KGIS 2022 taluk layer; part carved out for Cheluru
+Chikkaballapur,,Bengaluru,Gauribidanur,5595,2801,630,737.35,KGIS 2022 taluk layer; Manchenahalli carved out
+Chikkaballapur,,Bengaluru,Gudibande,5597,2803,630,227.56,KGIS 2022 taluk layer
+Chikkaballapur,,Bengaluru,Manchenahalli,,,630,149.98,New taluk: drawn from KGIS village boundaries; villages chosen by Survey of India boundary (carved out of Gauribidanur)
+Chikkaballapur,,Bengaluru,Sidlaghatta,5599,2805,630,667.39,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Ajjampura,7078,1708,532,503.2,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Chikkamagaluru,5530,1706,532,1590.47,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Kadur,5529,1705,532,1304.44,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Kalasa,7194,1709,532,436.62,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Koppa,5526,1702,532,562.36,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Mudigere,5531,1707,532,729.04,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Narasimharajapura,5527,1703,532,808.71,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Sringeri,5525,1701,532,447.19,KGIS 2022 taluk layer
+Chikkamagaluru,,Mysuru,Tarikere,5528,1704,532,827.17,KGIS 2022 taluk layer
+Chitradurga,,Bengaluru,Challakere,5504,1302,533,2073.69,KGIS 2022 taluk layer
+Chitradurga,,Bengaluru,Chitradurga,5505,1303,533,1381.62,KGIS 2022 taluk layer
+Chitradurga,,Bengaluru,Hiriyur,5508,1306,533,1704.48,KGIS 2022 taluk layer
+Chitradurga,,Bengaluru,Holalkere,5506,1304,533,1100.18,KGIS 2022 taluk layer
+Chitradurga,,Bengaluru,Hosadurga,5507,1305,533,1434.41,KGIS 2022 taluk layer
+Chitradurga,,Bengaluru,Molakalmuru,5503,1301,533,734.67,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Bantwal,5562,2402,534,672.33,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Belthangady,5563,2403,534,1367.95,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Kadaba,7104,2407,534,736.14,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Mangaluru,5561,2401,534,369.49,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Moodbidri,7102,2406,534,296.78,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Mulki,7198,2408,534,105.35,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Puttur,5564,2404,534,421.01,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Sullia,5565,2405,534,719.97,KGIS 2022 taluk layer
+Dakshina Kannada,,Mysuru,Ullal,7197,2409,534,156.75,KGIS 2022 taluk layer
+Davanagere,,Bengaluru,Channagiri,5514,1406,535,1207.16,KGIS 2022 taluk layer
+Davanagere,,Bengaluru,Davanagere,5512,1404,535,955.09,KGIS 2022 taluk layer
+Davanagere,,Bengaluru,Harihar,5509,1401,535,486.01,KGIS 2022 taluk layer
+Davanagere,,Bengaluru,Honnali,5513,1405,535,490.44,KGIS 2022 taluk layer
+Davanagere,,Bengaluru,Jagalur,5511,1403,535,968.03,KGIS 2022 taluk layer
+Davanagere,,Bengaluru,Nyamathi,7076,1407,535,371.64,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Alnavar,7081,0907,536,116.64,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Annigeri,7080,0908,536,384.7,"KGIS 2022 (absent from KGIS taluk layer; rebuilt as the part of the KGIS district not covered by other taluks, matches KGIS village layer)"
+Dharwad,,Belagavi,Dharwad,5473,0901,536,995.68,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Hubballi,5475,0903,536,552.84,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Hubballi Urban,7079,0906,536,180.26,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Kalghatgi,5476,0904,536,683.65,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Kundgol,5477,0905,536,647.92,KGIS 2022 taluk layer
+Dharwad,,Belagavi,Navalgund,5474,0902,536,692.7,KGIS 2022 taluk layer
+Gadag,,Belagavi,Gadag,5470,0803,537,1092.6,KGIS 2022 taluk layer
+Gadag,,Belagavi,Gajendragad,7082,0806,537,418.56,KGIS 2022 taluk layer
+Gadag,,Belagavi,Lakshmeshwar,7083,0807,537,433.58,KGIS 2022 taluk layer
+Gadag,,Belagavi,Mundargi,5472,0805,537,884.34,KGIS 2022 taluk layer
+Gadag,,Belagavi,Nargund,5468,0801,537,435.86,KGIS 2022 taluk layer
+Gadag,,Belagavi,Ron,5469,0802,537,870.74,KGIS 2022 taluk layer
+Gadag,,Belagavi,Shirahatti,5471,0804,537,518.6,KGIS 2022 taluk layer
+Hassan,,Mysuru,Alur,5557,2305,539,428.96,KGIS 2022 taluk layer
+Hassan,,Mysuru,Arkalgud,5558,2306,539,671.18,KGIS 2022 taluk layer
+Hassan,,Mysuru,Arsikere,5555,2303,539,1266.25,KGIS 2022 taluk layer
+Hassan,,Mysuru,Belur,5554,2302,539,843.66,KGIS 2022 taluk layer
+Hassan,,Mysuru,Channarayapatna,5560,2308,539,1043.62,KGIS 2022 taluk layer
+Hassan,,Mysuru,Hassan,5556,2304,539,935.86,KGIS 2022 taluk layer
+Hassan,,Mysuru,Holenarasipur,5559,2307,539,599.39,KGIS 2022 taluk layer
+Hassan,,Mysuru,Sakleshpur,5553,2301,539,1027.91,KGIS 2022 taluk layer
+Haveri,,Belagavi,Byadgi,5493,1105,540,433.45,KGIS 2022 taluk layer
+Haveri,,Belagavi,Hangal,5491,1103,540,769.3,KGIS 2022 taluk layer
+Haveri,,Belagavi,Haveri,5492,1104,540,795.2,KGIS 2022 taluk layer
+Haveri,,Belagavi,Hirekerur,5494,1106,540,390.52,KGIS 2022 taluk layer
+Haveri,,Belagavi,Ranebennur,5495,1107,540,898.13,KGIS 2022 taluk layer
+Haveri,,Belagavi,Rattihalli,7106,1108,540,409.0,KGIS 2022 taluk layer
+Haveri,,Belagavi,Savanur,5490,1102,540,537.14,KGIS 2022 taluk layer
+Haveri,,Belagavi,Shiggaon,5489,1101,540,584.4,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Afzalpur,5581,0402,538,1308.12,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Aland,5580,0401,538,1585.95,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Chincholi,5583,0404,538,1244.71,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Chittapur,5585,0406,538,1073.8,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Jevargi,5586,0407,538,1079.74,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Kalaburagi,5582,0403,538,1251.37,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Kalagi,7087,0411,538,718.55,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Kamalapur,7090,0412,538,700.72,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Sedam,5584,0405,538,1023.96,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Shahabad,7088,0417,538,213.48,KGIS 2022 taluk layer
+Kalaburagi,,Kalaburagi,Yadrami,7089,0413,538,758.6,KGIS 2022 taluk layer
+Kodagu,,Mysuru,Kushalnagar,7124,2505,541,314.15,KGIS 2022 taluk layer
+Kodagu,,Mysuru,Madikeri,5566,2501,541,1460.71,KGIS 2022 taluk layer
+Kodagu,,Mysuru,Ponnampet,7125,2504,541,1024.26,KGIS 2022 taluk layer
+Kodagu,,Mysuru,Somwarpet,5567,2502,541,686.56,KGIS 2022 taluk layer
+Kodagu,,Mysuru,Virajpet,5568,2503,541,627.7,KGIS 2022 taluk layer
+Kolar,,Bengaluru,Bangarapet,5593,1910,542,528.21,"KGIS 2022 (absent from KGIS taluk layer; rebuilt as the part of the KGIS district not covered by other taluks, matches KGIS village layer)"
+Kolar,,Bengaluru,KGF (Kolar Gold Fields),7002,1912,542,332.48,KGIS 2022 taluk layer
+Kolar,,Bengaluru,Kolar,5591,1908,542,790.77,KGIS 2022 taluk layer
+Kolar,,Bengaluru,Malur,5592,1909,542,643.41,KGIS 2022 taluk layer
+Kolar,,Bengaluru,Mulbagal,5594,1911,542,821.46,KGIS 2022 taluk layer
+Kolar,,Bengaluru,Srinivaspur,5590,1907,542,862.11,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Gangavati,5466,0703,543,446.41,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Kanakagiri,7091,0707,543,491.93,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Karatagi,7092,0705,543,396.54,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Koppal,5467,0704,543,1381.91,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Kukanoor,7093,0706,543,656.99,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Kushtagi,5465,0702,543,1361.49,KGIS 2022 taluk layer
+Koppal,,Kalaburagi,Yelburga,5464,0701,543,837.11,KGIS 2022 taluk layer
+Mandya,,Mysuru,Krishnarajpet,5546,2201,544,888.82,KGIS 2022 taluk layer
+Mandya,,Mysuru,Maddur,5551,2206,544,613.48,KGIS 2022 taluk layer
+Mandya,,Mysuru,Malavalli,5552,2207,544,813.34,KGIS 2022 taluk layer
+Mandya,,Mysuru,Mandya,5550,2205,544,712.64,KGIS 2022 taluk layer
+Mandya,,Mysuru,Nagamangala,5547,2202,544,1034.84,KGIS 2022 taluk layer
+Mandya,,Mysuru,Pandavapura,5548,2203,544,533.46,KGIS 2022 taluk layer
+Mandya,,Mysuru,Srirangapatna,5549,2204,544,354.86,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Heggadadevanakote (H.D. Kote),5573,2605,545,1045.76,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Hunsur,5570,2602,545,894.9,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Krishnarajanagara,5571,2603,545,275.16,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Mysuru,5572,2604,545,810.15,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Nanjangud,5574,2606,545,976.89,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Piriyapatna,5569,2601,545,806.82,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Saligrama,7230,2609,545,332.12,KGIS 2022 taluk layer
+Mysuru,,Mysuru,Saragur,7098,2608,545,567.27,KGIS 2022 taluk layer
+Mysuru,,Mysuru,T. Narasipur,5575,2607,545,598.31,KGIS 2022 taluk layer
+Raichur,,Kalaburagi,Arakera,7403,,546,684.62,"New taluk: drawn from KGIS village boundaries; villages chosen by Survey of India boundary, checked against LGD village list (carved out of Devadurga)"
+Raichur,,Kalaburagi,Devadurga,5460,0602,546,820.17,KGIS 2022 taluk layer; Arakera carved out
+Raichur,,Kalaburagi,Lingsugur,5459,0601,546,1454.94,KGIS 2022 taluk layer
+Raichur,,Kalaburagi,Manvi,5462,0604,546,777.25,KGIS 2022 taluk layer
+Raichur,,Kalaburagi,Maski,7101,0606,546,1157.94,KGIS 2022 taluk layer
+Raichur,,Kalaburagi,Raichur,5461,0603,546,1562.61,KGIS 2022 taluk layer
+Raichur,,Kalaburagi,Sindhanur,5463,0605,546,1260.03,KGIS 2022 taluk layer
+Raichur,,Kalaburagi,Sirwar,7097,0607,546,742.13,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Bhadravati,5521,1507,547,692.4,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Hosanagara,5518,1504,547,1423.76,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Sagar,5515,1501,547,1932.78,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Shikaripura,5517,1503,547,911.74,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Shivamogga,5520,1506,547,1115.97,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Soraba,5516,1502,547,1147.72,KGIS 2022 taluk layer
+Shivamogga,,Bengaluru,Thirthahalli,5519,1505,547,1248.58,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Chiknayakanahalli,5532,1801,548,1126.81,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Gubbi,5538,1807,548,1220.48,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Koratagere,5536,1805,548,647.02,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Kunigal,5541,1810,548,981.52,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Madhugiri,5535,1804,548,1112.83,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Pavagada,5534,1803,548,1363.29,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Sira,5533,1802,548,1550.86,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Tiptur,5539,1808,548,783.67,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Tumakuru,5537,1806,548,1027.35,KGIS 2022 taluk layer
+Tumakuru,,Bengaluru,Turuvekere,5540,1809,548,778.62,KGIS 2022 taluk layer
+Udupi,,Mysuru,Brahmavar,7068,1605,549,401.11,KGIS 2022 taluk layer
+Udupi,,Mysuru,Byndoor,7066,1604,549,575.03,KGIS 2022 taluk layer
+Udupi,,Mysuru,Hebri,7065,1607,549,449.86,KGIS 2022 taluk layer
+Udupi,,Mysuru,Kapu,7067,1606,549,220.66,KGIS 2022 taluk layer
+Udupi,,Mysuru,Karkala,5524,1603,549,723.47,KGIS 2022 taluk layer
+Udupi,,Mysuru,Kundapura,5522,1601,549,889.36,KGIS 2022 taluk layer
+Udupi,,Mysuru,Udupi,5523,1602,549,311.64,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Ankola,5484,1007,550,914.62,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Bhatkal,5488,1011,550,360.99,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Dandeli,7064,1012,550,277.39,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Haliyal,5480,1003,550,573.97,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Honnavar,5487,1010,550,751.95,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Joida,5479,1002,550,1903.78,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Karwar,5478,1001,550,742.66,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Kumta,5485,1008,550,590.78,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Mundgod,5482,1005,550,676.87,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Siddapur,5486,1009,550,862.64,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Sirsi,5483,1006,550,1322.03,KGIS 2022 taluk layer
+Uttara Kannada,,Belagavi,Yellapur,5481,1004,550,1317.73,KGIS 2022 taluk layer
+Vijayanagara,,Kalaburagi,Hagaribommanahalli,5497,3103,738,873.91,KGIS 2022 taluk layer
+Vijayanagara,,Kalaburagi,Harapanahalli,5510,3104,738,1435.37,KGIS 2022 taluk layer
+Vijayanagara,,Kalaburagi,Hoovina Hadagali,5496,3106,738,944.6,KGIS 2022 taluk layer
+Vijayanagara,,Kalaburagi,Hosapete,5498,3101,738,720.55,KGIS 2022 taluk layer
+Vijayanagara,,Kalaburagi,Kotturu,7108,3105,738,550.37,KGIS 2022 taluk layer
+Vijayanagara,,Kalaburagi,Kudligi,5502,3102,738,1139.71,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Alamel,7123,0313,530,597.46,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Babaleshwar,7069,0307,530,832.71,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Basavana Bagewadi,5452,0304,530,1036.4,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Chadchan,7070,0308,530,692.59,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Devara Hipparagi,7071,0312,530,717.56,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Indi,5450,0302,530,1532.88,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Kolhar,7072,0311,530,440.37,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Muddebihal,5453,0305,530,923.97,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Nidagundi,7075,0306,530,376.36,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Sindagi,5451,0303,530,811.29,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Talikote,7073,0309,530,723.97,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Tikota,7074,0310,530,857.91,KGIS 2022 taluk layer
+Vijayapura,,Belagavi,Vijayapura,5449,0301,530,953.21,KGIS 2022 taluk layer
+Yadgir,,Kalaburagi,Gurmitkal,7094,3004,635,704.93,KGIS 2022 taluk layer
+Yadgir,,Kalaburagi,Hunasagi,7096,3006,635,830.15,KGIS 2022 taluk layer
+Yadgir,,Kalaburagi,Shahapur,5588,3002,635,998.44,KGIS 2022 taluk layer
+Yadgir,,Kalaburagi,Shorapur,5587,3003,635,1011.05,KGIS 2022 taluk layer
+Yadgir,,Kalaburagi,Wadagera,7095,3005,635,708.88,KGIS 2022 taluk layer
+Yadgir,,Kalaburagi,Yadgir,5589,3001,635,1015.34,KGIS 2022 taluk layer

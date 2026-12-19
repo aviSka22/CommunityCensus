@@ -87,7 +87,7 @@ All test data is synthetic. The definition of done in `.claude/rules/tests-ci.md
 | --- | --- | --- |
 | D5 | gates exit | Source for place lists and Kannada names. No substitute list is to be downloaded. |
 | D4 | gates exit | The 26 names. |
-| OQ-14 | related | District and taluk names come from the boundary files once supplied. |
+| OQ-14 | related | English district and taluk names, codes and two former district names are in `data/boundaries/karnataka_taluks_list.csv`. Kannada names are not (D5). |
 
 ## Master plan sections implemented
 

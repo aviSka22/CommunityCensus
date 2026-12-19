@@ -78,7 +78,7 @@ State of every item: OPEN. "Meanwhile" is what the stage plans assume so that wo
 
 **OQ-13. An Apple account for early iPhone builds.** Parts 17, 18, 19. Stage 1 delivers test builds for Android and iPhone, but the Apple account in the organisation's name depends on D2 and is expected only "before the pilot". Which account is used until then is not stated. Stages: S01, S42.
 
-**OQ-14. The Karnataka boundary files.** Part 13. They are not in the repository; the user will add them (expected place: `data/boundaries/`). No substitute is to be downloaded. The plan records that they hold 31 districts and 240 taluks, lack Kannada names and any stated terms of use, that seven taluk shapes were rebuilt or drawn by whoever prepared them, and that the official number of taluks could not be confirmed as 240. The earlier draft adds that two taluks lack LGD codes and four lack KGIS codes. Needed: the files, a yes to the list of 240, Kannada names (D5), and a decision on terms of use. Stages: blocks S27; affects S11.
+**OQ-14. The Karnataka boundary files.** Part 13. State: PARTLY RESOLVED. (a) The files in the repository: RESOLVED on 2026-12-19. The user supplied them and asked for them to be saved and used; they are in `data/boundaries/`, unchanged, with checksums and the checks done in [PROVENANCE](../data/boundaries/PROVENANCE.md). They hold 31 districts and 240 taluks, as the plan records. No substitute is ever downloaded. (b) Terms of use: OPEN. The supplied README names KGIS (KSRSAC, Government of Karnataka) as the base source and states no licence. (c) Who prepared the files, including the seven rebuilt or drawn taluks: OPEN. (d) A yes to 240 as the list of taluks; the plan could not confirm the official number: OPEN. Meanwhile (assumption): the supplied 240 are the list the app uses. (e) Kannada names for districts and taluks: OPEN, under D5. (f) Two taluks lack LGD codes and four lack KGIS codes: the stages use the area's own ID and treat the codes as attributes. Stages: (b) to (e) gate completion of S27; affects S11.
 
 **OQ-15. Who changes the form and the location rule before the Forms area exists?** Parts 7, 17, 18. Stage 2 needs versioned forms and a working location rule; the data team's Forms area (FM1, FM4) arrives in Stage 6. Meanwhile: the technical team publishes form versions and sets the rule from reviewed files, as the plan's deferral table already describes for a deferred Forms area. Stages: S08, S12.
 
@@ -103,7 +103,8 @@ From Parts 17 and 21 of the master plan. State is as the plan records it; nothin
 | SMS sender and OTP template registration | Avi | Not started | S05 (a stand-in route is used until then) |
 | The frozen form, the 26 names, the ration card wording | Committee | Open | S16 exit |
 | Hobli, village and ward lists; Kannada names | Avi, then the committee | No source chosen | S11 exit, S27 |
-| The Karnataka boundary files in the repository | The user | Not yet added | S27 |
+| The Karnataka boundary files in the repository | The user | Supplied 2026-12-19, in `data/boundaries/` | S27 (start no longer blocked) |
+| Terms of use and preparer of the boundary files | The user | Not stated in the files | S27 exit |
 | Kannada wording by a native speaker | Not named (OQ-16) | Unknown | Every stage with screens; S38 |
 | The lawyer's review | Committee | Not started | S23 exit, S24 |
 | Name, logo and colours | Committee | Placeholders until supplied | S04, S39 |

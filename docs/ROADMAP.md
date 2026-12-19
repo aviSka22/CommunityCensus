@@ -80,7 +80,7 @@ Milestone after S24: pilot accepted.
 | --- | --- | --- | --- | --- |
 | [S25](stages/S25-approvals-mechanism-audit-trail.md) | Approvals mechanism and the audit trail in full | PLANNED | S22 | - |
 | [S26](stages/S26-daily-totals-basic-overview.md) | Daily totals and the basic overview | PLANNED | S14, S22 | - |
-| [S27](stages/S27-district-taluk-map-assignment.md) | The district and taluk map with assignment | BLOCKED | S26 | OQ-14 |
+| [S27](stages/S27-district-taluk-map-assignment.md) | The district and taluk map with assignment | PLANNED | S26 | - |
 | [S28](stages/S28-duplicate-finding-review.md) | Duplicate finding and review | PLANNED | S25, S26 | - |
 | [S29](stages/S29-held-records-corrections.md) | Held records and corrections | PLANNED | S21, S25 | - |
 | [S30](stages/S30-withdrawals-erasure-family-requests.md) | Withdrawals, erasure and families' requests | PLANNED | S25, S29 | - |

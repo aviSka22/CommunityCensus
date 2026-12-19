@@ -17,5 +17,5 @@
 
 ## What follows from it
 
-- The boundary files are not yet in the repository. No substitute is downloaded (OQ-14).
-- Their source, preparer and terms of use are recorded when they arrive.
+- The supplied files are in `data/boundaries/` and are never edited or replaced by a session. No substitute is downloaded. Bundled shapes and database rows are produced from them by a script.
+- Their source and the checks done are in `data/boundaries/PROVENANCE.md`. Their preparer and terms of use are still open (OQ-14).

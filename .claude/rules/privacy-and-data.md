@@ -8,7 +8,7 @@ The register will hold names, mobile numbers, sub-community (caste), location an
 - No secrets: no keys, tokens, passwords, signing keys, certificates, SMS or push credentials, database addresses with credentials. Example environment files hold names only.
 - Test and demonstration data is synthetic, made by the generator in `tools/synthetic/`. Synthetic mobile numbers must not be real allocated numbers.
 - Do not paste real records into prompts, issues, stage files or handoff notes. Refer to records by ID only.
-- The Karnataka boundary files and the official place lists are supplied by the user. Do not download or generate substitutes. Record their source and terms of use when they arrive.
+- The Karnataka boundary files are in `data/boundaries/`, as the user supplied them. Never edit, replace or regenerate them; follow `data/boundaries/PROVENANCE.md`. The official place lists are also supplied by the user. Do not download or generate substitutes for either. Record the source and terms of use of anything supplied when it arrives.
 
 ## In the system
 

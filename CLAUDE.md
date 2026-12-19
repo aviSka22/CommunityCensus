@@ -50,7 +50,7 @@ If a session ends part-way through a stage, preserve the exact stopping point (f
 4. **No real personal data, secrets or keys in the repository.** Tests and examples use synthetic data only. See `.claude/rules/privacy-and-data.md`.
 5. **Stay inside the master plan.** Add no feature and no technology it does not contain. No microservices, message broker, second database, live sockets or ready-made sync framework. No reports, filters, charts, downloads or population maps in the app.
 6. **Do not change the plan's decisions.** If one looks wrong, write it in `docs/OPEN-QUESTIONS.md`, tell the user, and follow the plan as written.
-7. **Do not download substitutes** for the Karnataka boundary files or the official place lists. The user supplies them.
+7. **Do not download substitutes** for the Karnataka boundary files or the official place lists. The user supplies them. Never edit the files in `data/boundaries/`.
 8. **Never claim more than the evidence shows.** Nothing is IMPLEMENTED or TESTED without the evidence the roadmap requires.
 9. **Label what you write**: confirmed requirement, approved decision, assumption, or unresolved. Use plain language.
 
