@@ -20,7 +20,7 @@ When something here is settled: write the answer and who gave it under the item,
 
 ## Part A. The master plan's decisions that need approval
 
-From "Decisions that need your approval" in the master plan. State of every row: OPEN (no answer is recorded in the repository). The plan says the first six block the build or the pilot.
+From "Decisions that need your approval" in the master plan. State of every row: OPEN (no answer is recorded in the repository), except D5, which is partly answered (see the note under the table). The plan says the first six block the build or the pilot.
 
 | ID | Decision | The plan's recommendation | Who decides | Needed before (plan) | Stages |
 | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,8 @@ From "Decisions that need your approval" in the master plan. State of every row:
 | D15 | How long named data is kept after closure, and a provisional closing date | A review date one year after closure, set with the lawyer | Committee | The whole state opens | Gates the opening after S42; on the checklist in S39; C01 |
 | D16 | The contract between Avi and the committee: who owns the code, duties as the party handling the data, support after launch | In writing before work starts | Avi and the committee | Anything is built | Start gate for all |
 | D17 | The app's name and store wording | The organisation's name in front, and nothing that reads as the government census | Committee | Stage 5 | Blocks S39 |
+
+**D5, partly answered on 2026-12-19 by Avi.** Kannada names of districts and taluks: Avi told the planning session to write them itself ("all these Kannada names you only manually write"), in place of waiting for a source. They are in [data/reference/places/](../data/reference/places/README.md): 31 districts and 240 taluks, written by the session, with 61 marked for a first look. No native Kannada reader has checked them, so they are awaiting review and not final (master plan Part 6; OQ-16). Still OPEN under D5: the source for hobli, village and ward lists, and whether the committee agrees (the plan names "Avi, then the committee").
 
 "Stage" in the "Needed before" column means the master plan's stage, which is a phase in [ROADMAP](ROADMAP.md).
 
@@ -78,11 +80,11 @@ State of every item: OPEN. "Meanwhile" is what the stage plans assume so that wo
 
 **OQ-13. An Apple account for early iPhone builds.** Parts 17, 18, 19. Stage 1 delivers test builds for Android and iPhone, but the Apple account in the organisation's name depends on D2 and is expected only "before the pilot". Which account is used until then is not stated. Stages: S01, S42.
 
-**OQ-14. The Karnataka boundary files.** Part 13. State: PARTLY RESOLVED. (a) The files in the repository: RESOLVED on 2026-12-19. The user supplied them and asked for them to be saved and used; they are in `data/boundaries/`, unchanged, with checksums and the checks done in [PROVENANCE](../data/boundaries/PROVENANCE.md). They hold 31 districts and 240 taluks, as the plan records. No substitute is ever downloaded. (b) Terms of use: OPEN. The supplied README names KGIS (KSRSAC, Government of Karnataka) as the base source and states no licence. (c) Who prepared the files, including the seven rebuilt or drawn taluks: OPEN. (d) A yes to 240 as the list of taluks; the plan could not confirm the official number: OPEN. Meanwhile (assumption): the supplied 240 are the list the app uses. (e) Kannada names for districts and taluks: OPEN, under D5. (f) Two taluks lack LGD codes and four lack KGIS codes: the stages use the area's own ID and treat the codes as attributes. Stages: (b) to (e) gate completion of S27; affects S11.
+**OQ-14. The Karnataka boundary files.** Part 13. State: PARTLY RESOLVED. (a) The files in the repository: RESOLVED on 2026-12-19. The user supplied them and asked for them to be saved and used; they are in `data/boundaries/`, unchanged, with checksums and the checks done in [PROVENANCE](../data/boundaries/PROVENANCE.md). They hold 31 districts and 240 taluks, as the plan records. No substitute is ever downloaded. (b) Terms of use: OPEN. The supplied README names KGIS (KSRSAC, Government of Karnataka) as the base source and states no licence. (c) Who prepared the files, including the seven rebuilt or drawn taluks: OPEN. (d) A yes to 240 as the list of taluks; the plan could not confirm the official number: OPEN. Meanwhile (assumption): the supplied 240 are the list the app uses. (e) Kannada names for districts and taluks: written by the session on the user's instruction, in `data/reference/places/`; a native reader's check is still needed (see D5). (f) Two taluks lack LGD codes and four lack KGIS codes: the stages use the area's own ID and treat the codes as attributes. Stages: (b) to (e) gate completion of S27; affects S11.
 
 **OQ-15. Who changes the form and the location rule before the Forms area exists?** Parts 7, 17, 18. Stage 2 needs versioned forms and a working location rule; the data team's Forms area (FM1, FM4) arrives in Stage 6. Meanwhile: the technical team publishes form versions and sets the rule from reviewed files, as the plan's deferral table already describes for a deferred Forms area. Stages: S08, S12.
 
-**OQ-16. Who writes and reviews Kannada wording?** Parts 6, 17. The plan requires Kannada written first by a native speaker and not machine translated, and lists "Kannada wording" as an input to Stage 2, without naming who supplies it. Meanwhile: any Kannada written in a coding session is marked as awaiting native review and is never treated as final. Stages: S04, S38, and every stage with screens.
+**OQ-16. Who writes and reviews Kannada wording?** Parts 6, 17. The plan requires Kannada written first by a native speaker and not machine translated, and lists "Kannada wording" as an input to Stage 2, without naming who supplies it. Meanwhile: any Kannada written in a coding session is marked as awaiting native review and is never treated as final. On 2026-12-19 the user told the session to write the Kannada names of districts and taluks itself (see D5); that covered place names, and whether it extends to the app's wording has not been asked. Stages: S04, S38, and every stage with screens.
 
 **OQ-17. Schedule details.** Part 17. The text says the whole state opens about 10 May 2027 and the chart shows 11 May. The chart starts Stage 4 on the same day as the pilot, while Part 18 says Stage 4 depends on the pilot data. The roadmap here is one ordered list; with two developers some stages could run side by side, and which ones is not decided. No dates are tracked in these planning documents. Stages: ordering of S24 and S25 onward.
 
@@ -102,7 +104,8 @@ From Parts 17 and 21 of the master plan. State is as the plan records it; nothin
 | Google and Apple developer accounts | Committee, with Avi | Not started | S23 exit, S24, S39, S42 |
 | SMS sender and OTP template registration | Avi | Not started | S05 (a stand-in route is used until then) |
 | The frozen form, the 26 names, the ration card wording | Committee | Open | S16 exit |
-| Hobli, village and ward lists; Kannada names | Avi, then the committee | No source chosen | S11 exit, S27 |
+| Hobli, village and ward lists | Avi, then the committee | No source chosen | S11 exit |
+| A native reader's check of the Kannada district and taluk names in `data/reference/places/` | Not named | Names written 2026-12-19; not yet checked | S11 exit, S27 exit |
 | The Karnataka boundary files in the repository | The user | Supplied 2026-12-19, in `data/boundaries/` | S27 (start no longer blocked) |
 | Terms of use and preparer of the boundary files | The user | Not stated in the files | S27 exit |
 | Kannada wording by a native speaker | Not named (OQ-16) | Unknown | Every stage with screens; S38 |

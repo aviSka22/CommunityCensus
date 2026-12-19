@@ -67,6 +67,6 @@ These are open in `docs/OPEN-QUESTIONS.md` under OQ-14 and decision D5. Nothing 
 
 - **Terms of use.** The supplied README names the base source as Karnataka GIS (KGIS, run by KSRSAC, Government of Karnataka), with the copy taken from a public GitHub repository. It states no licence or terms of use, for the source or for the prepared files.
 - **Who prepared the files** (rebuilt and drew the seven taluks) is not named.
-- **Kannada names** for districts and taluks: none in the files.
+- **Kannada names** for districts and taluks: none in the files. They are kept separately in `data/reference/places/`, written by a session and awaiting a native reader's check.
 - **Whether 240 is the official number of taluks** today. The files hold 240; the master plan could not confirm the official figure.
 - Not in the files: hoblis, villages, wards, constituencies.

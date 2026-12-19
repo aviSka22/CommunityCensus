@@ -1,0 +1,241 @@
+district_name,taluk_name,taluk_name_kn,confidence,other_spellings_or_note
+Bagalkote,Badami,ಬಾದಾಮಿ,high,
+Bagalkote,Bagalkote,ಬಾಗಲಕೋಟೆ,check,ಬಾಗಲಕೋಟ
+Bagalkote,Bilagi,ಬೀಳಗಿ,high,
+Bagalkote,Guledagudda,ಗುಳೇದಗುಡ್ಡ,high,
+Bagalkote,Hungund,ಹುನಗುಂದ,high,
+Bagalkote,Ilkal,ಇಳಕಲ್,check,ಇಲಕಲ್
+Bagalkote,Jamakhandi,ಜಮಖಂಡಿ,high,
+Bagalkote,Mudhol,ಮುಧೋಳ,high,
+Bagalkote,Rabakavi Banahatti,ರಬಕವಿ ಬನಹಟ್ಟಿ,check,ರಬಕವಿ-ಬನಹಟ್ಟಿ
+Bagalkote,Teradal,ತೇರದಾಳ,check,new taluk
+Ballari,Ballari,ಬಳ್ಳಾರಿ,high,
+Ballari,Kampli,ಕಂಪ್ಲಿ,high,
+Ballari,Kurugodu,ಕುರುಗೋಡು,high,
+Ballari,Sandur,ಸಂಡೂರು,check,ಸಂಡೂರ
+Ballari,Siruguppa,ಸಿರುಗುಪ್ಪ,check,ಸಿರಗುಪ್ಪ
+Belagavi,Athani,ಅಥಣಿ,high,
+Belagavi,Bailhongal,ಬೈಲಹೊಂಗಲ,high,
+Belagavi,Belagavi,ಬೆಳಗಾವಿ,high,
+Belagavi,Chikkodi,ಚಿಕ್ಕೋಡಿ,high,
+Belagavi,Gokak,ಗೋಕಾಕ,high,
+Belagavi,Hukkeri,ಹುಕ್ಕೇರಿ,high,
+Belagavi,Kagwad,ಕಾಗವಾಡ,check,newer taluk
+Belagavi,Khanapur,ಖಾನಾಪುರ,high,
+Belagavi,Kittur,ಕಿತ್ತೂರು,check,ಚನ್ನಮ್ಮನ ಕಿತ್ತೂರು (full official name)
+Belagavi,Mudalgi,ಮೂಡಲಗಿ,check,ಮುಡಲಗಿ
+Belagavi,Nippani,ನಿಪ್ಪಾಣಿ,high,
+Belagavi,Raibag,ರಾಯಬಾಗ,high,
+Belagavi,Ramdurg,ರಾಮದುರ್ಗ,high,
+Belagavi,Savadatti,ಸವದತ್ತಿ,high,
+Belagavi,Yaragatti,ಯರಗಟ್ಟಿ,check,newer taluk
+Bengaluru North,Devanahalli,ದೇವನಹಳ್ಳಿ,high,
+Bengaluru North,Doddaballapur,ದೊಡ್ಡಬಳ್ಳಾಪುರ,high,
+Bengaluru North,Hosakote,ಹೊಸಕೋಟೆ,high,
+Bengaluru North,Nelamangala,ನೆಲಮಂಗಲ,high,
+Bengaluru South,Channapatna,ಚನ್ನಪಟ್ಟಣ,high,
+Bengaluru South,Harohalli,ಹಾರೋಹಳ್ಳಿ,high,
+Bengaluru South,Kanakapura,ಕನಕಪುರ,high,
+Bengaluru South,Magadi,ಮಾಗಡಿ,high,
+Bengaluru South,Ramanagara,ರಾಮನಗರ,high,
+Bengaluru Urban,Anekal,ಆನೇಕಲ್,high,
+Bengaluru Urban,Bengaluru East,ಬೆಂಗಳೂರು ಪೂರ್ವ,high,
+Bengaluru Urban,Bengaluru North,ಬೆಂಗಳೂರು ಉತ್ತರ,check,same name as the district Bengaluru North
+Bengaluru Urban,Bengaluru South,ಬೆಂಗಳೂರು ದಕ್ಷಿಣ,check,same name as the district Bengaluru South
+Bengaluru Urban,Yelahanka,ಯಲಹಂಕ,high,
+Bidar,Aurad,ಔರಾದ್,check,ಔರಾದ
+Bidar,Basavakalyan,ಬಸವಕಲ್ಯಾಣ,high,
+Bidar,Bhalki,ಭಾಲ್ಕಿ,high,
+Bidar,Bidar,ಬೀದರ್,check,ಬೀದರ
+Bidar,Chitguppa,ಚಿಟಗುಪ್ಪ,check,ಚಿಟಗುಪ್ಪಾ
+Bidar,Hulsoor,ಹುಲಸೂರ,check,ಹುಲಸೂರು
+Bidar,Humnabad,ಹುಮನಾಬಾದ್,check,ಹುಮನಾಬಾದ
+Bidar,Kamalnagar,ಕಮಲನಗರ,check,ಕಮಲಾನಗರ
+Chamarajanagar,Chamarajanagar,ಚಾಮರಾಜನಗರ,high,
+Chamarajanagar,Gundlupet,ಗುಂಡ್ಲುಪೇಟೆ,high,
+Chamarajanagar,Hanur,ಹನೂರು,high,
+Chamarajanagar,Kollegal,ಕೊಳ್ಳೇಗಾಲ,high,
+Chamarajanagar,Yelandur,ಯಳಂದೂರು,high,
+Chikkaballapur,Bagepalli,ಬಾಗೇಪಲ್ಲಿ,high,
+Chikkaballapur,Cheluru,ಚೇಳೂರು,check,new taluk
+Chikkaballapur,Chikkaballapur,ಚಿಕ್ಕಬಳ್ಳಾಪುರ,high,
+Chikkaballapur,Chintamani,ಚಿಂತಾಮಣಿ,high,
+Chikkaballapur,Gauribidanur,ಗೌರಿಬಿದನೂರು,high,
+Chikkaballapur,Gudibande,ಗುಡಿಬಂಡೆ,high,
+Chikkaballapur,Manchenahalli,ಮಂಚೇನಹಳ್ಳಿ,check,new taluk
+Chikkaballapur,Sidlaghatta,ಶಿಡ್ಲಘಟ್ಟ,high,
+Chikkamagaluru,Ajjampura,ಅಜ್ಜಂಪುರ,high,
+Chikkamagaluru,Chikkamagaluru,ಚಿಕ್ಕಮಗಳೂರು,high,
+Chikkamagaluru,Kadur,ಕಡೂರು,high,
+Chikkamagaluru,Kalasa,ಕಳಸ,high,
+Chikkamagaluru,Koppa,ಕೊಪ್ಪ,high,
+Chikkamagaluru,Mudigere,ಮೂಡಿಗೆರೆ,high,
+Chikkamagaluru,Narasimharajapura,ನರಸಿಂಹರಾಜಪುರ,check,ಎನ್.ಆರ್.ಪುರ (short form)
+Chikkamagaluru,Sringeri,ಶೃಂಗೇರಿ,high,
+Chikkamagaluru,Tarikere,ತರೀಕೆರೆ,high,
+Chitradurga,Challakere,ಚಳ್ಳಕೆರೆ,high,
+Chitradurga,Chitradurga,ಚಿತ್ರದುರ್ಗ,high,
+Chitradurga,Hiriyur,ಹಿರಿಯೂರು,high,
+Chitradurga,Holalkere,ಹೊಳಲ್ಕೆರೆ,high,
+Chitradurga,Hosadurga,ಹೊಸದುರ್ಗ,high,
+Chitradurga,Molakalmuru,ಮೊಳಕಾಲ್ಮೂರು,check,ಮೊಳಕಾಲ್ಮುರು
+Dakshina Kannada,Bantwal,ಬಂಟ್ವಾಳ,high,
+Dakshina Kannada,Belthangady,ಬೆಳ್ತಂಗಡಿ,high,
+Dakshina Kannada,Kadaba,ಕಡಬ,high,
+Dakshina Kannada,Mangaluru,ಮಂಗಳೂರು,high,
+Dakshina Kannada,Moodbidri,ಮೂಡುಬಿದಿರೆ,check,ಮೂಡಬಿದ್ರಿ; ಮೂಡಬಿದಿರೆ
+Dakshina Kannada,Mulki,ಮೂಲ್ಕಿ,check,ಮುಲ್ಕಿ
+Dakshina Kannada,Puttur,ಪುತ್ತೂರು,high,
+Dakshina Kannada,Sullia,ಸುಳ್ಯ,high,
+Dakshina Kannada,Ullal,ಉಳ್ಳಾಲ,high,
+Davanagere,Channagiri,ಚನ್ನಗಿರಿ,high,
+Davanagere,Davanagere,ದಾವಣಗೆರೆ,high,
+Davanagere,Harihar,ಹರಿಹರ,high,
+Davanagere,Honnali,ಹೊನ್ನಾಳಿ,high,
+Davanagere,Jagalur,ಜಗಳೂರು,high,
+Davanagere,Nyamathi,ನ್ಯಾಮತಿ,high,
+Dharwad,Alnavar,ಅಳ್ನಾವರ,check,ಅಳ್ನಾವರ್
+Dharwad,Annigeri,ಅಣ್ಣಿಗೇರಿ,high,
+Dharwad,Dharwad,ಧಾರವಾಡ,high,
+Dharwad,Hubballi,ಹುಬ್ಬಳ್ಳಿ,high,
+Dharwad,Hubballi Urban,ಹುಬ್ಬಳ್ಳಿ ನಗರ,check,translated from Urban; confirm the official Kannada name
+Dharwad,Kalghatgi,ಕಲಘಟಗಿ,check,ಕಲಘಟಗಿ is usual; ಕಲಘಟ್ಗಿ seen
+Dharwad,Kundgol,ಕುಂದಗೋಳ,high,
+Dharwad,Navalgund,ನವಲಗುಂದ,high,
+Gadag,Gadag,ಗದಗ,high,
+Gadag,Gajendragad,ಗಜೇಂದ್ರಗಡ,high,
+Gadag,Lakshmeshwar,ಲಕ್ಷ್ಮೇಶ್ವರ,high,
+Gadag,Mundargi,ಮುಂಡರಗಿ,high,
+Gadag,Nargund,ನರಗುಂದ,high,
+Gadag,Ron,ರೋಣ,high,
+Gadag,Shirahatti,ಶಿರಹಟ್ಟಿ,high,
+Hassan,Alur,ಆಲೂರು,high,
+Hassan,Arkalgud,ಅರಕಲಗೂಡು,high,
+Hassan,Arsikere,ಅರಸೀಕೆರೆ,high,
+Hassan,Belur,ಬೇಲೂರು,high,
+Hassan,Channarayapatna,ಚನ್ನರಾಯಪಟ್ಟಣ,high,
+Hassan,Hassan,ಹಾಸನ,high,
+Hassan,Holenarasipur,ಹೊಳೆನರಸೀಪುರ,high,
+Hassan,Sakleshpur,ಸಕಲೇಶಪುರ,high,
+Haveri,Byadgi,ಬ್ಯಾಡಗಿ,high,
+Haveri,Hangal,ಹಾನಗಲ್,check,ಹಾನಗಲ್ಲ
+Haveri,Haveri,ಹಾವೇರಿ,high,
+Haveri,Hirekerur,ಹಿರೇಕೆರೂರು,check,ಹಿರೇಕೆರೂರ
+Haveri,Ranebennur,ರಾಣೇಬೆನ್ನೂರು,check,ರಾಣೆಬೆನ್ನೂರು
+Haveri,Rattihalli,ರಟ್ಟೀಹಳ್ಳಿ,check,ರಟ್ಟಿಹಳ್ಳಿ
+Haveri,Savanur,ಸವಣೂರು,high,
+Haveri,Shiggaon,ಶಿಗ್ಗಾಂವಿ,check,ಶಿಗ್ಗಾವಿ; ಶಿಗ್ಗಾಂವ
+Kalaburagi,Afzalpur,ಅಫಜಲಪುರ,check,ಅಫಜಲ್ಪುರ
+Kalaburagi,Aland,ಆಳಂದ,high,
+Kalaburagi,Chincholi,ಚಿಂಚೋಳಿ,high,
+Kalaburagi,Chittapur,ಚಿತ್ತಾಪುರ,high,
+Kalaburagi,Jevargi,ಜೇವರ್ಗಿ,high,
+Kalaburagi,Kalaburagi,ಕಲಬುರಗಿ,high,
+Kalaburagi,Kalagi,ಕಾಳಗಿ,check,newer taluk
+Kalaburagi,Kamalapur,ಕಮಲಾಪುರ,high,
+Kalaburagi,Sedam,ಸೇಡಂ,high,
+Kalaburagi,Shahabad,ಶಹಾಬಾದ್,check,ಶಹಾಬಾದ
+Kalaburagi,Yadrami,ಯಡ್ರಾಮಿ,check,newer taluk
+Kodagu,Kushalnagar,ಕುಶಾಲನಗರ,high,
+Kodagu,Madikeri,ಮಡಿಕೇರಿ,high,
+Kodagu,Ponnampet,ಪೊನ್ನಂಪೇಟೆ,high,
+Kodagu,Somwarpet,ಸೋಮವಾರಪೇಟೆ,high,
+Kodagu,Virajpet,ವಿರಾಜಪೇಟೆ,high,
+Kolar,Bangarapet,ಬಂಗಾರಪೇಟೆ,high,
+Kolar,KGF (Kolar Gold Fields),ಕೆ.ಜಿ.ಎಫ್ (ಕೋಲಾರ ಗೋಲ್ಡ್ ಫೀಲ್ಡ್ಸ್),check,ಕೆಜಿಎಫ್; ಕೋಲಾರ ಚಿನ್ನದ ಗಣಿ
+Kolar,Kolar,ಕೋಲಾರ,high,
+Kolar,Malur,ಮಾಲೂರು,high,
+Kolar,Mulbagal,ಮುಳಬಾಗಿಲು,high,
+Kolar,Srinivaspur,ಶ್ರೀನಿವಾಸಪುರ,high,
+Koppal,Gangavati,ಗಂಗಾವತಿ,high,
+Koppal,Kanakagiri,ಕನಕಗಿರಿ,high,
+Koppal,Karatagi,ಕಾರಟಗಿ,high,
+Koppal,Koppal,ಕೊಪ್ಪಳ,high,
+Koppal,Kukanoor,ಕುಕನೂರು,check,ಕುಕನೂರ
+Koppal,Kushtagi,ಕುಷ್ಟಗಿ,high,
+Koppal,Yelburga,ಯಲಬುರ್ಗಾ,check,ಯಲಬುರ್ಗ
+Mandya,Krishnarajpet,ಕೃಷ್ಣರಾಜಪೇಟೆ,check,ಕೆ.ಆರ್.ಪೇಟೆ (short form)
+Mandya,Maddur,ಮದ್ದೂರು,high,
+Mandya,Malavalli,ಮಳವಳ್ಳಿ,high,
+Mandya,Mandya,ಮಂಡ್ಯ,high,
+Mandya,Nagamangala,ನಾಗಮಂಗಲ,high,
+Mandya,Pandavapura,ಪಾಂಡವಪುರ,high,
+Mandya,Srirangapatna,ಶ್ರೀರಂಗಪಟ್ಟಣ,high,
+Mysuru,Heggadadevanakote (H.D. Kote),ಹೆಗ್ಗಡದೇವನಕೋಟೆ (ಎಚ್.ಡಿ. ಕೋಟೆ),check,ಹೆಚ್.ಡಿ.ಕೋಟೆ
+Mysuru,Hunsur,ಹುಣಸೂರು,high,
+Mysuru,Krishnarajanagara,ಕೃಷ್ಣರಾಜನಗರ,check,ಕೆ.ಆರ್.ನಗರ (short form)
+Mysuru,Mysuru,ಮೈಸೂರು,high,
+Mysuru,Nanjangud,ನಂಜನಗೂಡು,high,
+Mysuru,Piriyapatna,ಪಿರಿಯಾಪಟ್ಟಣ,high,
+Mysuru,Saligrama,ಸಾಲಿಗ್ರಾಮ,high,
+Mysuru,Saragur,ಸರಗೂರು,high,
+Mysuru,T. Narasipur,ತಿ. ನರಸೀಪುರ,check,ಟಿ. ನರಸೀಪುರ; ತಿರುಮಕೂಡಲು ನರಸೀಪುರ (full name)
+Raichur,Arakera,ಅರಕೇರಾ,check,new taluk; ಅರಕೇರ
+Raichur,Devadurga,ದೇವದುರ್ಗ,high,
+Raichur,Lingsugur,ಲಿಂಗಸುಗೂರು,check,ಲಿಂಗಸೂಗೂರು
+Raichur,Manvi,ಮಾನ್ವಿ,check,ಮಾನವಿ
+Raichur,Maski,ಮಸ್ಕಿ,high,
+Raichur,Raichur,ರಾಯಚೂರು,high,
+Raichur,Sindhanur,ಸಿಂಧನೂರು,high,
+Raichur,Sirwar,ಸಿರವಾರ,check,newer taluk
+Shivamogga,Bhadravati,ಭದ್ರಾವತಿ,high,
+Shivamogga,Hosanagara,ಹೊಸನಗರ,high,
+Shivamogga,Sagar,ಸಾಗರ,high,
+Shivamogga,Shikaripura,ಶಿಕಾರಿಪುರ,high,
+Shivamogga,Shivamogga,ಶಿವಮೊಗ್ಗ,high,
+Shivamogga,Soraba,ಸೊರಬ,high,
+Shivamogga,Thirthahalli,ತೀರ್ಥಹಳ್ಳಿ,high,
+Tumakuru,Chiknayakanahalli,ಚಿಕ್ಕನಾಯಕನಹಳ್ಳಿ,high,
+Tumakuru,Gubbi,ಗುಬ್ಬಿ,high,
+Tumakuru,Koratagere,ಕೊರಟಗೆರೆ,high,
+Tumakuru,Kunigal,ಕುಣಿಗಲ್,high,
+Tumakuru,Madhugiri,ಮಧುಗಿರಿ,high,
+Tumakuru,Pavagada,ಪಾವಗಡ,high,
+Tumakuru,Sira,ಶಿರಾ,high,
+Tumakuru,Tiptur,ತಿಪಟೂರು,high,
+Tumakuru,Tumakuru,ತುಮಕೂರು,high,
+Tumakuru,Turuvekere,ತುರುವೇಕೆರೆ,high,
+Udupi,Brahmavar,ಬ್ರಹ್ಮಾವರ,high,
+Udupi,Byndoor,ಬೈಂದೂರು,high,
+Udupi,Hebri,ಹೆಬ್ರಿ,high,
+Udupi,Kapu,ಕಾಪು,high,
+Udupi,Karkala,ಕಾರ್ಕಳ,high,
+Udupi,Kundapura,ಕುಂದಾಪುರ,high,
+Udupi,Udupi,ಉಡುಪಿ,high,
+Uttara Kannada,Ankola,ಅಂಕೋಲಾ,high,
+Uttara Kannada,Bhatkal,ಭಟ್ಕಳ,high,
+Uttara Kannada,Dandeli,ದಾಂಡೇಲಿ,high,
+Uttara Kannada,Haliyal,ಹಳಿಯಾಳ,high,
+Uttara Kannada,Honnavar,ಹೊನ್ನಾವರ,high,
+Uttara Kannada,Joida,ಜೋಯಿಡಾ,check,ಜೊಯಿಡಾ
+Uttara Kannada,Karwar,ಕಾರವಾರ,high,
+Uttara Kannada,Kumta,ಕುಮಟಾ,high,
+Uttara Kannada,Mundgod,ಮುಂಡಗೋಡ,high,
+Uttara Kannada,Siddapur,ಸಿದ್ದಾಪುರ,high,
+Uttara Kannada,Sirsi,ಶಿರಸಿ,high,
+Uttara Kannada,Yellapur,ಯಲ್ಲಾಪುರ,high,
+Vijayanagara,Hagaribommanahalli,ಹಗರಿಬೊಮ್ಮನಹಳ್ಳಿ,high,
+Vijayanagara,Harapanahalli,ಹರಪನಹಳ್ಳಿ,high,
+Vijayanagara,Hoovina Hadagali,ಹೂವಿನಹಡಗಲಿ,check,ಹೂವಿನ ಹಡಗಲಿ
+Vijayanagara,Hosapete,ಹೊಸಪೇಟೆ,high,
+Vijayanagara,Kotturu,ಕೊಟ್ಟೂರು,high,
+Vijayanagara,Kudligi,ಕೂಡ್ಲಿಗಿ,high,
+Vijayapura,Alamel,ಆಲಮೇಲ,check,newer taluk
+Vijayapura,Babaleshwar,ಬಬಲೇಶ್ವರ,high,
+Vijayapura,Basavana Bagewadi,ಬಸವನ ಬಾಗೇವಾಡಿ,high,
+Vijayapura,Chadchan,ಚಡಚಣ,high,
+Vijayapura,Devara Hipparagi,ದೇವರ ಹಿಪ್ಪರಗಿ,high,
+Vijayapura,Indi,ಇಂಡಿ,high,
+Vijayapura,Kolhar,ಕೊಲ್ಹಾರ,check,ಕೋಲ್ಹಾರ
+Vijayapura,Muddebihal,ಮುದ್ದೇಬಿಹಾಳ,high,
+Vijayapura,Nidagundi,ನಿಡಗುಂದಿ,high,
+Vijayapura,Sindagi,ಸಿಂದಗಿ,high,
+Vijayapura,Talikote,ತಾಳಿಕೋಟೆ,high,
+Vijayapura,Tikota,ತಿಕೋಟಾ,check,ತಿಕೋಟ
+Vijayapura,Vijayapura,ವಿಜಯಪುರ,high,
+Yadgir,Gurmitkal,ಗುರುಮಠಕಲ್,check,ಗುರುಮಿಠಕಲ್
+Yadgir,Hunasagi,ಹುಣಸಗಿ,high,
+Yadgir,Shahapur,ಶಹಾಪುರ,high,
+Yadgir,Shorapur,ಸುರಪುರ,check,ಶೋರಾಪುರ; the English name differs from the Kannada one
+Yadgir,Wadagera,ವಡಗೇರಾ,check,ವಡಗೇರ
+Yadgir,Yadgir,ಯಾದಗಿರಿ,check,ಯಾದಗಿರ

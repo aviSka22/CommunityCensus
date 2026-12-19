@@ -6,7 +6,7 @@ Phase 4: Map, basic overview and quality essentials (master plan Stage 4). Templ
 
 **PLANNED.** Planned in full; no implementation exists. It was BLOCKED until the user supplied the boundary files, which are now in `data/boundaries/` (OQ-14, part a).
 
-It becomes READY when every stage under Dependencies is TESTED, nothing under Blocking open decisions still blocks the start, and the user has asked for it to start. It cannot be marked TESTED until Kannada names (D5) and the terms of use (OQ-14) are settled. Status words are defined once, in [ROADMAP](../ROADMAP.md).
+It becomes READY when every stage under Dependencies is TESTED, nothing under Blocking open decisions still blocks the start, and the user has asked for it to start. It cannot be marked TESTED until a Kannada reader has checked the place names (D5) and the terms of use (OQ-14) are settled. Status words are defined once, in [ROADMAP](../ROADMAP.md).
 
 ## Goal and why it is needed
 
@@ -40,7 +40,7 @@ Earlier stages:
 Needed from outside the session:
 
 - The boundary files (31 districts, 240 taluks): supplied, in `data/boundaries/`. Read [PROVENANCE](../../data/boundaries/PROVENANCE.md) first: it lists the checks done and what a loader must handle.
-- Kannada names for districts and taluks (D5). A decision on the files' terms of use, and a yes to 240 as the list of taluks (OQ-14).
+- Kannada names for districts and taluks: written, in [data/reference/places/](../../data/reference/places/README.md), awaiting a native reader's check (D5). A decision on the files' terms of use, and a yes to 240 as the list of taluks (OQ-14).
 
 ## Areas and files touched
 
@@ -90,7 +90,7 @@ All test data is synthetic. The definition of done in `.claude/rules/tests-ci.md
 | ID (see [OPEN-QUESTIONS](../OPEN-QUESTIONS.md)) | Effect on this stage | Note |
 | --- | --- | --- |
 | OQ-14 | blocks completion | Files supplied (part a resolved). Open: terms of use, preparer, a yes to 240 taluks. |
-| D5 | blocks completion | Kannada names for districts and taluks. |
+| D5 | blocks completion | Kannada names are written but not yet checked by a native reader. |
 | OQ-04 | unresolved | Whether taluk leaders see the map or only their card. |
 | OQ-09 | decide here | How the shapes are drawn and stored in the app. |
 

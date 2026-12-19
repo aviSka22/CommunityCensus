@@ -291,6 +291,7 @@ Carried out on 2026-12-19 at the end of the planning session, by script and by r
 | Open decisions are linked to the stages they affect | Script: every D and OQ ID used in a stage file is defined in OPEN-QUESTIONS; the stage lists under each OQ match the stage files | Pass. Table in section 5. |
 | Blocked stages name the decision that blocks them | Read | Pass. S03: D14. S24: D2, D3, D6. S27: boundary files, OQ-14, D5. S39: D2, D8, D17. S41: D7. S42: D2. |
 | Update, same day: the boundary files arrived | The user supplied them; saved in `data/boundaries/` and checked (see PROVENANCE there). Status script and link script run again | S27 moved from BLOCKED to PLANNED in its stage file, ROADMAP and PROGRESS. Now 37 PLANNED, 5 BLOCKED. Rows above record the state before this. |
+| Update, same day: Kannada place names written | On the user's instruction; `data/reference/places/`. Script: the 31 districts and 240 taluks match the boundary list; only Kannada letters | Pass for completeness and form. Correctness of spelling is not checked: it needs a native reader (D5, OQ-16). No status changed. |
 | Links between documents resolve | Script over every relative link in the new files | Pass. No broken link. |
 | Size limits | `wc -l` | Pass. `CLAUDE.md` 87 lines (limit 100). Rules files 25 to 64 lines (limit about 150). Stage files 102 to 121 lines (target about 120). PROGRESS 66 lines. Decision files at most 23 lines. |
 | The master plan and the earlier draft are unchanged | `git status` | Pass. |
