@@ -66,7 +66,7 @@ A development session runs in a cloud container with no phone, no emulator and n
 
 ## 5. Field verification
 
-- Every [F] and [X] criterion of every stage has a row in `docs/FIELD-VERIFICATION.md`: ID, stage, what to do, what is needed, gate, result, who, date.
+- Every [F] and [X] criterion of every stage has a row in `docs/FIELD-VERIFICATION.md`, placed under the gate that first needs it: ID, stage, class, the check (what to do, its stand-in and runbook), result, who, date. The gate is the section the row sits in (PA-23).
 - To make field checks quick, test builds carry a self-check screen (from S09) that runs the timings and scripted flows and shows the numbers, so a non-developer can clear a phase's rows in minutes.
 - The three release gates and what each needs are in [ROADMAP](../ROADMAP.md).
 

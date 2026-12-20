@@ -130,7 +130,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 8 | Changes before sync are revisions; after sync only corrections, each naming its version | S16 [A]2; S38 [A]6, [A]7 |
 | 8 | Daily reconciliation from check-ins, shown on the status card | S17 [A]1, [A]9; S42 [A]1 |
 | 8 | Safeguards: nudges; leader's view of phones (3 days unseen); paper tally; no side copies | S19 [A]12; S28 [A]5; S34 [A]6; S32 [F]8; S50 [A]6; [offline-sync](../.claude/rules/offline-sync.md) |
-| 8 | Safeguard: named places to sync (taluk meetings, sangha offices) | See Gaps |
+| 8 | Safeguard: named places to sync (taluk meetings, sangha offices) | Input: OPEN-QUESTIONS Part D; FIELD-VERIFICATION IN-G1-11 (pilot taluks) and IN-G2-10 (each later taluk); S32 inputs |
 | 9 | Phone storage: own records only, trimming, crash reports stripped, screenshots blocked | S28 [A]1; S31 [A]8; S17 [A]4; S30 [A]5; S19 [A]16 |
 | 9 | Sign-in: eligible numbers only, six digits, 5 minutes, five tries, limits, a second route | S05 [A]2 to [A]4; S24 [A]8, [A]9 |
 | 9 | Sessions tied to the phone, ended on switch-off and lost phone; upload credential (PA-19); the server's key and a spare | S05 [A]5; S26 [A]3, [A]8, [X]11; S27 [A]3, [A]4 |
@@ -185,7 +185,8 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 16 | "A feature is done only when"; the release gate; severity levels | [tests-ci](../.claude/rules/tests-ci.md); [test-strategy](architecture/test-strategy.md) section 6; S29 [A]20; S54 [A]2 |
 | 16 | Test servers never hold real data; a generator of names and households | PA-13; S44 [A]13; S01 [A]16 |
 | 17 | Six stages and a pilot; the defer list | [ROADMAP](ROADMAP.md) |
-| 17 | Hours, dates, price; no field work during the national census | Not tracked (OQ-17); D1; the committee |
+| 17 | Hours, dates, price | Not tracked (OQ-17); D1; the committee |
+| 17 | No field work from 9 to 28 February 2027, while the national census counts | Input: OPEN-QUESTIONS Part D; FIELD-VERIFICATION IN-G1-12 (pilot dates) and IN-G2-08 (order of waves); S32 inputs |
 | 19 | Store accounts and the fallback | Input D2 (G1) |
 | 19 | Listings name the organisation, carry a privacy policy, no government wording | S54 [A]5, [A]6, [F]19; S57 [A]9 |
 | 19 | Demonstration sign-in; "ask to leave" | S31 [A]1 to [A]5; S27 [A]11; S57 [X]13 |
@@ -394,6 +395,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-20 | Erasure: logged by a leader, two approvers, one an owner | S22, S33, S39 | |
 | PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
 | PA-22 | A database per member; an unreadable one is set aside, never deleted | S06, S13, S16, S52, S57 | security section 5 (see Gaps: missing key) |
+| PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1 | S05, S06, S19, S21, S29, S32, S41, S44, S46, S54, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
 
 ## 6. Not in the first release
 
@@ -427,7 +429,7 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | --- | --- | --- | --- |
 | Approve the roadmap and amendments; one instruction to start | Part A, 1 | Before any implementation | All |
 | Team and money; the contract between Avi and the committee | D1, D16 | Not an engineering gate (PA-02) | None |
-| The registered body, D-U-N-S number and website; Google and Apple accounts | D2 | G1 (Apple for iPhone: G3) | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 |
+| The registered body, D-U-N-S number and website; Google and Apple accounts | D2 | G1 for Google; Apple asked for before the pilot, required at G3 | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 |
 | The permanent application ID; which account publishes first | OQ-22 (owner) | G1, before the first upload | S01, S09, S18, S21, S24, S29, S31, S32, S41, S54, S57 |
 | SMS sender and OTP template registration | None | G1 | S05, S24, S31, S32, S46 |
 | Hosting account and budget; the outside security tester | D14 | G1; outside test G2 | 27 stages, S02 to S54 (section 8) |
@@ -436,15 +438,17 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | The lawyer's review: one adult, children, notice, erasure, retention | D3 | G1 | S07, S10, S12, S13, S25, S30, S31, S32, S39, S40, S46, S54 |
 | Named owners, super admins and data team; the signed rule | D6 | G1 | 26 stages, S03 to S56 (section 8) |
 | A native reader for Kannada wording | OQ-16 | G1 collection flow; G2 the rest | 39 screen and wording stages (section 8) |
-| A low-cost reference phone; the device set of at least eight | None | G1; G2 (iPhones G3) | Reference phone: 22 stages; device set: S21, S53, S57 |
+| A low-cost reference phone; the device set of at least eight | None | G1: the reference phone and the set's Android phones and tablet; G2: their Stage 5 run; G3: the set's iPhones and iPad (PA-23) | Reference phone: 22 stages; device set: S21, S53, S57 |
 | Pilot taluks, leaders, trainers; slips or stickers | None | G1 | S31, S32; slips S12, S15, S54 |
+| A place to sync named in each taluk (Part 8) | None | G1 for the pilot taluks; G2 for the first wave and each later taluk | S32, S50, S54 |
+| Field dates clear of the national census, 9 to 28 February 2027 (Part 17) | None (OQ-17) | G1 pilot dates; G2 order of waves | S32, S54 |
 | Boundary files: terms of use, who prepared them, a yes to 240 taluks | OQ-14 | G2 | S14, S35, S36, S43 |
 | Name, logo and colours; store wording | D17 | G2 | S01, S04, S05, S24, S25, S29, S50, S54, S57 |
 | A second technical person | None | G2 | S03, S44, S46, S48, S54 |
 | Trainers and the committee's support people | None | G2 | S32, S46, S50, S54 |
 | The order of opening; waves | D8 | G2 and G3 | S54, S57 |
 | The announcement rule signed by senders | None | G3 | S55, S57 |
-| Retention after closure and a closing date | D15 (owner) | G3, and C01 | S25, S30, S33, S39, S49, S54, S57 |
+| Retention after closure and a closing date | D15 (owner) | A provisional closing date at G2 (Part 19's go-live checklist; IN-G2-08); the decision at G3, and C01 | S25, S30, S33, S39, S49, S54, S57 |
 | Three go or no-go sign-offs | Part A, 4 | G1, G2, G3 | S32, S54, S57 |
 | Defaults adopted, changeable by the owner: Forms area, named data route, quality essentials, district level, three behaviours, location rule | D7, D9 to D13 | None | D7 S10, S56; D9 S47; D10 S15, S37, S40; D11 S22, S23, S24, S28, S36, S55; D12 S16, S17, S19, S27, S28; D13 S15, S21, S56 |
 

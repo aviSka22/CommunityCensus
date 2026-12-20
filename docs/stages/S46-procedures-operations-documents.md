@@ -168,11 +168,11 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and `tools/
 - [A] The audit search is refused without a request reference (1 of 1), returns 0 names or numbers, and writes 1 audit entry.
 - [A] `docs/handover.md` lists the six documents of Part 20 and every path in it exists or names the stage that completes it.
 - [A] Every relative link in `ops/` and `docs/` written here resolves (0 broken).
-- [X] On every provider account two-step sign-in is on and the live database is not reachable from the public internet. Stand-in: the policy and `ops/provider-checklist.md`. Runbook: `first-deploy.md`. Gate G1.
+- [X] On every provider account two-step sign-in is on and the live database is not reachable from the public internet. Stand-in: the policy and `ops/provider-checklist.md`. Runbook: `first-deploy.md`. Checked again for every account added since the pilot; before the pilot the same two checks are S03's access-policy and database-port rows. Gate G2.
 - [X] The console steps of pages 2, 8 and 10 are walked on the real hosting, store and build-service accounts. Stand-in: the scripted parts. Gate G2.
 - [F] The second technical person reads all twelve pages and talks through pages 1, 5, 7 and 10 as a table-top exercise; every unclear step is fixed. Gate G2.
-- [F] The owners confirm "Who decides" and "Who is told" on every page and fill their private copy with names. Gate G1 for the breach page; G2 for the rest.
-- [F] The lawyer has read the breach page (D3). Gate G1.
+- [F] The owners confirm "Who decides" and "Who is told" on every page and fill their private copy with names. The breach page's draft was confirmed before the pilot (S30). Gate G2.
+- [F] The lawyer has read the final breach page (D3). The draft was read before the pilot (S30). Gate G2.
 - [F] The committee's support people are named and have read the support process in Kannada. Gate G2.
 
 ## Completion conditions

@@ -179,7 +179,7 @@ One screen changes: **Update available or required** (screen map, Home group; bu
 - [A] Screen checklist for Update available or required in store mode: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; works offline as the screen map says.
 - [A] `docs/release-checklist.md` holds the lines listed under Completion conditions, and every automated line names its command.
 - [X] The Android build is signed with the organisation's upload key and the app is enrolled in Play App Signing (`release-app.md`, part A). Stand-in: the run's key.
-- [X] A signed IPA is built with the organisation's Apple credentials (`release-app.md`, part B). Stand-in: the simulator build and the unsigned archive.
+- [X] A signed IPA is built with the organisation's Apple credentials (`release-app.md`, part B). Stand-in: the simulator build and the unsigned archive. Needed for an iPhone pilot only if the Apple account is ready (S31); required at Gate G3.
 - [X] The same tag builds on the build service (`release-app.md`, part C). Stand-in: the local path.
 - [X] Publish, share, halt and roll-back work on the hosted update service with the real signing key (`ota-update.md`). Stand-in: the stand-in server.
 - [X] The production update channel is a protected CI environment whose reviewer is not the requester (`ota-update.md`, step 1). Stand-in: the guard's check.

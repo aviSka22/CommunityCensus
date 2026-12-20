@@ -20,7 +20,7 @@ Nothing here claims a deployment has happened. Everything is built and proven ag
 
 ## 2. Builds
 
-- **Three variants** with different application IDs, so they install side by side: development, preview (testers and the pilot), production. The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before S31 (OQ-22). Until then a placeholder is used.
+- **Three variants** with different application IDs, so they install side by side: development, preview (testers and the pilot), production. The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before the first store upload (gate G1; OQ-22). Until then a placeholder is used.
 - **Version.** A version members can see, plus a build number that only ever rises, set by CI. Every request carries version, build number, update ID, platform and system version; the check-in stores them.
 - **What CI produces on every release tag:** a signed Android App Bundle for Google Play; signed APKs for 32-bit and 64-bit ARM phones; an iPhone simulator build on every change; and a signed iPhone archive (IPA) once Apple credentials exist. CI uses a throwaway signing key; real keys are referenced by secret name only.
 - **CI checks on the release build:** not debuggable; operating-system backup off; no clear-text traffic; SQLCipher present; download size reported for both ARM targets (limit about 40 MB).

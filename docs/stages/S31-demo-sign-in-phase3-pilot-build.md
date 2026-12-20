@@ -197,7 +197,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 ## Completion conditions
 
 - `docs/release-records/phase3-acceptance.md` lists every row of the table under Tests with its result, command and CI run.
-- `pilot-build.md` has parts A (inputs present: OQ-22, hosts, keys by secret name), B (closed track), C (TestFlight), D (demonstration members on hosted test), E (store links), F (hosted restore), G (smoke), H (real OTP, both routes), and a last part: seed the first owners on live, flag the pilot group and the form test group, and set the TestFlight date.
+- `pilot-build.md` has parts A (inputs present: OQ-22, hosts, keys by secret name), B (closed track), C (TestFlight), D (demonstration members on hosted test), E (store links), F (hosted restore: a restore target made by hand inside the live account under PA-13's rules, S03's restore-and-verify run into it, the target destroyed and the destruction logged; the same steps, with the migration run against the target, rehearse any table change released to live before S44 automates both), G (smoke), H (real OTP, both routes), and a last part: seed the first owners on live, flag the pilot group and the form test group, and set the TestFlight date.
 - The plan's "Before moving on" steps (the lawyer's review, pilot members invited through the app, Avi and the committee agreeing to start) are inputs and the sign-off of gate G1. They are not conditions of this stage.
 
 ## Documentation updates

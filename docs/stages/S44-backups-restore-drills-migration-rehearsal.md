@@ -188,8 +188,8 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 - [A] A restore whose source is live and whose destination is test or development is refused (1 of 1), and the server refuses to start on a `restore_` database (1 of 1).
 - [A] The privacy canary finds 0 marked values in the output of every script here.
 - [A] The nightly recovery workflow has passed on 3 consecutive nights.
-- [X] The 90-day lock holds in the real second storage account: a delete by an account administrator is refused. Stand-in: the S3-compatible store. Runbook: `first-deploy.md`, backup section. Gate G1.
-- [X] The hosted monthly drill passes all ten steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Gate G1, then monthly.
+- [X] The 90-day lock holds in the real second storage account: a delete by an account administrator is refused. Stand-in: the S3-compatible store. Runbook: `first-deploy.md`, backup section. The master plan completes backups (OP1) in its Stage 5; before the pilot, S03's verified nightly copy and S31's restore of a live copy into a restore target are what exists. Gate G2.
+- [X] The hosted monthly drill passes all ten steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Before the pilot, S31's restore of a live copy into a restore target is the restore drill the plan's Stage 3 asks for. Gate G2, then monthly.
 - [X] The provider's restore to a chosen minute into a restore target in the live account loses 5 minutes or less. Stand-in: profile `pitr`. Runbook: `restore-point-in-time.md`. Gate G2.
 - [X] A forced failover of the hosted database: the API answers readiness again within 10 minutes (engineering default) and 0 receipted records are missing. Stand-in: the connection-drop test. Gate G2.
 - [X] A migration rehearsal on a live restore target passes before the first release that changes tables. Stand-in: the release workflow. Gate G2.

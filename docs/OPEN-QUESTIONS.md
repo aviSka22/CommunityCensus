@@ -80,7 +80,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-14 | The Karnataka boundary files | Partly resolved | (a) In the repository since 2026-12-19, unchanged, in `data/boundaries/`. (b) Terms of use, (c) who prepared them, (d) a yes to 240 as the list of taluks: inputs, needed at G2 when the map reaches members. (e) Kannada names: written, awaiting a native reader (D5). (f) Missing codes: the area's own ID is the key. |
 | OQ-15 | Who changes the form before the Forms area exists | Resolved | The technical team publishes versions from reviewed files until S56 |
 | OQ-16 | Who writes and reviews Kannada wording | Input | A session writes it marked "awaiting review". A named native reader must check the collection flow before G1 and everything before G2. On 2026-12-19 Avi told the session to write the district and taluk names itself; whether that extends to the app's wording has not been asked. |
-| OQ-17 | Schedule details | Noted | No dates are tracked in these documents. No effect on the work. |
+| OQ-17 | Schedule details | Noted | No dates are tracked in these documents, with one exception that is a field constraint, not a schedule: no field work from 9 to 28 February 2027 (Part 17), an input at G1 and G2 (Part D). No other effect on the work. |
 | OQ-18 | What sends a record to Held; out-of-area entries; "returned" | Default adopted | `docs/architecture/sync-protocol.md` section 7 and `data-model.md` section 5 |
 | OQ-19 | The form test group and the update pilot group | Resolved | Flags set on the server; the check-in tells the phone |
 | OQ-20 | Acceptance steps a session cannot do | Resolved | PA-01 and `docs/FIELD-VERIFICATION.md` |
@@ -102,7 +102,8 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | Input | Who | Stand-in until it arrives | Needed at |
 | --- | --- | --- | --- |
 | The registered body, its D-U-N-S number, a website | Committee | Placeholder name and IDs | G1 |
-| Google and Apple developer accounts | Committee, with Avi | CI signing key; simulator builds | G1 |
+| Google Play developer account | Committee, with Avi | CI signing key | G1 |
+| Apple developer account in the organisation's name | Committee, with Avi | Simulator builds | Asked for before the pilot (Part 17), so iPhones can join it through TestFlight; required at G3 (the plan's Stage 6) |
 | SMS sender and OTP template registration | Avi | The stand-in OTP route, on development and test only | G1 |
 | Hosting account and budget (D14) | Avi | The local production-like stack | G1 |
 | The frozen form, the 26 names, the ration card wording (D4) | Committee | Form version 1 with placeholder names | G1 |
@@ -111,8 +112,10 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | The lawyer's review (D3) | Committee | The design follows the plan | G1 |
 | Named owners, super admins, data team; the signed rule (D6) | Committee | Synthetic members | G1 |
 | Name, logo and colours (D17) | Committee | Placeholder name and palette | G2 |
-| A low-cost reference phone and a device set of at least eight | Avi | The CI emulator | G1 for the reference phone; G2 for the set |
+| A low-cost reference phone and a device set of at least eight | Avi | The CI emulator | G1 for the reference phone and the set's Android phones and tablet (the plan's Stage 2 is accepted on the device set); G2 for their Stage 5 run; G3 for the set's iPhones and iPad (PA-23) |
 | Pilot taluks, leaders, trainers, slips or stickers | Committee | None needed for engineering | G1 |
+| A place to sync named in each taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") | Committee | None needed for engineering | G1 for the pilot taluks; G2 for the first wave, then each taluk as it is brought in |
+| Field dates clear of the national census: no field work from 9 to 28 February 2027 (Part 17) | Committee, the owner | None needed for engineering | G1 for the pilot dates; G2 for the order of waves |
 | A second technical person | Avi | The written runbooks | G2 |
 | An outside security tester | Avi | The scripted attacks of S52 | G2 |
 | Boundary files: terms of use, preparer, a yes to 240 taluks (OQ-14) | Avi | The files as supplied | G2 |

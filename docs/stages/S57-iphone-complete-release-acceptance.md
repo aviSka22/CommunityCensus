@@ -228,7 +228,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [X] The 1.1.0 Android build reaches production on Play by staged roll-out and installs over 1.0.0 with waiting records and drafts intact. Stand-in: S53's matrix. Gate G3.
 - [F] The device protocol passes on the iPhones and the iPad of the device set, each step recorded with model and system version, with 0 records lost or doubled; background sync measured and recorded.
 - [F] By ear, VoiceOver on a real iPhone and TalkBack on a real Android phone read the collection flow, Help, Compose, Sent and the Forms screens in order, in Kannada and English, at the largest text size.
-- [F] Every earlier [F] row marked for an iPhone at G3 (S04 gallery, S05 autofill, S06 reinstall, S19 sensor unlock, S41 push) has a recorded result.
+- [F] Every row an earlier stage placed under G3 for an iPhone (S04 VoiceOver, S05 autofill, S06 reinstall, S29 signed IPA, S41 push) has a recorded passing result; Face ID or fingerprint unlock is a step of the iPhone device protocol above.
 - [F] A pilot iPhone holding the TestFlight build with waiting records installs the store build over it and sends them all (if iPhones took part in the pilot).
 - [F] The owners sign gate G3: the whole state opens, or Android opens it alone and the reason is recorded (D8).
 

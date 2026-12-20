@@ -2,13 +2,13 @@
 
 - **Status:** Owner requirement (final revalidation brief, 2026-12-19)
 - **Source:** PA-01; master plan Part 16 and Part 18 ("A stage that has not passed does not hand over to the next")
-- **Related:** ADR-0016; ADR-0019; ADR-0038; [test-strategy.md](../architecture/test-strategy.md); [ROADMAP.md](../ROADMAP.md); `docs/FIELD-VERIFICATION.md`; S01
+- **Related:** PA-23; ADR-0016; ADR-0019; ADR-0038; [test-strategy.md](../architecture/test-strategy.md); [ROADMAP.md](../ROADMAP.md); `docs/FIELD-VERIFICATION.md`; S01
 
 ## Decision
 
 - Every acceptance criterion carries one class. [A] automated: a command in the session or CI, the CI phone emulator included. [F] field: a person, a physical phone, real members or an outside firm. [X] external: a real account, credential or hosted service, proven now against a stand-in.
-- TESTED means every [A] criterion has a recorded passing result and every [X] criterion has passed against its stand-in. The next stage may then start.
-- ACCEPTED means the [F] and [X] criteria also have recorded results. It is needed only at three release gates: G1 the pilot, G2 the Android opening, G3 the complete first release.
+- Two status words separate what a session and CI can prove (TESTED, after which the next stage may start) from what people, real phones and real accounts prove (ACCEPTED). Their exact evidence is defined only in [ROADMAP.md](../ROADMAP.md).
+- ACCEPTED is reached at three release gates: G1 the pilot, G2 the Android opening, G3 the complete first release. Changed 2026-12-20 (PA-23): ACCEPTED needs a recorded *passing* result for every [F] and [X] row, and a gate opens when every row under it has passed, so a stage whose iPhone row sits under G3 is ACCEPTED at G3.
 - CI is the phone lab. A development session has no phone, no emulator and no Xcode, so everything shaped like a phone runs in CI: an Android emulator, and an iPhone simulator on a macOS runner.
 - Every [F] and [X] criterion is a row in `docs/FIELD-VERIFICATION.md`, under the gate that needs it.
 - The status words and the gates are defined only in [ROADMAP.md](../ROADMAP.md). Who can run what, the test levels and the terms with a fixed meaning are in [test-strategy.md](../architecture/test-strategy.md), sections 1, 2 and 4.
@@ -28,7 +28,7 @@
 
 ## What follows from it
 
-- Nothing reaches real members without ACCEPTED at its gate. Engineering does not wait at a gate.
+- Nothing reaches real members before the gate that covers them is signed. Engineering does not wait at a gate.
 - If CI cannot run an emulator, the affected criteria become [F] and this record is updated. Nothing is skipped silently.
 - A failed [F] or [X] check opens a fix rated by severity. Severity 1 and 2 fixes come before any new stage.
 - Test builds carry a self-check screen, so a person who is not a developer can clear a phase's field rows in minutes.

@@ -1,19 +1,20 @@
 # Field verification
 
-The register of every check that a development session and CI cannot make: those that need a person, a physical phone, real members or an outside firm ([F]), and those that need a real account, credential or hosted service ([X]). It also holds the checklists for the three release gates. Why this exists: plan amendment PA-01 and `docs/decisions/0018`.
+The register of every check that a development session and CI cannot make: those that need a person, a physical phone, real members or an outside firm ([F]), and those that need a real account, credential or hosted service ([X]). It also holds the checklists for the three release gates. Why this exists: plan amendment PA-01 and `docs/decisions/0018`. The gate rules are in [ROADMAP](ROADMAP.md), "Release gates" (PA-23).
 
 **How it is used**
 
-- A stage is TESTED without these rows. It is ACCEPTED only when every one of its rows here has a recorded result.
-- A gate opens only when every row under it has passed and the owner has signed it off.
+- Each row sits under the gate that first needs it: the gate its criterion names, otherwise the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57). So a stage's iPhone check can sit under G3 while its other rows sit under G1.
+- A stage is TESTED without these rows. It is ACCEPTED when every one of its rows here has a recorded passing result, which for a stage with a row under a later gate is at that gate.
+- A gate opens only when every row under it has passed, the stages it covers are TESTED, the gate before it is signed, and the owner has signed it off.
 - The person who makes a check fills in Result (pass or fail, with the measured value), Who and Date. Nobody records a result for a check they did not make.
 - A failed check opens a fix, rated by the severity table in `.claude/rules/tests-ci.md`. Severity 1 and 2 fixes come before any new stage.
-- A session that changes a stage's [F] or [X] criteria changes its rows here in the same commit. Row IDs are never reused.
+- A session that changes a stage's [F] or [X] criteria changes its rows here in the same commit. A new criterion is added at the end of its stage's list, so it takes the next free row number. Row IDs are never reused.
 - Test builds carry a self-check screen (from S09) that runs the timings and scripted flows and shows the numbers, so most [F] rows take minutes.
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
-Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] rows: 72.
+Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second audit, before any result existed. [F] rows: 121. [X] rows: 73.
 
 ## Gate G1. The pilot: real members in two taluks
 
@@ -21,7 +22,7 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 
 | ID | Input | Result | Who | Date |
 | --- | --- | --- | --- | --- |
-| IN-G1-01 | The registered body confirmed; its developer accounts exist (D2) |  |  |  |
+| IN-G1-01 | The registered body confirmed; its Google Play developer account exists (D2). The Apple account is asked for too (Part 17), but the pilot needs it only for iPhones, through TestFlight |  |  |  |
 | IN-G1-02 | The lawyer's written view on consent, children and the notice (D3) |  |  |  |
 | IN-G1-03 | The final form content, the 26 names and the ration card wording (D4) |  |  |  |
 | IN-G1-04 | Official hobli, village and ward lists loaded (D5) |  |  |  |
@@ -30,8 +31,9 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | IN-G1-07 | Hosting chosen; test and live environments provisioned by `ops/runbooks/first-deploy.md` (D14) |  |  |  |
 | IN-G1-08 | SMS sender and OTP template registered; the second OTP route working |  |  |  |
 | IN-G1-09 | The permanent application ID decided (OQ-22) |  |  |  |
-| IN-G1-10 | A reference phone in hand |  |  |  |
-| IN-G1-11 | Pilot taluks, leaders and trainers named; slips or stickers printed |  |  |  |
+| IN-G1-10 | A reference phone in hand, and the Android phones and Android tablet of the device set (master plan Part 16, test 7; the plan's Stage 2) |  |  |  |
+| IN-G1-11 | Pilot taluks, leaders and trainers named; slips or stickers printed; a place to sync named in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") |  |  |  |
+| IN-G1-12 | The pilot's dates are clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17) |  |  |  |
 
 ### Checks from the stage files
 
@@ -46,10 +48,9 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S04-02 | [S04](stages/S04-design-system-gallery.md) | F | A native reader checks the conjunct card, the glossary and the gallery's Kannada, and the results are recorded with `mark-reviewed`. Gate G1. |  |  |  |
 | FV-S04-03 | [S04](stages/S04-design-system-gallery.md) | F | The gallery is walked with TalkBack on a real Android phone at the largest text size, in both languages. Gate G1. |  |  |  |
 | FV-S05-01 | [S05](stages/S05-welcome-otp-sessions.md) | X | A real code arrives by SMS through MSG91 on a registered sender and template (stand-in proven now; hosted test environment at G1). |  |  |  |
-| FV-S05-02 | [S05](stages/S05-welcome-otp-sessions.md) | F | On a physical Android phone and a physical iPhone, the code is offered by the keyboard's autofill (iPhone in S57). |  |  |  |
+| FV-S05-02 | [S05](stages/S05-welcome-otp-sessions.md) | F | On a physical Android phone, the code is offered by the keyboard's autofill. Gate G1. |  |  |  |
 | FV-S06-01 | [S06](stages/S06-encrypted-store-record-bytes.md) | F | On a physical Android phone, a database file copied off the phone cannot be opened without the key. |  |  |  |
 | FV-S06-02 | [S06](stages/S06-encrypted-store-record-bytes.md) | F | On a physical Android phone, adding and then removing a fingerprint leaves 20 saved records readable. |  |  |  |
-| FV-S06-03 | [S06](stages/S06-encrypted-store-record-bytes.md) | F | On a physical iPhone, after delete and reinstall the app starts as a first run (run in S57). |  |  |  |
 | FV-S07-01 | [S07](stages/S07-core-form-save.md) | F | On the reference phone, release build: Add household opens in under 1 second (median of 10). |  |  |  |
 | FV-S07-02 | [S07](stages/S07-core-form-save.md) | F | On the reference phone, release build: a step changes in under a third of a second (median of 10). |  |  |  |
 | FV-S07-03 | [S07](stages/S07-core-form-save.md) | F | On the reference phone, release build: Save completes in under 1 second (median of 10). |  |  |  |
@@ -76,7 +77,7 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S17-02 | [S17](stages/S17-checkins-secured-trim-reconciliation.md) | F | On the reference phone, a record secured with the server's time offset trims 7 days later and its summary shows. |  |  |  |
 | FV-S18-01 | [S18](stages/S18-home-my-entries-settings-shell.md) | F | On the reference phone with 500 records stored, the release build opens to Home in under 3 seconds (median of 10 cold starts). |  |  |  |
 | FV-S18-02 | [S18](stages/S18-home-my-entries-settings-shell.md) | F | On the reference phone with 500 records stored, the self-check screen times the opening of My entries and of a Record view at under 1 second each (engineering default, matching the plan's limit for Add household). |  |  |  |
-| FV-S19-01 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | F | On at least 3 Android phones of the device set, a real fingerprint or face unlocks the app offline, and after the sensor's enrolment changes the PIN still unlocks. |  |  |  |
+| FV-S19-01 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | F | On at least 3 Android phones of the device set, a real fingerprint or face unlocks the app offline, and after the sensor's enrolment changes the PIN still unlocks. Gate G1 (the plan's Stage 2 tests the device set). |  |  |  |
 | FV-S19-02 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | F | On the reference phone, left unopened in aeroplane mode with records waiting, the 24-hour and 48-hour alerts arrive; for any phone that drops them, the Home banner is seen instead and the phone model is recorded. |  |  |  |
 | FV-S19-03 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | F | On a real Android phone, a screenshot of Review is refused or comes out blank. |  |  |  |
 | FV-S20-01 | [S20](stages/S20-practice-mode.md) | F | On the reference phone in aeroplane mode, a person enrols 2 practice families; after reconnecting, the server shows 0 new households and Home says "All sent". |  |  |  |
@@ -84,7 +85,7 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S21-01 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C21. On the reference phone, release build, 500 records stored: the app opens in under 3 seconds, Add household in under 1 second, a step changes in under a third of a second, Save completes in under 1 second (each a median of 10 on the self-check screen). |  |  |  |
 | FV-S21-02 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C22. On the reference phone the long sitting shows memory after 200 households within 10 percent of memory after 20, and the battery drop over 50 households is written down. |  |  |  |
 | FV-S21-03 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C23. On the reference phone, an upgrade from the Phase 1 build with 3 drafts and 12 waiting records keeps all 15; the 12 upload and the server's hashes equal the manifest's. |  |  |  |
-| FV-S21-04 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C24. The device protocol passes on every Android phone and the Android tablet of the device set, each step recorded with model and system version, with no record lost or doubled; the tablet shows the form in a centred column. The iPhones and the iPad follow in S57. |  |  |  |
+| FV-S21-04 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C24. The device protocol passes on every Android phone and the Android tablet of the device set, each step recorded with model and system version, with no record lost or doubled; the tablet shows the form in a centred column. The iPhones and the iPad follow in S57. Gate G1 (the plan's Stage 2 is accepted only when the sync failure suite passes on every phone in the device set). |  |  |  |
 | FV-S21-05 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C25. On the reference phone, 2,000 households seeded offline across 3 restarts all arrive over a throttled link, none twice. |  |  |  |
 | FV-S21-06 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C26. Five to eight older members who rarely use apps, in Kannada, after one demonstration: sign in, enrol a family of five, find unsent records, sync. Times and mistakes are recorded; the median time for the family of five is under 10 minutes. |  |  |  |
 | FV-S21-07 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | F | C27. Every problem found in the trial is listed with a severity and a decision; those rated 1 or 2 are fixed and checked again before gate G1. |  |  |  |
@@ -104,7 +105,6 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S27-01 | [S27](stages/S27-member-lifecycle-held-list.md) | F | With two physical phones, a member switched off with waiting records sees the banner, and the records reach the leader's held list. |  |  |  |
 | FV-S28-01 | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | F | A list of 500 members scrolls smoothly on the reference phone. |  |  |  |
 | FV-S29-01 | [S29](stages/S29-release-build-pipeline.md) | X | The Android build is signed with the organisation's upload key and the app is enrolled in Play App Signing (`release-app.md`, part A). Stand-in: the run's key. |  |  |  |
-| FV-S29-02 | [S29](stages/S29-release-build-pipeline.md) | X | A signed IPA is built with the organisation's Apple credentials (`release-app.md`, part B). Stand-in: the simulator build and the unsigned archive. |  |  |  |
 | FV-S29-03 | [S29](stages/S29-release-build-pipeline.md) | X | The same tag builds on the build service (`release-app.md`, part C). Stand-in: the local path. |  |  |  |
 | FV-S29-04 | [S29](stages/S29-release-build-pipeline.md) | X | Publish, share, halt and roll-back work on the hosted update service with the real signing key (`ota-update.md`). Stand-in: the stand-in server. |  |  |  |
 | FV-S29-05 | [S29](stages/S29-release-build-pipeline.md) | X | The production update channel is a protected CI environment whose reviewer is not the requester (`ota-update.md`, step 1). Stand-in: the guard's check. |  |  |  |
@@ -127,24 +127,6 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S31-07 | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | X | A real OTP arrives by SMS on the first route and, on the second resend, by the second route. Stand-in: the stand-in OTP route. Runbook part H. |  |  |  |
 | FV-S31-08 | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | F | On a real Android phone, a person examines a sanchalaka's app storage with developer tools and finds one encrypted database and no readable name or number. |  |  |  |
 | FV-S31-09 | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | F | On the reference phone, a person walks the Phase 3 script: invite by the share sheet into WhatsApp, onboarding, 5 households offline, sync, and a lost-phone report by the leader. |  |  |  |
-| FV-S32-01 | [S32](stages/S32-pilot-two-taluks.md) | F | The pilot ran in two taluks, one with poor network and one urban, with 20 to 40 members, for 7 to 14 days, and 500 to 1,500 households were received. The four counts are recorded. |  |  |  |
-| FV-S32-02 | [S32](stages/S32-pilot-two-taluks.md) | F | Every pilot member was invited through the app itself; 0 were entered by script. |  |  |  |
-| FV-S32-03 | [S32](stages/S32-pilot-two-taluks.md) | F | The nightly reconciliation balanced and the ledger chain verified on every night of the pilot (N of N nights, with N recorded). |  |  |  |
-| FV-S32-04 | [S32](stages/S32-pilot-two-taluks.md) | F | The off-site copy was made and its heartbeat arrived on every night of the pilot (N of N). |  |  |  |
-| FV-S32-05 | [S32](stages/S32-pilot-two-taluks.md) | F | Nine in ten members, or more, completed their first sign-in without the technical team. |  |  |  |
-| FV-S32-06 | [S32](stages/S32-pilot-two-taluks.md) | F | The typical time to enrol a family of five was 8 minutes or less by the end of the first week, in each taluk. |  |  |  |
-| FV-S32-07 | [S32](stages/S32-pilot-two-taluks.md) | F | No member's phone failed a speed limit of Part 11 by a wide margin (more than double); phone models, system versions and the slowest timings are recorded. |  |  |  |
-| FV-S32-08 | [S32](stages/S32-pilot-two-taluks.md) | F | For every member, the paper tally equals the households received, held or still on the phone, or each difference is explained in the report. |  |  |  |
-| FV-S32-09 | [S32](stages/S32-pilot-two-taluks.md) | F | A debrief was held on every day of the pilot, and its entry holds no name, number or answer. |  |  |  |
-| FV-S32-10 | [S32](stages/S32-pilot-two-taluks.md) | F | No severity 1 problem is open, and every severity 1 and 2 problem found is fixed with its regression run recorded. |  |  |  |
-| FV-S32-11 | [S32](stages/S32-pilot-two-taluks.md) | F | Every request from a family for correction or erasure during the pilot is on the interim form with a due date (the count is recorded, 0 included). |  |  |  |
-| FV-S32-12 | [S32](stages/S32-pilot-two-taluks.md) | F | The wording changes to the form are agreed and published as the last changes before the freeze, and the committee has signed the form as frozen. |  |  |  |
-| FV-S32-13 | [S32](stages/S32-pilot-two-taluks.md) | F | The pilot report is written, holds no personal data, and has been read by the owner. |  |  |  |
-| FV-S44-01 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | The 90-day lock holds in the real second storage account: a delete by an account administrator is refused. Stand-in: the S3-compatible store. Runbook: `first-deploy.md`, backup section. Gate G1. |  |  |  |
-| FV-S44-02 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | The hosted monthly drill passes all ten steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Gate G1, then monthly. |  |  |  |
-| FV-S46-01 | [S46](stages/S46-procedures-operations-documents.md) | X | On every provider account two-step sign-in is on and the live database is not reachable from the public internet. Stand-in: the policy and `ops/provider-checklist.md`. Runbook: `first-deploy.md`. Gate G1. |  |  |  |
-| FV-S46-04 | [S46](stages/S46-procedures-operations-documents.md) | F | The owners confirm "Who decides" and "Who is told" on every page and fill their private copy with names. Gate G1 for the breach page; G2 for the rest. |  |  |  |
-| FV-S46-05 | [S46](stages/S46-procedures-operations-documents.md) | F | The lawyer has read the breach page (D3). Gate G1. |  |  |  |
 
 ### Sign-off
 
@@ -162,11 +144,32 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | IN-G2-02 | The app's name, logo, colours and store wording (D17) |  |  |  |
 | IN-G2-03 | Boundary files: terms of use, who prepared them, and a yes to 240 taluks (OQ-14) |  |  |  |
 | IN-G2-04 | A native reader has checked all Kannada wording |  |  |  |
-| IN-G2-05 | A device set of at least eight phones in hand |  |  |  |
+| IN-G2-05 | The Android phones and Android tablet of the device set in hand for the Stage 5 run (S53) |  |  |  |
 | IN-G2-06 | A second technical person has run a restore alone |  |  |  |
 | IN-G2-07 | Trainers and support lines ready |  |  |  |
-| IN-G2-08 | The order of waves agreed; a provisional closing date set (D15) |  |  |  |
+| IN-G2-08 | The order of waves agreed, with no field work from 9 to 28 February 2027 (Part 17); a provisional closing date set (D15) |  |  |  |
 | IN-G2-09 | The go-live checklist of master plan Part 19 signed |  |  |  |
+| IN-G2-10 | A place to sync named for each taluk of the first wave, and for each later taluk as it is brought in (Part 8; Part 19) |  |  |  |
+
+### The pilot's results (S32)
+
+Recorded during and after the pilot, which starts only when G1 is signed. G2 needs every one passed.
+
+| ID | Stage | Class | Check | Result | Who | Date |
+| --- | --- | --- | --- | --- | --- | --- |
+| FV-S32-01 | [S32](stages/S32-pilot-two-taluks.md) | F | The pilot ran in two taluks, one with poor network and one urban, with 20 to 40 members, for 7 to 14 days, and 500 to 1,500 households were received. The four counts are recorded. |  |  |  |
+| FV-S32-02 | [S32](stages/S32-pilot-two-taluks.md) | F | Every pilot member was invited through the app itself; 0 were entered by script. |  |  |  |
+| FV-S32-03 | [S32](stages/S32-pilot-two-taluks.md) | F | The nightly reconciliation balanced and the ledger chain verified on every night of the pilot (N of N nights, with N recorded). |  |  |  |
+| FV-S32-04 | [S32](stages/S32-pilot-two-taluks.md) | F | The off-site copy was made and its heartbeat arrived on every night of the pilot (N of N). |  |  |  |
+| FV-S32-05 | [S32](stages/S32-pilot-two-taluks.md) | F | Nine in ten members, or more, completed their first sign-in without the technical team. |  |  |  |
+| FV-S32-06 | [S32](stages/S32-pilot-two-taluks.md) | F | The typical time to enrol a family of five was 8 minutes or less by the end of the first week, in each taluk. |  |  |  |
+| FV-S32-07 | [S32](stages/S32-pilot-two-taluks.md) | F | No member's phone failed a speed limit of Part 11 by a wide margin (more than double); phone models, system versions and the slowest timings are recorded. |  |  |  |
+| FV-S32-08 | [S32](stages/S32-pilot-two-taluks.md) | F | For every member, the paper tally equals the households received, held or still on the phone, or each difference is explained in the report. |  |  |  |
+| FV-S32-09 | [S32](stages/S32-pilot-two-taluks.md) | F | A debrief was held on every day of the pilot, and its entry holds no name, number or answer. |  |  |  |
+| FV-S32-10 | [S32](stages/S32-pilot-two-taluks.md) | F | No severity 1 problem is open, and every severity 1 and 2 problem found is fixed with its regression run recorded. |  |  |  |
+| FV-S32-11 | [S32](stages/S32-pilot-two-taluks.md) | F | Every request from a family for correction or erasure during the pilot is on the interim form with a due date (the count is recorded, 0 included). |  |  |  |
+| FV-S32-12 | [S32](stages/S32-pilot-two-taluks.md) | F | The wording changes to the form are agreed and published as the last changes before the freeze, and the committee has signed the form as frozen. |  |  |  |
+| FV-S32-13 | [S32](stages/S32-pilot-two-taluks.md) | F | The pilot report is written, holds no personal data, and has been read by the owner. |  |  |  |
 
 ### Checks from the stage files
 
@@ -186,7 +189,7 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S39-02 | [S39](stages/S39-withdrawals-erasure-family-requests.md) | F | The lawyer's view on erasure by blanking and on who may ask for a family (D3) is recorded before G1. |  |  |  |
 | FV-S40-01 | [S40](stages/S40-quality-marker-verification-calls.md) | F | On live, a taluk leader makes one real verification call from a physical phone and records the result (gate G2). |  |  |  |
 | FV-S40-02 | [S40](stages/S40-quality-marker-verification-calls.md) | F | After the pilot, the owner confirms or raises each threshold and the agreement target (Part 1: "set after the pilot"). |  |  |  |
-| FV-S41-01 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | X | A push sent through the real Firebase project reaches a real Android phone, and through Apple's service a real iPhone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gates G2 (Android) and G3 (iPhone). |  |  |  |
+| FV-S41-01 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | X | A push sent through the real Firebase project reaches a real Android phone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gate G2. |  |  |  |
 | FV-S41-02 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | F | On two physical phones, an owner freezes another owner's test account and the second phone is signed out at its next action; the third owner's phone shows the alert. |  |  |  |
 | FV-S42-01 | [S42](stages/S42-status-card-ledger-checksum.md) | X | On the hosted live environment the card shows the real nightly copy, restore check and drill times. Stand-in: compose stack rows. Runbook: `ops/runbooks/restore-drill.md` (S44). Gate G2. |  |  |  |
 | FV-S42-02 | [S42](stages/S42-status-card-ledger-checksum.md) | F | The named super admin opens the card on their own phone on five days in a row and reads each item correctly to an owner. |  |  |  |
@@ -194,6 +197,8 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S43-02 | [S43](stages/S43-register-rebuild-phase4-acceptance.md) | X | The Phase 4 build reaches the pilot leaders on the closed track. Stand-in: the release job's artefacts on the emulator. Runbook: `pilot-build.md` part B. Gate G2. |  |  |  |
 | FV-S43-03 | [S43](stages/S43-register-rebuild-phase4-acceptance.md) | F | On live, a taluk leader counts the households of one pilot hobli from the collectors' own lists, and the count equals the Area overview's figure with waiting shown apart (gate G2). |  |  |  |
 | FV-S43-04 | [S43](stages/S43-register-rebuild-phase4-acceptance.md) | F | The committee's own people, not the developer, review the pilot data in the app on live (overview, map, held records, duplicates, a record in their area) and their findings are recorded (gate G2). |  |  |  |
+| FV-S44-01 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | The 90-day lock holds in the real second storage account: a delete by an account administrator is refused. Stand-in: the S3-compatible store. Runbook: `first-deploy.md`, backup section. The master plan completes backups (OP1) in its Stage 5; before the pilot, S03's verified nightly copy and S31's restore of a live copy into a restore target are what exists. Gate G2. |  |  |  |
+| FV-S44-02 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | The hosted monthly drill passes all ten steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Before the pilot, S31's restore of a live copy into a restore target is the restore drill the plan's Stage 3 asks for. Gate G2, then monthly. |  |  |  |
 | FV-S44-03 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | The provider's restore to a chosen minute into a restore target in the live account loses 5 minutes or less. Stand-in: profile `pitr`. Runbook: `restore-point-in-time.md`. Gate G2. |  |  |  |
 | FV-S44-04 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | A forced failover of the hosted database: the API answers readiness again within 10 minutes (engineering default) and 0 receipted records are missing. Stand-in: the connection-drop test. Gate G2. |  |  |  |
 | FV-S44-05 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | X | A migration rehearsal on a live restore target passes before the first release that changes tables. Stand-in: the release workflow. Gate G2. |  |  |  |
@@ -204,8 +209,11 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S45-03 | [S45](stages/S45-monitoring-alerts.md) | X | The SMS providers' real delivery reports feed `otp.delivery`. Stand-in: scripted statuses. Gate G2. |  |  |  |
 | FV-S45-04 | [S45](stages/S45-monitoring-alerts.md) | X | The stores' consoles show the crash figure for the released build, and the daily glance compares it with the app's own count. Gate G2. |  |  |  |
 | FV-S45-05 | [S45](stages/S45-monitoring-alerts.md) | F | The named super admin and one taluk leader read the phones notice in Kannada on a real phone and say what they would do next. Gate G2. |  |  |  |
+| FV-S46-01 | [S46](stages/S46-procedures-operations-documents.md) | X | On every provider account two-step sign-in is on and the live database is not reachable from the public internet. Stand-in: the policy and `ops/provider-checklist.md`. Runbook: `first-deploy.md`. Checked again for every account added since the pilot; before the pilot the same two checks are S03's access-policy and database-port rows. Gate G2. |  |  |  |
 | FV-S46-02 | [S46](stages/S46-procedures-operations-documents.md) | X | The console steps of pages 2, 8 and 10 are walked on the real hosting, store and build-service accounts. Stand-in: the scripted parts. Gate G2. |  |  |  |
 | FV-S46-03 | [S46](stages/S46-procedures-operations-documents.md) | F | The second technical person reads all twelve pages and talks through pages 1, 5, 7 and 10 as a table-top exercise; every unclear step is fixed. Gate G2. |  |  |  |
+| FV-S46-04 | [S46](stages/S46-procedures-operations-documents.md) | F | The owners confirm "Who decides" and "Who is told" on every page and fill their private copy with names. The breach page's draft was confirmed before the pilot (S30). Gate G2. |  |  |  |
+| FV-S46-05 | [S46](stages/S46-procedures-operations-documents.md) | F | The lawyer has read the final breach page (D3). The draft was read before the pilot (S30). Gate G2. |  |  |  |
 | FV-S46-06 | [S46](stages/S46-procedures-operations-documents.md) | F | The committee's support people are named and have read the support process in Kannada. Gate G2. |  |  |  |
 | FV-S47-01 | [S47](stages/S47-named-data-request-weekly-sheet.md) | X | On the hosted test environment the technical team runs the route end to end from the runbook. Stand-in: the compose stack. Runbook: `named-extract.md`. Gate G2. |  |  |  |
 | FV-S47-02 | [S47](stages/S47-named-data-request-weekly-sheet.md) | F | A real super admin and a second approver rehearse the route on the test environment, and the requester opens the file in a spreadsheet app with Kannada shown correctly. |  |  |  |
@@ -258,12 +266,17 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | IN-G3-01 | An Apple developer account in the organisation's name; unlisted or public listing chosen (OQ-24) |  |  |  |
 | IN-G3-02 | The announcement rule signed by senders |  |  |  |
 | IN-G3-03 | Retention and the closing date decided (D15) |  |  |  |
+| IN-G3-04 | The iPhones and the iPad of the device set in hand (Part 16, test 7; the plan's Stage 6) |  |  |  |
 
 ### Checks from the stage files
 
 | ID | Stage | Class | Check | Result | Who | Date |
 | --- | --- | --- | --- | --- | --- | --- |
 | FV-S04-04 | [S04](stages/S04-design-system-gallery.md) | F | The gallery is walked with VoiceOver on a real iPhone. Gate G3. |  |  |  |
+| FV-S05-03 | [S05](stages/S05-welcome-otp-sessions.md) | F | On a physical iPhone, the code is offered by the keyboard's autofill. Checked with S57's iPhone rows. Gate G3. |  |  |  |
+| FV-S06-03 | [S06](stages/S06-encrypted-store-record-bytes.md) | F | On a physical iPhone, after delete and reinstall the app starts as a first run. Checked with S57's iPhone rows. Gate G3. |  |  |  |
+| FV-S29-02 | [S29](stages/S29-release-build-pipeline.md) | X | A signed IPA is built with the organisation's Apple credentials (`release-app.md`, part B). Stand-in: the simulator build and the unsigned archive. Needed for an iPhone pilot only if the Apple account is ready (S31); required at Gate G3. |  |  |  |
+| FV-S41-03 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | X | A push sent through Apple's service reaches a real iPhone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gate G3. |  |  |  |
 | FV-S55-01 | [S55](stages/S55-announcements.md) | X | Through the real Firebase project, an Ordinary and an Important announcement reach a real Android phone with ordinary alerts muted: only the Important one alerts, both are in the inbox. Stand-in: the push stand-in. Gate G3 (iPhone in S57). |  |  |  |
 | FV-S55-02 | [S55](stages/S55-announcements.md) | F | On physical phones, a taluk leader sends to their taluk; a phone with alerts refused shows it at the next open; an Important item stays on Home until "I have read this". |  |  |  |
 | FV-S55-03 | [S55](stages/S55-announcements.md) | F | The senders' announcement rule is agreed by the committee and recorded before the whole state opens. |  |  |  |
@@ -274,7 +287,7 @@ Rows were first drawn from the stage files on 2026-12-20. [F] rows: 120. [X] row
 | FV-S57-04 | [S57](stages/S57-iphone-complete-release-acceptance.md) | X | The 1.1.0 Android build reaches production on Play by staged roll-out and installs over 1.0.0 with waiting records and drafts intact. Stand-in: S53's matrix. Gate G3. |  |  |  |
 | FV-S57-05 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | The device protocol passes on the iPhones and the iPad of the device set, each step recorded with model and system version, with 0 records lost or doubled; background sync measured and recorded. |  |  |  |
 | FV-S57-06 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | By ear, VoiceOver on a real iPhone and TalkBack on a real Android phone read the collection flow, Help, Compose, Sent and the Forms screens in order, in Kannada and English, at the largest text size. |  |  |  |
-| FV-S57-07 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | Every earlier [F] row marked for an iPhone at G3 (S04 gallery, S05 autofill, S06 reinstall, S19 sensor unlock, S41 push) has a recorded result. |  |  |  |
+| FV-S57-07 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | Every row an earlier stage placed under G3 for an iPhone (S04 VoiceOver, S05 autofill, S06 reinstall, S29 signed IPA, S41 push) has a recorded passing result; Face ID or fingerprint unlock is a step of the iPhone device protocol above. |  |  |  |
 | FV-S57-08 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | A pilot iPhone holding the TestFlight build with waiting records installs the store build over it and sends them all (if iPhones took part in the pilot). |  |  |  |
 | FV-S57-09 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | The owners sign gate G3: the whole state opens, or Android opens it alone and the reason is recorded (D8). |  |  |  |
 

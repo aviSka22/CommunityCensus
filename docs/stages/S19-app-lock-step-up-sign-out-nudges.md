@@ -183,7 +183,7 @@ Reached through S18 (already TESTED; not extra dependencies): S01 (native librar
 - [A] Without the first-run marker, a stale PIN hash in the key store is ignored and an OTP is asked (`reinstall-ios`).
 - [A] Screen checklist for Set PIN, Unlock, Why we ask for alerts, App lock, Alert preferences and Sign out: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [A] The three routes are in the route registry and the OpenAPI snapshot; the log scan finds no PIN, secret, nonce or proof.
-- [F] On at least 3 Android phones of the device set, a real fingerprint or face unlocks the app offline, and after the sensor's enrolment changes the PIN still unlocks.
+- [F] On at least 3 Android phones of the device set, a real fingerprint or face unlocks the app offline, and after the sensor's enrolment changes the PIN still unlocks. Gate G1 (the plan's Stage 2 tests the device set).
 - [F] On the reference phone, left unopened in aeroplane mode with records waiting, the 24-hour and 48-hour alerts arrive; for any phone that drops them, the Home banner is seen instead and the phone model is recorded.
 - [F] On a real Android phone, a screenshot of Review is refused or comes out blank.
 

@@ -208,7 +208,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [A] Screen checklist for "Encryption not available": five states as described; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; works offline.
 - [F] On a physical Android phone, a database file copied off the phone cannot be opened without the key.
 - [F] On a physical Android phone, adding and then removing a fingerprint leaves 20 saved records readable.
-- [F] On a physical iPhone, after delete and reinstall the app starts as a first run (run in S57).
+- [F] On a physical iPhone, after delete and reinstall the app starts as a first run. Checked with S57's iPhone rows. Gate G3.
 
 ## Completion conditions
 

@@ -6,7 +6,7 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3 and the p
 
 **PLANNED.** Planned in full; no implementation exists. Field stage: people run the pilot; engineering does the fixes.
 
-It starts when gate G1 opens (roadmap, "Release gates"), not when a session is free. No later stage depends on it: Phase 4 proceeds while the pilot runs.
+It starts when gate G1 opens (roadmap, "Release gates"), not when a session is free: it is never READY before the owner has signed G1, whatever the state of S31. No later stage depends on it: Phase 4 proceeds while the pilot runs. Its own results are rows under gate G2 in `docs/FIELD-VERIFICATION.md`, because the Android opening needs the pilot accepted.
 
 ## Goal and why it is needed
 
@@ -51,11 +51,11 @@ Requirement codes delivered here: none; verifies in the field the codes of Phase
 
 Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostics/report`, the breach page draft and the families' request page (S30); the publish job, the pilot update channel and the release gate (S29); practice mode (S20); the read-only held list and the lifecycle actions (S27); reconciliation and check-ins (S17); the upgrade test (S21).
 
-**Inputs and stand-ins.** Every input here is people's work. None has an engineering stand-in, because the pilot is the real thing; the rehearsal on synthetic data in S31 is what engineering can prove beforehand. All are rows under gate G1 in `docs/FIELD-VERIFICATION.md`.
+**Inputs and stand-ins.** Every input here is people's work. None has an engineering stand-in, because the pilot is the real thing; the rehearsal on synthetic data in S31 is what engineering can prove beforehand. All are input rows under gate G1 in `docs/FIELD-VERIFICATION.md`; this stage's own criteria are rows under G2.
 
 | Input | Who | Until it arrives |
 | --- | --- | --- |
-| S01 to S31 ACCEPTED: every [F] and [X] row under G1 has a recorded result | A person, with the technical team | The pilot does not start |
+| Gate G1 open: S01 to S31 TESTED, and every row under G1 in FIELD-VERIFICATION passed (rows an earlier stage placed under G2 or G3, such as iPhone checks, wait for those gates) | A person, with the technical team | The pilot does not start |
 | Hosted test and live environments provisioned by `first-deploy.md` (D14) | Avi | The pilot does not start |
 | The body that owns the data and the store account; the closed track (D2); the permanent application ID (OQ-22) | Committee, the owner | The pilot does not start |
 | The lawyer's written view on consent, children and the notice (D3) | Committee | The pilot does not start |
@@ -64,7 +64,8 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 | A native reader's check of the Kannada collection flow and the place names (OQ-16) | Not yet named | The pilot does not start |
 | Named owners, super admins and data team; the no-misuse rule signed (D6) | Committee | The pilot does not start |
 | SMS sender registered; the second OTP route working | Avi | The pilot does not start |
-| Pilot taluks, leaders, members and trainers; slips or stickers; paper tallies | Committee | The pilot does not start |
+| Pilot taluks, leaders, members and trainers; slips or stickers; paper tallies; a named place to sync in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") | Committee | The pilot does not start |
+| Pilot dates clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17; Part 21, "confusion with the national census") | Committee, the owner | The pilot is not held in those weeks |
 | A reference phone | Avi | Timings are taken from members' phones only |
 | The owner's sign-off of gate G1 | The owner | The pilot does not start |
 
@@ -79,7 +80,7 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 
 Engineering's part, in order. Each numbered item leaves a dated entry in `docs/pilot/`, with IDs and numbers only.
 
-1. **Before day 1.** Confirm from FIELD-VERIFICATION that every G1 row has a result and the gate is signed. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the update pilot group and the form test group, and the TestFlight date is set if iPhones take part. Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
+1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the update pilot group and the form test group, and the TestFlight date is set if iPhones take part. Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
 2. **Every morning.** Run `ops/daily-check` and write its nine numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, phones not seen for 3 days, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
 3. **Every debrief.** Take the trainers' problems, give each a line in `docs/pilot/problems.md` with a severity (1, 2 or 3), an owner and a state. A family, a member or a village is never named there; a record is given by its ID or household reference.
 4. **Severity 1** (a record lost, or data seen by someone who should not see it): stop the release or fix it the same day; tell the owners the same day; start `data-breach.md` if data was seen. **Severity 2** (collection or sync blocked for many members): fix within a day. **Severity 3**: the next weekly release.
@@ -98,7 +99,7 @@ Engineering's part, in order. Each numbered item leaves a dated entry in `docs/p
 
 ## Database changes
 
-None planned. A fix that needs one follows data-model section 9: additive only, rehearsed on a restore target, through the release gate.
+None planned. A fix that needs one follows data-model section 9: additive only, rehearsed on a restore target by the steps of `pilot-build.md` part F (S31; S44 automates them later), through the release gate.
 
 ## API changes
 
@@ -164,7 +165,7 @@ What is measured, and how. Every measure is a number.
 
 ## Completion conditions
 
-- This stage has no [A] or [X] criteria. It is IN PROGRESS from the day gate G1 opens and ACCEPTED when every row above has a recorded result in FIELD-VERIFICATION. TESTED is not claimed for it on its own.
+- This stage has no [A] or [X] criteria. It is IN PROGRESS from the day gate G1 opens and ACCEPTED when every row above has a recorded passing result in FIELD-VERIFICATION, where the rows sit under gate G2. TESTED is not claimed for it on its own.
 - The plan's "Before moving on" for the pilot holds: severity 1 and 2 problems are fixed, and the form's wording changes are agreed.
 - Every fix released during the pilot has a release record that shows the release gate passed.
 - A failed check is recorded as failed, with its number. Whether the pilot is repeated or extended is the owner's decision.

@@ -17,7 +17,7 @@ Used with exactly these meanings in this file, in PROGRESS and in every stage fi
 | IN PROGRESS | A session has begun the work. | The stage file's Progress notes show which activities are done and which remain. |
 | IMPLEMENTED | Every activity is done and the code is committed, but at least one [A] criterion has no recorded passing result. | The open criteria are listed in the stage file. |
 | TESTED | Verified by everything a development session and CI can run. The next stage may start. | Every [A] criterion has a recorded passing result, and every [X] criterion has passed against its stand-in. Every [F] and [X] criterion is entered in [FIELD-VERIFICATION](FIELD-VERIFICATION.md). |
-| ACCEPTED | Also verified by people, real phones and real accounts. | Every [F] and [X] criterion of the stage has a recorded result in FIELD-VERIFICATION. |
+| ACCEPTED | Also verified by people, real phones and real accounts. | Every [F] and [X] criterion of the stage has a recorded passing result in FIELD-VERIFICATION. A stage with a row under a later gate (an iPhone check, for example) becomes ACCEPTED at that gate. |
 
 Criteria classes, used in every stage file:
 
@@ -28,7 +28,7 @@ Criteria classes, used in every stage file:
 Rules:
 
 - TESTED lets work move on. It never means field-verified, and no document may say it does.
-- ACCEPTED is needed only at the three release gates below. Nothing reaches real members without it.
+- ACCEPTED is reached at the three release gates below. Nothing reaches real members before the gate that covers them is signed.
 - A failed [F] or [X] check opens a fix rated by the severity scale in `.claude/rules/tests-ci.md`. Severity 1 and 2 fixes come before any new stage.
 - BLOCKED is not used for accounts, hosting, legal review, credentials or other things people arrange. Those are inputs with stand-ins ([plan-amendments](plan-amendments.md), PA-02).
 - A status change is made in three places in the same commit: the stage file, this file, PROGRESS.
@@ -43,15 +43,15 @@ Rules:
 
 ## Release gates
 
-The only points where engineering waits for people. Each gate's checklist is in [FIELD-VERIFICATION](FIELD-VERIFICATION.md).
+The only points where engineering waits for people. Each gate's checklist is in [FIELD-VERIFICATION](FIELD-VERIFICATION.md): every [F] and [X] criterion is a row there under the gate that first needs it, which is the gate the criterion names, or else the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57). The inputs people supply are rows there too (PA-23).
 
 | Gate | Opens | Needs |
 | --- | --- | --- |
-| G1 Pilot | Real members in two taluks use the pilot build | S01 to S31 ACCEPTED; test and live environments provisioned by the runbook; the people's inputs listed for the pilot |
-| G2 Android opening | First districts on Android | S33 to S54 ACCEPTED; the go-live checklist signed |
-| G3 Complete first release | The whole state, Android and iPhone | S55 to S57 ACCEPTED |
+| G1 Pilot | Real members in two taluks use the pilot build | S01 to S31 TESTED; every row under G1 passed: the inputs for the pilot, test and live provisioned by the runbook, and the checks of S01 to S31 placed there; the owner's sign-off |
+| G2 Android opening | First districts on Android | G1 signed; S33 to S54 TESTED; every row under G2 passed, including the pilot's results (S32 ACCEPTED) and the go-live checklist (S54); the owner's sign-off |
+| G3 Complete first release | The whole state, Android and iPhone | G2 signed; S55 to S57 TESTED; every row under G3 passed, including the iPhone checks earlier stages placed there; the owner's sign-off |
 
-Engineering does not wait at a gate. Stages after S31 do not depend on S32, so Phase 4 proceeds while the pilot runs.
+A gate opens only when every row under it has passed. A stage becomes ACCEPTED when all its rows have passed, so one with a row under a later gate is ACCEPTED at that gate. Engineering does not wait at a gate. Stages after S31 do not depend on S32, so Phase 4 proceeds while the pilot runs; S32 itself is never READY before the owner has signed G1.
 
 ## Phase 1. First record end to end (master plan Stage 1)
 
@@ -165,4 +165,4 @@ Outline only. These have no stage files and no acceptance criteria yet; see [the
 
 ## If the whole state must open sooner
 
-The master plan (Part 17) names what to defer, in this order: the Forms area (S56), iPhone (S57), announcements (S55), verification calls in the app (part of S40), dark theme (part of S04), profile photo (part of S25). It recommends deferring nothing in Phases 1 to 5. Deferring is the owner's decision; record it in OPEN-QUESTIONS and change the lines above.
+The master plan (Part 17) names what to defer, in this order: the Forms area (S56), iPhone (S57), announcements (S55), verification calls in the app (part of S40), dark theme (part of S04), profile photo (part of S25). It recommends deferring nothing in Phases 1 to 5. Deferring is the owner's decision: record it as a row in [plan-amendments](plan-amendments.md), from Part 17's list, then change the lines above.

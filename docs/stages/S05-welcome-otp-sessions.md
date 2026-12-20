@@ -183,7 +183,8 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [A] "Signed in" passes at start with an expired session, and with no first-run marker old tokens are ignored.
 - [A] Screen checklist for Welcome and language, Mobile number, OTP and This number is not invited: five states as described; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [X] A real code arrives by SMS through MSG91 on a registered sender and template (stand-in proven now; hosted test environment at G1).
-- [F] On a physical Android phone and a physical iPhone, the code is offered by the keyboard's autofill (iPhone in S57).
+- [F] On a physical Android phone, the code is offered by the keyboard's autofill. Gate G1.
+- [F] On a physical iPhone, the code is offered by the keyboard's autofill. Checked with S57's iPhone rows. Gate G3.
 
 ## Completion conditions
 

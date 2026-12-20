@@ -185,8 +185,9 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 - [A] With alerts refused on the emulator, an owner alert appears in the inbox at the next open.
 - [A] The five routes pass good, bad and repeat tests, are in the registry, `routes.yaml` and the OpenAPI snapshot, and refuse the upload credential and the special callers as S23's oracle says.
 - [A] Screen checklist for "+ Freeze an account" and the changed notice screen: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says.
-- [X] A push sent through the real Firebase project reaches a real Android phone, and through Apple's service a real iPhone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gates G2 (Android) and G3 (iPhone).
+- [X] A push sent through the real Firebase project reaches a real Android phone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gate G2.
 - [F] On two physical phones, an owner freezes another owner's test account and the second phone is signed out at its next action; the third owner's phone shows the alert.
+- [X] A push sent through Apple's service reaches a real iPhone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gate G3.
 
 ## Completion conditions
 

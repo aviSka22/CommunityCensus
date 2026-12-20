@@ -49,7 +49,7 @@ The levels, tools and where each test runs are in `docs/architecture/test-strate
 ## Recording results
 
 - Write actual results in the stage file: the criterion, pass or fail, the measured value, the command and CI run or the device and person, and the date. "Expected to pass" is not a result.
-- A stage is TESTED when every [A] criterion has a recorded pass and every [X] criterion has passed against its stand-in. Every [F] and [X] criterion is entered in `docs/FIELD-VERIFICATION.md`, where a person records its result.
+- TESTED and ACCEPTED mean exactly what `docs/ROADMAP.md` says; that is their only definition. Every [F] and [X] criterion is entered in `docs/FIELD-VERIFICATION.md`, under its gate, where a person records its result.
 - TESTED never means verified on real phones. Say so wherever a reader might assume it.
 - A test is never weakened, skipped or deleted to make a stage pass. If a test is wrong, say why in the stage file.
 - A failed [F] or [X] check opens a fix rated by the severity table below. Severity 1 and 2 fixes come before any new stage.
