@@ -25,18 +25,22 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 ## The questions
 
 - The first release asks only the questions in Part 7. Do not add a question, even a useful one. Future expansion is not permission to collect more.
-- Core questions change only with an owner's approval, and only after the committee's form freeze (decision D4).
+- Core questions change only with an owner's approval. Form version 1 is the Part 7 questions with the plan's three additions, until the committee's form freeze (decision D4) settles the final content.
+- A phone that meets a form version it does not understand uses the last version it does. Collection is never blocked by a form.
 - No Aadhaar, card numbers, health questions or photographs.
 
 ## The collection flow
 
-- Five steps: consent, place, household, members, review. Form steps show "Step 2 of 5".
+- Five steps: consent, place, household, members, review. Form steps show "Step 2 of 5". On-screen behaviour is `docs/architecture/design-system.md` section 7.
+- The head typed in the household step becomes member 1, already filled in. "Who is answering" is asked at the end of the members step.
 - Every answer is written to storage as it is given. Leaving a form never asks a question, because the draft is already saved.
 - Nothing times out while a form is open.
-- If the family does not agree to be counted, nothing about it is stored (see OQ-11 for the declined tally).
+- If the family does not agree to be counted, nothing about it is stored. The app shows the remembered village with a Change button and adds one to that village's declined tally.
+- The app never removes a draft by itself. A member may discard their own unfinished draft after a confirmation; it is then erased. A saved record can never be discarded.
 - Each household stores its consent record: time, notice version, the two answers, the adult who answered, the collector.
 - Hard checks block Next with the reason beside the question. Soft checks warn, can be passed with one tap, and flag the record.
 - Names are the only free typing in the core form. Number questions open the number keypad.
+- Text is normalised (NFC, trimmed, spaces collapsed) at Save, never while typing. Same-name and duplicate checks use the shared comparison key, which has one set of test vectors for the phone and the server.
 
 ## Location
 

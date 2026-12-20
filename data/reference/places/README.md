@@ -19,10 +19,19 @@ The key columns hold the English names exactly as they are spelt in `data/bounda
 
 | Value | Meaning | Count |
 | --- | --- | --- |
-| `high` | One well-established spelling; the session is confident of it | 184 taluks, 26 districts |
-| `check` | Look at this one first. More than one spelling is in use, the taluk is new, or the name has a special form | 56 taluks, 5 districts |
+| `high` | One well-established spelling; the session is confident of it | 181 taluks, 26 districts |
+| `check` | Look at this one first. More than one spelling is in use, the taluk is new, or the name has a special form | 59 taluks, 5 districts |
 
-`other_spellings_or_note` gives the other spellings seen in use, or the reason for the mark. It is there for the person checking, not for the app.
+`other_spellings_or_note` gives the other spellings seen in use, or the reason for the mark. It is there for the person checking. Stage S14 may load the listed spellings as search aliases; they are never displayed.
+
+`high` does not mean checked, and it does not mean no other spelling exists. A second AI review on 2026-12-19 found the same kinds of variant among rows marked `high`. The native reader must read all 271 names, not only the marked ones.
+
+## House style, for the reviewer to confirm or change
+
+- A name that ends in a consonant sound is written with the final virama where that form is common in print (ಬೀದರ್, ಔರಾದ್, ಹುಮನಾಬಾದ್, ಶಹಾಬಾದ್). Local administration often writes these without it (ಬೀದರ). The reviewer chooses one style and applies it to every such name.
+- Names ending in "-ur" are written with the final vowel (ಕಡೂರು, ಮಾಲೂರು), with one exception marked `check` (ಹುಲಸೂರ).
+- Short forms keep full stops and one space (ತಿ. ನರಸೀಪುರ, ಎಚ್.ಡಿ. ಕೋಟೆ). The reviewer may prefer ಹೆಚ್.ಡಿ. ಕೋಟೆ.
+- Two-part names are written with a space, not a hyphen (ರಬಕವಿ ಬನಹಟ್ಟಿ).
 
 ## Things a stage must handle
 
@@ -65,3 +74,4 @@ For completeness; the boundary files also name these.
 | Date | Who | What was checked |
 | --- | --- | --- |
 | 2026-12-19 | AI coding session | Written. Not reviewed. |
+| 2026-12-19 | A second AI review, during the planning revalidation | Found no spelling it could call wrong with confidence. Raised leads on about twelve rows; four more rows were marked `check` and the house style above was written down. Not a native review. |

@@ -1,0 +1,102 @@
+# Release and operations
+
+How the app is built, signed, distributed and updated, and how the server is deployed, backed up and watched. Source: master plan Parts 11, 15, 19 and 20, with PA-07, PA-08, PA-13 and PA-16. Conventions are in `.claude/rules/ops.md`. Decisions: ADR-0028 (toolchain), ADR-0029 (build and distribution), ADR-0030 (deployment), ADR-0031 (observability).
+
+Nothing here claims a deployment has happened. Everything is built and proven against stand-ins, and the real step is a written runbook run when the account or credential exists. Each such step is an [X] row in `docs/FIELD-VERIFICATION.md`.
+
+## 1. Toolchain (checked on 2026-12-19; re-checked when S01 starts)
+
+| Item | Fact or rule | Source |
+| --- | --- | --- |
+| Expo SDK | 58.0.0 is the latest stable: React Native 0.88, React 19.3, Node 22.13 or later | docs.expo.dev/versions/latest |
+| Android | Android 7 and later; compile level 37, target level 36. Google Play requires target level 36 for new apps and updates. | Same page; Google's target-level page |
+| iPhone | iOS 16.4 and later; Xcode 26.4 or later | Same page |
+| "Android SDK 58" | Does not exist. 58 is the Expo SDK number. | |
+| New Architecture | Mandatory since SDK 55. Every native library must support it. | Expo guide |
+| Encrypted database | `expo-sqlite` with the build option `useSQLCipher: true`. Without it the key instruction silently does nothing. Not usable in Expo Go. | Expo SQLite page |
+| Background work | At the phone's discretion, at least 15 minutes apart, stops when the app is swiped away | Expo BackgroundTask page |
+
+**Rule.** S01 uses the latest stable Expo SDK on the day it starts and records the exact SDK, Node, Python and PostgreSQL versions in ADR-0028. Lockfiles are committed. The full list of native libraries for the first release is installed in S01, so the binary is stable before the pilot. An upgrade is a planned item (M01), never a side effect. The minimum Android and iOS versions are not raised during the count.
+
+## 2. Builds
+
+- **Three variants** with different application IDs, so they install side by side: development, preview (testers and the pilot), production. The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before S31 (OQ-22). Until then a placeholder is used.
+- **Version.** A version members can see, plus a build number that only ever rises, set by CI. Every request carries version, build number, update ID, platform and system version; the check-in stores them.
+- **What CI produces on every release tag:** a signed Android App Bundle for Google Play; signed APKs for 32-bit and 64-bit ARM phones; an iPhone simulator build on every change; and a signed iPhone archive (IPA) once Apple credentials exist. CI uses a throwaway signing key; real keys are referenced by secret name only.
+- **CI checks on the release build:** not debuggable; operating-system backup off; no clear-text traffic; SQLCipher present; download size reported for both ARM targets (limit about 40 MB).
+- **Archive.** Every released build, its source maps and checksum are kept. Upgrade tests install them.
+- **Build service.** Expo's build and update service by default, which the plan budgets, with a local path kept working in CI (native project generation, then Gradle, and Xcode on a macOS runner) so there is no lock-in. These services carry code, never family data.
+
+## 3. Signing and key custody
+
+- A phone must never need an uninstall to change how it gets the app, because an uninstall destroys unsent records. So one signing identity per platform, for the whole census.
+- Android: Play App Signing, with a separate upload key. Any APK handed out directly is the Play-signed universal APK, never an upload-key build.
+- The app signing keys, the update signing key, the receipt keys, the TLS key and its spare, the backup key, both store accounts, the domain, the SMS account and the hosting account's recovery details are each held by two named people from the moment they are created. The list is `ops/secrets-inventory.md`.
+
+## 4. Distribution: what really works
+
+| Route | Use | Limits |
+| --- | --- | --- |
+| Google Play, production track, India | Main route for Android | Needs the organisation's developer account |
+| Google Play, closed track | The pilot | Testers are invited by email address |
+| Play-signed APK by direct link | Fallback for Android phones without Play access | The member must allow installs from that source, and Play Protect may warn. From 2027 Google is extending developer verification to all installs on certified phones: the developer must be verified and the package registered, so this route also needs the organisation's verified identity. No India date was published when checked. Updates do not arrive by themselves: the app's own version check tells the member. |
+| Apple App Store, unlisted distribution | Main route for iPhone: reachable only by a direct link, which suits an invitation-only app | Needs the organisation's Apple account and full App Review; requested from Apple by form |
+| Apple App Store, public listing | Fallback if unlisted distribution is refused | Full App Review |
+| TestFlight | The pilot only | 10,000 testers; a build stops working after 90 days, which would strand unsent records, so it is never the main route |
+| Ad hoc installs | The device set only | About 100 registered devices a year (not verified at Apple's own pages) |
+| Apple Enterprise Program | Not used | For an organisation's own employees only |
+
+There is no way to install an iPhone app outside these routes in India.
+
+## 5. Updates
+
+- **Store release** for anything that changes native code or the phone database.
+- **Over-the-air update** for wording and small fixes: staged to a pilot group, then a share of members, then everyone, and able to be rolled back. The client, its channel and its signing certificate are compiled into each build from S01. The publish job refuses an update whose database version or byte-format version differs from the build it targets.
+- **Pilot group and form test group** (OQ-19): members flagged on the server by an owner or super admin; the check-in tells the phone its update channel and test group.
+- **Way back.** A store build cannot be replaced by an older one. The way back is: halt the roll-out, roll back the over-the-air update, or release a fixed build with a higher number. Stored records are never part of what is rolled back.
+- **Old versions** keep uploading for the whole census. A minimum version applies to new collection only. CI replays the recorded requests of every released version against the current server.
+
+## 6. Deployment (PA-16)
+
+- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator.
+- **A compose file for local work and CI only:** PostgreSQL with PostGIS, and an S3-compatible store with object lock standing in for the file store and the off-site copy.
+- **Configuration** is typed and read from the environment; the server refuses to start when a required name is missing or when a development-only option is set on live. `ops/env/` holds example files with names only.
+- **Environments:** development, test (mirrors live, synthetic data only), live. Real family data exists only on live.
+- **Provider checklist** (`ops/provider-checklist.md`): region in India; PostgreSQL version; PostGIS and each extension used; no superuser needed; point-in-time restore; a standby in another zone; write-once storage in a second account; TLS ending on a key the team holds; a connection limit above the pool sizes.
+- **First deployment** is `ops/runbooks/first-deploy.md`: provision, set secrets, migrate, deploy, smoke test. The smoke test (`ops/smoke/`) uses the demonstration sign-in and a synthetic record on test, and read-only checks on live.
+- **Each release** follows the release checklist: all automated tests pass; the upgrade test; any database change rehearsed on a restore target; a restore point marked; a staged roll-out; the smoke test; a written way back.
+- **Technical-team access:** named personal accounts, two-step sign-in on every provider, database access only through a logged route.
+
+## 7. Backups and restore
+
+Five layers, as master plan Part 15. In detail:
+
+1. The nightly off-site copy is a logical dump taken from an exported snapshot, so it is independent of the hosting provider. It is encrypted to a public key whose private half is held by the two key holders, off the database host.
+2. The highest ledger number in that snapshot goes into a manifest stored with the copy. The secured marker is published only from the manifest, after the stored object is read back and its checksum matches ([sync-protocol.md](sync-protocol.md), section 10).
+3. The copy is held in write-once storage for 90 days from the first real data.
+4. An automated restore-and-verify runs weekly; the full drill runs monthly: restore to a restore target, compare the household count, the last ledger number and its hash, verify the whole chain, apply the erasure list, record the time and result on the status card.
+5. **Restore target** (PA-13): a short-lived, isolated database inside the live account, unreachable by test builds, destroyed after the run, with the destruction logged.
+6. The monthly offline copy also carries the portable export ([data-export.md](data-export.md)). The last three offline copies are kept.
+
+Targets: lose no more than 5 minutes of data; be running again within 4 hours.
+
+## 8. Watching the system (ADR-0031)
+
+- **Logs** are structured: request ID, member ID, route, status, milliseconds. Never content.
+- **App errors** are posted with an allow-list of fields to the server's own diagnostics route and stored in the one database. Native crash rates come from the stores' consoles. A hosted error service abroad is rejected: it leaves India and captures screen text by default.
+- **From outside:** one uptime check, a heartbeat from each nightly job (a missed heartbeat alerts, because a dead server cannot report itself), and one alert channel that reaches the technical team by phone.
+- **A CI canary** seeds marked synthetic names, numbers, codes and tokens, runs the suite, then scans logs, diagnostics, push payloads and audit rows. Any hit fails the build.
+- **Alerts and thresholds** are those of master plan Part 20, plus TLS certificate and domain expiry.
+- Built before the pilot (S30); completed in S45.
+
+## 9. Procedures and routine
+
+One page each, in `ops/runbooks/`: the ten of master plan Part 15, plus changing a key or certificate, and updating place lists. Each states the trigger, the first fifteen minutes, the steps, who decides, who is told, and how recovery is confirmed. The breach page is drafted before the pilot. A routine calendar lists the nightly, daily, weekly, monthly and yearly jobs of Parts 15 and 20, renewals included.
+
+## 10. Sizing
+
+A busy day is under one submission a second on average. One small application server and a small managed database are enough. Targets, measured in S51: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; the basic overview under 2 seconds; 10,000 check-ins in an hour. CI holds a smoke level from S08: 200 records a second for 2 minutes.
+
+## 11. Handed over with the system
+
+An architecture note (this folder), the runbooks, the data dictionary, the administrators' guide in Kannada, the release checklist, the secrets inventory, and the source code.

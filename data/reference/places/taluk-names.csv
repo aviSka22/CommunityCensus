@@ -56,7 +56,7 @@ Chamarajanagar,Gundlupet,ಗುಂಡ್ಲುಪೇಟೆ,high,
 Chamarajanagar,Hanur,ಹನೂರು,high,
 Chamarajanagar,Kollegal,ಕೊಳ್ಳೇಗಾಲ,high,
 Chamarajanagar,Yelandur,ಯಳಂದೂರು,high,
-Chikkaballapur,Bagepalli,ಬಾಗೇಪಲ್ಲಿ,high,
+Chikkaballapur,Bagepalli,ಬಾಗೇಪಲ್ಲಿ,check,A renaming to Bhagyanagara (ಭಾಗ್ಯನಗರ) was reported as approved by the state cabinet in July 2025; not confirmed here. Confirm the official name.
 Chikkaballapur,Cheluru,ಚೇಳೂರು,check,new taluk
 Chikkaballapur,Chikkaballapur,ಚಿಕ್ಕಬಳ್ಳಾಪುರ,high,
 Chikkaballapur,Chintamani,ಚಿಂತಾಮಣಿ,high,
@@ -97,8 +97,8 @@ Davanagere,Nyamathi,ನ್ಯಾಮತಿ,high,
 Dharwad,Alnavar,ಅಳ್ನಾವರ,check,ಅಳ್ನಾವರ್
 Dharwad,Annigeri,ಅಣ್ಣಿಗೇರಿ,high,
 Dharwad,Dharwad,ಧಾರವಾಡ,high,
-Dharwad,Hubballi,ಹುಬ್ಬಳ್ಳಿ,high,
-Dharwad,Hubballi Urban,ಹುಬ್ಬಳ್ಳಿ ನಗರ,check,translated from Urban; confirm the official Kannada name
+Dharwad,Hubballi,ಹುಬ್ಬಳ್ಳಿ,check,ಹುಬ್ಬಳ್ಳಿ ಗ್ರಾಮೀಣ may be the clearer form beside Hubballi Urban
+Dharwad,Hubballi Urban,ಹುಬ್ಬಳ್ಳಿ ನಗರ,check,ಹುಬ್ಬಳ್ಳಿ ಶಹರ may be the local official form; ಹುಬ್ಬಳ್ಳಿ ನಗರ is translated from Urban. Confirm.
 Dharwad,Kalghatgi,ಕಲಘಟಗಿ,check,ಕಲಘಟಗಿ is usual; ಕಲಘಟ್ಗಿ seen
 Dharwad,Kundgol,ಕುಂದಗೋಳ,high,
 Dharwad,Navalgund,ನವಲಗುಂದ,high,
@@ -230,7 +230,7 @@ Vijayapura,Kolhar,ಕೊಲ್ಹಾರ,check,ಕೋಲ್ಹಾರ
 Vijayapura,Muddebihal,ಮುದ್ದೇಬಿಹಾಳ,high,
 Vijayapura,Nidagundi,ನಿಡಗುಂದಿ,high,
 Vijayapura,Sindagi,ಸಿಂದಗಿ,high,
-Vijayapura,Talikote,ತಾಳಿಕೋಟೆ,high,
+Vijayapura,Talikote,ತಾಳಿಕೋಟೆ,check,ತಾಳಿಕೋಟಿ
 Vijayapura,Tikota,ತಿಕೋಟಾ,check,ತಿಕೋಟ
 Vijayapura,Vijayapura,ವಿಜಯಪುರ,high,
 Yadgir,Gurmitkal,ಗುರುಮಠಕಲ್,check,ಗುರುಮಿಠಕಲ್

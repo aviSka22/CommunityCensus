@@ -6,53 +6,56 @@ This file is an index. It holds no status, history, dates or stage detail. Hard 
 
 ## Governing documents
 
-| Document | Holds | The only place for |
-| --- | --- | --- |
-| `docs/master-plan.md` | The approved master plan | What is being built. It wins over everything else. Never edit it. |
-| `docs/ROADMAP.md` | One line per stage | The order of work, each stage's status, what the status words mean |
-| `docs/PROGRESS.md` | The ledger | Current position, work in progress, blockers, the newest handoff note |
-| `docs/stages/SNN-*.md` | One file per stage | Scope, tests, acceptance criteria and progress notes of that stage |
-| `docs/OPEN-QUESTIONS.md` | Decisions and questions | Anything undecided, with the stages it affects |
-| `docs/decisions/` | One file per decision | Architecture decisions and their reasons |
-| `docs/TRACEABILITY.md` | Requirement to stage map | Proof that every requirement has a stage |
-| `.claude/rules/` | Conventions by area | How code and documents are written |
+| Document | The only place for |
+| --- | --- |
+| `docs/master-plan.md` | What is being built. Its text is never rewritten. |
+| `docs/plan-amendments.md` | Every change to the master plan, with the reason. It wins where it differs. |
+| `docs/ROADMAP.md` | The order of stages, each stage's status, the status words, the release gates |
+| `docs/PROGRESS.md` | Current position, work in progress, the newest handoff note |
+| `docs/stages/SNN-*.md` | One stage: activities, tables, routes, screens, tests, criteria, progress notes |
+| `docs/architecture/` | Designs shared by several stages. Start at `system-overview.md`. |
+| `docs/decisions/` | Why each decision was made and what was rejected |
+| `docs/OPEN-QUESTIONS.md` | Anything undecided; the few decisions that need the owner |
+| `docs/FIELD-VERIFICATION.md` | Checks that need people, real phones or real accounts, and the gate checklists |
+| `docs/TRACEABILITY.md` | Proof that every requirement has a stage |
+| `.claude/rules/` | Conventions for writing code and documents, by area |
 
-`docs/final-draft-plan.md` is an earlier draft kept for history. Where it differs, the master plan wins.
+`docs/final-draft-plan.md` is an earlier draft kept for history.
 
 ## Before starting work (compulsory, in this order)
 
 1. Read this file.
 2. Read `docs/ROADMAP.md`.
 3. Read `docs/PROGRESS.md`.
-4. Read the stage file for the stage you will work on, and no other stage file unless it is a dependency.
-5. Check that stage's dependencies, acceptance criteria, outstanding tasks and blocking decisions.
+4. Read the stage file you will work on and the documents under its "Read first". No other stage file unless it is a dependency.
+5. Check that stage's dependencies, inputs and stand-ins, acceptance criteria, outstanding activities and open decisions.
 6. Inspect the actual repository (files, tests, git log) before assuming anything is implemented. A document that says "planned" or "started" is never proof that code exists. If documents and repository disagree, the repository is the fact: correct the documents first.
 
-Do not start a stage that is not READY. Do not start any implementation until the user says so.
+Implementation starts only when the owner's one instruction to start is quoted in `docs/PROGRESS.md`. After that, take stages in roadmap order, each when it is READY, without asking between stages. Stop and ask the owner only for a decision listed in Part A of `docs/OPEN-QUESTIONS.md` or for a severity 1 problem. For anything else, follow the documented default and record what you did.
 
 ## At the end of every session (compulsory)
 
 1. Record exactly what was completed, in the stage file's Progress notes.
 2. Record what remains.
-3. Update the stage's status, using only the status words defined in `docs/ROADMAP.md` and the evidence each requires.
+3. Update the stage's status, using only the status words in `docs/ROADMAP.md` and the evidence each requires.
 4. Update `docs/ROADMAP.md` and `docs/PROGRESS.md` to match, in the same commit.
-5. Record the tests performed and their actual results (numbers, device, command), not what was expected.
-6. Document blockers, open questions and dependencies in `docs/OPEN-QUESTIONS.md` and link them from the stage file.
+5. Record the tests performed and their actual results (numbers, command and CI run, device), not what was expected.
+6. Enter every [F] and [X] criterion in `docs/FIELD-VERIFICATION.md`. Record new questions in `docs/OPEN-QUESTIONS.md`.
 7. Write a concise handoff note in `docs/PROGRESS.md` saying precisely where the next session must resume. Move the previous note to `docs/progress-archive/` first.
 
-If a session ends part-way through a stage, preserve the exact stopping point (file and step), the completed tasks, the remaining tasks and anything learned that the next session needs.
+If a session ends part-way through a stage, preserve the exact stopping point (file and step), the completed activities, the remaining ones and anything learned that the next session needs.
 
 ## Rules that must never be broken
 
-1. **Never lose a saved record.** No code deletes, overwrites, converts or discards an unsent record or the stored bytes of any record.
+1. **Never lose a saved record.** No code deletes, overwrites or converts an unsent record or the stored bytes of any record. The only two paths that remove bytes are the trim step on the phone after a signed secured marker, and the one audited erasure function on the server.
 2. **Nothing is deleted.** Submissions, ledger, history and audit only ever gain rows. A record leaves the counts only through the two-person paths in the plan.
-3. **The server decides access.** Every route passes the one permission check by role and area and has an entry in the permission matrix.
+3. **The server decides access.** Every route is declared in the route registry and passes the one permission check by role and area.
 4. **No real personal data, secrets or keys in the repository.** Tests and examples use synthetic data only. See `.claude/rules/privacy-and-data.md`.
-5. **Stay inside the master plan.** Add no feature and no technology it does not contain. No microservices, message broker, second database, live sockets or ready-made sync framework. No reports, filters, charts, downloads or population maps in the app.
-6. **Do not change the plan's decisions.** If one looks wrong, write it in `docs/OPEN-QUESTIONS.md`, tell the user, and follow the plan as written.
-7. **Do not download substitutes** for the Karnataka boundary files or the official place lists. The user supplies them. Never edit the files in `data/boundaries/`.
-8. **Never claim more than the evidence shows.** Nothing is IMPLEMENTED or TESTED without the evidence the roadmap requires.
-9. **Label what you write**: confirmed requirement, approved decision, assumption, or unresolved. Use plain language.
+5. **Stay inside the plan.** Add no feature and no technology that the master plan and its amendments do not contain. No microservices, orchestrator, message broker, second database, live sockets or ready-made sync framework. No reports, filters, charts, downloads or population maps in the app.
+6. **Never change a decision silently.** If one looks wrong, write it in `docs/OPEN-QUESTIONS.md`, tell the owner, and follow the documents as written. A change takes effect only as a row in `docs/plan-amendments.md`.
+7. **Do not download substitutes** for the Karnataka boundary files or the official place lists. The owner supplies them. Never edit the files in `data/boundaries/`.
+8. **Never claim more than the evidence shows.** TESTED means verified by a session and CI. It never means verified on real phones, deployed or released. Nothing is deployed, uploaded to a store or accepted until a person records that it was.
+9. **Label what you write**: confirmed requirement, approved decision, engineering default, assumption, or unresolved. Use plain language.
 
 When goals conflict, the plan's order decides: never lose a saved record; keep collection simple for the person holding the phone; least access; every action traceable to a person; fewest moving parts.
 
@@ -74,14 +77,13 @@ Each file in `.claude/rules/` loads only when a file matching its `paths:` list 
 | `tests-ci.md` | Tests, CI, developer tools |
 | `ops.md` | `ops/` |
 
-The paths assume the layout in `docs/decisions/0002-repository-layout.md`. If the layout changes, change the `paths:` lists in the same commit.
+The paths follow `docs/decisions/0002-repository-layout.md`. If the layout changes, change the `paths:` lists in the same commit.
 
 ## Keeping these files small
 
 At the end of every stage:
 
 - Update the ledger and the roadmap.
-- Put each new convention in the rules file for its area, not here.
-- Put each new architecture decision in `docs/decisions/`, each new question in `docs/OPEN-QUESTIONS.md`.
-- Check the limits: this file 100 lines; each rules file about 150; a stage file about 120; `docs/PROGRESS.md` about 120. If any file is over its limit, move content to its proper home before finishing. Run `wc -l` to check.
+- Put each new convention in the rules file for its area, not here. Put a design shared by several stages in `docs/architecture/`, each new decision in `docs/decisions/`, each new question in `docs/OPEN-QUESTIONS.md`.
+- Check the limits with `wc -l`: this file 100 lines; each rules file about 150; a stage file about 200 and never over 300; `docs/PROGRESS.md` about 120; a decision file about 40. If a file is over its limit, move content to its proper home before finishing.
 - Never copy the same fact into two files. Link to its one home.

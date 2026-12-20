@@ -1,124 +1,122 @@
-# Open questions and pending decisions
+# Open questions and decisions
 
-The one place for anything that is undecided. Stage files, the roadmap and the ledger link here by ID and do not restate the question.
+The one place for anything undecided, and for how each earlier question was settled. Stage files, the roadmap and the ledger link here by ID and do not restate the question.
 
-- **Part A** is the master plan's own list of decisions (D1 to D17), in the plan's words. Nothing in it has been answered by this planning work.
-- **Part B** is questions found while planning (OQ-01 onward): things in the plan that contradict each other, are unclear, or are missing.
-- **Part C** is outside dependencies: things people must supply.
-- **Part D** points to what the plan itself says it could not verify.
+- **Part A**: the few decisions that need the owner. Nothing else waits for him.
+- **Part B**: the master plan's own seventeen decisions (D1 to D17), and where each stands.
+- **Part C**: questions raised by planning (OQ-01 onward), and how each was settled.
+- **Part D**: inputs that people supply, with the stand-in used until each arrives.
+- **Part E**: what the master plan says it could not verify.
 
-How statements are labelled across the planning documents:
+**The rule** (plan amendment PA-02). A decision that the master plan makes with a recommendation is adopted as the default. A question that technical research and established practice can settle is settled with a documented default. Accounts, hosting, legal review and credentials are inputs with stand-ins and never block engineering. The owner can overrule any default; the change is recorded here and in `docs/plan-amendments.md`.
 
-| Label | Meaning |
-| --- | --- |
-| Confirmed requirement | Stated in the master plan as confirmed, or carrying a requirement code |
-| Approved decision | A design choice the master plan makes; recorded in [decisions/](decisions/README.md) |
-| Assumption | Taken as true so that planning could continue. Needs the user's confirmation. |
-| Unresolved | Nobody has decided. Work that depends on it follows the plan as written, or waits. |
+**States.** *Owner decision*: only the owner can settle it. *Default adopted*: work follows the stated default, which the owner may overrule. *Resolved*: settled, with the document that holds the answer. *Input*: something people supply.
 
-When something here is settled: write the answer and who gave it under the item, change its state to RESOLVED, and update the stage files that cite it. Do not delete the item.
+## Part A. Decisions that need the owner
 
-## Part A. The master plan's decisions that need approval
-
-From "Decisions that need your approval" in the master plan. State of every row: OPEN (no answer is recorded in the repository), except D5, which is partly answered (see the note under the table). The plan says the first six block the build or the pilot.
-
-| ID | Decision | The plan's recommendation | Who decides | Needed before (plan) | Stages |
-| --- | --- | --- | --- | --- | --- |
-| D1 | Team and money: one developer or two, and the first release at about Rs 26 to 33 lakh | Two developers. Tell the committee the new figure before any work starts. | Avi, then the committee | Anything is built | Start gate for all |
-| D2 | The body that owns the data and both store accounts | The registered organisation, under its exact legal name. Apply for the D-U-N-S number now. Agree the fallback in writing. | Committee | The pilot | Blocks S24, S39, S42; gates exit of S23 |
-| D3 | One adult answering for the whole family, children's details, and the wording of the notice | Go ahead as designed only with a lawyer's written view | Committee, with a lawyer | The pilot | Blocks S24; gates S10, S23; affects S30 |
-| D4 | The frozen form: the core questions, the three additions, the list of 26 names, the ration card wording | Accept the three additions | Committee | Stage 2 ends | Gates exit of S08 to S11 and S16 |
-| D5 | The source for hobli, village and ward lists, and for Kannada names of districts and taluks | One official source, agreed and dated | Avi, then the committee | Stage 2 ends | Gates exit of S11, S16; completion of S27 |
-| D6 | Named people: two or three owners, the super admins, the data team. And the written no-misuse rule they sign. | At least two owners | Committee | The pilot | Blocks S24 |
-| D7 | Where the data team manages the form | In the app's Forms area. The alternative is one small web page, at about the same cost. | Avi | Stage 6 | Blocks S41 |
-| D8 | The order of opening | First districts on Android, the whole state with the complete release. iPhone never holds Android back. | Avi, then the committee | Stage 5 | Blocks S39 |
-| D9 | How named data leaves the system before the analytics application exists | Only by the request route in Part 12, plus the weekly totals sheet without names | Committee | Stage 5 | S35 follows the recommendation |
-| D10 | Quality essentials in the first release: duplicate review in the app, the quality marker, verification calls, the online "already counted" check, door slips | Yes to all five | Avi, then the committee | Stage 4 | S12, S28, S31 follow the recommendation |
-| D11 | The meaning of "district-level leadership" | The admin role assigned to a district, not an eighth role | Avi | Stage 3 | S17 follows the recommendation |
-| D12 | Three behaviours that differ from the final draft: other people's records are read online only, a switched-off member's waiting records are held for review, and phones trim only after Secured | Approve all three | Avi | Stage 2 | S13, S14, S21, S22 follow the recommendation |
-| D13 | The default location rule | Try everywhere. Required only where a district asks for it. Never blocks saving. | Avi, then the committee | Stage 2 | S12 follows the recommendation |
-| D14 | Hosting provider, a monthly budget, and the outside security test | A managed PostgreSQL in India with a standby. Rs 16,000 to 32,000 a month. One quote for the test. | Avi | Stages 1 and 5 | Blocks S03; gates exit of S37; affects S34, S36 |
-| D15 | How long named data is kept after closure, and a provisional closing date | A review date one year after closure, set with the lawyer | Committee | The whole state opens | Gates the opening after S42; on the checklist in S39; C01 |
-| D16 | The contract between Avi and the committee: who owns the code, duties as the party handling the data, support after launch | In writing before work starts | Avi and the committee | Anything is built | Start gate for all |
-| D17 | The app's name and store wording | The organisation's name in front, and nothing that reads as the government census | Committee | Stage 5 | Blocks S39 |
-
-**D5, partly answered on 2026-12-19 by Avi.** Kannada names of districts and taluks: Avi told the planning session to write them itself ("all these Kannada names you only manually write"), in place of waiting for a source. They are in [data/reference/places/](../data/reference/places/README.md): 31 districts and 240 taluks, written by the session, with 61 marked for a first look. No native Kannada reader has checked them, so they are awaiting review and not final (master plan Part 6; OQ-16). Still OPEN under D5: the source for hobli, village and ward lists, and whether the committee agrees (the plan names "Avi, then the committee").
-
-"Stage" in the "Needed before" column means the master plan's stage, which is a phase in [ROADMAP](ROADMAP.md).
-
-Where a row says a stage "follows the recommendation", the stage is planned exactly as the master plan recommends and is not blocked. The decision still needs the user's yes before that stage is marked TESTED.
-
-**For later, not now** (the plan's words): website or desktop for the analytics application (A01); whether it gets a read-only analyst role (A01); each Priority 3 item (X01 to X04); a visual designer for two weeks at the start, which the plan recommends and does not budget (would affect S04).
-
-## Part B. Questions raised by planning
-
-State of every item: OPEN. "Meanwhile" is what the stage plans assume so that work is not stopped; each is an assumption until the user confirms it.
-
-**OQ-01. Requirement codes that the plan places before the things they need.** Part 18. CO2 (entries outside the member's area) is listed in both Stage 2 and Stage 3; areas and assignments only exist from Stage 3. EN8 (Home shows photo, role, area) is in Stage 2; profile photo and roles arrive in Stage 3. Meanwhile: CO2 is delivered in S22; EN8 is started in S15 and completed in S19 and S22. Stages: S15, S19, S22.
-
-**OQ-02. How are leaders and owners told things before announcements exist?** Parts 3, 9, 12, 14, 18. EN6 tells a leader about a new phone (Stage 3). Owner alerts go "by push" with a daily digest (Stage 4). Collectors are told the result of a correction (Stage 4). The weekly totals sheet is delivered "to the inbox" (Stage 5). But push, the inbox and system messages are all part of announcements, which is Stage 6 and is also on the plan's list of things that may be deferred. Meanwhile: S20 adds a plain read-only list of system notices in the Announcements tab; S32 adds push and owner alerts; S40 adds leader-written announcements on top. This pulls a small part of Stage 6 forward and needs the user's yes. Stages: S20, S32, S35, S40.
-
-**OQ-03. When are backups built?** Parts 3, 8, 18. OP1 is assigned to Stage 5, but Stage 1 requires backups from the first day and one restore, Stage 2 needs a verified nightly off-site copy for the Secured state, and Stages 3 and 4 each need a restore drill. Meanwhile: S03 sets up continuous backup and a checksummed nightly off-site copy; S34 completes OP1 (write-once lock, monthly offline copy, scripted drill, procedures). Stages: S03, S07, S14, S34.
-
-**OQ-04. Do taluk leaders use the map?** Parts 3, 4, 5, 13. MA1 says the map is for admins and above, and the role table in Part 5 adds the map at admin level. The permission matrix gives taluk leaders the map for their own taluks and lets them assign from it, and Part 13 says a taluk leader sees the card for their own taluk only. Meanwhile: the matrix is followed (taluk leaders get their own taluk's card). Stages: S17, S27.
-
-**OQ-05. How many people does an erasure need?** Parts 3, 4, 9. QL4 says two people. The matrix says an owner confirms with a second person, or a super admin "with an owner". The table in Part 9 says it is asked by any leader and confirmed by an owner and one more owner or super admin, which reads as three people. Unresolved. Stages: S25, S30.
-
-**OQ-06. Other places where the matrix and the text differ.** Parts 4, 5, 9, 13. (a) Withdrawal: Part 9 says asked by an admin and confirmed by a super admin; the matrix also lets owners and super admins propose and owners confirm. (b) Part 5 gives hobli leaders "reviews" in the Team tab; the matrix gives them no review action. (c) Verification calls are by "leaders one level up" in Part 13, listed under admins in Part 5, and allowed from taluk leader upward in the matrix. Meanwhile: the matrix is followed in every case, because the plan generates the permission tests from it. Stages: S17, S30, S31.
-
-**OQ-07. Can a data team member ask for a correction to a household they collected?** Parts 3, 4. Data team members collect like everyone else, and CO11 lets a collector raise a correction on their own record, but the matrix says "Raise a correction request: Data team, No". Unresolved; the matrix is followed meanwhile. Stages: S17, S29.
-
-**OQ-08. Numbers the plan leaves open.** Various parts. OTP limits per number, per phone and per network address; lifetimes of the two sign-in tokens; online "already counted" checks allowed per day; broadcasts allowed per sender per day; the threshold of the reading alarm and of the repeated-refusals alarm; thresholds for each quality check (too fast, too many in a day, how far from the village); how long an approval request lives before it expires; how often totals refresh ("every few minutes"); the low free-space warning level. Meanwhile: each stage proposes a value, records it, and asks. Stages: S05, S12, S18, S20, S25, S26, S31, S32, S40.
-
-**OQ-09. Technical choices the plan leaves open.** Parts 8, 10, 11. The byte format of a saved record; the receipt signature scheme and how its key is kept and changed; the sign-in token format; the sound-alike key for Kannada and English names; the job-queue implementation inside PostgreSQL; the database migration tool and access library; how map shapes are stored and drawn in the app; the CI service and the build and update service; error-report and uptime services; the file store; the second OTP provider. None may add infrastructure the plan leaves out. Each is decided in the stage that first needs it and recorded as a decision file. Stages: S01, S02, S05, S06, S07, S14, S18, S19, S27, S28, S34, S37.
-
-**OQ-10. Repository layout.** Part 11. The plan names the app's layers and the server's modules but no folder layout. Meanwhile: the layout in [ADR-0002](decisions/0002-repository-layout.md), an assumption. The path scopes of the rules files depend on it. Stages: S01.
-
-**OQ-11. The declined tally.** Part 7. When a family does not agree to be counted, "nothing about it is stored" except one added to a declined tally for that village. The plan does not say whether the tally stays on the phone or goes to the server, who sees it, or what it is for. It has no requirement code and is not in the data sketch. Unresolved. Stages: S10.
-
-**OQ-12. The demonstration sign-in and "ask to leave".** Parts 3, 19. EN7 reaches "sample data only" but the plan does not say how sample data is kept apart from the register. Settings offers "ask to leave" because stores expect a way to close an account; the plan marks that expectation unverified, and does not say what the request does in a system with no deletion. Meanwhile: "ask to leave" creates a request to the member's leader, who may deactivate. Stages: S19, S23.
-
-**OQ-13. An Apple account for early iPhone builds.** Parts 17, 18, 19. Stage 1 delivers test builds for Android and iPhone, but the Apple account in the organisation's name depends on D2 and is expected only "before the pilot". Which account is used until then is not stated. Stages: S01, S42.
-
-**OQ-14. The Karnataka boundary files.** Part 13. State: PARTLY RESOLVED. (a) The files in the repository: RESOLVED on 2026-12-19. The user supplied them and asked for them to be saved and used; they are in `data/boundaries/`, unchanged, with checksums and the checks done in [PROVENANCE](../data/boundaries/PROVENANCE.md). They hold 31 districts and 240 taluks, as the plan records. No substitute is ever downloaded. (b) Terms of use: OPEN. The supplied README names KGIS (KSRSAC, Government of Karnataka) as the base source and states no licence. (c) Who prepared the files, including the seven rebuilt or drawn taluks: OPEN. (d) A yes to 240 as the list of taluks; the plan could not confirm the official number: OPEN. Meanwhile (assumption): the supplied 240 are the list the app uses. (e) Kannada names for districts and taluks: written by the session on the user's instruction, in `data/reference/places/`; a native reader's check is still needed (see D5). (f) Two taluks lack LGD codes and four lack KGIS codes: the stages use the area's own ID and treat the codes as attributes. Stages: (b) to (e) gate completion of S27; affects S11.
-
-**OQ-15. Who changes the form and the location rule before the Forms area exists?** Parts 7, 17, 18. Stage 2 needs versioned forms and a working location rule; the data team's Forms area (FM1, FM4) arrives in Stage 6. Meanwhile: the technical team publishes form versions and sets the rule from reviewed files, as the plan's deferral table already describes for a deferred Forms area. Stages: S08, S12.
-
-**OQ-16. Who writes and reviews Kannada wording?** Parts 6, 17. The plan requires Kannada written first by a native speaker and not machine translated, and lists "Kannada wording" as an input to Stage 2, without naming who supplies it. Meanwhile: any Kannada written in a coding session is marked as awaiting native review and is never treated as final. On 2026-12-19 the user told the session to write the Kannada names of districts and taluks itself (see D5); that covered place names, and whether it extends to the app's wording has not been asked. Stages: S04, S38, and every stage with screens.
-
-**OQ-17. Schedule details.** Part 17. The text says the whole state opens about 10 May 2027 and the chart shows 11 May. The chart starts Stage 4 on the same day as the pilot, while Part 18 says Stage 4 depends on the pilot data. The roadmap here is one ordered list; with two developers some stages could run side by side, and which ones is not decided. No dates are tracked in these planning documents. Stages: ordering of S24 and S25 onward.
-
-**OQ-18. What sends a record to Held, and what happens to out-of-area entries?** Parts 3, 10. Held is for a switched-off member's records "or failed a serious check", but no check is named as serious. CO2 says out-of-area entries are "flagged for review" without saying who reviews or what the review decides. "Returned" records appear in the screen list without a definition. Unresolved. Stages: S21, S22, S29.
-
-**OQ-19. The test group and the pilot group.** Parts 7, 11. Form changes go to "a test group of phones" and over-the-air updates to "a pilot group" first. How a phone joins either group, and who decides, is not stated. Stages: S08, S37, S41.
-
-**OQ-20. Acceptance steps a coding session cannot do.** Parts 16, 18. Many acceptance criteria need real phones, older members, trainers, an outside security firm or the committee. The plan does not say who runs them or how results come back. Meanwhile: a stage with such steps stays IMPLEMENTED until a person records the result in the stage file. Stages: S16, S24, S33, S37, S38, and any stage with a reference-phone timing.
-
-## Part C. Outside dependencies
-
-From Parts 17 and 21 of the master plan. State is as the plan records it; nothing newer is known to the repository.
-
-| Dependency | Who | State (per the plan) | Gates |
+| # | Decision | Needed before | What happens until then |
 | --- | --- | --- | --- |
-| The registered body, its D-U-N-S number, a website on its own domain | Committee | Not started | S23 exit, S24, S39, S42 |
-| Google and Apple developer accounts | Committee, with Avi | Not started | S23 exit, S24, S39, S42 |
-| SMS sender and OTP template registration | Avi | Not started | S05 (a stand-in route is used until then) |
-| The frozen form, the 26 names, the ration card wording | Committee | Open | S16 exit |
-| Hobli, village and ward lists | Avi, then the committee | No source chosen | S11 exit |
-| A native reader's check of the Kannada district and taluk names in `data/reference/places/` | Not named | Names written 2026-12-19; not yet checked | S11 exit, S27 exit |
-| The Karnataka boundary files in the repository | The user | Supplied 2026-12-19, in `data/boundaries/` | S27 (start no longer blocked) |
-| Terms of use and preparer of the boundary files | The user | Not stated in the files | S27 exit |
-| Kannada wording by a native speaker | Not named (OQ-16) | Unknown | Every stage with screens; S38 |
-| The lawyer's review | Committee | Not started | S23 exit, S24 |
-| Name, logo and colours | Committee | Placeholders until supplied | S04, S39 |
-| A low-cost reference phone; a device set of at least eight | Avi | Not stated | S07, S16, S37, S42 |
-| Pilot taluks, their leaders and trainers | Committee | Not named | S24 |
-| Slips or stickers for counted households | Committee | Not stated | S24 |
-| A second developer, or at least a second technical person | Avi | Undecided | S34; D1 |
-| An outside security tester and a quote | Avi | No quote yet | S37 |
-| Trainers and the committee's support people | Committee | Not named | S38, S39 |
-| The announcement rule signed by senders | Committee | Not stated | S40 exit |
+| 1 | Approve the roadmap and plan amendments, and give one instruction to start | Any implementation | Nothing is built |
+| 2 | OQ-22: the permanent application ID for Android and iPhone, and which account publishes first | The first store upload (gate G1) | A placeholder ID is used in development and preview builds |
+| 3 | D15: the closing date and how long named data is kept | Gate G3, and the closure tools | No closure or retention job exists |
+| 4 | Three go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3) | Each gate | Engineering continues past each gate; nothing reaches real members |
 
-## Part D. What the plan says it could not verify
+Defaults the owner may wish to look at, because each is a product choice made on his behalf. No action is needed for work to proceed.
 
-The master plan ends with 24 unverified points ("What could not be verified"). They are not copied here. Those that can change a stage: the official number of taluks (OQ-14, S27); Google Play's rules for an app that records caste, and whether stores require an account-closing option (S19, S39); how the encrypted database and key store behave on low-cost Android phones across system updates (S06, S16); that some Android phones hold back push alerts (S32, S40); the number of villages and wards, about 30,000 (S11); how well duplicate matching works on Kannada and English names (S28); whether the chosen host offers a read-only copy of the database (S03, S36).
+| Default | Where |
+| --- | --- |
+| A member may discard their own unfinished draft | OQ-21, PA-11 |
+| The viewing switch governs browsing; review tasks can always read their own records | PA-14 |
+| A full export may be released outside backup custody only by two owners | OQ-23, PA-09 |
+| The iPhone app is distributed unlisted, by link | OQ-24, PA-08 |
+| The declined tally is a count per village, shown on no screen | OQ-11 |
+| A record is held only because of the member's or phone's state, never its content | OQ-18 |
+| Erasure needs two approvers, one of them an owner | PA-20 |
+
+## Part B. The master plan's decisions
+
+From "Decisions that need your approval" in the master plan. The plan's wording and recommendation are in the plan; this table says where each stands.
+
+| ID | Decision | State | Effect on the work |
+| --- | --- | --- | --- |
+| D1 | Team and money | Owner and committee; a matter between people | Not an engineering gate (PA-02) |
+| D2 | The body that owns the data and the store accounts | Input | Needed at G1 for store uploads. Placeholders until then. |
+| D3 | One adult answering for the family; children's details; the notice wording | Input: the lawyer's written view | Needed at G1, before real family data. The design follows the plan. |
+| D4 | The frozen form | Default adopted: the Part 7 questions with the three additions are form version 1, with placeholder sub-community names | Final content needed at G1 |
+| D5 | Source of hobli, village and ward lists, and Kannada names | Partly answered. On 2026-12-19 Avi told the planning session to write the Kannada names of districts and taluks itself; they are in `data/reference/places/`, awaiting a native reader's check. The source for lists below taluk is an input. | Synthetic lists below taluk until supplied; real lists and the native check needed at G1 |
+| D6 | Named owners, super admins and data team, and the rule they sign | Input | Needed at G1 |
+| D7 | Where the data team manages the form | Default adopted: in the app's Forms area | S56 is planned on it |
+| D8 | The order of opening | Default adopted: first districts on Android, then the whole state with the complete release | Gates G2 and G3 |
+| D9 | How named data leaves the system before analytics | Default adopted: only by the request route, plus the weekly totals sheet | S47 |
+| D10 | Quality essentials in the first release | Default adopted: all five | S15, S37, S40 |
+| D11 | "District-level leadership" | Default adopted: the admin role assigned to a district | S22 |
+| D12 | Three behaviours that differ from the draft | Default adopted: all three | S16, S17, S27, S28 |
+| D13 | The default location rule | Default adopted: try everywhere; required only where set; never blocks saving | S15 |
+| D14 | Hosting provider, budget, the outside security test | Input | The local production-like stack stands in. A provider checklist is ready (S03). Hosted environments needed at G1; the outside test at G2. |
+| D15 | Retention after closure, and a closing date | **Owner decision** | Before G3 and C01 |
+| D16 | The contract between Avi and the committee | A matter between people | Not an engineering gate |
+| D17 | The app's name and store wording | Input, with a placeholder name | Needed at G2 for the store listing |
+
+"For later, not now" in the plan: website or desktop for analytics (A01); a read-only analyst role (A01); each Priority 3 item (X01 to X04); a visual designer for two weeks at the start (would improve S04; not budgeted).
+
+## Part C. Questions raised by planning
+
+| ID | Question | State | Answer and where it lives |
+| --- | --- | --- | --- |
+| OQ-01 | Requirement codes placed before what they need | Resolved | CO2 is delivered in S28. EN8: the name in S18; photo, role and area in S25. |
+| OQ-02 | How leaders and owners are told things before announcements exist | Resolved | PA-03: inbox in S26, push in S41, composing in S55, one model |
+| OQ-03 | When backups are built | Resolved | PA-04: scripts in S03, completed in S44 |
+| OQ-04 | Do taluk leaders use the map | Resolved | The matrix reading: their own taluk card. `docs/architecture/security.md` section 6. |
+| OQ-05 | How many people an erasure needs | Resolved | PA-20 |
+| OQ-06 | Other places the matrix and the prose differ | Resolved | The matrix wins. Readings in security.md section 6. |
+| OQ-07 | Corrections to a data team member's own entries | Resolved | A leader of the area raises it; a different data team member applies it |
+| OQ-08 | Numbers the plan leaves open | Resolved | Defaults in security.md section 10, kept in one configuration table, reviewed at each gate. Quality-check thresholds are set as defaults in S40. |
+| OQ-09 | Technical choices the plan leaves open | Resolved | ADR-0021 to ADR-0036 |
+| OQ-10 | Repository layout | Resolved | ADR-0002, adopted |
+| OQ-11 | The declined tally | Default adopted | A count per village on the phone, sent as a number at check-in, stored on the server, shown on no screen in the first release. It is kept for the closing method note. |
+| OQ-12 | The demonstration sign-in, and "ask to leave" | Resolved | Demonstration numbers reach the test environment only (security.md section 1). "Ask to leave" sends a request to the member's leader, who deactivates the member (S27). |
+| OQ-13 | An Apple account for early iPhone builds | Resolved | Simulator builds in CI need no account. Builds for real iPhones need the organisation's account ([X]). |
+| OQ-14 | The Karnataka boundary files | Partly resolved | (a) In the repository since 2026-12-19, unchanged, in `data/boundaries/`. (b) Terms of use, (c) who prepared them, (d) a yes to 240 as the list of taluks: inputs, needed at G2 when the map reaches members. (e) Kannada names: written, awaiting a native reader (D5). (f) Missing codes: the area's own ID is the key. |
+| OQ-15 | Who changes the form before the Forms area exists | Resolved | The technical team publishes versions from reviewed files until S56 |
+| OQ-16 | Who writes and reviews Kannada wording | Input | A session writes it marked "awaiting review". A named native reader must check the collection flow before G1 and everything before G2. On 2026-12-19 Avi told the session to write the district and taluk names itself; whether that extends to the app's wording has not been asked. |
+| OQ-17 | Schedule details | Noted | No dates are tracked in these documents. No effect on the work. |
+| OQ-18 | What sends a record to Held; out-of-area entries; "returned" | Default adopted | `docs/architecture/sync-protocol.md` section 7 and `data-model.md` section 5 |
+| OQ-19 | The form test group and the update pilot group | Resolved | Flags set on the server; the check-in tells the phone |
+| OQ-20 | Acceptance steps a session cannot do | Resolved | PA-01 and `docs/FIELD-VERIFICATION.md` |
+| OQ-21 | May a member discard a draft | Default adopted | Yes, their own unfinished draft, after a confirmation; it is erased (PA-11). The app never removes a draft by itself. |
+| OQ-22 | The permanent application ID, and which account publishes first | **Owner decision** | It cannot be changed after the first upload. Part A, row 2. |
+| OQ-23 | Who may release a full export outside backup custody | Default adopted | Two owners. No release route is switched on until the owner confirms; custody runs only. |
+| OQ-24 | iPhone listing: unlisted or public | Default adopted | Unlisted, by link; public listing as the fallback. Owner's choice before G3. |
+| OQ-25 | How a collector reports a record entered by mistake | Default adopted | A correction request of the kind "this record should not exist", taken by a leader to the two-person withdrawal path |
+| OQ-26 | A village or hamlet missing from the picker | Default adopted | Helper text: choose the main village the hamlet belongs to. A typed hamlet name would be a new form question, for the form freeze (D4). |
+| OQ-27 | Signed over-the-air updates need a paid plan tier | Default adopted | Updates are signed. If the tier is not taken, code updates are switched off and wording is served from the census server. The cost is the owner's call. |
+
+When something here changes: write the answer and who gave it, change the state, and update the stage files that cite it. Do not delete a row.
+
+## Part D. Inputs people supply
+
+From Parts 17 and 21 of the master plan. No input blocks a stage: each has a stand-in, and each is a row in `docs/FIELD-VERIFICATION.md` under the gate that needs it.
+
+| Input | Who | Stand-in until it arrives | Needed at |
+| --- | --- | --- | --- |
+| The registered body, its D-U-N-S number, a website | Committee | Placeholder name and IDs | G1 |
+| Google and Apple developer accounts | Committee, with Avi | CI signing key; simulator builds | G1 |
+| SMS sender and OTP template registration | Avi | The stand-in OTP route, on development and test only | G1 |
+| Hosting account and budget (D14) | Avi | The local production-like stack | G1 |
+| The frozen form, the 26 names, the ration card wording (D4) | Committee | Form version 1 with placeholder names | G1 |
+| Hobli, village and ward lists (D5) | Avi, then the committee | A synthetic list of realistic size | G1 |
+| A native reader for Kannada wording and place names (OQ-16) | Not named | Session-written Kannada marked "awaiting review" | G1 for the collection flow; G2 for the rest |
+| The lawyer's review (D3) | Committee | The design follows the plan | G1 |
+| Named owners, super admins, data team; the signed rule (D6) | Committee | Synthetic members | G1 |
+| Name, logo and colours (D17) | Committee | Placeholder name and palette | G2 |
+| A low-cost reference phone and a device set of at least eight | Avi | The CI emulator | G1 for the reference phone; G2 for the set |
+| Pilot taluks, leaders, trainers, slips or stickers | Committee | None needed for engineering | G1 |
+| A second technical person | Avi | The written runbooks | G2 |
+| An outside security tester | Avi | The scripted attacks of S52 | G2 |
+| Boundary files: terms of use, preparer, a yes to 240 taluks (OQ-14) | Avi | The files as supplied | G2 |
+| Trainers and the committee's support people | Committee | None needed for engineering | G2 |
+| The announcement rule signed by senders | Committee | None needed for engineering | G3 |
+
+## Part E. What the plan says it could not verify
+
+The master plan ends with 24 unverified points. They are not copied here. Checked since, on 2026-12-19: the Expo SDK facts (confirmed); Google Play's one-time fee (25 US dollars, from a secondary source); that iPhone simulator builds need no Apple account (confirmed). Still unverified and able to change a stage: the official number of taluks (S35, S36); Google Play's rules for an app that records caste, and whether the stores require an account-closing option (S27, S54); how the encrypted database and key store behave on low-cost Android phones across system updates (S06, S21); the India date for Android developer verification of directly installed apps (S29, S54); whether the chosen host offers write-once storage and a readable standby (S03, S44, S48).

@@ -6,43 +6,51 @@ paths:
   - "server/app/modules/people/**/*"
   - "server/app/modules/signin/**/*"
   - "server/tests/permissions/**/*"
-  - "data/reference/permission-matrix.*"
+  - "data/reference/permissions/**/*"
+  - "docs/architecture/security.md"
 ---
 
 # Access, approvals and audit
 
-Source: master plan Parts 4 and 9.
+The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9. Signing in proves who a person is; it grants nothing.
 
 ## Access
 
 - Access is decided by two things only: the role a person holds and the area it covers. Not by who invited whom.
 - One permission check, by role, area and action, is used by every request. It is closed by default.
-- The permission matrix of Part 4 is kept as one machine-readable file. The check reads it and the tests are generated from it. Change permissions by changing that file, with the user's agreement, never by special cases in code.
-- Where the matrix and the plan's prose differ, follow the matrix and note the difference under OQ-04, OQ-06 or OQ-07.
+- The permission matrix is kept as two machine-readable files in `data/reference/permissions/`: actions and routes. The check reads them and the tests are generated from them. Never add a special case in code.
+- Where the matrix and the plan's prose differ, the matrix wins. The readings are in security.md section 6.
+- A route the matrix does not list gets a row by the derived-row rules in security.md section 6. Changing a cell of the master plan's own matrix needs the owner.
 - An assignment is one role over one area with start and end dates. A person can hold several.
 - Each level manages only the levels below it, inside its own area.
 - Nobody sees the statewide picture except owners, super admins and the data team's totals.
+- The viewing switch governs browsing only. A read that belongs to a review task follows that task's own row and is logged with the task ID.
 - The permissions reserved for the analytics application exist in the model and stay switched off.
 - The technical team is not a role in the app.
 
 ## Approvals
 
-- Two-person actions go through the one approvals mechanism: named data request, erasure, duplicate mark, withdrawal, form change, new owner, closing the census; and switching off more than 20 members at once.
+- Two-person actions go through the one approvals mechanism: a request, one decision row per confirmer, and a policy per kind.
+- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, bulk switch-off of more than 20, full export release, closing the census.
 - The confirmer is a different eligible person. Nobody approves an action on their own records or their own request.
-- Every approval, and every change to people or forms, asks for the PIN or fingerprint again. The server must be able to tell that the proof is fresh.
-- Whatever can be undone has an undo (reactivate, release a held record, reverse a duplicate mark).
+- Every approval, and every change to people or forms, carries a step-up proof: a keyed hash over a single-use server challenge and the request body, made with a secret the app releases only after a local PIN or fingerprint success. A flag or a timestamp from the phone is never accepted as proof.
+- Whatever can be undone has an undo (reactivate, release a held record, reverse a duplicate mark). A counted record is never sent back to Held.
 
 ## Sign-in and sessions
 
-- OTP goes only to invited or member numbers: six digits, valid 5 minutes, five tries, with limits per number, phone and network address.
-- An invitation is for one number, one role and one area, valid 7 days, used once. Its link carries no secret.
-- One active phone per member. All tokens die on deactivation or a lost-phone report.
+- OTP goes only to invited or member numbers: six digits, valid 5 minutes, five tries, generated on the server, stored hashed, single use. The app shows one wording for every kind of refusal.
+- The stand-in OTP route and any fixed code exist only off live. The live server refuses to start with them configured.
+- Tokens are opaque and stored hashed; every request checks the session, the member's state and the phone binding. The refresh token rotates on every use.
+- One active phone per member. All session tokens die on deactivation, a new phone or a lost-phone report.
+- The upload credential is separate: it sends records and checks in, reads nothing, and survives all of the above. Records that arrive on it alone are held.
+- An invitation is for one number, one role and one area, valid 7 days, used once. Its link carries no secret. There is no invitation SMS.
 
 ## Audit
 
-- Record: sign-ins, invitations, role and area changes, every read of a named record, every record version, every decision on duplicates, withdrawals and erasures, every data request from request to file, form changes, messages sent, settings changed.
-- Each entry holds who, what, when and from which device, with record IDs and no personal details.
-- Append-only and chained to the ledger. Nothing can switch logging off.
+- Record: sign-ins, invitations, role and area changes, every read of a named record, every record version, every decision on duplicates, withdrawals and erasures, every data request from request to file, every export run, form changes, messages sent, settings changed, refusals, failed OTPs and failed step-up proofs.
+- Each entry holds the actor type (member, system, or a named technical person), who, what, when and from which device, with record IDs and no personal details.
+- Reasons are coded. A free-text note stays with its workflow row and is never copied to the audit trail, a digest, a notice or a push.
+- Append-only. Tamper evidence comes from a checkpoint written to the ledger every 5 minutes, not from a per-row chain. Nothing can switch logging off.
 
 ## Conventions added during implementation
 

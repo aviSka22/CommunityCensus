@@ -5,32 +5,46 @@ paths:
 
 # Mobile app
 
-Source: master plan Parts 5 and 11. See also `ui-i18n.md`, `offline-sync.md` and `forms-collection.md` for their areas.
+The design is `docs/architecture/system-overview.md` sections 2 and 3, with `screen-map.md`. Source: master plan Parts 5 and 11. See also `ui-i18n.md`, `offline-sync.md` and `forms-collection.md` for their areas.
 
 ## Shape
 
-- One Expo and TypeScript code base for Android (7 and later) and iPhone (iOS 16.4 and later). Development builds only; Expo Go is never valid evidence, because the encrypted database does not work in it.
-- Layers: components (the design system), screens, services (form engine, record store, sync engine, sign-in, announcements), storage and network (the encrypted database, the secure key store, one network client).
-- Screens do not talk to storage or the network directly. They go through services.
-- One network client. It accepts only the census server's key and one spare.
+- One Expo and TypeScript code base for Android (7 and later) and iPhone (iOS 16.4 and later). Exact versions are in `docs/decisions/0028`. Development builds only; Expo Go is never valid evidence, because the encrypted database does not work in it.
+- Layers: screens, components (the design system), services (form engine, record store, sync engine, sign-in, inbox, places), storage and network. Each talks only to the layer below.
+- Screens do not talk to storage or the network. They hold no text, colour or size of their own.
+- One network client, pinned to the census server's key and one spare.
+- The full list of native libraries is fixed in S01. Adding one later needs a store release and a note in the stage file.
 
 ## Navigation
 
+- Expo Router, with a route group per role, so a role's screens load only when that role opens them.
+- Start-up gates, in order: encryption check, signed in, app lock, onboarding done, update notice, tabs.
 - Never more than four tabs, each with an icon and a word: Home, My entries, Team (leaders only), Announcements. No side menu. Nothing that works only by swiping.
-- One main action per screen, as a full-width button at the bottom.
-- A Back button on every screen. No screen more than three steps from its tab.
-- A collector never passes through a leader's screens to reach Add household, and never sees a menu item for something their role cannot do.
-- Screens for a role (Team, Forms, Status) are loaded only when that role opens them.
+- One main action per screen, as a full-width button at the bottom. A Back button on every screen.
+- The profile row on Home is the one way into Settings, Help, practice and the data team's area.
+- A collector never passes through a leader's screens to reach Add household, and never sees an item for something their role cannot do.
+- Every screen has a row in `docs/architecture/screen-map.md`. Adding or changing a screen updates it.
 - Hiding a screen is never the protection. The server checks every request.
+
+## State
+
+- The member's own work lives in the encrypted database and is read by queries.
+- What the server knows is fetched when a screen opens, kept in memory with its fetch time, and never written to disk.
+- Other people's records are never stored on the phone.
+- Each screen is one of: works offline; shows last-fetched figures with their time; needs network and says so.
 
 ## Low-cost phones
 
-- Limits, timed on the reference phone: the app opens in under 3 seconds; Add household opens in under 1 second; a step changes in under a third of a second; Save completes in under 1 second.
-- The download stays under about 40 MB. Memory does not grow across 200 households in one sitting.
-- Long lists draw only the rows on screen. Villages are searched in the phone's database, not held in memory.
+- Limits, timed on the reference phone with a release build: the app opens in under 3 seconds (cold start, median of 10); Add household opens in under 1 second; a step changes in under a third of a second; Save completes in under 1 second.
+- The download stays under about 40 MB for each ARM target. Memory does not grow across 200 households in one sitting.
+- Long lists draw only the rows on screen. Villages are searched in the bundled places database, not held in memory.
 - Nothing runs in the background except the sync slot the phone grants. No background polling.
 - All counting is done on the server.
-- A stage that adds a screen records its timing on the reference phone.
+
+## Updates
+
+- Store releases for anything native or touching the phone database. Over-the-air updates only for wording and small fixes, signed, staged and able to be rolled back.
+- A phone must never need an uninstall to move between ways of getting the app.
 
 ## Not in the app, ever
 

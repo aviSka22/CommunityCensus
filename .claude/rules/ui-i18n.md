@@ -3,50 +3,57 @@ paths:
   - "apps/mobile/src/design-system/**/*"
   - "apps/mobile/src/screens/**/*"
   - "apps/mobile/src/i18n/**/*"
+  - "tools/i18n/**/*"
+  - "docs/architecture/design-system.md"
+  - "docs/architecture/screen-map.md"
 ---
 
 # Design system, language and accessibility
 
-Source: master plan Parts 5 and 6.
+The values, components and form behaviour are in `docs/architecture/design-system.md`. Source: master plan Parts 5 and 6.
 
 ## Design system
 
-- No screen may use a colour, size or gap that is not in the named values file.
-- Colours are named by job: brand, surface, text, border, success, waiting, error, information.
-- Text sizes: title 22, heading 18, reading text 16, labels 14. Nothing smaller than 14. Line height 1.5.
-- Spacing in steps of 4: 4, 8, 12, 16, 24, 32. Screen edge 16. Between questions 24.
-- Touch targets at least 48 by 48 with 8 between them. Choice rows 56 high.
-- One corner radius. Flat surfaces, thin borders, almost no shadow. One outline icon family, one size, always beside a word.
-- Motion is short and only shows that something was saved, sent or missed. Off when the phone asks for reduced motion.
-- Light by default; dark follows the phone or the member's choice. Both come from the same named values.
+- No screen may use a colour, size or gap that is not in the named values file. A lint rule enforces it.
+- Colours are named by job. Status is never shown by colour alone: one fixed icon and a word every time.
+- Two weights only. No italics, synthetic bold, letter-spacing or all-capitals.
+- Motion is at most 150 milliseconds and only shows that something was saved, sent or missed. Off when the phone asks for reduced motion.
 - A new component is added to the gallery in the same change.
 
-## Every screen
+## The screen checklist
 
-- Defines five states: loading (a shape of the content, a message after 5 seconds), empty, offline (a quiet strip; collection is never blocked), error (what went wrong, what was kept safe, one button to try again), success.
-- Works in both languages, both themes and at the largest text size.
-- Status is never shown by colour alone: an icon and a word every time.
+Every screen, before its stage is TESTED:
 
-## Forms on screen
+- Defines the five states: loading, empty, offline, error, success.
+- Works in both languages with no hard-coded text, in both themes.
+- Shows nothing clipped at three text sizes and 200 percent system scale, proven in the screenshot matrix.
+- Names every control for screen readers, in reading order.
+- Has every touch target at least 48 by 48.
+- Behaves offline as its row in the screen map says.
+- Has its row in `docs/architecture/screen-map.md` up to date.
 
-- The label sits above the field and stays visible. Hint text is never the label.
-- Up to seven choices show as large rows. Longer lists use the searchable picker with recent picks on top.
-- A required question says "required" in words. An error appears beside its question, in words, with an icon.
+## Record states
+
+- Draft shows as Draft; Saved as On this phone ("Sending now" while a request is in flight); Received, Secured and Trimmed as Sent; Held or any flag as Needs attention, with the reason and what to do.
+- Three answer words are fixed and never mixed: Not asked, Not answered, Not said.
 
 ## Language
 
-- No text is written inside a screen. Every word comes from the Kannada and English files. The language can be switched at any time.
-- Kannada is written first, by a native speaker, in everyday spoken words. It is not machine translated. Any Kannada produced in a coding session is a placeholder: mark it as awaiting native review (OQ-16) and never present it as final.
+- Two files, `en.json` and `kn.json`, with identical keys. CI fails on a missing key, a mismatched placeholder or text written inside a screen. A missing Kannada text falls back to English, never to a raw key.
+- Kannada is written first, by a native speaker, in everyday spoken words. It is not machine translated. Any Kannada produced in a coding session is marked as awaiting review in `tools/i18n` and is never presented as final.
+- Use the terms in the glossary. Do not mix "household" and "family" for the same thing.
 - Text wraps to a second line. It is never cut with dots, because a cut Kannada word can change meaning.
-- Dates show as day, month, year. Large numbers group as lakh and crore.
-- Text follows the phone's scaling up to double size without clipping, plus the in-app Normal, Large and Extra large.
+- Never transform text while it is being typed: that breaks Kannada keyboards. Normalise at Save.
+- Dates, times and numbers use the app's own formatters: day, month, year; 12-hour time; Indian time; lakh and crore grouping; Latin digits in both languages. Kannada digits typed into a number field are converted.
+- The consent notice always shows Kannada first.
+- Server messages that reach a member carry a code and parameters, and are worded on the phone in the member's language.
 
 ## Accessibility
 
 - The bar is WCAG 2.1 level AA on the whole collection flow.
-- Contrast: text 4.5 to 1 or better; large text and icons 3 to 1 or better.
-- Every control has a spoken name for TalkBack and VoiceOver in both languages. Reading order runs top to bottom.
+- Contrast: text 4.5 to 1 or better; large text and icons 3 to 1 or better, checked by script.
 - The app works one-handed and in portrait, and does not depend on sound or colour.
+- Nothing times out while a form is open.
 
 ## Conventions added during implementation
 

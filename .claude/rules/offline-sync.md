@@ -7,57 +7,54 @@ paths:
   - "server/app/modules/ledger/**/*"
   - "server/app/worker/**/*"
   - "tools/fault-injection/**/*"
+  - "docs/architecture/sync-protocol.md"
 ---
 
 # Offline storage and sync
 
-The most important code in the project. Source: master plan Part 8. Read `docs/decisions/0005-verified-signed-receipts.md` and `0011-encrypted-phone-storage.md` first.
+The most important code in the project. The specification is `docs/architecture/sync-protocol.md`; the store on the phone is `docs/architecture/security.md` section 5. Read both before touching this code. The code, the tests and the specification must match move for move: change them together.
+
+## Never
+
+- Never delete, overwrite, convert or re-encode the stored bytes of a record, in any app version. Bytes are written once at Save.
+- Never remove record bytes anywhere except the one trim step, after a signed secured marker and 7 days of server time.
+- Never delete, overwrite or recreate a phone database, a key, a draft or the upload credential: not at sign-out, not at a PIN reset, not when another member signs in, not when a key is missing. An unreadable database is set aside and kept.
+- Never mark a record sent on a network reply alone, or act on any unsigned statement from the server.
+- Never refuse a record for its content. The server stores every authentic submission and flags it.
+- Never make collection wait for the network, a live sign-in or the server.
+- Never weaken one of the receipt checks to make a test pass.
 
 ## On the phone
 
-- Records live in an encrypted SQLite database. At every start the app asks for the cipher version and refuses to open collection without one.
-- The key is random, held in the secure key store, and not tied to a fingerprint. The app lock is separate. Wrong PINs never wipe data.
-- On Save the record is turned once into its final bytes, hashed with SHA-256, and written with its hash in one transaction that is flushed before the tick appears.
-- Those bytes are never changed, converted or re-encoded, by any code, in any app version.
-- The app never deletes, overwrites or discards an unsent record. Drafts are never removed by the app.
-- A change before sync makes a new revision; the older bytes stay until the newer revision is Received.
-- Before any change to the phone database's structure, the file is copied, and restored if the change fails.
-- App data stays out of the phone's cloud backup. No export of records to files or other apps.
+- One encrypted database file and key per member. At every start the app asks for the cipher version and refuses to open collection without one.
+- All writes go through one serialised writer, in exclusive transactions, with full synchronous writes. Save is flushed to storage before the tick appears.
+- "Sending" is never written to disk. On disk a record without a verified receipt is Saved.
+- Every revision is kept until the record is trimmed.
+- A change to the database's structure goes through the migration runner: copy, migrate, verify every record hash, restore on failure. Changes are additive only.
+- App data stays out of the phone's cloud backup and device transfer. No export of records to files or other apps.
+- The record store and the sync engine import nothing from React Native. They take storage, network and the clock as interfaces, so they run headless in tests.
 
-## What counts as synced
+## What counts as sent
 
-All four, or the record stays Saved and is sent again:
+All of: the receipt's record ID is the record's own; its hash equals the stored hash of a retained revision; its signature verifies against a key the app carries; its epoch is not older than the phone's. Otherwise the record stays Saved and goes again.
 
-1. The server hashed the exact bytes and got the phone's hash.
-2. The server wrote the submission and its ledger entry in one committed transaction.
-3. Only then it issued a signed receipt: record ID, hash, ledger number, server time, signature.
-4. The phone checked ID, hash and signature, then stored the receipt and marked the record Received in one local transaction.
+## On the server
 
-A successful network reply alone proves nothing.
+- Each item of a batch is handled in its own transaction. One bad item never fails the rest.
+- The submission and its ledger entry are written in one transaction; the receipt is issued only after the commit is confirmed.
+- The projector runs inside a savepoint. Its failure never costs the submission or the receipt; the household is held as `unreadable`.
+- A projector for every byte-format and form version ever released is kept and tested until the census closes.
+- The secured marker is published only from the backup manifest, after the stored copy is read back and verified, and it is signed.
 
-## Sending
+## Compatibility
 
-- Batches of up to 20, oldest first, one request at a time. Each record gets its own answer: receipt, try later, or held. One bad record never fails the rest.
-- The same ID again returns the same receipt. The same ID with different bytes: the first copy stands and an alert is raised.
-- Retry waits: 30 seconds, 2 minutes, 10 minutes, then hourly while the app is open, each with a random offset. Sync now or a change of network retries at once.
-- Background sync is a bonus. The design never depends on it.
-- A minimum app version may be required for new collection, never for uploading what a phone holds. Every released app and form version uploads for the whole census.
-
-## Letting go
-
-- A phone trims a record only after the server has published "secured up to ledger number N" covering it (meaning a verified off-site backup holds it) and 7 more days have passed.
-- Trimming keeps the head's name, the village, the reference and the receipt.
-- If the server asks, phones send again everything after a given ledger number.
-
-## The state machine
-
-- Draft, Saved, Sending, Received, Held, Secured, Trimmed. The written state machine in `docs/decisions/` and the code must match move for move. Change the document and the code together.
-- Member-facing words: Draft, On this phone, Sent, Needs attention.
+- Every released app version and form version uploads for the whole census. A minimum version may stop new collection, never upload.
+- An over-the-air update never changes the phone database's structure or the byte format.
 
 ## Tests
 
-- Every failure case in Part 8's table has an automated or scripted test. A change to this code runs the whole sync failure suite.
-- No test may pass by weakening one of the four conditions above.
+- Every row of the master plan's failure table (Part 8) and of the specification's section 13 has a named test. A change to this code runs the whole fault suite.
+- The state machine has a unit test for every allowed move and every refused move.
 
 ## Conventions added during implementation
 

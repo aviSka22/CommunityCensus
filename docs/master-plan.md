@@ -2,6 +2,8 @@
 
 Dec 19, 2026 · @Avi
 
+> **Amendments.** This plan's text is kept as approved and is not rewritten. Changes made since, each with its reason, are recorded in [plan-amendments.md](plan-amendments.md). Where an amendment and this text differ, the amendment wins.
+
 ## The plan in one page
 
 This is the single plan to build from. It replaces [Arya Idiga census app: final draft plan](https://claude.ai/artifact/LnYFcyVpG77NQAF4uXk1BZ), which stays unchanged for comparison. It was revised on 19 December 2026 after your instruction that detailed analysis belongs in a separate, later application.

@@ -1,0 +1,101 @@
+# Data model
+
+The shape of the server database and the phone database, and the rules for changing them. Source: master plan Part 10 and Part 8. Exact columns are fixed by the stage that creates each table and recorded in `docs/data-dictionary.md`, which every migration updates in the same commit (CI checks this). Conventions for code are in `.claude/rules/database.md`. Decisions: ADR-0021 (bytes and identifiers), ADR-0025 (server foundations).
+
+## 1. Identifiers
+
+| Thing | Identifier | Made by |
+| --- | --- | --- |
+| Household, person | Random UUID (version 4) | The phone, when the draft is created. Kept for life. |
+| Household reference | Device code plus a per-phone counter, for example `K7F-0042` | The phone. The device code is issued by the server at first sign-in. |
+| Member, device, assignment, organisation, invitation, approval, announcement | UUID | The server |
+| Area | A fixed UUID committed in a reference file | Planning time for the state, 31 districts and 240 taluks; the loader for hoblis, villages and wards |
+| Ledger entry | A whole number with no gaps, plus an epoch | The server, under the head-row lock |
+| Form version, question, option | A stable code that is never reused | The form definition |
+
+Supplied codes (LGD, KGIS) are attributes, never keys: two taluks have no LGD code and four have no KGIS code.
+
+## 2. Server tables by group
+
+Stage numbers show where each group is created.
+
+| Group | Tables | Rule | Created in |
+| --- | --- | --- | --- |
+| Submissions | `submission` (record ID, revision, bytes, hash, device, member, form version, received time, ledger number, erased flag) | Added, never changed. The one exception is the erasure function. | S02 |
+| Ledger | `ledger_entry` (number, epoch, event type, subject, content hash, previous hash, entry hash, actor, time); `ledger_head` (one row) | Added, never changed | S02 |
+| Register | `household`, `person` (coded columns from Part 10; added answers as JSON by question code; status; version) | Changed only by the projector applying a ledger event. Can be rebuilt. | S02 tables, S08 projector |
+| History | `household_version`, `person_version` | Added, never changed | S08 |
+| People and access | `member`, `device`, `session`, `otp_code`, `invitation`, `assignment`, `organisation`, `viewing_switch` | Changes are audited | S02, S05, S22 to S28 |
+| Reference | `area`, `area_alias`, `sub_community`, `form_version`, `question`, `option`, `consent_notice` | Versioned. Retired, never removed. | S10, S14 |
+| Workflows | `approval_request`, `approval_decision`, `correction_request`, `duplicate_candidate`, `privacy_request`, `verification_call`, `extract_job`, `erasure_list` | Each step audited | S33, S37 to S40, S47 |
+| Messages | `announcement`, `announcement_recipient`, `push_registration` | Kept to closure | S26, S41, S55 |
+| Operations | `audit_event`, `checkin`, `receipt_log`, `daily_total`, `backup_run`, `reconciliation_run`, `job`, `job_schedule`, `idempotency_key`, `config`, `diagnostic_event` | Added; audit kept a year or more | S02, S08, S17, S30, S34 |
+
+## 3. Rules the database itself enforces
+
+- The application login cannot delete rows, empty tables or change structure. A separate release login runs migrations. Neither is a superuser.
+- `submission`, `ledger_entry`, the history tables and `audit_event` accept additions only. This is enforced by privileges and triggers, with tests that try to break it using the application login.
+- **The ledger.** The next number and the previous entry's hash are taken while holding a lock on the single `ledger_head` row, never from a sequence, so no reader sees entry `n+1` before `n`. Each entry stores its own hash: SHA-256 over a fixed text of its fields.
+- **Erasure** is the one path that blanks stored bytes. One database function does it, callable only with the ID of an approved erasure request. It blanks the personal fields in the register and history, replaces the submission's bytes with a marker that keeps the hash, and adds the ID to `erasure_list`. The list is also written to write-once storage off-site, is applied again after any restore, and is checked by the sync route on every insert.
+- Every household row carries its village, hobli, taluk and district IDs, so "inside my area" is an indexed filter in the query.
+- Indexes from the first stages: area and status; collector and date; mobile number; name key; ledger number. Report indexes are added when the analytics application needs them.
+
+## 4. The projector and the rebuild
+
+One pure function per byte-format version turns a stored submission into register and history rows. It runs when a record arrives, inside a savepoint of the submission's transaction, and it is the same function the register rebuild runs from the first ledger entry. If it fails, the submission and its receipt stand and the household is held as `unreadable`. A projector for every format and form version ever released is kept and tested until the census closes.
+
+## 5. Statuses of a household
+
+Active (counted), Held (not counted until released), Duplicate, Withdrawn, Erased: as master plan Part 10. One shared "counted" filter, defined in S27 and used by every count, is the only definition of "in the counts".
+
+- Held arises only from the hold rules in [sync-protocol.md](sync-protocol.md), section 7. Quality flags never hold a record.
+- A held record is released by a leader in the area. There is no way to send a counted record back to Held.
+- Returned means a leader declined to release a held record, with a reason. It stays Held; if the family is real, it is visited again and entered as a new household.
+- An entry outside the collector's area is Active, carries a flag, and is listed for the leaders of the area it was collected in (CO2).
+
+## 6. Areas
+
+- Levels: state, district, taluk, hobli, village or ward. The state row exists so that state-wide assignments point at an area like any other.
+- The 31 districts and 240 taluks come from `data/boundaries/` and `data/reference/places/`, with fixed IDs committed in `data/reference/places/area-ids.csv` (created in S14). The map stage fills shapes and codes by matching the name pair, and fails on any mismatch.
+- `area_alias` holds other names a place is found by: former district names, older English spellings, short forms and Kannada variants. Aliases are searched, never displayed.
+- Hoblis, villages and wards come from the official source the owner chooses (D5). Until then development and test use a synthetic list of realistic size below the real taluks. Live lists are loaded by the loader script before the pilot.
+
+## 7. Names and text
+
+- Text is stored as typed, after Unicode NFC normalisation, trimming and collapsing of spaces at Save.
+- **Comparison key, version 1** (shared by the phone and the server, with one set of test vectors): NFC; remove zero-width joiner and non-joiner; lower-case Latin letters; drop full stops. Used for the same-name check, the on-phone duplicate warning and place search.
+- **Name key for duplicate finding** (S37): built on the comparison key. Kannada is transliterated to Latin and reduced to a consonant skeleton, and candidates are compared by trigram similarity. Tested on the prepared name set of master plan Part 16.
+- Mobile numbers are stored in full. Kannada digits typed into a number field are converted to Latin digits.
+
+## 8. The phone database
+
+One encrypted file per member ([security.md](security.md), section 5).
+
+| Table | Holds |
+| --- | --- |
+| `draft` | One row per unfinished form: IDs, form version, step, answers |
+| `record` | One row per household: ID, reference, state, flags, hold reason, server status, trim time |
+| `revision` | One row per Save: record ID, revision number, bytes, hash, saved time. Never updated. |
+| `receipt` | Verified receipts, with ledger number and epoch |
+| `sync_attempt` | Attempt counts, next attempt time, last answer code |
+| `declined_tally` | Village ID and a count |
+| `inbox_item` | Announcements and notices, with read and acknowledged marks waiting to be sent |
+| `phone_status` | Secured marker, epoch, last contact, versions |
+
+Reference data (forms, sub-communities) lives in the member's database. Place lists ship as a separate read-only database bundled with the app and updated by changes only. Practice mode uses its own separate file, and nothing in it is a record.
+
+The phone's structure has a version number; the record bytes have their own format version. Both are constants in the build, and an over-the-air update may not change either.
+
+## 9. Changing structure
+
+- Server: forward only, additive (new tables, columns, indexes, summaries). Migrations are hand-written with Alembic, run with the release login, and their downgrade raises an error. A release that touches tables is first run against last night's backup on a restore target (PA-13), and a restore point is marked before it runs live.
+- Phone: additive only, through the migration runner. A change must stay readable by the previous app version.
+- If reshaping ever seems unavoidable, stop and raise an open question. The submissions as received make even that safe.
+
+## 10. Background jobs
+
+One `job` table read with `FOR UPDATE SKIP LOCKED` by the one worker, with run-at time, attempts and a unique key, and a `job_schedule` table for the nightly and periodic jobs. No queue library and no broker.
+
+## 11. Built now for the analytics application
+
+As master plan Part 10: coded columns for every profile answer, added answers searchable by question code, daily totals per area, the name key and mobile index, the job queue, the approvals mechanism, the audit trail and the file store. The permissions reserved for analytics exist in the model, switched off. `session.client_kind` is reserved so the later application can sign in beside the phone app.

@@ -1,0 +1,35 @@
+# ADR-0028: Toolchain versions and the upgrade rule
+
+- **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review
+- **Source:** Master plan Part 11 ("Each choice, checked") and Part 20 (a platform upgrade during the count); settles part of OQ-09
+- **Related:** ADR-0003; ADR-0016; ADR-0018; ADR-0029; [release-and-operations.md](../architecture/release-and-operations.md), section 1; [system-overview.md](../architecture/system-overview.md), section 1; S01; M01
+
+## Decision
+
+- Stage S01 uses the latest stable Expo SDK on the day it starts. It then writes the exact Expo SDK, React Native, React, Node, Python and PostgreSQL versions into this record.
+- **Exact versions:** not yet recorded. S01 fills this line in. The next line is a snapshot, not a pin.
+- Facts verified on 2026-12-19: Expo SDK 58.0.0; React Native 0.88; React 19.3; Node 22.13 or later; Android 7 and later with target level 36; iOS 16.4 and later. "Android SDK 58" does not exist; 58 is the Expo SDK number.
+- Lockfiles are committed. The full list of native libraries for the first release is installed in S01, so the binary is stable before the pilot.
+- Every native library must support the New Architecture, which is mandatory since SDK 55.
+- The encrypted database is `expo-sqlite` with the build option `useSQLCipher: true`. The team works with development builds from the first day; Expo Go cannot run it.
+- An upgrade is a planned item (M01 in the roadmap), never a side effect of other work.
+- The minimum Android and iOS versions are not raised during the count.
+
+## Reason
+
+- Versions move every few months. A number fixed during planning could be stale on the first day of work; a rule cannot.
+- Google Play requires target level 36 for new apps and updates, and SDK 58 meets it.
+- Installing every native library at the start means no later stage changes the binary shortly before real members use it.
+
+## Rejected
+
+- Flutter, the strongest alternative to React Native with Expo. It is not better here: it has no first-party over-the-air channel for wording fixes, and it would discard the owner's existing React Native code.
+- Pinning SDK 58 in planning. S01 may start after a newer stable release.
+- Upgrading whenever a release appears. Each upgrade puts the store on every phone at risk; the plan budgets one planned upgrade, away from the peak.
+- Raising the minimum Android version to drop old phones. Most members are expected to carry low-cost phones (ADR-0016).
+
+## What follows from it
+
+- S01 proves the CI emulator and simulator jobs on the versions it records (ADR-0018).
+- Background work runs at the phone's discretion, at least 15 minutes apart. Nothing depends on it.
+- If a store raises its required target level during the count, that is M01's trigger.

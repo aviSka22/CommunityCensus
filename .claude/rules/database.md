@@ -4,39 +4,49 @@ paths:
   - "server/app/core/db/**/*"
   - "server/app/modules/ledger/**/*"
   - "docs/data-dictionary.md"
+  - "docs/architecture/data-model.md"
 ---
 
 # Database
 
-Source: master plan Part 10 and the database layer of Part 9.
+The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 
 ## Never altered
 
-- `submission` (each record exactly as the phone sent it) and `ledger_entry` (one numbered entry per event, each carrying the hash of the one before) are added to, never changed.
-- History and audit tables are also append-only.
-- The append-only rule is enforced in the database, not only in code.
-- The one exception is erasure at a family's request, which follows the design recorded by S30 and nothing else.
+- `submission` and `ledger_entry` are added to, never changed. The history tables and `audit_event` are also append-only.
+- The append-only rule is enforced in the database, by privileges and triggers, with tests that try to break it using the application login.
+- The one exception is the erasure function: one database function, callable only with the ID of an approved erasure request. No other code blanks stored bytes.
+
+## The ledger
+
+- The next number and the previous entry's hash are taken while holding a lock on the single `ledger_head` row. Never use a sequence for ledger numbers.
+- Each entry stores its own hash. A restore that moves the head back raises the ledger epoch.
 
 ## The register
 
-- Household and person rows change only by applying a ledger event. Every change adds a version; the old version goes to history.
-- The register must always be rebuildable from submissions and ledger. Do not store in the register anything that cannot be derived from them or from logged workflow events.
-- Household and person IDs come from the phone and never change.
-- Every household row carries village, hobli, taluk and district IDs, so "inside my area" is a simple indexed filter.
-- Each profile answer (sub-community, ration card type, gender, education, work and so on) is its own coded column. Answers to added questions are stored by question code in a searchable form.
-- Names are kept as typed, plus a name key. Mobile numbers are stored in full.
+- Household and person rows change only when the projector applies a ledger event. Every change adds a version row.
+- The register must always be rebuildable from submissions and ledger. Do not store in it anything that cannot be derived from them or from logged workflow events.
+- Household and person IDs come from the phone and never change. Supplied codes (LGD, KGIS) are attributes, never keys.
+- Every household row carries village, hobli, taluk and district IDs. "Inside my area" is a filter in the query, never applied afterwards.
+- One shared "counted" filter defines what is in the counts. Never write a second definition.
+- Names are stored as typed after NFC normalisation, plus the comparison key and the name key. Mobile numbers are stored in full.
 
 ## Logins
 
-- The application login cannot delete rows, empty tables or change structure.
-- A separate release login runs migrations. Application code never uses it.
+- The application login cannot delete rows, empty tables or change structure. A separate release login runs migrations. Neither is a superuser, and CI runs migrations as a non-superuser.
 
 ## Changing structure
 
-- Forward only. No down migrations that drop data.
-- Additive: new tables, columns, indexes and summaries. Existing tables are not reshaped. If a reshaping seems unavoidable, stop and raise an open question.
-- A release that touches tables is first run against last night's backup restored on the test server, and a restore point is marked before it runs live.
+- Forward only; additive: new tables, columns, indexes and summaries. Hand-written Alembic migrations whose downgrade raises an error.
+- Existing tables are not reshaped. If reshaping seems unavoidable, stop and raise an open question.
+- Every migration updates `docs/data-dictionary.md` in the same commit. CI fails if it does not.
+- A release that touches tables is first run against last night's backup on a restore target, and a restore point is marked before it runs live. Real data is never restored to a test server.
 - Reference data (areas, sub-communities, form versions, questions, options) is versioned and retired, never removed.
+
+## Jobs and settings
+
+- Background jobs use the `job` and `job_schedule` tables, read with `FOR UPDATE SKIP LOCKED`. No queue library, no broker.
+- Adjustable numbers (limits, thresholds, expiries) live in the `config` table, not in code.
 
 ## Size
 

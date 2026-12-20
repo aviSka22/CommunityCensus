@@ -1,0 +1,34 @@
+# ADR-0022: Receipt and marker signing, ledger epochs, the TLS key and pinning
+
+- **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review
+- **Source:** Master plan Part 8 ("What counts as a successful sync", "When the phone may let go of a record") and Part 9 ("Connection"); settles part of OQ-09
+- **Related:** ADR-0005; ADR-0020; ADR-0029; ADR-0030; [security.md](../architecture/security.md), section 7; [sync-protocol.md](../architecture/sync-protocol.md), sections 4, 5 and 10; S03; S08; S17; S26
+
+## Decision
+
+- Receipts are signed with Ed25519 over their fields joined in a fixed order, and each names its key.
+- Every build carries two public keys: the current one and an offline spare. Old keys stay trusted and receipts never expire, so every released build can verify for the whole census. Each environment has its own keys.
+- The ledger has an epoch, carried by receipts and markers. A restore that loses recent entries raises the epoch and names a floor; phones then send again what they hold above the floor.
+- The secured marker is signed with the receipt key. Its number is the highest ledger number inside the same snapshot as the nightly off-site copy, read from the manifest stored with that copy. It is published only after the stored object is read back and its checksum matches.
+- TLS ends on a key the team holds. Renewals reuse that key. A spare key pair is made at the start and held offline by the two key holders.
+- The app pins two public-key hashes, the live key and the spare, for the API host only. They are set by a build plugin in the Android network security configuration and the iPhone pinned-domains setting. The file store, the push services and the update service are not pinned.
+
+## Reason
+
+- A phone removes a record's details on the strength of the marker. A loosely timed or unsigned "secured up to N" could cover records the backup does not hold.
+- A public-key signature is checked by the phone with nothing secret inside the app.
+- A host that changes its TLS key at renewal would lock every pinned phone out.
+
+## Rejected
+
+- HMAC for receipts. The phone would need the secret to check one, so anyone who opened the app could forge receipts.
+- Taking the marker's number from the live ledger when the backup finishes. Entries written after the snapshot would be marked secured without being in the copy.
+- Expiring old receipt keys. A phone offline for weeks could not verify a valid receipt.
+- A runtime pinning library. It is one more native library to keep working, when both platforms offer the setting in the build.
+- Pinning certificates, or pinning every host. A routine renewal or a third party's change would lock phones out.
+
+## What follows from it
+
+- Until the nightly copy runs against real storage, the marker stays at zero and phones trim nothing. A stand-in marker exists only in development and test builds, and CI checks that a release build cannot use it.
+- After repeated pin failures with a working network, the app shows a local "update the app" screen.
+- Key names, holders and rotation steps are in `ops/secrets-inventory.md`. The repository holds names only.
