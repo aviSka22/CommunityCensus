@@ -24,7 +24,7 @@ A development session runs in a cloud container with no phone, no emulator and n
 | Contract | The committed OpenAPI file; CI fails on a removed or changed route or field; app types are generated from it | S01 | CI, every change |
 | Permission matrix | Tests generated from the matrix files: every route, every role, in and out of area, own and not own, five special callers | S22, S23 | CI, every change |
 | Component | React Native Testing Library; accessibility lint; contrast script; every pressable at least 48 by 48 | S04 | Session and CI |
-| Screenshot matrix | Emulator flows capture each screen in 2 languages, 2 themes, 3 text sizes and 200 percent system scale | S04 | CI; images kept for a native reader |
+| Screenshot matrix | Emulator flows capture each screen in 2 languages, 2 themes, 3 text sizes and 200 percent system scale, on development or preview builds, where screen protection is off (PA-26) | S04 | CI; images kept for a native reader |
 | End to end on a phone | Maestro flows on the Android emulator and the iPhone simulator | S01 (one smoke flow), then each screen stage | CI |
 | Sync faults, tier 1 | The engine and record store run headless against the real server with fault switches; property tests | S09, S16 | CI, every change to storage or sync |
 | Sync faults, tier 2 | Emulator: force-stop, network off, clock change, storage full | S16 | CI, nightly |

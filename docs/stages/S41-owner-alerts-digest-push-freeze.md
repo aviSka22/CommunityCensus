@@ -200,6 +200,7 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 - `docs/data-dictionary.md`: three tables and the `config` rows. OpenAPI snapshot: five routes. `routes.yaml`.
 - [screen-map.md](../architecture/screen-map.md): "+ Freeze an account" confirmed; "What a notice opens": owner alerts and the digest open the inbox item. [system-overview.md](../architecture/system-overview.md) section 6 if a detail of push changes.
 - `.claude/rules/access-audit.md`: the catalogue marks `alert_kind`, `when`, `alarm`; `raise_owner_alert` as the only owner sender. `.claude/rules/mobile-app.md`: push registration rules. `ops/secrets-inventory.md`: the Firebase and Apple rows. `ops/runbooks/push-setup.md`. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
+- `tools/i18n/sources.yaml`: `push-titles.yaml`, so the push titles' Kannada is reviewed and counted (PA-26).
 
 ## Handoff
 

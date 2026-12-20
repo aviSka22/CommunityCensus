@@ -106,14 +106,14 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 5 | Sign out guarded; role screens loaded only when opened | S19 [A]15; S24 [A]12 |
 | 5 | Five states on every screen; record states in the member's words | design-system sections 5 and 10 (the screen checklist [A] in every screen stage); S18 [A]3 |
 | 6 | Named values: colour by job, contrast, Noto type shipped in the app, spacing, targets, themes; status never by colour alone | S04 [A]1, [A]2, [A]4, [A]5; design-system sections 1 to 3 |
-| 6 | About 25 components, each in both languages, both themes, three sizes | S04 [A]3 (see Gaps: "number field with stepper") |
+| 6 | About 25 components, each in both languages, both themes, three sizes | S04 [A]3; the number field has no stepper (PA-27) |
 | 6 | Form rules: label above, seven choices as rows, number keypad, "required" in words, no cut text | S11 [A]12, [A]13; [forms-collection](../.claude/rules/forms-collection.md) |
 | 6 | Language rules: no text in screens; corrected without a store release; dates and lakh grouping | S04 [A]6 to [A]8; S29 [A]10; OQ-27 |
 | 6 | Kannada written first by a native speaker, not machine translated | [ui-i18n](../.claude/rules/ui-i18n.md); input OQ-16; S50 [F]18 |
 | 6 | WCAG 2.1 AA on the collection flow; spoken names; reading order | S21 [A]18, [F]28; S57 [A]7, [F]18 |
 | 6 | Older members try the flow before the freeze; the gallery; a visual designer (not budgeted) | S21 [F]26, [F]27; S54 [F]18; S04 [A]10, [A]13; OPEN-QUESTIONS Part B |
 | 7 | Five steps; the declined tally stores only a village count (PA-12) | S12 [A]1; S13 [A]6, [A]7; S14 [A]11 |
-| 7 | Core household and member questions, "Other", ages, the three additions (D4) | S10 [A]1; S11 [A]4; S12 [A]4, [A]7, [A]11 |
+| 7 | Core household and member questions, "Other", ages, the three additions (D4); age first instead of a date picker (PA-27) | S10 [A]1; S11 [A]4; S12 [A]4, [A]7, [A]11 |
 | 7 | Hard and soft checks | S11 [A]2, [A]3; S12 [A]6 |
 | 7 | Drafts: every answer written, highlighted at 7 days, never removed by the app; own draft may be discarded (PA-11) | S13 [A]1, [A]10, [A]11 |
 | 7 | Location: one prompt after an explanation; one minute; Off, Try, Required; reasons; never tracks | S15 [A]1 to [A]5 |
@@ -166,7 +166,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 11 | Low-cost phones: four speed limits, under 40 MB, 200 households in a sitting, lists draw visible rows, small photos, one district on the map, no idle work | S21 [F]21, [A]7 to [A]9; S14 [A]13; S18 [A]15; S25 [A]3; S36 [A]2 |
 | 11 | Interface rules: one version, repeat key, pages with the area limit, error code with two sentences, fetch only changes, reserved report paths | S01 [A]5, [A]7; S02 [A]12; S14 [A]6; S48 [A]11 |
 | 11 | Size and load: 100 a second for 10 minutes; 30,000 places in the app | S51 [A]3; S14 [A]13 |
-| 12 | The 13 jobs, each in the app by role | S50 [A]16 (the guide maps all 13): people S24, S27, S36; organisations S28; counts S34; reviews S37, S38; corrections S38; withdrawals and erasure S39; forms S56; announcements S55; status card S42; weekly sheet and extracts S47; audit S33, S41, S46 |
+| 12 | The 13 jobs, each in the app by role | S50 [A]16 (the guide maps all 13): people S24, S27, S36; organisations S28; counts S34; reviews S37, S38 (two records compared stacked, not side by side: PA-27); corrections S38; withdrawals and erasure S39; forms S56; announcements S55; status card S42; weekly sheet and extracts S47; audit S33, S41, S46 |
 | 12 | The request route for named data, no exceptions for rank | S47 [A]1 to [A]6 |
 | 12 | What needs the technical team; audit search on an owner's written request | S46 [A]1, [A]10; [ops](../.claude/rules/ops.md) |
 | 12 | Guard rails: reason, what will change, proof again; bulk cap of 20; undo where possible; nothing deletes | S33 [A]8, [A]11; S27 [A]6; S37 [A]6; S38 [A]1; S23 [A]14 |
@@ -397,6 +397,9 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; whether collection then continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F) |
 | PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1 | S05, S06, S19, S21, S29, S32, S41, S44, S46, S54, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
 | PA-24 | 36 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
+| PA-25 | After a restore, receipts at or below the floor stay valid and can be secured; a marker-only submission for an erased record | S17, S39 | sync-protocol sections 3, 4, 5, 10 and 13; ADR-0022 |
+| PA-26 | Architecture clarified to match the stages: practice file, onboarding before app lock, pilot variant and flags, error wording, Kannada sources, held records' word, screen protection by build | S04, S05, S10, S18, S19, S20, S24, S25, S29, S31, S41 | security s5; data-model s8; screen-map; system-overview s2; release-and-operations s2, s5; design-system s6, s10; test-strategy s2; ADR-0029 |
+| PA-27 | Number field without stepper; age first instead of a date picker; stacked comparison instead of side by side | S04, S12, S37 | ADR-0033; design-system sections 4 and 7 |
 
 ## 6. Not in the first release
 

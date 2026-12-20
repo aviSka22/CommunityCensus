@@ -8,7 +8,7 @@ Every screen in the first release: who sees it, how it is reached, how it behave
 
 ## Start-up gates
 
-Passed in this order at every start: encryption check, signed in, app lock, onboarding done, update notice, then the tabs.
+Passed in this order at every start: encryption check, signed in, app lock, onboarding done, update notice, then the tabs. While onboarding is not done, the app-lock gate passes the member on to the onboarding controller, which runs Set PIN at its own step, after Profile set-up (master plan Part 5; S25; PA-26).
 
 ## Tabs
 

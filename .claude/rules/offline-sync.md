@@ -18,7 +18,7 @@ The most important code in the project. The specification is `docs/architecture/
 
 - Never delete, overwrite, convert or re-encode the stored bytes of a record, in any app version. Bytes are written once at Save.
 - Never remove record bytes anywhere except the one trim step, after a signed secured marker and 7 days of server time.
-- Never delete, overwrite or recreate a phone database, a key, a draft or the upload credential: not at sign-out, not at a PIN reset, not when another member signs in, not when a key is missing. An unreadable database is kept, byte for byte. Whether collection then stops or continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F).
+- Never delete, overwrite or recreate a phone database, a key, a draft or the upload credential (the one exception is the practice file of S20, which holds only make-believe families and is never sent; PA-26): not at sign-out, not at a PIN reset, not when another member signs in, not when a key is missing. An unreadable database is kept, byte for byte. Whether collection then stops or continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F).
 - Never mark a record sent on a network reply alone, or act on any unsigned statement from the server.
 - Never refuse a record for its content. The server stores every authentic submission and flags it.
 - Never make collection wait for the network, a live sign-in or the server.
@@ -36,7 +36,7 @@ The most important code in the project. The specification is `docs/architecture/
 
 ## What counts as sent
 
-All of: the receipt's record ID is the record's own; its hash equals the stored hash of a retained revision; its signature verifies against a key the app carries; its epoch is not older than the phone's. Otherwise the record stays Saved and goes again.
+All of: the receipt's record ID is the record's own; its hash equals the stored hash of a retained revision; its signature verifies against a key the app carries; its epoch is the phone's, or older with a ledger number at or below the floor of every resend instruction since (sync-protocol section 5). Otherwise the record stays Saved and goes again.
 
 ## On the server
 

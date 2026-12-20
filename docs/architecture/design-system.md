@@ -76,7 +76,7 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 | Draft | Draft | |
 | Saved | On this phone | "Sending now" while a request is in flight |
 | Received, Secured, Trimmed | Sent | A trimmed record says its full details are stored safely |
-| Held, or any flag | Needs attention | The reason and what to do |
+| Held, or any flag | Needs attention | The reason and what to do. A Secured or Trimmed record whose receipt answer was `held`, with no later `released` status, stays here (PA-26). |
 
 Three answer words are fixed in both languages and never mixed: Not asked, Not answered, Not said.
 
@@ -114,4 +114,4 @@ Three answer words are fixed in both languages and never mixed: Not asked, Not a
 
 ## 10. The screen checklist
 
-Every stage that adds or changes a screen must show, as [A] criteria: all five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent scale with nothing clipped, in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; works offline where the screen map says so; its entry in the screen map updated.
+Every stage that adds or changes a screen must show, as [A] criteria: all five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent scale with nothing clipped, in the screenshot matrix (taken on development or preview builds, where screen protection is off; protection itself is proven on a production build in S19, PA-26); every control named for screen readers; every target at least 48 by 48; works offline where the screen map says so; its entry in the screen map updated.

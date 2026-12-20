@@ -47,6 +47,8 @@ The plan's seven states, per household record on the phone. The member sees four
 | Secured | Sent | A signed marker shows the record is inside a verified off-site backup |
 | Trimmed | Sent | Details removed 7 days after Secured; head's name, village, reference and receipt remain |
 
+A record whose receipt answer was `held`, with no later `released` status, shows Needs attention in every state, Secured and Trimmed included, so a record the server keeps outside the counts never reads Sent (PA-26).
+
 Because Sending is never written to disk, a crash, a kill or a dead battery needs no repair: at the next start every record without a receipt is Saved.
 
 Three flags sit beside the state and change only what the member is told:
@@ -68,12 +70,12 @@ Three flags sit beside the state and change only what the member is told:
 | Sending | Saved | No reply, a partial reply, a server error, `try_later`, an expired sign-in, or a receipt that fails a check | Attempt count, next attempt time, answer code |
 | Sending | Received | A receipt that passes the checks in section 5 | Receipt, state, ledger number and epoch |
 | Sending | Held | The same, with the receipt marked held | Receipt, state, hold reason |
-| Held | Received | Check-in lists the record as released | State |
-| Received or Held | Secured | A signed secured marker of the same epoch covers the receipt's ledger number | State; trim time = server time + 7 days |
+| Held | Received | Check-in lists the record as released | State. A change of the member's word only: nothing about bytes, sending or trimming depends on it, because Received and Held are secured and trimmed alike. |
+| Received or Held | Secured | A signed secured marker of the phone's epoch covers the receipt's ledger number, and the receipt is of that epoch or passes the floor rule of section 5 | State; trim time = server time + 7 days |
 | Secured | Trimmed | Server time, as last heard at a check-in, has passed the trim time | Details removed; summary and receipt kept |
-| Received, Held or Secured | Saved | A signed resend instruction (new epoch, floor M) and the receipt is above M | State; the old receipt is kept as history |
+| Received, Held or Secured | Saved | A signed resend instruction (new epoch, floor M) and the receipt is above M | State; the old receipt is kept as history. The phone keeps the epoch and floor of every verified instruction. |
 
-Never allowed: any delete of a saved record; any change to stored bytes; a change while Sending or later; Saved straight to Secured or Trimmed; any move out of Trimmed; any move based on an unsigned statement from the server.
+Never allowed: any delete of a saved record; any change to stored bytes; a change while Sending or later; Saved straight to Secured or Trimmed; any move out of Trimmed; any move that touches bytes, sending or trimming on an unsigned statement from the server. The one move made on an unsigned statement, Held to Received, changes only the member's word.
 
 ## 4. The protocol
 
@@ -84,7 +86,7 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 - Each item: `record_id`, `rev`, `payload_hash`, `payload` (the bytes, base64). The latest unsent revision of each record is the one sent.
 - The server handles each item on its own, in its own database transaction:
   1. Hash the received bytes. If the result differs from `payload_hash`, answer `try_later(hash_mismatch)`. Nothing is stored.
-  2. If the erasure list holds this ID, answer `received` with the existing receipt and store nothing new.
+  2. If the erasure list holds this ID, answer `received` with the existing receipt and store nothing new. If no submission exists, because a restore went back past it, write a marker-only submission (the phone's hash, `erased` true, no answers) with its ledger entry and receipt that, so nothing personal is stored again and the phone stops sending (engineering default, PA-25; S39).
   3. Look up `record_id`. If a submission exists, answer `already_held` with the existing receipt. Raise an alert only if the phone differs from the first one or `rev` is not higher than the one held.
   4. Otherwise write the submission (bytes, hash, phone, member, form version, received time) and its ledger entry, then run the projector (section 7) inside a savepoint, and commit. Only after the commit is confirmed, issue the receipt.
   5. Answer `received`, or `held(reason)` if a hold rule applies.
@@ -110,7 +112,7 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 
 ## 5. The checks before a record is marked sent
 
-All must hold: the receipt's `record_id` is the record's own; the receipt's hash equals the stored hash of one of the record's retained revisions; the signature verifies against a key the app carries; the epoch is not older than the phone's. If any fails, the record stays Saved, the failure is counted and reported at the next check-in, and it is sent again later.
+All must hold: the receipt's `record_id` is the record's own; the receipt's hash equals the stored hash of one of the record's retained revisions; the signature verifies against a key the app carries; the epoch is the phone's, or it is older and the receipt's ledger number is at or below the floor of every resend instruction the phone has verified since that epoch. Entries at or below a floor survive a restore unchanged, so their receipts stay true (PA-25). If any fails, the record stays Saved, the failure is counted and reported at the next check-in, and it is sent again later.
 
 ## 6. Triggers, retries and load
 
@@ -150,7 +152,7 @@ Quality flags (soft checks, location, speed, an entry outside the collector's ar
 | Remove a saved record entered by mistake | Saved or later | Not possible. It is sent like any other. The member raises a correction request of the kind "this record should not exist"; a leader takes it to the two-person withdrawal path. |
 | Family declines at the consent step | Draft with no answers | Nothing about the family is stored. The declined tally for the village goes up by one and travels in the check-in as a number. |
 
-**An edit after a lost receipt.** The server commits revision 1 but the reply is lost, so the phone still shows Saved. The member changes an answer and revision 2 is sent. The server answers `already_held` with the receipt for revision 1. That receipt's hash matches a retained revision, so the record becomes Received at revision 1 and gets the flag `change_not_sent`. Revision 2 stays on the phone, and the member is offered a correction request filled in from the difference. The edit is never lost and nothing is sent for ever. This keeps the plan's rule that nobody edits a record from a phone after the server holds it. *Open: OQ-29. If revision 2 changed the village or the list of people, no answer correction can carry it; whether such corrections exist is an owner decision (OPEN-QUESTIONS Part F).*
+**An edit after a lost receipt.** The server commits revision 1 but the reply is lost, so the phone still shows Saved. The member changes an answer and revision 2 is sent. The server answers `already_held` with the receipt for revision 1. That receipt's hash matches a retained revision, so the record becomes Received at revision 1 and gets the flag `change_not_sent`. Revision 2 stays on the phone, and the member is offered a correction request filled in from the difference. The edit is never lost and nothing is sent for ever. A record with `change_not_sent` is never trimmed, even after the correction is raised: its later revision stays on the phone, because only a signed statement may release record bytes (engineering default). This keeps the plan's rule that nobody edits a record from a phone after the server holds it. *Open: OQ-29. If revision 2 changed the village or the list of people, no answer correction can carry it; whether such corrections exist is an owner decision (OPEN-QUESTIONS Part F).*
 
 ## 9. The ten cases the owner asked about
 
@@ -184,7 +186,7 @@ Also defined:
 2. After the off-site object is read back and its checksum matches, the server publishes the secured marker from the manifest, signed with the receipt key.
 3. At its next check-in the phone marks its receipted records up to that number Secured.
 4. Seven days of server time later, the record is Trimmed.
-5. If the server ever loses recent data, a restore raises the ledger epoch and names a floor M. Phones send again everything they hold in full above M, and report by ID any trimmed record above M.
+5. If the server ever loses recent data, a restore raises the ledger epoch and names a floor M. Phones send again everything they hold in full above M, and report by ID any trimmed record above M. Records at or below M stay as they are: the phone keeps M, accepts an older-epoch receipt at or below it (a reply lost before the restore comes back that way), and a marker of the new epoch secures them (PA-25).
 
 Until the nightly off-site copy runs against real storage, the marker stays at zero and phones trim nothing. A stand-in marker is allowed only in development and test builds, and CI checks that a release build cannot use it.
 
@@ -208,7 +210,8 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 | Idempotency | The same batch twice; a batch repeated after a lost reply | Tier 1 |
 | Edit after a lost receipt | Section 8's case ends Received with `change_not_sent`, with both revisions on the phone | Tier 1 |
 | Atomic items | One bad item in 20; connection cut after 7 answers | Tier 1 |
-| Receipts | Wrong hash, wrong ID, bad signature, unknown key, old epoch: none marks a record sent. A receipt signed by the spare key is accepted. | Unit and tier 1 |
+| Receipts | Wrong hash, wrong ID, bad signature, unknown key, an older epoch above a floor or with no resend instruction: none marks a record sent. A receipt signed by the spare key is accepted, and so is an older-epoch receipt at or below every later floor. | Unit and tier 1 |
+| Restore after a lost reply | Reply lost, then a restore with the floor above that entry: the record becomes Received on the old-epoch receipt and is Secured by the next marker | Tier 1 |
 | Kill and restart | Killed during Save, during a request and during the write of receipts, 100 times each | Tier 2 |
 | Random faults | Random sequences of faults and edits never lose or double a record | Tier 1, property test |
 | Secured and resend | Marker from the manifest only; an unsigned or old-epoch marker is ignored; resend returns what the phone still holds | Tier 1 |

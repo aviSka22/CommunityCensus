@@ -2,13 +2,13 @@
 
 - **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review
 - **Source:** Master plan Part 8 ("What counts as a successful sync", "When the phone may let go of a record") and Part 9 ("Connection"); settles part of OQ-09
-- **Related:** ADR-0005; ADR-0020; ADR-0029; ADR-0030; [security.md](../architecture/security.md), section 7; [sync-protocol.md](../architecture/sync-protocol.md), sections 4, 5 and 10; S03; S08; S17; S26
+- **Related:** PA-25; ADR-0005; ADR-0020; ADR-0029; ADR-0030; [security.md](../architecture/security.md), section 7; [sync-protocol.md](../architecture/sync-protocol.md), sections 4, 5 and 10; S03; S08; S17; S26
 
 ## Decision
 
 - Receipts are signed with Ed25519 over their fields joined in a fixed order, and each names its key.
 - Every build carries two public keys: the current one and an offline spare. Old keys stay trusted and receipts never expire, so every released build can verify for the whole census. Each environment has its own keys.
-- The ledger has an epoch, carried by receipts and markers. A restore that loses recent entries raises the epoch and names a floor; phones then send again what they hold above the floor.
+- The ledger has an epoch, carried by receipts and markers. A restore that loses recent entries raises the epoch and names a floor; phones then send again what they hold above the floor. Changed 2026-12-20 (PA-25): entries at or below the floor survive the restore unchanged, so the phone keeps the floor of every resend instruction, accepts an older-epoch receipt at or below it, and lets a marker of the new epoch secure such records.
 - The secured marker is signed with the receipt key. Its number is the highest ledger number inside the same snapshot as the nightly off-site copy, read from the manifest stored with that copy. It is published only after the stored object is read back and its checksum matches.
 - TLS ends on a key the team holds. Renewals reuse that key. A spare key pair is made at the start and held offline by the two key holders.
 - The app pins two public-key hashes, the live key and the spare, for the API host only. They are set by a build plugin in the Android network security configuration and the iPhone pinned-domains setting. The file store, the push services and the update service are not pinned.

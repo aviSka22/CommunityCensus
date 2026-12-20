@@ -65,7 +65,7 @@ Reached through those stages (already TESTED; not extra dependencies): S01 (upda
 
 ## Implementation activities
 
-1. **Read models.** In `services/entries/`, pure query functions over the record store: waiting count, counts per member word, needs-attention count, own count, a paged list, last sync time. Add `memberWord(state, flags)`, the one mapping of design-system section 6. Screens re-read on the change events of the record store and the sync engine.
+1. **Read models.** In `services/entries/`, pure query functions over the record store: waiting count, counts per member word, needs-attention count, own count, a paged list, last sync time. Add `memberWord(state, flags)`, the one mapping of design-system section 6. Its flags include `held`: the receipt answer was held and no later `released` status has come, so a Secured or Trimmed record that the server still keeps outside the counts shows Needs attention, never Sent (PA-26). Screens re-read on the change events of the record store and the sync engine.
 2. **Tab shell.** The tabs route group with Home, My entries and Announcements (empty state). Labels follow design-system sections 2 and 8. Add the "update notice" gate to S05's gate skeleton.
 3. **Home.** Replace S07's minimal Home. Build each part listed under Scope, with the three named slots empty.
 4. **Sync details.** Waiting records with state, attempt count, next try time and last answer in words; pause reasons (no network, sign in again, server busy); Sync now, disabled while a run is in flight.
@@ -136,7 +136,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 - **Unit (Jest).** `memberWord` for each of the seven engine states and each flag; counts; chip counts sum to the total; update-status decisions (below, at and above the minimum; update ready with a form open); preferences persist across restarts; last sync time shown in Indian time.
 - **Component (React Native Testing Library).** Five states of each screen; spoken names; every pressable at least 48 by 48; the list mounts only visible rows with fixture `entries-2000`.
 - **Screenshot matrix.** Home, Sync details, My entries, Record view (On this phone, Sent, trimmed), Held record, Settings, Language, Theme and text size, Update (both modes), Announcements placeholder: 2 languages, 2 themes, 3 sizes and 200 percent.
-- **Maestro, emulator.** `home-count`: save 3 offline, restart, change one, then sync; the Home count is compared with the database at each of the 4 points. `entries-states`: fixture `entries-mixed` (2 drafts, one 8 days old; 3 saved; 4 received; 1 held; 1 stuck; 1 change-not-sent; 2 trimmed) shows the right chip counts and views. `settings-switch`: language, theme and size change mid-form and the draft keeps every answer. `update-required`: minimum version raised by the server fixture.
+- **Maestro, emulator.** `home-count`: save 3 offline, restart, change one, then sync; the Home count is compared with the database at each of the 4 points. `entries-states`: fixture `entries-mixed` (2 drafts, one 8 days old; 3 saved; 4 received; 1 held; 1 secured after a held answer with no release; 1 stuck; 1 change-not-sent; 2 trimmed) shows the right chip counts and views. `settings-switch`: language, theme and size change mid-form and the draft keeps every answer. `update-required`: minimum version raised by the server fixture.
 - **Tier 1 property test.** After random saves, edits, faults and syncs from S16's generator, the waiting count equals the records without a verified receipt.
 - **Interface (pytest, real PostgreSQL).** Own entries: good input; 120 rows paged by 50 with no gap or repeat; member A never receives member B's rows (result sets compared); no field outside the allowed list; bad cursor; anonymous; upload credential; switched-off member. Language: good, bad code, repeat with the same key, audit row present.
 - Fixtures: `entries-mixed`, `entries-2000`, `two-members-one-phone`, all from the synthetic generator with fixed seeds.
@@ -160,8 +160,8 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 
 - [A] The Home waiting count equals the database count of records without a verified receipt after each of save, restart, change and sync (4 of 4 checks in `home-count`).
 - [A] The tier 1 property test finds no case, in 1,000 random sequences, where the waiting count differs from the store.
-- [A] `memberWord` returns the word of design-system section 6 for all 7 states and 3 flags; each word is shown with its icon in both languages.
-- [A] With fixture `entries-mixed`, the four chips show 2, 3, 6 and 3; narrowing by each chip lists exactly those records; the 8-day-old draft is highlighted.
+- [A] `memberWord` returns the word of design-system section 6 for all 7 states and 4 flags (`stuck`, `change_not_sent`, `server_status`, `held`); each word is shown with its icon in both languages.
+- [A] With fixture `entries-mixed`, the four chips show 2, 3, 6 and 4, the secured record that was held counting under Needs attention; narrowing by each chip lists exactly those records; the 8-day-old draft is highlighted.
 - [A] Sync details shows the waiting count, the last sync time and one row per waiting record; Sync now starts one run, and a second tap during the run starts none.
 - [A] A record On this phone offers Change and saving writes revision 2 with revision 1 kept; a Sent record offers no Change; a record in a request shows Change disabled.
 - [A] A trimmed record opens offline and shows head's name, village, reference and the stored-safely line; no other answer is shown.

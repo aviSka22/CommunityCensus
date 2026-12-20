@@ -79,7 +79,7 @@ Reached through those (not extra dependencies): S03 (restore-and-verify script, 
 10. **Acceptance run**, workflow `phase3-acceptance`, on the candidate: the suites and flows in the table under Tests, the pilot rehearsal, and the canary over all of it.
 11. **Phone examined.** `tools/inspect-phone` pulls the app's storage from the emulator, opens each database with the test key, lists the member IDs it holds, and scans every file for marked values.
 12. **Restore drill.** S03's restore-and-verify on the stack as the rehearsal left it.
-13. **Pilot preflight**, `tools/release/pilot-preflight`: refuses a placeholder application ID or host, a CI signing key or CI update certificate, an empty demonstration list, a stand-in OTP route configured for live, a build not in the archive, and (with `--gate g1`) any unreviewed wording key in the collection flow.
+13. **Pilot preflight**, `tools/release/pilot-preflight`: refuses a placeholder application ID or host, a CI signing key or CI update certificate, an empty demonstration list, a stand-in OTP route configured for live, a build not in the archive, and (with `--gate g1`) any unreviewed Kannada in the collection flow, from every source in `tools/i18n/sources.yaml`: the app's keys, the live form version's labels and the SMS text (PA-26).
 14. **Store links.** `ops/release/app-versions set` takes the closed-track and TestFlight links; the invitation page (S24) shows the button for the visitor's platform from those values.
 15. **Runbook and record.** `ops/runbooks/pilot-build.md` (parts A to H under Completion conditions) and `docs/release-records/phase3-acceptance.md`.
 

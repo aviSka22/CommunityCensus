@@ -85,7 +85,7 @@ Reached through S21 (already TESTED; not extra dependencies): S01 (three variant
    - one iPhone simulator build in release configuration, and one unsigned iPhone device archive (compile proof only);
    - a signed iPhone archive (IPA) only when Apple credentials exist ([X]);
    - JavaScript source maps for both platforms; `SHA256SUMS`; `build-info.json`; the request fixtures of this build (S09's recorder).
-5. **Checks on the release build.** `tools/release/assert-build` reads the built manifest, the APK contents and the iPhone property list and fails unless: the build is not debuggable; operating-system backup and device transfer are off (S06); no clear-text traffic is allowed and no update-test exception is present; the SQLCipher library is present for every target; the production variant holds no gallery, self-check screen, development menu or stand-in marker switch; the build is signed. It reports the Play download size for each ARM target and fails above 40 MB. Six deliberately bad fixture builds prove that each check can fail.
+5. **Checks on the release build.** `tools/release/assert-build` reads the built manifest, the APK contents and the iPhone property list and fails unless: the build is not debuggable; operating-system backup and device transfer are off (S06); no clear-text traffic is allowed and no update-test exception is present; the SQLCipher library is present for every target; the production variant holds no gallery, self-check screen, development menu or stand-in marker switch; the build is signed. For the production variant also: the receipt-key list is not empty and holds no key made in CI (S09); the API pin list, S26's `api-pins.production.json`, is not empty and holds no CI pin; the bundled place list is not the synthetic one (S14); the network configuration trusts no CI certificate authority (S05); screen protection is on (S19, PA-26). It reports the Play download size for each ARM target and fails above 40 MB. Eleven deliberately bad fixture builds, one per check, prove that each check can fail, and one good fixture build, made with fixture keys and pins, proves they can all pass. Until the G1 inputs exist (the live receipt keys, the TLS key's pins, the official place lists), the real tagged production artefacts fail exactly those checks and the release job publishes nothing; the report names what is missing.
 6. **Install, smoke, upgrade.** The same job installs the APK set on the emulator and the simulator build on the iPhone simulator, runs S01's smoke flow with the start-up cipher check, then runs S21's upgrade test from every build in the index.
 7. **Archive.** After every check passes, the artefacts of step 4 are attached to the tag as release assets, and the job verifies that the index entry matches. S09's Phase 1 build and S21's Phase 2 build are moved into the same archive with their checksums. A build that failed a check is never archived.
 8. **Build-service profiles.** `eas.json` profiles for the three variants, validated in CI. Running them on the service is [X].
@@ -136,7 +136,7 @@ One screen changes: **Update available or required** (screen map, Home group; bu
 
 - **Unit (Jest).** Version module; header injection; channel choice (own two names accepted, others ignored); newer-build decisions (below, equal, above); store or direct link choice.
 - **Unit and interface (pytest).** Header middleware (present, absent, malformed); check-in answer fields per platform and variant; the operator command (good, minimum above latest, unknown build, audit entry).
-- **Script tests.** `publish-guard`: one good case and eight bad ones (unknown target; runtime, schema or byte-format differs; native file changed; phone migration changed; unsigned; approver equals requester). `assert-build`: the six bad fixture builds. `cut`: a lower or equal build number is refused.
+- **Script tests.** `publish-guard`: one good case and eight bad ones (unknown target; runtime, schema or byte-format differs; native file changed; phone migration changed; unsigned; approver equals requester). `assert-build`: the eleven bad fixture builds and the good one. `cut`: a lower or equal build number is refused.
 - **CI release job on a test tag.** Artefact list; checks; sizes; install and smoke on the emulator and the iPhone simulator; upgrade from the Phase 1 and Phase 2 builds with fixture `upgrade-seed` (S21).
 - **Update flows on the emulator, stand-in server.** Fixture `update-seed`: 3 drafts, 20 waiting records, 10 received. Pilot channel only; share 0, 50, 100; roll-back; wrong key; unsigned; wrong runtime version; update ready with a form open. Hashes, drafts and receipts compared at each checkpoint.
 - **Replay.** Request fixtures of every archived build against the current server; fixtures of the tagged build recorded.
@@ -147,6 +147,7 @@ One screen changes: **Update available or required** (screen map, Home group; bu
 | What goes wrong | What the system does |
 | --- | --- |
 | A release build is debuggable, lacks SQLCipher or allows clear text | `assert-build` fails the job. Nothing is archived. |
+| A production build would ship with no pinning, a CI receipt key, the synthetic place list, a CI certificate authority or screen protection off | `assert-build` fails the job and names the check; nothing is archived or published. |
 | The archived build and the new build carry different signatures | The upgrade job re-signs both with the run's key before installing |
 | An update would change the phone database or the byte format | The guard refuses it. The change goes out as a store build with the full upgrade tests. |
 | A bad update reaches the pilot group | Halt; roll back to the embedded code. Records, drafts and receipts are untouched. A fixed update follows. |
@@ -159,9 +160,9 @@ One screen changes: **Update available or required** (screen map, Home group; bu
 
 ## Acceptance criteria
 
-- [A] The three variants install side by side on one emulator, and each shows its own variant, channel and server on the self-check screen or the About line (3 of 3).
+- [A] The three variants install side by side on one emulator, and each reports its own variant, channel and server through the version module and in its `build-info.json` (3 of 3); development and preview also show them on the self-check screen.
 - [A] A release tag produces every artefact of activity 4 (10 kinds without the IPA); the job fails if one is missing or a checksum differs.
-- [A] `assert-build` passes on the tagged production artefacts and fails with the right reason on each of the 6 bad fixture builds.
+- [A] `assert-build` passes on the good fixture production build and fails with the right reason on each of the 11 bad fixture builds; on the tagged production artefacts made before the G1 inputs exist, it fails only on the receipt keys, the API pins and the place list, and names each.
 - [A] The Play download size is at most 40 MB for `armeabi-v7a` and for `arm64-v8a`; both numbers are recorded.
 - [A] The tagged APK set passes the smoke flow, with the cipher check, on the emulator; the simulator build passes it on the iPhone simulator; the unsigned device archive compiles.
 - [A] Upgrade from each archived build (Phase 1, Phase 2) to the tagged build: every revision hash equal and every draft reopened (2 of 2 builds, 0 differences).

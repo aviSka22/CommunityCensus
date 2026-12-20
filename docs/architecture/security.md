@@ -39,7 +39,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 
 - One SQLCipher database file per member ID, in persistent app storage, never a cache or temporary folder. Its key is 32 random bytes from the system's secure source, held in the secure key store, readable after the first unlock since boot, on this device only, and not tied to a fingerprint.
 - At every start the app asks the database for its cipher version and refuses to open collection without one.
-- **Nothing ever deletes, overwrites or recreates a database.** Sign-out, a PIN reset and another member's sign-in delete no key, file, draft or credential.
+- **Nothing ever deletes, overwrites or recreates a database.** Sign-out, a PIN reset and another member's sign-in delete no key, file, draft or credential. One exception: the practice database of S20 holds only make-believe families, is never sent and is never read by the record screens, so it is emptied and recreated when practice ends (PA-26).
 - A second member on the same phone gets their own file. They cannot read the first member's file; Home shows only a count of another member's unsent records.
 - If a file exists and the key store fails with an error, the app retries and asks the member to restart the phone; it does not go on. If the key is definitely absent, the app sets the file aside under a new name, keeps it, tells the member, reports it at check-in, and opens a fresh file so collection can continue. At each start it tries set-aside files again with the keys it holds. *Open: OQ-28, an owner decision. sync-protocol.md section 9 says instead that the app stops collection; neither text covers a damaged file whose key is present. See OPEN-QUESTIONS Part F.*
 - A first-run marker lives in the database folder. On iPhone the key store survives an uninstall, so with no marker the app ignores old tokens and the old PIN and asks for an OTP.
@@ -47,7 +47,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 - All writes go through one serialised writer using exclusive transactions, with full synchronous writes checked at start.
 - Structure changes run through one migration runner: check free space, checkpoint, copy the file, migrate, verify every record hash, restore the copy on failure, remove the copy only after verification. An app that finds a newer structure than it knows writes nothing and asks for an update.
 - No remote wipe, ever. No key escrow on the server.
-- Screens that show a named record block screenshots where the phone allows. Practice mode and Help are exempt so training material can be made.
+- Screens that show a named record block screenshots where the phone allows. Practice mode and Help are exempt so training material can be made. Protection is a build constant: always on in production builds, off in development and preview builds, which hold synthetic data only, so the screenshot matrix can capture record screens; the release checks refuse a production build with it off (PA-26).
 - A rooted or jailbroken phone is detected and reported at check-in. It is never blocked.
 
 ## 6. Access by role and area (S02, S22, S23). ADR-0026, PA-21

@@ -20,7 +20,7 @@ Nothing here claims a deployment has happened. Everything is built and proven ag
 
 ## 2. Builds
 
-- **Three variants** with different application IDs, so they install side by side: development, preview (testers and the pilot), production. The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before the first store upload (gate G1; OQ-22). Until then a placeholder is used.
+- **Three variants** with different application IDs, so they install side by side: development, preview (testers, on the test environment), production. The pilot build is the production variant: it talks to live, carries no test screens and keeps the permanent ID, so pilot members update in place to the store release (S29; PA-26). The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before the first store upload (gate G1; OQ-22). Until then a placeholder is used.
 - **Version.** A version members can see, plus a build number that only ever rises, set by CI. Every request carries version, build number, update ID, platform and system version; the check-in stores them.
 - **What CI produces on every release tag:** a signed Android App Bundle for Google Play; signed APKs for 32-bit and 64-bit ARM phones; an iPhone simulator build on every change; and a signed iPhone archive (IPA) once Apple credentials exist. CI uses a throwaway signing key; real keys are referenced by secret name only.
 - **CI checks on the release build:** not debuggable; operating-system backup off; no clear-text traffic; SQLCipher present; download size reported for both ARM targets (limit about 40 MB).
@@ -52,7 +52,7 @@ There is no way to install an iPhone app outside these routes in India.
 
 - **Store release** for anything that changes native code or the phone database.
 - **Over-the-air update** for wording and small fixes: staged to a pilot group, then a share of members, then everyone, and able to be rolled back. The client, its channel and its signing certificate are compiled into each build from S01. The publish job refuses an update whose database version or byte-format version differs from the build it targets.
-- **Pilot group and form test group** (OQ-19): members flagged on the server by an owner or super admin; the check-in tells the phone its update channel and test group.
+- **Pilot group and form test group** (OQ-19): members flagged on the server by the technical team with operator commands (`tools/people/update-pilot` of S17; S10's `test-group`), each run audited; the check-in tells the phone its update channel and test group. The Forms area of S56 does not change who sets them (PA-26).
 - **Way back.** A store build cannot be replaced by an older one. The way back is: halt the roll-out, roll back the over-the-air update, or release a fixed build with a higher number. Stored records are never part of what is rolled back.
 - **Old versions** keep uploading for the whole census. A minimum version applies to new collection only. CI replays the recorded requests of every released version against the current server.
 

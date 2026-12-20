@@ -46,7 +46,8 @@ Every screen, before its stage is TESTED:
 - Never transform text while it is being typed: that breaks Kannada keyboards. Normalise at Save.
 - Dates, times and numbers use the app's own formatters: day, month, year; 12-hour time; Indian time; lakh and crore grouping; Latin digits in both languages. Kannada digits typed into a number field are converted.
 - The consent notice always shows Kannada first.
-- Server messages that reach a member carry a code and parameters, and are worded on the phone in the member's language.
+- Server messages that reach a member carry a code and parameters, and are worded on the phone in the member's language. The server's fallback sentence, in both languages, is shown only for a code the phone does not know.
+- Kannada written outside the two app files (form labels, push titles, the invitation page, the SMS text, the fallback sentences) is listed in `tools/i18n/sources.yaml` and reviewed and counted like the app's own text (PA-26).
 
 ## Accessibility
 

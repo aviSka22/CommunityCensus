@@ -67,7 +67,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 3. Migration: the five tables, their triggers, `member.form_test_group`, the sequence `form_change_seq`, two `config` rows. Update the data dictionary in the same commit.
 4. The validator (`server/app/modules/forms/validate.py`), with one named error code per rule below.
 5. The publish functions and the operator commands: `validate`, `load`, `publish`, `withdraw`, `test-group`, `sheet` (prints a version as a table in both languages for the committee), `load-base` (run by the migration job: loads version 1 when `form_version` is empty). Each change writes one audit entry.
-6. The live guards: the start-date lead cannot be under 48 hours on live; a version holding any placeholder, or a notice not marked reviewed, can be loaded on live only as withdrawn.
+6. The live guards: the start-date lead cannot be under 48 hours on live; a version holding any placeholder, a notice not marked reviewed, or any Kannada question, option or sub-community label not marked reviewed by `tools/i18n mark-reviewed`, can be loaded on live only as withdrawn. The form files are added to `tools/i18n/sources.yaml` (PA-26).
 7. The route `GET /v1/reference/forms`: registry entry, OpenAPI snapshot, interface tests.
 8. The projector check: a form version that is missing or not in `form_version` makes the submission held as `unreadable`, detail `form_version_unknown`.
 9. Register the Phase 1 fixed form. Read the number S07 wrote into its records. If it is 1, nothing more is needed: those records are version 1 records in which the member questions are absent, which is what "not asked" means. If it is another number, load a row for it with status `withdrawn`.

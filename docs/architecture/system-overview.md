@@ -30,7 +30,7 @@ Microservices, an orchestrator, a message broker, a cache server, a second datab
 | Services | Form engine, record store, sync engine, sign-in, inbox, places | Plain TypeScript. The record store and sync engine import nothing from React Native. |
 | Storage and network | The encrypted database, the secure key store, one network client | One writer; one client |
 
-**Navigation** (ADR-0032). Expo Router, with typed routes and a route group per role, so a role's screens load only when that role opens them. Start-up passes these gates in order: encryption check, signed in, app lock, onboarding done, update notice, then the tabs. Every screen, its entry and its back target are in [screen-map.md](screen-map.md).
+**Navigation** (ADR-0032). Expo Router, with typed routes and a route group per role, so a role's screens load only when that role opens them. Start-up passes these gates in order: encryption check, signed in, app lock, onboarding done, update notice, then the tabs. While onboarding is not done, the app-lock gate defers to the onboarding controller, which runs Set PIN at its own step (PA-26). Every screen, its entry and its back target are in [screen-map.md](screen-map.md).
 
 **State.** Three kinds, kept apart:
 
@@ -44,7 +44,7 @@ No screen shows other people's records from storage, because none are stored.
 
 **Offline behaviour of each screen** is one of three, stated in the screen map: works fully offline (collection, My entries, Home, Settings, Help, practice); shows the last-fetched numbers with their time (counts, the map); needs network and says so (team work, reviews, approvals, forms).
 
-**Errors.** Every server error carries a code and a sentence in both languages. The app shows the sentence in the member's language, says what was kept safe, and offers one button to try again. An unexpected failure in a screen shows the error state of that screen, never a blank page, and posts a scrubbed report.
+**Errors.** Every server error carries a code and parameters, and the phone words it from its own language files in the member's language. The server also sends a fallback sentence in both languages, shown only when the phone does not know the code (an older app). The app says what was kept safe and offers one button to try again (PA-26). An unexpected failure in a screen shows the error state of that screen, never a blank page, and posts a scrubbed report.
 
 ## 3. Language and text (ADR-0032)
 

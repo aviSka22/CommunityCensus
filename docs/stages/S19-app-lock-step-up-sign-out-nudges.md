@@ -77,7 +77,7 @@ Reached through S18 (already TESTED; not extra dependencies): S01 (native librar
 10. **Reminder service.** From the saved time of the oldest record that is On this phone, schedule two local alerts with fixed identifiers at 24 and 48 hours; cancel both when nothing waits. Re-plan at app open, Save, a stored receipt, the end of a sync run, and a language change. Title only, no count and no family data. A tap opens Sync details after unlock.
 11. **Home banner.** In S18's slot: a reminder from 24 hours, a warning from 48, each with Sync now, worked out from the database whether or not alerts are allowed.
 12. **Guarded sign-out.** The screen described under UI and UX. Signing out ends the session with S05's route (or locally when offline) and removes the session tokens only.
-13. **Screenshot blocking.** A `protect` flag on the screen scaffold, a list of protected routes, and a test that fails when a route that draws the record components is missing from the list. The flag reads a "practice active" value that is false until S20 sets it.
+13. **Screenshot blocking.** A `protect` flag on the screen scaffold, a list of protected routes, and a test that fails when a route that draws the record components is missing from the list. The flag reads a "practice active" value that is false until S20 sets it. Protection is also a build constant, `SCREEN_PROTECTION`: always on in the production variant, off in development and preview builds, which only ever hold synthetic data, so the screenshot matrix captures record screens instead of black images (PA-26). S29's release checks refuse a production build with it off.
 14. **iPhone reinstall.** With no first-run marker (S06), a PIN hash, counter and step-up secret left in the key store are ignored and replaced after the OTP sign-in.
 15. **Wording, flows and documents.**
 
@@ -142,8 +142,8 @@ Reached through S18 (already TESTED; not extra dependencies): S01 (native librar
 - **Unit (Jest).** PIN set, verify, change; both lengths; the wait table; a clock moved forward a day during a wait; a restart of the phone; the count kept across an app kill; lock at 300 seconds and not at 299; the reminder plan for save, receipt, nothing waiting and a language change; the banner thresholds; proof bytes against shared test vectors (TypeScript and Python); stale key-store entries ignored without the first-run marker.
 - **Interface (pytest, real PostgreSQL).** Step-up: a good proof once; replay; expiry at 121 seconds with a frozen clock; a changed body; another member's and another device's challenge; missing headers; two parallel uses; an audit entry per failure; a repeat of a completed action. Registration: first, refused replacement, replacement after OTP, upload credential refused. Start-up: the live configuration with the probe enabled does not start.
 - **Maestro, emulator and iPhone simulator.** `lock-basic` (aeroplane mode: PIN and sensor unlock, 10 runs each); `lock-return` (form at step 3, away past the test timeout, unlock, same step and answers); `pin-wrong` (5 and 10 tries, then OTP, fixture `five-saved-two-drafts` intact by hash); `forgot-pin`; `sensor-changed`; `step-up-probe`; `alerts-ask` (granted and refused); `sign-out-waiting`; `reinstall-ios`.
-- **Tier 2, nightly.** Aeroplane mode on, 3 records waiting, clock moved 24 hours and 1 minute, then 48 hours and 1 minute: the alerts are posted (read from the notification dump); after sync both are cancelled. The secure window flag is present on each protected screen and absent on Home, Settings and Sync details.
-- **Screenshot matrix** for the six screens, and a log scan for PIN digits, the secret, nonces and proofs.
+- **Tier 2, nightly.** Aeroplane mode on, 3 records waiting, clock moved 24 hours and 1 minute, then 48 hours and 1 minute: the alerts are posted (read from the notification dump); after sync both are cancelled. On a production-variant build, the secure window flag is present on each protected screen and absent on Home, Settings and Sync details.
+- **Screenshot matrix** for the six screens, on a preview build where protection is off, and a log scan for PIN digits, the secret, nonces and proofs.
 
 ## Failure scenarios
 
@@ -178,14 +178,14 @@ Reached through S18 (already TESTED; not extra dependencies): S01 (native librar
 - [A] With alerts refused, Home shows the reminder banner from 24 hours and the warning from 48, and neither once all are sent.
 - [A] The system prompt for alerts is requested at most once, only after the explaining screen; Alert preferences shows the true state after a grant and after a refusal.
 - [A] Sign-out with 3 waiting records and 1 draft names both counts, offers Sync now first and shows the removal sentence in both languages; after Sign out anyway and a new sign-in, the 3 records and the draft are present with identical hashes and the 3 upload.
-- [A] The secure flag is set on all 10 protected screens and on none of Home, Settings and Sync details; the list test fails when a record screen is left out.
+- [A] On a production-variant build on the CI emulator, the secure flag is set on all 10 protected screens and on none of Home, Settings and Sync details; on a preview build it is set on none; the list test fails when a record screen is left out.
 - [A] With 3 records waiting and network on, the 3 become Sent while the Unlock screen is still showing.
 - [A] Without the first-run marker, a stale PIN hash in the key store is ignored and an OTP is asked (`reinstall-ios`).
 - [A] Screen checklist for Set PIN, Unlock, Why we ask for alerts, App lock, Alert preferences and Sign out: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [A] The three routes are in the route registry and the OpenAPI snapshot; the log scan finds no PIN, secret, nonce or proof.
 - [F] On at least 3 Android phones of the device set, a real fingerprint or face unlocks the app offline, and after the sensor's enrolment changes the PIN still unlocks. Gate G1 (the plan's Stage 2 tests the device set).
 - [F] On the reference phone, left unopened in aeroplane mode with records waiting, the 24-hour and 48-hour alerts arrive; for any phone that drops them, the Home banner is seen instead and the phone model is recorded.
-- [F] On a real Android phone, a screenshot of Review is refused or comes out blank.
+- [F] On a real Android phone with a production-variant build (the pilot build), a screenshot of Review is refused or comes out blank.
 
 ## Completion conditions
 

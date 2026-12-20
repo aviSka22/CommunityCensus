@@ -6,7 +6,7 @@
 
 ## Decision
 
-- Three build variants with different application IDs: development, preview and production. The production ID is permanent once uploaded and is the owner's decision (OQ-22). A placeholder is used until then.
+- Three build variants with different application IDs: development, preview and production. The production ID is permanent once uploaded and is the owner's decision (OQ-22). A placeholder is used until then. Changed 2026-12-20 (PA-26): the pilot build is the production variant, because a pilot member must update in place to the store release with every unsent record kept, and only the same application ID allows that.
 - One signing identity per platform for the whole census, so no phone ever needs an uninstall to change how it gets the app. On Android this is Play App Signing with a separate upload key.
 - Distribution (owner requirement, PA-08): the stores stay the main route, and distribution does not depend on them alone. Android also has an APK by direct link, always the Play-signed universal APK. The iPhone app is prepared for unlisted distribution, with a public listing as the fallback and TestFlight for the pilot only. The limits of each route are written in release-and-operations section 4.
 - One stage before the pilot build owns variants, signing, version numbers, the build archive and the update channel (PA-07). The update client, its channel and its signing certificate are compiled into every build from S01.

@@ -69,7 +69,7 @@ Active (counted), Held (not counted until released), Duplicate, Withdrawn, Erase
 
 ## 8. The phone database
 
-One encrypted file per member ([security.md](security.md), section 5).
+One encrypted file per member ([security.md](security.md), section 5). A separate practice file holds make-believe families only; it is the one file that is emptied and recreated (S20, PA-26).
 
 | Table | Holds |
 | --- | --- |

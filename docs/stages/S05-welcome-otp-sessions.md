@@ -198,6 +198,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - `server/openapi/v1.json`: four routes and their codes. Screen map: confirm the four Entry rows.
 - `.claude/rules/access-audit.md`: the token prefixes and the resolver. `.claude/rules/mobile-app.md`: the gate list, the secure-store entry names, the network client as the only caller of `fetch`.
 - `ops/secrets-inventory.md`: `IDENTIFIER_HASH_KEY`, `OTP_HASH_KEY`, the MSG91 key (names only). `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
+- `tools/i18n/sources.yaml`: the SMS text, so its Kannada is reviewed and counted like the app's (PA-26).
 
 ## Handoff
 

@@ -220,6 +220,7 @@ Reached through them (already TESTED; not extra dependencies): S05 (OTP request 
 - `docs/architecture/security.md` section 1: the provider order rule; section 10 if a default changes while building.
 - `.claude/rules/access-audit.md`: members are created only by conversion. `ops/runbooks/`: swapping the OTP provider order.
 - `ops/secrets-inventory.md`: the second provider's credential, by name. `docs/FIELD-VERIFICATION.md`: the [F] and two [X] rows.
+- `tools/i18n/sources.yaml`: the invitation page's Kannada (PA-26).
 
 ## Handoff
 
