@@ -1,0 +1,224 @@
+# S16. The full sync engine
+
+Phase 2: Complete collection, offline hardened (master plan Stage 2). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** S09's minimal sender becomes the full sync engine of [sync-protocol.md](../architecture/sync-protocol.md): every move of the state machine (section 3) is made by one guarded function and proven by a unit test, refused moves included; a saved record can be changed until it is sent (section 8); the five triggers, the waits with random offsets, the 30-second timeout, the adaptive batch size and compressed bodies of section 6 work; a record that fails alone is flagged `stuck` and never dropped; the edit after a lost receipt ends Received with `change_not_sent`; another member's waiting records on a shared phone still go, on that member's upload credential. A random-fault property test, a named test for every sending row of the Part 8 failure table and emulator kill, clock and storage tests run in CI.
+
+**Why.** "The sync engine is one module with a written state machine, and it has the heaviest automated tests in the project" (Part 11). Part 8 ("How sending works", "Changes and conflicts", failure cases) and Part 18, Stage 2 ("The full sync engine: batches, retries"; "The full sync failure suite") require it. The audits found that an edit after a lost receipt could strand a record and that no single move table existed (SYN-01, SYN-03, TRA-04); the missing tests were listed in SYN-12.
+
+Requirement codes delivered here: SY3 (no move discards an unsent record; the trim guard is S17's), SY4 (all five triggers), SY6 (under every fault), SY8 (this build's requests become replay fixtures).
+
+## Scope
+
+**In scope.**
+- `applyMove`: the only writer of `record.state`, enforcing the whole move table of section 3 with typed evidence; a unit test for each allowed move and each refused pair. S17 calls it for the server-driven moves.
+- Changing a saved record: the change draft, Saved to Saved with revision `n+1`, Change waiting while the record is in a request, discard of a change draft.
+- The run loop: one run at a time; a check-in slot that S17 fills; batches until nothing waits or an attempt fails; records with a change form open left out.
+- Triggers: app opened, a record saved, network returned, Sync now, the background slot.
+- Waits of 30 s, 2 min, 10 min, then hourly, each with a random offset up to a fifth of its length; Sync now and a network change retry at once.
+- The 30-second timeout, batch size halved on a timeout down to 1 and grown back after a success, gzip bodies.
+- Per-record attempt counts and the `stuck` flag; the `sign_in` pause and its resume.
+- Sending other members' waiting records from this phone on their upload credentials.
+- Run-status events and a status read for S18 and S19.
+- Tier 1 named tests, the property test and its action generator; tier 2 emulator tests; the failure-table list and its CI check; this build's request fixtures.
+
+**Out of scope.**
+- The check-in, the secured marker, trimming, the resend instruction, reference-data fetches in the run, reconciliation: [S17](S17-checkins-secured-trim-reconciliation.md).
+- Home, Sync details, My entries, Record view and its Change button: [S18](S18-home-my-entries-settings-shell.md). Nudges and the guarded sign-out: S19.
+- The 2,000-household soak and the network shaping wrapper: S21. The device set: S21, S53.
+- What the phone shows for `phone_replaced`, `phone_lost` and `frozen`: S26. Switch-off and the held list: S27.
+- The correction request pre-filled from `change_not_sent`: S38.
+
+## Dependencies and inputs
+
+**Earlier stages.**
+- [S09](S09-sender-fault-harness-phase1.md): the sender (`sender.ts`, `receipt-check.ts`, `keys.ts`, `transport.ts`, `triggers.ts`), the credential fallback, `sync_attempt`, the `phone_status` keys `ledger_epoch` and `failed_receipts`, the server fault switches and `PUT /v1/test/faults`, the tier 1 harness and its named tests, the tier 2 Maestro flows, the recorder and `tools/fixtures/replay`.
+
+Reached through S09: S08 (`POST /v1/sync/batch`, its answers, gzip accepted up to 6 MB, the hold rules), S06 (record store, `moves.ts` as data, `draft.base_rev`, device index, key manager, migration runner, Node adapter), S07 (Save, minimal Home), S05 (network client, session store, `upload.<member id>`, `auth.onSignedIn`), S03 (compose stack), S01 (`expo-network`, `expo-background-task`, emulator and simulator jobs). Also used, though the roadmap lists only S09: S12's entry flow, opened here on a change draft, and S13's draft rules (both come earlier in the order of work).
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives |
+| --- | --- |
+| The reference phone and the device set (Part 16) | The CI emulator and simulator; tier 3 is S21 and S53 |
+| How often real phones grant the background slot | Nothing depends on it; measured on the device set (S21) |
+| A test server phones can reach (D14) | The compose stack with S09's fault switches |
+| Kannada wording (OQ-16) | No new member-facing wording in this stage |
+
+## Read first
+
+- [sync-protocol.md](../architecture/sync-protocol.md) sections 1 to 9, 12 and 13. [security.md](../architecture/security.md) sections 4 and 5. [data-model.md](../architecture/data-model.md) section 8.
+- [test-strategy.md](../architecture/test-strategy.md) sections 1 to 4. [ADR-0020](../decisions/0020-sync-state-machine-and-protocol.md), [ADR-0021](../decisions/0021-record-bytes-hashing-identifiers-and-household-reference.md), [ADR-0023](../decisions/0023-sessions-upload-credential-and-step-up-proof.md), [ADR-0024](../decisions/0024-local-store-per-member-database-key-handling-and-migration-runner.md).
+- `.claude/rules/offline-sync.md`, `tests-ci.md`, `mobile-app.md`. Master plan Part 8, Part 11 (sync engine), Part 16 test 4.
+
+## Implementation activities
+
+1. **`applyMove`** in `services/record-store/moves.ts`: `applyMove(tx, recordId, to, evidence)`, inside the caller's exclusive transaction, checks the row of section 3 for (current state, `to`) and the evidence kind: `save` (a new revision), `receipt_verified`, `status_verified` (an own-record status from a check-in answer), `marker_verified`, `resend_verified`, `server_time` (for trimming). Evidence types are built only by the receipt, marker and resend checks, so an unsigned statement cannot produce one. Any other pair throws `move_refused` with both states. Replace every direct write of `record.state` (S06, S09) with this call; a lint rule forbids others.
+2. **Change of a saved record** in `services/record-store/change.ts`: `openChangeDraft(recordId)` refuses unless the state is Saved, the record is not in flight and no change draft is open; it writes a `draft` row with `base_rev` = `latest_rev`, answers decoded once from the latest revision. Save on it writes revision `n+1` through S06's Save (the reference is kept). `discardChangeDraft` removes only the draft row; the record and every revision stay. S12's flow opens on the draft unchanged.
+3. **In-flight registry**: `engine.isSending(id)` and a `whenSettled(id)` promise, so Change waits for the attempt to end, then re-reads the state.
+4. **Run loop** `services/sync/engine.ts`: `run(trigger)` behind a mutex; (a) the `beforeBatches` port, a no-op here, which S17 fills with the check-in; (b) choose the signed-in member's Saved records, oldest `first_saved_at` first, latest revision each, leaving out records with an open change draft and stuck records before their hourly time; (c) send with S09's sender; (d) apply each answer; (e) go on while records wait and the last request was answered; (f) then other members' records (activity 9); (g) emit events.
+5. **Answers** (extending S09): `received`, `held`, `already_held` with a passing receipt move through `applyMove`; a receipt matching an earlier retained revision sets `change_not_sent` and keeps later revisions. `try_later(busy, too_large, hash_mismatch)` and a failed receipt check count against that record. `try_later(sign_in)`, or 401 after the client's one refresh, pauses the queue (`sync_paused` = `sign_in`) until `auth.onSignedIn`. No reply, a timeout, a 5xx or a partial reply fails the whole request and counts against no single record.
+6. **Scheduler** `services/sync/scheduler.ts` with `Clock` and `Random` ports: after a failed request the next run waits 30, 120, 600, then 3,600 seconds, each plus a random 0 to one fifth of its length; a success resets the step; Sync now and a network change run at once and reset it. Waits use elapsed time, so a clock change neither fires nor delays them. Timers run only while the app is open.
+7. **Stuck flag**: `sync_attempt.consecutive_failures` rises when the request was answered but this record failed, and resets on its success. At 5, `record.stuck` = 1 and `next_attempt_at` = now + 1 hour, renewed after each later failure. It is cleared by a success and never removes the record from the queue.
+8. **Timeout, batch size, gzip** `services/sync/batching.ts`: a 30-second abort on each request; the next batch is half the size after a timeout (20, 10, 5, 2, 1) and doubles after a success, up to 20 (engineering default for "grows back"). Bodies are gzip by `fflate`, a pure JavaScript library recorded in ADR-0028, with `Content-Encoding: gzip`.
+9. **Other members on this phone** `services/sync/other-members.ts`: after the signed-in member's batches, for each member in S06's device index with waiting records and an `upload.<member id>` credential, open that member's file through the key manager in a sending-only context (no screen, no read model, no count beyond the index), send with that member's credential alone, and update the index count. The server holds these records (`no_live_sign_in`). Engineering default: they go at once rather than waiting for that member to sign in again, because a sent record cannot be lost with the phone. A file that cannot be opened is skipped, untouched. How a missing key is handled is as decided by the owner on the open point recorded in OPEN-QUESTIONS (missing database key); whichever way, the engine never writes to, renames or deletes a file it cannot open, and a file that opens again later is sent like any other.
+10. **Triggers** `services/sync/triggers.ts` with Expo adapters in `services/sync/adapters/`: app opened or brought to the front; a Save; Sync now; network returned or changed type (`expo-network`); the background slot (`expo-background-task`, registered once, one run with a 25-second budget). A trigger during a run is ignored.
+11. **Events and status** `services/sync/events.ts`: `run_started`, `run_finished` (result code, counts), `record_changed`, `paused`, `resumed`; `status()` gives the waiting count, the IDs in flight, next run time, last result and time, pause reason and batch size. The minimal Home of S09 counts stuck records under "need attention".
+12. **Minimum app version** is never read by the engine: sending works on any build.
+13. **Tier 1 additions** in `tools/fault-injection/`: the named tests below; one new test-only fault switch, `item_try_later` (`record_ids`, `reason`), on S09's route; the seeded action generator `generator/` (save, change, discard change, sync, a fault, kill, restart, clock jump), which S18's property test also uses.
+14. **Tier 2 flows** on the emulator, nightly: `kill-during-save`, `kill-during-request`, `kill-during-receipt-write` (100 each), `clock-jump`, `storage-full-on-receipt`, `newer-schema`, `migration-failure`, `shared-phone`.
+15. **Failure-table list** `tools/fault-injection/failure-table.yaml`: one entry per row of the Part 8 failure table (15 rows, each with its plan wording) naming its tests or the stage that owns it; `tools/checks/failure-table` fails CI when a row has neither, or a named test is missing from or failing in the run's report. S17 completes the list.
+16. **Fixtures**: the recorder keeps this build's batch requests (gzip, sizes 1 to 20, credential, shared phone) in `server/tests/fixtures/requests/phase-2-sync/`; S09's replay job runs them on every change.
+17. **Move-table check** `tools/checks/move-table`: parses the allowed-moves table of sync-protocol section 3 and compares it with the data in `moves.ts`; any difference fails CI.
+18. **Documents.**
+
+## Files and modules
+
+- `apps/mobile/src/services/record-store/` (`moves.ts`, `change.ts`, tests); `apps/mobile/src/services/sync/` (`engine.ts`, `scheduler.ts`, `batching.ts`, `other-members.ts`, `events.ts`, `adapters/`, tests).
+- `tools/fault-injection/` (`suite/`, `generator/`, `failure-table.yaml`), `tools/checks/failure-table`, `tools/checks/move-table`, `server/app/modules/sync/faults.py` (one switch), `server/tests/fixtures/requests/phase-2-sync/`; Maestro flows above; `.github/workflows/ci.yml` (jobs `failure-table`, `move-table`, nightly `sync-faults-tier2`).
+
+## Database changes
+
+**Server.** None.
+
+**Phone.** No table or column change; the phone schema version is unchanged. `sync_attempt.next_attempt_at` (S09) comes into use. New `phone_status` keys: `batch_size`, `wait_step`, `next_run_at`, `sync_paused`, `last_run_result`, `last_run_at`.
+
+## API changes
+
+None. `POST /v1/sync/batch` (S08) is called with gzip bodies and batches of 1 to 20; its contract and the OpenAPI snapshot are unchanged. The test-only fault route of S09 gains the switch `item_try_later`; it stays out of the snapshot and off live.
+
+## UI and UX
+
+None. The engine is reached from S09's minimal Home (Sync now and its status line). Sync details, Record view and the Change button are S18's.
+
+## Security and privacy
+
+- Enforce: no move without its evidence; no record marked sent on a reply alone; every revision kept; a change refused while Sending or later; the credential used only as security section 4 says.
+- Another member's records are opened only to send them; their content never reaches a screen, a log, a read model or an event.
+- Never log or record: tokens, credentials, record bytes, answers, names. Events and logs carry record IDs, codes, counts and milliseconds.
+- Fault switches, the generator and fixtures stay off live and hold synthetic data only.
+
+## Tests
+
+Unit (Jest): each of the 14 allowed moves (13 state pairs and the creation of a draft); each of the 36 state pairs not in the table, refused; each server-driven move given unsigned or wrong evidence, refused; scheduler waits and offsets on a fake clock; batch-size steps; stuck counting; gzip round trip; pause and resume; the engine and store import nothing from React Native.
+
+Tier 1 (`tools/fault-injection/suite/`, compose stack; fixtures `phase1-households-20`, `queue-500`, seeded):
+
+| Named test | Expected |
+| --- | --- |
+| `edit-after-lost-receipt` | Reply lost after commit; change; send: Received at revision 1 with `change_not_sent`; revision 2 kept; nothing more sent for it in 3 runs |
+| `change-while-sending` | Change waits until the attempt ends; after a receipt it is refused |
+| `revisions-kept` | Revised 3 times before sending: the server gets revision 3 only; all 3 revisions stay on the phone |
+| `retry-schedule` | Server down: runs at 30, 120, 600, 3,600, 3,600 s, each within its offset |
+| `return-spread` | 1,000 simulated phones, server back after 30 min: no 1-second window holds over 10 percent of first returns |
+| `sync-now-and-network-change` | Each runs at once and resets the wait |
+| `stuck-after-five` | One record refused 5 runs while 19 succeed: flagged, retried hourly, cleared by a success, never dropped |
+| `timeout-halves-batch` | Delay over 30 s: 20, 10, 5, 2, 1; after successes back to 20 |
+| `gzip-batch` | The same receipts as an uncompressed batch |
+| `sign-in-pause` | `try_later(sign_in)` and an expired session pause; saves continue; the sign-in event resumes |
+| `server-down-30-minutes` | Saves succeed throughout; all records arrive after, none twice |
+| `drop-every-30s` | 500 records over a connection cut every 30 s: 500 on the server, none twice |
+| `below-minimum-sends` | A build below the minimum for collection sends all it holds |
+| `shared-phone` | A saves 5 and signs out; B signs in: B sees 0 of A's records; A's 5 arrive held `no_live_sign_in` |
+| `change-form-open` | A record with a change draft open is not sent in that run |
+| `random-faults-edits` | Property test, 500 seeded runs of up to 200 actions: no saved revision lost, no record stored twice, every Received record's server hash equals a retained revision, every flag consistent |
+
+Tier 2 (emulator, nightly; simulator for the kill flows): kills during Save, request and receipt write, 100 each; clock back one day and forward 30 days mid-queue; storage full while receipts are written (records stay Saved, sent later); a newer schema (nothing written or sent); a failed migration (the copy is restored, then sending works). Replay of the Phase 1 and Phase 2 fixtures. `move-table` and `failure-table` checks.
+
+## Failure scenarios
+
+| What goes wrong | What must happen |
+| --- | --- |
+| A receipt is lost and the member edits | Received at the held revision, `change_not_sent`, the edit kept on the phone |
+| One record fails every time | `stuck` after 5, retried hourly, shown as needing attention, never dropped |
+| The server is down for hours | Collection goes on; waits lengthen to hourly; offsets spread the return |
+| The link is very slow | Timeouts halve the batch down to 1 record; it grows back |
+| The sign-in expires mid-queue | The queue pauses; collection goes on; sending resumes after sign-in |
+| The app is killed or the battery dies mid-run | Sending is never on disk; every record without a stored receipt is Saved at the next start |
+| The phone clock jumps | Waits run on elapsed time; nothing is sent twice or lost |
+| A receipt cannot be written (phone full) | The record stays Saved and goes again |
+| Another member's file cannot be opened | It is skipped and left untouched |
+
+## Acceptance criteria
+
+- [A] Each of the 14 allowed moves (13 state pairs and the creation of a draft) passes its unit test and each of the 36 other state pairs is refused, as is each server-driven move given unsigned evidence; `move-table` finds 0 differences from sync-protocol section 3.
+- [A] `edit-after-lost-receipt` ends Received at revision 1 with `change_not_sent` and 2 revisions on the phone, and 0 further sends for that record in 3 runs.
+- [A] `random-faults-edits` passes 500 of 500 seeded runs: 0 revisions lost, 0 records stored twice, 0 hash differences.
+- [A] With the server down, runs fall at 30, 120, 600 and 3,600 seconds, each within plus one fifth; Sync now and a network change each start a run at once (fake clock).
+- [A] Of 1,000 simulated phones, no 1-second window holds more than 10 percent of first returns after a 30-minute outage.
+- [A] `stuck-after-five` flags the record after exactly 5 failures, retries it hourly 3 times, clears it on success, and the record is never removed.
+- [A] Timeouts reduce the batch to 10, 5, 2 and 1 in turn, and 4 successes bring it back to 20; a gzip batch gives byte-identical receipts to an uncompressed one.
+- [A] 500 records over a connection cut every 30 seconds all arrive, 0 twice; with the server stopped 30 minutes, 20 Saves succeed during the outage.
+- [A] A build below the minimum version for collection sends 20 of 20 waiting records.
+- [A] `shared-phone`: the second member's store lists 0 records of the first; the first member's 5 records arrive held `no_live_sign_in`; 0 of their names appear in logs or events.
+- [A] Tier 2: 100 of 100 kills during Save, during a request and during the receipt write leave 0 records lost and 0 doubled.
+- [A] Clock back 1 day and forward 30 days, storage full at the receipt write, a newer schema and a failed migration each end with 0 records lost (the newer schema: 0 writes, 0 sends).
+- [A] `failure-table` finds, for each of the 15 rows of the Part 8 failure table, a passing named test or an owning stage; the sending rows (network drop, same batch twice, server down, reply lost, phone restart, wrong clock) each name a passing test of this stage or S09.
+- [A] Phase 1 and Phase 2 request fixtures replay against the current server with 0 failures.
+- [A] The record store and engine import nothing from React Native, and no code outside `applyMove` writes `record.state` (lint, 0 hits).
+
+## Completion conditions
+
+- `moves.ts`, the unit tests and sync-protocol section 3 match move for move (the `move-table` check).
+- Every named test of S09 still passes unchanged; no receipt check was weakened.
+- The failure-table list is committed, with S17's rows named as owned by S17.
+
+## Documentation updates
+
+- `.claude/rules/offline-sync.md`: `applyMove` as the one state writer; the stuck rule; waits on elapsed time; other members' records go on their credential. `.claude/rules/tests-ci.md`: the tier 2 nightly job, `failure-table`, `move-table`, the generator.
+- [sync-protocol.md](../architecture/sync-protocol.md) section 13: where each test lives (only after the lead agrees; no rule changes). ADR-0028: `fflate`. ADR-0020: the evidence kinds under "What follows from it".
+- `docs/data-dictionary.md`: the new `phone_status` keys. `docs/FIELD-VERIFICATION.md`: none new (tier 3 rows are S21's).
+
+## Handoff
+
+- **S17** fills `beforeBatches` with the check-in, makes the secured, trimmed, released and resend moves through `applyMove` with its verified evidence, and completes `failure-table.yaml`.
+- **S18** builds Sync details and My entries on `status()` and the events, opens `openChangeDraft` from Record view and uses the generator. **S19** plans reminders from `last_run_at`. **S20** keeps practice out of the engine.
+- **S21** runs the suites at the phase gate and sends its soak through this engine. **S26** words the session answers on the phone. **S30** reads the run result codes. **S38** turns `change_not_sent` into a pre-filled correction request.
+- Stand-ins left in place: none of this stage's own; the CI receipt keys and the compose stack remain S08's and S09's.
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D12 | Default adopted: a switched-off member's or another member's waiting records are sent and held for review |
+| D14 | Input with stand-in: the compose stack stands in for a reachable test server until G1 |
+| OQ-18 | Default adopted: a record is held only for the member's or phone's state, never its content |
+
+## Master plan sections implemented
+
+- Part 8: "How sending works" (identity, batches, partial failure, sent twice, retry, triggers, background, sign-in expired, old versions); "Changes and conflicts" (a change before sync makes a new revision; nobody edits after sync); failure cases: network drops, same batch twice, server down, reply lost, phone restarts, wrong clock (waits), member switched off (sending side).
+- Part 11: the sync engine with a written state machine. Part 16: test 4. Part 3: SY3, SY4, SY6, SY8.
+- Part 18, Stage 2: "The full sync engine: batches, retries"; Tests: "The full sync failure suite" (engine part).
+
+## Progress notes
+
+- [ ] 1 `applyMove`
+- [ ] 2 Change of a saved record
+- [ ] 3 In-flight registry
+- [ ] 4 Run loop
+- [ ] 5 Answers
+- [ ] 6 Scheduler
+- [ ] 7 Stuck flag
+- [ ] 8 Timeout, batch size, gzip
+- [ ] 9 Other members on this phone
+- [ ] 10 Triggers
+- [ ] 11 Events and status
+- [ ] 12 Minimum version never stops sending
+- [ ] 13 Tier 1 additions and generator
+- [ ] 14 Tier 2 flows
+- [ ] 15 Failure-table list and check
+- [ ] 16 Fixtures
+- [ ] 17 Move-table check
+- [ ] 18 Documents
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.

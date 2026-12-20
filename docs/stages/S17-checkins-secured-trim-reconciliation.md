@@ -1,0 +1,247 @@
+# S17. Check-ins, the secured marker, trimming and nightly reconciliation
+
+Phase 2: Complete collection, offline hardened (master plan Stage 2). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** Every sync run starts with `POST /v1/sync/checkin`: the phone reports its versions, counts, newest receipt, failed receipts, declined tallies and store events; the server answers, as changes since the phone's markers, with server time, the signed secured marker, any signed resend instruction, later statuses of the phone's own records, the minimum build for new collection, the update channel, the test group and reference-data versions. The server publishes the marker only from a verified backup manifest. The phone marks receipted records Secured and, after 7 days of server time, trims them through the one guarded path that may remove record bytes. After a restore the server raises the ledger epoch and phones send again what they hold above the floor. Each night the server reconciles receipts, submissions and ledger entries per phone and in total, verifies the ledger chain, and records the result for the technical team.
+
+**Why.** "When the phone may let go of a record" and "Daily reconciliation" (Part 8); "The database is restored to an earlier point" (Part 8 failure cases). A marker loosely timed or unsigned could cover records the backup lacks (SYN-02, [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md)). The pilot needs a balanced reconciliation every night, so it moved here (PA-06, TRA-08). Phone models and versions are needed by the pilot and upgrade tests (TRB-01, SEC-02(h)). Part 18, Stage 2 lists "Secured, trimming, check-ins".
+
+Requirement codes delivered here: SY3 (the one trim path), SY8 (versions reported and replayed); data for SY9 (last contact), MA4 (what phones report as waiting; phones not seen) and OP2 (reconciliation and chain results).
+
+## Scope
+
+**In scope.**
+- `POST /v1/sync/checkin` (sync-protocol section 4): fields, markers, paging of statuses, the `checkin` table; the check-in in S16's `beforeBatches` slot.
+- The own-record status list from registered register events, with a reason code; `cleared` when a later status is reversed.
+- The secured marker: published from the manifest after read-back, signed, `offsite` or `standin` source; the stand-in rule with its CI check.
+- Phone: marker check, Received or Held to Secured, the trim guard and the trim step (the stub; `household_key`; erased records keep no name).
+- The epoch raise and signed resend instruction; phone reset of records above the floor; report of trimmed records above it.
+- Reference-data delta fetch (forms, places) inside the run, replacing S10's and S14's fetch at app open; test group and update channel (OQ-19); minimum build for new collection.
+- Declined tallies stored on the server (OQ-11). Cipher version, set-aside files, rooted flag reported (security section 5).
+- Nightly reconciliation and chain check, `reconciliation_run`, the report hook and `ops/reconcile/show`.
+- Completing the Part 8 failure-table list begun in S16.
+
+**Out of scope.**
+- The status card: S42. Alerts to the technical team from the report hook: S30, S45. Owners' alert for a failed ledger check: S41.
+- Screens showing last contact, Secured, Trimmed and statuses: [S18](S18-home-my-entries-settings-shell.md). Status events themselves: S37 (duplicate), S38 (released, returned, corrected), S39 (withdrawn, erased).
+- Inbox unread count and marker in the answer: S26. Latest-build fields: S29. Own assignments fetched at check-in: S24.
+- The restore procedure and reopening: S44. The register rebuild: S43.
+
+## Dependencies and inputs
+
+**Earlier stages.**
+- [S03](S03-deployable-package-backup-scripts.md): `backup_run`, the manifest (`ledger_epoch`, `highest_ledger_no`, `dump_sha256`, `environment`), the file-store adapters, the restore-and-verify script, the nightly copy job.
+- [S10](S10-versioned-form-definitions.md): `GET /v1/reference/forms` (marker, pages, `test_group`), `member.form_test_group`, the phone's `form_state` and definition store, its app-open fetch.
+- [S14](S14-place-lists-pickers.md): `GET /v1/reference/places` (`list_id`, version, pages), `places.db` with `place_meta`, its app-open fetch.
+- [S16](S16-full-sync-engine.md): `applyMove` and its evidence kinds, `beforeBatches`, the run loop, the generator, `failure-table.yaml`.
+
+Reached through them: S02 (ledger service, `ledger_head.epoch`, `verify_chain`, `verify_submissions`, `verify_audit_checkpoints`, `job` and `job_schedule`, audit, repeat-key helper, `config`); S05 (sessions, `device` columns, the device function); S06 (`record`, `revision`, `receipt`, `phone_status`, the runner, `verifyAllHashes`, device index); S08 (`receipt_log`, `sign_text`, keys, resolver); S09 (trusted keys, fault switches, replay); S13 (`declined_tally`); S15 (`household_key`).
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives |
+| --- | --- |
+| A real off-site store and host (D14) | The compose stack's `offsite` bucket; markers from it carry source `standin`; live publishes no marker until the runbook sets `OFFSITE_STORE_VERIFIED` ([X], G1) |
+| Live receipt keys (D6) | CI-made pairs (S08) |
+| Status events of later stages | Test-only events registered by the suite |
+| A reference phone | The emulator; the [F] row waits for a person |
+
+## Read first
+
+- [sync-protocol.md](../architecture/sync-protocol.md) sections 3, 4, 5, 7, 9, 10, 11 and 13. [security.md](../architecture/security.md) sections 4, 5 and 7. [data-model.md](../architecture/data-model.md) sections 2, 3, 5, 8 and 10. [release-and-operations.md](../architecture/release-and-operations.md) (backups).
+- [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md), [ADR-0020](../decisions/0020-sync-state-machine-and-protocol.md), [ADR-0030](../decisions/0030-deployment-packaging-backups-format-and-the-restore-target.md). `data/reference/receipt/README.md`.
+- `.claude/rules/offline-sync.md`, `database.md`, `server-api.md`, `ops.md`. Master plan Part 8, Part 15 (layer 5, phones).
+
+## Implementation activities
+
+1. **Server migration**: `checkin`, `secured_marker`, `resend_instruction`, `reconciliation_run`, `member.update_pilot`, `config` and `job_schedule` rows (below); grants; data dictionary.
+2. **Signed texts** in `receipts.py` beside S08's: `census-secured-v1` (`secured_up_to`, `ledger_epoch`, `source`, `published_at`, `key_id`) and `census-resend-v1` (`ledger_epoch`, `floor`, `issued_at`, `key_id`), lines joined as S08's; vectors added to `data/reference/receipt/`.
+3. **Marker publisher** job `sync.publish_marker`: take the newest `verified` `nightly_copy` row with no marker; fetch its manifest; require the manifest's `environment` to match, its `dump_sha256` to equal the row's checksum, and its `ledger_epoch` to equal the head's; sign and insert. Source `offsite` only when `OFFSITE_STORE_VERIFIED` is true, else `standin`; on live with it false, publish nothing. A marker never goes down within an epoch.
+4. **Stand-in marker** `tools/ops/standin-marker --up-to N`: exists only when `SECURED_STANDIN_ENABLED` is true; live refuses to start with it. Source `standin`, no backup.
+5. **Epoch raise** `ops/sync/raise-epoch --floor M --reason <code>`: one transaction: refuse if M exceeds the head's last number; raise `ledger_head.epoch`; append ledger entry `ledger.epoch_raised` (content hash over the floor); insert the signed `resend_instruction`; audit with actor type technical. S44's reopen calls the same function.
+6. **Status events** `status_events.py`: `register(event_type, status, reason_fn)`. The list for a caller: the member's households (collector index), their ledger entries of registered types above the phone's marker, newest status per record, with `reason_code` from `reason_fn`, at most `checkin.status_page` per answer. Statuses: `released`, `returned`, `duplicate`, `withdrawn`, `corrected`, `erased`, and `cleared` (a reversed status).
+7. **Check-in route** `checkin.py` (API changes); records the row, updates the device's last seen, model and versions through S05's device function, and assembles only the changed parts.
+8. **Phone migration** (phone schema version plus one, through S06's runner): `record` gains `server_status_reason` text, `server_status_ledger_no` integer, `resend_rev` integer, `trimmed_at` text; table `trim_permit` (`record_id` text, primary key); the delete trigger on `revision` is replaced by one that allows a delete only when `trim_permit` holds the record, the record is `secured`, and its `trim_at` is at or before `phone_status.server_time`. The update trigger and the `record` delete trigger stay absolute.
+9. **Phone check-in** `services/sync/checkin.ts` in `beforeBatches`, once per member file the run sends (session for the signed-in member, credential for others): build the report from the store and device (`expo-device` model and `isRootedExperimentalAsync`; cipher version from S06; free space; device-index store events); send; apply the answer in one exclusive transaction: `server_time` and phone time, `ledger_epoch`, `min_collect_build`, `update_channel`, `form_test_group`, reference versions, `last_contact_at` to `phone_status`; statuses to `record.server_status` (Held to Received through `applyMove` on `released`); repeat while `statuses_more`, at most 10 times.
+10. **Marker on the phone** `secured.ts`: verify the signature against trusted keys, the epoch equals the phone's, the number does not go down, and the source is `offsite` unless the build constant `ACCEPT_STANDIN_MARKER` is true (development and preview only). Then each Received or Held record whose current receipt has that epoch and a ledger number at or below the marker moves to Secured with `trim_at` = answer's server time + `checkin.trim_days`.
+11. **Trim** `trim.ts`, after each applied answer: for each Secured record with `trim_at` at or before the last heard server time, no `change_not_sent` flag and no open draft, one exclusive transaction: insert `trim_permit`; delete its revisions; set `household_key.mobile` to null; if `server_status` is `erased`, also set `record.head_name` and `household_key.head_name` to null; `applyMove` to Trimmed with `server_time` evidence; set `trimmed_at`; delete the permit. Nothing else ever inserts a permit (lint).
+12. **Resend on the phone** `resend.ts`: verify; require a newer epoch; in one transaction every Received, Held or Secured record whose receipt epoch is older and ledger number above the floor moves to Saved (`resend_verified`) with `resend_rev` = `received_rev`; trimmed records above the floor go to `phone_status.trimmed_above_floor`; the epoch rises; the marker resets to 0. S09's sender sends `resend_rev` when set and clears it on the new receipt; old receipts stay as history.
+13. **Reference data in the run**: after the answer, call S10's form fetch when `forms_marker` exceeds `form_state.marker`, and S14's place fetch when the list version differs; remove both app-open fetches. Only with a session.
+14. **Reconciliation** job `sync.reconcile`, daily at 03:00 Indian time (after the 01:30 copy; engineering default): totals and per device, `submission` = `receipt_log` = `submission.received` ledger entries; each device's latest check-in: its newest receipt exists in `receipt_log` for that device, and its receipted count (received, held, secured, trimmed) is not above the receipts issued to that device and member; `verify_chain` over the whole ledger; `verify_submissions` and `verify_audit_checkpoints` since the last run; lists of phones reporting store events or trimmed records above a floor. One `reconciliation_run` row; hook `on_reconciliation_result(run)` writes audit `reconciliation.difference` or `ledger.chain_break` and a log line (S30 adds the alert). `ops/reconcile/show` prints the last run (counts and IDs only).
+15. **Operator command** `tools/people/update-pilot --member <id> --on|--off`, audited (OQ-19).
+16. **Tests, failure-table list, documents.**
+
+## Files and modules
+
+- `server/app/modules/sync/` (`checkin.py`, `markers.py`, `resend.py`, `status_events.py`, `reconcile.py`, `receipts.py`), `server/app/worker/jobs/` (two jobs), `server/migrations/versions/`, `server/tests/sync/`; `ops/sync/raise-epoch`, `ops/reconcile/show`, `tools/ops/standin-marker`, `tools/people/update-pilot`; `data/reference/receipt/`.
+- `apps/mobile/src/services/sync/` (`checkin.ts`, `secured.ts`, `trim.ts`, `resend.ts`, `statuses.ts`, `reference-run.ts`), `src/storage/migrations/` (one step), `src/config/build-constants.ts`; `tools/fault-injection/suite/`, `failure-table.yaml`.
+
+## Database changes
+
+**Server** (append-only by grants and triggers, except `member`).
+
+| Table | Columns | Rules |
+| --- | --- | --- |
+| `checkin` | `id` uuid; `member_id`, `device_id` uuid; `auth_mode` text; `received_at` timestamp; `phone_time` text; `app_version` text; `app_build` integer; `update_id`, `platform`, `os_version`, `model`, `cipher_version` text; `schema_version`, `byte_format`, `form_version_in_use` integer; `rooted` boolean, null; `counts` jsonb (by state and flag); `highest_receipt_epoch` integer; `highest_receipt_no` big integer; `failed_receipts`, `free_space_mb` integer; `declined` jsonb (village ID to count); `store_events` jsonb (`set_aside_files`, `key_missing_events`); `trimmed_above_floor` jsonb (record IDs); `markers_in` jsonb | Indexes (`device_id`, `received_at`), (`member_id`, `received_at`), (`received_at`) |
+| `secured_marker` | `id` uuid; `ledger_epoch` integer; `secured_up_to` big integer; `source` text `offsite` or `standin`; `backup_run_id` uuid, null; `published_at` timestamp; `key_id`, `signature` text | Unique (`ledger_epoch`, `secured_up_to`, `source`) |
+| `resend_instruction` | `id` uuid; `ledger_epoch` integer, unique; `floor` big integer; `issued_at` timestamp; `reason_code` text; `key_id`, `signature` text | |
+| `reconciliation_run` | `id` uuid; `started_at`, `finished_at` timestamp; `result` text `balanced`, `difference` or `failed`; `ledger_epoch` integer; `head_no` big integer; `totals` jsonb; `device_differences`, `phone_differences`, `store_events`, `lost_above_floor` jsonb (IDs and counts); `chain_ok`, `submissions_ok`, `checkpoints_ok` boolean; `chain_first_bad` big integer, null | |
+| `member` (adds) | `update_pilot` boolean, default false | UPDATE granted (S05) |
+
+`config`: `app.android.min_collect_build` 0, `app.ios.min_collect_build` 0, `checkin.status_page` 200, `checkin.trim_days` 7. `job_schedule`: `sync.publish_marker` every 900 seconds; `sync.reconcile` daily 03:00. Settings: `OFFSITE_STORE_VERIFIED`, `SECURED_STANDIN_ENABLED`.
+
+**Phone**: activity 8; new `phone_status` keys `server_time`, `server_time_at_phone`, `last_contact_at`, `secured_up_to`, `secured_epoch`, `status_marker`, `min_collect_build`, `update_channel`, `form_test_group`, `trimmed_above_floor`. What a trimmed stub keeps: the `record` row (reference, head's name unless erased, village, state, received revision, dates, statuses) and its `receipt` rows.
+
+## API changes
+
+**`POST /v1/sync/checkin`**. Class `device-upload` (S23 maps it to `own_data.use`). `Idempotency-Key` required; a repeat returns the first answer. Not audited (a `checkin` row is its record).
+
+- **Request**: `app_version`, `app_build`, `update_id`, `platform`, `os_version`, `model`, `schema_version`, `byte_format`, `form_version_in_use`, `cipher_version`, `rooted`, `counts`, `highest_receipt` (`epoch`, `ledger_no`), `failed_receipts`, `declined[]` (`village_id`, `count`, totals as they stand), `free_space_mb`, `store_events`, `trimmed_above_floor[]`, `phone_time`, `markers` (`ledger_epoch`, `secured_up_to`, `status` as `epoch` and `ledger_no`, `forms`, `places_version`).
+- **Answer** 200: `server_time`; `ledger_epoch`; `secured` (signed marker) if newer than the phone's; `resend` (signed) if its epoch is newer; `statuses[]` (`record_id`, `status`, `reason_code`, `ledger_no`), `status_marker`, `statuses_more`; `min_collect_build`; `update_channel` (`main` or `pilot`); `form_test_group`; `reference` (`forms_marker`, `places` as `list_id` and `version`). On the upload credential alone the answer holds only `server_time`, `ledger_epoch`, `secured` and `resend` (engineering default: the credential reads nothing).
+- **Errors**: 401 `sign_in_required`; 403 S05's state answers; 422 `invalid_request`, `bad_marker`. Declared in the registry and the OpenAPI snapshot.
+
+Operator commands are not routes.
+
+## UI and UX
+
+None. S18 shows last contact, Secured and Trimmed as "Sent", the trimmed summary and statuses; S06's gate is unchanged.
+
+## Security and privacy
+
+- Enforce: a marker only from a manifest read back and matched; signatures on marker and resend; no marker on live without `OFFSITE_STORE_VERIFIED`; no stand-in marker accepted by the production variant (CI bundle check); trim only through the permit; trim time from server time only.
+- The check-in carries counts, codes, versions and IDs; never names, numbers or answers. Declined tallies are counts per village. The credential gets no statuses or reference data.
+- Never log: tokens, the upload credential, the private signing key. Reconciliation output holds counts, numbers and IDs only.
+- How a missing database key is handled is as decided by the owner on the open point recorded in OPEN-QUESTIONS (missing database key); either way the event is reported in `store_events` and listed by reconciliation.
+
+## Tests
+
+Tier 1 and pytest against the compose stack; fixtures `sync_world`, `queue-500`, seeded backups from S03:
+
+| Named test | Expected |
+| --- | --- |
+| `checkin-contents` | The server row equals the phone's counts, versions, model and newest receipt |
+| `marker-from-manifest` | Marker equals the manifest's highest number; a failed copy, a checksum mismatch, another environment or a changed epoch publish none |
+| `marker-checks` | Unsigned, wrong key, old epoch, lower number, or `standin` on the production constant: ignored; spare key accepted |
+| `trim-timing` | Server time +6 days 23 hours: not trimmed; +7 days: trimmed; stub keeps name, village, reference, receipt; 0 revisions; mobile in `household_key` null |
+| `no-marker-no-trim` | Marker 0: 0 Secured, 0 Trimmed after 60 days of server time |
+| `clock-forward-no-trim` | Phone clock +30 days with no contact: 0 trimmed |
+| `trim-guard` | A raw delete on `revision` without a permit, for a non-Secured record, or before `trim_at`: refused by the trigger |
+| `change-not-sent-kept` and `erased-stub` | The flagged record is not trimmed; an erased record trims with no head's name anywhere on the phone |
+| `restore-and-resend` | 300 sent, copy at 200, 100 more; restore; raise epoch at the floor: 100 resent at their receipted revision, server holds 300 with equal hashes; trimmed records above the floor reported by ID and listed by reconciliation |
+| `old-epoch-after-resend` | A receipt of the old epoch no longer marks a record sent |
+| `status-list` | Registered test events: released moves Held to Received; withdrawn and erased carry reason codes; 450 statuses in 3 pages; another member's records never listed; credential answers hold none |
+| `declined-repeat` | The same totals sent twice change nothing on the server |
+| `reference-delta` | A new form version and a place change are fetched in the run; unchanged versions make 0 fetch calls |
+| `reconciliation` | Balanced on the seed; a submission without its receipt row, a phone reporting more than issued, and a tampered ledger row (triggers disabled in the test) each give `difference` or a chain break that night |
+| `standin-guards` | Live refuses `SECURED_STANDIN_ENABLED`; live with `OFFSITE_STORE_VERIFIED` false publishes 0 markers; the production bundle holds `ACCEPT_STANDIN_MARKER` false |
+
+Interface tests for the route (good, bad marker, repeat, session, credential, anonymous). Tier 2 on the emulator: `secure-and-trim` with a test-only fault switch `server_time_offset_days` on S09's route; an upgrade over the trim-guard migration with 200 records, all hashes verified.
+
+## Failure scenarios
+
+| What goes wrong | What must happen |
+| --- | --- |
+| The nightly copy fails or is not verified | No new marker; phones keep every record in full |
+| The server is restored to an earlier point | Epoch raised; phones resend above the floor; trimmed ones are reported by ID |
+| A forged or old-epoch marker arrives | Ignored; nothing is secured |
+| The phone clock is far ahead | Nothing trims without server time |
+| The check-in fails | The run continues to batches; nothing is moved |
+| Reconciliation finds a difference or a chain break | A `difference` row, audit and log the same night; S30 alerts |
+| The worker is down | Sync is unaffected; jobs run when it returns |
+
+## Acceptance criteria
+
+- [A] The check-in row of a phone equals the phone's own counts, versions, model and newest receipt in 3 of 3 seeded phones.
+- [A] Markers are published only from verified manifests: 0 from a failed copy, a mismatched checksum, another environment or a moved epoch (4 of 4 refused).
+- [A] Each of 5 bad markers (unsigned, unknown key, old epoch, lower number, stand-in on the production constant) secures 0 records; a spare-key marker is accepted.
+- [A] No record is trimmed before its marker and 7 days of server time, and every Secured record is trimmed at 7 days, in 1,000 seeded runs of the generator with clock jumps.
+- [A] A trimmed record keeps head's name, village, reference and receipt and 0 revisions; an erased one keeps no head's name in `record` or `household_key`.
+- [A] The trim guard refuses 3 of 3 raw deletes outside the permit.
+- [A] `restore-and-resend` brings back 100 of 100 records with equal hashes, and reconciliation then balances.
+- [A] The status list pages 450 statuses in 3 answers, never lists another member's record, and carries a reason code for withdrawn and erased.
+- [A] Reconciliation reports balanced on a clean seed and catches each of 3 planted faults the same night, naming the device or the ledger number.
+- [A] Live refuses the stand-in marker setting, publishes 0 markers without `OFFSITE_STORE_VERIFIED`, and the production bundle cannot accept a stand-in marker.
+- [A] The route is in the registry as `device-upload`, in the OpenAPI snapshot, with good, bad and repeat interface tests.
+- [A] `failure-table` finds 15 of 15 rows of the Part 8 table mapped as below, with no row unnamed.
+- [X] On live, the marker moves only after the hosted off-site copy is verified (G1, with S03's [X] row).
+- [F] On the reference phone, a record secured with the server's time offset trims 7 days later and its summary shows.
+
+## Completion conditions
+
+- `data/reference/receipt/README.md` documents both signed texts with vectors; the phone and server pass them.
+- **Failure-table map** (master plan Part 8), kept in `failure-table.yaml`:
+
+| Part 8 row | Stage and test |
+| --- | --- |
+| App crashes during a form | S13 `kill-each-step` |
+| App crashes during Save | S06 "killed during Save"; S16 `kill-during-save` |
+| Network drops or switches during upload | S09 `network-drop-during-upload`; S16 `drop-every-30s` |
+| The same batch is sent twice | S08 repeat; S09 `same-batch-twice` |
+| The server is down | S09 `server-down`; S16 `server-down-30-minutes`, `return-spread` |
+| The server commits but the reply is lost | S09 `reply-lost-after-commit`; S16 `edit-after-lost-receipt` |
+| The database is restored to an earlier point | S17 `restore-and-resend`, `old-epoch-after-resend` |
+| The phone restarts or the battery dies | S09 `kill-during-upload`; S16 tier 2 kills |
+| The app is updated with records waiting | S06 runner tests; S21 upgrade test |
+| The phone is full | S06 storage full; S13 `storage-full-mid-form`; S16 `storage-full-on-receipt` |
+| The phone's clock is wrong | S16 `clock-jump`; S17 `clock-forward-no-trim` |
+| The member signs out | S19 `sign-out-waiting` |
+| The member is switched off with records waiting | S08 hold tests; S09 `held-on-credential`; S27 lifecycle tests |
+| The app is uninstalled or its data cleared | Cannot be designed away: S19 sign-out wording; S50 training |
+| The phone is lost, stolen or broken before sync | Cannot be designed away: S19 nudges; S26 credential upload; S27 lost-phone mark; S28 leader's view |
+
+## Documentation updates
+
+- `docs/data-dictionary.md`: four tables, `member.update_pilot`, `config`, the phone columns and keys. [data-model.md](../architecture/data-model.md) section 2: `secured_marker` and `resend_instruction` in the Operations group (after the lead agrees).
+- OpenAPI snapshot: the route. ADR-0022: the two signed texts. `.claude/rules/offline-sync.md`: the trim permit; credential answers. `.claude/rules/ops.md`: `raise-epoch`, `reconcile/show`, the stand-in rule.
+- `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
+
+## Handoff
+
+- **S18** shows last contact, statuses, Secured and Trimmed and the update guard from `phone_status`. **S22, S23** map the route. **S24** adds own assignments to the run; **S26** adds `inbox_unread` and `inbox_marker` to the answer; **S29** adds latest-build fields.
+- **S30** wires `on_reconciliation_result` to alerts; **S34, S28** read `checkin`; **S37, S38, S39** register status events and reason codes; **S41** alerts owners on a chain break; **S42** shows the runs; **S43, S44** use `raise-epoch` and reconciliation.
+- Stand-ins left: markers of source `standin` on development and test; live marker held at 0 until `OFFSITE_STORE_VERIFIED` (G1).
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D12 | Default adopted: phones trim only after Secured plus 7 days |
+| D14 | Input with stand-in: the compose store stands in for the off-site store until G1 |
+| OQ-11 | Default adopted: declined tallies travel and are stored as counts per village |
+| OQ-19 | Resolved by default: test group and update channel set on the server, told in the check-in |
+
+## Master plan sections implemented
+
+- Part 8: "When the phone may let go of a record"; "Daily reconciliation"; "Sign-in expired" (check-in on the credential); failure cases: database restored, wrong clock (trim). Part 15: layer 5 (phones). Part 10: ledger checks.
+- Part 3: SY3, SY8; data for SY9, MA4, OP2. Part 18, Stage 2: "Secured, trimming, check-ins"; Stage 3 pilot readiness (reconciliation, PA-06).
+
+## Progress notes
+
+- [ ] 1 Server migration
+- [ ] 2 Signed texts and vectors
+- [ ] 3 Marker publisher
+- [ ] 4 Stand-in marker
+- [ ] 5 Epoch raise
+- [ ] 6 Status events
+- [ ] 7 Check-in route
+- [ ] 8 Phone migration and trim guard
+- [ ] 9 Phone check-in
+- [ ] 10 Marker on the phone
+- [ ] 11 Trim
+- [ ] 12 Resend on the phone
+- [ ] 13 Reference data in the run
+- [ ] 14 Reconciliation
+- [ ] 15 Update-pilot command
+- [ ] 16 Tests, failure-table list, documents
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.
