@@ -32,7 +32,7 @@ Requirement codes delivered here: QL3, QL4.
 - The breach procedure: S30 drafts it, [S46](S46-procedures-operations-documents.md) finishes it. Retention and blanking at closure: closure tools (C01, D15).
 - The restore drill and the `reopen` step that calls this stage's tool: [S44](S44-backups-restore-drills-migration-rehearsal.md). Owner alerts and the digest that read this stage's catalogue marks: [S41](S41-owner-alerts-digest-push-freeze.md).
 - The verification-call source of a withdrawal and the blanking of call results: [S40](S40-quality-marker-verification-calls.md). The requests register with search: the analytics application (Part 12).
-- Undoing a withdrawal: the plan gives none (Part 12 lists reactivate, release and reverse only).
+- Undoing a withdrawal: the plan gives none (Part 12 lists reactivate, release and reverse only). OQ-34, default adopted: a household withdrawn by mistake is entered again.
 
 ## Dependencies and inputs
 
@@ -43,7 +43,7 @@ Requirement codes delivered here: QL3, QL4.
 - [S34](S34-daily-totals-basic-overview.md): the refresh of `daily_total` from ledger events, after a withdrawal or an erasure.
 - [S37](S37-duplicate-finding-review.md): the event-applier registry and `apply_register_event`; `duplicate_candidate` and `duplicate_of_household_id`, so erasing a household also clears its duplicate links and supersedes open candidates.
 
-Reached through them: `submission`, `household`, `person`, the ledger and S02's erasure design (the `census_erasure` role, the trigger's one exception, the refusing placeholder); the projector, version tables and S08's erasure-list hook; the own-record status list and the trim step (S17); Record view and "Held or returned record" (S18); the step-up proof (S19); actions `withdrawal.propose`, `withdrawal.confirm`, `erasure.approve`, `family_request.log` and `assert_not_own` (S22); system notices (S26); the shared "counted" filter (S27); "A record in my area" (S28); the file store with object lock, the restore script and the restore target (S03); the privacy canary (S30).
+Reached through them: `submission`, `household`, `person`, the ledger and S02's erasure design (the `census_erasure` role, the trigger's one exception, the refusing placeholder); the projector, version tables and S08's erasure-list hook; the own-record status list, `status_events.register` and the trim step (S17); Record view and "Held or returned record" (S18); the step-up proof (S19); actions `withdrawal.propose`, `withdrawal.confirm`, `erasure.approve`, `family_request.log` and `assert_not_own` (S22); system notices (S26); the shared "counted" filter (S27); "A record in my area" and `register_record_action` (S28); the file store with object lock, the restore script and the restore target (S03); the privacy canary (S30).
 
 **Inputs and stand-ins.**
 
@@ -64,18 +64,19 @@ Reached through them: `submission`, `household`, `person`, the ledger and S02's 
 ## Implementation activities
 
 1. **Column catalogue.** `data/reference/erasure/columns.yaml`: every text, jsonb, bytea, geometry and answer column of every table, classed `blank` or `keep` with a reason (ID, code of the workflow, time, hash, area). A CI check fails on any column not classed, so a later migration must class its columns.
-2. **Migration**: `privacy_request`, `erasure_list`, `erasure_list_copy`; `correction_request.privacy_request_id`; `config` and `job_schedule` rows; the census_erasure exception (as S02 and S08 already give `submission` and the version tables) added to the triggers of `held_review` and to the classed columns of `approval_request`, `correction_request`, `correction_item` and `duplicate_candidate`, allowing only the blanking of classed columns; `blank` columns made nullable where they are not; data dictionary.
+2. **Migration**: `privacy_request`, `erasure_list`, `erasure_list_copy`; `correction_request.privacy_request_id`; `config` and `job_schedule` rows; the census_erasure exception (as S02 and S08 give `submission` and the version tables) added to the triggers of `held_review` and to the classed columns of `approval_request`, `correction_request`, `correction_item` and `duplicate_candidate`, allowing only the blanking of classed columns; `blank` columns made nullable where they are not; data dictionary.
 3. **`erase_household(request_id)`** body (below), and `reapply_erasure_list()`; refusal tests run as `census_app`.
 4. **Event appliers** `household.withdrawn` and `household.erased` in the registry: status, version row, ledger entry (content hash over request ID, household ID and event type only); open duplicate candidates on the household become `superseded`; waiting and forwarded corrections become `closed`.
 5. **Projector**: an erasure marker yields the erased stub row, so the rebuild reproduces erased households.
 6. **Sync route**: S08's hook `erased_receipt(record_id)` reads `erasure_list` (unique index) before any insert; tests for a resend and for a first arrival after a restore.
 7. **Kinds** `withdrawal` and `erasure` registered with S33: params schemas, description functions, effects, reason codes; `enabled: true`.
 8. **Routes** for withdrawals and families' requests, with registry, `routes.yaml`, OpenAPI snapshot and interface tests; the additive `family_request_id` field on S38's raise route.
-9. **Jobs**: `erasure.offsite` (write each new list entry to write-once storage, read back, record the copy); `family_requests.remind` (daily, 08:00 Indian time).
-10. **Tools**: `tools/erasure/reapply` (read every object from write-once storage, verify the entry chain, append missing entries as the release login, call `reapply_erasure_list()`, print counts only) and `tools/erasure/scan` (search every text, jsonb and bytea column for given strings; prints table and column names and counts only).
-11. **Phone**: final wording for `withdrawn` and `erased`; an erased record shows its reference and status only; S17's trim step keeps no head's name for an erased record.
-12. **Screens**: two segments on Corrections and requests; Log a family's request; Family request; Propose a withdrawal; the actions on "A record in my area"; descriptions in the Approval request view.
-13. Audit catalogue entries with `owner_alert` and `digest` marks, notice kinds, wording keys, flows, documentation.
+9. **Registrations on earlier registries.** S28: `register_record_action` for "Propose withdrawal" (`withdrawal.propose` over the household; status Active or Held) and "Log a family's request" (`family_request.log` over the household's area) on "A record in my area". S17: `status_events.register` for `household.withdrawn` (`withdrawn`) and `household.erased` (`erased`), so the collector's phone shows the status and hides an erased record's details after a check-in. No task kind: a withdrawal's confirmer reads the record through "A record in my area" (UI and UX), and an erasure shows no family detail. No new waiting row: the two new segments sit inside S38's Corrections and requests row.
+10. **Jobs**: `erasure.offsite` (write each new list entry to write-once storage, read back, record the copy); `family_requests.remind` (daily, 08:00 Indian time).
+11. **Tools**: `tools/erasure/reapply` (read every object from write-once storage, verify the entry chain, append missing entries as the release login, call `reapply_erasure_list()`, print counts only) and `tools/erasure/scan` (search every text, jsonb and bytea column for given strings; prints table and column names and counts only).
+12. **Phone**: final wording for `withdrawn` and `erased`; an erased record shows its reference and status only; S17's trim step keeps no head's name for an erased record.
+13. **Screens**: two segments on Corrections and requests; Log a family's request; Family request; Propose a withdrawal; the actions on "A record in my area"; descriptions in the Approval request view.
+14. Audit catalogue entries with `owner_alert` and `digest` marks, notice kinds, wording keys, flows, documentation.
 
 ## Files and modules
 
@@ -197,7 +198,7 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 | The erasure set includes a record waiting in another approval | That approval's effect later fails with `effect_failed`; nothing is applied twice |
 | A confirmer declines an erasure | The family request reopens with the outcome noted; the leader closes it or logs again with a reason |
 | The limit date nears with nothing done | Reminder 7 days before; at the limit the owners are alerted through the catalogue mark |
-| A withdrawal is confirmed in error | The plan gives no undo; it stays Withdrawn with its history; reported to the owner as a gap |
+| A withdrawal is confirmed in error | The plan gives no undo; it stays Withdrawn with its history, and the household is entered again (OQ-34, default adopted) |
 
 ## Acceptance criteria
 
@@ -227,7 +228,7 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 
 - `docs/data-dictionary.md`: three tables, one column, the `config` rows; the erasure marker format.
 - The OpenAPI snapshot, `routes.yaml`, `data/reference/audit/actions.yaml`.
-- `docs/architecture/data-model.md` section 3 (the catalogue, the marker); `sync-protocol.md` section 4 (the restore case, after the lead agrees); `screen-map.md` (four rows; three notice kinds).
+- `docs/architecture/data-model.md` section 2 (the three new tables) and section 3 (the catalogue, the marker); `sync-protocol.md` section 4, step 2 (the restore case, an engineering default under PA-25), if a detail changes while building; `screen-map.md` (four rows; three notice kinds).
 - `.claude/rules/database.md`: every new personal column is classed in `columns.yaml`. `.claude/rules/ops.md`: run `tools/erasure/reapply` after any restore.
 - `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 
@@ -236,6 +237,7 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 - **S40** registers the `verification_call` source of a withdrawal, classes its columns, and adds its call result to the canary test.
 - **S41** delivers the alerts and digest lines marked here. **S43** replays the two events in the rebuild. **S44** calls `tools/erasure/reapply` in `reopen` and reads the list length into the manifest. **S47** and **S49** never export a blanked value; S49 exports `privacy_request` without notes.
 - **S50** describes families' requests (topic 5). Every later stage that adds a personal column classes it, or CI fails.
+- **For the pilot's families.** Once this stage is TESTED, the server side of S33 to S39 goes to live through S29's release gate (Part 16), and owners' and leaders' phones get the screens by the update or store route, so a pilot family's correction or erasure request can be carried out in the app. If that cannot happen within 60 days of a request (S30's families' request page sets its 90-day due date), the technical team tells the owners, who decide; answering within the limit is a legal duty (master plan Part 9).
 - Stand-ins left: write-once storage on the local stack (G1, D14); the lawyer's view (G1, D3); Kannada awaiting review (G2).
 
 ## Open decisions
@@ -247,6 +249,8 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 | D15 | Owner decision before gate G3: blanking at the retention date belongs to the closure tools |
 | D6 | Input with stand-in: synthetic owners and super admins |
 | OQ-16 | Input with stand-in: Kannada wording awaiting a native reader |
+| OQ-32 | Default adopted: taluk leaders and above, in their area, log a family's request (`family_request.log`); the owner may widen it to hobli leaders |
+| OQ-34 | Default adopted: a confirmed withdrawal cannot be undone; a household withdrawn by mistake is entered again. The owner may ask for a two-person reversal |
 
 ## Master plan sections implemented
 
@@ -264,11 +268,12 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 - [ ] 6 Sync route erasure check
 - [ ] 7 Kinds `withdrawal` and `erasure`
 - [ ] 8 Routes
-- [ ] 9 Two jobs
-- [ ] 10 `reapply` and `scan` tools
-- [ ] 11 Phone wording and trim
-- [ ] 12 Screens
-- [ ] 13 Catalogue, notices, wording, documents
+- [ ] 9 Registrations with S28 and S17
+- [ ] 10 Two jobs
+- [ ] 11 `reapply` and `scan` tools
+- [ ] 12 Phone wording and trim
+- [ ] 13 Screens
+- [ ] 14 Catalogue, notices, wording, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

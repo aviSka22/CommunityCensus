@@ -26,7 +26,7 @@ Requirement codes delivered here: MA1 (the screen, both views), MA2 (assignment 
 - Three map timings on the self-check screen; the assets' load and parse kept off the first frame.
 
 **Out of scope.**
-- The bundle, the two figure routes, staffing and activity rules, the "240 taluks" check: [S35](S35-map-data-area-figures.md) (built). If a timing fails, S35's bundle settings are tightened there.
+- The bundle, the two figure routes, staffing and activity rules, the "240 taluks" check: built in [S35](S35-map-data-area-figures.md). If a timing fails, S35's bundle settings are tightened there.
 - Sending an announcement from the card: S55 (it adds the button behind `can.announce`).
 - Zoom and pan, hoblis, villages, constituencies, household dots, population colouring: not in the first release (Part 13).
 - Basic counts screens: S34. Members list and Member actions: [S28](S28-team-tab-organisations-viewing-switch.md), S27.
@@ -37,7 +37,7 @@ Requirement codes delivered here: MA1 (the screen, both views), MA2 (assignment 
 - [S28](S28-team-tab-organisations-viewing-switch.md): the Team landing row registry ("Your area" group), `GET /v1/members` for the member picker, the organisation choice on Invite, Member profile as the target of a name on the card.
 - [S35](S35-map-data-area-figures.md): `apps/mobile/assets/map/` (`state.json`, `district/<area_id>.json`, `manifest.json`), `GET /v1/map/figures`, `GET /v1/map/taluks/{area_id}/card`, the staffing and activity classes, the `can` flags.
 
-Reached through them (already TESTED; not extra dependencies): S27's `POST /v1/members/{id}/assignments` and its codes; S24's Invite screen and create route; S22's `map.use` and `map.assign` with `unit`; S14's places database, names by area ID and search; S04's map shapes component, legend, bottom sheet, list row, chips, figure with its refresh time, screenshot harness; S34's in-memory fetch pattern; S19's risky-action sheet and step-up; S09's self-check screen; S31's demonstration admin on test.
+Reached through them (TESTED before this stage starts; not extra dependencies): S27's `POST /v1/members/{id}/assignments` and its codes; S24's Invite screen and create route; S22's `map.use` and `map.assign` with `unit`; S14's places database, names by area ID and search; S04's map shapes component, legend, bottom sheet, list row, chips, figure with its refresh time, screenshot harness; S34's in-memory fetch pattern; S19's risky-action sheet and step-up; S09's self-check screen; S31's demonstration admin on test.
 
 **Inputs and stand-ins.**
 
@@ -62,7 +62,7 @@ Reached through them (already TESTED; not extra dependencies): S27's `POST /v1/m
 2. **Class styles**: one table from each staffing class (`no_admin`, `no_taluk_leader`, `no_sanchalakas`, `staffed`, district `gaps`) and activity class (`last_7`, `quiet_7_14`, `quiet_over_14`, `not_started`), and "no figures yet", to a colour job, a pattern from S04's legend set, an icon and a wording key. A test fails if a class lacks any of the four.
 3. **Map screen** `screens/team/map/`: breadcrumb, view chips, the shapes, the legend, the list; state view and district view switch in place without a new route; a district outside the caller's scope is drawn in the neutral "not your area" pattern and does not respond.
 4. **Hit and accessibility**: each area is one pressable path with a spoken name ("Mandya district. 3 taluks have no taluk leader."); taps on any part of a multi-part shape select the area; the list rows carry the same names and actions.
-5. **List beside the map**: on a narrow screen the list sits under the map, on a wide one beside it (S04's adaptive column); a "Find a district or taluk" field over S14's search, limited to the areas shown at this level and in scope; rows in name order, never ordered by a figure.
+5. **List beside the map**: on a narrow screen the list sits under the map; on a window 600 wide or more (engineering default) it sits beside the map, in a two-pane layout added here, built from S04's tokens. S04's `AdaptiveColumn` is a single centred column and gives no second pane. A "Find a district or taluk" field over S14's search, limited to the areas shown at this level and in scope; rows in name order, never ordered by a figure.
 6. **Taluk card sheet**: names first from the places database, figures from the card route; lines and buttons as under UI and UX; a name opens Member profile (S28).
 7. **Assign** flow: role from the card button; "Someone already a member" opens a picker over `GET /v1/members` for the caller's scope, then the risky-action sheet and S27's assign route; "Invite a new number" opens S24's Invite with role and area filled. On success the card fetches again.
 8. **Taluk leaders**: a "Your taluk" row in "Your area"; one taluk opens its card directly, several show a short list.
@@ -82,7 +82,7 @@ None on the server. Phone database: none. The bundle is a read-only asset; figur
 
 ## API changes
 
-None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_id}/card`, S28's `GET /v1/members`, S27's `POST /v1/members/{id}/assignments` (with `Idempotency-Key` and step-up) and S24's `POST /v1/invitations`. Their contracts are unchanged; the request builders and generated cases already exist.
+None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_id}/card`, S28's `GET /v1/members`, S27's `POST /v1/members/{id}/assignments` (with `Idempotency-Key` and step-up) and S24's `POST /v1/invitations`. Their contracts are unchanged; their request builders and generated cases come from the stages that built the routes (S24, S27, S28, S35) and S23's generator.
 
 ## UI and UX
 
@@ -113,6 +113,7 @@ None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_
 | Multi-part shapes | Jest | A tap on each part of every multi-part taluk selects that taluk |
 | Classes | Jest | Every class and "no figures" has a colour job, a pattern, an icon and words; no two classes in one view share a pattern |
 | List does what the map does | Jest, walking both | For every area, the actions reachable from the list equal those from the map |
+| Two panes | Jest at window widths 412 and 800 | At 412 the list sits under the map; at 800 it sits beside it |
 | Role scoping | Maestro `map-admin-scope`, `taluk-leader-card` | Owner: 31 districts; admin of 2 districts: 2 respond; admin of 1: opens on it; taluk leader: no Map row, own card only; hobli leader, sanchalaka, data team: no Map row |
 | Assign | Maestro `map-assign-taluk-leader` (super admin), `map-invite-sanchalaka` (admin) | The new taluk leader shows on the card after the refetch; Invite opens with role and area filled |
 | Offline | Maestro `map-offline`, aeroplane mode | Shapes draw; figures keep their time; after a restart "Figures need network"; card buttons say they need network |

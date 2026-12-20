@@ -43,10 +43,10 @@ Requirement codes delivered here: MA3, MA4, MA5.
 **Earlier stages.**
 
 - [S17](S17-checkins-secured-trim-reconciliation.md): the `checkin` rows (time of each contact, the counts of records in each state the phone reported, the member and phone), the worker's nightly slot, and the reference-data routes this stage leaves unchanged.
-- [S28](S28-team-tab-organisations-viewing-switch.md): the Team landing with its "Your area" group and row registry, the Members list and Member profile (route and screens), the Viewing switch screen whose entry row sits on the Area overview, and the team-list rule that a leader never sees outside their area.
+- [S28](S28-team-tab-organisations-viewing-switch.md): the Team landing with its "Your area" group and row registry, the Members list and Member profile (route and screens), the Viewing switch screen whose entry row sits on the Area overview, the team-list rule that a leader never sees outside their area, and the `config` row `phone_not_seen_days`.
 - [S31](S31-demo-sign-in-phase3-pilot-build.md): the Phase 3 acceptance record and the pilot build. Through it everything before the pilot is an ancestor (S15, S21, S29, S30).
 
-Reached through them (already TESTED; not extra dependencies): the shared "counted" filter (S27); the actions `counts.read`, `team.read` and `expected_households.set`, the one check and `scope_filter` (S22, S23); `household`, `person`, `household_version` and the ledger (S02, S08); areas with fixed IDs and ancestry (S14, S22); `job`, `job_schedule`, `config`, the audit writer and the repeat-key helper (S02); the component "figure with its refresh time" and the screenshot harness (S04); the profile row on Home as the data team's entry (S18, S25); the synthetic generator (S01).
+Reached through them (TESTED before this stage starts; not extra dependencies): the shared "counted" filter (S27); the actions `counts.read`, `team.read` and `expected_households.set`, the one check and `scope_filter` (S22, S23); `household`, `person`, `household_version` and the ledger (S02, S08); areas with fixed IDs and ancestry (S14, S22); `job`, `job_schedule`, `config`, the audit writer and the repeat-key helper (S02); the component "figure with its refresh time" and the screenshot harness (S04); the profile row on Home as the data team's entry (S18, S25); the synthetic generator (S01).
 
 **Inputs and stand-ins.**
 
@@ -68,10 +68,10 @@ Reached through them (already TESTED; not extra dependencies): the shared "count
 
 ## Implementation activities
 
-1. **Migration**: `daily_total`, `expected_households`, the `config` rows and the two `job_schedule` rows (below), with the data dictionary. If `job_schedule` has no place for a job's own marker, add `state` (jsonb, nullable).
+1. **Migration**: `daily_total`, `expected_households`, the `config` rows, the two `job_schedule` rows and the column `job_schedule.state` (below), with the data dictionary.
 2. **The collection-day rule** as one SQL expression and one Python function in `server/app/modules/overview/day.py`, with shared test cases. No other code works out a household's day.
 3. **Cell recomputation.** `recompute_cells(cells)`: for each (taluk, day) and (hobli, day) cell, count from the register with the counted filter of S27; then set each district cell to the sum of its taluks and the state cell to the sum of the districts. People are person rows with status Active inside counted households.
-4. **The refresh job** `totals.refresh`: read ledger entries above the job's marker whose subject is a household; collect the area IDs and day of every version of those households written since the marker and of the version just before (so a changed place frees its old cell; a place changes only if OQ-29 adds a place correction, and the test writes such a version directly); recompute those cells; advance the marker in the same transaction. One run at a time (the job's unique key).
+4. **The refresh job** `totals.refresh`: read ledger entries above the job's marker whose subject is a household; collect the area IDs and day of every version of those households written since the marker and of the version just before (so a changed place frees its old cell; a place changes only if OQ-29 adds a place correction, and the test writes such a version directly); recompute those cells; advance the marker (in `job_schedule.state`) in the same transaction. One run at a time (the job's unique key).
 5. **Snapshot figures** in the same run, for every area with a live assignment or a household: the four figures defined under Database changes, written to today's row with `snapshot_at`.
 6. **The nightly job** `totals.recompute_all`: recompute every cell into a temporary table, compare, repair, and write the count of repaired cells to the job result and one `totals.repaired` audit entry when it is not zero.
 7. **`GET /v1/overview`** with its `routes.yaml` entry, OpenAPI snapshot and interface tests.
@@ -105,7 +105,7 @@ Reached through them (already TESTED; not extra dependencies): the shared "count
 | `recomputed_at` | timestamp with zone | Not null |
 
 - Index on `day`. An area's total is the sum of its rows; no running total is stored.
-- **The day.** The Indian-time date of the phone's saved time; if that time is later than the server's received time (a phone clock set ahead), the Indian-time date of the received time (engineering default). Both times are already on the household row.
+- **The day.** The Indian-time date of the phone's saved time; if that time is later than the server's received time (a phone clock set ahead), the Indian-time date of the received time (engineering default). Both times are household columns from S02 (`collected_at`, `received_at`).
 - **Counted** means the shared filter of S27, and nothing else: Active only. Held, Duplicate, Withdrawn and Erased households are in no figure.
 - **Active collectors**: members who collected at least one counted household in the area in the last 7 days (today and the 6 days before). **Inactive collectors**: members who are not switched off, hold a live assignment in or under the area, and are not among its active collectors.
 - **Waiting, as last reported**: the sum, over members with a live assignment in or under the area, of the unsent-record count in the newest check-in of each member's bound phone. `phones_reporting` is how many phones that sum covers. It is never added to `households`.
@@ -114,7 +114,9 @@ Reached through them (already TESTED; not extra dependencies): the shared "count
 
 **`expected_households`** (new, added to only): `id` uuid, primary key; `area_id` uuid, not null, references `area`, and a trigger refuses any level but taluk; `value` integer, 1 to 500,000; `entered_by` uuid, references `member`; `entered_at` timestamp with zone. Index on `area_id, entered_at` descending. The newest row for a taluk is the current number; earlier rows are the history.
 
-**`config`** rows: `overview_refresh_seconds` 300; `active_collector_days` 7; `phone_not_seen_days` 3; `overview_stale_seconds` 900 (engineering default: older figures carry a "may be out of date" line). **`job_schedule`** rows: `totals.refresh` every 5 minutes; `totals.recompute_all` nightly, after the reconciliation of S17.
+**`config`** rows: `overview_refresh_seconds` 300; `active_collector_days` 7; `overview_stale_seconds` 900 (engineering default: older figures carry a "may be out of date" line). `phone_not_seen_days` 3 is S28's row, reused here and not created again. **`job_schedule`** rows: `totals.refresh` every 5 minutes; `totals.recompute_all` nightly, after the reconciliation of S17.
+
+**`job_schedule`** gains `state` (jsonb, null): a scheduled job's own marker, such as the last ledger number it has processed, written only by that job. `totals.refresh` keeps its marker there; S48's `reports.refresh` does the same.
 
 Phone database: none. Figures are never stored on the phone.
 
@@ -218,7 +220,7 @@ All server tests run against a real PostgreSQL with the permission world of S22 
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: `daily_total`, `expected_households`, the `config` and `job_schedule` rows, any column added in activity 1.
+- `docs/data-dictionary.md`: `daily_total`, `expected_households`, the `config` and `job_schedule` rows, the column `job_schedule.state`.
 - The OpenAPI snapshot and generated types: three routes and the two additive member fields.
 - `docs/architecture/screen-map.md`: confirm the five rows. `docs/architecture/data-model.md` section 2: name `expected_households` beside `daily_total`.
 - `.claude/rules/database.md`: the collection-day rule and "cells are recomputed, never incremented".
@@ -227,7 +229,7 @@ All server tests run against a real PostgreSQL with the permission world of S22 
 ## Handoff
 
 - **S35** receives `daily_total`, the snapshot figures and the day rule for the taluk figures and the card. **S36** reuses the figure component and the in-memory fetch pattern.
-- **S37** and **S40** receive the collection-day rule and the per-member figures function. **S42** reads the state row for records waiting and phones not seen. **S47** builds the weekly sheet from `daily_total`. **S48** adds report summaries beside it. **S51** measures the overview under load. **S38** and **S56** add their rows to the Data team landing.
+- **S37** and **S40** receive the collection-day rule and the per-member figures function. **S42** reads the state row for records waiting and phones not seen. **S47** builds the weekly sheet from `daily_total`. **S48** adds report summaries beside it, its job keeping its marker in `job_schedule.state`. **S51** measures the overview under load. **S38** and **S56** add their rows to the Data team landing.
 - Stand-ins left: synthetic hoblis (real lists before G1, D5); Kannada awaiting review (before G2).
 
 ## Open decisions
@@ -249,7 +251,7 @@ All server tests run against a real PostgreSQL with the permission world of S22 
 
 ## Progress notes
 
-- [ ] 1 Migration: `daily_total`, `expected_households`, config and schedule rows
+- [ ] 1 Migration: `daily_total`, `expected_households`, config and schedule rows, `job_schedule.state`
 - [ ] 2 The collection-day rule
 - [ ] 3 Cell recomputation
 - [ ] 4 The refresh job and its marker

@@ -22,7 +22,7 @@ Requirement codes delivered here: QL1 (the proof over the whole Phase 4 set: no 
 - The nightly anchor check (engineering default) added to S17's `sync.reconcile`, with S41's alert cause and S42's card rule extended.
 - Fixture `phase4-10k`; recovery fault scripts; the recovery suite in nightly CI.
 - The Stage 4 restore drill (S03's restore-and-verify) followed by a rebuild on the restore target.
-- The QL1 proof and the Phase 4 acceptance run, record, tag and candidate build.
+- The QL1 proof and the Phase 4 acceptance run, record, tag and candidate build; the code check `tools/checks/phase-codes`, created here.
 - `ops/runbooks/register-rebuild.md`: steps and "how recovery is confirmed".
 
 **Out of scope.**
@@ -36,7 +36,7 @@ Requirement codes delivered here: QL1 (the proof over the whole Phase 4 set: no 
 
 **Earlier stages.**
 - [S36](S36-map-screen-assignment.md): the map flows (`map-assign-taluk-leader`, `map-admin-scope`, `taluk-leader-card`, `map-offline`), the CI timings and the 240-of-240 Jest check.
-- [S37](S37-duplicate-finding-review.md): the event-applier registry and `apply_register_event`, the two duplicate events, the matcher tests on `pairs-v1.csv` and `pilot-shaped`, the flow `duplicate-mark-two-phones`.
+- [S37](S37-duplicate-finding-review.md): the event-applier registry and `apply_register_event`, the two duplicate events, the projector's derivation step and the job `register.derive_backfill`, the matcher tests on `pairs-v1.csv` and `pilot-shaped`, the flow `duplicate-mark-two-phones`.
 - [S38](S38-held-records-corrections.md): events `household.released`, `household.returned`, `household.corrected`, and their workflow rows (`held_review`, `correction_request`, `correction_item`).
 - [S39](S39-withdrawals-erasure-family-requests.md): events `household.withdrawn`, `household.erased`, the marker `erasure-marker-1`, the projector's erased stub, `erasure_list`, `columns.yaml`, `tools/erasure/reapply` and `tools/erasure/scan`.
 - [S40](S40-quality-marker-verification-calls.md): `form_seconds` in the projector's derivation step; the marker and call suites for the acceptance list.
@@ -67,19 +67,19 @@ Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_
 
 1. **Migration**: `rebuild_run`; three columns on `reconciliation_run`; `config` rows; every new column classed `keep` in `data/reference/erasure/columns.yaml`; data dictionary in the same commit.
 2. **Registry check** `server/app/modules/ledger/rebuild/registry_check.py`, run in CI: every type in S02's event-type registry is exactly one of `submission.received` (the projector), one of the seven applier events of S37 to S39, or listed in `NO_REGISTER_EFFECT` (at least `audit.checkpoint`, `ledger.epoch_raised`). A type in none or in two fails the build.
-3. **Purity guard**: an import rule in CI: projector and applier modules import no database session, clock, settings or network module. The driver alone reads and writes.
+3. **Purity guard**: an import rule in CI: projector and applier modules, the derivation step included, import no database session, clock, settings or network module. The driver alone reads and writes, as S37's `register.derive_backfill` job does for the derivation step.
 4. **Driver** `driver.py`. Create schema `register_rebuild` with the four tables copied from the live definitions without triggers or foreign keys. Read the head (epoch, number H). Walk entries 1 to H in order, in batches of `rebuild.batch`:
-   - `submission.received`: load the submission by ledger number; require entry content hash = `submission.payload_hash` = `receipt_log.payload_hash`. If `erased`, read the marker and take the projector's erased stub (S39). Else check the bytes' hash and call the projector registry by byte format with the stored arrival columns; a projector error writes the `unreadable` held row, exactly as on arrival.
+   - `submission.received`: load the submission by ledger number; require entry content hash = `submission.payload_hash` = `receipt_log.payload_hash`. If `erased`, read the marker and take the projector's erased stub (S39). Else check the bytes' hash and call the projector registry by byte format with the stored arrival columns; the projector runs its derivation step (S37, S40), the same code that fills derived columns on arrival and in `register.derive_backfill`. A projector error writes the `unreadable` held row, exactly as on arrival.
    - An applier event: load its workflow row through the applier's `source_for(ledger_no)`. For a household not on `erasure_list`, re-derive the content hash from the row's event fields and compare with the entry; a mismatch records `workflow_changed` with the number and applies nothing more to that household. For a household on the list, accept the stored content hash (the chain already verified it) and apply in kept-columns mode: only columns classed `keep` in `columns.yaml` change, so blanked values stay blank.
    - Any other type: counted, nothing applied.
-5. **Compare** `compare.py`: the four tables by primary key, every column; geometry compared as hex bytes, JSON in canonical form. Classes: `equal`, `now_readable` (live `unreadable`, rebuilt readable: the S10 case), `missing_in_live`, `extra_in_live`, `value_differs` (with column names), `history_differs` (either version table). Writes `rebuild_run` and audit `register.rebuild_compared`.
+5. **Compare** `compare.py`: the four tables by primary key, every column; geometry compared as hex bytes, JSON in canonical form. Inside version rows' `data`, a key missing from a row written before its column existed counts as null, and derived columns (those the derivation step writes) are left out: they are compared in `household` and `person`, because `register.derive_backfill` adds no version row (engineering default). Classes: `equal`, `now_readable` (live `unreadable`, rebuilt readable: the S10 case), `missing_in_live`, `extra_in_live`, `value_differs` (with column names), `history_differs` (either version table). Writes `rebuild_run` and audit `register.rebuild_compared`.
 6. **Replace** `replace.py`: refuses unless the target has 0 `census_app` connections, the head still equals the compare run's H, and that run has no `workflow_changed` or `history_differs`. Then, as the release login in one transaction, make `household` and `person` equal to the rebuilt rows (update, insert, and remove rows with no submission behind them), audit `register.replaced`, run S34's `totals.recompute_all` and one `sync.reconcile`. The version tables are never rewritten: damaged history is a severity 1 incident handled by restore (S44).
 7. **Tool** `tools/register/rebuild --target <database> [--compare | --replace --run <id>] [--keep-schema]`: as a named technical person; on a live database only with the API and worker stopped (the same connection check); prints counts, IDs, column names, seconds in total and per 1,000 households; drops the schema at the end unless kept.
 8. **Anchor check** `server/app/modules/ledger/anchors.py`, a step of `sync.reconcile` after `verify_chain`: read the manifests of the newest `ledger.anchor_copies` verified `nightly_copy` rows from the off-site store, read-only. For each whose `ledger_epoch` equals the epoch of the live entry at `highest_ledger_no`, compare that entry's hash with `highest_entry_hash`; skip and count the others as superseded (an epoch raised after a restore). Store the three columns. S41's hook raises `ledger_check_failed` with cause `anchor_mismatch`; S42's "chain whole" becomes `chain_ok` and `anchors_ok` not false.
 9. **Fixture** `tools/synthetic/phase4_world.py`, seed `phase4-10k` (below).
 10. **Fault scripts** `tools/fault-injection/recovery/`: `tamper-ledger --entry N --field F [--rechain]`, `tamper-audit --row N`, `damage-register --case C`. They refuse unless the environment is `ci` or `dev`, and are not in the container image.
 11. **Recovery suite** `server/tests/recovery/` and the nightly CI job `recovery` against the compose stack.
-12. **Phase 4 acceptance**: workflow `.github/workflows/phase4-acceptance.yml` on one candidate; tag `phase-4`; `tools/checks/phase-codes --phase 4` (reuse S31's code check if present); record `docs/release-records/phase4-acceptance.md`.
+12. **Phase 4 acceptance**: workflow `.github/workflows/phase4-acceptance.yml` on one candidate; tag `phase-4`; record `docs/release-records/phase4-acceptance.md`. Create `tools/checks/phase-codes --phase N` here (S31's code check is a criterion, not a tool): for each requirement code of the plan's Stage N, it reads the delivering stages in `docs/TRACEABILITY.md` section 1 and fails on a code with no delivering stage TESTED in `docs/ROADMAP.md`. Run here with `--phase 4`; S54 and S57 reuse it, and S57 adds `--all`.
 13. **Runbook, rules, documents.**
 
 ## Files and modules
@@ -100,7 +100,7 @@ Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_
 - `config`: `rebuild.batch` 1000; `ledger.anchor_copies` 7 (engineering defaults).
 - Audit catalogue: `register.rebuild_compared` and `register.replaced`, both marked `digest` (actor type technical, counts and IDs only). No new owner alert kind.
 
-**Fixture `phase4-10k`** (seeded, synthetic): 2 districts, 6 taluks, 18 hoblis, 600 members, 10,000 households and their people; Active; Held for `member_inactive`, `not_bound_phone`, `no_live_sign_in` and `unreadable`; released and returned; corrected (one `applied_after_change`); a Duplicate pair and a reversed pair; Withdrawn; Erased, including a linked pair and a household corrected before erasure, with S39's canary strings; out-of-area; form versions 1 and 2; one `ledger.epoch_raised`; 500 waiting records reported by phones. The generator writes its own expected figures per area and status.
+**Fixture `phase4-10k`** (seeded, synthetic): 2 districts, 6 taluks, 18 hoblis, 600 members, 10,000 households and their people; Active; Held for `member_inactive`, `not_bound_phone`, `no_live_sign_in` and `unreadable`; released and returned; corrected (one `applied_after_change`); a Duplicate pair and a reversed pair; Withdrawn; Erased, including a linked pair and a household corrected before erasure, with S39's canary strings; out-of-area; form versions 1 and 2; one `ledger.epoch_raised`; 500 waiting records reported by phones; 300 households stored as the pilot's are, before S37 to S40 added columns (their version rows lack those columns; no derived values), then filled by `register.derive_backfill`. The generator writes its own expected figures per area and status.
 
 Phone database: none.
 
@@ -191,7 +191,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 - [A] Overview figures for every area of `phase4-10k` equal the generator's figures (0 differences), and the 500 waiting records are in no count.
 - [A] The rebuild of 10,000 households finishes within 10 minutes on the CI runner (engineering default), with seconds per 1,000 households recorded.
 - [A] `phase4-acceptance` on the tagged candidate passes every [A] row of the trace table with 0 failures, and the canary finds 0 marked values over the run.
-- [A] Each Stage 4 code (CO11, MA1 to MA5, QL2 to QL9, OP2) has a delivering stage TESTED in the roadmap (script check).
+- [A] Each Stage 4 code (CO11, MA1 to MA5, QL2 to QL9, OP2) has a delivering stage TESTED in the roadmap (script check: `tools/checks/phase-codes --phase 4`).
 - [A] The candidate passes the S29 release job, including upgrade from the Phase 1, 2 and 3 builds with 0 differences.
 - [X] On live, the monthly rebuild compare on a restore target gives 0 differences. Stand-in: nightly CI. Runbook: `register-rebuild.md`. Gate G2.
 - [X] The Phase 4 build reaches the pilot leaders on the closed track. Stand-in: the release job's artefacts on the emulator. Runbook: `pilot-build.md` part B. Gate G2.
@@ -207,7 +207,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 ## Documentation updates
 
 - `docs/data-dictionary.md`: `rebuild_run`, the three `reconciliation_run` columns, the `config` rows, the temporary schema. `columns.yaml`: the new columns.
-- [data-model.md](../architecture/data-model.md) section 4: the rebuild as built (registry check, kept-columns mode, replace guard), proposed to the lead. `data/reference/audit/actions.yaml`: two actions.
+- [data-model.md](../architecture/data-model.md) section 2: the new table `rebuild_run`. Section 4: the rebuild as built (registry check, kept-columns mode, replace guard, how version rows written before a column existed compare), as engineering defaults. `data/reference/audit/actions.yaml`: two actions.
 - `.claude/rules/ops.md`: `tools/register/rebuild` and when it runs. `.claude/rules/database.md`: every new ledger event type is registered for the rebuild.
 - `ops/runbooks/register-rebuild.md` (steps; how recovery is confirmed). `docs/FIELD-VERIFICATION.md`: the two [X] and two [F] rows.
 

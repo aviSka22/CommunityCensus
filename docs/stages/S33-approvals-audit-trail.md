@@ -220,6 +220,7 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 ## Documentation updates
 
 - `docs/data-dictionary.md`: the two tables, the invitation column, the two `config` rows.
+- `docs/architecture/data-model.md` section 2: the two new tables.
 - The OpenAPI snapshot: four routes and the two changed answers. `routes.yaml`.
 - `docs/architecture/screen-map.md`: the Approvals row; add "+ Approval request"; add the approval result notice under "What a notice opens".
 - `docs/architecture/security.md` section 8: the policy file, `must_include_roles`, the eligibility order, if a detail changes while building.
@@ -242,6 +243,7 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 | D6 | Input with stand-in: synthetic owners and super admins |
 | D15 | Owner decision before gate G3: `census_close` is registered only, for the closure tools |
 | OQ-16 | Input with stand-in: Kannada wording awaiting a native reader |
+| OQ-32 | Default adopted: taluk leaders and above, in their area, log a family's request and so ask for an erasure (`family_request.log`); the owner may widen it to hobli leaders |
 
 ## Master plan sections implemented
 

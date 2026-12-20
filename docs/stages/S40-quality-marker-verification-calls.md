@@ -20,7 +20,7 @@ Requirement codes delivered here: QL7, QL8.
 
 - The seven checks of Part 13, each with a code, a reason in words and engineering-default thresholds kept in `config` (table below): location missing or far from the village picked; forms finished too fast; too many forms in a day; one mobile number across several households; many households at one exact spot; a high share of duplicates; verification calls that disagree.
 - `quality_flag` rows, raised and cleared by the nightly job `quality.checks`; each check can be switched off by `config` without a release.
-- `household.form_seconds`: the time from the consent answer to Save, derived by the projector, with a backfill.
+- `household.form_seconds`: the time from the consent answer to Save, derived by the projector's derivation step, and filled for households received earlier by S37's derive-only backfill `register.derive_backfill`.
 - The marker and its reasons on S28's members list and member profile (additive fields), for callers with `team.read`. No ranking, prize or pay per entry.
 - Weekly draw `verification.draw`: households received in the week, sampled per area and handed to the level above the collector.
 - `verification_call` rows; three questions; up to three attempts; the result recorded against the record; agreement worked out by the server.
@@ -39,12 +39,12 @@ Requirement codes delivered here: QL7, QL8.
 **Earlier stages.**
 
 - [S34](S34-daily-totals-basic-overview.md): the collection-day rule, the per-member figures function, the additive fields on S28's members list and member profile, and the Team landing figures.
-- [S37](S37-duplicate-finding-review.md): `duplicate_candidate` in state `marked` with the set-aside household, for the duplicates check; the event-applier registry and the projector's derivation step that `form_seconds` joins.
+- [S37](S37-duplicate-finding-review.md): `duplicate_candidate` in state `marked` with the set-aside household, for the duplicates check; the event-applier registry; the projector's derivation step that `form_seconds` joins, and the job `register.derive_backfill` that fills it for earlier households.
 - [S35](S35-map-data-area-figures.md): taluk shapes on `area`, used by the "far from the village" reason and skipped where a shape is null.
 - [S38](S38-held-records-corrections.md): `POST /v1/corrections`, behind the "Request correction" button.
 - [S39](S39-withdrawals-erasure-family-requests.md): `POST /v1/withdrawals` and its source registry, behind "Propose withdrawal"; `columns.yaml` and `erase_household`, which this stage's new columns join.
 
-Reached through them: `household`, `person`, the projector and `household.consent_at` (S02, S08, S13); the location reading on the household (S15); areas and ancestry (S14, S22); actions `verification.call`, `task.read.verification`, `team.read` and `assert_not_own`, the one check and `scope_filter` (S22, S23); system notices (S26); the shared "counted" filter (S27); the members list, member profile, `task_bound` hook and Team landing (S28); the audit catalogue (S33); `job_schedule`, `config` (S02); the step-up proof is not needed here (security.md section 3 names approvals and changes to people and forms).
+Reached through them: `household`, `person`, the projector and `household.consent_at` (S02, S08, S13); the location reading on the household (S15); areas and ancestry (S14, S22); actions `verification.call`, `task.read.verification`, `team.read` and `assert_not_own`, the one check and `scope_filter` (S22, S23); system notices (S26); the shared "counted" filter (S27); the members list, member profile, `task_bound` hook with `register_task_kind`, `register_waiting`, the generic task read and the Team landing (S28); the audit catalogue (S33); `job_schedule`, `config` (S02); the step-up proof is not needed here (security.md section 3 names approvals and changes to people and forms).
 
 
 **Inputs and stand-ins.**
@@ -66,7 +66,7 @@ Reached through them: `household`, `person`, the projector and `household.consen
 ## Implementation activities
 
 1. **Migration**: `quality_flag`, `verification_call`, `household.form_seconds`, the `config` and `job_schedule` rows; class every new column in S39's `data/reference/erasure/columns.yaml`; extend `erase_household` to blank the call's answers and note; data dictionary.
-2. **`form_seconds`** in the projector's derivation step: Save time minus `consent_at`, both phone times, null when either is missing or the result is negative; backfill job from stored submissions, in batches; a rebuild gives the same values.
+2. **`form_seconds`** in the projector's derivation step: Save time minus `consent_at`, both phone times, null when either is missing or the result is negative. Households received before this stage get it from S37's `register.derive_backfill`, queued once after this stage's migration for `form_seconds`; there is no backfill of its own. A rebuild gives the same values.
 3. **Check functions**, one per check in `server/app/modules/quality/checks/`, each a query over one member's households in its window returning `count`, `of_count` and whether it is raised. Shared: the collection-day rule (S34). Households considered: every status except Erased.
 4. **`quality.checks`** nightly job after `totals.recompute_all`: evaluate every member who collected in the longest window; open a flag when raised; clear it when no longer raised; write `last_evaluated_at`; one `quality.checked` audit entry with counts.
 5. **Marker fields** on S28's members list and member profile answers: `needs_a_look`, `look_reasons[]` (`check`, `reason`, `count`, `of_count`), `checked_at`.
@@ -74,8 +74,9 @@ Reached through them: `household`, `person`, the projector and `household.consen
 7. **Routes**: list, call view, result; registry, `routes.yaml`, OpenAPI snapshot, interface tests.
 8. **Call lifecycle**: attempts, `not_reached` after 3, `expired` after 14 days, `closed` when the household leaves the counts.
 9. **S39 link**: register source kind `verification_call` on `POST /v1/withdrawals`; add a call result to S39's canary erasure test.
-10. **Screens**: Verification calls and Verification call; the marker on Members list and Member profile; the landing row; the notice.
-11. Audit catalogue entries, reason wording, fixtures, flows, documentation.
+10. **Registrations on earlier registries.** S28: `register_task_kind('verification', resolver)`, whose resolver returns the call's household and whether the caller is the verifier of an open call; `register_waiting('verification_calls', 'verification.call', count_fn)` for the count on the Verification calls row (the caller's own waiting calls). No status event and no record action: a call sets no record status, and its two buttons sit on the Verification call screen. The call view is the task's own view; S28's `GET /v1/records/{household_id}?task=verification:<id>` reads the same task; both resolve it through the one registry (engineering default).
+11. **Screens**: Verification calls and Verification call; the marker on Members list and Member profile; the landing row; the notice.
+12. Audit catalogue entries, reason wording, fixtures, flows, documentation.
 
 ## Files and modules
 
@@ -175,7 +176,7 @@ Fixture `quality-world`: the permission world of S22 with taluk shapes loaded; f
 | Clearing | Database | Fixing the cause (time moves past the window) clears the flag at the next run; the row stays as history |
 | Switch off | Database | `quality_location_enabled` false: no location flags raised, open ones cleared, no release needed |
 | Missing shape | Database | A taluk with no shape skips `location_far` and still evaluates `location_missing` |
-| `form_seconds` | Unit, integration | Derived on arrival and by the backfill; a rebuild gives the same values |
+| `form_seconds` | Unit, integration | Derived on arrival and by S37's `register.derive_backfill` for households stored before this stage; a rebuild gives the same values |
 | Draw size | Integration | The 1,000-household taluk gives between 30 and 50 calls; every one has a mobile number |
 | Draw routing | Integration | Households of sanchalakas go to taluk leaders, of taluk leaders to admins, of owners to other owners; 0 calls on a caller's own records; an empty pool moves up |
 | Result | Interface | Each outcome path; 3 no-answers give `not_reached`; agreement cases give `agrees`, `disagrees`, `unclear` |
@@ -205,7 +206,7 @@ Fixture `quality-world`: the permission world of S22 with taluk shapes loaded; f
 - [A] With the viewing switch off, the verifier opens the call and 1 read entry carries the call ID; any other member gets `not_found`.
 - [A] The marker and its reasons appear on the members list and profile for callers with `team.read`, in both languages, and never for the data team or a sanchalaka.
 - [A] No list answer, log line, audit row or diagnostic row from this stage's tests holds a canary name or number.
-- [A] `form_seconds` from arrival, from the backfill and from a rebuild are equal for every household of the fixture.
+- [A] `form_seconds` from arrival, from S37's `register.derive_backfill` and from a rebuild are equal for every household of the fixture.
 - [A] The nightly checks over 10,000 households and 600 members finish in under 10 minutes on the CI runner.
 - [A] The three routes are in the registry, `routes.yaml` and the OpenAPI snapshot, with good, bad and repeat tests, and their audit actions are in the catalogue with a test each.
 - [A] Screen checklist for Verification calls, Verification call and the changed Members list and Member profile: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
@@ -220,6 +221,7 @@ Fixture `quality-world`: the permission world of S22 with taluk shapes loaded; f
 ## Documentation updates
 
 - `docs/data-dictionary.md`: two tables, one column, the `config` and `job_schedule` rows.
+- `docs/architecture/data-model.md` section 2: the two new tables.
 - The OpenAPI snapshot and `routes.yaml`: three routes and the changed member answers. `data/reference/audit/actions.yaml`.
 - `docs/architecture/screen-map.md`: "+ Verification calls" confirmed, "+ Verification call" added, the notice kind under "What a notice opens".
 - `.claude/rules/access-audit.md`: the verifier rule and "never on own entries".
@@ -250,7 +252,7 @@ Fixture `quality-world`: the permission world of S22 with taluk shapes loaded; f
 ## Progress notes
 
 - [ ] 1 Migration, column classes and data dictionary
-- [ ] 2 `form_seconds` and its backfill
+- [ ] 2 `form_seconds` in the derivation step; `register.derive_backfill` run for it
 - [ ] 3 Seven check functions
 - [ ] 4 Nightly job
 - [ ] 5 Marker fields on the member answers
@@ -258,8 +260,9 @@ Fixture `quality-world`: the permission world of S22 with taluk shapes loaded; f
 - [ ] 7 Three routes
 - [ ] 8 Call lifecycle
 - [ ] 9 S39 link and canary test
-- [ ] 10 Screens
-- [ ] 11 Catalogue, wording, flows, documents
+- [ ] 10 Registrations with S28
+- [ ] 11 Screens
+- [ ] 12 Catalogue, wording, flows, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

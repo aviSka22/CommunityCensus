@@ -18,7 +18,7 @@ Requirement codes delivered here: QL9 (alerts and the daily digest; the audit tr
 
 **In scope.**
 - Push registration on the phone and the server; delivery through Firebase (Android) and Apple's service (iPhone); a stand-in receiver for CI; token lifecycle (SEC-13).
-- Push for every notice kind marked for it, including the kinds already registered by S26, S33, S38, S39 and S40; fixed push titles per kind in both languages.
+- Push for every notice kind marked for it, including the kinds registered by S26, S33, S38, S39 and S40; fixed push titles per kind in both languages.
 - The security class: never muted by the app; its own Android channel.
 - Owner alerts: the alert kinds of Part 9 plus freeze, unfreeze, the refusal alarm and the S39 limit alert, raised from audit catalogue marks or from their own sources.
 - The reading alarm and the refusal alarm (security.md section 10); the "more than 20 switched off in an hour" count.
@@ -38,7 +38,7 @@ Requirement codes delivered here: QL9 (alerts and the daily digest; the audit tr
 - [S33](S33-approvals-audit-trail.md): the audit catalogue `data/reference/audit/actions.yaml` with its `owner_alert` and `digest` marks and coverage checks; the three approval notice kinds; the risky-action pattern with step-up.
 - [S40](S40-quality-marker-verification-calls.md): through it S37 to S39 are ancestors. This stage marks S39's catalogue entries `household.erased` and `family_request.past_limit`, and gives push to the notice kinds registered by S38, S39 and S40.
 
-Reached through them, or earlier in the roadmap and TESTED before this stage: the audit writer and `job`, `job_schedule`, `config` (S02); `backup_run` (S03); `member.frozen` and the session read (S05); `form.version_published` (S10); `reconciliation_run` and `on_reconciliation_result` (S17); the alerts permission, "Why we ask for alerts", sign-out and `prove()` (S19); `account.freeze`, `account.unfreeze` and `assignment.granted` (S22); `access.refused` and the special callers (S23); the onboarding alerts step (S25); switch-off (S27); Member profile and the browsing read `record.read_named` without a task (S28); `send_alert` and the privacy canary (S30).
+Reached through them, or earlier in the roadmap and TESTED before this stage starts: the audit writer and `job`, `job_schedule`, `config` (S02); `backup_run` (S03); `member.frozen` and the session read (S05); `form.version_published` (S10); `reconciliation_run` and `on_reconciliation_result` (S17); the alerts permission, "Why we ask for alerts", sign-out and `prove()` (S19); `account.freeze`, `account.unfreeze` and `assignment.granted` (S22); `access.refused` and the special callers (S23); the onboarding alerts step (S25); switch-off (S27); Member profile and the browsing read `record.read_named` without a task (S28); `send_alert` and the privacy canary (S30).
 
 **Inputs and stand-ins.**
 
@@ -68,8 +68,8 @@ Reached through them, or earlier in the roadmap and TESTED before this stage: th
 7. **Phone push service** `apps/mobile/src/services/push/`: after S19's permission is granted and a session exists, take the device token (`getDevicePushTokenAsync`: Firebase on Android, Apple on iPhone), register with platform, language and build; register again on a token change, a language change and once a day at app open; at sign-out call delete, then unregister locally (offline: locally only; the server replaces the device's registration at the next sign-in). On `phone_replaced`, `phone_lost`, `member_switched_off`, `frozen`: unregister locally. Android channels `security` and `general`, named in the app language.
 8. **Tap and arrival**: a push received with the app open fetches the inbox (S26); a tap opens the app, fetches, and opens the item named by `a`, or Inbox if it has not arrived.
 9. **Owner alert function** `server/app/modules/owners/alerts.py`: `raise_owner_alert(kind, params, source_key)` = `send_notice` to every active owner, class `security`. Register the alert kinds (table below) with parameter schemas, wording on the phone and push titles.
-10. **Catalogue hook**: S33's catalogue gains fields `alert_kind`, `when` (a named predicate) and `alarm` (`reading`, `refusal` or `switch_off`). The audit writer, after writing an entry whose action has `owner_alert: true`, calls `raise_owner_alert` in the same transaction when `when` passes. Set marks: `assignment.granted` with `when: senior_role`; `form.version_published`; S39's `household.erased` and `family_request.past_limit`; this stage's `account.frozen` and `account.unfrozen`. Alarm marks: `alarm: reading` on S28's `record.read_named`, `alarm: switch_off` on S27's `member.switched_off`, `alarm: refusal` on `access.refused`.
-11. **Source hooks**: `on_reconciliation_result` (S17) raises `ledger_check_failed` when `chain_ok`, `submissions_ok` or `checkpoints_ok` is false or `result` is `failed`; a `backup_run` row with `result` `failed` raises `backup_failed` with the run's kind as cause.
+10. **Catalogue hook**: S33's catalogue gains fields `alert_kind`, `when` (a named predicate) and `alarm` (`reading`, `refusal` or `switch_off`). The audit writer, after writing an entry whose action has `owner_alert: true`, calls `raise_owner_alert` in the same transaction when `when` passes. Set marks: `assignment.granted` with `when: senior_role`; `form.version_published` (source key `form:<version>:published`, so a publish alerts once); S39's `household.erased` and `family_request.past_limit`; this stage's `account.frozen` and `account.unfrozen`. Alarm marks: `alarm: reading` on S28's `record.read_named`, `alarm: switch_off` on S27's `member.switched_off`, `alarm: refusal` on `access.refused`.
+11. **Source hooks**: `on_reconciliation_result` (S17) raises `ledger_check_failed` when `chain_ok`, `submissions_ok` or `checkpoints_ok` is false or `result` is `failed` (S43 adds its nightly anchor check to `sync.reconcile`: `anchors_ok` false raises it with cause `anchor_mismatch`); a `backup_run` row with `result` `failed` raises `backup_failed` with the run's kind as cause.
 12. **Alarms** job `owners.alarms` every 5 minutes over `audit_event`: reading (entries marked `alarm: reading` without a task ID), refusal (`access.refused`) and switch-off (entries marked `alarm: switch_off`). Thresholds from `config`. An hour or 10-minute alarm is not repeated for the same account within its window; a day alarm once per Indian day. The refusal alarm also goes to the technical team through `send_alert`.
 13. **Digest** job `owners.digest` daily at 06:30 Indian time for the previous Indian day: sections (a) alerts raised, by kind with times; (b) actions marked `digest`, grouped by action and actor with count, first time and up to 3 subject IDs; (c) every audited action whose actor held the owner role, grouped the same way; (d) sections registered by later stages (`register_digest_section`). At most 100 groups; the rest as an overflow count. Sent as notice `owner_digest` to every active owner, source key `digest:<date>`; an empty day sends "nothing to report".
 14. **Freeze** `server/app/modules/people/freeze.py` and routes: freeze sets `member.frozen`, writes `member_freeze`, calls `end_sessions` and `end_push_registrations`, audits, alerts; unfreeze checks the deciding owner differs from the one who froze. `ops/people/unfreeze` (break-glass): only when no other active, unfrozen owner exists; takes a written-request reference code; audited as a named technical person; alerts every owner.
@@ -82,11 +82,11 @@ Reached through them, or earlier in the roadmap and TESTED before this stage: th
 | `senior_member_added` | A new owner or super admin | member ID and name, role, granted by ID and name | Here (catalogue) |
 | `named_request` | A named download asked for or approved; delivery (Part 12) | request ID, `operation` `asked`, `approved`, `produced` | S47 |
 | `erasure` | An erasure | approval request ID, household count | S39 mark, delivered here |
-| `form_change` | A form change | form version code, `operation` `published`, `withdrawn` | Here (S10 publish); S56 |
+| `form_change` | A form change | form version code, `operation` `published`, `withdrawn` | `published`: here, once, by the catalogue mark on `form.version_published` (S10), source key `form:<version>:published`; `withdrawn`: S56 |
 | `bulk_switch_off` | More than 20 switched off in an hour | count, window start | Here (alarm) |
 | `new_phone_signin` (S26 kind) | A new phone by an owner or super admin | as S26 | S26; push and class here |
 | `reading_alarm`, `refusal_alarm` | The reading alarm; the refusal alarm | member ID and name, count, `window` `hour`, `ten_minutes` or `day` | Here |
-| `ledger_check_failed` | A failed ledger check | run ID, `cause`, first bad number or null | Here; S45 adds cause `reconciliation_difference` |
+| `ledger_check_failed` | A failed ledger check | run ID, `cause`, first bad number or null | Here; S43 adds cause `anchor_mismatch` (its nightly anchor check in `sync.reconcile`, three columns on `reconciliation_run`); S45 adds cause `reconciliation_difference` |
 | `backup_failed` | A failed backup | run ID, `cause` (backup kind) | Here (S03 kinds); S44 its kinds |
 | `account_frozen`, `account_unfrozen` | Freeze (security.md section 6) | member ID and name, by ID and name, reason code | Here |
 | `family_request_past_limit` | S39 mark | request ID | S39 mark, delivered here |
@@ -142,7 +142,7 @@ Both push routes refuse the upload credential and the five special callers as S2
 - Push tokens are never logged, audited or returned; they are blanked when a registration ends. Firebase and Apple hold no census data (ADR-0015).
 - Security alerts reach every active owner whatever any preference says; the phone's own settings may still silence them, and the inbox still holds them.
 - No route alters or hides a digest line or an alert: both are built from append-only rows. Notes stay in `member_freeze`.
-- Freeze takes effect on the frozen member's next request (security.md section 2); the upload credential still sends, held (S08).
+- Freeze takes effect on the frozen member's next request (security.md section 2). The phone uses the upload credential only after `member_switched_off`, `phone_replaced` or `phone_lost` (security.md section 4), so it keeps a frozen member's records waiting (S26) until the account is unfrozen and the member signs in again by OTP; a credential upload that arrives anyway is held (S08).
 
 ## Tests
 
@@ -157,7 +157,7 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 | Payload | Stand-in record and canary | 0 names, numbers or areas in any payload; title from the file in the registration's language |
 | Token lifecycle | Interface | Sign-out, switch-off, freeze, new phone and lost phone each end the registration and blank the token (5 of 5); a provider "unregistered" ends it |
 | Mute bypass | Unit | With a stub muting everything, `security` and `important` still push |
-| Freeze | Interface | Next request of the frozen member: `frozen`; credential upload held; the freezing owner's unfreeze: `same_owner`; a second owner's: done; last owner: `last_owner` |
+| Freeze | Interface | Next request of the frozen member: `frozen`; a credential upload sent anyway is held; the freezing owner's unfreeze: `same_owner`; a second owner's: done; last owner: `last_owner` |
 | Break-glass | Command test | Refused while another owner can unfreeze; works with a reference code otherwise; audited; owners alerted |
 | Phone push | Jest and Maestro, fake token source | Registers after the grant; re-registers on language change; sign-out deletes; refused permission: no registration and the inbox still fills |
 | Screens | Component, screenshot matrix | The design-system section 10 checklist |
@@ -198,13 +198,14 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 ## Documentation updates
 
 - `docs/data-dictionary.md`: three tables and the `config` rows. OpenAPI snapshot: five routes. `routes.yaml`.
+- `docs/architecture/data-model.md` section 2: the three new tables.
 - [screen-map.md](../architecture/screen-map.md): "+ Freeze an account" confirmed; "What a notice opens": owner alerts and the digest open the inbox item. [system-overview.md](../architecture/system-overview.md) section 6 if a detail of push changes.
 - `.claude/rules/access-audit.md`: the catalogue marks `alert_kind`, `when`, `alarm`; `raise_owner_alert` as the only owner sender. `.claude/rules/mobile-app.md`: push registration rules. `ops/secrets-inventory.md`: the Firebase and Apple rows. `ops/runbooks/push-setup.md`. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 - `tools/i18n/sources.yaml`: `push-titles.yaml`, so the push titles' Kannada is reviewed and counted (PA-26).
 
 ## Handoff
 
-- **S42** registers the ledger checksum digest section and reads `member_freeze` for nothing; **S44** raises `backup_failed` for its run kinds; **S45** adds cause `reconciliation_difference` and routes owners through `raise_owner_alert`; **S47** raises `named_request`; **S49** raises `export_release`; **S56** raises `form_change` from the Forms area. Each of S42, S44, S45, S47, S49 and S56 carries a re-test criterion that its alert source reaches every owner once (TRB-20).
+- **S42** registers the ledger checksum digest section and reads `member_freeze` for nothing; **S43** adds cause `anchor_mismatch` to `ledger_check_failed`; **S44** raises `backup_failed` for its run kinds; **S45** adds cause `reconciliation_difference` and routes owners through `raise_owner_alert`; **S47** raises `named_request`; **S49** raises `export_release`; **S56** raises `form_change` with `operation` `withdrawn` from the Forms area, and nothing for a publish, which the catalogue mark here alerts once. Each of S42, S43, S44, S45, S47, S49 and S56 carries a re-test criterion that its alert source reaches every owner once (TRB-20).
 - **S55** fills `is_muted`, adds Important sending, audiences and counts on the same tables, and never mutes the security class. **S46** links freeze and break-glass in the breach page. **S57** verifies iPhone delivery.
 - Stand-ins left: the push stand-in and fake token source (G2, G3); placeholder IDs (OQ-22); Kannada awaiting review (OQ-16).
 
@@ -216,6 +217,7 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 | D6 | Input with stand-in: named owners; synthetic owners until G1 |
 | OQ-22 | Input with stand-in: the permanent IDs the push services register; placeholders until the first store upload |
 | OQ-16 | Input with stand-in: Kannada wording of alerts, digest and the freeze screen, awaiting a native reader |
+| OQ-30 | Default adopted: a push carries a fixed title per notice kind in the member's language (`push-titles.yaml`), never the sender's own title; the owner may choose the sender's title, which is then checked for names and numbers before sending |
 
 ## Master plan sections implemented
 

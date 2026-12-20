@@ -28,7 +28,7 @@ Requirement codes delivered here: MA1 (the data and the bundled shapes), MA2 (th
 **Out of scope.**
 
 - The map screen, its two views, the list beside it, the card sheet, assignment and invite from the card: [S36](S36-map-screen-assignment.md).
-- Sending an announcement from the card: S55 (the card answer already says whether the caller may).
+- Sending an announcement from the card: S55 (this stage's card answer says whether the caller may).
 - Hobli, village, ward and constituency shapes; population maps; a dot for a household: not in the first release (Part 13; analytics item A08).
 - The state outline: nothing in the first release draws or queries it, so it is not loaded.
 - Kannada names and aliases of districts and taluks: loaded by S14. The one-page procedure for updating place lists: S46.
@@ -41,7 +41,7 @@ Requirement codes delivered here: MA1 (the data and the bundled shapes), MA2 (th
 - [S14](S14-place-lists-pickers.md): the `area` rows for the state, 31 districts and 240 taluks with fixed IDs committed in `data/reference/places/area-ids.csv`; names in both languages; `area_alias`; `server/app/core/areas/`; the bundled places database that gives a name for an area ID on the phone.
 - [S34](S34-daily-totals-basic-overview.md): `daily_total` with households, the snapshot figures and the collection-day rule; the refresh time; the `overview` module.
 
-Reached through them (already TESTED; not extra dependencies): `assignment`, `organisation` and the actions `map.use` and `map.assign` with their `unit` (S22, S23); `invitation` (S24); member state (S27); the route registry, audit writer and CI (S01, S02); the synthetic generator.
+Reached through them (TESTED before this stage starts; not extra dependencies): `assignment`, `organisation` and the actions `map.use` and `map.assign` with their `unit` (S22, S23); `invitation` (S24); member state (S27); the route registry, audit writer and CI (S01, S02); the synthetic generator.
 
 **Inputs and stand-ins.**
 

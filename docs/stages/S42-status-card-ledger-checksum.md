@@ -73,8 +73,10 @@ Reached through them: the ledger and `verify_chain` (S02); `backup_run` kinds `n
 | Sync health | Success share of `sync.batch` over 24 hours and batch count; `phones_not_seen`; `waiting_reported` with `phones_reporting` | 98 in 100 or more, with at least 50 batches | Under 98 in 100 | "Too few to judge" under 50 batches |
 | Last backup | Newest finished `nightly_copy`: time, result, age in hours; newest `restore_verify`: time, result | Verified, under 26 hours old | Failed | Over 26 hours: Overdue; none: Not yet run |
 | Last restore drill | Newest finished `drill`: time, result, minutes taken | Passed, under 35 days old | Failed | Over 35 days: Overdue; none: No drill yet |
-| Reconciliation and ledger check | Newest `reconciliation_run`: time, result, `chain_ok` | Balanced and chain whole, under 26 hours old | Difference, chain break or failed | Over 26 hours: Overdue |
+| Reconciliation and ledger check | Newest `reconciliation_run`: time, result, `chain_ok`; from S43 also `anchors_ok` | Balanced and chain whole (`chain_ok` true; from S43 also `anchors_ok` not false), under 26 hours old | Difference, chain break, anchor mismatch (from S43) or failed | Over 26 hours: Overdue |
 | Ledger checksum | Newest: date, epoch, head number, first 12 characters of the hash; the phone's comparison | Every held checksum matches | Any mismatch | "Checksums are kept on owners' phones" for the super admin with none held |
+
+S43 adds a nightly anchor check to S17's `sync.reconcile` (three columns on `reconciliation_run`; S41's alert cause `anchor_mismatch`) and extends the "Reconciliation and ledger check" rule in this stage's `card.py` as the row shows, with the same words.
 
 ## Files and modules
 
@@ -147,7 +149,7 @@ All against real PostgreSQL with fixture `status-world`: S41's `owners-world` pl
 | --- | --- |
 | A nightly job did not run | The item shows Overdue, never Good |
 | A backup failed | Needs attention on the card, and S41's alert to owners |
-| Someone with server access alters a ledger row and re-chains | The checksums on owners' phones no longer match; the card shows it; S43's same-night check also catches it |
+| Someone with server access alters a ledger row and re-chains | The checksums on owners' phones no longer match; the card shows it; S43's nightly anchor check also catches it |
 | The named super admin leaves the role | Their next read is refused; owners see "Nobody yet" until they name another |
 | The owner's phone is new and holds no checksums | The card says so; checksums build up from the next digest |
 
@@ -173,12 +175,13 @@ All against real PostgreSQL with fixture `status-world`: S41's `owners-world` pl
 ## Documentation updates
 
 - `docs/data-dictionary.md`: `status_card_viewer`, `reconciliation_run.head_hash`, the `config` rows. OpenAPI snapshot: three routes. `routes.yaml`.
+- `docs/architecture/data-model.md` section 2: the new table `status_card_viewer`.
 - [screen-map.md](../architecture/screen-map.md): the Status card row confirmed and the Team landing status row. [release-and-operations.md](../architecture/release-and-operations.md) section 8: the card's states, if a threshold changes.
 - `.claude/rules/ops.md`: `tools/ledger/compare-checksums` and when it is run. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 
 ## Handoff
 
-- **S43** uses the card and the checksum in its tampered-ledger test and Phase 4 acceptance. **S44** writes `drill` rows that the card reads unchanged, and re-tests its failed-backup alert. **S45** reads `status_card_viewer` to route `phones.rising` to the named super admin. **S46** puts the daily card check in the routine calendar.
+- **S43** uses the card and the checksum in its tampered-ledger test and Phase 4 acceptance, and extends the "Reconciliation and ledger check" rule with its nightly anchor check (`anchors_ok`). **S44** writes `drill` rows that the card reads unchanged, and re-tests its failed-backup alert. **S45** reads `status_card_viewer` to route `phones.rising` to the named super admin. **S46** puts the daily card check in the routine calendar.
 - Stand-ins left: synthetic viewer (D6); compose-stack backup rows until the host exists (D14, G1, G2); Kannada awaiting review (OQ-16).
 
 ## Open decisions

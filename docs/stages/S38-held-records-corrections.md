@@ -43,7 +43,7 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 - [S34](S34-daily-totals-basic-overview.md): the Data team landing and its row registry; the recomputation of totals after an applier runs.
 - [S37](S37-duplicate-finding-review.md): the event-applier registry (`register_events.py`) and `apply_register_event`, into which this stage writes its three appliers.
 
-Reached through them: the projector, the version tables and the register (S02, S08); form definitions on the server and the phone (S10); the own-record status list and the `server_status` flag (S17); Record view and "Held or returned record" (S18); the actions `correction.raise`, `correction.approve`, `correction.apply`, `task.read.held`, `task.read.correction`, `task.read.correction_apply` (S22); system notices (S26); "A record in my area" (S28).
+Reached through them: the projector, the version tables and the register (S02, S08); form definitions on the server and the phone (S10); the own-record status list, `status_events.register` and the `server_status` flag (S17); Record view and "Held or returned record" (S18); the actions `correction.raise`, `correction.approve`, `correction.apply`, `task.read.held`, `task.read.correction`, `task.read.correction_apply` (S22); system notices (S26); "A record in my area", `register_task_kind`, `register_waiting`, `register_record_action` and the generic task read (S28).
 
 **Inputs and stand-ins.**
 
@@ -68,10 +68,11 @@ Reached through them: the projector, the version tables and the register (S02, S
 4. Correction routes for the requester: the correction form, raise, list, view.
 5. Approval route with the rules below; forwarding of `should_not_exist`.
 6. Data team routes: to-apply list, apply view, apply. A row lock on the household serialises applications.
-7. Phone: migration for two `record` columns (phone schema version plus one); the Correction request screen; pre-fill from `change_not_sent`; final wording for held, returned, released and corrected.
-8. Team screens: review on Held records; Corrections and requests; "Request correction" on "A record in my area".
-9. Data team: "Corrections to apply" and its row with a count on the Data team landing; the count line on Home.
-10. Audit catalogue entries, reason codes, wording keys, flows, documentation.
+7. **Registrations on earlier registries.** S28: `register_task_kind` for `held` (the household is Held for a leader-facing reason, inside the caller's `held.review` area), `correction` (a request waiting for approval that the caller may approve: in area, neither requester nor collector) and `correction_apply` (an approved request, and a data team caller who did not collect the record); `register_waiting('corrections_to_approve', 'correction.approve', count_fn)` for the Corrections and requests row, and `register_waiting('corrections_to_apply', 'correction.apply', count_fn)` for the count on the Data team landing row and Home's line (the Held records row and its count come from S27 and S28); `register_record_action('request_correction', rule)` for "Request correction" on "A record in my area". S17: `status_events.register` for `household.released` (`released`), `household.returned` (`returned`) and `household.corrected` (`corrected`). Each task route here gives the task's own view; S28's `GET /v1/records/{household_id}?task=` gives the full record for the same task; both resolve it through the one registry (engineering default).
+8. Phone: migration for two `record` columns (phone schema version plus one); the Correction request screen; pre-fill from `change_not_sent`; final wording for held, returned, released and corrected.
+9. Team screens: review on Held records; Corrections and requests; "Request correction" on "A record in my area".
+10. Data team: "Corrections to apply" and its row with a count on the Data team landing; the count line on Home.
+11. Audit catalogue entries, reason codes, wording keys, flows, documentation.
 
 ## Files and modules
 
@@ -208,7 +209,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 
 ## Completion conditions
 
-- A search in CI finds no code that writes `household` or `person` outside the projector and the event appliers.
+- A search in CI finds no code that writes `household` or `person` outside the projector (with its derivation step and its derive-only backfill job `register.derive_backfill`, S37) and the event appliers.
 - The reason codes for holding, returning, releasing, declining and not applying are listed in Progress notes and in the reasons files.
 - S18's placeholder labels for `released`, `returned` and `corrected` are replaced.
 
@@ -252,10 +253,11 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 - [ ] 4 Requester routes
 - [ ] 5 Approval and forwarding
 - [ ] 6 Data team routes
-- [ ] 7 Phone migration and Correction request screen
-- [ ] 8 Team screens
-- [ ] 9 Corrections to apply and counts
-- [ ] 10 Catalogue, wording, flows, documents
+- [ ] 7 Registrations with S28 and S17
+- [ ] 8 Phone migration and Correction request screen
+- [ ] 9 Team screens
+- [ ] 10 Corrections to apply and counts
+- [ ] 11 Catalogue, wording, flows, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

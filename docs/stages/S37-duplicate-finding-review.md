@@ -20,6 +20,7 @@ Requirement codes delivered here: QL2, QL6, CO9 (the server layer; the on-phone 
 
 - The name key, version 1: Kannada and English spellings brought to one key (data-model section 7), filled for the head and for every person.
 - A scoring job in the worker: the same mobile number, or a close name key in the same village with a similar family size (Part 10). A backfill for households received earlier.
+- The projector's derivation step and the derive-only backfill job `register.derive_backfill`, part of the projector: the one way to fill derived columns for households already on the server. Here it fills the name keys of households received before this stage; S40 reuses it.
 - `duplicate_candidate` and the review list for the area.
 - The Duplicate review screen: list, stacked comparison, propose, "not the same family", reverse.
 - The two-person mark and the two-person reversal through kind `duplicate_mark` of S33.
@@ -41,7 +42,7 @@ Requirement codes delivered here: QL2, QL6, CO9 (the server layer; the on-phone 
 - [S33](S33-approvals-audit-trail.md): `register_kind`, `create_request` and the decision route for kind `duplicate_mark` (operations `mark` and `reverse`); `excluded_member_ids`; the Approval request view that links to this stage's pair view; the audit catalogue.
 - [S34](S34-daily-totals-basic-overview.md): `daily_total` and its recomputation when a status changes later, so a Duplicate leaves the counts and returns on reversal; the Team landing figures.
 
-Reached through them: `household`, `person`, the ledger and its head-row lock (S02); the projector and the version tables (S08); the comparison key and its test vectors (S11); areas and ancestry (S14, S22); the actions `duplicate.propose`, `duplicate.confirm`, `duplicate.reverse_propose`, `duplicate.reverse_confirm`, `task.read.duplicate` and `assert_not_own` (S22); the own-record status list of the check-in (S17); the shared "counted" filter (S27); the `task_bound` hook and the Team landing (S28).
+Reached through them: `household`, `person`, the ledger and its head-row lock (S02); the projector and the version tables (S08); the comparison key and its test vectors (S11); areas and ancestry (S14, S22); the actions `duplicate.propose`, `duplicate.confirm`, `duplicate.reverse_propose`, `duplicate.reverse_confirm`, `task.read.duplicate` and `assert_not_own` (S22); the own-record status list of the check-in and `status_events.register` (S17); the shared "counted" filter (S27); the `task_bound` hook with `register_task_kind`, `register_waiting`, the generic task read and the Team landing (S28).
 
 **Inputs and stand-ins.**
 
@@ -63,18 +64,19 @@ Reached through them: `household`, `person`, the ledger and its head-row lock (S
 1. **Name key.** `server/app/core/text/name_key.py`, a pure function over the comparison key: transliterate Kannada letters to Latin by a fixed table; fold sounds that are spelt several ways (aspirated to plain, `sh` to `s`, `w` to `v`); drop vowels; collapse doubled consonants; drop one-letter tokens (initials); sort the tokens. `similarity(a, b)` is trigram similarity computed in Python, so no database extension is needed. Test vectors committed.
 2. **Name-pair set.** `tools/synthetic/name-pairs/pairs-v1.csv`: 300 pairs that are the same name and 300 that are not, with the script that measures found and false-alarm rates. Tune the threshold on it and record the result.
 3. **Migration.** `duplicate_candidate`, `duplicate_scan_state`, the new `household` and `person` columns, `config` rows; data dictionary in the same commit.
-4. **Derived columns.** The projector's derivation step fills `name_key` and `name_key_version` for the head and each person. A rebuild gives the same values.
-5. **Event appliers.** `server/app/modules/ledger/register_events.py`: a registry keyed by event type. Each applier is a pure function from the current rows and one workflow row to new rows and version rows; `apply_register_event` takes the head-row lock, writes the ledger entry (content hash over the workflow row's event fields) and applies it in one transaction. If S08 already has such a registry, extend it. Register the two duplicate events.
-6. **Scoring job** `duplicates.score` (every 2 minutes): walk ledger entries above `scored_up_to_ledger_no`; for each household that arrived or changed, compare and insert candidates; move the mark. The backfill is the same job starting from zero, in batches.
+4. **Derived columns and the derive-only backfill.** Add the projector's derivation step `derive.py`: a pure function from a household's register row and its person rows to their derived columns. The projector calls it on arrival and in a rebuild, and an applier that changes an answer calls it after (S38). Here it fills `name_key` and `name_key_version` for the head and each person. Add the job `register.derive_backfill`, part of the projector: it reads households already stored, `register.derive_batch` at a time in ledger order, runs the same derivation step on each under its row lock (so a corrected household gets keys from its corrected values, as a rebuild would), and writes only the derived columns named in its payload. It adds no version row and no ledger entry. Each run queues the next with its position, so a restart carries on; the last run writes one `register.backfilled` audit entry with the columns and counts. It is the one way to fill a derived column for households already on the server (engineering default); S40 reuses it. Queue it once after this stage's migration, for the two name-key columns, so households received before this stage get their keys.
+5. **Event appliers.** `server/app/modules/ledger/register_events.py`: a registry keyed by event type. Each applier is a pure function from the current rows and one workflow row to new rows and version rows; `apply_register_event` takes the head-row lock, writes the ledger entry (content hash over the workflow row's event fields) and applies it in one transaction. The registry is new here; S08's projector registry, keyed by byte format, stays separate. Register the two duplicate events.
+6. **Scoring job** `duplicates.score` (every 2 minutes): walk ledger entries above `scored_up_to_ledger_no`; for each household that arrived or changed, compare and insert candidates; move the mark. The scoring backfill is the same job starting from zero, in batches, run after `register.derive_backfill` has finished, so every household it compares has its name key.
 7. **Routes**: list, pair view, mark, dismiss, reverse; registry, `routes.yaml`, OpenAPI snapshot, interface tests.
-8. **Kind `duplicate_mark`** registered with S33: description, both effects, reason codes; collectors of both records excluded.
-9. **Screen**: Duplicate review, using the stacked record comparison of S04; its row and count on the Team landing.
-10. **The collector's side**: final wording of the `duplicate` label and its "what to do" line in My entries (S18's placeholder).
-11. **Pilot-shaped set** (`tools/synthetic/pilot_shaped.py`) and the matcher test on it; audit catalogue entries; documentation.
+8. **Kind `duplicate_mark`** registered with S33: description, both effects, reason codes; collectors of both records excluded; the request's `area_id` as under "Who reviews a pair".
+9. **Registrations on earlier registries.** S28: `register_task_kind('duplicate', resolver)`, whose resolver returns the candidate's two households and whether the caller may review the pair by the candidate's own row (its review area; not a collector of either record); `register_waiting('duplicates', 'duplicate.propose', count_fn)` for the count on the Duplicate review row, counting open candidates in the caller's review area. S17: `status_events.register('household.duplicate_marked', 'duplicate', reason_fn)` and `status_events.register('household.duplicate_reversed', 'cleared', reason_fn)`, so the collector's label follows a check-in. The pair view is the task's own view; S28's `GET /v1/records/{household_id}?task=duplicate:<id>` gives either full record for the same task; both resolve it through the one registry (engineering default).
+10. **Screen**: Duplicate review, using the stacked record comparison of S04; its row and count on the Team landing.
+11. **The collector's side**: final wording of the `duplicate` label and its "what to do" line in My entries (S18's placeholder).
+12. **Pilot-shaped set** (`tools/synthetic/pilot_shaped.py`) and the matcher test on it; audit catalogue entries; documentation.
 
 ## Files and modules
 
-- `server/app/core/text/` (name key, similarity, vectors); `server/app/modules/quality/duplicates/` (`scoring.py`, `service.py`, `routes.py`); `server/app/worker/jobs/duplicates.py`; `server/app/modules/ledger/register_events.py`; `server/migrations/`; `server/tests/duplicates/`.
+- `server/app/core/text/` (name key, similarity, vectors); `server/app/modules/quality/duplicates/` (`scoring.py`, `service.py`, `routes.py`); `server/app/worker/jobs/duplicates.py`; `server/app/modules/sync/projector/derive.py` (the derivation step); `server/app/worker/jobs/register_derive_backfill.py`; `server/app/modules/ledger/register_events.py`; `server/migrations/`; `server/tests/duplicates/`.
 - `apps/mobile/src/screens/team/duplicates/`; `apps/mobile/src/i18n/`.
 - `tools/synthetic/name-pairs/`, `tools/synthetic/pilot_shaped.py`. `data/reference/approvals/reasons.yaml` and `data/reference/audit/actions.yaml` (entries).
 
@@ -100,11 +102,11 @@ Indexes: `state, review_taluk_id`; `state, review_district_id`; each household c
 
 - **`duplicate_scan_state`** (one row): `scored_up_to_ledger_no` bigint; `key_version` smallint; `updated_at`.
 - **`household`** gains `duplicate_of_household_id` (uuid, null) and `name_key_version` (smallint, null); **`person`** gains `name_key_version`. All are derived or set only by a register event.
-- **`config`**: `dup_name_similarity_min` 0.60; `dup_size_tolerance` 1; `dup_mobile_pair_cap` 5; `dup_scan_batch` 500 (engineering defaults; the first is tuned in activity 2).
+- **`config`**: `dup_name_similarity_min` 0.60; `dup_size_tolerance` 1; `dup_mobile_pair_cap` 5; `dup_scan_batch` 500; `register.derive_batch` 500 (engineering defaults; the first is tuned in activity 2).
 
 **The scoring rule.** A new or changed household H, if Active or Held, is compared with every other Active or Held household that (a) has the same mobile number, anywhere in the state, up to the cap; or (b) is in the same village, has a head's name key with similarity at or above the minimum, and a member count within the tolerance. A pair already present is not added again. Sync is never touched: the job runs in the worker after the record is committed.
 
-**Who reviews a pair.** Both in one taluk: taluk leaders there and above. Different taluks of one district: that district's admins and above. Different districts: super admins and owners.
+**Who reviews a pair.** Both in one taluk: taluk leaders there and above. Different taluks of one district: that district's admins and above. Different districts: super admins and owners. The `duplicate_mark` request's `area_id` (S33 activity 3) is therefore the pair's `review_taluk_id`, else its `review_district_id`, else the State row, so S33's check over that one area admits exactly these reviewers.
 
 Phone database: none.
 
@@ -155,6 +157,7 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 | Matcher on the name pairs | Script in CI | At least 270 of 300 same-name pairs found; fewer than 1 in 10 of the pairs it suggests are from the 300 different ones |
 | Matcher on the pilot-shaped set | Integration | At least 54 of 60 planted pairs become candidates; fewer than 1 in 10 candidates is not a planted pair |
 | Backfill | Integration | 10,000 households loaded before the job first runs are all scored; a second run adds 0 candidates |
+| Derive backfill | Integration | 10,000 households stored with empty name keys, as before this stage: after `register.derive_backfill` every head and person has `name_key` and `name_key_version`, equal to replaying the ledger (0 differences); 0 version rows and 0 ledger entries added; 1 audit entry; a second run changes 0 rows |
 | Two people | Interface | Proposer cannot confirm; a collector of either record cannot propose or confirm; a second leader in the area can |
 | Mark and reverse | Interface, database | Status Duplicate, link set, version +1, one ledger entry, counts drop by one household and its people; reversal restores all of it with another version and entry; 0 rows deleted |
 | Area | Interface | A taluk leader sees only pairs inside the taluk; a cross-district pair is seen only by super admins and owners (result sets compared) |
@@ -171,7 +174,7 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 | Scoring falls behind under load | Candidates appear later. Sync and receipts are never slowed. |
 | One of the two records is withdrawn, erased or already marked | The open candidate becomes `superseded`; a waiting request fails with `effect_failed` and returns nothing |
 | A corrected name or number (S38) makes a pair likely | The correction is a ledger event, so the job scores the household again |
-| The name key method changes | `key_version` rises; keys are recomputed and the scan mark is reset; existing decisions stay |
+| The name key method changes | `key_version` rises; `register.derive_backfill` recomputes the keys and the scan mark is reset; existing decisions stay |
 | The target rates are not met after tuning | The stage stays IMPLEMENTED; the measured rates are recorded and put to the owner. The criterion is not weakened without his agreement. |
 
 ## Acceptance criteria
@@ -190,6 +193,7 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 - [A] Screen checklist for Duplicate review: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the stacked comparison; every control named for screen readers; every target at least 48 by 48; says it needs network when offline.
 - [F] A native Kannada reader confirms the name pairs are realistic, or corrects them, and the rates are measured again.
 - [F] On live, leaders review duplicates found in the real pilot records through this screen (gate G2; part of plan line "the committee's own people review the pilot data").
+- [A] Households stored before this stage get their name keys from `register.derive_backfill`: on 10,000 such households every head and person has `name_key` and `name_key_version`, equal to what replaying the ledger gives (0 differences), with 0 version rows and 0 ledger entries added.
 
 ## Completion conditions
 
@@ -199,18 +203,18 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: the two tables, the three columns, the four `config` rows.
-- The OpenAPI snapshot and `routes.yaml`: five routes. `data/reference/audit/actions.yaml`: six actions.
-- `docs/decisions/`: a new record for the name key, version 1, and the event-applier registry.
-- `docs/architecture/data-model.md` sections 4 and 7: the applier registry and the name key steps as built. `screen-map.md`: the Duplicate review row.
-- `.claude/rules/database.md`: "status changes only through an event applier".
+- `docs/data-dictionary.md`: the two tables, the three columns, the five `config` rows.
+- The OpenAPI snapshot and `routes.yaml`: five routes. `data/reference/audit/actions.yaml`: six actions and `register.backfilled`.
+- `docs/decisions/`: a new record for the name key, version 1, the event-applier registry and the derive-only backfill.
+- `docs/architecture/data-model.md` section 2: the two new tables; section 4: the applier registry, the derivation step and `register.derive_backfill`; section 7: the name key steps, as built. `screen-map.md`: the Duplicate review row.
+- `.claude/rules/database.md`: "status changes only through an event applier"; "a derived column is filled for households already stored only by `register.derive_backfill`".
 - `docs/FIELD-VERIFICATION.md`: the two [F] rows.
 
 ## Handoff
 
 - **S38** registers `household.released`, `household.returned` and `household.corrected` in the applier registry. **S39** registers `household.withdrawn` and `household.erased`, erases confirmed-linked duplicates together, and blanks name keys and candidate notes.
-- **S40** reads `duplicate_candidate` (state `marked`) for the check "a high share of duplicates".
-- **S43** replays the ledger through the registry for the rebuild, and runs the matcher criterion in the Phase 4 acceptance list. **S48** uses the name key for the record-search proof. **S49** exports `duplicate_candidate` and the links.
+- **S40** reads `duplicate_candidate` (state `marked`) for the check "a high share of duplicates", adds `form_seconds` to the derivation step and fills it for earlier households with `register.derive_backfill`.
+- **S43** replays the ledger through the registry, with the same derivation step, for the rebuild, and runs the matcher criterion in the Phase 4 acceptance list. **S48** uses the name key for the record-search proof. **S49** exports `duplicate_candidate` and the links.
 - Stand-ins left: name pairs awaiting a native reader (G2); the synthetic pilot-shaped set (real pilot duplicates are reviewed on live only).
 
 ## Open decisions
@@ -232,14 +236,15 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 - [ ] 1 Name key and similarity
 - [ ] 2 Name-pair set and threshold
 - [ ] 3 Migration and data dictionary
-- [ ] 4 Derived columns in the projector
+- [ ] 4 Derivation step and `register.derive_backfill`
 - [ ] 5 Event-applier registry and the two events
 - [ ] 6 Scoring job and backfill
 - [ ] 7 Five routes
 - [ ] 8 Kind `duplicate_mark` registered
-- [ ] 9 Duplicate review screen
-- [ ] 10 Collector's label
-- [ ] 11 Pilot-shaped set, catalogue, documents
+- [ ] 9 Registrations with S28 and S17
+- [ ] 10 Duplicate review screen
+- [ ] 11 Collector's label
+- [ ] 12 Pilot-shaped set, catalogue, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
