@@ -1,5 +1,7 @@
 # Traceability
 
+> **Out of date.** This map describes the earlier 42-stage plan. It is being rebuilt for the 57-stage roadmap as part of the planning revalidation; see `docs/audits/2026-12-19-revalidation/RESUME.md`, step 4. Do not rely on it until this notice is gone.
+
 Maps every first-release requirement of [the master plan](master-plan.md) to the stage or stages that deliver it, and records the planning audit. Stage order and status are in [ROADMAP](ROADMAP.md); this file does not repeat them.
 
 How to use it: when a stage reaches TESTED, nothing changes here unless the stage that delivers a requirement changed. If a requirement moves between stages, change this file in the same commit.

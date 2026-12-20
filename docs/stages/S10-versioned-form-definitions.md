@@ -1,0 +1,276 @@
+# S10. Versioned form definitions
+
+Phase 2: Complete collection, offline hardened (master plan Stage 2). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** The form is a numbered definition: a reviewed file in the repository, held on the server, published with a start date and fetched by phones. Form version 1 is the Part 7 form. Every record names the version it was made on, and the server accepts every version for the whole census.
+
+**Why.** The form will change during the count. Because a question's code and type never change, a record made on an old version always means what it meant on the day it was collected (Part 7, "Publishing a form change safely"). The engine (S11) and the collection screens (S12, S13) are drawn from this definition; the Forms area (S56) later edits it.
+
+Requirement codes delivered here: FM3; CO6 (the data side: the condition lives in the definition, the engine applies it in S11).
+
+## Scope
+
+**In scope.**
+- The server forms module and five tables: `form_version`, `question`, `option`, `consent_notice`, `sub_community`.
+- The form version file, format 1 (JSON), with one validator on the server and one reader on the phone.
+- Form version 1: the Part 7 questions with the three additions, on the question codes S06 fixed; 26 placeholder sub-community names and "Other"; consent notice version 1 as placeholder wording.
+- The rules of Part 7 enforced by the validator and by the database: no question deleted, no type changed, no code reused; options retired, not removed; a version withdrawn, never deleted; both labels required; one condition per question.
+- Publishing by the technical team from reviewed files (until S56): validate, load for the test group, publish with a start date at least 48 hours ahead, withdraw. Each step audited.
+- The test-group flag on a member, set by an operator command.
+- The fetch route: versions changed since a marker, in pages.
+- The phone's definition store: version 1 bundled in the app; an atomic apply; the choice of version for a new form; a form already open keeps its version.
+- Acceptance on the server: a record on any known version is accepted; one with a missing or unknown version is stored, receipted and held, never refused.
+- Answers to added questions kept by question code in the register, with "not asked" apart from "not answered".
+
+**Out of scope.**
+- Drawing the form, conditions, age rules and checks on the phone: S11. The collection screens: S12, S13.
+- Place lists: S14. The location rule, which rides on this stage's fetch route: S15.
+- Calling the fetch from the check-in, and reporting the version in use: S17.
+- The Forms area, drafting in the app, two-person publishing, an owner for core questions, the count of phones on each version (Part 7, publishing steps 1 to 3): S56 with S33.
+- Corrections after sync (Part 7): S38. Reports that show "not asked": the analytics application.
+
+## Dependencies and inputs
+
+**Earlier stages.**
+- [S08](S08-sync-route-receipts-projector.md): `POST /v1/sync/batch`, projector version 1 and the hold rule `unreadable`. This stage adds the form-version check to the projector step.
+- [S09](S09-sender-fault-harness-phase1.md): the phone sender and the tier 1 harness, used to prove that an old-version record is still accepted; the archived Phase 1 build and its request fixtures; the self-check screen in test builds.
+
+Reached through them, not direct dependencies: S02 (`config`, the audit writer, the route registry, the data dictionary check), S05 (`member` and the `member` route class), S06 (the phone migration runner, the byte-format document, the version 1 question-code file), S07 (the fixed core form).
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives |
+| --- | --- |
+| The frozen form (D4) | Part 7 with the three additions is form version 1 |
+| The 26 sub-community names (D4) | 26 rows named "Sub-community 01" to "26" in both languages, marked `placeholder` |
+| Option lists the plan does not spell out (income bands, house types, land bands, relation, gender, marital status, education, class, work) | The option codes S06 fixed. Where S06 left a list open, a short placeholder list, each option marked `placeholder`. |
+| Consent notice wording (D3, OQ-16) | Placeholder text covering the six points of Part 9, with "[phone number]" in place of a number, marked awaiting review |
+| The Forms area (S56) | Operator commands run by the technical team from reviewed files |
+
+## Read first
+
+- [data-model.md](../architecture/data-model.md) sections 1, 2 and 9; [sync-protocol.md](../architecture/sync-protocol.md) sections 1, 2, 4, 7 and 12; [system-overview.md](../architecture/system-overview.md) sections 3 to 5; [security.md](../architecture/security.md) sections 6 and 9; [release-and-operations.md](../architecture/release-and-operations.md) section 5.
+- [ADR-0014](../decisions/0014-versioned-forms-bounded-builder.md); the byte-format decision record written by S06.
+- `.claude/rules/forms-collection.md`, `server-api.md`, `database.md`, `privacy-and-data.md`.
+- Master plan Part 7 (questions; added questions; publishing) and Part 10 (reference data).
+
+## Implementation activities
+
+1. Write the format 1 schema (`data/reference/forms/format-1.schema.json`) and the decision record that marks it stable.
+2. Write `data/reference/forms/form-v0001.json` from Part 7. Codes come from S06's question-code file; a test fails if the two differ.
+3. Migration: the five tables, their triggers, `member.form_test_group`, the sequence `form_change_seq`, two `config` rows. Update the data dictionary in the same commit.
+4. The validator (`server/app/modules/forms/validate.py`), with one named error code per rule below.
+5. The publish functions and the operator commands: `validate`, `load`, `publish`, `withdraw`, `test-group`, `sheet` (prints a version as a table in both languages for the committee), `load-base` (run by the migration job: loads version 1 when `form_version` is empty). Each change writes one audit entry.
+6. The live guards: the start-date lead cannot be under 48 hours on live; a version holding any placeholder, or a notice not marked reviewed, can be loaded on live only as withdrawn.
+7. The route `GET /v1/reference/forms`: registry entry, OpenAPI snapshot, interface tests.
+8. The projector check: a form version that is missing or not in `form_version` makes the submission held as `unreadable`, detail `form_version_unknown`.
+9. Register the Phase 1 fixed form. Read the number S07 wrote into its records. If it is 1, nothing more is needed: those records are version 1 records in which the member questions are absent, which is what "not asked" means. If it is another number, load a row for it with status `withdrawn`.
+10. Phone: migration for `form_definition` and `form_state`; the definition store (`apply`, `versionForNewForm`, `get`); version 1 copied into the app at build time and seeded into each new member database.
+11. Phone: a simple fetch at app open when signed in with network. S17 moves this call into the check-in run.
+12. One line on the self-check screen: the form versions this phone holds, with status.
+13. Tests; `.claude/rules/forms-collection.md` gains the real commands.
+
+## Files and modules
+
+- `data/reference/forms/`: `format-1.schema.json`, `form-v0001.json`, `README.md` (how a version is reviewed and published).
+- `server/app/modules/forms/`: `models.py`, `validate.py`, `publish.py`, `routes.py`, `cli.py`. `server/migrations/`. `server/tests/forms/`.
+- `server/app/modules/sync/`: the projector step (the check only).
+- `apps/mobile/src/services/form-engine/definitions/`: `store.ts`, `select.ts`, `types.ts` (generated from the schema), tests. `apps/mobile/src/storage/migrations/`. `apps/mobile/src/network/` (one call).
+
+## Database changes
+
+**Server.** No table here allows a delete. Triggers enforce the rules; tests try to break them with the application login.
+
+| Table | Columns | Rules |
+| --- | --- | --- |
+| `form_version` | `version_no` integer, primary key; `based_on` integer, null only for the first; `status` text: `testing`, `published` or `withdrawn`; `definition_text` text, the file exactly as loaded; `definition_hash` text, SHA-256 of that text in lower-case hex, unique; `consent_notice_version` integer, references `consent_notice`; `changes_core` boolean; `added_question_count` integer; `starts_at` timestamp with zone, required once published; `loaded_at`, `published_at`, `withdrawn_at` timestamps; `loaded_by`, `published_by`, `withdrawn_by` text, as the audit trail names an actor; `created_seq`, `change_seq` bigint from `form_change_seq` | Only the status, its three time and actor pairs, `starts_at` and `change_seq` may change. Status moves `testing` to `published` to `withdrawn`, or `testing` to `withdrawn`, never back. Index on `change_seq`. |
+| `question` | `code` text, primary key; `scope` text: `household` or `member`; `type` text; `core` boolean; `register_column` text, null for an added question; `first_version` integer; `label_kn`, `label_en` text, as in the newest loaded version; `updated_in_version` integer | `code`, `scope`, `type`, `core` and `first_version` never change |
+| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean | Keys never change. `retired_in_version`, once set, is never cleared. |
+| `consent_notice` | `version` integer, primary key; `text_kn`, `text_en` text; `text_hash` text; `kn_reviewed`, `legal_reviewed` boolean, default false; `created_at` timestamp | The texts never change. New wording is a new notice version. |
+| `sub_community` | `code` text, primary key; `name_kn`, `name_en` text; `position` integer; `is_other` boolean, true on exactly one row; `placeholder` boolean; `first_version` integer; `retired_in_version` integer, null while in use | Retired, never removed |
+
+- `member.form_test_group` boolean, default false (OQ-19).
+- `config`: `form_start_lead_hours` 48; `forms_page_size` 5.
+- The register holds codes as received. There is no foreign key from `household`, `person` or `submission` to these tables: an unknown code is stored and flagged, never refused (sync-protocol section 1, principle 4).
+
+**Phone**, in the member's database, added through the S06 runner (phone schema version plus one).
+- `form_definition`: `version_no` integer, primary key; `status` text; `starts_at` text; `definition_text` text; `definition_hash` text; `change_seq` integer; `fetched_at` text. Rows are never deleted.
+- `form_state`: one row; `marker` integer; `test_group` integer 0 or 1.
+
+**The form version file (format 1).**
+
+```json
+{ "format": 1, "version_no": 2, "based_on": 1,
+  "consent": { "notice_version": 1, "text": {"kn": "…", "en": "…"},
+               "count_question": "<code>", "contact_question": "<code>" },
+  "lists": { "sub_community": [
+      {"code": "sc01", "kn": "…", "en": "Sub-community 01", "placeholder": true},
+      {"code": "other", "kn": "…", "en": "Other", "other_text": true} ] },
+  "questions": [
+    { "code": "<core code>", "scope": "household", "step": "household", "type": "single_choice",
+      "core": true, "mandatory": true, "label": {"kn": "…", "en": "…"},
+      "options": [ {"code": "apl", "kn": "…", "en": "APL"},
+                   {"code": "old", "kn": "…", "en": "…", "retired": true} ] },
+    { "code": "<core code>", "scope": "member", "type": "single_choice", "core": true,
+      "mandatory": true, "ask_age": {"min": 18}, "label": {"kn": "…", "en": "…"}, "options": [] },
+    { "code": "q001", "scope": "household", "type": "yes_no", "core": false, "mandatory": false,
+      "condition": {"question": "<earlier code>", "when": "has", "option": "none"},
+      "label": {"kn": "…", "en": "…"} } ] }
+```
+
+| Field | Rule the validator enforces |
+| --- | --- |
+| `format` | 1 |
+| `version_no`, `based_on` | The highest loaded number plus one, and that highest number |
+| `questions` | Screen order within a scope. Every question of every earlier version is present, with the same `scope`, `type` and `core`. |
+| `code` | Lower-case letters, digits and underscore. Core codes are S06's. An added question takes the next unused `q` plus three digits. A code that ever existed keeps its meaning. |
+| `type` | Added questions: `single_choice`, `multi_choice`, `number`, `short_text`, `date`, `yes_no`. Core only: `name`, `mobile`, `birth_or_age`, `member_ref`, `sub_community`. Place is not a question; it is the place step. |
+| `step` | Household scope only: `consent`, `household`, `members` or `review`; default `household`. An added question may use only `household`. |
+| `mandatory` | Either value. A change on a core question sets `changes_core`. |
+| `ask_age` | Core member questions only: `min`, `max` or both, in whole years, inclusive |
+| `condition` | At most one. It names an earlier question of a choice type, in the same scope or the household scope, and one of that question's options. `when` is `has` or `has_not`. |
+| `label` | Kannada and English both present; the Kannada text holds a Kannada letter |
+| `options` | Every option of an earlier version is still listed, in use or `retired`. A retired option stays retired. A label may change in meaning only on an option still marked `placeholder`. |
+| `consent` | The notice version exists, or is new with both texts |
+| Size | The file is under 200 KB. More than eight added questions gives a warning, not a refusal. |
+
+## API changes
+
+**`GET /v1/reference/forms`**. Route class `member`. Not audited: it changes nothing and reads no record.
+- Query: `since` (whole number, default 0), `limit` (1 to 10, default from `config`).
+- Answer: `marker`; `has_more`; `test_group` (boolean); `versions`, ordered by `change_seq`, each with `version_no`, `status`, `starts_at`, `definition_hash`, `change_seq`, and `definition_text`, which is null when `since` is at or past the version's `created_seq`.
+- Which versions: every `published` and `withdrawn` version; `testing` versions only when the caller's `form_test_group` is true.
+- Errors: 400 `bad_marker`; the session codes of S05; 503 `try_later`. A read needs no repeat key.
+
+Operator commands are not routes. `POST /v1/sync/batch` keeps its contract; only the hold detail is new.
+
+## UI and UX
+
+No release screen changes. The self-check screen in test builds gains one line. The S07 fixed form stays the collection flow until S12.
+
+## Security and privacy
+
+- A definition holds wording only. It never holds a family's data.
+- The audit entries (`form.version_loaded`, `form.version_published`, `form.version_withdrawn`, `form.test_group_changed`) carry the version number, the hash and the actor (actor type: named technical person). No question text.
+- Publishing takes a database advisory lock, so change numbers commit in order and no phone can miss one.
+- The route sends the same definitions to every member. Only the test-group flag changes what a caller sees.
+- A placeholder name or an unreviewed notice cannot be used for collection on live.
+
+## Tests
+
+| What | How | Expected |
+| --- | --- | --- |
+| Validator rules | pytest, one test per rule, fixtures in `server/tests/forms/fixtures/` | Each bad file is refused with its own error code; version 1 passes |
+| Database rules | pytest with the application login | Every delete, and every update of a fixed column, is refused |
+| Publish flow | pytest with an injected clock | 47 hours 59 minutes ahead is refused, 48 hours is accepted; a second run of the same command changes nothing; a different file with a used number is refused |
+| Route | Interface tests: good, bad marker, signed out, paging over 7 versions, test group on and off | As the contract above |
+| Old and odd versions | Tier 1 harness against the real server | Version 1 after version 2 has started: `received`. A withdrawn version: `received`. Version 999, and no version field: stored, receipted, `held(unreadable)`. |
+| Phase 1 fixtures | Replay of S09's recorded requests | All `received`, none held |
+| Added answers | pytest on the projector | The answer sits under its code; absent on a version 1 record; present and empty when asked and not answered |
+| Phone store | Jest | A page with a wrong hash is not applied; a kill between pages leaves the earlier set in use; `versionForNewForm` passes its table of 8 cases |
+| On a phone | Maestro on the CI emulator, two signed-in members | The flagged phone holds version 2 after one app open; the other does not until it is published |
+
+## Failure scenarios
+
+| What happens | What the system does |
+| --- | --- |
+| A phone offline for weeks sends records on an old version | Accepted and counted |
+| A file breaks a rule | Refused at `validate` and at `load`, before any phone sees it |
+| A fetch is cut half-way | The phone keeps using the last complete set; the marker moves only after a page is committed |
+| A test version is found faulty | It is withdrawn. A corrected file is loaded under the next number. |
+| A version is withdrawn while a form is open on it | The form finishes on it and the record is accepted |
+| Withdrawing would leave no usable version | Refused |
+| The phone's clock is wrong | A form may start on the older or the newer version. Both are accepted. |
+| The server is restored to before version N was loaded | Records on N are held as `unreadable`. The same file is loaded again from the repository and gives the same hash; the register rebuild (S43) then reads them. |
+
+## Acceptance criteria
+
+- [A] `form-v0001.json` passes the validator and holds every household and member question of Part 7 with the three additions, 26 placeholder sub-communities and "Other", and consent notice 1 in both languages. Its question and option codes equal S06's code file.
+- [A] Eight never-allowed changes are each refused with their own error code: a question removed; a type changed; a scope changed; an option removed; a retired option's code used again; a label missing in one language; two conditions on one question; a condition on a later question.
+- [A] With the application login, a delete on each of the five tables fails, and so does an update of each fixed column.
+- [A] A start date under 48 hours ahead is refused and one at 48 hours is accepted. A server configured as live with a lead under 48 hours refuses to start.
+- [A] On an environment marked live, a version holding a placeholder or an unreviewed notice can be loaded only as withdrawn.
+- [A] A `testing` version is returned to a flagged member and to no other member. Once published it is returned to all, with its start date.
+- [A] On the CI emulator the flagged phone holds the new version after one app open, shown on the self-check screen.
+- [A] A record made on version 1 after version 2 has started, and a record on a withdrawn version, are both answered `received` and appear in the register.
+- [A] A submission with a missing or unknown form version is stored, gets a signed receipt, is answered `held(unreadable)` and raises the technical team's alert. None is refused.
+- [A] The recorded requests of the Phase 1 build are all answered `received`.
+- [A] An added question's answer is in the register under its code. A version 1 record has no such key. An asked and unanswered question is present and empty.
+- [A] On the phone, a page that fails its hash is not applied, and a kill between two pages leaves the earlier complete set in use.
+- [A] A draft created on version 1 before version 2 starts still carries version 1 in its saved bytes after version 2 has started.
+- [A] A withdrawn version is not chosen for a new form, and withdrawing the last usable version is refused.
+- [A] The route is in the registry as `member` and in the OpenAPI snapshot, with passing tests for good input, bad input and a repeated call.
+- [A] Each operator command that changes state writes exactly one audit entry, with no question text in it.
+- [A] Loading a file with nine added questions prints the warning and still loads.
+- [F] On a physical test phone in the test group, a new version arrives at the next app open, and a record saved before it on the old version is accepted (plan Stage 2 acceptance; run again in S21).
+- [X] The same flow on the hosted test environment, by runbook. Proven now on the local production-like stack.
+
+## Completion conditions
+
+- The format is written down in a decision record and marked stable.
+- Every row of the tables above is in `docs/data-dictionary.md`, and the OpenAPI snapshot is committed.
+- No test was weakened; S08's and S09's suites still pass.
+
+## Documentation updates
+
+- `docs/data-dictionary.md`: the five tables, `member.form_test_group`, the two phone tables.
+- The OpenAPI snapshot: the new route.
+- `docs/decisions/`: a new record for the form definition format, version 1, extending ADR-0014.
+- [data-model.md](../architecture/data-model.md) section 8: the phone tables `form_definition` and `form_state`.
+- `.claude/rules/forms-collection.md`: the operator commands and the review steps for a form file.
+- `data/reference/forms/README.md`. `docs/FIELD-VERIFICATION.md`: the [F] and [X] rows.
+
+## Handoff
+
+- **S11** receives the format, its TypeScript types, the store and `versionForNewForm`. It adds the "understood" test.
+- **S12 and S13** receive version 1, the sub-community list and the consent notice text and version.
+- **S14** copies the fetch pattern: a marker, pages, an atomic apply. **S15** adds the location rules to this route's answer.
+- **S17** calls the fetch from the check-in run, reports the form version in use, and tells the phone its test group.
+- **S23** maps the route to a permission action. **S48** proves a filter on an added question. **S49** exports these tables.
+- **S56** builds the Forms area on the tables, the validator and the publish functions, and replaces the operator commands with two-person publishing.
+- Stand-ins left in place: placeholder sub-community names and option lists (D4, gate G1); placeholder notice wording (D3 and OQ-16, gate G1); publishing by operator command (S56).
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D4 | Default adopted: Part 7 with the three additions is version 1, with placeholder names. Final content is an input before G1 and arrives as the next version. |
+| D3 | Input with stand-in: placeholder notice wording until the lawyer's view |
+| OQ-16 | Input with stand-in: Kannada labels and notice are marked awaiting review |
+| OQ-15 | Default adopted: the technical team publishes from reviewed files until S56 |
+| OQ-19 | Default adopted: the test group is a flag on the member, set on the server |
+| D7 | Default adopted: the Forms area is in the app (S56) |
+
+## Master plan sections implemented
+
+- Part 7: core questions (as data); questions added by the data team (types, where, languages, condition, mandatory, options, never allowed); publishing steps 4 to 7.
+- Part 10: reference data; answers to added questions by code. Part 9: the notice and its version.
+- Part 3: FM3, CO6. Part 18, Stage 2: "the form drawn from a versioned definition"; "a new form version reaches a test phone, and a record made on the old version is still accepted".
+
+## Progress notes
+
+- [ ] 1 Format schema and decision record
+- [ ] 2 Form version 1 file
+- [ ] 3 Migration and data dictionary
+- [ ] 4 Validator
+- [ ] 5 Publish functions and operator commands
+- [ ] 6 Live guards
+- [ ] 7 Fetch route
+- [ ] 8 Projector check
+- [ ] 9 Phase 1 fixed form registered
+- [ ] 10 Phone definition store and bundled version 1
+- [ ] 11 Fetch at app open
+- [ ] 12 Self-check line
+- [ ] 13 Tests and rules file
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.

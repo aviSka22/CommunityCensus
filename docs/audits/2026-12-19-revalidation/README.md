@@ -11,6 +11,10 @@ The evidence behind `docs/plan-amendments.md`. Before any code was written, the 
 | `TRA-report.md` | The earlier stage plans S01 to S23, one by one |
 | `TRB-report.md` | The earlier stage plans S24 to S42 and the outline for later work |
 | `stage-corrections.md` | The lead's decision for each new stage: which findings it applies and where they went |
+| `writer-brief.md` | The brief given to every writer of the new stage files |
+| `earlier-stages/` | The 42 earlier stage files that the audits reviewed (earlier numbering), kept exactly as they were; their links point to their old locations and do not resolve here |
+| `tools/` | The checker for stage files and the generator of the field-verification register |
+| `RESUME.md` | While the revalidation is unfinished: its exact state and the steps to finish it |
 
 **Read these as history, not as instructions.**
 

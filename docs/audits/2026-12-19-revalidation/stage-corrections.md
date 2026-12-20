@@ -1,6 +1,6 @@
 # Lead's notes for each new stage
 
-"Old Sxx" = the earlier file in old-stages/ with that OLD number. Audit finding IDs (SYN, SEC, UX, REL, TRA, TRB) are in the audit reports. Requirement codes are the master plan's (Part 3). Dependencies are in docs/ROADMAP.md.
+"Old Sxx" = the earlier file in `docs/audits/2026-12-19-revalidation/earlier-stages/` with that OLD number. Audit finding IDs (SYN, SEC, UX, REL, TRA, TRB) are in the audit reports. Requirement codes are the master plan's (Part 3). Dependencies are in docs/ROADMAP.md.
 
 ## Phase 1 (plan Stage 1: lines 1472-1482). Codes for the phase: EN1, EN2, SY1-SY6, QL1, LA1, LA2.
 
