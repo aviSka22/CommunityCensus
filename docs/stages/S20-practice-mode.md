@@ -62,14 +62,14 @@ S15 (the duplicate warnings and location) and S19 (screenshot blocking, reminder
 
 ## Implementation activities
 
-1. **Collection context.** In `services/collection-context/`, one provider that hands the collection screens what they use today: the record store, the household reference source, the declined-tally writer, the online duplicate helper (a no-op until S15 supplies one), and a `practice` flag. The real provider wraps the existing services with no change of behaviour; the suites of S12, S13, S16 and S18 must pass untouched.
-2. **Practice store.** In `services/practice/`: a store over the file `practice-<member id>.db` in the database folder, encrypted like the member's file, with its own 32-byte random key in the secure store. It is created at the current structure by the same table-creation code and holds rows only in `draft`, `record`, `revision` and `declined_tally`. It does not go through the migration runner: a missing key, an unreadable file or an older structure means the file and its key are removed and made again.
+1. **Collection context.** In `services/collection-context/`, one provider that hands the collection screens what they use today: the record store, the declined-tally writer, the online duplicate helper (a no-op until S15 supplies one), and a `practice` flag. The real provider wraps the existing services with no change of behaviour; the suites of S12, S13, S16 and S18 must pass untouched.
+2. **Practice store.** In `services/practice/`: a store over the file `practice-<member id>.db` in the database folder, encrypted like the member's file, with its own 32-byte random key in the secure store. It is created at the current structure by the same table-creation code and holds rows only in `draft`, `record`, `revision`, `declined_tally` and its own counter in `phone_status`. It does not go through the migration runner: a missing key, an unreadable file or an older structure means the file and its key are removed and made again.
 3. **Empty and recreate, fenced.** `emptyPractice()` and `recreatePractice()` take no path. They build the practice file name themselves and refuse to act if that name is not the practice name. This is the only code in the app that may delete a database, and it cannot name a member's file.
 4. **Practice session.** `services/practice/session`: `practiceActive` and a count of families this session, in memory only. `start()` empties the file and switches on; `finish()` and `leave()` empty it and switch off. At app start the value is off and a leftover file is not read.
 5. **Practice screen and route group.** `screens/practice/`: the Practice screen, and the collection screens mounted under the practice provider. Back from the first step returns to the Practice screen and ends the session. Add the Practice row to the Settings registry.
 6. **Banner and the practice Saved screen.** The scaffold's practice slot shows the banner whenever the context flag is on. The Saved screen has a practice form: no household reference, the practice sentences, and the buttons Practise another family (place kept) and Finish practice.
 7. **Exclusions by construction.** The practice store is never given to the sync engine, the read models, the check-in report, the reminder plan or the sign-out counts. It carries its own type, which those inputs refuse at compile time, and an import rule fails the build if code under `services/sync/`, `services/entries/`, `services/reminders/` or `network/` imports `services/practice/`.
-8. **Exclusions by switch.** Under the practice provider: the reference source returns none, so the phone's counter is not used; the online duplicate helper is the no-op; a declined answer writes only to the practice file; a practice Save is not a sync trigger. The on-phone duplicate checks read the practice file only.
+8. **Exclusions by switch.** Under the practice provider: Save counts in the practice file, with a fixed practice code in place of the device code, so the member's `ref_counter` (S06) is never read or raised; the online duplicate helper is the no-op; a declined answer writes only to the practice file; a practice Save is not a sync trigger. The on-phone duplicate checks read the practice file only.
 9. **Screenshot blocking.** Export `practiceActive` so that the `protect` flag of S19 is off on screens under the practice provider. If S19 is TESTED, replace its constant with this value here.
 10. **Self-check line** (test builds only): practice file present or absent, its row count, and the session value.
 11. **Wording, flows and documents.** Keys in both language files; Maestro and screenshot flows; the documents under Documentation updates.
@@ -85,7 +85,7 @@ S15 (the duplicate warnings and location) and S19 (screenshot blocking, reminder
 
 **Server.** None. No table, column or setting knows about practice.
 
-**Phone.** The member's database is unchanged; the phone schema version is unchanged. One new file per member, `practice-<member id>.db`, with the same tables as data-model section 8, of which `receipt`, `sync_attempt`, `inbox_item` and `phone_status` always stay empty. One new secure-store entry per member, the practice key. The file is excluded from phone backup and device transfer like every database file (S06).
+**Phone.** The member's database is unchanged; the phone schema version is unchanged. One new file per member, `practice-<member id>.db`, with the same tables as data-model section 8, of which `receipt`, `sync_attempt` and `inbox_item` always stay empty and `phone_status` holds only the file's own counter. It sits in the database folder of S06. One new secure-store entry per member, the practice key. The file is excluded from phone backup and device transfer like every database file (S06).
 
 ## API changes
 
@@ -117,7 +117,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 
 ## Tests
 
-- **Unit (Jest).** Session moves (start, another, finish, leave, restart); the fenced functions refuse any other name; recreate on a missing key, an unreadable file and an older structure; the practice reference source returns none; a compile-time test that the sync engine and the read models refuse the practice store's type.
+- **Unit (Jest).** Session moves (start, another, finish, leave, restart); the fenced functions refuse any other name; recreate on a missing key, an unreadable file and an older structure; a practice Save leaves the member's `ref_counter` alone; a compile-time test that the sync engine and the read models refuse the practice store's type.
 - **Build rule.** A seeded import of `services/practice/` from `services/sync/` fails the lint job.
 - **Tier 1, headless, real server.** 20 practice saves beside 5 real saves: batch items, check-in body and server rows compared. A property test over random real saves, practice saves, edits, faults and syncs.
 - **Component.** The banner on every route under the practice provider, and on none outside it; five states of the Practice screen; spoken names; targets.
@@ -146,7 +146,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - [A] A practice Save starts no sync run (0 runs triggered by 20 practice saves).
 - [A] After 20 practice families, My entries shows 0 of them under every chip, the own count and the needs-attention line are unchanged, and Add household offers no practice draft to resume.
 - [A] The check-in body after practice has the same counts per state as before it, and after 3 practice declines the member's `declined_tally` rows are identical.
-- [A] The phone's household reference counter is the same before and after 20 practice saves; the practice Saved screen shows no reference; the next real household takes the next number with no gap.
+- [A] The member's `ref_counter` is the same before and after 20 practice saves; the practice Saved screen shows no reference; the next real household takes the next number with no gap.
 - [A] A real household that reuses a practice family's mobile number raises no "already used on this phone" warning; the same practice family entered twice in one session raises it.
 - [A] Under the practice provider the online duplicate helper is the no-op: 0 requests leave the phone because of 20 practice families.
 - [A] After a force-stop at step 3 of a practice form, the app opens on Home with no banner, the session value is off, no practice draft is offered anywhere, and all 5 saved records and 2 drafts of the fixture have identical hashes.

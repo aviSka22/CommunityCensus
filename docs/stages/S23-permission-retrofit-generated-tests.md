@@ -119,7 +119,7 @@ Reference routes rest on `household.enrol` because every role holds that row for
 
 | Caller | `member` or `role` route | `device-upload` route |
 | --- | --- | --- |
-| Anonymous | Refused with S05's "sign in" code | Refused |
+| Anonymous | 401 `sign_in_required` (S02) | 401 `sign_in_required` |
 | Switched off | `member_switched_off` | The session is refused; the upload credential is accepted and the record is held |
 | Frozen | `frozen` | The session is refused; the upload credential is accepted and the record is held |
 | Replaced phone | `phone_replaced` | The session is refused; the upload credential is accepted and the record is held |

@@ -18,13 +18,13 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 **In scope.**
 
-- The rule table below: signal, threshold, window, recipients, all as `config` rows.
-- One evaluation job in the worker, with alert state: raise once, remind, clear.
+- The rule table below: signal, threshold, window, recipients, all as `config` rows beside S30's `alert.*` rows.
+- One evaluation job in the worker on S30's alert sender, with alert state added: raise, repeat by S30's rule, clear.
 - New signals: OTP delivery share, crash share per build, slow-request share, queue delay, database storage and connections, a missed scheduled job.
 - Routing to four groups: the technical team (S30's alert channel), owners (S41's owner alert and digest), leaders of an area and the named super admin (inbox notices).
 - The refusal alarm of `security.md` section 10, if no earlier stage built it.
 - A re-test of every S41 alert kind whose source is raised here, and of S30's certificate and domain expiry alerts.
-- Operator commands to list rule states and to send a labelled test alert.
+- Rule states in S30's `ops/daily-check`, and a command that sends a labelled test alert.
 - The monthly spend check as a written manual step.
 
 **Out of scope.**
@@ -40,7 +40,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 **Earlier stages.**
 
-- [S30](S30-observability-pilot-readiness.md): structured logs; `POST /v1/diagnostics` and `diagnostic_event`; the privacy canary; the outside uptime check; the heartbeat from each nightly job; the one alert channel and its stand-in receiver; the sync-success measure; the certificate and domain expiry alerts.
+- [S30](S30-observability-pilot-readiness.md): structured logs; `POST /v1/diagnostics`, `diagnostic_event` and its `measure` rows; the app reporter; the privacy canary; `send_alert` and its once-in-30-minutes rule; the baseline rules (sync success, reconciliation difference, chain break, a failed nightly job, certificate and domain expiry); the heartbeat wrapper and the five-minute worker ping; `tools/monitoring-standin/`; `ops/daily-check`; `monitoring-setup.md`.
 - [S41](S41-owner-alerts-digest-push-freeze.md): the owner alert function (inbox security class, push as the bell), the daily digest, the alert kinds of Part 9, and the system-notice sender for leaders.
 - [S43](S43-register-rebuild-phase4-acceptance.md): the tampered-ledger test and the 10,000-household synthetic set. Through S43 this stage also reads `reconciliation_run` and the chain check (S17), `checkin` (S17), `backup_run` (S03, S44 extends it), the named super admin (S42) and the audit kinds of S33.
 
@@ -48,7 +48,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 | Input | Stand-in until it arrives | Needed at |
 | --- | --- | --- |
-| The outside monitoring service account (uptime, heartbeats, phone-call alerts), part of D14 | S30's stand-in receiver in the compose stack, which records every alert it is sent | G1 for the baseline; G2 for the full table |
+| The outside monitoring service account (uptime, heartbeats, phone-call alerts), part of D14 | S30's `tools/monitoring-standin/` in the compose stack, which records every ping and alert | G1 for the baseline; G2 for the full table |
 | Phone numbers of the technical team on call (D6) | Placeholder names in `ops/env/`; the stand-in receiver | G2 |
 | The SMS providers' delivery reports | The stand-in OTP provider returns scripted delivery statuses | G2 |
 | The stores' crash figures | The app's own unclean-exit count | G2 |
@@ -65,17 +65,17 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 ## Implementation activities
 
-1. **Rule registry.** `server/app/core/monitoring/rules.py`: one entry per rule with its key, signal function, comparison, window, minimum volume, recipients and runbook page. Thresholds are read from `config` under `monitor.<key>.*`; the defaults below are seeded by migration.
-2. **Migration** for `metric_sample`, `alert_state`, `alert_event` and two columns on `otp_code` (Database changes).
-3. **Samplers**, run by the worker every minute: requests counted by the API middleware into per-minute rows (total, server errors, over 1 second); database size and open connections read from PostgreSQL's own statistics views; age of the oldest due row in `job`.
+1. **Rule registry.** `server/app/core/alerts/rules.py`, beside S30's sender: one entry per rule with its key, signal function, comparison, window, minimum volume, recipients and runbook page. S30's baseline rules move into it unchanged. Thresholds are read from `config` under `alert.<key>.*`; the defaults below are seeded by migration.
+2. **Migration** for `alert_state`, `alert_event`, two columns on `otp_code`, two on `job_schedule`, and one more allowed kind on `diagnostic_event` (Database changes).
+3. **Samplers.** S30's measure writer gains four codes, written as `measure` rows once a minute: `requests.minute` (total, server errors, over 1 second, counted by the API middleware), `db.size` and `db.connections` (read from PostgreSQL's own statistics views), `queue.oldest_due` (age of the oldest due row in `job`).
 4. **OTP delivery.** The SMS provider interface gains `fetch_delivery_status`. A worker job asks for the status of codes sent in the last 30 minutes and writes it to `otp_code`. No new route. The stand-in provider returns scripted statuses.
-5. **Crash share.** The app keeps three whole numbers in its small preferences store (not the record database): starts, unclean exits, and fatal errors reported. A flag is set at start and cleared when the app goes to the background cleanly; a flag still set at the next start is one unclean exit, which also counts native crashes. The counts travel as one diagnostics event at the next contact and are then reset. Engineering default, because the plan gives the threshold and not the measure.
-6. **Evaluation job**, every minute: compute each signal, compare, and move `alert_state`. A rule must be bad for its whole window before it raises. It raises once, reminds at its interval (default 6 hours), and writes a clear when it is good for one full window.
-7. **Routing.** Technical team: one message to S30's channel with rule key, environment, value, threshold, time and runbook page. Owners: S41's function, kinds "failed ledger check" and "failed backup" with a cause parameter; no new owner-facing kind is invented. Leaders and the named super admin: an inbox system notice of kind `monitor.phones_rising` with the taluk's ID and two counts, worded on the phone.
+5. **Crash share.** S30's app reporter keeps three more whole numbers beside its daily timings, outside the record database: starts, unclean exits, and fatal errors reported. A flag is set at start and cleared when the app goes to the background cleanly; a flag still set at the next start is one unclean exit, which also counts native crashes. The counts are posted as one `session_health` event a day and then reset. Engineering default, because the plan gives the threshold and not the measure.
+6. **Evaluation job**, every minute (it replaces S30's `sync_success_check` and keeps its behaviour): compute each signal, compare, and move `alert_state`. A rule must be bad for its whole window before it raises. While it stays bad it repeats by S30's `alert.repeat_minutes` (30); rules checked once a day repeat once a day. A clear is sent once, when the rule has been good for one full window.
+7. **Routing.** Technical team: S30's `send_alert`, whose fixed payload (kind, environment, time, counts, run ID) is unchanged; the value and the threshold travel as counts, and the runbook page is looked up from the kind. Owners: S41's function, kinds "failed ledger check" and "failed backup" with a cause parameter; no new owner-facing kind is invented. Leaders and the named super admin: an inbox system notice of kind `monitor.phones_rising` with the taluk's ID and two counts, worded on the phone.
 8. **Phones rule.** Daily, per taluk: phones not seen for 3 days (Part 21, failure 1) and the sum of waiting records reported at check-in. The rule raises when either number has risen on 3 daily runs in a row and is 5 or more (engineering default for "keep rising").
-9. **Scheduled-job watch.** Every `job_schedule` row and every host timer in `ops/timers/` carries an expected interval. A job with no successful finish inside its interval plus a grace period raises `monitor.job.missed`. The worker, the evaluation job and the weekly restore timer of S44 each ping the outside heartbeat.
+9. **Scheduled-job watch.** Every `job_schedule` row and every host timer in `ops/timers/` carries an expected interval. A job with no successful finish inside its interval plus a grace period raises `job.missed`. Each later scheduled job gets S30's heartbeat wrapper, and the evaluation job and the weekly restore timer of S44 get a heartbeat of their own.
 10. **Refusal alarm.** If `security.md` section 10's refusal alarm (10 refusals in 10 minutes, or 30 in a day, by one account) is not already built, add it as a rule over `access.refused` audit rows, sent to owners and the technical team.
-11. **Operator commands** in the server image: `ops/monitor/status` (every rule, its state, last value) and `ops/monitor/test-fire <rule>` (sends a message marked TEST along the rule's real route; audited, actor type "named technical person").
+11. **Operator commands** in the server image: `ops/daily-check` (S30) gains a section with every rule, its state and its last value; `ops/monitor/test-fire <rule>` sends a message of kind `test` along the rule's real route (audited, actor type "named technical person").
 12. **Spend check.** `ops/monitoring/spend-check.md`: once a month, read the month's spend in each provider's console; if it is running a fifth over the budget, tell Avi the same day. The provider's own billing alert at 120 percent is a first-deploy runbook step.
 13. **Alert suite** in `server/tests/monitoring/` and the nightly workflow; the notice wording keys in both languages; the documents listed below.
 
@@ -84,10 +84,10 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 | Rule key | Watched (Part 20 row) | Raises when | Goes to |
 | --- | --- | --- | --- |
 | `server.down` | The server, from outside | 2 probes one minute apart fail (the plan's 2 minutes) | Technical team |
-| `sync.success` | Sync | Under 98 in 100 attempts succeed over 15 minutes, with at least 50 attempts | Technical team |
+| `sync.success` (S30) | Sync | Under 98 in 100 batch requests succeed over 15 minutes; this stage adds a floor of 50 requests | Technical team |
 | `phones.rising` | Phones | Activity 8 | Leaders of the taluk; the named super admin |
-| `reconciliation.difference` | Reconciliation | Any difference in the newest `reconciliation_run` | Technical team and owners |
-| `ledger.chain` | The ledger chain | Any break | Technical team and owners |
+| `reconciliation_difference` (S30) | Reconciliation | Any difference in the newest `reconciliation_run` | Technical team (S30); owners added here |
+| `chain_break` (S30) | The ledger chain | Any break | Technical team (S30); owners (S41) |
 | `backup.age` | Backups | Over 26 hours since the last finished nightly copy | Technical team and owners |
 | `backup.drill` | Backups | No passing `drill` row in 35 days; no passing `restore_verify` row in 8 days (technical team only) | Technical team and owners |
 | `db.storage` | Database | Size over 80 percent of the configured limit | Technical team |
@@ -97,26 +97,26 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 | `otp.delivery` | OTP | Under 9 in 10 delivered over 30 minutes, with at least 20 sends | Technical team |
 | `app.crash` | App | Unclean exits in more than 1 start in 100 over 24 hours for one build, with at least 200 starts | Technical team |
 | `job.missed` | Heartbeats (S30) | Activity 9 | Technical team |
-| `tls.expiry`, `domain.expiry` | From S30 | 21 and 30 days before expiry | Technical team |
+| Certificate and domain expiry (S30) | Added by release-and-operations section 8 | 30, 14 and 7 days before expiry | Technical team |
 | Security kinds of S41 | Security | New-phone sign-in by an owner or super admin; the reading alarm; over 20 members switched off in an hour | Owners |
 | Spend | Spend | A fifth over budget, by the monthly manual check | Avi |
 
 ## Files and modules
 
-- `server/app/core/monitoring/` (rules, samplers, evaluation, routing), `server/app/worker/` (three jobs), `server/app/core/client_info/` or the request middleware of S30 (per-minute counts), `server/app/modules/signin/` (provider interface), `server/migrations/`, `server/tests/monitoring/`.
-- `apps/mobile/src/services/session-health/`, `apps/mobile/src/i18n/` (notice keys), the notice-kind registry of S26.
-- `ops/monitor/`, `ops/monitoring/spend-check.md`, `ops/monitoring/outside-checks.md` (what to set up in the outside service), `.github/workflows/monitoring-nightly.yml`.
+- `server/app/core/alerts/` (rules, evaluation, routing, state), `server/app/core/observability/` (measure codes, the request counter), `server/app/worker/jobs/` (evaluation, delivery status, phones rule), `server/app/modules/signin/` (provider interface), `server/migrations/`, `server/tests/monitoring/`.
+- `apps/mobile/src/services/diagnostics/` (session health), `apps/mobile/src/i18n/` (notice keys), the notice-kind registry of S26.
+- `ops/monitor/test-fire`, `ops/daily-check`, `ops/monitoring/` (definitions for the new monitors, `spend-check.md`), `ops/runbooks/monitoring-setup.md`, `.github/workflows/monitoring-nightly.yml`.
 
 ## Database changes
 
 All additive. Data dictionary updated in the same commit.
 
-- **`metric_sample`**: `name` text; `bucket_start` timestamp with zone (one minute); `value` numeric; `count` integer; `scope` text, null (an app build number or a route group). Primary key (`name`, `scope`, `bucket_start`). Rows older than 35 days are removed by a worker job; the table holds counts only. If S30 already keeps its sync-success measure in a per-minute table, extend that table instead and record the choice in Progress notes.
+- **`diagnostic_event`** (S30): the allowed values of `kind` gain `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors`. The four new measure codes need no change: they are `measure` rows. No second measures table is added, and none is purged, as S30 decided.
 - **`alert_state`**: `rule_key` text; `scope_id` text (an area ID, a build number, or `all`); `state` text (`ok`, `raised`); `since` timestamp; `last_value` numeric; `last_sent_at` timestamp. Primary key (`rule_key`, `scope_id`).
 - **`alert_event`** (added to, never changed): `id` uuid; `rule_key`; `scope_id`; `kind` text (`raised`, `reminded`, `cleared`, `test`, `delivery_failed`); `value` numeric; `threshold` numeric; `recipients` text (`technical`, `owners`, `leaders`); `at` timestamp. Index on (`rule_key`, `at` descending).
 - **`otp_code`** (S05): new columns `delivery_status` text (`unknown`, `delivered`, `failed`; default `unknown`) and `delivery_checked_at` timestamp, null.
 - **`job_schedule`** (S02): new columns `expected_every_seconds` integer and `grace_seconds` integer.
-- **`config`**: the `monitor.*` rows.
+- **`config`**: the `alert.<key>.*` rows for every rule in the table, beside S30's.
 
 Phone: no change to the record database and no change to the phone schema version.
 
@@ -126,8 +126,8 @@ No new route.
 
 | Change | Detail |
 | --- | --- |
-| `POST /v1/diagnostics` (S30), one more allow-listed event | Kind `session_health`: `starts`, `unclean_exits`, `fatal_errors` (whole numbers, 0 to 10,000), with the build headers of S29. Any other field is dropped as before. Additive; older builds are unaffected. |
-| `ops/monitor/status`, `ops/monitor/test-fire` | Commands in the server image, not routes. |
+| `POST /v1/diagnostics` (S30), one more allow-listed kind | `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors` (whole numbers, 0 to 10,000); the build comes from the six headers of S29. Any other key is dropped as before. Additive; older builds are unaffected. |
+| `ops/daily-check`, `ops/monitor/test-fire` | Commands in the server image, not routes. |
 
 ## UI and UX
 
@@ -135,12 +135,12 @@ No new screen. The inbox item screen "Announcement or notice" (S26) words one ne
 
 ## Security and privacy
 
-- An alert message holds a rule key, an environment name, numbers, a time and IDs. Never a name, a mobile number, an answer or a record's content. The privacy canary scans the stand-in receiver's log and `alert_event`.
+- An alert message holds a rule key, an environment name, numbers, a time and IDs. Never a name, a mobile number, an answer or a record's content. The privacy canary's sinks gain `alert_event`; it already scans the stand-in receiver.
 - A notice to leaders names a taluk and counts only. It never names a member, and never carries an owner's or super admin's number (PE8).
 - Owners are reached only through S41, so the security class cannot be muted in the app.
 - `session_health` carries three numbers and the build. No device identifier beyond what the diagnostics route already stores.
 - OTP delivery status is stored against the code's row, whose number is already held only as S05 stores it. The status is never logged with a number.
-- `test-fire` is audited. No command or route can switch a rule off; a threshold change is a `config` change, audited as a setting changed.
+- `test-fire` is audited. No command or route can switch a rule off; a threshold change is a `config` change, audited as a setting changed. The live server still refuses to start with the stand-in receiver configured (S30).
 
 ## Tests
 
@@ -149,12 +149,12 @@ No new screen. The inbox item screen "Announcement or notice" (S26) words one ne
 | Each rule at its edge | Unit | At the threshold: no raise. One step past it for the whole window: one raise |
 | Minimum volume | Unit | 1 failure in 10 attempts does not raise `sync.success` |
 | Fire every row | Interface, compose stack with the fault switches of S09 | Each of the 16 automatic rows raises, reaches exactly the recipients in the table, and clears when the fault is removed |
-| Once only | Interface | A rule bad for 3 hours gives 1 raise and 0 reminders at the default interval; after 7 hours, 1 reminder |
+| Repeat and clear | Interface | A rule bad for 65 minutes sends 3 messages at the default 30-minute repeat; a daily rule sends 1 a day; each sends exactly 1 clear |
 | Owners' route | Interface | A planted reconciliation difference, chain break, stale copy and overdue drill each give one owner alert to every owner and a digest line |
 | S41 re-test | Interface | New-phone sign-in by an owner, the reading alarm and 21 switch-offs in an hour still alert every owner |
 | Leaders' notice | Interface and emulator | Only leaders whose area holds the taluk, and the named super admin, receive it; a leader of another taluk does not |
-| Dead worker | Interface | With the worker stopped, the stand-in heartbeat service reports the miss within 5 minutes |
-| Channel down | Interface | Sending is retried; an `alert_event` of kind `delivery_failed` is written; the alert is sent when the channel returns |
+| Dead worker | Interface | With the worker stopped, the stand-in reports the missed five-minute ping within its grace period |
+| Channel down | Interface | S30's three retries run; an `alert_event` of kind `delivery_failed` is written; the rule stays raised, so the next evaluation sends it when the channel returns |
 | OTP share, crash share | Unit and interface | Scripted statuses of 8 delivered in 10 raise; 3 unclean exits in 250 starts raise for that build only |
 | Privacy | The canary of S30 | 0 marked values in alert messages, notices, `alert_event` and logs |
 | Session health on the phone | Jest and one emulator flow | A force-stop is counted as one unclean exit; a normal background is not |
@@ -167,8 +167,8 @@ Fixtures: the permission world of S22; the 10,000-household set of S43; `tools/f
 | --- | --- |
 | The server is unavailable (Part 18, Stage 5) | The outside check raises within 2 minutes; phones keep collecting; the procedure of S46 is followed; owners are told after an hour (Part 21, failure 4) |
 | The database is down, so no rule can run | The outside check and the missed heartbeats raise instead |
-| The alert channel is down | Retry with a growing wait; record `delivery_failed`; the owners' inbox route is unaffected |
-| A signal has too little volume to judge | No raise; the rule's state says "not enough data" in `ops/monitor/status` |
+| The alert channel is down | S30's retries; record `delivery_failed`; send again at the next evaluation; the owners' inbox route and the outside check are unaffected |
+| A signal has too little volume to judge | No raise; `ops/daily-check` shows the rule as "not enough data" |
 | The provider gives no delivery reports | The rule uses the share of codes entered correctly within 5 minutes, and its message says the measure is the fall-back |
 | A rule flaps | It must be bad for a whole window to raise and good for a whole window to clear |
 | The phone's clock is wrong | Counts carry no phone time; the server stamps receipt |
@@ -184,13 +184,14 @@ Fixtures: the permission world of S22; the 10,000-household set of S43; `tools/f
 - [A] `monitor.phones_rising` reaches the taluk's leaders and the named super admin, and 0 members outside that area; its payload holds 0 names and 0 mobile numbers.
 - [A] OTP delivery at 8 in 10 over 30 minutes raises; at 9 in 10 it does not.
 - [A] Unclean exits at 3 in 250 starts raise for that build number; a second build at 1 in 250 does not.
-- [A] A scheduled job that misses its interval plus grace raises `job.missed`; with the worker stopped the heartbeat miss is reported within 5 minutes.
+- [A] A scheduled job that misses its interval plus grace raises `job.missed` (1 of 1); with the worker stopped the stand-in reports the missed ping within 10 minutes.
 - [A] The refusal alarm raises at the 10th refusal in 10 minutes by one account (whichever stage built it).
 - [A] Every threshold is a `config` row: changing one changes the rule's behaviour with no deploy, and writes an audit entry.
-- [A] With the alert channel down for 10 minutes, 0 alerts are lost: each is delivered after it returns.
+- [A] With the alert channel down for 10 minutes, 0 raised rules go unreported: each is delivered within 2 minutes of its return.
+- [A] A rule that stays bad for 65 minutes sends 3 messages and, once good, exactly 1 clear.
 - [A] The notice shows correctly in the screenshot matrix: 2 languages, 2 themes, 3 text sizes and 200 percent scale, with no hard-coded text and a screen-reader name on every control.
-- [A] The privacy canary finds 0 marked values in alert messages, notices, `alert_event`, `metric_sample` and logs.
-- [X] Each rule is test-fired on the hosted test environment and reaches a real phone of the technical team by call or message. Stand-in: the receiver in the compose stack. Runbook: `ops/monitoring/outside-checks.md`. Gate G2.
+- [A] The privacy canary finds 0 marked values in alert messages, notices, `alert_event`, `measure` rows and logs.
+- [X] Each rule is test-fired on the hosted test environment and reaches a real phone of the technical team by call or message. Stand-in: `tools/monitoring-standin/`. Runbook: `monitoring-setup.md`, a new part C. Gate G2.
 - [X] The outside service probes the live health route every minute from outside the hosting provider, and a 2-minute outage in a rehearsal is reported. Gate G2.
 - [X] The SMS providers' real delivery reports feed `otp.delivery`. Stand-in: scripted statuses. Gate G2.
 - [X] The stores' consoles show the crash figure for the released build, and the daily glance compares it with the app's own count. Gate G2.
@@ -199,15 +200,15 @@ Fixtures: the permission world of S22; the 10,000-household set of S43; `tools/f
 ## Completion conditions
 
 - Every rule names a runbook page; a rule whose page does not exist yet is listed for S46.
-- The defaults in the rules table are recorded in `security.md` section 10's configuration list or beside it, as reviewed at each gate.
+- The defaults in the rules table are listed with the other adjustable numbers reviewed at each release gate (`security.md` section 10).
 - Every [F] and [X] row above is in FIELD-VERIFICATION with its runbook step.
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: three tables, the new columns, the `monitor.*` keys.
+- `docs/data-dictionary.md`: two tables, the new columns and kind, the measure codes, the `alert.*` keys.
 - The OpenAPI snapshot: the `session_health` event. `docs/architecture/screen-map.md`: the notice kind in "What a notice opens".
 - [release-and-operations.md](../architecture/release-and-operations.md) section 8: the signals as built. ADR-0031 if a default changed.
-- `ops/monitoring/outside-checks.md`, `ops/monitoring/spend-check.md`, `ops/runbooks/first-deploy.md` (billing alert, outside service). `.claude/rules/ops.md`: the real commands. `docs/FIELD-VERIFICATION.md`.
+- `ops/runbooks/monitoring-setup.md` (part C: the new monitors and the test-fire round), `ops/monitoring/spend-check.md`, `ops/runbooks/first-deploy.md` (billing alert), `ops/secrets-inventory.md` (new heartbeat names). `.claude/rules/ops.md`: the real commands. `docs/FIELD-VERIFICATION.md`.
 
 ## Handoff
 

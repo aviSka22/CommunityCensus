@@ -1,0 +1,240 @@
+# S46. Written procedures and operations documents
+
+Phase 5: Hardening and launch readiness (master plan Stage 5). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** The technical team, a second technical person and the owners can run and recover the system from documents alone. Twelve one-page procedures exist in one fixed form. A routine and renewals calendar, a completed secrets inventory with rotation steps, the technical team's access policy, the support process, the final breach page and a hand-over index exist. A checker proves that every command a page names is real, and a scripted walk-through runs each page's steps against the local production-like stack. No page claims that a hosted step was done.
+
+**Why.** Part 15 asks for ten written procedures, one page each, and names a second technical person as the fix for a project with one developer (Part 21, failure 15). Part 12 lists the jobs only the technical team can do. Part 19 defines three support lines. Part 20 lists upkeep with owners and the documents handed over with the system. `release-and-operations.md` section 9 adds two procedures: changing a key or certificate, and updating place lists.
+
+Requirement codes delivered here: OP4 (the documents part; monitoring is S45, production deployment readiness is S54).
+
+## Scope
+
+**In scope.**
+
+- The twelve procedure pages in the table below, each with the same six headings.
+- Short pages for alerts that have no procedure of their own, and an index from every alert kind to its page.
+- `ops/routine-calendar.md`: every nightly, daily, weekly, monthly, yearly and as-it-happens job of Parts 15 and 20, renewals included.
+- `ops/secrets-inventory.md` completed, with a rotation step for every secret and a rehearsal of each on the stand-in.
+- `ops/access-policy.md`: how the technical team reaches live, and what it may run.
+- The audit search on an owner's written request (Part 12): one standard script and its page.
+- `docs/support-process.md` (Part 19) and `ops/roles-and-duties.md` (Part 15, "Who is responsible").
+- The breach page made final. `docs/handover.md`, the index of documents handed over.
+- A review of `docs/architecture/` against what was built, since that folder is the architecture note.
+- `tools/docs/check-runbooks` and `tools/docs/walk`, and the walk-through suite.
+
+**Out of scope.**
+
+- The scripts behind the restore pages, and their Steps: S44. The alert rules: S45.
+- The release checklist and the two release runbooks: S29. The first-deploy runbook: S03.
+- The page for the named data request and the extract freeze line of the breach page: [S47](S47-named-data-request-weekly-sheet.md). The export-release page and the completed data dictionary: [S49](S49-portable-export-data-dictionary.md).
+- The administrators' guide in Kannada, help and training: [S50](S50-in-app-help-training.md). The dependency update routine and the outside security test: [S52](S52-security-testing-hardening.md).
+- The go-live checklist and the waves: [S54](S54-android-release-readiness-go-live.md). Closing the census: C01. A platform upgrade: M01.
+
+## Dependencies and inputs
+
+**Earlier stages.**
+
+- [S44](S44-backups-restore-drills-migration-rehearsal.md): the Steps and "How recovery is confirmed" parts of five pages (`restore-drill.md`, `restore-point-in-time.md`, `full-rebuild-from-off-site-copy.md`, `monthly-offline-copy.md`, `migration-rehearsal.md`); the restore, reopen, fall-back and offline-copy commands; the recovery suite; `ops/timers/`.
+- [S45](S45-monitoring-alerts.md): the rule registry, where each rule names a runbook page; `ops/monitor/test-fire`; the spend check; the list of rules still waiting for a page.
+
+Reached through them (already TESTED): `first-deploy.md`, `ops/secrets-inventory.md`, `ops/provider-checklist.md`, `ops/smoke` (S03); the receipt key and its spare (S08); `tools/load-places` and the place bundle (S14); the second OTP route (S24); pinning with a spare key (S26); `release-app.md`, `ota-update.md`, the stand-in update server and `ops/release/app-versions` (S29); `data-breach.md` in draft, `monitoring-setup.md`, `ops/daily-check`, `tools/monitoring-standin/` (S30); the audit catalogue (S33); account freeze (S41); the register rebuild (S43).
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives | Needed at |
+| --- | --- | --- |
+| Names of owners, the named super admin, key holders, the technical lead and the second technical person (D6) | Role words in every page; real names go in the owners' private copy | G1 for the breach page; G2 for the rest |
+| The lawyer's view of the breach page and the reporting duties (D3) | The page follows Part 9 and is marked "awaiting legal review" | G1 |
+| The committee's two or three support people, and a support phone number | Role words; a placeholder number | G2 |
+| Renewal dates: domain, certificates, Apple membership, SMS sender registration, the build service plan (D2, D14) | Placeholder dates in `config`, flagged as placeholders | G1 |
+| A second technical person to read and walk the pages | The scripted walk-through | G2 |
+| Store consoles and provider consoles | Steps marked "console step", listed as [X] rows | G1, G2 |
+
+## Read first
+
+- [release-and-operations.md](../architecture/release-and-operations.md) sections 3, 5, 6, 7, 9 and 11. [security.md](../architecture/security.md) sections 7 and 9.
+- [system-overview.md](../architecture/system-overview.md) (the note handed over). [data-model.md](../architecture/data-model.md) section 6 (areas).
+- Master plan Part 15 (procedures, who is responsible, routine), Part 12 (what needs the technical team), Part 19 (support), Part 20 (upkeep, documents handed over), Part 9 (breach plan, insiders: the technical team), Part 21.
+- Rules: `.claude/rules/ops.md`, `planning-docs.md`, `privacy-and-data.md`, `access-audit.md`.
+
+## Implementation activities
+
+1. **Page form and checker.** `ops/runbooks/TEMPLATE.md` with six headings in this order: Trigger; The first fifteen minutes; Steps; Who decides; Who is told; How recovery is confirmed. `tools/docs/check-runbooks` fails a page that lacks a heading, has an empty one, runs over one page (engineering default: 70 lines), names a command or file that does not exist, or holds a credential. It runs in CI.
+2. **Walker.** `tools/docs/walk <page>` runs, in order, the commands a page marks as scripted, against the compose stack with that page's fault planted first, and then runs the page's own recovery check. Steps a person or a console must do are marked as such and are skipped with a printed note.
+3. **The twelve pages**, in the table below. Finish the five S44 pages; write the others.
+4. **Alert pages and index.** `ops/runbooks/alerts-index.md`: every alert kind of S30 and S45, its first action and its page. New short pages: `reconciliation-or-chain-alert.md`, `database-near-limits.md`, `scheduled-job-missed.md`.
+5. **Routine calendar.** One table per rhythm. Each line: what, who (a role), time needed, the evidence that it was done (a table row, a command's output or a record), and the page. Automatic lines are checked against `job_schedule` and `ops/timers/` in CI.
+6. **Renewals.** The expiry check of S30 reads a list of dated renewals from `config` (`ops.renewal.<name>.expires_on`) and alerts at 30, 14 and 7 days, as it does for the domain. Names: domain, TLS certificate, Apple membership, SMS sender registration, build service plan, monitoring service.
+7. **Secrets inventory and rotation.** For every secret: what it is, the two holders (roles), where the value lives, how often it is rotated, the rotation steps, and what stops if it is lost. `tools/docs/check-secrets` compares the names with `ops/env/` and the CI workflow files. Rotation is rehearsed on the stand-in (Tests).
+8. **Access policy.** Named personal accounts; two-step sign-in on every provider; the database reached only through the logged route; every operator command names its operator and writes an audit entry; no live data on a laptop; a restore only into a restore target; the provider's own access log read monthly; joining and leaving steps. `ops/scripts.yaml` lists every operator command with: changes state, reads named data, audited.
+9. **Audit search.** `ops/audit-search/run`: by actor, subject or action, and a date range; needs the reference of the owner's written request; prints IDs, action codes, times and devices, 500 rows a page; writes one audit entry. Page: `audit-search-on-request.md`.
+10. **Support process.** The three lines of Part 19, what each handles, when a case moves up, what a helper may never ask for (an OTP, a PIN), the fault note a second-line person sends the technical team (device code, app version, time, screen, what happened; a record's reference only), the severity scale, and how the support backlog is counted for the wave rule of Part 19.
+11. **Roles and duties.** Owners, the named super admin, the technical lead, the second technical person: duties, and which pages each must have read.
+12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; freezing accounts (S41); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
+13. **Architecture review and hand-over index.** Read each file in `docs/architecture/` against the code, correct drift, and list in `docs/handover.md` each document of Part 20 with its path and the stage that completes it.
+14. **Walk-through suite** in `server/tests/runbooks/` and a weekly CI workflow; FIELD-VERIFICATION rows.
+
+**The twelve procedures.**
+
+| # | Procedure (Part 15, then the two added) | File in `ops/runbooks/` | Scripted walk-through on the stand-in |
+| --- | --- | --- | --- |
+| 1 | Server down | `server-down.md` | API stopped; the outside check raises; restart; smoke passes |
+| 2 | Database failover | `database-failover.md` | Connection dropped and restored; readiness returns; 0 receipted records missing |
+| 3 | Restore to a point in time | `restore-point-in-time.md` | S44's profile `pitr`, then reopen |
+| 4 | Full rebuild from the off-site copy | `full-rebuild-from-off-site-copy.md` | S44's full rebuild |
+| 5 | Both primary and latest backup unusable | `primary-and-latest-backup-unusable.md` | Latest copy corrupted; previous copy used; phones resend above the floor |
+| 6 | Admin account taken over | `admin-account-taken-over.md` | Freeze; sessions end; the account's actions listed by the audit search |
+| 7 | Data breach | `data-breach.md` | The freeze commands run; reports and telling families are steps for people |
+| 8 | Lost signing key or store account | `lost-signing-key-or-store-account.md` | Code updates switched off by S29's switch; the publish guard refuses an unknown key; store steps are console steps |
+| 9 | OTP provider down | `otp-provider-down.md` | First route failing; second route switched on; a sign-in completes |
+| 10 | A bad app release | `bad-app-release.md` | Roll-out halted and update rolled back on S29's stand-in; latest and minimum build set |
+| 11 | Changing a key or certificate | `change-key-or-certificate.md` | Receipts signed with the spare verify on every archived build; a renewed certificate on the same key passes the pin |
+| 12 | Updating place lists | `update-place-lists.md` | A changed synthetic list loaded: one rename, one new village; IDs unchanged; a phone fetches only the changes |
+
+## Files and modules
+
+- `ops/runbooks/` (the pages above, `TEMPLATE.md`, `alerts-index.md`, three alert pages, `audit-search-on-request.md`), `ops/routine-calendar.md`, `ops/secrets-inventory.md`, `ops/access-policy.md`, `ops/roles-and-duties.md`, `ops/scripts.yaml`, `ops/audit-search/`.
+- `docs/support-process.md`, `docs/handover.md`, `docs/architecture/` (corrections only).
+- `tools/docs/` (`check-runbooks`, `check-secrets`, `walk`), `server/tests/runbooks/`, `server/app/worker/jobs/` (the expiry check's renewals list), `server/migrations/` (config rows), `.github/workflows/runbooks-weekly.yml`.
+
+## Database changes
+
+No table. New `config` rows `ops.renewal.<name>.expires_on` (date) and `ops.renewal.<name>.placeholder` (true or false) for the six names in activity 6; S30's `ops.domain_expires_on` stays and is read as the domain's date. The audit catalogue (S33) gains `audit.searched` and `renewal.date_set`. Data dictionary updated. No phone change.
+
+## API changes
+
+None. The audit search, the walker and the checkers are commands, not routes. No route reads the audit trail (the reserved `audit.search` action stays off until the analytics application).
+
+## UI and UX
+
+None. Members reach support through their leader's name and number, which Help shows (S50).
+
+## Security and privacy
+
+- No page, calendar or inventory holds a credential, a real name or a real number. Role words only; the owners keep the copy with names outside the repository. The secret scan and `check-runbooks` enforce it.
+- The audit search prints IDs only. It refuses to run without a request reference, and its own run is audited with actor type "named technical person". It is never run for anyone but an owner (Part 12).
+- Every operator command that changes state or reads named data is audited. `ops/scripts.yaml` and a test keep the list complete.
+- The support process forbids asking for an OTP or a PIN, and forbids sending a family's details in a fault note.
+- The breach page says what is frozen first and what is kept as evidence; it never says to delete anything.
+- This is detection and contract, not prevention: a person with server access can read the data (Part 9). The policy says so plainly.
+
+## Tests
+
+| Test | Level | Expected |
+| --- | --- | --- |
+| Page form | `check-runbooks`, CI | Every page: six headings, none empty, 70 lines or fewer, every named command and file exists, no credential |
+| Planted bad pages | Unit, five fixtures | A missing heading, an empty heading, an over-long page, a dead command and a planted key are each caught |
+| Walk-through | `tools/docs/walk` on the compose stack, weekly CI | The scripted steps of each of the 12 pages run to the end and the page's recovery check passes |
+| Alert index | CI | Every rule in S45's registry and every S30 alert kind has a page that exists |
+| Calendar | CI | Every `job_schedule` row and every host timer has a calendar line, and every automatic calendar line has a job |
+| Renewals | Interface | A date 29 days ahead raises one alert; a placeholder date is reported as a placeholder by `ops/daily-check` |
+| Secrets | `check-secrets` | Every secret name used in `ops/env/` and the workflows is in the inventory with two holder roles and rotation steps; none has a value |
+| Rotation rehearsal | Recovery and interface suites | Receipt key to the spare; TLS certificate renewed on the same key; a new backup key pair while older copies still decrypt with the old key; both database passwords; file-store keys; SMS, push and alert-channel credentials: each rotates with 0 failed smoke checks |
+| Operator commands | Interface | Every command in `ops/scripts.yaml` marked "changes state" or "reads named data" writes one audit entry and refuses without an operator |
+| Audit search | Interface | Refused without a reference; output has IDs only; one audit entry; a page of 500 from the 10,000-household set's audit rows |
+| Privacy | The canary of S30 over the output of every command here | 0 hits |
+
+Fixtures: the 10,000-household set of S43; the fault switches of S09 and `tools/fault/`; the CI key pairs.
+
+## Failure scenarios
+
+| What goes wrong | What the system must do |
+| --- | --- |
+| The developer is unavailable (Part 21, failure 15) | The second technical person follows the pages; nothing needed is in one person's head |
+| A page has drifted from the commands | `check-runbooks` fails the build; the weekly walk-through fails |
+| An incident fits no page | `alerts-index.md` gives the nearest page and the rule: protect stored submissions first, tell the owners, write the new page afterwards |
+| A renewal is missed | The alert at 30, 14 and 7 days; the calendar names who pays |
+| A key holder leaves | The monthly check finds it; the rotation steps for that secret are followed the same week |
+| A bad release, a wrong database change, an unusable backup (Part 18, Stage 5) | Pages 10, 3 and 5; the mechanisms are those of S29 and S44 |
+
+## Acceptance criteria
+
+- [A] 12 of 12 procedure pages exist and pass `check-runbooks`: six headings, 70 lines or fewer, 0 dead commands, 0 credentials.
+- [A] 5 of 5 planted bad pages fail the checker.
+- [A] The scripted walk-through of each of the 12 pages passes on the compose stack, and the weekly workflow has passed twice in a row.
+- [A] Every alert kind of S30 and S45 maps to an existing page (0 unmapped).
+- [A] The calendar and the scheduled jobs agree both ways (0 differences), and it has a line for each item of Part 15's routine table and Part 20's upkeep table.
+- [A] A renewal date 29 days ahead raises exactly 1 alert; all 6 renewals are in `config`.
+- [A] Every secret name in use is in the inventory with two holder roles, a rotation interval and steps (0 missing), and the secret scan finds 0 values.
+- [A] 7 of 7 rotation rehearsals finish with 0 failed smoke checks, and receipts signed with the spare key verify on every archived build.
+- [A] Every operator command marked in `ops/scripts.yaml` writes exactly 1 audit entry per run and refuses without an operator (0 exceptions).
+- [A] The audit search is refused without a request reference (1 of 1), returns 0 names or numbers, and writes 1 audit entry.
+- [A] `docs/handover.md` lists the six documents of Part 20 and every path in it exists or names the stage that completes it.
+- [A] Every relative link in `ops/` and `docs/` written here resolves (0 broken).
+- [X] On every provider account two-step sign-in is on and the live database is not reachable from the public internet. Stand-in: the policy and `ops/provider-checklist.md`. Runbook: `first-deploy.md`. Gate G1.
+- [X] The console steps of pages 2, 8 and 10 are walked on the real hosting, store and build-service accounts. Stand-in: the scripted parts. Gate G2.
+- [F] The second technical person reads all twelve pages and talks through pages 1, 5, 7 and 10 as a table-top exercise; every unclear step is fixed. Gate G2.
+- [F] The owners confirm "Who decides" and "Who is told" on every page and fill their private copy with names. Gate G1 for the breach page; G2 for the rest.
+- [F] The lawyer has read the breach page (D3). Gate G1.
+- [F] The committee's support people are named and have read the support process in Kannada. Gate G2.
+
+## Completion conditions
+
+- The list S45 left of rules without a page is empty.
+- The breach page no longer says "draft"; it says "awaiting legal review" until the [F] row is recorded.
+- Every [F] and [X] row above is in FIELD-VERIFICATION with its page.
+
+## Documentation updates
+
+- `ops/runbooks/` and the other documents named above. `docs/data-dictionary.md`: the `config` rows and the two audit actions.
+- `docs/architecture/` where the review found drift, with a line in Progress notes for each correction. [release-and-operations.md](../architecture/release-and-operations.md) sections 9 and 11: the file names as built.
+- `.claude/rules/ops.md`: the page form, the checker and walker commands. `docs/FIELD-VERIFICATION.md`.
+
+## Handoff
+
+- **S47** adds its page for producing a named extract and fills the extract-freeze line of the breach page. **S49** adds the export-release page and completes the data dictionary named in the hand-over index.
+- **S50** links the support process from Help and the administrators' guide. **S52** adds the dependency update routine to the calendar and attacks the operator surface. **S53** rehearses page 10 with the pilot group. **S54** takes the go-live lines "the second technical person proven" and "support lines staffed".
+- **C01** adds the closing procedure. **M01** uses the calendar's upgrade line.
+- Stand-ins left in place: role words for names, placeholder renewal dates and the placeholder support number, replaced by the owners at G1 and G2.
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D6 | Input with stand-in: named owners, key holders, the named super admin, support people |
+| D3 | Input with stand-in: the lawyer's view of the breach page |
+| D14 | Input with stand-in: provider consoles and renewal dates |
+| D2 | Input with stand-in: who owns the store accounts named in pages 8 and 10 |
+
+## Master plan sections implemented
+
+- Part 15: written procedures; also backed up (the custody list); who is responsible; routine. Part 12: what needs the technical team; the audit search. Part 19: support. Part 20: upkeep; documents handed over. Part 9: the breach plan; the technical-team row of "Insiders". Part 21: failure 15.
+- Part 18, Stage 5, item by item, and the stage that carries each:
+
+| Stage 5 item | Carried by |
+| --- | --- |
+| Fixes from testing | S51, S52, S53, each for what it finds |
+| Speed work | S51 (server); S53 (phones, by the device protocol) |
+| The proof for later analytics; the written interface for reports and downloads | S48 |
+| The request route for named data, with its script; the weekly totals sheet | S47 |
+| Training material in Kannada; help inside the app | S50. Practice mode: S20 (PA-05) |
+| The written procedures of Part 15; the support process | This stage, on S44's steps |
+| The store listing and public release on Google Play | S54; the submission is an [X] step at G2 |
+| Full monitoring and alerts | S45, on S30 |
+| OP1; OP3; OP4 | S03 and S44; S47; S03, S30, S45, this stage, S54 |
+| The whole of Part 16 | `test-strategy.md` section 7; in this phase tests 4 to 7 in S53, 8 in S48 and S51, 9 in S52, 11 in S54, 13 in S44 |
+| Tests: load; outside security test; upgrades from every build; the device set | S51; S52; S53; S53 |
+| Tests: timed full rebuild from the off-site copy; report queries on 30 lakh people | S44 and S51; S48 |
+| Failure scenarios: server unavailable | S45 (noticed), this stage (page 1), S51 (the return under load) |
+| Failure scenarios: database corrupted; backup unusable; database change goes wrong; bad release | S44; S44; S44; S29, S53 and page 10 |
+| Accepted when (eight conditions) | Load targets S51; no serious finding S52; rebuild within 4 hours S51; restore alone S44; update rolled back S53; report queries S48; request route rehearsal S47; training tried S50 |
+| Delivers; before moving on | The Android release and the signed go-live checklist, and the committee's decision and order of taluks: S54 |
+
+## Progress notes
+
+- [ ] 1 Page form and checker; 2 walker; 3 the twelve pages; 4 alert pages and index
+- [ ] 5 routine calendar; 6 renewals; 7 secrets inventory and rotation; 8 access policy; 9 audit search
+- [ ] 10 support process; 11 roles and duties; 12 breach page; 13 architecture review and hand-over index; 14 walk-through suite
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.
