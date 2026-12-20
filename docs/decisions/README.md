@@ -6,6 +6,7 @@ One short file per architecture decision, with its reason. The master plan stays
 - **Assumption** means planning proposed it and the user has not yet confirmed it.
 - New decisions made during implementation (for example the items in OQ-09) get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN".
 - Keep each file under about 40 lines.
+- The detailed designs live in [`docs/architecture/`](../architecture/system-overview.md). The records here say why each choice was made and what was rejected.
 
 ## Architecture at a glance
 
@@ -13,10 +14,12 @@ An invited member records a household on a phone with no network. The phone keep
 
 ## Index
 
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review.
+
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-repository-is-project-memory.md) | The repository is the project memory | Approved |
-| [0002](0002-repository-layout.md) | Repository layout | Assumption |
+| [0002](0002-repository-layout.md) | Repository layout | Engineering default (was an assumption; OQ-10 closed) |
 | [0003](0003-technology-stack.md) | Technology stack | Approved |
 | [0004](0004-one-server-one-database-one-worker.md) | One app, one server program, one database, one worker | Approved |
 | [0005](0005-verified-signed-receipts.md) | A record is synced only on a verified, signed receipt | Approved |
@@ -31,3 +34,25 @@ An invited member records a household on a phone with no network. The phone keep
 | [0014](0014-versioned-forms-bounded-builder.md) | Versioned forms, every version accepted, a bounded builder | Approved |
 | [0015](0015-data-in-india-push-and-otp.md) | Data stays in India; push carries no family data; two OTP routes | Approved |
 | [0016](0016-low-cost-phone-limits.md) | Built for low-cost phones, with written speed limits | Approved |
+| [0017](0017-plan-changes-only-through-the-amendments-register.md) | The plan changes only through the amendments register | Engineering default |
+| [0018](0018-verification-classes-statuses-and-release-gates.md) | Verification classes, statuses and release gates | Owner requirement |
+| [0019](0019-defaults-for-open-decisions-and-stand-ins-for-inputs.md) | Defaults for open decisions and stand-ins for inputs | Owner requirement |
+| [0020](0020-sync-state-machine-and-protocol.md) | The sync state machine and protocol | Engineering default |
+| [0021](0021-record-bytes-hashing-identifiers-and-household-reference.md) | Record bytes, hashing, identifiers and the household reference | Engineering default |
+| [0022](0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md) | Receipt and marker signing, ledger epochs, the TLS key and pinning | Engineering default |
+| [0023](0023-sessions-upload-credential-and-step-up-proof.md) | Sessions, the upload credential and the step-up proof | Engineering default |
+| [0024](0024-local-store-per-member-database-key-handling-and-migration-runner.md) | The local store: a database per member, key handling and the migration runner | Engineering default |
+| [0025](0025-server-foundations.md) | Server foundations | Engineering default |
+| [0026](0026-permission-matrix-as-data-derived-rows-and-task-bound-reads.md) | The permission matrix as data, derived rows and task-bound reads | Engineering default |
+| [0027](0027-approvals-with-several-confirmers.md) | Approvals with several confirmers | Engineering default |
+| [0028](0028-toolchain-versions-and-the-upgrade-rule.md) | Toolchain versions and the upgrade rule | Engineering default |
+| [0029](0029-builds-signing-distribution-and-over-the-air-updates.md) | Builds, signing, distribution and over-the-air updates | Engineering default; its distribution rule is an owner requirement (PA-08) |
+| [0030](0030-deployment-packaging-backups-format-and-the-restore-target.md) | Deployment packaging, the backup format and the restore target | Engineering default |
+| [0031](0031-observability-without-personal-data.md) | Observability without personal data | Engineering default |
+| [0032](0032-phone-app-structure-navigation-state-and-language-mechanics.md) | Phone app structure, navigation, state and language mechanics | Engineering default |
+| [0033](0033-design-system-values-and-component-inventory.md) | Design system values and the component inventory | Engineering default |
+| [0034](0034-one-inbox-model-and-push-per-platform.md) | One inbox model and push per platform | Engineering default |
+| [0035](0035-portable-export.md) | The portable export | Owner requirement; who may release a full export is an engineering default (OQ-23) |
+| [0036](0036-areas-fixed-ids-aliases-place-search-and-map-drawing.md) | Areas: fixed IDs, aliases, place search and map drawing | Engineering default |
+| [0037](0037-collection-flow-clarifications.md) | Collection flow clarifications | Engineering default |
+| [0038](0038-roadmap-of-57-stages.md) | A roadmap of 57 stages | Engineering default |

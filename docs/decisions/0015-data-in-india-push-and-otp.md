@@ -8,7 +8,7 @@
 
 - Servers, backups and the file store are in India. OTP goes through an Indian provider.
 - Push alerts carry a title only and no family data. Error reports are stripped of personal details.
-- Changed 2026-12-19 (PA-10, ADR-0034): push reaches Android phones through Firebase and iPhones through Apple's push service directly. No push goes through a third relay. Before: the plan named Firebase alone, which does not reach iPhones as written.
+- Changed 2026-12-19: PA-10, ADR-0034. Push reaches Android phones through Firebase and iPhones through Apple's push service directly. No push goes through a third relay. Before: the plan named Firebase alone, which does not reach iPhones as written.
 - OTP is sent only to invited or member numbers, with a second route ready before the pilot.
 
 ## Reason

@@ -20,4 +20,4 @@
 ## What follows from it
 
 - The server's database login cannot delete rows, empty tables or change structure. A separate login runs releases.
-- Structure changes go forward only and are first run against a restored backup. Changed 2026-12-19 (PA-13, ADR-0030): that backup is restored to a restore target inside the live account, never to a test server.
+- Structure changes go forward only and are first run against a restored backup. Changed 2026-12-19: PA-13, ADR-0030. That backup is restored to a restore target inside the live account, never to a test server.

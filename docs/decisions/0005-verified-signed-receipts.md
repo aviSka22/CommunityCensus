@@ -18,4 +18,4 @@
 ## What follows from it
 
 - If any step is missing the record stays Saved and is sent again.
-- The same ID arriving with different bytes keeps the first copy. Changed 2026-12-19 (ADR-0020): the server answers `already_held` with the receipt it first issued, and raises an alert only if the phone differs from the first one or the revision is not higher than the one held. Before: it always raised an alert.
+- The same ID arriving with different bytes keeps the first copy. Changed 2026-12-19: ADR-0020. The server answers `already_held` with the receipt it first issued, and raises an alert only if the phone differs from the first one or the revision is not higher than the one held. Before: it always raised an alert.

@@ -1,0 +1,241 @@
+# S11. Form engine: conditions, checks and form behaviour
+
+Phase 2: Complete collection, offline hardened (master plan Stage 2). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** One engine on the phone turns any form definition and a set of answers into the steps and questions to show. It applies the one condition a question may carry, the age rules of the member questions, the hard checks that stop Next and the soft checks that warn. Three form components draw a question of any type and behave as the design system says. The shared comparison key exists once for the phone and once for the server, proved equal by one set of test vectors.
+
+**Why.** Stage 2 replaces the fixed screens with "the form drawn from a versioned definition, with conditions and checks" (Part 18). Questions can depend on earlier answers (CO6), and mistakes are explained in plain words beside the question (CO7). The screens of S12 and S13 are thin because this engine decides what is asked and what is wrong.
+
+Requirement codes delivered here: CO6; CO7 (the checks and their wording beside the question; the review screen is S12); CO3 (the engine yields the five steps; the screens are S12 to S14).
+
+## Scope
+
+**In scope.**
+- The engine service, plain TypeScript with no React Native import: the "understood" test, the view (steps, visible questions, per member), conditions, age rules, checks, and the final answer set for Save.
+- Every question type of format 1: `single_choice`, `multi_choice`, `number`, `short_text`, `date`, `yes_no`, and the core types `name`, `mobile`, `birth_or_age`, `member_ref`, `sub_community`.
+- Conditions: show only when one earlier question has, or does not have, a chosen option. Age rules: a member question is asked only inside its `ask_age` range.
+- The five hard checks and the four soft checks of Part 7, each with a wording key in both languages.
+- "Mandatory applies only to households started after the change": the rule and its test.
+- An unknown newer definition: the engine falls back to the newest version it understands. Collection is never blocked by a form.
+- Text rules: normalise at Save (NFC, trim, collapse spaces), never while typing; Kannada digits in number fields converted; comparison key version 1 in TypeScript and Python with shared vectors.
+- "Not asked" apart from "not answered" in the final answer set.
+- Three form components (`QuestionField`, `FormStep`, `SoftCheckSheet`) that carry the behaviour of design-system section 7, and a Form preview screen in test builds.
+
+**Out of scope.**
+- The collection screens, the members list, Review and Saved: S12. Consent, drafts and resume: S13. The place step: S14.
+- The lookup behind the soft check "mobile number already used on this phone", and the Possible duplicate screen: S15. Here the check runs against an injected lookup.
+- The definition format, its validator and the phone's definition store: S10 (built). Adding questions in the app: S56.
+- The name key for duplicate finding on the server: S37. It builds on this stage's comparison key.
+
+## Dependencies and inputs
+
+**Earlier stages.**
+- [S04](S04-design-system-gallery.md): choice row, tick row, searchable picker, text, number and date-or-age fields, bottom sheet, screen scaffold with the sticky main action, the gallery, the screenshot harness, the language files and the glossary.
+- [S10](S10-versioned-form-definitions.md): form definition format 1 and its TypeScript types, form version 1, the definition store (`get`, `versionForNewForm`), the sub-community list.
+
+Reached through them, not direct dependencies: S01 (Jest, pytest, CI emulator), S02 (`server/app/core/`), S06 (byte format 1 and its flag list, the version 1 question-code file), S09 (the self-check screen in test builds).
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives |
+| --- | --- |
+| The frozen form (D4) | Form version 1 from S10, with its placeholder lists |
+| Kannada wording of the check messages (OQ-16) | Written in the session, marked awaiting review in `tools/i18n` |
+| The reference phone, for the step-change timing | Emulator trend as a warning; the [F] row waits for a person |
+
+## Read first
+
+- [design-system.md](../architecture/design-system.md) sections 4, 5, 7, 9 and 10.
+- [data-model.md](../architecture/data-model.md) section 7 (names and text). [sync-protocol.md](../architecture/sync-protocol.md) section 2 (bytes: absent and empty; soft-check flags).
+- [system-overview.md](../architecture/system-overview.md) sections 2 and 3. [test-strategy.md](../architecture/test-strategy.md) sections 2 and 3.
+- [ADR-0014](../decisions/0014-versioned-forms-bounded-builder.md), [ADR-0021](../decisions/0021-record-bytes-hashing-identifiers-and-household-reference.md), and the format decision record written by S10.
+- `.claude/rules/forms-collection.md`, `ui-i18n.md`, `mobile-app.md`, `tests-ci.md`.
+- Master plan Part 7 (core questions; checks while typing; questions added by the data team) and Part 6 (form rules).
+
+## Implementation activities
+
+1. **Text utilities.** `normaliseForSave` (NFC, trim, collapse runs of spaces), `toLatinDigits` (Kannada digits U+0CE6 to U+0CEF become 0 to 9), `comparisonKey` version 1 (NFC; remove U+200C and U+200D; lower-case Latin letters; drop full stops). Write the vectors file first, then the TypeScript and the Python functions against it.
+2. **The "understood" test.** `understands(definition)`: the format number is 1, and every question type, step name and condition form is one this build knows. `usableVersion(store, now)` wraps S10's `versionForNewForm` and returns the newest started version that is understood; version 1 is bundled, so there is always one.
+3. **Age.** `ageOn(birthOrAge, today)`: completed years from a full date of birth, or the stated age. "Today" is the phone's date in Indian time, passed in.
+4. **The view.** `buildView(definition, answers, today)` returns the five steps in order, the visible household questions of each step, and for each member the visible member questions. A question is visible when its condition holds and, for a member question, the member's age is inside `ask_age`. Age-ruled questions stay hidden until the member's age is known. The function is pure and holds no state.
+5. **Checks.** `checkField` (format, run when a field is left), `checkStep` (hard and soft problems of one step, run on Next) and `checkAll` (every step, run before Save). Each problem names its kind, its question code, the member where it applies, and a wording key.
+6. **The final answer set.** `finalAnswers(definition, answers, passedSoft)`: text normalised, digits converted, hidden questions absent, asked and unanswered questions present and empty, and the list of soft-check flag codes. S12 hands this to the record store's Save.
+7. **Form components.** `QuestionField` maps a question type to its S04 component. `FormStep` lays the questions of a step in one scroll and owns Next. `SoftCheckSheet` lists the soft problems once, with one button to pass them. Each is added to the gallery.
+8. **Form preview.** A screen in test builds, reached from the gallery: pick a definition (version 1 or a fixture) and fill it. Nothing is saved.
+9. **Wording.** Keys for every check in `en.json` and `kn.json`; the three answer words come from S04's glossary.
+10. **Tests, timings on the self-check screen, documents.**
+
+## Files and modules
+
+- `apps/mobile/src/services/form-engine/`: `understand.ts`, `view.ts`, `conditions.ts`, `age.ts`, `checks.ts`, `final-answers.ts`, `types.ts`, and tests. `apps/mobile/src/services/text/`: `normalise.ts`, `digits.ts`, `comparison-key.ts`.
+- `apps/mobile/src/design-system/form/`: `QuestionField.tsx`, `FormStep.tsx`, `SoftCheckSheet.tsx`; gallery entries; the Form preview screen beside the gallery.
+- `server/app/core/text/comparison_key.py` and `server/tests/core/test_comparison_key.py`.
+- `data/reference/text/comparison-key-v1.json` (the shared vectors: input, expected key, a note).
+- `apps/mobile/src/services/form-engine/fixtures/`: `form-all-types.json`, `form-newer-format.json`, `form-condition-hides-mandatory.json`, `form-mandatory-change-v2.json`.
+- `apps/mobile/src/i18n/en.json`, `kn.json`.
+
+## Database changes
+
+None. The server gains no table and the phone schema version is unchanged. Soft-check flags travel as codes in the flag list of byte format 1 (S06); new codes are new values, not a format change.
+
+## API changes
+
+None.
+
+## UI and UX
+
+No release screen is added. The screens that use these components are built in S12 to S15.
+
+**Form preview** (test builds only; not in the screen map). Entry: the gallery. It shows a definition step by step with `FormStep`, and a panel with the current view, problems and final answer set.
+
+**Behaviour the components carry** (design-system section 7):
+
+| Rule | Where |
+| --- | --- |
+| The label sits above the field and stays visible. A mandatory question says "required" in words. | `QuestionField` |
+| Up to seven options show as choice rows; more use the searchable picker. Several-choice questions use tick rows. | `QuestionField` |
+| `number` and `mobile` open the number keypad. `name` and `short_text` accept any script, with autocorrect off. | `QuestionField` |
+| `birth_or_age` asks the age first, with optional day, month and year boxes. The phone's date picker is not used. | `QuestionField` |
+| A retired option is not offered. An answer already held with a retired option still shows its label. | `QuestionField` |
+| Nothing is selected in advance. | `QuestionField` |
+| The questions of a step are in one scroll. After a one-tap answer the screen moves to the next unanswered question. | `FormStep` |
+| Next is always enabled. With problems it scrolls to the first, shows each beside its question in words with an icon, and speaks the first to a screen reader. | `FormStep` |
+| A format check runs when a field is left, never while typing. | `FormStep` |
+| Soft problems appear as one sheet on Next, passed with one tap. | `SoftCheckSheet` |
+| The main button stays above the keyboard at 320 by 568. No motion on a step change. | `FormStep` |
+
+**The checks.**
+
+| Kind | Code | When it is raised |
+| --- | --- | --- |
+| Hard | `mandatory_missing` | A visible mandatory question has no answer |
+| Hard | `age_over_120` | An age, stated or from the date of birth, is over 120 |
+| Hard | `date_in_future` | A date is after today |
+| Hard | `mobile_not_ten_digits` | A mobile number, after digit conversion, is not exactly ten digits |
+| Hard | `no_head` | No member is marked as head, on Next of the members step and at Save |
+| Soft | `family_over_15` | More than 15 members |
+| Soft | `head_under_18` | The head's age is under 18 |
+| Soft | `same_name_twice` | Two members have the same comparison key |
+| Soft | `mobile_on_phone` | The injected lookup says the number is on another household on this phone |
+
+A typed value its type cannot hold (letters in a number, a part-filled date) is a format problem shown the same way. A passed soft check adds its code to the record's flags. A soft problem already passed is not shown again unless its answers change.
+
+Wording keys added under `check.hard.*`, `check.soft.*` and `form.*` ("required", "Next", "Continue anyway").
+
+## Security and privacy
+
+- The engine reads answers in memory and writes nothing. It makes no network call.
+- No answer, name or number is logged or put in an error report. A failure reports the question code and the problem kind only.
+- The engine never adds a question. It shows only what the definition holds (`.claude/rules/forms-collection.md`).
+- The vectors file and every fixture hold synthetic names only.
+
+## Tests
+
+| What | How | Expected |
+| --- | --- | --- |
+| Comparison key | Jest and pytest, both reading `comparison-key-v1.json` (at least 30 vectors) | Both give the expected key for every vector: composed and decomposed vowel signs match; ZWNJ and ZWJ variants match; "K.R. Pet" equals "kr pet"; Kannada and Latin text are never made equal |
+| Normalise and digits | Jest | Leading, trailing and doubled spaces removed; a Kannada-digit mobile number becomes ten Latin digits |
+| Conditions | Jest, table of cases on `form-all-types` | `has` and `has_not` each show and hide; a condition on a household answer works for a member question; a condition naming a retired option does not throw |
+| Age rules | Jest, ages 2, 3, 5, 6, 14, 15, 17, 18, 25, 26 | Marital status from 18; education from 6; studying from 3 to 25; main work from 15; all hidden while the age is unknown |
+| Hard checks | Jest, one passing and one failing case each | The five codes above, each with its question code |
+| Soft checks | Jest, one case each, `mobile_on_phone` with a fake lookup | The four codes; a passed check appears in the flags |
+| Hidden and mandatory | Jest, `form-condition-hides-mandatory` | A hidden mandatory question never blocks Next or Save and is absent from the final answers |
+| Mandatory timing | Jest, `form-mandatory-change-v2` | A draft begun on version 1 is not blocked by version 2's new mandatory question; a household begun after version 2 starts is |
+| Understood | Jest, `form-newer-format` | Not understood; `usableVersion` returns the version before it |
+| Not asked, not answered | Jest | A hidden question is absent; an asked, unanswered one is present and empty |
+| One engine, two forms | Jest | Version 1 and `form-all-types` both build a view with no type-specific branch outside `QuestionField` |
+| Components | React Native Testing Library | Each rule of the behaviour table; every pressable at least 48 by 48; spoken names present |
+| Screenshot matrix | Emulator, Form preview | Every question type in 2 languages, 2 themes, 3 sizes and 200 percent, nothing clipped |
+| Engine speed | Jest benchmark, fixture `household-12-members` | `buildView` plus `checkAll` under 20 ms (median of 100) on the CI runner |
+
+Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form files above.
+
+## Failure scenarios
+
+| What happens | What the engine does |
+| --- | --- |
+| The newest version uses a format or type this build does not know | New forms use the newest understood version. The self-check screen shows "newer form not understood". Saved records are untouched. |
+| A condition names an option that is retired | It is evaluated like any other. Nothing crashes. |
+| A draft holds an answer to a question that is now hidden | The answer stays in the draft and is left out of the final answers. If the question shows again, the answer is back. |
+| A member's age changes and a question falls outside its range | The question hides and is absent at Save |
+| The phone's date is wrong | A true date of birth may read as in the future. The collector can give the age instead. The server keeps its own time. |
+| A definition is malformed in a way the validator missed | The engine reports it as not understood and falls back. It never shows half a form. |
+| The lookup for `mobile_on_phone` is not supplied (before S15) | That soft check is skipped. The other eight run. |
+
+## Acceptance criteria
+
+- [A] The TypeScript and Python comparison keys give the expected result for every vector in the shared file, and the file holds at least 30 vectors.
+- [A] Each of the five hard checks blocks Next with its own wording key beside the right question, in Kannada and English (5 of 5 pass, both languages).
+- [A] Each of the four soft checks raises one sheet entry, is passed with one tap, and its code is in the final flags (4 of 4).
+- [A] Member questions appear exactly at the ages of Part 7: 10 ages tested against 4 rules, 40 of 40 cases correct.
+- [A] Both condition forms work, and a condition naming a retired option raises no error.
+- [A] A hidden mandatory question never blocks Save and is absent from the final answer set.
+- [A] A draft begun before a mandatory change is not blocked by it; a household begun after is.
+- [A] Given a definition it does not understand, the engine uses the last understood version and a new form still opens (0 blocked forms in the test).
+- [A] In the final answer set a question not asked is absent and one asked and not answered is present and empty.
+- [A] A mobile number typed in Kannada digits passes the ten-digit check and is held as Latin digits. Text is unchanged while the field has focus.
+- [A] The same engine builds version 1 and `form-all-types` (all six added types, one condition, one retired option, a list of nine options).
+- [A] Component tests pass for every row of the behaviour table, including Next scrolling to the first problem and the main button staying above the keyboard at 320 by 568.
+- [A] Checklist for the form components on the Form preview screen: both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; works with the network off.
+- [A] `buildView` plus `checkAll` for a 12-member household takes under 20 ms on the CI runner (engineering default; a guard against regressions).
+- [F] On the reference phone, a step change on the Form preview screen with a 12-member household takes under a third of a second (self-check screen, median of 10).
+
+## Completion conditions
+
+- The engine imports nothing from React Native, and no file outside `QuestionField` branches on a question type.
+- No screen-specific code is in the engine: S07's fixed form is untouched by this stage and still passes its tests.
+- Every Kannada key added here is marked awaiting review in `tools/i18n`.
+
+## Documentation updates
+
+- [data-model.md](../architecture/data-model.md) section 7: name the vectors file and the two implementations of comparison key version 1.
+- `.claude/rules/forms-collection.md`: the check codes, the flag codes and the rule that a new check needs a vector or a case in the tables above.
+- `.claude/rules/ui-i18n.md`: the form components are the only place a question is drawn.
+- `docs/FIELD-VERIFICATION.md`: the one [F] row. No data dictionary, OpenAPI or screen-map change.
+
+## Handoff
+
+- **S12** receives the engine, the three components and the final answer set, and builds Household questions, Members list, Member form, Added questions and Review on them.
+- **S13** uses `usableVersion` when a draft is created and keeps a resumed draft on its own version.
+- **S14** uses `comparisonKey` for place search, on the phone and in the loader. **S15** supplies the `mobile_on_phone` lookup and uses the key for the head's-name match.
+- **S21** times the real flow on the reference phone. **S37** builds the name key on the Python comparison key.
+- **S56** previews a draft definition with `FormStep` and relies on the "understood" test for older builds.
+- Stand-ins left in place: the fake lookup for `mobile_on_phone` (S15); Kannada wording awaiting review (gate G1).
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D4 | Default adopted: the engine is proved on form version 1 as S10 wrote it; the frozen form arrives as a later version before G1 |
+| OQ-16 | Input with stand-in: check wording in Kannada is written in the session and awaits a native reader before G1 |
+
+## Master plan sections implemented
+
+- Part 7: core questions about each member ("asked when"); checks while typing; questions added by the data team (types, condition, mandatory timing, retired options in use); publishing step 5 in part (a form finishes on its own version).
+- Part 6: form rules. Part 3: CO3, CO6, CO7. Part 16: test 1 (form rules and checks behave as written).
+- Part 18, Stage 2: "the form drawn from a versioned definition, with conditions and checks".
+
+## Progress notes
+
+- [ ] 1 Text utilities and shared vectors
+- [ ] 2 The "understood" test and `usableVersion`
+- [ ] 3 Age
+- [ ] 4 The view
+- [ ] 5 Checks
+- [ ] 6 The final answer set
+- [ ] 7 Form components
+- [ ] 8 Form preview
+- [ ] 9 Wording
+- [ ] 10 Tests, timings and documents
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.

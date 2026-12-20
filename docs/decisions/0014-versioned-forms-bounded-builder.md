@@ -18,4 +18,4 @@
 ## What follows from it
 
 - Reports must show "not asked" apart from "not answered".
-- Changed 2026-12-19 (PA-02, ADR-0019): D7 is adopted as the default: the data team does this in the app's Forms area (S56). Until that stage, the technical team publishes versions from reviewed files (OQ-15). Before: D7 was open.
+- Changed 2026-12-19: PA-02, ADR-0019. D7 is adopted as the default: the data team does this in the app's Forms area (S56). Until that stage, the technical team publishes versions from reviewed files (OQ-15). Before: D7 was open.

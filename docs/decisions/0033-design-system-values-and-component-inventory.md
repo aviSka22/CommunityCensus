@@ -1,7 +1,7 @@
 # ADR-0033: Design system values and the component inventory
 
 - **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review
-- **Source:** Master plan Part 6 (foundations, components, form rules, accessibility) and Part 5 (record states in the member's words); D17 (name, logo and colours, an input)
+- **Source:** Master plan Part 6 (foundations, components, form rules, accessibility) and Part 5 (record states in the member's words); D17 (name, logo and colours, an input); settles part of OQ-09
 - **Related:** ADR-0016; ADR-0019; ADR-0032; [design-system.md](../architecture/design-system.md); `.claude/rules/ui-i18n.md`; S04
 
 ## Decision

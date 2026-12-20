@@ -18,8 +18,7 @@
 | PA-06 | Reconciliation and the ledger check; error reports, uptime check, alerts and the breach page | S17; S30 |
 | PA-07 | Build variants, signing, the build archive and the update channel; the update client | S29; S01 |
 
-- No dependency points forward. No stage depends on the pilot (S32), so Phase 4 proceeds while the pilot runs.
-- The order of work lives only in [ROADMAP.md](../ROADMAP.md). The map from earlier to present stage numbers lives only in the amendments register.
+- No dependency points forward. No stage depends on the pilot (S32), so Phase 4 proceeds while the pilot runs. The order of work lives only in [ROADMAP.md](../ROADMAP.md), and the map from earlier to present stage numbers only in the amendments register.
 
 ## Reason
 
@@ -32,7 +31,6 @@
 - 35 to 40 stages, the range asked for when the stages were first planned. Fewer stages means larger ones, and the largest of 42 were already too big.
 - Keeping the 42 and adding only the three missing areas. The oversized stages would remain.
 - Splitting each stage that waits for people into an engineering half and a people's half (suggested by the audits). The [X] and [F] classes and three gates do the same with fewer stages (ADR-0019).
-- A field checklist stage at the end of every phase. Real members are reached at three points only (ADR-0018).
 - Leaving the five items where the plan's Part 18 puts them. See the third reason.
 
 ## What follows from it

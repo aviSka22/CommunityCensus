@@ -17,5 +17,5 @@
 
 ## What follows from it
 
-- Every stage that adds a screen records its timing on the reference phone. Changed 2026-12-19 (PA-01, ADR-0018): a timing on the reference phone is a field check, class [F]. It is a row in `docs/FIELD-VERIFICATION.md` and is needed at a release gate, not before the next stage. The stage itself records the trend on the CI emulator, as a warning.
+- Every stage that adds a screen records its timing on the reference phone. Changed 2026-12-19: PA-01, ADR-0018. A timing on the reference phone is a field check, class [F]. It is a row in `docs/FIELD-VERIFICATION.md` and is needed at a release gate, not before the next stage. The stage itself records the trend on the CI emulator, as a warning.
 - Role screens are loaded only when that role opens them.

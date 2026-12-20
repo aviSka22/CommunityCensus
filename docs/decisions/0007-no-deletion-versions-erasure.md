@@ -18,4 +18,4 @@
 ## What follows from it
 
 - Nothing in the app can delete a record, edit the ledger or switch off logging.
-- Changed 2026-12-19 (ADR-0025): how the erased marker fits append-only storage is now decided. Erasure is one database function, the only path that blanks stored bytes, callable only with the ID of an approved erasure request ([data-model.md](../architecture/data-model.md), section 3). Who approves is in ADR-0027 (PA-20). Before: the design was left to the erasure stage, now S39.
+- Changed 2026-12-19: ADR-0025. How the erased marker fits append-only storage is now decided. Erasure is one database function, the only path that blanks stored bytes, callable only with the ID of an approved erasure request ([data-model.md](../architecture/data-model.md), section 3). Who approves is in ADR-0027 (PA-20). Before: the design was left to the erasure stage, now S39.
