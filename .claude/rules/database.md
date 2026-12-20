@@ -29,7 +29,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 - Household and person IDs come from the phone and never change. Supplied codes (LGD, KGIS) are attributes, never keys.
 - Every household row carries village, hobli, taluk and district IDs. "Inside my area" is a filter in the query, never applied afterwards.
 - One shared "counted" filter defines what is in the counts. Never write a second definition.
-- Names are stored as typed after NFC normalisation, plus the comparison key and the name key. Mobile numbers are stored in full.
+- Names are stored as typed after NFC normalisation, plus the name key (S37), which is derived from the comparison key; the comparison key itself is computed when needed and not stored on `household` or `person`. Mobile numbers are stored in full.
 
 ## Logins
 
@@ -46,7 +46,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 ## Jobs and settings
 
 - Background jobs use the `job` and `job_schedule` tables, read with `FOR UPDATE SKIP LOCKED`. No queue library, no broker.
-- Adjustable numbers (limits, thresholds, expiries) live in the `config` table, not in code.
+- Adjustable numbers (limits, thresholds, expiries) live in the `config` table, not in code. Key names are lower case with underscores; a dotted prefix groups a family of keys (`worker.`, `files.`, `checkin.`, `alert.`, `ops.renewal.`). Keys already named in the stage files keep their names; no key is renamed.
 
 ## Size
 

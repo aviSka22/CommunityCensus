@@ -13,7 +13,7 @@ The export adds a package that needs no PostgreSQL and no application code to re
 
 ## 2. What it is, and is not
 
-- It is one script run by the technical team (`ops/export/`). It is not a screen, not a route, and not reachable from the app. The master plan's rule stands: nobody downloads anything themselves.
+- It is one script run by the technical team (`ops/export/`). It is not a screen, not a route, and not reachable from the app. The master plan's rule stands: nobody downloads anything themselves. Only asking two owners to release a copy is a route and a screen (S49), and it stays switched off until OQ-23 is answered.
 - It is different from the named data request route (S47), which serves one district for a stated purpose. The export is the organisation's own complete copy.
 
 ## 3. The package

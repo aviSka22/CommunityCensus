@@ -11,7 +11,7 @@
 - The inbox is the delivery. Push is only the bell. The app fetches the inbox at every open, keeps the items in the encrypted database, and holds read and acknowledged marks offline until they can be sent.
 - Push per platform (PA-10): Android phones are reached through Firebase, iPhones through Apple's push service directly. No push goes through a third relay.
 - A push carries a title only, in the recipient's language, with no family data. A system notice is stored as a kind and parameters and is worded on the phone.
-- A push registration is deleted on sign-out, switch-off, freeze, a new phone and a lost-phone report.
+- A push registration is ended on sign-out, switch-off, freeze, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (S41). Changed 2026-12-20: the earlier text said the registration is deleted.
 - The app explains, then asks for the alert permission once. If it is refused, nothing else changes: Home shows the unread count, and every reminder also appears on Home.
 
 ## Reason

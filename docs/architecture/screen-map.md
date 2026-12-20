@@ -66,7 +66,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
 | List, with four fixed state chips | All | Tab | W | S18 |
-| Record view | All | List | W for records still on the phone; N for trimmed ones | S18 |
+| Record view | All | List | W: a record still on the phone shows in full; a trimmed record shows the summary the phone keeps | S18 |
 | Correction request | All | Record view | N | S38 |
 | Held or returned record | All | List; Home needs-attention line | W | S18; reasons in S38 |
 

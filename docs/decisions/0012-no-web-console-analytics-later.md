@@ -2,13 +2,13 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan "What your clarification changed"; Parts 2, 12, 22; "taken as settled"
-- **Related:** ADR-0006; S35; S36; docs/stages/after-first-release-outline.md
+- **Related:** ADR-0006; S47; S48; docs/stages/after-first-release-outline.md. Stage numbers converted 2026-12-20 to the 57-stage roadmap (PA-18): the earlier S35 and S36 are now S47 and S48.
 
 ## Decision
 
 - The first release is one app for Android and iPhone. Administrative work is done in the app by role.
 - Reports, filters, charts, detailed maps, record search, downloads and desk tools belong to a separate analytics application built after the first release, on the same server and database.
-- The backend is built once for the whole system. The reports module stays empty; report and download paths are reserved and described in a written contract (S36).
+- The backend is built once for the whole system. The reports module stays empty; report and download paths are reserved and described in a written contract (S48).
 - Until the analytics application exists, a named extract leaves only through the written request route.
 
 ## Reason

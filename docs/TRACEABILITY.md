@@ -365,7 +365,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | 10 | Accessibility | S04, S12, S21, S57 | S04 [A]4, [F]19; S12 [F]17; S21 [A]18, [F]28; S57 [A]7, [F]18 |
 | 11 | Usability with real members | S21, S54 | S21 [F]26; S54 [F]18 |
 | 12 | Duplicate matcher | S37 | S37 [A]1, [F]13 |
-| 13 | Recovery | S03, S43, S44 | S03 [A]7; S43 [A]7, [A]10; S44 [A]3, [A]8, [A]9 |
+| 13 | Recovery (the plan puts the point-in-time restore in Stage 4; it is built in S44, Phase 5, with backups in full, PA-04) | S03, S43, S44 | S03 [A]7; S43 [A]7, [A]10; S44 [A]3, [A]8, [A]9 |
 | 14 | Field pilot | S32 | S32 [F]1 |
 | 15 | Low-cost phone speed | S09, S21, each screen stage | S09 [F]20; S21 [F]21; S30 [A]15; S32 [F]7 |
 

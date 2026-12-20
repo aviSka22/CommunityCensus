@@ -14,7 +14,7 @@ C01 must be planned properly, as its own stage file, by the middle of the count.
 
 **C01. Closure tools** (RP7; Part 15 "Closing the census"; about 40 hours in the plan).
 - Freeze: two owners close the census through the approvals mechanism; the register becomes read-only; the final ledger checksum is recorded.
-- Collection ends at the closing time; earlier households still upload for 30 days. A household collected after the close is still received, receipted and held with the reason `after_close`; it is never refused, because no saved record is ever lost.
+- Collection ends at the closing time; earlier households still upload for 30 days. A household collected before the close that arrives after it goes to the held list, as the plan says (Part 18, "After the first release"). A household collected after the close is still received, receipted and held with the reason `after_close`; it is never refused, because no saved record is ever lost. The plan says the server "stops taking" such households; reading that as "stops counting" is a default recorded as OQ-33, for the owner when C01 is planned.
 - Final sweep lists, reconciliation on the final state, a restore drill on the final state.
 - Final outputs: totals by place and profile, and a method note. Collectors' access ends; phones show "census closed".
 - Archive and the retention date (decision D15). The final archive includes the portable export of S49.
