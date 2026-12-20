@@ -2,9 +2,11 @@
 
 One short file per architecture decision, with its reason. The master plan stays the source of truth; these files make its key decisions quick to find and give later decisions a home.
 
-- **Approved decision** means the master plan makes the choice. The file cites the plan section.
-- **Assumption** means planning proposed it and the user has not yet confirmed it.
-- New decisions made during implementation (for example the items in OQ-09) get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN".
+- **Approved decision** means the master plan makes the choice, or the owner gave it as an instruction (ADR-0001). The file cites its source.
+- **Owner requirement** means the owner's final revalidation brief asked for it.
+- **Engineering default** means planning chose it where the plan is silent; it stands until the owner overrules it.
+- **Assumption** means planning proposed it and the owner has not yet confirmed it.
+- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN".
 - Keep each file under about 40 lines.
 - The detailed designs live in [`docs/architecture/`](../architecture/system-overview.md). The records here say why each choice was made and what was rejected.
 

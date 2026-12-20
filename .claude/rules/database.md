@@ -3,6 +3,7 @@ paths:
   - "server/migrations/**/*"
   - "server/app/core/db/**/*"
   - "server/app/modules/ledger/**/*"
+  - "server/app/core/register/**/*"
   - "docs/data-dictionary.md"
   - "docs/architecture/data-model.md"
 ---

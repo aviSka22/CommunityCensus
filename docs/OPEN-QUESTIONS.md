@@ -78,7 +78,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-06 | Other places the matrix and the prose differ | Resolved | The matrix wins. Readings in security.md section 6. |
 | OQ-07 | Corrections to a data team member's own entries | Resolved | A leader of the area raises it; a different data team member applies it |
 | OQ-08 | Numbers the plan leaves open | Resolved | Defaults in security.md section 10, kept in one configuration table, reviewed at each gate. Quality-check thresholds are set as defaults in S40. |
-| OQ-09 | Technical choices the plan leaves open | Resolved | ADR-0021 to ADR-0036 |
+| OQ-09 | Technical choices the plan leaves open | Resolved | ADR-0021 to ADR-0038 |
 | OQ-10 | Repository layout | Resolved | ADR-0002, adopted |
 | OQ-11 | The declined tally | Default adopted | A count per village on the phone, sent as a number at check-in, stored on the server, shown on no screen in the first release. It is kept for the closing method note. |
 | OQ-12 | The demonstration sign-in, and "ask to leave" | Resolved | Demonstration numbers reach the test environment only (security.md section 1). "Ask to leave" sends a request to the member's leader, who deactivates the member (S27). |

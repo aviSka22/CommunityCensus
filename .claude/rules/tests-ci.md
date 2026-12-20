@@ -56,7 +56,7 @@ The levels, tools and where each test runs are in `docs/architecture/test-strate
 
 ## The release gate
 
-Nothing is released without: all automated tests passing; the upgrade test; any database change rehearsed on a restore target; a staged roll-out; the smoke test; a written way back.
+The list is `docs/architecture/test-strategy.md` section 6; S29 writes it into `docs/release-checklist.md`, and every release follows it.
 
 ## Severity
 

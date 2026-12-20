@@ -4,6 +4,8 @@ paths:
   - "apps/mobile/src/services/form-engine/**/*"
   - "apps/mobile/src/screens/collection/**/*"
   - "apps/mobile/src/screens/forms/**/*"
+  - "apps/mobile/src/screens/data-team/forms/**/*"
+  - "apps/mobile/src/services/forms-area/**/*"
   - "data/reference/forms/**/*"
 ---
 

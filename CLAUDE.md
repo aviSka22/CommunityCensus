@@ -17,8 +17,14 @@ This file is an index. It holds no status, history, dates or stage detail. Hard 
 | `docs/decisions/` | Why each decision was made and what was rejected |
 | `docs/OPEN-QUESTIONS.md` | Anything undecided; the few decisions that need the owner |
 | `docs/FIELD-VERIFICATION.md` | Checks that need people, real phones or real accounts, and the gate checklists |
+| `docs/go-live-checklist.md` | Master plan Part 19's go-live checklist (from S54), pointing into FIELD-VERIFICATION for its evidence |
+| `docs/release-checklist.md` | The checklist each release follows (from S29); its content is `docs/architecture/test-strategy.md` section 6 |
 | `docs/TRACEABILITY.md` | Proof that every requirement has a stage |
+| `docs/data-dictionary.md` | Tables and columns as built |
+| `docs/progress-archive/` | Older handoff notes and session logs |
 | `.claude/rules/` | Conventions for writing code and documents, by area |
+
+This is the one table of homes. A decision record states its decision in a few lines and links the architecture section that holds the detail; a rules file gives the working rule and links its source.
 
 `docs/final-draft-plan.md` is an earlier draft kept for history.
 
@@ -61,7 +67,7 @@ When goals conflict, the plan's order decides: never lose a saved record; keep c
 
 ## Rules files
 
-Each file in `.claude/rules/` loads only when a file matching its `paths:` list is opened, except the first, which always loads. Limit: about 150 lines each.
+Each file in `.claude/rules/` loads only when a file matching its `paths:` list is opened, except the first, which always loads. Size limits: `.claude/rules/planning-docs.md`.
 
 | File | Applies to |
 | --- | --- |
@@ -85,5 +91,5 @@ At the end of every stage:
 
 - Update the ledger and the roadmap.
 - Put each new convention in the rules file for its area, not here. Put a design shared by several stages in `docs/architecture/`, each new decision in `docs/decisions/`, each new question in `docs/OPEN-QUESTIONS.md`.
-- Check the limits with `wc -l`: this file 100 lines; each rules file about 150; a stage file about 200 and never over 300; `docs/PROGRESS.md` about 120; a decision file about 40. If a file is over its limit, move content to its proper home before finishing.
+- Check the size limits in `.claude/rules/planning-docs.md` with `wc -l`; this file's own limit is 100 lines. If a file is over its limit, move content to its proper home before finishing.
 - Never copy the same fact into two files. Link to its one home.

@@ -11,23 +11,7 @@ How the project's written memory is kept. The reasons are in `docs/decisions/000
 
 ## One home for each kind of information
 
-| Information | Home |
-| --- | --- |
-| What is being built | `docs/master-plan.md` (text never rewritten) |
-| Changes to the plan, with reasons | `docs/plan-amendments.md` |
-| Order of stages, status of each, status words, release gates | `docs/ROADMAP.md` |
-| Current position, newest handoff note | `docs/PROGRESS.md` |
-| One stage: activities, tables, routes, screens, tests, criteria, results | Its file in `docs/stages/` |
-| A design shared by several stages | `docs/architecture/` |
-| Why a decision was made and what was rejected | `docs/decisions/` |
-| Undecided things; decisions that need the owner | `docs/OPEN-QUESTIONS.md` |
-| Checks that need people, phones or real accounts; gate checklists | `docs/FIELD-VERIFICATION.md` |
-| Requirement to stage map | `docs/TRACEABILITY.md` |
-| Tables and columns as built | `docs/data-dictionary.md` |
-| Conventions for writing code or documents | `.claude/rules/` |
-| Older handoff notes and session logs | `docs/progress-archive/` |
-
-Link to the home. Do not copy from it.
+The one table of homes is in `CLAUDE.md` ("Governing documents"). Link to the home; do not copy from it. A decision record states its decision in a few lines and links the architecture section with the detail; a rules file gives the working rule and links its source; status words live only in `docs/ROADMAP.md`.
 
 ## Changing the plan
 

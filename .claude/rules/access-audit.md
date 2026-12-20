@@ -7,6 +7,12 @@ paths:
   - "server/app/modules/signin/**/*"
   - "server/tests/permissions/**/*"
   - "data/reference/permissions/**/*"
+  - "data/reference/audit/**/*"
+  - "data/reference/approvals/**/*"
+  - "server/app/core/access/**/*"
+  - "server/app/core/stepup/**/*"
+  - "server/app/modules/owners/**/*"
+  - "server/app/modules/extracts/**/*"
   - "docs/architecture/security.md"
 ---
 

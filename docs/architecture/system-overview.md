@@ -59,7 +59,7 @@ No screen shows other people's records from storage, because none are stored.
 
 ## 4. The server
 
-- One FastAPI program in modules: sign-in, people, forms, sync, ledger, quality, overview, announcements, and a reports module that stays empty. Shared code (configuration, database access, the route registry, the permission check, audit, approvals, areas) lives in `core`. Modules call each other's functions; they do not read each other's tables.
+- One FastAPI program in modules: sign-in, people, forms, sync, ledger, quality, overview, announcements, and a reports module that stays empty; later stages add owners, status, extracts, the weekly sheet, legal and records (ADR-0002). Shared code (configuration, database access, the route registry, the permission check, audit, approvals, areas) lives in `core`. Modules call each other's functions; they do not read each other's tables.
 - One worker runs jobs from the `job` table: audit checkpoints, duplicate scoring, daily totals, nightly reconciliation and the ledger check, the off-site copy, push sending, digests.
 - **Interface rules.** One versioned interface, `/v1`, alive for the whole census: add, never break. Every write carries a unique key. Lists come in pages, with the area limit inside the query. The OpenAPI file is committed, and CI fails on a breaking change.
 - **Configuration** is typed and checked at start. Adjustable numbers live in one `config` table ([security.md](security.md), section 10).

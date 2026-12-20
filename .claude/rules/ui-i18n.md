@@ -1,5 +1,6 @@
 ---
 paths:
+  - "apps/mobile/app/**/*"
   - "apps/mobile/src/design-system/**/*"
   - "apps/mobile/src/screens/**/*"
   - "apps/mobile/src/i18n/**/*"
