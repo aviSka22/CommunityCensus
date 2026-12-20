@@ -73,7 +73,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 | A route serving only the caller's own data | Own, every role |
 | Resend or revoke an invitation | As the invite row for that role |
 | Reactivate, change number, mark a phone lost | As "deactivate, replace or move" |
-| Enter expected households; log a family's request | Taluk leaders and above, in area |
+| Enter expected households; log a family's request | Taluk leaders and above, in area (hobli leaders do no review work; Part 9 says "any leader": default OQ-32) |
 | Reverse a duplicate mark | As propose and confirm a duplicate |
 | Freeze an account | Any owner. Unfreeze: a different owner. Both alert all owners. |
 | Name the super admin who sees the status card; freeze extracts | Owner |

@@ -198,7 +198,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 20 | Upkeep: weekly release, monthly drill and role review, renewals, place-list changes | S46 [A]5, [A]6; S44; S14 [A]4 |
 | 20 | Platform upgrade during the count; yearly privacy review and repeat test | M01; the committee; A10 |
 | 20 | Documents handed over | S46 [A]11; S49 [A]14; S50 [A]16; S29 [A]20 |
-| 21 | Failure modes 1 to 18 | 1 S27, S19, S32; 2 S13, S30; 3 S09, S16, S45; 4 S45, S46, S51; 5 S43, S44; 6 S44; 7 S19, S33, S41; 8 S27, S26; 9 S10, S56; 10 S15, S37; 11 S22, S23, S41, S52; 12 A04; 13 S26, S41, S55; 14 S44, S43; 15 S46, S44; 16 S47, S46; 17 S24, S45; 18 S31, S54, S57 |
+| 21 | Failure modes 1 to 18 | 1 S27, S19, S32; 2 S13, S30; 3 S09, S16, S45; 4 S45, S46, S51; 5 S43, S44; 6 S44; 7 S19, S33, S41; 8 S27, S26; 9 S10, S56; 10 S15, S37; 11 S22, S23, S41, S52; 12 A04; 13 S26, S41, S55, with follow-up by counts only (OQ-31: per-member read lists are X02); 14 S44, S43; 15 S46, S44; 16 S47, S46; 17 S24, S45; 18 S31, S54, S57 |
 | 21 | Risks, dependencies and the seventeen decisions | Section 7; [OPEN-QUESTIONS](OPEN-QUESTIONS.md) |
 
 ## 3. Master plan Part 18, item by item
