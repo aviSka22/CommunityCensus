@@ -2,6 +2,8 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
+> **Update, 2026-12-20, second session.** The work restarted from step 1 on the same branch. Stage files and decision records are committed and pushed in small batches as they are saved, so sections 2 and 5 below may be behind the repository. The repository is the fact: run `python3 docs/audits/2026-12-19-revalidation/tools/check_stages.py`; every `MISSING` line is a stage file still to write, and a file that is present is complete unless the checker reports a problem in it. Check `docs/decisions/` for which of 0032 to 0038 exist. Then continue from the first step in section 5 that is not finished.
+
 ## 1. What the owner asked for
 
 A final, independent revalidation of the whole planning set before any code is written: audit everything against the master plan, fix every gap, restructure where needed, make the stage plans detailed enough for an AI agent to build stage after stage without the owner supervising, record every change to the plan with its reason, then audit the result a second time independently, and report. The owner's full list of what the final report must contain is in section 7 below.
