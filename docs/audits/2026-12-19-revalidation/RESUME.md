@@ -2,6 +2,10 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
+> **Stopping point, 2026-12-20, third session (Opus model, on the owner's instruction).** Steps 1, 3 and 4 are done and pushed: all 57 stage files exist and the checker reports 0 problems; `docs/FIELD-VERIFICATION.md` is generated (the generator now places a row under the gate it names); `docs/TRACEABILITY.md` is rebuilt, sections 1 to 8, by `tools/build_codes.py` and by hand. The missing-database-key conflict is recorded as OQ-28 (owner decision), cited by S06, S09, S16, S17, S52 and S57. **Next: step 5** (the second independent audit; then section 9 of TRACEABILITY), then steps 6 and 7. The third session's own notes of points raised by the stage writers are carried into step 5's fixes and the final report.
+>
+> *Earlier stopping point, kept for history:*
+>
 > **Stopping point, 2026-12-20 05:40 UTC, second session.** The second session restarted step 1 and stopped when the Fable model's usage limit was reached (it resets at 16:00 UTC). Everything saved is complete, committed and pushed; nothing half-written is on disk.
 >
 > - **Step 1:** 32 of 57 stage files exist and pass the checker apart from links to files not yet written. **25 still to write:** S05, S08, S09, S15, S16, S17, S25, S26, S27, S28, S36, S39, S40, S41, S42, S43, S47, S48, S49, S51, S52, S54, S55, S56, S57. Give each the same writer instruction as in section 5 (writer-brief.md, then stage-corrections.md). The file names are in ROADMAP. Writers of later files must read the files now present that they depend on.
