@@ -1,6 +1,6 @@
 # Second independent audit (step 5 of the revalidation)
 
-Five read-only reviewers, each given only `reviewer-brief.md`, the documents and the owner's criteria. Their findings are kept here as written. None has been fixed yet; the fixes are the rest of step 5 (see [RESUME](../2026-12-19-revalidation/RESUME.md)).
+Five read-only reviewers, each given only `reviewer-brief.md`, the documents and the owner's criteria. Their findings are kept here as written. Fixes and their status are in [FIX-TRACKER](FIX-TRACKER.md) (see [RESUME](../2026-12-19-revalidation/RESUME.md)).
 
 | File | Area | Severity 1 / 2 / 3 / 4 |
 | --- | --- | --- |
