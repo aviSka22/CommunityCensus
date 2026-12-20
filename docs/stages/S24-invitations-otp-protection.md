@@ -22,7 +22,7 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 - The rules of the five invite rows of the Part 4 matrix, through `action_by` on the invited role. Role `owner` maps to `owner.add` and answers `needs_second_person` until S33.
 - An invitation for a number that is already an active member adds the assignment at once.
 - Conversion: the first OTP sign-in of an invited number creates the member and grants every live invitation's assignment.
-- OTP eligibility by live invitation or membership, with the one answer `not_invited`.
+- OTP eligibility by live invitation or active, unfrozen membership, with the one answer `not_invited`.
 - The full limits table of security.md section 10 for OTP, counted per number, per phone and per network address, with distinct numbers counted as well as sends.
 - The second OTP provider: automatic on the second resend and when the first provider fails; one configuration value to change the order.
 - The invitation page, `GET /join`.
@@ -44,9 +44,9 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 
 - [S18](S18-home-my-entries-settings-shell.md): the tab shell, to which the Team tab is added; the session store that holds the signed-in member.
 - [S19](S19-app-lock-step-up-sign-out-nudges.md): `require_step_up` on the server; `prove()` and the risky-action sheet on the phone.
-- [S23](S23-permission-retrofit-generated-tests.md): the generator, oracle, request-builder pattern, response recorder and `contact_view`; every existing route already in `routes.yaml`.
+- [S23](S23-permission-retrofit-generated-tests.md): the generator, oracle, request-builder pattern, response recorder and `contact_view`; an entry in `routes.yaml` for every route of S01 to S22.
 
-Reached through them (already TESTED; not extra dependencies): S05 (OTP request and verify routes, `otp_code`, the provider interface, the stand-in route, the "This number is not invited" screen, the script that enters members); S22 (the five invite actions, `invitation.resend`, `invitation.revoke`, `grant_assignment`, `GET /v1/me/assignments`, the generated action table); S14 (the area picker and `area`); S02 (audit, `config`, repeat key).
+Reached through them (each TESTED before this stage starts; not extra dependencies): S05 (OTP request and verify routes, `otp_code`, the provider interface, the stand-in route, the "This number is not invited" screen, the script that enters members); S22 (the five invite actions, `invitation.resend`, `invitation.revoke`, `grant_assignment`, `GET /v1/me/assignments`, the generated action table); S14 (the area picker and `area`); S02 (audit, `config`, repeat key).
 
 **Inputs and stand-ins.**
 
@@ -68,8 +68,8 @@ Reached through them (already TESTED; not extra dependencies): S05 (OTP request 
 
 ## Implementation activities
 
-1. **Migration**: `invitation`, `otp_attempt`, `otp_lock`, the `config` rows (below); data dictionary.
-2. **Eligibility.** One function decides whether a number may get a code: an active member, or a pending invitation not past `expires_at`. Unknown, expired, revoked and switched off all answer `not_invited`, with the same timing and no SMS.
+1. **Migration**: `invitation`, `otp_attempt`, `otp_lock`, the `config` rows that S05 has not created (below); data dictionary.
+2. **Eligibility.** One function decides whether a number may get a code: an active, unfrozen member, or a pending invitation not past `expires_at`. Unknown, expired, revoked, switched off and frozen all answer `not_invited`, with the same timing and no SMS, as S05 does.
 3. **Create.** `POST /v1/invitations` with the cases under API changes. Role and area level must agree (S22's rule), and the area must lie inside the caller's scope for the invited role's action.
 4. **List, share again, revoke.** Share again restarts the 7 days and adds one to `resend_count`; it is allowed on a pending or expired invitation. Revoke is final.
 5. **Conversion.** Inside S05's OTP verify transaction: if the number has no member, create one (active); then for every pending, unexpired invitation of that number call `grant_assignment` (S22) and mark the invitation `used` with the member and assignment IDs. An invitation is used once.
@@ -90,7 +90,7 @@ Reached through them (already TESTED; not extra dependencies): S05 (OTP request 
 
 ## Database changes
 
-**`invitation`** (new). Rows are added; only the state columns change; nothing is deleted. Grant UPDATE on those columns to the server login.
+**`invitation`** (new). Rows are added; only the state columns change; nothing is deleted. UPDATE granted to the server login on `state`, `expires_at`, `resend_count`, `last_shared_at`, the three revoke columns and the three use columns only.
 
 | Column | Type | Rule |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Reached through them (already TESTED; not extra dependencies): S05 (OTP request 
 
 **`otp_lock`** (new, added only): `id` uuid; `mobile_key` text; `locked_at`, `locked_until` timestamps; `reason` text. Index on `mobile_key, locked_until`.
 
-**`config` rows**: `invitation_valid_days` 7; `otp_resend_wait_seconds` 30 then 60; `otp_sends_per_number_15min` 3; `otp_sends_per_number_day` 6; `otp_wrong_codes_day` 15; `otp_lock_minutes` 60; `otp_sends_per_phone_hour` 10; `otp_numbers_per_phone_day` 5; `otp_sends_per_address_hour` 60; `otp_numbers_per_address_hour` 30; `otp_primary_provider`; `join_store_link_android`, `join_store_link_ios`.
+**`config` rows** added here: `invitation_valid_days` 7; `otp_wrong_codes_day` 15; `otp_lock_minutes` 60; `otp_primary_provider`; `join_store_link_android`, `join_store_link_ios`. S05's rows, which this stage reads and does not add again: `otp_resend_wait_seconds` 30 then 60; `otp_sends_per_number_15min` 3; `otp_sends_per_number_day` 6; `otp_sends_per_phone_hour` 10; `otp_numbers_per_phone_day` 5; `otp_sends_per_address_hour` 60; `otp_numbers_per_address_hour` 30 (and `otp_answer_floor_ms`). The migration inserts a row only when its key does not exist.
 
 **Phone.** New table `own_profile`, one row: `assignments_json` text, `fetched_at` timestamp. Additive; the phone schema version rises by one through the migration runner of S06.
 
@@ -163,7 +163,7 @@ Reached through them (already TESTED; not extra dependencies): S05 (OTP request 
 ## Tests
 
 - **Generated permission cases** for the four `role` routes (33 each), including: a taluk leader cannot invite a taluk leader; a hobli leader invites only sanchalakas in their hobli; an admin cannot invite outside their district; the data team invites nobody.
-- **Interface (pytest, real PostgreSQL).** Create: each case and each error; repeat with the same key. Expiry: with the clock moved 7 days and 1 second, the number gets `not_invited`. Revoke, then a code request: `not_invited`, 0 messages at the stand-in. Used once: after conversion the invitation is `used` and a second member cannot be made from it. Two invitations for one number: both assignments exist after one sign-in. Share again on an expired invitation: the number is admitted again. Role `owner`: `needs_second_person`.
+- **Interface (pytest, real PostgreSQL).** Create: each case and each error; repeat with the same key. Expiry: with the clock moved 7 days and 1 second, the number gets `not_invited`. Revoke, then a code request: `not_invited`, 0 messages at the stand-in. S05's eligibility cases (unknown, switched off, frozen) still answer `not_invited` with identical bodies. Used once: after conversion the invitation is `used` and a second member cannot be made from it. Two invitations for one number: both assignments exist after one sign-in. Share again on an expired invitation: the number is admitted again. Role `owner`: `needs_second_person`.
 - **Forwarded link.** A number with no invitation asks for a code: `not_invited`; the stand-in providers hold 0 messages for it.
 - **Limits**, one test per row of security.md section 10 that concerns OTP, with a frozen clock; the hall case: 30 different numbers from one address in an hour pass and the 31st is refused; 15 wrong codes lock the number for 60 minutes.
 - **Providers.** Send 1 and 2 reach `standin_a`, send 3 reaches `standin_b`; with `standin_a` failing, send 1 reaches `standin_b`; the configuration value swaps the order.

@@ -137,7 +137,7 @@ Only the caller's own rows are read or marked, by a filter inside the query; ano
 | Registry | Unit, both sides | Unknown kind and bad parameter refused on the server; on the phone an unknown kind and an unknown target fall back to the general wording |
 | Later kinds fit | Unit | Test kinds shaped like S33, S38, S39, S40 and S45's (request ID, record ID with result code, count, area ID with counts) store, fetch, word and open their targets |
 | Offline marks | Jest and Maestro | Read and acknowledged offline, restart, network: sent once; server times equal the phone's |
-| Pinning | Emulator and simulator against the TLS stack | Live key: works; spare key: works; another key from a trusted CA: refused; renewed certificate on the same key: works; file store with another key: works |
+| Pinning | Emulator (the newest image and an Android API 24, Android 7.0, image, as S01's job) and simulator against the TLS stack | Live key: works; spare key: works; another key from a trusted CA: refused; renewed certificate on the same key: works; file store with another key: works. The same five on API 24, so a pin set or certificate chain that Android 7.0 does not accept fails here, before G1 (the live chain is a line of S03's provider checklist) |
 | Pin failure | Maestro | 3 failures with the update host reachable: the `connection` mode shows; Add household still works; recovery clears it |
 | Screens | Component tests, screenshot matrix | The checklist of design-system section 10 |
 
@@ -162,7 +162,7 @@ Only the caller's own rows are read or marked, by a filter inside the query; ano
 - [A] Both inbox routes pass good, bad and repeat tests, return 0 rows of another member, refuse the upload credential and the five special callers as S23's oracle says, and the PE8 scan finds 0 numbers.
 - [A] Ten marks made offline across a restart reach the server once each with their phone times.
 - [A] Notice kinds shaped like those of S33, S38, S39, S40 and S45 (5 of 5) store, fetch and open their targets; an unknown kind shows the general wording.
-- [A] The preview build accepts the stack's key and spare, refuses another key from a trusted authority, accepts a renewed certificate on the same key, and reaches the unpinned file store (emulator and simulator, 4 of 4 each).
+- [A] The preview build accepts the stack's key and spare, refuses another key from a trusted authority, accepts a renewed certificate on the same key, and reaches the unpinned file store (the newest Android emulator image, the Android API 24 image and the simulator, 4 of 4 each).
 - [A] Three pin failures show the `connection` mode while Add household still saves.
 - [A] Screen checklist for Inbox, Announcement or notice, the changed Home and the Update `connection` mode: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [X] The production build pins the live key and spare made by the key holders (G1).

@@ -62,8 +62,8 @@ Reached through them: the route registry, audit writer, `config` table and repea
 
 ## Implementation activities
 
-1. Migration for `assignment` and `organisation` (below), with the data dictionary. Check that the session read of S05 exposes the member's state, the frozen mark and the phone's binding state; add any missing column as a defaulted column in this migration. The routes that set them belong to S26, S27 and S41.
-2. Area ancestry: a helper in `core/areas` that returns the district, taluk and hobli above any area. If S14 stored only the parent, add the three ancestor columns to `area` and fill them from it.
+1. Migration for `assignment` and `organisation` (below), with the data dictionary. The session read of S05 gives the member's state (`member.state`), the frozen mark (`member.frozen`) and the phone's binding state (`device.binding_state`); confirm it, and add no column for them. The routes that set them belong to S26, S27 and S41.
+2. Area ancestry: the check finds the district, taluk and hobli above any area through S14's `core/areas` `ancestors` and the `area` columns `district_id`, `taluk_id` and `hobli_id`. No column is added.
 3. `actions.yaml`: the schema, the loader, and the 34 rows of the Part 4 matrix. Add the test that parses the matrix table out of `docs/master-plan.md` and compares all 238 cells with the file.
 4. Add the derived rows, the task-bound actions and the reserved actions (below).
 5. `routes.yaml`: the schema and the loader. The registry gains class `role`. At start and in CI, every route in the program must be in the file and every file entry must be a route. This stage enters its own route; S23 enters the rest.
@@ -81,7 +81,7 @@ Reached through them: the route registry, audit writer, `config` table and repea
 ## Files and modules
 
 - `data/reference/permissions/actions.yaml`, `routes.yaml`, `schema/` (the two JSON Schemas).
-- `server/app/core/permissions/`: `loader.py`, `caller.py`, `scope.py`, `check.py`, `conditions.py`, `errors.py`. `server/app/core/areas/` (ancestry).
+- `server/app/core/permissions/`: `loader.py`, `caller.py`, `scope.py`, `check.py`, `conditions.py`, `errors.py`. `server/app/core/areas/` is S14's and is only called.
 - `server/app/modules/people/`: `assignments.py`, `routes_me.py`. `server/migrations/`.
 - `server/tests/permissions/`: unit tests, `test_matrix_matches_plan.py`, `world.py`.
 - `tools/people/`, `tools/permissions/`, `tools/synthetic/permission_world.py`.
@@ -89,7 +89,7 @@ Reached through them: the route registry, audit writer, `config` table and repea
 
 ## Database changes
 
-**`assignment`** (new). Rows are added; only the three "ended" columns may be changed, once; nothing is deleted.
+**`assignment`** (new). Rows are added; only the three "ended" columns may be changed, once; nothing is deleted. UPDATE granted on `ends_at`, `ended_by` and `end_reason` only.
 
 | Column | Type | Rule |
 | --- | --- | --- |
@@ -232,7 +232,7 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: `assignment`, `organisation`, any column added in activity 1 or 2.
+- `docs/data-dictionary.md`: `assignment`, `organisation`.
 - The OpenAPI snapshot: the new route.
 - `docs/architecture/security.md` section 6: the file format, the cell fields and the order of the check, if any detail here changes while building.
 - `.claude/rules/access-audit.md`: the commands that regenerate and check the files; "no role names outside `core/permissions`".
@@ -263,7 +263,7 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 ## Progress notes
 
 - [ ] 1 Migration: `assignment`, `organisation`, state columns confirmed
-- [ ] 2 Area ancestry helper
+- [ ] 2 Area ancestry through S14's `ancestors`
 - [ ] 3 `actions.yaml`, loader, the 34 matrix rows, the comparison test
 - [ ] 4 Derived, task-bound and reserved actions
 - [ ] 5 `routes.yaml`, class `role`, the two-way route check

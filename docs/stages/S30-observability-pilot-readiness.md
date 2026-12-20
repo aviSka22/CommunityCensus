@@ -72,7 +72,7 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 
 1. **Log line.** One line per request, as JSON, with exactly these keys: `ts`, `level`, `request_id`, `member_id`, `device_id`, `method`, `route` (the route template, never the address as sent), `status`, `ms`, `error_code`, and the six client values of S29. A worker line has `job`, `run_id`, `status`, `ms`. A schema test fails on any other key. Request and response bodies, query strings and header values other than the six are never logged.
 2. **Server errors.** One handler for unhandled errors in the API and the worker. It records the error class, the database error code if any, and up to 30 stack frames (file, line, function). It never records the error message or local values, because database messages quote the offending value. It writes one `diagnostic_event` row with source `server` or `worker` and answers with the standard error shape.
-3. **Table and route.** Migration for `diagnostic_event`; `POST /v1/diagnostics` (see API changes); route registry, OpenAPI snapshot and matrix row.
+3. **Table and route.** Migration for `diagnostic_event`; `POST /v1/diagnostics` (see API changes); route registry, OpenAPI snapshot and its `routes.yaml` entry on `own_data.use`.
 4. **App reporter**, `services/diagnostics/`, plain TypeScript. It takes an error or a measure and builds an event from the allow-list only: it copies named keys and drops everything else, so a new field is never sent until someone adds it. It is called by the global error handler, by the screen error state (S04), by the sync engine and the record store through an interface, and by the update client.
 5. **Waiting file.** Events wait in `diagnostics-queue.json` in app storage: at most 50, oldest dropped, repeats of the same kind and code folded into one event with a count. It holds allow-listed fields only, so it holds no personal data. It is not a record under rule 1 and may be dropped. Events are posted after a successful check-in when a session is live. Nothing in collection, Save or sync waits for it or fails because of it.
 6. **Timings and sync failures.** The reporter keeps, for each day, the slowest and the median of four timings (cold start, Add household opens, a step changes, Save completes) and posts them as one `timing` event a day. A sync run that fails on the phone adds to a `sync_run_failed` event with the engine's result code.
@@ -91,7 +91,7 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 - `server/app/core/observability/` (log schema, error handler, measure writer, diagnostics route), `server/app/core/alerts/`, `server/app/worker/jobs/` (`sync_success_check`, `expiry_check`, heartbeat wrapper), `server/migrations/`, `server/tests/`.
 - `apps/mobile/src/services/diagnostics/`, `apps/mobile/src/network/` (the post), call sites in the sync engine, record store and screen error state.
 - `tools/canary/`, `tools/monitoring-standin/`, `tools/docs/check-field-verification`, `.github/workflows/` (canary job), the compose file (profile `monitoring`).
-- `ops/monitoring/`, `ops/diagnostics/report`, `ops/daily-check`, `ops/env/` (new names), `ops/runbooks/` (three pages), `data/reference/permissions/` (one action, one route).
+- `ops/monitoring/`, `ops/diagnostics/report`, `ops/daily-check`, `ops/env/` (new names), `ops/runbooks/` (three pages), `data/reference/permissions/routes.yaml` (one route entry).
 
 ## Database changes
 
@@ -122,7 +122,7 @@ New `config` rows: `diag.events_per_device_hour` (60), `alert.sync_success_floor
 | Item | Detail |
 | --- | --- |
 | Route | `POST /v1/diagnostics` |
-| Class | `member`; matrix action `diagnostics.post`, scope own, every role (derived row "a route serving only the caller's own data"). The upload credential is not accepted (security.md section 4). |
+| Class | `member`; action `own_data.use`, S23's derived row "a route serving only the caller's own data" (every role, scope own). No new action. The upload credential is not accepted (security.md section 4). |
 | Request | `events`: 1 to 20 items, body 16 KB at most. Each: `event_id` (uuid v4), `kind`, `code`, `count`, `occurred_at`, and any of `screen`, `error_name`, `frames`, `record_id`, `detail`, `phone_model`, `schema_version`, `form_version`. Build and platform come from the six headers. |
 | Handling | Unknown keys are dropped and counted, never stored. Items past 20 are dropped. A key named `message` is always dropped. `member_id` and `device_id` come from the session, never from the body. |
 | Answer | `accepted`, `duplicate`, `dropped_fields` (numbers) |
@@ -208,7 +208,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 ## Completion conditions
 
 - The breach page draft names: the trigger; the first fifteen minutes; who decides (owners); the report to CERT-In within 6 hours and to the Data Protection Board without delay, with details within 72 hours; how families are told; what can be stopped at this point of the build (switch a member off, end sessions, stop the API); and that the freeze switches arrive in S41 and S47. It is marked a draft; S46 finishes it.
-- The families' request page says: the family phones the named person; the request is written on the form with the household reference, the kind (correct or erase), the date and a due date (target 15 days, limit 90); the technical team is told by reference only; a correction is applied and an erasure carried out with the tools of S38 and S39 as soon as they are on live, and always inside the limit; nobody edits the database by hand; each request is logged in the app once S39 is live.
+- The families' request page says: the family phones the named person; the request is written on the form with the household reference, the kind (correct or erase), the date it is logged and its due date, 90 days after that date (the limit of master plan Part 9; target 15 days); the technical team is told by reference only; a correction is applied and an erasure carried out with the tools of S38 and S39 as soon as they are on live, and always inside the limit; at 60 days, if S38 and S39 are not yet on live, the technical team tells the owners (S39's Handoff says how they reach live); nobody edits the database by hand; each request is logged in the app once S39 is live.
 - The G1 checklist in FIELD-VERIFICATION holds the lines "technical-team accounts are named, with two-step sign-in", "database access only by the logged route", "the breach page is drafted", "error reports carry no personal data (canary)", and "the off-site copy is encrypted to a key whose private half is off the database host".
 
 ## Documentation updates

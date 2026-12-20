@@ -17,7 +17,7 @@ Requirement codes delivered here: EN4, EN8 (completed: photo, role and area; the
 ## Scope
 
 **In scope.**
-- The onboarding flow: one controller behind the "onboarding done" start-up gate that composes the screens built earlier (Welcome, language, mobile number and OTP of S05; Set PIN and Why we ask for alerts of S19; Why we ask for location of S15) with Profile set-up, built here. It remembers the step reached, per member.
+- The onboarding flow: one controller behind the "onboarding done" start-up gate that composes the screens of earlier stages (Welcome, language, mobile number and OTP of S05; Set PIN and Why we ask for alerts of S19; Why we ask for location of S15) with Profile set-up, built here. It remembers the step reached, per member.
 - Profile set-up: name (required) and an optional photo from the camera or the gallery, cropped square and shrunk on the phone.
 - Server: the member's name and photo, a `member_photo` history table, the photo in the S03 file store, metadata stripped on the server, 5-minute links.
 - Routes: read own profile, change name, upload photo, remove photo.
@@ -27,7 +27,7 @@ Requirement codes delivered here: EN4, EN8 (completed: photo, role and area; the
 - A member who already exists but has no name (entered by script before S24, or converted from an invitation) is taken through Profile set-up once.
 
 **Out of scope.**
-- "Ask to leave": S27. Help: S50. Practice: S20 (built). Alert muting: S55.
+- "Ask to leave": S27. Help: S50. Practice: S20. Alert muting: S55.
 - Activity history and the member profile seen by a leader, and who may see another member's photo: S27, S28. S28 uses this stage's photo-link helper.
 - Phone binding rules, one live session, new-phone notices: S26. The first sign-in's tie to the phone is S05's and stays as it is.
 - Push registration after the alerts permission: S41. Changing one's own mobile number (a leader's action): S27.
@@ -71,7 +71,7 @@ Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, 
 5. **Profile service on the phone** (`services/profile/`): fetch at sign-in and each check-in; a pending name or photo sent at the next contact; the photo kept locally so Home draws it offline.
 6. **Photo capture.** Camera or gallery through the image picker; square crop; resize to 256 by 256; JPEG at quality 0.6, lowered step by step until the file is 40 KB or less (engineering default for "a few tens of KB"). The camera prompt is the phone's own, asked only when Take photo is tapped.
 7. **Profile set-up screen.**
-8. **Onboarding controller.** `services/onboarding/`: steps `signin`, `profile`, `pin`, `alerts`, `location`, `done`, stored per member in the device preferences store. It fills S05's "onboarding done" gate. For a member with no PIN it runs Profile set-up before Set PIN (Part 5 order). It changes S19's app-lock gate so that, while onboarding is not done, the gate passes the member on to this controller (screen-map, start-up gates; PA-26); once onboarding has run Set PIN, the gate applies as S19 built it. Alerts and location are skipped when already asked (S15, S19 rules).
+8. **Onboarding controller.** `services/onboarding/`: steps `signin`, `profile`, `pin`, `alerts`, `location`, `done`, stored per member in the device preferences store. It fills S05's "onboarding done" gate. For a member with no PIN it runs Profile set-up before Set PIN (Part 5 order). It changes S19's app-lock gate so that, while onboarding is not done, the gate passes the member on to this controller (screen-map, start-up gates; PA-26); once onboarding has run Set PIN, the gate applies as S19 defines it. Alerts and location are skipped when already asked (S15, S19 rules).
 9. **Existing members.** A member with a PIN and no name is shown Profile set-up once at the next start; nothing else is repeated.
 10. **Home profile row.** Photo or initials (S04), name, the role word and area name of the first assignment, and "+{n} more" when there are several.
 11. **Settings rows and screens:** Profile, Privacy notice and about.
@@ -91,8 +91,8 @@ Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, 
 
 | Table | Columns | Rules |
 | --- | --- | --- |
-| `member` (S05) | Added if absent: `name` text, null until set (NFC, trimmed, 2 to 60 characters, any script); `name_set_at` timestamp with zone; `photo_id` uuid, null, references `member_photo` | `name` and `photo_id` change only through this stage's routes, each change audited |
-| `member_photo` | `id` uuid, primary key (also the file-store key, under `photo/`); `member_id` uuid, references `member`; `size_bytes` integer; `sha256` text; `width`, `height` smallint; `created_at` timestamp with zone; `replaced_at` timestamp with zone, null | Rows added, never deleted; only `replaced_at` is set, once. Index (`member_id`, `created_at`). |
+| `member` (S05) | Adds `name_set_at` timestamp with zone, null; `photo_id` uuid, null, references `member_photo`. `name` text is S05's column, null until set; this stage sets it (NFC, trimmed, 2 to 60 characters, any script) | `name` and `photo_id` change only through this stage's routes, each change audited. S02's UPDATE grant on `member` covers them. |
+| `member_photo` | `id` uuid, primary key (also the file-store key, under `photo/`); `member_id` uuid, references `member`; `size_bytes` integer; `sha256` text; `width`, `height` smallint; `created_at` timestamp with zone; `replaced_at` timestamp with zone, null | Rows added, never deleted; only `replaced_at` is set, once. UPDATE granted on `replaced_at` only. Index (`member_id`, `created_at`). |
 
 - `config`: `photo_max_bytes` 102400 (a hard upper bound; the phone aims at 40 KB).
 - File store: one object per `member_photo` row, key `photo/<id>`, content type `image/jpeg`, in the private `files` bucket. A replaced or removed photo's object stays in the store until the retention decision (D15); no delete is added here.

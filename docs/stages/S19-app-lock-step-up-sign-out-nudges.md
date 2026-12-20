@@ -36,7 +36,7 @@ Requirement codes delivered here: EN5, SY9; EN4 in part (the PIN step; onboardin
 - Push registration and its removal at sign-out: S41. Muting: S55.
 - New-phone notices, the session answers `phone_replaced` and `phone_lost` in use, connection pinning: S26.
 - Practice mode's own exemptions: S20. Help: S50.
-- Upload of another member's records on the upload credential: S26, S27.
+- Upload of another member's records on the upload credential: S16 sends them; S26 and S27 prove the replaced-phone and switched-off cases.
 
 ## Dependencies and inputs
 
@@ -44,7 +44,7 @@ Requirement codes delivered here: EN5, SY9; EN4 in part (the PIN step; onboardin
 
 - [S18](S18-home-my-entries-settings-shell.md): the Settings row registry, the Home reminder slot, the waiting queries, Sync details (what a reminder opens), the list of screens that show a named record.
 
-Reached through S18 (already TESTED; not extra dependencies): S01 (native libraries for local authentication, notifications, the secure store, device uptime and screen capture), S02 (route registry, audit, `config` table, repeat-key helper), S04 (PIN pad, risky-action sheet, banner), S05 (OTP flow, sessions, the gate skeleton, the session-end route), S06 (the store's rule that nothing is deleted; the first-run marker), S16 (sync events, Sync now), S13 (drafts, for the sign-out count).
+Reached through S18 (each TESTED before this stage starts; not extra dependencies): S01 (native libraries for local authentication, notifications, the secure store, device uptime and screen capture), S02 (route registry, audit, `config` table, repeat-key helper), S04 (PIN pad, risky-action sheet, banner), S05 (OTP flow, sessions, the gate skeleton, the session-end route), S06 (the store's rule that nothing is deleted; the first-run marker), S16 (sync events, Sync now), S13 (drafts, for the sign-out count).
 
 **Inputs and stand-ins.**
 
@@ -93,7 +93,7 @@ Reached through S18 (already TESTED; not extra dependencies): S01 (native librar
 **Server.**
 
 - `device` (S05) gains `step_up_secret` (bytes, nullable) and `step_up_registered_at` (timestamp, nullable). The secret is returned by no route and written to no log.
-- New table `step_up_challenge`: `id` (uuid, primary key), `member_id` (uuid, references member), `device_id` (uuid, references device), `nonce` (32 bytes), `created_at` and `expires_at` (timestamps), `used_at` (timestamp, nullable), `result` (text, nullable: `accepted`, `invalid`, `expired`). Index on `device_id, created_at`. Rows are added and marked used; none is removed.
+- New table `step_up_challenge`: `id` (uuid, primary key), `member_id` (uuid, references member), `device_id` (uuid, references device), `nonce` (32 bytes), `created_at` and `expires_at` (timestamps), `used_at` (timestamp, nullable), `result` (text, nullable: `accepted`, `invalid`, `expired`). Index on `device_id, created_at`. Rows are added and marked used; none is removed. UPDATE granted on `used_at` and `result` only (S02's default gives later tables SELECT and INSERT); the `device` columns are covered by S02's UPDATE grant on `device`.
 - `config` rows: `step_up_challenge_seconds` 120 (security.md section 10), `step_up_reregister_minutes` 10 and `step_up_challenges_per_hour` 20 (engineering defaults).
 
 **Phone.** No table changes; the phone schema version is unchanged. Secure store entries per member: PIN salt and hash, wrong-try count and wait, step-up secret, fingerprint choice. Device preferences: whether the alerts prompt has been requested.

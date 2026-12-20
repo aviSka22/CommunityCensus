@@ -80,7 +80,7 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 
 Engineering's part, in order. Each numbered item leaves a dated entry in `docs/pilot/`, with IDs and numbers only.
 
-1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the update pilot group and the form test group, and the TestFlight date is set if iPhones take part. Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
+1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the update pilot group and the form test group, and the TestFlight date is set if iPhones take part. While pilot iPhones use TestFlight, a fresh build is uploaded to it no more than 80 days after the previous one, until S57's store build replaces it (a TestFlight build stops after 90 days; release-and-operations section 4). Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
 2. **Every morning.** Run `ops/daily-check` and write its nine numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, phones not seen for 3 days, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
 3. **Every debrief.** Take the trainers' problems, give each a line in `docs/pilot/problems.md` with a severity (1, 2 or 3), an owner and a state. A family, a member or a village is never named there; a record is given by its ID or household reference.
 4. **Severity 1** (a record lost, or data seen by someone who should not see it): stop the release or fix it the same day; tell the owners the same day; start `data-breach.md` if data was seen. **Severity 2** (collection or sync blocked for many members): fix within a day. **Severity 3**: the next weekly release.
@@ -143,7 +143,7 @@ What is measured, and how. Every measure is a number.
 | A bad update reaches the pilot group | Halt and roll back (S29). Records, drafts and receipts are untouched. |
 | A fix needs a store build | Released through the full gate; pilot phones update over the existing install. No member is ever asked to uninstall. |
 | A member's phone is lost with unsent records | Marked lost; the tally's houses are visited again; the count of such houses is in the report |
-| A family asks for correction or erasure | Written on the interim form with a due date; carried out with the tools of S38 and S39 inside the limit |
+| A family asks for correction or erasure | Written on the interim form with its due date and handled as S30's families' request page says, inside the 90-day limit |
 | The pilot shows the form is wrong | The committee agrees the change; a new form version is published; older records stay valid (FM3) |
 | An input for G1 is missing | The pilot does not start. Engineering continues with Phase 4. |
 
@@ -182,7 +182,7 @@ What is measured, and how. Every measure is a number.
 - **S53** receives the phone list for the device set and the pilot build's place in the upgrade matrix. **S54** receives the support log's lessons for the second usability round and the wave plan. **S50** receives the training lessons.
 - **S37** receives nothing from live: its matcher test uses the synthetic pilot-shaped set. **S43** carries the row "the committee's own people review the pilot data in the app".
 - **S51** receives the real load seen in the pilot, for server sizing (Part 20).
-- Stand-ins left in place: none are created here. The interim families' request page stays in use until S39 is on live.
+- Stand-ins left in place: none are created here. The interim families' request page stays in use until S39 is on live. The 80-day TestFlight uploads of activity 1 go on after the pilot and end with S57's store build.
 
 ## Open decisions
 

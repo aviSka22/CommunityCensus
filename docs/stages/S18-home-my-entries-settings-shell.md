@@ -43,7 +43,7 @@ Requirement codes delivered here: SY7; LA1 and LA2 (the in-app controls; the mec
 - [S16](S16-full-sync-engine.md): the sync engine: run-status events, Sync now, per-record state, the flags `stuck` and `change_not_sent`, `sync_attempt` rows, the `sign_in` pause, the Saved-to-Saved change move.
 - [S17](S17-checkins-secured-trim-reconciliation.md): check-in results in `phone_status` (last contact, server time, minimum app version, update channel), `server_status` of own records, the Secured and Trimmed states and what a trimmed stub keeps.
 
-Reached through those stages (already TESTED; not extra dependencies): S01 (update client, OpenAPI snapshot, emulator jobs), S02 (route registry, repeat-key helper, audit), S04 (components, theme and text-scale provider, screenshot harness), S05 (session, member name, language store, root navigator and gates, sign-in flow), S06 (record store, per-member database, count of other members' unsent records, the newer-structure refusal), S07 (the minimal Home this stage replaces), S08 (`household` rows).
+Reached through those stages (each TESTED before this stage starts; not extra dependencies): S01 (update client, OpenAPI snapshot, emulator jobs), S02 (route registry, repeat-key helper, audit), S04 (components, theme and text-scale provider, screenshot harness), S05 (session, member name, language store, root navigator and gates, sign-in flow), S06 (record store, per-member database, count of other members' unsent records, the newer-structure refusal), S07 (the minimal Home this stage replaces), S08 (`household` rows).
 
 **Inputs and stand-ins.**
 
@@ -86,7 +86,7 @@ Reached through those stages (already TESTED; not extra dependencies): S01 (upda
 
 ## Database changes
 
-**Server.** No new table. `GET /v1/me/entries` reads `household` (S02, S08): ID, reference, village ID, collector, the phone's saved-at time, status, through the existing index on collector and date. If the reference is not yet a column, add `household.reference` (text, nullable, filled by the projector) by an additive migration. `member.language` (text, `kn` or `en`, default `kn`) belongs to S05; add it the same way only if it is missing. Each change updates the data dictionary.
+**Server.** No new table or column. `GET /v1/me/entries` reads S02's `household` columns as the projector of S08 fills them: ID, `reference`, village ID, collector, the phone's saved-at time (`collected_at`), status, through S02's index on (`collected_by`, `collected_at`). `PUT /v1/me/language` writes S05's `member.language` (`kn` or `en`, default `kn`), under S02's UPDATE grant on `member`.
 
 **Phone.** No table changes; the phone schema version is unchanged. Language, theme, text size and a "language not yet sent" flag live in the device preferences store of S04 and S05, outside the member's database, because they are needed before unlock.
 
@@ -97,7 +97,7 @@ Reached through those stages (already TESTED; not extra dependencies): S01 (upda
 | `GET /v1/me/entries` | `member`, own data only | `cursor` (optional), `limit` (1 to 100, default 50) | `items[]`: `record_id`, `reference`, `village_id`, `collected_on` (date, Indian time), `status` (`active`, `held`, `duplicate`, `withdrawn`, `erased`); `next_cursor`; `total`; `server_time`. Newest first. | 401 with S05's session codes; 422 `bad_cursor`, `bad_limit` | A read: no key. No audit entry, because no named content is returned. |
 | `PUT /v1/me/language` | `member` | `language`: `kn` or `en` | `language` | 401 session codes; 422 `bad_language` | `Idempotency-Key` header (S02 helper); a repeat returns the first answer. Audit `member.language_changed`. |
 
-The collector limit is inside the query. The answer never holds a name, a number or an answer. If the OpenAPI snapshot already has a route that sets `member.language`, reuse it and do not add the second route. Both routes are declared in the route registry; S23 maps them to the derived row "a route serving only the caller's own data".
+The collector limit is inside the query. The answer never holds a name, a number or an answer. S05's OTP verify sets the language at sign-in; `PUT /v1/me/language` is the one route that changes it afterwards. Both routes are declared in the route registry; S23 maps them to the derived row "a route serving only the caller's own data".
 
 ## UI and UX
 
@@ -187,7 +187,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 ## Documentation updates
 
 - `docs/architecture/screen-map.md`: confirm the rows of Home, Sync details, Update available or required, My entries, Language, Theme and text size; add the Announcements placeholder note.
-- OpenAPI snapshot and generated types (two routes). `docs/data-dictionary.md` if a column was added.
+- OpenAPI snapshot and generated types (two routes). `docs/data-dictionary.md`: no change (no new column).
 - `.claude/rules/ui-i18n.md`: the member-word mapping function is the only place state words are chosen. `.claude/rules/mobile-app.md`: the Settings row registry and the Home slots.
 - `docs/FIELD-VERIFICATION.md`: the two [F] rows.
 

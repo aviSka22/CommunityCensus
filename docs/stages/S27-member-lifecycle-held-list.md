@@ -146,6 +146,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 | Generated permission cases | S23 generator, 12 routes | 0 differences; hobli leader manages sanchalakas only; nobody manages an owner |
 | Switch-off with waiting records | Two emulators, Tier 1 | 5 of 5 arrive `held(member_inactive)`, all on the held list, 0 counted |
 | Upload 45 days later | pytest, fake clock | Credential accepted; held; refused on every `member` and `role` route |
+| Reactivate | pytest | While switched off an OTP request answers `not_invited`; after reactivation the next OTP sign-in succeeds and the open assignments grant again; the 5 records held `member_inactive` stay Held and uncounted until a leader releases them (S38) |
 | Replaced and lost phone | pytest and emulator | Uploads held `not_bound_phone`; the next session request is refused `phone_lost` |
 | Replace a taluk leader | pytest | Assignments, access answers and records of the 10 members below identical before and after |
 | Move between taluks | pytest | Old ends `moved`; new starts; the member's households keep their area IDs |
@@ -185,6 +186,8 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 - [A] Ask to leave sends 1 notice to each leader directly above; a repeat sends 0.
 - [A] Screen checklist for Member actions, Held records, Ask to leave and the changed Team landing: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [F] With two physical phones, a member switched off with waiting records sees the banner, and the records reach the leader's held list.
+- [A] After reactivation the member's next OTP sign-in succeeds (it answered `not_invited` while switched off), and the 5 records held `member_inactive` stay Held and outside the counts (0 of 5 changed by the reactivation) until a leader releases each one through S38's held review.
+- [A] A move between taluks ends the old assignment with reason `moved` and starts the new one, and every household the member collected keeps its area IDs (0 changed).
 
 ## Completion conditions
 

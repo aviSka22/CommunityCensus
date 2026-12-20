@@ -42,7 +42,7 @@ Requirement codes delivered here: none; supports the training of Part 19.
 - [S15](S15-location-duplicate-warnings.md): the duplicate warnings and location step, which the practice provider replaces with no-ops.
 - [S19](S19-app-lock-step-up-sign-out-nudges.md): screenshot protection and the reminders, both switched off under the practice provider.
 
-Reached through those (already TESTED; not extra dependencies): S04 (the scaffold's practice slot, the banner component, the screenshot harness), S05 (member, start-up gates), S06 (the encrypted store behind a storage interface, key handling, backup exclusion, the free-space check), S07 (Save, the household reference), S10 to S12 (form definitions, engine, entry screens), S14 (place pickers), S16 (sync engine and its triggers), S17 (the check-in report).
+Reached through those (each TESTED before this stage starts; not extra dependencies): S04 (the scaffold's practice slot, the banner component, the screenshot harness), S05 (member, start-up gates), S06 (the encrypted store behind a storage interface, key handling, backup exclusion, the free-space check), S07 (Save, the household reference), S10 to S12 (form definitions, engine, entry screens), S14 (place pickers), S16 (sync engine and its triggers), S17 (the check-in report).
 
 S21 depends on this stage, S15 and S19 and proves them together.
 

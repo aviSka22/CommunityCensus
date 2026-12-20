@@ -46,7 +46,7 @@ Requirement codes delivered here: LA3, LA4, SY8.
 - [S19](S19-app-lock-step-up-sign-out-nudges.md): app lock, reminders, guarded sign-out, screenshot blocking, verified here together with practice.
 - [S20](S20-practice-mode.md): the practice store and its exclusion tests.
 
-Reached through those (already TESTED; not extra dependencies): S01 (emulator and simulator jobs, variants), S04 (the adaptive layout primitive, the screenshot harness), S06 (migration runner and its test-only fault switch), S09 (the archived Phase 1 build, its request fixtures, the recorder, the self-check screen, the fault harness), S10 (form versions, the test-group flag), S12 and S13 (the flow), S16 and S17 (the engine, the fault suites, the failure-table list and map), S18 (self-check seeding, Home, My entries).
+Reached through those (each TESTED before this stage starts; not extra dependencies): S01 (emulator and simulator jobs, variants), S04 (the adaptive layout primitive, the screenshot harness), S06 (migration runner and its test-only fault switch), S09 (the archived Phase 1 build, its request fixtures, the recorder, the self-check screen, the fault harness), S10 (form versions, the test-group flag), S12 and S13 (the flow), S16 and S17 (the engine, the fault suites, the failure-table list and map), S18 (self-check seeding, Home, My entries).
 
 **Inputs and stand-ins.**
 

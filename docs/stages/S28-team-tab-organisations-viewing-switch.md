@@ -28,7 +28,7 @@ Requirement codes delivered here: PE4, PE6, PE9 (the leader's view of a profile)
 **Out of scope.**
 - Basic counts and the Area overview (where the switch's entry row later sits): S34. Figures per member and the quality marker on these lists: S34, S40. The map and the taluk card: S36.
 - Reviews and their task reads: S37, S38, S40. The record actions themselves: S38, S39. Approvals and its row: S33. The status card: S42. Freeze: S41. The reading alarm: S41.
-- Lifecycle actions: [S27](S27-member-lifecycle-held-list.md) (built). Searching records by name or field: the analytics application (`records.search`, reserved).
+- Lifecycle actions: [S27](S27-member-lifecycle-held-list.md). Searching records by name or field: the analytics application (`records.search`, reserved).
 
 ## Dependencies and inputs
 
@@ -61,7 +61,7 @@ Reached through them: S22 (`organisation` shell, `team.read`, `viewing.set`, `re
 1. **Migration**: `viewing_switch`, the `organisation` and arrival columns, `household.out_of_area` and its index, `config` rows; data dictionary.
 2. **Out of area**: at insert, S08's batch sets `arrival_out_of_area` true when no open assignment of the collector covers the household's village; projector version 1 maps it (null maps to false). No hold, no refusal.
 3. **`viewing_on` hook** in `core/permissions/conditions.py`: for one subject, and as a SQL predicate for `scope_filter` (rule under Database changes).
-4. **`task_bound` hook** and `core/permissions/tasks.py`: `register_task_kind(kind, resolver)`; a request names `task` as `<kind>:<id>`; the resolver returns the task's household IDs and whether the caller is eligible by the task's own row. Unknown kind, wrong record or ineligible caller answers `condition_not_met`. Tests use a test-only kind.
+4. **`task_bound` hook** and `core/permissions/tasks.py`: `register_task_kind(kind, resolver)`; a request names `task` as `<kind>:<id>`; the resolver returns the task's household IDs and whether the caller is eligible by the task's own row. Unknown kind, wrong record or ineligible caller answers `condition_not_met`. Tests use a test-only kind. Two task reads stand side by side and neither is retired: the routes of S37, S38 and S40 give each task's own view (for example S38's `GET /v1/held/{household_id}`), and `GET /v1/records/{household_id}?task=<kind>:<id>` gives the full record for a task. Both resolve the task through this one registry, which S37, S38 and S40 call with `register_task_kind`.
 5. **Team service** `modules/people/team/`: members list query (open assignments whose area lies in the caller's `team.read` scope), member profile, phone facts from the newest `checkin` per bound device.
 6. **Waiting providers**: `register_waiting(key, action, count_fn)`; `held` (S27's query) and `out_of_area` registered here.
 7. **Organisations** service and routes.
@@ -82,12 +82,12 @@ Reached through them: S22 (`organisation` shell, `team.read`, `viewing.set`, `re
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `viewing_switch` (new) | `id` uuid; `area_id` uuid (state, district or taluk); `setter_level` text `state` (owners and super admins) or `admin`; `is_on` boolean; `set_by` uuid; `reason_code` text; `set_at` timestamp with zone | Append-only. The current value per (`area_id`, `setter_level`) is the newest row. Index (`area_id`, `setter_level`, `set_at` descending). |
-| `organisation` (S22 shell, adds) | `name_key` text (comparison key of the English name); `updated_at`, `updated_by`; `retired_by` | Unique `name_key` where not retired. Lead must hold an open admin assignment under it. |
+| `organisation` (S22 shell, adds) | `name_key` text (comparison key of the English name); `updated_at`, `updated_by`; `retired_by` | Unique `name_key` where not retired. Lead must hold an open admin assignment under it. UPDATE granted on `name_kn`, `name_en`, `name_key`, `lead_member_id`, `updated_at`, `updated_by`, `retired_at` and `retired_by` only; `retired_at` and `retired_by` are set once. |
 | `submission` (adds) | `arrival_out_of_area` boolean, null | Set at insert, never changed (as S08's arrival columns) |
 | `household` (adds) | `out_of_area` boolean, default false | Written by the projector only. Partial index (`taluk_id`, `received_at`) where true. |
 
 - **Viewing rule.** Switches set at level `state` apply to admins, taluk leaders, hobli leaders and sanchalakas; switches set at level `admin` apply to taluk leaders, hobli leaders and sanchalakas. For a caller and a household, take the current switches whose area contains the household's village and that apply to the caller's role. Viewing is on only when at least one exists and every one is on (engineering default: least access; an owner's "off" over a district overrides an admin's "on" there). Default, with no rows: off.
-- `config`: `phone_not_seen_days` 3 (created here if absent; S34 reuses it), `team_page` 50, `records_page` 20, `out_of_area_count_days` 30.
+- `config`: `phone_not_seen_days` 3 (this stage creates it; S34 reuses it), `team_page` 50, `records_page` 20, `out_of_area_count_days` 30.
 
 Phone database: none. Everything fetched here lives in memory only (ADR-0032).
 
@@ -101,8 +101,8 @@ Every route below is in the registry, `routes.yaml`, the OpenAPI snapshot and th
 | `GET /v1/members` | `team.read`; list | `area_id`, `state` (`active` default, `switched_off`), `cursor`, `limit` 1 to 50 | `items[]`: `member_id`, `name`, `photo` (`link`, `link_expires_at`) or null, `roles[]` (role, area names, organisation names), `state`, `phone` (`last_seen_at`, `waiting_reported`, `reported_at`, `not_seen`), `quiet_flagged`, `leave_requested`, `mobile_last4`; `next_cursor` | none | none |
 | `GET /v1/members/{id}` | `team.read`; member | none | The item above plus `mobile` (`contact_view`, purpose `call`), `activity` (first page of S27's), `can_read_records` | none | none |
 | `GET /v1/members/{id}/records` | `record.read_named` (`viewing_on`); list | `cursor` | `items[]`: `household_id`, `reference`, village name, `collected_on`, `status`, `head_name`; 20 a page | none | `record.list_read` (household IDs) |
-| `GET /v1/records/{household_id}` | `action_by` query `task`: absent gives `record.read_named`; `held`, `duplicate`, `correction`, `verification`, `correction_apply` give the `task.read.*` action; household | `task` (`<kind>:<id>`), optional | Household: reference, status, hold reason, `out_of_area`, place names, collector name, dates, consent, coded and added answers, `mobile_last4`; `persons[]` (name, relation, gender, age or birth year, coded answers); `version`; `can` from the record-actions registry | none | `record.read_named` (household ID; task ID or `browse`) |
 | `GET /v1/records/out-of-area` | `team.read`; list | `area_id`, `cursor` | `items[]`: `household_id`, `reference`, village name, collector name and own area names, `collected_on`, `status`; no family name | none | none |
+| `GET /v1/records/{household_id}` | `action_by` query `task`: absent gives `record.read_named`; `held`, `duplicate`, `correction`, `verification`, `correction_apply` give the `task.read.*` action; household | `task` (`<kind>:<id>`), optional | Household: reference, status, hold reason, `out_of_area`, place names, collector name, dates, consent, coded and added answers, `mobile_last4`; `persons[]` (name, relation, gender, age or birth year, coded answers); `version`; `can` from the record-actions registry | none | `record.read_named` (household ID; task ID or `browse`) |
 | `GET /v1/viewing-switches` | `viewing.set`; list | `area_id` | `items[]`: area, `setter_level`, `is_on`, `set_by` name, `set_at`; `effective` (`on` or `off`) for each level below | none | none |
 | `PUT /v1/viewing-switches/{area_id}` | `viewing.set`; area | `is_on`, `reason_code` | The new row and `effective` | 422 `bad_area_level` | `viewing.set` |
 | `GET /v1/organisations` | `organisation.manage`; list | `cursor` | `items[]`: `id`, names, lead name, `admin_count`, district names, `retired_at` | none | none |
@@ -110,6 +110,7 @@ Every route below is in the registry, `routes.yaml`, the OpenAPI snapshot and th
 | `PUT /v1/organisations/{id}` | `organisation.manage`; none | `name_kn`, `name_en`, `lead_member_id` | The organisation | 409 `name_in_use`, `retired`; 422 `lead_not_in_organisation` | `organisation.changed` |
 | `POST /v1/organisations/{id}/retire` | `organisation.manage`; none | `reason_code` | The organisation | 409 `has_open_assignments` | `organisation.retired` |
 
+- **Route order.** `GET /v1/records/out-of-area` is declared before `GET /v1/records/{household_id}`, and `{household_id}` is typed as a UUID, so the literal path never reaches the record route.
 - **Changed, S24's create.** An `organisation_id` is accepted for role `admin` only (422 `organisation_role_mismatch`) and not for a retired one (409 `retired`).
 - A browsing read counts toward the reading alarm (S41); a task-bound read is counted by its task (ADR-0026).
 
@@ -151,7 +152,7 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 | Viewing rule | pytest, 8 cases | No rows: off; state on: admins and below on; admin off below a state on: taluk leaders off; owner off over admin on: off; levels above the setter unaffected; data team unaffected |
 | Reads | Interface | Viewing off: 0 of 20 reads by a taluk leader succeed; on: 20 succeed with 20 audit rows; a task read with viewing off returns only the task's records |
 | Phone holds only its own | Two emulators; open both encrypted files with the test key hook | After a leader browses 20 records, the sanchalaka's file holds only their own records and the leader's file holds none of the 20 |
-| Out of area | pytest and emulator | Accepted, Active, counted, flagged; listed for leaders of the collection area, not of the collector's own taluk |
+| Out of area | pytest and emulator | Accepted, Active, counted, flagged; listed for leaders of the collection area, not of the collector's own taluk; the path `out-of-area` reaches the list, never the record route, and a household ID that is not a UUID answers 422 |
 | Members list | Interface and Jest | Scope by area; last seen and waiting equal the newest check-in; never sorted by a figure; at most 20 rows drawn for 500 |
 | Organisations | Interface | Create, rename, lead must be its admin, retire refused with open assignments; Invite rejects an organisation for a taluk leader |
 | PE8 | S23 scan | 0 owner or super admin numbers in any answer to a lower role |
@@ -196,7 +197,7 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 ## Handoff
 
 - **S31** accepts Phase 3 with these screens. **S33** adds the Approvals row and uses member names in requests. **S34** adds figures to members answers, the overview rows and moves the switch's entry. **S36** adds the map row and reads members for assignment.
-- **S37, S38, S40** register task kinds and waiting rows; **S38, S39** register record actions (Request correction; Propose withdrawal, Log a family's request). **S40** adds `needs_a_look`, `look_reasons[]`, `checked_at`. **S41** builds the reading alarm on `record.read_named`. **S42** fills the status row.
+- **S37, S38, S40** register task kinds (`register_task_kind`, used by their own task routes and by `?task=` here) and waiting rows (`register_waiting`); **S38, S39** register record actions (`register_record_action`: Request correction; Propose withdrawal, Log a family's request). **S40** adds `needs_a_look`, `look_reasons[]`, `checked_at`. **S41** builds the reading alarm on `record.read_named`. **S42** fills the status row.
 - Stand-ins left: synthetic organisations (D6, G1); Kannada awaiting review (OQ-16).
 
 ## Open decisions

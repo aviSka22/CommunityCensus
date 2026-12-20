@@ -94,7 +94,7 @@ Reached through them: S02 (ledger service, `ledger_head.epoch`, `verify_chain`, 
 | `secured_marker` | `id` uuid; `ledger_epoch` integer; `secured_up_to` big integer; `source` text `offsite` or `standin`; `backup_run_id` uuid, null; `published_at` timestamp; `key_id`, `signature` text | Unique (`ledger_epoch`, `secured_up_to`, `source`) |
 | `resend_instruction` | `id` uuid; `ledger_epoch` integer, unique; `floor` big integer; `issued_at` timestamp; `reason_code` text; `key_id`, `signature` text | |
 | `reconciliation_run` | `id` uuid; `started_at`, `finished_at` timestamp; `result` text `balanced`, `difference` or `failed`; `ledger_epoch` integer; `head_no` big integer; `totals` jsonb; `device_differences`, `phone_differences`, `store_events`, `lost_above_floor` jsonb (IDs and counts); `chain_ok`, `submissions_ok`, `checkpoints_ok` boolean; `chain_first_bad` big integer, null | |
-| `member` (adds) | `update_pilot` boolean, default false | UPDATE granted (S05) |
+| `member` (adds) | `update_pilot` boolean, default false | Covered by S02's UPDATE grant on `member` |
 
 `config`: `app.android.min_collect_build` 0, `app.ios.min_collect_build` 0, `checkin.status_page` 200, `checkin.trim_days` 7. `job_schedule`: `sync.publish_marker` every 900 seconds; `sync.reconcile` daily 03:00. Settings: `OFFSITE_STORE_VERIFIED`, `SECURED_STANDIN_ENABLED`.
 
@@ -201,14 +201,14 @@ Interface tests for the route (good, bad marker, repeat, session, credential, an
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: four tables, `member.update_pilot`, `config`, the phone columns and keys. [data-model.md](../architecture/data-model.md) section 2: `secured_marker` and `resend_instruction` in the Operations group (after the lead agrees).
+- `docs/data-dictionary.md`: four tables, `member.update_pilot`, `config`, the phone columns and keys. [data-model.md](../architecture/data-model.md) section 2: confirm that the Operations group lists `secured_marker` and `resend_instruction`.
 - OpenAPI snapshot: the route. ADR-0022: the two signed texts. `.claude/rules/offline-sync.md`: the trim permit; credential answers. `.claude/rules/ops.md`: `raise-epoch`, `reconcile/show`, the stand-in rule.
 - `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 
 ## Handoff
 
 - **S18** shows last contact, statuses, Secured and Trimmed and the update guard from `phone_status`. **S22, S23** map the route. **S24** adds own assignments to the run; **S26** adds `inbox_unread` and `inbox_marker` to the answer; **S29** adds latest-build fields.
-- **S30** wires `on_reconciliation_result` to alerts; **S34, S28** read `checkin`; **S37, S38, S39** register status events and reason codes; **S41** alerts owners on a chain break; **S42** shows the runs; **S43, S44** use `raise-epoch` and reconciliation.
+- **S30** wires `on_reconciliation_result` to alerts; **S34, S28** read `checkin`; **S37, S38, S39** register status events and reason codes with `status_events.register`; **S41** alerts owners on a chain break; **S42** shows the runs; **S43, S44** use `raise-epoch` and reconciliation. **S43** adds the nightly anchor check (engineering default) as a step of `sync.reconcile` after `verify_chain` (`server/app/modules/ledger/anchors.py`), three columns on `reconciliation_run` (`anchors_ok`, `anchors_checked`, `anchor_first_bad`) and the cause `anchor_mismatch` on S41's `ledger_check_failed` alert.
 - Stand-ins left: markers of source `standin` on development and test; live marker held at 0 until `OFFSITE_STORE_VERIFIED` (G1).
 
 ## Open decisions

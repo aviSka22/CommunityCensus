@@ -10,7 +10,7 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3). Templat
 
 **Goal.** Every route that exists is entered in `routes.yaml` and passes the one check of S22. A test suite generated from the two matrix files proves every route against every role, inside and outside the area, on own and not-own subjects, and for five special callers, by comparing what comes back. A recorder scans every response of the whole server suite for an owner's or super admin's number. Every role can enrol a household. The automatic API pages are off on live.
 
-**Why.** The routes of Phases 1 and 2 were built before roles existed (audit TRA-05). Part 9 (server rules layer) requires that "every route is tested against every role", Part 16 names it as test 3, and Part 18 accepts Stage 3 only when "the generated permission tests pass for every route" and "no response to a lower role ever contains an owner's or super admin's number".
+**Why.** The routes of Phases 1 and 2 are built before roles exist (audit TRA-05). Part 9 (server rules layer) requires that "every route is tested against every role", Part 16 names it as test 3, and Part 18 accepts Stage 3 only when "the generated permission tests pass for every route" and "no response to a lower role ever contains an owner's or super admin's number".
 
 Requirement codes delivered here: PE7, PE8, CO1.
 
@@ -18,7 +18,7 @@ Requirement codes delivered here: PE7, PE8, CO1.
 
 **In scope.**
 
-- A route inventory, and an entry in `routes.yaml` for every route built in S01 to S22.
+- A route inventory, and an entry in `routes.yaml` for every route of S01 to S22.
 - One derived action, `own_data.use`, for the rule "a route serving only the caller's own data" (security.md section 6).
 - The generator: cases built from `routes.yaml` and `actions.yaml`; an oracle written apart from the check; one request builder per route; assertions on result sets.
 - Probe routes, in the test application only, that exercise each of the 13 cell kinds and a list.
@@ -64,8 +64,8 @@ Reached through S22 (TESTED before this stage starts): every route of S01, S05, 
 
 ## Implementation activities
 
-1. **Inventory.** `tools/permissions/list-routes` prints every route of the running program (method, path, module, registry class). Compare it with the OpenAPI snapshot. Record the count in Progress notes.
-2. **`own_data.use`.** Add it to `actions.yaml`: `source: derived`, the rule's words from security.md section 6, all seven roles `{scope: own}`. Extend the `routes.yaml` schema so that `action` is required for every class except `public`; for `member` and `device-upload` it names the row the route rests on and does not change how the class is checked.
+1. **Inventory.** `tools/permissions/list-routes` prints every route of the running program (method, path, module, registry class, the `test_only` flag). Compare it with the OpenAPI snapshot, which leaves out S09's two test-only routes. Record the count in Progress notes.
+2. **`own_data.use`.** Add it to `actions.yaml`: `source: derived`, the rule's words from security.md section 6, all seven roles `{scope: own}`. Extend the `routes.yaml` schema so that `action` is required for every class except `public`; for `member` and `device-upload` it names the row the route rests on and does not change how the class is checked. Add an optional `test_only` flag, as S09's registry flag: such an entry must match a route wherever the test routes are mounted (development and test), and S22's "every entry is a route" check skips it where they are absent (live).
 3. **Enter every route** as the table under API changes says. Remove any list of "not yet mapped" routes that S22 left; from now on a route with no entry fails CI with no exception.
 4. **Move handlers onto the check.** Any handler that still limits rows by its own code (the own-entries list of S18 is one) calls `scope_filter` instead. Its interface tests must pass unchanged.
 5. **Contact view.** `server/app/core/contact/`: `contact_view(caller, target, purpose)` returns `name`, `mobile` and `mobile_last4`. Both number fields are null when the target holds a live owner or super admin assignment and the caller holds neither, unless the caller is the target. `mobile` is filled only for a purpose on a short coded list (`call`), otherwise only the last four digits. A CI search fails any other code that puts a member's `mobile` column into an answer.
@@ -99,18 +99,19 @@ Phone database: none.
 
 No route is added, removed or changed in shape. The OpenAPI snapshot must show no difference in paths or fields.
 
-**Entries added to `routes.yaml`.** Paths not written here are read from the OpenAPI snapshot; the stage that built the route fixed them.
+**Entries added to `routes.yaml`.** Paths not written here are read from the OpenAPI snapshot; the stage that builds the route fixes them.
 
-| Route | Built in | Class | Rests on | Subject | Note |
+| Route | From | Class | Rests on | Subject | Note |
 | --- | --- | --- | --- | --- | --- |
 | `GET /v1/health/live`, `GET /v1/health/ready` | S01 | `public` | none | none | |
 | OTP request, OTP verify | S05 | `public` | none | none | Limits are security.md section 10 |
 | Session refresh, session end | S05 | as S05 declared it | `own_data.use` | none | |
 | `POST /v1/sync/batch` | S08 | `device-upload` | `household.enrol` | none | Completes S22's entry |
+| `PUT /v1/test/faults`, `DELETE /v1/test/faults` | S09 | `public`, `test_only: true` | none | none | Present only in development and test with `FAULT_SWITCHES_ENABLED`, where the "exactly 1 entry" check covers them; absent on live and from the OpenAPI snapshot |
 | `POST /v1/sync/checkin` | S17 | `device-upload` | `own_data.use` | none | |
 | `GET /v1/reference/forms` | S10 | `member` | `household.enrol` | none | Reference data needed to enrol |
 | Place-list changes | S14, S17 | `member` | `household.enrol` | none | |
-| The "already counted" check, and the location rule if it has a route | S15 | `member` | `household.enrol` | none | 40 a day and the log stay as S15 built them |
+| `POST /v1/households/already-counted` | S15 | `member` | `household.enrol` | none | 40 a day and the log stay as S15 defines them. The location rules have no route of their own: they travel in the forms answer |
 | `GET /v1/me/entries` | S18 | `member` | `entries.read_own` | list, own | Moves onto `scope_filter` |
 | `PUT /v1/me/language` | S18 | `member` | `own_data.use` | none | |
 | `PUT /v1/me/step-up-secret`, `POST /v1/step-up/challenge`, `POST /v1/step-up/probe` | S19 | `member` | `own_data.use` | none | The probe is absent on live |
@@ -124,7 +125,7 @@ Reference routes rest on `household.enrol` because every role holds that row for
 | --- | --- | --- |
 | Anonymous | 401 `sign_in_required` (S02) | 401 `sign_in_required` |
 | Switched off | `member_switched_off` | The session is refused; the upload credential is accepted and the record is held |
-| Frozen | `frozen` | The session is refused; the upload credential is accepted and the record is held |
+| Frozen | `frozen` | `frozen`; the case sends the session only, as the phone does. The phone uses the credential only after `member_switched_off`, `phone_replaced` or `phone_lost` (security.md section 4), so a frozen member's records wait on the phone (S26) until the account is unfrozen (S41) and the member signs in again by OTP. A credential sent anyway is the last row's case |
 | Replaced phone | `phone_replaced` | The session is refused; the upload credential is accepted and the record is held |
 | Upload credential alone | `credential_not_allowed` | Accepted; the record is held |
 
