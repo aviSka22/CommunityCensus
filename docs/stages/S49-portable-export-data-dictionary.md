@@ -40,8 +40,9 @@ Requirement codes delivered here: none; owner requirement PA-09 and PA-17; Part 
 - [S33](S33-approvals-audit-trail.md): `register_kind`, `create_request`, `decide`; the policy entry `full_export_release` (registered, off); the Approvals screen and Approval request view; the audit catalogue with its `owner_alert` and `digest` marks and its coverage checks.
 - [S44](S44-backups-restore-drills-migration-rehearsal.md): the restore target; `ops/offline-copy/make` and `retire`; `ops/drill/run` and its ten steps; the erasure-list step and its record in `backup_run.checks`; `backup_run` with `run_id`; the recovery suite and the 10,000-household set.
 - [S48](S48-analytics-proof-reports-contract.md): the `analytics-30l` recipe and loader, and the hardware record.
+- [S46](S46-procedures-operations-documents.md): the runbook page form, its checker and `docs/handover.md`, which this stage's export page follows.
 
-Reached through them (already TESTED): the ledger and its two hash rules, `tools/datadict/check`, the audit writer (S02); the backup public-key encryption and the compose stack (S03); stored submission bytes (S06, S08); form, question, option, consent and sub-community tables (S10); `area`, `area_alias` (S14); `actions.yaml` and the generated tests (S22, S23); the Team landing's row registry (S28); `send_alert` and the privacy canary (S30); the workflow tables of S37 to S40; the owner alert function and the digest (S41). By roadmap order S46's page form and `docs/handover.md` exist; if not, the page follows `.claude/rules/ops.md` and is checked when S46's checker exists.
+Reached through them (already TESTED): the ledger and its two hash rules, `tools/datadict/check`, the audit writer (S02); the backup public-key encryption and the compose stack (S03); stored submission bytes (S06, S08); form, question, option, consent and sub-community tables (S10); `area`, `area_alias` (S14); `actions.yaml` and the generated tests (S22, S23); the Team landing's row registry (S28); `send_alert` and the privacy canary (S30); the workflow tables of S37 to S40; the owner alert function and the digest (S41).
 
 **Inputs and stand-ins.**
 

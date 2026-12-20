@@ -64,7 +64,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S05](stages/S05-welcome-otp-sessions.md) | Welcome, language, OTP sign-in and sessions | PLANNED | S02, S04 |
 | [S06](stages/S06-encrypted-store-record-bytes.md) | Encrypted store, per-member database and record bytes | PLANNED | S04, S05 |
 | [S07](stages/S07-core-form-save.md) | The fixed core form and Save | PLANNED | S06 |
-| [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | PLANNED | S02, S05 |
+| [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | PLANNED | S02, S05, S06 |
 | [S09](stages/S09-sender-fault-harness-phase1.md) | Phone sender, fault harness and Phase 1 acceptance | PLANNED | S03, S07, S08 |
 
 ## Phase 2. Complete collection, offline hardened (master plan Stage 2)
@@ -75,28 +75,28 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S11](stages/S11-form-engine-conditions-checks.md) | Form engine: conditions, checks and form behaviour | PLANNED | S04, S10 |
 | [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | PLANNED | S07, S11 |
 | [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | PLANNED | S12 |
-| [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | PLANNED | S10, S12 |
+| [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | PLANNED | S10, S12, S13 |
 | [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | PLANNED | S13, S14 |
-| [S16](stages/S16-full-sync-engine.md) | The full sync engine | PLANNED | S09 |
-| [S17](stages/S17-checkins-secured-trim-reconciliation.md) | Check-ins, the secured marker, trimming and nightly reconciliation | PLANNED | S03, S10, S14, S16 |
+| [S16](stages/S16-full-sync-engine.md) | The full sync engine | PLANNED | S09, S12, S13 |
+| [S17](stages/S17-checkins-secured-trim-reconciliation.md) | Check-ins, the secured marker, trimming and nightly reconciliation | PLANNED | S03, S10, S13, S14, S15, S16 |
 | [S18](stages/S18-home-my-entries-settings-shell.md) | Home, My entries, sync details and the settings shell | PLANNED | S13, S16, S17 |
 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | App lock, step-up proof, guarded sign-out and nudges | PLANNED | S18 |
-| [S20](stages/S20-practice-mode.md) | Practice mode | PLANNED | S13, S18 |
+| [S20](stages/S20-practice-mode.md) | Practice mode | PLANNED | S13, S15, S18, S19 |
 | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | Upgrade safety, low-cost phone speed and Phase 2 acceptance | PLANNED | S14, S15, S19, S20 |
 
 ## Phase 3. People, roles and access, then the pilot (master plan Stage 3 and the pilot)
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S22](stages/S22-assignments-permission-matrix-check.md) | Assignments, the permission matrix and the one check | PLANNED | S05, S14, S17 |
-| [S23](stages/S23-permission-retrofit-generated-tests.md) | Permission retrofit, generated tests and response scans | PLANNED | S22 |
+| [S22](stages/S22-assignments-permission-matrix-check.md) | Assignments, the permission matrix and the one check | PLANNED | S05, S14, S17, S19 |
+| [S23](stages/S23-permission-retrofit-generated-tests.md) | Permission retrofit, generated tests and response scans | PLANNED | S15, S18, S19, S22 |
 | [S24](stages/S24-invitations-otp-protection.md) | Invitations and OTP protection | PLANNED | S18, S19, S23 |
-| [S25](stages/S25-onboarding-profile-photo-settings.md) | Onboarding, profile, photo and settings | PLANNED | S03, S18, S24 |
+| [S25](stages/S25-onboarding-profile-photo-settings.md) | Onboarding, profile, photo and settings | PLANNED | S03, S15, S18, S24 |
 | [S26](stages/S26-phone-binding-sessions-pinning-inbox.md) | Phone binding, sessions, the pinned connection and the inbox | PLANNED | S16, S17, S19, S23, S25 |
 | [S27](stages/S27-member-lifecycle-held-list.md) | Member lifecycle and the held list | PLANNED | S23, S26 |
 | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | Team tab, organisations and the viewing switch | PLANNED | S17, S24, S25, S27 |
-| [S29](stages/S29-release-build-pipeline.md) | Release build pipeline, signing and over-the-air updates | PLANNED | S21 |
-| [S30](stages/S30-observability-pilot-readiness.md) | Observability baseline and pilot readiness | PLANNED | S03, S17, S29 |
+| [S29](stages/S29-release-build-pipeline.md) | Release build pipeline, signing and over-the-air updates | PLANNED | S21, S26 |
+| [S30](stages/S30-observability-pilot-readiness.md) | Observability baseline and pilot readiness | PLANNED | S03, S17, S22, S23, S29 |
 | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | Demonstration sign-in, Phase 3 acceptance and the pilot build | PLANNED | S21, S28, S29, S30 |
 | [S32](stages/S32-pilot-two-taluks.md) | Pilot in two taluks, and its fixes (field stage, gate G1) | PLANNED | S31 |
 
@@ -104,15 +104,15 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S33](stages/S33-approvals-audit-trail.md) | Approvals mechanism and the audit trail in full | PLANNED | S28 |
-| [S34](stages/S34-daily-totals-basic-overview.md) | Daily totals and the basic overview | PLANNED | S17, S28 |
+| [S33](stages/S33-approvals-audit-trail.md) | Approvals mechanism and the audit trail in full | PLANNED | S28, S31 |
+| [S34](stages/S34-daily-totals-basic-overview.md) | Daily totals and the basic overview | PLANNED | S17, S28, S31 |
 | [S35](stages/S35-map-data-area-figures.md) | Map data pipeline and area figures | PLANNED | S14, S34 |
 | [S36](stages/S36-map-screen-assignment.md) | The district and taluk map screen, with assignment | PLANNED | S28, S35 |
 | [S37](stages/S37-duplicate-finding-review.md) | Duplicate finding and review | PLANNED | S33, S34 |
-| [S38](stages/S38-held-records-corrections.md) | Held records and corrections | PLANNED | S27, S33 |
-| [S39](stages/S39-withdrawals-erasure-family-requests.md) | Withdrawals, erasure and families' requests | PLANNED | S33, S38 |
-| [S40](stages/S40-quality-marker-verification-calls.md) | Quality marker and verification calls | PLANNED | S34, S37 |
-| [S41](stages/S41-owner-alerts-digest-push-freeze.md) | Owner alerts, the daily digest, push and account freeze | PLANNED | S26, S33 |
+| [S38](stages/S38-held-records-corrections.md) | Held records and corrections | PLANNED | S27, S33, S34, S37 |
+| [S39](stages/S39-withdrawals-erasure-family-requests.md) | Withdrawals, erasure and families' requests | PLANNED | S33, S34, S37, S38 |
+| [S40](stages/S40-quality-marker-verification-calls.md) | Quality marker and verification calls | PLANNED | S34, S35, S37, S38, S39 |
+| [S41](stages/S41-owner-alerts-digest-push-freeze.md) | Owner alerts, the daily digest, push and account freeze | PLANNED | S26, S33, S40 |
 | [S42](stages/S42-status-card-ledger-checksum.md) | The status card and the ledger checksum to owners | PLANNED | S17, S33, S34, S41 |
 | [S43](stages/S43-register-rebuild-phase4-acceptance.md) | Register rebuild, recovery tests and Phase 4 acceptance | PLANNED | S36, S37, S38, S39, S40, S41, S42 |
 
@@ -121,13 +121,13 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
 | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md) | Backups in full, restore drills and migration rehearsal | PLANNED | S03, S43 |
-| [S45](stages/S45-monitoring-alerts.md) | Monitoring and alerts in full | PLANNED | S30, S41, S43 |
+| [S45](stages/S45-monitoring-alerts.md) | Monitoring and alerts in full | PLANNED | S30, S41, S43, S44 |
 | [S46](stages/S46-procedures-operations-documents.md) | Written procedures and operations documents | PLANNED | S44, S45 |
-| [S47](stages/S47-named-data-request-weekly-sheet.md) | The named data request route and the weekly totals sheet | PLANNED | S33, S34, S41 |
+| [S47](stages/S47-named-data-request-weekly-sheet.md) | The named data request route and the weekly totals sheet | PLANNED | S33, S34, S41, S46 |
 | [S48](stages/S48-analytics-proof-reports-contract.md) | Proof for later analytics and the reports contract | PLANNED | S34, S37 |
-| [S49](stages/S49-portable-export-data-dictionary.md) | Portable export and the data dictionary | PLANNED | S33, S44, S48 |
-| [S50](stages/S50-in-app-help-training.md) | In-app help and training material | PLANNED | S20, S21, S28 |
-| [S51](stages/S51-load-performance-testing.md) | Load and performance testing | PLANNED | S44, S47, S48, S49 |
+| [S49](stages/S49-portable-export-data-dictionary.md) | Portable export and the data dictionary | PLANNED | S33, S44, S46, S48 |
+| [S50](stages/S50-in-app-help-training.md) | In-app help and training material | PLANNED | S20, S21, S28, S39 |
+| [S51](stages/S51-load-performance-testing.md) | Load and performance testing | PLANNED | S44, S45, S47, S48, S49 |
 | [S52](stages/S52-security-testing-hardening.md) | Security testing and hardening | PLANNED | S46, S47, S49, S50 |
 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | Update rehearsal, upgrade tests and the device protocol | PLANNED | S29, S50, S51 |
 | [S54](stages/S54-android-release-readiness-go-live.md) | Android release readiness and the go-live checklist | PLANNED | S51, S52, S53 |
@@ -136,8 +136,8 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S55](stages/S55-announcements.md) | Announcements | PLANNED | S36, S41 |
-| [S56](stages/S56-forms-area-data-team.md) | The Forms area for the data team | PLANNED | S10, S15, S33, S41 |
+| [S55](stages/S55-announcements.md) | Announcements | PLANNED | S36, S41, S50 |
+| [S56](stages/S56-forms-area-data-team.md) | The Forms area for the data team | PLANNED | S10, S15, S33, S34, S38, S41, S50 |
 | [S57](stages/S57-iphone-complete-release-acceptance.md) | iPhone verification, the complete release and first-release acceptance | PLANNED | S54, S55, S56 |
 
 ## After the first release

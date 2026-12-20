@@ -39,8 +39,9 @@ Requirement codes delivered here: EN4, EN8 (completed: photo, role and area; the
 - [S03](S03-deployable-package-backup-scripts.md): the file-store interface (`put`, `get`, `exists`, `link`), the `files` bucket, `files.link_seconds` 300, the stand-in S3-compatible store in the compose stack.
 - [S18](S18-home-my-entries-settings-shell.md): the Home profile row (initials and name), the Settings row registry, the tab shell, the device preferences store, the pattern of a change sent at the next contact (language).
 - [S24](S24-invitations-otp-protection.md): conversion of an invitation into a member at first sign-in; the phone table `own_profile` filled from `GET /v1/me/assignments` at sign-in and each check-in.
+- [S15](S15-location-duplicate-warnings.md): "Why we ask for location" and its once-only rule, shown as an onboarding step.
 
-Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, choice row, text field, dialog, screenshot harness), S05 (Welcome and language, Mobile number, OTP, This number is not invited, the root navigator and start-up gate skeleton, `member`, sessions), S15 (Why we ask for location and its once-only rule), S19 (Set PIN, Why we ask for alerts, `requiredPinLength`, the app-lock gate), S22 (`GET /v1/me/assignments`, `leaders_above.read`, the one check), S23 (`contact_view`, the generator, the PE8 response scan).
+Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, choice row, text field, dialog, screenshot harness), S05 (Welcome and language, Mobile number, OTP, This number is not invited, the root navigator and start-up gate skeleton, `member`, sessions), S19 (Set PIN, Why we ask for alerts, `requiredPinLength`, the app-lock gate), S22 (`GET /v1/me/assignments`, `leaders_above.read`, the one check), S23 (`contact_view`, the generator, the PE8 response scan).
 
 **Inputs and stand-ins.**
 

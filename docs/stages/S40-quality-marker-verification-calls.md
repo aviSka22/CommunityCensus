@@ -40,10 +40,12 @@ Requirement codes delivered here: QL7, QL8.
 
 - [S34](S34-daily-totals-basic-overview.md): the collection-day rule, the per-member figures function, the additive fields on S28's members list and member profile, and the Team landing figures.
 - [S37](S37-duplicate-finding-review.md): `duplicate_candidate` in state `marked` with the set-aside household, for the duplicates check; the event-applier registry and the projector's derivation step that `form_seconds` joins.
+- [S35](S35-map-data-area-figures.md): taluk shapes on `area`, used by the "far from the village" reason and skipped where a shape is null.
+- [S38](S38-held-records-corrections.md): `POST /v1/corrections`, behind the "Request correction" button.
+- [S39](S39-withdrawals-erasure-family-requests.md): `POST /v1/withdrawals` and its source registry, behind "Propose withdrawal"; `columns.yaml` and `erase_household`, which this stage's new columns join.
 
 Reached through them: `household`, `person`, the projector and `household.consent_at` (S02, S08, S13); the location reading on the household (S15); areas and ancestry (S14, S22); actions `verification.call`, `task.read.verification`, `team.read` and `assert_not_own`, the one check and `scope_filter` (S22, S23); system notices (S26); the shared "counted" filter (S27); the members list, member profile, `task_bound` hook and Team landing (S28); the audit catalogue (S33); `job_schedule`, `config` (S02); the step-up proof is not needed here (security.md section 3 names approvals and changes to people and forms).
 
-By the order of work, not dependencies: taluk shapes on `area` (S35), used by the "far from the village" reason and skipped where a shape is null; `POST /v1/corrections` (S38) and `POST /v1/withdrawals` (S39). If S38 or S39 is not TESTED when this stage runs, its button is left out and listed in Progress notes.
 
 **Inputs and stand-ins.**
 

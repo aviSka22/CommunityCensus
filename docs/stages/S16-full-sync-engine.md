@@ -39,8 +39,10 @@ Requirement codes delivered here: SY3 (no move discards an unsent record; the tr
 
 **Earlier stages.**
 - [S09](S09-sender-fault-harness-phase1.md): the sender (`sender.ts`, `receipt-check.ts`, `keys.ts`, `transport.ts`, `triggers.ts`), the credential fallback, `sync_attempt`, the `phone_status` keys `ledger_epoch` and `failed_receipts`, the server fault switches and `PUT /v1/test/faults`, the tier 1 harness and its named tests, the tier 2 Maestro flows, the recorder and `tools/fixtures/replay`.
+- [S12](S12-household-member-entry-review.md): the household and member entry flow, opened here on a change draft.
+- [S13](S13-drafts-consent-resume.md): the draft rules (drafts, resume, discard), which a change draft follows.
 
-Reached through S09: S08 (`POST /v1/sync/batch`, its answers, gzip accepted up to 6 MB, the hold rules), S06 (record store, `moves.ts` as data, `draft.base_rev`, device index, key manager, migration runner, Node adapter), S07 (Save, minimal Home), S05 (network client, session store, `upload.<member id>`, `auth.onSignedIn`), S03 (compose stack), S01 (`expo-network`, `expo-background-task`, emulator and simulator jobs). Also used, though the roadmap lists only S09: S12's entry flow, opened here on a change draft, and S13's draft rules (both come earlier in the order of work).
+Reached through S09: S08 (`POST /v1/sync/batch`, its answers, gzip accepted up to 6 MB, the hold rules), S06 (record store, `moves.ts` as data, `draft.base_rev`, device index, key manager, migration runner, Node adapter), S07 (Save, minimal Home), S05 (network client, session store, `upload.<member id>`, `auth.onSignedIn`), S03 (compose stack), S01 (`expo-network`, `expo-background-task`, emulator and simulator jobs).
 
 **Inputs and stand-ins.**
 

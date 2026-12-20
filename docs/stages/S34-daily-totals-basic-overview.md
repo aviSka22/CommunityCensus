@@ -44,6 +44,7 @@ Requirement codes delivered here: MA3, MA4, MA5.
 
 - [S17](S17-checkins-secured-trim-reconciliation.md): the `checkin` rows (time of each contact, the counts of records in each state the phone reported, the member and phone), the worker's nightly slot, and the reference-data routes this stage leaves unchanged.
 - [S28](S28-team-tab-organisations-viewing-switch.md): the Team landing with its "Your area" group and row registry, the Members list and Member profile (route and screens), the Viewing switch screen whose entry row sits on the Area overview, and the team-list rule that a leader never sees outside their area.
+- [S31](S31-demo-sign-in-phase3-pilot-build.md): the Phase 3 acceptance record and the pilot build. Through it everything before the pilot is an ancestor (S15, S21, S29, S30).
 
 Reached through them (already TESTED; not extra dependencies): the shared "counted" filter (S27); the actions `counts.read`, `team.read` and `expected_households.set`, the one check and `scope_filter` (S22, S23); `household`, `person`, `household_version` and the ledger (S02, S08); areas with fixed IDs and ancestry (S14, S22); `job`, `job_schedule`, `config`, the audit writer and the repeat-key helper (S02); the component "figure with its refresh time" and the screenshot harness (S04); the profile row on Home as the data team's entry (S18, S25); the synthetic generator (S01).
 

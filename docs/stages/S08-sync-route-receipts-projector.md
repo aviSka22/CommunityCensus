@@ -39,8 +39,9 @@ Requirement codes delivered here: SY5 and SY6 (server side), QL1 in part (every 
 **Earlier stages.**
 - [S02](S02-server-data-foundations.md): `submission`, `household`, `person`, the ledger service and `submission.received`, the append-only triggers and the erasure exception, the route registry and the closed device-upload resolver, the audit writer, `config`, the data dictionary check.
 - [S05](S05-welcome-otp-sessions.md): `member.state`, `member.frozen`, `device.binding_state`, `device.upload_credential_hash`, the session read, the member-entry script, the state answer codes.
+- [S06](S06-encrypted-store-record-bytes.md): byte format 1 (its decision record, JSON schema and test vectors), from which the projector is written.
 
-Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `server` CI job, synthetic generator). Also used, though the roadmap does not list it: S06's byte format 1 decision record, schema and vectors, from which the projector is written (S06 comes earlier in the order of work; its completion condition makes the record and vectors enough).
+Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `server` CI job, synthetic generator).
 
 **Inputs and stand-ins.**
 

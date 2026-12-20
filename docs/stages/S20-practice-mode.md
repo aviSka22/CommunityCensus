@@ -39,10 +39,12 @@ Requirement codes delivered here: none; supports the training of Part 19.
 
 - [S13](S13-drafts-consent-resume.md): the complete collection flow (consent, the declined screen, drafts, resume, discard), the draft and `declined_tally` tables, crash safety of a form.
 - [S18](S18-home-my-entries-settings-shell.md): the Settings row registry (the Practice row), the read models in `services/entries/` that must never see a practice row, Home and My entries.
+- [S15](S15-location-duplicate-warnings.md): the duplicate warnings and location step, which the practice provider replaces with no-ops.
+- [S19](S19-app-lock-step-up-sign-out-nudges.md): screenshot protection and the reminders, both switched off under the practice provider.
 
 Reached through those (already TESTED; not extra dependencies): S04 (the scaffold's practice slot, the banner component, the screenshot harness), S05 (member, start-up gates), S06 (the encrypted store behind a storage interface, key handling, backup exclusion, the free-space check), S07 (Save, the household reference), S10 to S12 (form definitions, engine, entry screens), S14 (place pickers), S16 (sync engine and its triggers), S17 (the check-in report).
 
-S15 (the duplicate warnings and location) and S19 (screenshot blocking, reminders) come earlier in the roadmap order but are not dependencies. This stage wires the parts of them that exist when it runs; S21 depends on all three and proves them together.
+S21 depends on this stage, S15 and S19 and proves them together.
 
 **Inputs and stand-ins.**
 
@@ -70,7 +72,7 @@ S15 (the duplicate warnings and location) and S19 (screenshot blocking, reminder
 6. **Banner and the practice Saved screen.** The scaffold's practice slot shows the banner whenever the context flag is on. The Saved screen has a practice form: no household reference, the practice sentences, and the buttons Practise another family (place kept) and Finish practice.
 7. **Exclusions by construction.** The practice store is never given to the sync engine, the read models, the check-in report, the reminder plan or the sign-out counts. It carries its own type, which those inputs refuse at compile time, and an import rule fails the build if code under `services/sync/`, `services/entries/`, `services/reminders/` or `network/` imports `services/practice/`.
 8. **Exclusions by switch.** Under the practice provider: Save counts in the practice file, with a fixed practice code in place of the device code, so the member's `ref_counter` (S06) is never read or raised; the online duplicate helper is the no-op; a declined answer writes only to the practice file; a practice Save is not a sync trigger. The on-phone duplicate checks read the practice file only.
-9. **Screenshot blocking.** Export `practiceActive` so that the `protect` flag of S19 is off on screens under the practice provider. If S19 is TESTED, replace its constant with this value here.
+9. **Screenshot blocking.** Export `practiceActive`, and make S19's protection off on screens under the practice provider: practice data is make-believe, and the training stills of S50 are taken there.
 10. **Self-check line** (test builds only): practice file present or absent, its row count, and the session value.
 11. **Wording, flows and documents.** Keys in both language files; Maestro and screenshot flows; the documents under Documentation updates.
 
@@ -182,7 +184,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 ## Handoff
 
 - S21 receives the exclusion tests and runs them in the soak and upgrade tests (a leftover practice file must change nothing), and proves the S15 warnings, the S19 reminders and screenshot blocking together with practice.
-- S15, if built after this stage, supplies the online duplicate helper through the collection context; the practice provider keeps the no-op.
+- S15's online duplicate helper reaches the collection flow through the collection context; the practice provider replaces it with a no-op, so no practice entry is checked against the server.
 - S29: the practice file is outside the publish guard, because it is recreated, never migrated.
 - S31 and S32: the pilot build contains practice, and pilot training uses it.
 - S50 adds the Help link to the Practice screen, shows the three rules after Finish practice, and makes its stills and video shot lists from practice screens.

@@ -40,10 +40,10 @@ Requirement codes delivered here: none; supports the training of Part 19 and the
 - [S20](S20-practice-mode.md): the Practice screen, its Finish state where the three rules are added, the practice flow and banner used for stills and shot lists.
 - [S21](S21-upgrade-speed-phase2-acceptance.md): the download-size job, the screenshot matrix at three window sizes, the findings of the first usability trial, the protocol format in `docs/test-records/`.
 - [S28](S28-team-tab-organisations-viewing-switch.md): the Team screens that the leaders' session outline and the administrators' guide describe.
+- [S39](S39-withdrawals-erasure-family-requests.md): the families' requests (topic 5); through it S38's correction request (topic 4) and S33's approvals.
 
 Reached through those (already TESTED; not extra dependencies): S04 (card, list row, screenshot harness), S05 and S24 to S27 (sign-in, invitation, onboarding, lost phone, ask to leave), S12 to S15 (the collection flow), S18 (the Settings row registry, Home, Sync details, My entries), S19 (reminders, sign-out wording, the screenshot rule).
 
-By roadmap order S33 to S49 are also built before this stage, though they are not dependencies. Topic 4 describes the correction request of S38 and topic 5 the families' requests of S39. If either is not TESTED when this stage runs, its sentences are left out and listed in Progress notes.
 
 **Inputs and stand-ins.**
 

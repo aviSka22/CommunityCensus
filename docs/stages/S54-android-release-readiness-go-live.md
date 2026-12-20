@@ -43,7 +43,7 @@ Requirement codes delivered here: OP4 (production deployment readiness; monitori
 - [S52](S52-security-testing-hardening.md): the findings register and the outside firm's row; the APK scan on the candidate; the go-live line "no serious security finding open".
 - [S53](S53-update-rehearsal-upgrade-device-protocol.md): the candidate that passed the upgrade matrix (the matrix as a gate step), the update rehearsal record, the device results, and `docs/test-records/phase-5/acceptance.md` begun.
 
-Reached through those (already TESTED; not extra dependencies): S29 (`cut`, the release job, `assert-build`, the archive, `preflight`, `app-versions`, `docs/release-checklist.md`, `release-app.md`, the Update screen's store mode); S31 (demonstration members, `ops/smoke`, `pilot-preflight`, `pilot-build.md`); S46 (the procedures, the support process, roles and duties, `docs/handover.md`, `check-runbooks`); S50 (training material and the trial protocol); S44 (`migration_rehearsal`, `restore_point`, the drills); S45 (monitoring); S47 (the request-route rehearsal); S49 (the export in the offline copy); S43 (the Phase 4 record, `tools/checks/phase-codes`); S30 (`check-field-verification`); S25 (the privacy notice text); S24 (the pattern of `GET /join`); S21 (`usability-trial.md`, the screenshot matrix at three window sizes); S32 (the support log's lessons, wave 0); S17 and S18 (the minimum build in the check-in; Update required).
+Reached through those (TESTED before this stage starts): S29 (`cut`, the release job, `assert-build`, the archive, `preflight`, `app-versions`, `docs/release-checklist.md`, `release-app.md`, the Update screen's store mode); S31 (demonstration members, `ops/smoke`, `pilot-preflight`, `pilot-build.md`); S46 (the procedures, the support process, roles and duties, `docs/handover.md`, `check-runbooks`); S50 (training material and the trial protocol); S44 (`migration_rehearsal`, `restore_point`, the drills); S45 (monitoring); S47 (the request-route rehearsal); S49 (the export in the offline copy); S43 (the Phase 4 record, `tools/checks/phase-codes`); S30 (`check-field-verification`); S25 (the privacy notice text); S24 (the pattern of `GET /join`); S21 (`usability-trial.md`, the screenshot matrix at three window sizes); S17 and S18 (the minimum build in the check-in; Update required).
 
 **Inputs and stand-ins.**
 
@@ -57,6 +57,7 @@ Reached through those (already TESTED; not extra dependencies): S29 (`cut`, the 
 | Five to eight older members and a facilitator for the second round | The protocol, ready to run | G2 |
 | Owners to sign; the committee's choice of first districts and the order of taluks (D6, D8) | The checklist and wave plan with those lines open | G2 |
 | A provisional closing date (D15) | The checklist line left open | G2 (provisional); G3 (decided) |
+| The pilot's lessons: its support log and wave 0 (S32, a field stage that is not a dependency) | The second round follows S21's protocol alone; the wave plan starts from Part 19 | G2 |
 
 ## Read first
 

@@ -40,8 +40,10 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 
 - [S27](S27-member-lifecycle-held-list.md): the read-only held list and its route, the Held records screen, the hold reasons on the household, the action `held.review`, and the shared "counted" filter.
 - [S33](S33-approvals-audit-trail.md): `assert_not_own`, the risky-action pattern with a step-up proof on every decision, the audit catalogue and its coverage check, the approval notice pattern.
+- [S34](S34-daily-totals-basic-overview.md): the Data team landing and its row registry; the recomputation of totals after an applier runs.
+- [S37](S37-duplicate-finding-review.md): the event-applier registry (`register_events.py`) and `apply_register_event`, into which this stage writes its three appliers.
 
-Reached through them: the projector, the version tables and the register (S02, S08); the event-applier registry and `apply_register_event` (S37, by the order of work; if absent, create it as S37 describes); form definitions on the server and the phone (S10); the own-record status list and the `server_status` flag (S17); Record view and "Held or returned record" (S18); the actions `correction.raise`, `correction.approve`, `correction.apply`, `task.read.held`, `task.read.correction`, `task.read.correction_apply` (S22); system notices (S26); "A record in my area" (S28); the Data team landing and its row registry, and the recomputation of totals (S34).
+Reached through them: the projector, the version tables and the register (S02, S08); form definitions on the server and the phone (S10); the own-record status list and the `server_status` flag (S17); Record view and "Held or returned record" (S18); the actions `correction.raise`, `correction.approve`, `correction.apply`, `task.read.held`, `task.read.correction`, `task.read.correction_apply` (S22); system notices (S26); "A record in my area" (S28).
 
 **Inputs and stand-ins.**
 

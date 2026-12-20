@@ -40,8 +40,10 @@ Requirement codes delivered here: SY3 (the one trim path), SY8 (versions reporte
 - [S10](S10-versioned-form-definitions.md): `GET /v1/reference/forms` (marker, pages, `test_group`), `member.form_test_group`, the phone's `form_state` and definition store, its app-open fetch.
 - [S14](S14-place-lists-pickers.md): `GET /v1/reference/places` (`list_id`, version, pages), `places.db` with `place_meta`, its app-open fetch.
 - [S16](S16-full-sync-engine.md): `applyMove` and its evidence kinds, `beforeBatches`, the run loop, the generator, `failure-table.yaml`.
+- [S13](S13-drafts-consent-resume.md): `declined_tally`, which the check-in reports.
+- [S15](S15-location-duplicate-warnings.md): `household_key`, which the trim step keeps on the phone.
 
-Reached through them: S02 (ledger service, `ledger_head.epoch`, `verify_chain`, `verify_submissions`, `verify_audit_checkpoints`, `job` and `job_schedule`, audit, repeat-key helper, `config`); S05 (sessions, `device` columns, the device function); S06 (`record`, `revision`, `receipt`, `phone_status`, the runner, `verifyAllHashes`, device index); S08 (`receipt_log`, `sign_text`, keys, resolver); S09 (trusted keys, fault switches, replay); S13 (`declined_tally`); S15 (`household_key`).
+Reached through them: S02 (ledger service, `ledger_head.epoch`, `verify_chain`, `verify_submissions`, `verify_audit_checkpoints`, `job` and `job_schedule`, audit, repeat-key helper, `config`); S05 (sessions, `device` columns, the device function); S06 (`record`, `revision`, `receipt`, `phone_status`, the runner, `verifyAllHashes`, device index); S08 (`receipt_log`, `sign_text`, keys, resolver); S09 (trusted keys, fault switches, replay).
 
 **Inputs and stand-ins.**
 

@@ -38,6 +38,7 @@ Requirement codes delivered here: QL9 (the audit trail in full; alerts and the d
 **Earlier stages.**
 
 - [S28](S28-team-tab-organisations-viewing-switch.md): the Team landing with its "Waiting for you" group, where the Approvals row and its count go; team lists and the member profile, used to show who a people request names; the `task_bound` hook.
+- [S31](S31-demo-sign-in-phase3-pilot-build.md): the Phase 3 acceptance record and the pilot build. Through it everything before the pilot is an ancestor, including S30's privacy canary and `send_alert`, which this stage's criteria use.
 
 Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoint, `job`, `job_schedule`, `config` and the repeat-key helper (S02); `require_step_up` and the phone's `prove()` (S19); the one check, `second_person`, `with_owner`, `assert_not_own`, `routes.yaml` (S22) and the generated tests (S23); the invite route and invitation table (S24); system notices as kind and parameters, and the inbox (S26); the switch-off function and its cap of 20 (S27); the privacy canary (S30).
 

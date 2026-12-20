@@ -37,8 +37,11 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - [S15](S15-location-duplicate-warnings.md): `location_rule`, its `apply` function under S10's advisory lock, the rule in the forms answer, the phone's `ruleFor`.
 - [S33](S33-approvals-audit-trail.md): `register_kind`, the `form_change` policy (one data team confirmer; core: data team and owner), Approvals and Approval request, the audit catalogue.
 - [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` with kind `form_change`, push titles, the digest.
+- [S34](S34-daily-totals-basic-overview.md): the Data team landing's row registry, where the Forms row goes.
+- [S38](S38-held-records-corrections.md): "Not asked" in a correction request, which this stage's offline-form test relies on.
+- [S50](S50-in-app-help-training.md): `docs/guides/administrators-guide.md`, where this stage writes its chapter on the Forms area.
 
-Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (collection screens), S17 (`checkin.form_version_in_use`), S22 (`form.draft`, `form.publish`, `location_rule.set`, `form_version.withdraw`, the `core_questions_only` cell), S26 (`send_notice`), S34 (the Data team landing row registry), S38 ("Not asked" in a correction request).
+Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (collection screens), S17 (`checkin.form_version_in_use`), S22 (`form.draft`, `form.publish`, `location_rule.set`, `form_version.withdraw`, the `core_questions_only` cell), S26 (`send_notice`).
 
 **Inputs and stand-ins.**
 

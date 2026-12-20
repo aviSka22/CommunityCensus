@@ -45,10 +45,11 @@ Requirement codes delivered here: OP4 in part (the baseline before the pilot; mo
 - [S03](S03-deployable-package-backup-scripts.md): the container image and compose stack; typed configuration with its live guards; `ops/smoke`; `ops/runbooks/first-deploy.md`; `ops/secrets-inventory.md`; the written access policy (named accounts, two-step sign-in, logged database access); the nightly off-site copy job and `backup_run`.
 - [S17](S17-checkins-secured-trim-reconciliation.md): the `checkin` rows (app and system version, phone model, form and schema version, failed-receipt count); the nightly reconciliation and chain check with `reconciliation_run` and its report hook; the list of nightly jobs.
 - [S29](S29-release-build-pipeline.md): the six request headers in the request context; the build archive with source maps; `tools/release/symbolicate`; `ops/release/builds.json`.
+- [S22](S22-assignments-permission-matrix-check.md): the matrix files `actions.yaml` and `routes.yaml`, where the one new route is declared.
+- [S23](S23-permission-retrofit-generated-tests.md): the generated tests and response scans, run over the new route.
 
 Reached through these (not extra dependencies): S01 (structured logging with the redaction rule, health routes, the error shape, the synthetic generator, CI emulator jobs); S02 (route registry, `config`, `job` and `job_schedule`, the worker, audit); S04 (the error state of a screen); S09 (server fault switches, the timing probes of the self-check screen); S16 (the sync run's result codes).
 
-Also used, earlier in the roadmap order but not a listed dependency: the matrix files of S22 and the generated tests of S23, for the one new route.
 
 **Inputs and stand-ins.**
 

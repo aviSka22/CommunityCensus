@@ -42,7 +42,8 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 - [S30](S30-observability-pilot-readiness.md): structured logs; `POST /v1/diagnostics`, `diagnostic_event` and its `measure` rows; the app reporter; the privacy canary; `send_alert` and its once-in-30-minutes rule; the baseline rules (sync success, reconciliation difference, chain break, a failed nightly job, certificate and domain expiry); the heartbeat wrapper and the five-minute worker ping; `tools/monitoring-standin/`; `ops/daily-check`; `monitoring-setup.md`.
 - [S41](S41-owner-alerts-digest-push-freeze.md): the owner alert function (inbox security class, push as the bell), the daily digest, the alert kinds of Part 9, and the system-notice sender for leaders.
-- [S43](S43-register-rebuild-phase4-acceptance.md): the tampered-ledger test and the 10,000-household synthetic set. Through S43 this stage also reads `reconciliation_run` and the chain check (S17), `checkin` (S17), `backup_run` (S03, S44 extends it), the named super admin (S42) and the audit kinds of S33.
+- [S43](S43-register-rebuild-phase4-acceptance.md): the tampered-ledger test and the 10,000-household synthetic set. Through S43 this stage also reads `reconciliation_run` and the chain check (S17), `checkin` (S17), `backup_run` (S03), the named super admin (S42) and the audit kinds of S33.
+- [S44](S44-backups-restore-drills-migration-rehearsal.md): `backup_run` kinds `drill` and `restore_verify`, the weekly restore timer and the host timers in `ops/timers/`, which this stage watches.
 
 **Inputs and stand-ins.**
 

@@ -36,8 +36,9 @@ Requirement codes delivered here: OP3.
 - [S33](S33-approvals-audit-trail.md): `register_kind`, `create_request`, `decide`, the `named_data_request` policy entry, Approvals and Approval request, the audit catalogue and coverage checks, the risky-action pattern.
 - [S34](S34-daily-totals-basic-overview.md): `daily_total`, the counted filter, the state row, `GET /v1/overview` (the equality test).
 - [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` and kind `named_request`, the digest marks, push titles.
+- [S46](S46-procedures-operations-documents.md): the runbook page form and the breach page's line that this stage fills.
 
-Reached through them or earlier in the roadmap: the file-store interface and `files.link_seconds` 300 (S03); `area` and the district picker (S14); the actions `named_request.raise`, `named_request.approve`, `extract.freeze`, `weekly_sheet.read` (S22); `send_notice`, `inbox_item` (S26); the counted filter (S27); the Team landing row registry (S28); `send_alert` and the privacy canary (S30, Phase 3); the breach page and the runbook form (S46).
+Reached through them or earlier in the roadmap: the file-store interface and `files.link_seconds` 300 (S03); `area` and the district picker (S14); the actions `named_request.raise`, `named_request.approve`, `extract.freeze`, `weekly_sheet.read` (S22); `send_notice`, `inbox_item` (S26); the counted filter (S27); the Team landing row registry (S28); `send_alert` and the privacy canary (S30, Phase 3).
 
 **Inputs and stand-ins.**
 

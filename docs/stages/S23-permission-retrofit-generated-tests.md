@@ -41,8 +41,11 @@ Requirement codes delivered here: PE7, PE8, CO1.
 **Earlier stages.**
 
 - [S22](S22-assignments-permission-matrix-check.md): `actions.yaml`, `routes.yaml`, their schemas and loader; class `role`; caller resolution; `authorize` and `scope_filter`; the refusal codes and the `access.refused` audit entry; the condition hooks; the two-way route check; the permission-world fixture; the generated action table for the app.
+- [S15](S15-location-duplicate-warnings.md): its routes (the already-counted check and the location rule in the forms answer), retrofitted here.
+- [S18](S18-home-my-entries-settings-shell.md): the `me/*` routes, retrofitted here.
+- [S19](S19-app-lock-step-up-sign-out-nudges.md): the step-up routes, retrofitted here.
 
-Reached through S22 (already TESTED; not extra dependencies): every route of S01, S05, S08, S10, S14, S15, S17, S18 and S19, the route registry of S02, the OpenAPI snapshot, the recorded requests of the Phase 1 build (S09), and the synthetic generator.
+Reached through S22 (TESTED before this stage starts): every route of S01, S05, S08, S10, S14 and S17, the route registry of S02, the OpenAPI snapshot, the recorded requests of the Phase 1 build (S09), and the synthetic generator.
 
 **Inputs and stand-ins.**
 

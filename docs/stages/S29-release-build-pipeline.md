@@ -42,6 +42,7 @@ Requirement codes delivered here: none; supports SY8 (old versions keep uploadin
 **Earlier stages.**
 
 - [S21](S21-upgrade-speed-phase2-acceptance.md): the upgrade test (install an archived build, seed drafts and waiting records, install the new build, compare every hash); the phone schema version and the byte-format version as build constants; the specification of the publish guard; the archived Phase 2 build; the size and speed definitions.
+- [S26](S26-phone-binding-sessions-pinning-inbox.md): the API pin list (`api-pins.production.json`), whose presence and non-emptiness the release checks assert.
 
 Reached through S21 (already TESTED; not extra dependencies): S01 (three variants with placeholder IDs, the update client with a channel per variant and an embedded certificate, the runtime-version policy, CI emulator and simulator jobs, the OpenAPI snapshot); S02 (`config` table, audit with actor types); S03 (compose stack, `ops/secrets-inventory.md`, file-store interface); S06 (backup exclusion, cipher check, migration runner); S09 (the archived Phase 1 build, the request-fixture recorder, the self-check screen); S17 (the check-in answer: minimum app version, update channel, pilot flag); S18 (the Update available or required screen and the update-status service).
 

@@ -41,6 +41,7 @@ Requirement codes delivered here: PE1, PE2, PE7 (the check itself; it is proved 
 - [S05](S05-welcome-otp-sessions.md): `member`, `device` and `session`; the session read on every request (member state, phone binding) and its answers `session_expired`, `member_switched_off`, `phone_replaced`, `phone_lost`, `frozen`; the script that enters members.
 - [S14](S14-place-lists-pickers.md): the `area` table with the State row, 31 districts and 240 taluks at fixed IDs and the synthetic hoblis and villages; `server/app/core/areas/`.
 - [S17](S17-checkins-secured-trim-reconciliation.md): the check-in and reference-data routes, the last server routes of Phase 2. They must answer unchanged through the new caller resolution.
+- [S19](S19-app-lock-step-up-sign-out-nudges.md): the step-up proof and its server check (`require_step_up`), run before the handler of every route declared `step_up: true`.
 
 Reached through them: the route registry, audit writer, `config` table and repeat-key helper (S02); the synthetic generator and CI (S01); the upload credential on the sync routes (S08).
 

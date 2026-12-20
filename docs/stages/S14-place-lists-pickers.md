@@ -39,8 +39,9 @@ Requirement codes delivered here: CO3 (the place step). It also supplies the are
 **Earlier stages.**
 - [S10](S10-versioned-form-definitions.md): the reference fetch pattern (a marker, pages, an atomic apply, a fetch at app open), the operator-command and `load-base` pattern, and the rule that the register holds codes as received with no foreign key.
 - [S12](S12-household-member-entry-review.md): the collection flow and step frame, `lastPlace()`, and S07's fixed place screen mounted as step 2, which this stage replaces.
+- [S13](S13-drafts-consent-resume.md): the decline screen, where the place picker built here shows the remembered village with a Change button (PA-12).
 
-Reached through them, not direct dependencies: S02 (`config`, audit writer, route registry, data dictionary check), S04 (searchable picker with recent picks, list row), S06 (the migration runner), S07 (the fixed place list), S11 (`comparisonKey`, in TypeScript and Python), S13 (the decline screen).
+Reached through them, not direct dependencies: S02 (`config`, audit writer, route registry, data dictionary check), S04 (searchable picker with recent picks, list row), S06 (the migration runner), S07 (the fixed place list), S11 (`comparisonKey`, in TypeScript and Python).
 
 **Inputs and stand-ins.**
 
