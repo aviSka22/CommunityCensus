@@ -44,7 +44,7 @@ Requirement codes delivered here: none; Part 16 test 9 (the scans themselves wer
 - [S49](S49-portable-export-data-dictionary.md): `POST /v1/export-releases` (409 `kind_off`), `ops/export/run --release` and its refusals, the source guard, the completed data dictionary (the table list for the database attack).
 - [S50](S50-in-app-help-training.md): Help and Help topic, exempt from screenshot blocking; the stills and training documents for the string scan.
 
-Reached through them (already TESTED): the scans and their allow entries (S01); the two logins, append-only triggers and `erase_household` (S02); OTP, sessions, rotation and the live start-up checks (S05); the store and key handling (S06); the sync route and hold rules (S08); the fault switches and recorder, off on live (S09); the app lock, step-up `prove()` and the protected-screens list (S19); the matrix files and generated tests with the five special callers (S22, S23); OTP limits (S24); photo metadata stripping (S25); binding, pinning, inbox (S26); `assert-build` and the release candidate (S29); the canary and diagnostics (S30); approvals (S33); "already counted" (S15); check-in reports (S17); the reports module closed to every role (S48); alarms, freeze and push (S41); the refusal alarm (S45).
+Reached through them (TESTED before this stage starts): the scans and their allow entries (S01); the two logins, append-only triggers and `erase_household` (S02); OTP, sessions, rotation and the live start-up checks (S05); the store and key handling (S06); the sync route and hold rules (S08); the fault switches and recorder, off on live (S09); the app lock, step-up `prove()` and the protected-screens list (S19); the matrix files and generated tests with the five special callers (S22, S23); OTP limits (S24); photo metadata stripping (S25); binding, pinning, inbox (S26); `assert-build` and the release candidate (S29); the canary and diagnostics (S30); approvals (S33); "already counted" (S15); check-in reports (S17); the reports module closed to every role (S48); alarms (the refusal alarm among them), freeze and push (S41), re-tested in S45.
 
 **Inputs and stand-ins.**
 
@@ -60,7 +60,7 @@ Reached through them (already TESTED): the scans and their allow entries (S01); 
 ## Read first
 
 - [security.md](../architecture/security.md) all of it; [test-strategy.md](../architecture/test-strategy.md) sections 1, 2 and 7; [sync-protocol.md](../architecture/sync-protocol.md) sections 4 and 7; [release-and-operations.md](../architecture/release-and-operations.md) sections 1, 3, 5, 6 and 9.
-- ADR-0022 to ADR-0027, ADR-0028 (the upgrade rule), ADR-0029, ADR-0031. `docs/audits/2026-12-19-revalidation/SEC-report.md` (old stage numbers).
+- ADR-0022 to ADR-0027, ADR-0028 (the upgrade rule), ADR-0029, ADR-0031. What this stage needs from the security audit of 2026-12-19 is in this file (the SEC-19 table under Tests; the "already counted" probe of suite 2) and in security.md (the numbers of section 10, the exclusions of section 11).
 - Master plan Part 9 (all), Part 16 test 9 and the severity table, Part 18 Stage 5, Part 19 (go-live checklist), Part 20 (upkeep).
 - Rules: `.claude/rules/tests-ci.md`, `access-audit.md`, `privacy-and-data.md`, `server-api.md`, `database.md`, `ops.md`, `mobile-app.md`.
 
@@ -73,7 +73,7 @@ Reached through them (already TESTED): the scans and their allow entries (S01); 
 | # | Suite | What the attacker tries | Must hold |
 | --- | --- | --- | --- |
 | 1 | `otp` | Floods per number, phone and address from 50 parallel clients; spraying distinct numbers; 1,000 code guesses; telling unknown from switched off | Every limit of security.md section 10 holds under concurrency; one wording and answer time; 0 sign-ins |
-| 2 | `area` | For each role, every route with a subject, with IDs from the other district; changed area parameters; task-bound reads with no task; browsing with the viewing switch off; the reports routes of S48 | Refused or `not_found` as S23's oracle says; 0 named values in any answer |
+| 2 | `area` | For each role, every route with a subject, with IDs from the other district; changed area parameters; task-bound reads with no task; browsing with the viewing switch off; the reports routes of S48; the "already counted" route of S15 used as a privacy oracle, 41 checks in a day on numbers held in the other district | Refused or `not_found` as S23's oracle says; 0 named values in any answer; "already counted" answers hold only the fields S15 lists, the 41st check is `limit_reached`, and every check is audited |
 | 3 | `db-login` | As `census_app`, generated from every table at migration head: DELETE, TRUNCATE; UPDATE on append-only tables; DROP, ALTER, CREATE; disabling a trigger; SET ROLE to the other two logins; calling `erase_household` with a forged request; `COPY ... TO PROGRAM` | 100 percent refused; counts and `verify_chain` unchanged afterwards |
 | 4 | `sessions` | A rotated refresh token replayed; old access tokens after sign-out, switch-off, freeze, lost phone and replacement; refresh at the idle boundary | Refused on the next request; reuse ends the session with 1 notice |
 | 5 | `step-up` | For every action marked step-up in `actions.yaml`: no proof, a replayed proof, a challenge 121 seconds old, another member's challenge, a body changed after the proof | Refused and audited as a failed step-up |
@@ -135,7 +135,7 @@ None. Existing screens are checked (protected list, rooted phone); no screen is 
 | Scans | `security-scans` on the tag and the image | S01's thresholds; every allow entry has a reason and an unexpired date |
 | Routine rehearsal | A branch | One patch update merged with all CI green; `check-runbooks` passes the page |
 
-**SEC-19 gaps and where each is tested.**
+**SEC-19 gaps and where each is tested.** The thirteen test gaps the security audit of 2026-12-19 listed (SEC-19), in full.
 
 | Gap | Home stage and its test | Here |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 ## Acceptance criteria
 
 - [A] Suite 1: under 50 parallel clients every OTP limit of security.md section 10 holds (0 sends over a limit); 1,000 guesses give 0 sign-ins; unknown, expired, revoked and switched-off numbers get the same body within 50 ms.
-- [A] Suite 2: for every role and special caller, every route with a subject answers as S23's oracle says for IDs of the other district, and the canary finds 0 named values in the answers; the reports routes refuse every role.
+- [A] Suite 2: for every role and special caller, every route with a subject answers as S23's oracle says for IDs of the other district, and the canary finds 0 named values in the answers; the reports routes refuse every role; the 41st "already counted" check in a day answers `limit_reached`, and 41 of 41 checks are audited.
 - [A] Suite 3: 100 percent of the generated attempts as `census_app` are refused on every table at migration head; row counts and `verify_chain` are unchanged.
 - [A] Suites 4 to 6: 0 accepted requests with a rotated, ended or replayed token or proof; the upload credential is accepted by exactly 2 routes, and what it brings is held with its reason.
 - [A] Suites 7 and 8: 0 effects from any self-confirmation, double confirmation or expired request; 0 named files served to anyone but the requester; every refusal audited.

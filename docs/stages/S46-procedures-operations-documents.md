@@ -44,7 +44,7 @@ Requirement codes delivered here: OP4 (the documents part; monitoring is S45, pr
 - [S44](S44-backups-restore-drills-migration-rehearsal.md): the Steps and "How recovery is confirmed" parts of five pages (`restore-drill.md`, `restore-point-in-time.md`, `full-rebuild-from-off-site-copy.md`, `monthly-offline-copy.md`, `migration-rehearsal.md`); the restore, reopen, fall-back and offline-copy commands; the recovery suite; `ops/timers/`.
 - [S45](S45-monitoring-alerts.md): the rule registry, where each rule names a runbook page; `ops/monitor/test-fire`; the spend check; the list of rules still waiting for a page.
 
-Reached through them (already TESTED): `first-deploy.md`, `ops/secrets-inventory.md`, `ops/provider-checklist.md`, `ops/smoke` (S03); the receipt key and its spare (S08); `tools/load-places` and the place bundle (S14); the second OTP route (S24); pinning with a spare key (S26); `release-app.md`, `ota-update.md`, the stand-in update server and `ops/release/app-versions` (S29); `data-breach.md` in draft, `monitoring-setup.md`, `ops/daily-check`, `tools/monitoring-standin/` (S30); the audit catalogue (S33); account freeze (S41); the register rebuild (S43).
+Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/secrets-inventory.md`, `ops/provider-checklist.md`, `ops/smoke` (S03); the receipt key and its spare (S08); `tools/load-places` and the place bundle (S14); the second OTP route (S24); pinning with a spare key (S26); `release-app.md`, `ota-update.md`, the stand-in update server and `ops/release/app-versions` (S29); `data-breach.md` in draft, `monitoring-setup.md`, `ops/daily-check`, `tools/monitoring-standin/` (S30); `pilot-build.md` part C, TestFlight (S31); the audit catalogue (S33); account freeze (S41); the register rebuild (S43).
 
 **Inputs and stand-ins.**
 
@@ -70,7 +70,7 @@ Reached through them (already TESTED): `first-deploy.md`, `ops/secrets-inventory
 2. **Walker.** `tools/docs/walk <page>` runs, in order, the commands a page marks as scripted, against the compose stack with that page's fault planted first, and then runs the page's own recovery check. Steps a person or a console must do are marked as such and are skipped with a printed note.
 3. **The twelve pages**, in the table below. Finish the five S44 pages; write the others.
 4. **Alert pages and index.** `ops/runbooks/alerts-index.md`: every alert kind of S30 and S45, its first action and its page. New short pages: `reconciliation-or-chain-alert.md`, `database-near-limits.md`, `scheduled-job-missed.md`.
-5. **Routine calendar.** One table per rhythm. Each line: what, who (a role), time needed, the evidence that it was done (a table row, a command's output or a record), and the page. Automatic lines are checked against `job_schedule` and `ops/timers/` in CI.
+5. **Routine calendar.** One table per rhythm. Each line: what, who (a role), time needed, the evidence that it was done (a table row, a command's output or a record), and the page. Automatic lines are checked against `job_schedule` and `ops/timers/` in CI. Among the lines: weekly, S44's restore-and-verify inside the nightly copy; monthly, S44's drill with its register rebuild from the restored copy's submissions (step 11; Part 16, test 13), evidence the `drill` row of `backup_run`; and, while any member uses a TestFlight build, a fresh TestFlight build uploaded at most every 80 days until S57's store build (the rule of S32 activity 1; who: the technical lead; evidence: the upload date recorded by S31's `pilot-build.md` part C; Apple stops a build after 90 days, release-and-operations section 4).
 6. **Renewals.** The expiry check of S30 reads a list of dated renewals from `config` (`ops.renewal.<name>.expires_on`) and alerts at 30, 14 and 7 days, as it does for the domain. Names: domain, TLS certificate, Apple membership, SMS sender registration, build service plan, monitoring service.
 7. **Secrets inventory and rotation.** For every secret: what it is, the two holders (roles), where the value lives, how often it is rotated, the rotation steps, and what stops if it is lost. `tools/docs/check-secrets` compares the names with `ops/env/` and the CI workflow files. Rotation is rehearsed on the stand-in (Tests).
 8. **Access policy.** Named personal accounts; two-step sign-in on every provider; the database reached only through the logged route; every operator command names its operator and writes an audit entry; no live data on a laptop; a restore only into a restore target; the provider's own access log read monthly; joining and leaving steps. `ops/scripts.yaml` lists every operator command with: changes state, reads named data, audited.
@@ -141,7 +141,7 @@ None. Members reach support through their leader's name and number, which Help s
 | Audit search | Interface | Refused without a reference; output has IDs only; one audit entry; a page of 500 from the 10,000-household set's audit rows |
 | Privacy | The canary of S30 over the output of every command here | 0 hits |
 
-Fixtures: the 10,000-household set of S43; the fault switches of S09 and `tools/fault/`; the CI key pairs.
+Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fault scripts in `tools/fault-injection/recovery/` (S43, S44); the CI key pairs.
 
 ## Failure scenarios
 
@@ -160,7 +160,7 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and `tools/
 - [A] 5 of 5 planted bad pages fail the checker.
 - [A] The scripted walk-through of each of the 12 pages passes on the compose stack, and the weekly workflow has passed twice in a row.
 - [A] Every alert kind of S30 and S45 maps to an existing page (0 unmapped).
-- [A] The calendar and the scheduled jobs agree both ways (0 differences), and it has a line for each item of Part 15's routine table and Part 20's upkeep table.
+- [A] The calendar and the scheduled jobs agree both ways (0 differences), and it has a line for each item of Part 15's routine table and Part 20's upkeep table, plus the monthly register rebuild of S44's drill and the 80-day TestFlight upload line of activity 5.
 - [A] A renewal date 29 days ahead raises exactly 1 alert; all 6 renewals are in `config`.
 - [A] Every secret name in use is in the inventory with two holder roles, a rotation interval and steps (0 missing), and the secret scan finds 0 values.
 - [A] 7 of 7 rotation rehearsals finish with 0 failed smoke checks, and receipts signed with the spare key verify on every archived build.

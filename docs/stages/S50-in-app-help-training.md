@@ -42,7 +42,7 @@ Requirement codes delivered here: none; supports the training of Part 19 and the
 - [S28](S28-team-tab-organisations-viewing-switch.md): the Team screens that the leaders' session outline and the administrators' guide describe.
 - [S39](S39-withdrawals-erasure-family-requests.md): the families' requests (topic 5); through it S38's correction request (topic 4) and S33's approvals.
 
-Reached through those (already TESTED; not extra dependencies): S04 (card, list row, screenshot harness), S05 and S24 to S27 (sign-in, invitation, onboarding, lost phone, ask to leave), S12 to S15 (the collection flow), S18 (the Settings row registry, Home, Sync details, My entries), S19 (reminders, sign-out wording, the screenshot rule).
+Reached through those (TESTED before this stage starts; not extra dependencies): S04 (card, list row, screenshot harness), S05 and S24 to S27 (sign-in, invitation, onboarding, lost phone, ask to leave), S12 to S15 (the collection flow), S18 (the Settings row registry, Home, Sync details, My entries), S19 (reminders, sign-out wording, the screenshot rule).
 
 
 **Inputs and stand-ins.**
@@ -55,6 +55,7 @@ Reached through those (already TESTED; not extra dependencies): S04 (card, list 
 | The app's name and logo (D17) | Placeholders; one command makes the stills again |
 | The final form (D4) | Stills and scripts made from form version 1 |
 | The committee's support people and how to reach them | Help says to ask the taluk or hobli leader first; no number is bundled |
+| A place to sync named in each taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point"; committee; FIELD-VERIFICATION IN-G1-11 and IN-G2-10) | A blank line in the picture guide and the sanchalaka outline, filled in for each taluk by its trainer |
 
 ## Read first
 
@@ -72,11 +73,11 @@ Reached through those (already TESTED; not extra dependencies): S04 (card, list 
 4. **Help screens.** `screens/settings/help/`: Help (the three rules, six topic rows, a Practice row, a "Who to ask" line) and Help topic (numbered steps, each still with a spoken description). Add the Help row to the Settings registry. Everything is bundled; the screens make no request.
 5. **The three rules card.** One composition of the card and list-row components with three fixed keys, shown at the top of Help and in the Finish state of the Practice screen.
 6. **Video scripts.** `docs/training/videos/01-install-sign-in.md` to `06-lost-phone.md`, one per Help topic. Each has: purpose; a shot list (screen, action, practice or real mode); narration in Kannada with English beside it, for 2 to 3 minutes; a closing line with the rule it teaches. Collection is always shot in practice mode with a practice-family card.
-7. **Picture guide.** `docs/training/picture-guide/`: one A4 page per language, at most 8 panels, each a still and a caption, the three rules along the bottom, as one HTML file that prints to a page.
-8. **Session outlines and cards.** `docs/training/sessions.md`: master trainers (one day, hands on), admins and taluk leaders (half a day, on their own phones), sanchalakas (90 minutes: install, sign in, enrol two practice families, sync, what to do if the phone is lost), each with minutes per block, what the trainer shows, what each trainee does, and a tick list ending in the three rules. `docs/training/practice-cards/`: 20 make-believe families from the synthetic generator, print-ready.
+7. **Picture guide.** `docs/training/picture-guide/`: one A4 page per language, at most 8 panels, each a still and a caption, the three rules along the bottom, as one HTML file that prints to a page. Beside "sync every evening" it names the taluk's place to sync, a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point"), as a line the trainer fills in for each taluk.
+8. **Session outlines and cards.** `docs/training/sessions.md`: master trainers (one day, hands on), admins and taluk leaders (half a day, on their own phones), sanchalakas (90 minutes: install, sign in, enrol two practice families, sync, what to do if the phone is lost), each with minutes per block, what the trainer shows, what each trainee does, and a tick list ending in the three rules. The sanchalaka outline names, beside "sync every evening", the taluk's place to sync (a taluk meeting or a sangha office with Wi-Fi; Part 8, "a sync point"), filled in by the trainer for the taluk. `docs/training/practice-cards/`: 20 make-believe families from the synthetic generator, print-ready.
 9. **Administrators' guide.** `docs/guides/administrators-guide.md`: one chapter for each of the 13 jobs in Part 12's table "Where each job is done", then "What needs the technical team", the guard rails, and the three support lines. Each chapter says who does the job, where it is in the app (the screen map's path), the steps, and what can be undone. Chapters whose stage is TESTED are written in English; the others carry their heading, their owning stage and "to be written".
 10. **Trial protocol.** `docs/training/trial-protocol.md`: one sanchalaka session with one group, led from the outline by a taluk leader or trainer, with an observer's sheet (participant number, steps done, where help was needed, minutes).
-11. **Checks.** `tools/training/check` reads the documents and fails on a missing section, a missing language, a narration out of range, a card with a number not of the synthetic form, or a guide chapter missing from the 13.
+11. **Checks.** `tools/training/check` reads the documents and fails on a missing section, a missing language, a picture guide or sanchalaka outline without the place-to-sync line, a narration out of range, a card with a number not of the synthetic form, or a guide chapter missing from the 13.
 12. **Wording, flows and documents.** Keys in both files; Maestro and screenshot flows; the documents under Documentation updates.
 
 ## Files and modules
@@ -167,8 +168,8 @@ Success states do not apply: these screens only inform.
 - [A] A scan of the Help keys and the training documents finds 0 runs of ten digits, apart from the synthetic-form numbers on the practice cards.
 - [A] Screen checklist for Help, Help topic and the Practice Finish state: the states that apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control and still named for screen readers; every target at least 48 by 48; works offline as the screen map says.
 - [A] The six video scripts pass the check: purpose, shot list, narration in both languages, an English narration of 250 to 400 words, a closing rule, and the awaiting-review mark (6 of 6).
-- [A] The picture guide has at most 8 panels in each language, each a listed still with a caption, and the three rules.
-- [A] The session outlines cover the 3 levels of Part 19; the sanchalaka outline adds up to 90 minutes and has its 5 blocks; there are 20 practice cards, every number on them of the synthetic form.
+- [A] The picture guide has at most 8 panels in each language, each a listed still with a caption, and the three rules with the place-to-sync line beside "sync every evening".
+- [A] The session outlines cover the 3 levels of Part 19; the sanchalaka outline adds up to 90 minutes, has its 5 blocks and the place-to-sync line beside "sync every evening"; there are 20 practice cards, every number on them of the synthetic form.
 - [A] The administrators' guide has a chapter for each of the 13 jobs of Part 12, plus the technical-team list, the guard rails and the support lines; every chapter names who and where; every chapter not yet written names its owning stage.
 - [F] The training is tried on one group of at least 10 real members in one 90-minute session, led by a taluk leader or trainer and not by the developer; at least 9 in 10 enrol two practice families and open Help unaided; every problem is listed with a severity.
 - [F] A native reader has checked every Help key, the six narrations, the picture guide and the session outlines; `tools/i18n` shows 0 Help keys awaiting review.
@@ -216,7 +217,7 @@ Success states do not apply: these screens only inform.
 - Part 19, Training: the material (six Kannada videos of two to three minutes, a one-page picture guide, help inside the app), its six topics, the three rules, the three levels of session. Support: the first line is the member's own leader.
 - Part 18, Stage 5: Implements "Training material in Kannada ... help inside the app"; Accepted when "The training has been tried on one group of real members".
 - Part 20: the administrators' guide in Kannada, among the documents handed over. Part 12: the jobs the guide covers.
-- Part 8: what training must say (sync every evening, the paper tally, removing the app destroys unsent records).
+- Part 8: what training must say (sync every evening, the paper tally, removing the app destroys unsent records); "a sync point": the taluk's named place to sync in the picture guide and the sanchalaka outline.
 - Part 5: Settings, help. Part 6: Kannada first, in everyday words, not machine translated.
 
 ## Progress notes

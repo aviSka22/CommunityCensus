@@ -51,12 +51,13 @@ Reached through those (TESTED before this stage starts): S29 (`cut`, the release
 | --- | --- | --- |
 | Google Play organisation account, the app created under the permanent ID (D2, OQ-22) | The release job's artefacts; the listing proven by `check-listing` | G2 |
 | The app's name, icon and store wording (D17) | S04's placeholder name and icon; `--gate g2` refuses them | G2 |
-| The lawyer's review and the final notice (D3) | The privacy page built from S25's placeholder notice, marked "awaiting legal review" | G2 (D3 is already a G1 input) |
+| The lawyer's review and the final notice (D3) | The privacy page built from S25's placeholder notice, marked "awaiting legal review" | G2 (D3 is also a G1 input) |
 | The organisation's website, contact address and support number | Placeholders flagged in `store/android/contact.json` | G2 |
 | Hosted live environment (D14) | The compose stack `live-standin` of S31 | G2 |
 | Five to eight older members and a facilitator for the second round | The protocol, ready to run | G2 |
 | Owners to sign; the committee's choice of first districts and the order of taluks (D6, D8) | The checklist and wave plan with those lines open | G2 |
 | A provisional closing date (D15) | The checklist line left open | G2 (provisional); G3 (decided) |
+| A place to sync named for each taluk of the first wave (committee; IN-G2-10) | The checklist line left open | G2 |
 | The pilot's lessons: its support log and wave 0 (S32, a field stage that is not a dependency) | The second round follows S21's protocol alone; the wave plan starts from Part 19 | G2 |
 
 ## Read first
@@ -78,7 +79,7 @@ Reached through those (TESTED before this stage starts): S29 (`cut`, the release
 8. **Smoke after deployment.** `ops/smoke --env live` gains read-only release checks: the readiness answer names the deployed image digest; `GET /privacy` and `GET /join` answer with no script; the Android production latest and minimum equal the values `app-versions` set. S03's deploy script runs the smoke test after every live deployment and restores the previous digest when it fails. On test it signs in with the demonstration number as S31 built.
 9. **Go-live checklist.** `docs/go-live-checklist.md` holds the table under Tests, one row per line, each with its class, its evidence (a stage criterion or a FIELD-VERIFICATION row ID) and the role that signs, then a signature block for at least two owners. `tools/release/golive-check` reads it with `docs/FIELD-VERIFICATION.md`, prints each line as met or open, fails in CI when a pointer leads nowhere, and with `--gate g2` exits non-zero while any line is open.
 10. **Phase 5 record.** Complete `docs/test-records/phase-5/acceptance.md`: every Part 18, Stage 5 item in S46's carried-by table, now with its class and the criterion that proves it; then `tools/checks/phase-codes --phase 5` for OP1, OP3 and OP4.
-11. **Waves.** `docs/launch/waves.md`: waves 0 to 3 of Part 19, what opens each, who decides, and where the committee records the districts and the order of taluks (D8). `ops/launch/wave-check --since <date> --backlog-days <n>` reads 14 nights of reconciliation and chain results (S17) and the phones-not-seen count (S34); the support backlog comes from the support log as the argument; it prints met or not met with the failing night, numbers only, and writes 1 audit entry `launch.wave_checked`.
+11. **Waves.** `docs/launch/waves.md`: waves 0 to 3 of Part 19, what opens each, who decides, and where the committee records the districts and the order of taluks (D8). The plan sets no field work from 9 to 28 February 2027, while the national census counts (Part 17), and names each taluk's place to sync beside its line (Part 8). `ops/launch/wave-check --since <date> --backlog-days <n>` reads 14 nights of reconciliation and chain results (S17) and the phones-not-seen count (S34); the support backlog comes from the support log as the argument; it prints met or not met with the failing night, numbers only, and writes 1 audit entry `launch.wave_checked`.
 12. **Second usability round.** `docs/test-records/phase-5/usability-round-2.md` from S21's `usability-trial.md`: five to eight older members not in round one, the candidate as a preview build against test, in Kannada, synthetic family cards; tasks: sign in, enrol a family of five, find unsent records, sync, open Help, discard a draft; times, mistakes and problems with a severity; compared with round one and with the pilot's support log (S32).
 13. **Runbook** `ops/runbooks/store-release-android.md`, parts: A inputs present (D2, D17, D3; OQ-22 settled at G1); B listing, pictures and privacy address entered; C content rating, data safety, target audience; D the access note for the reviewer; E production release in the order of Part 19, by Play's staged roll-out at 10, 50 and 100 percent with S29's stop conditions and halt; F after 100 percent, `app-versions set` raises the latest build, and the direct APK route is checked (S29 part D); G rejection or removal: record the reason, fix and resubmit or appeal. Submit as soon as the listing is ready (Part 21).
 14. **Fixes and documents.** Each finding rated by severity and fixed on a new candidate; the documents under Documentation updates.
@@ -128,6 +129,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 | 5 | The store listing live in the agreed account | [X] | This stage's Play rows |
 | 6 | The second OTP route working | [X] | S24; S31 part H |
 | 7 | Support lines staffed, trainers ready, slips and notices printed | [F] | S46's support row; S50's trial and videos; printing |
+| 17 | A place to sync named for each taluk of the first wave (Part 8) | [F] | FIELD-VERIFICATION IN-G2-10; S50's picture guide and sanchalaka outline carry it |
 | 8 | The order of waves agreed, and a provisional closing date set | [F] | `waves.md`; D8; D15 |
 | 9 | Load targets met; a full rebuild within 4 hours; live sized from the pilot's peak | [A], [X], [F] | S51 |
 | 10 | Monitoring and alerts on for live | [A], [X] | S45 |
@@ -176,7 +178,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 - [A] With `--gate g2`, the checks refuse the placeholder name, the placeholder icon, a placeholder contact, the legal-review mark and a CI signing key (5 of 5), and pass a complete fixture.
 - [A] Every store picture is in `pictures.json` with a synthetic fixture; at least 4 per language for the phone size and 4 for the tablet size.
 - [A] A deployment on `live-standin` runs the smoke test by itself and passes the release checks; with the privacy page broken the deploy restores the previous digest (1 of 1); the live smoke leaves every table's row count unchanged.
-- [A] `docs/go-live-checklist.md` holds all 8 lines of Part 19 and the 8 added lines of the table under Tests (16 of 16), with every go-live line promised by S43 to S53 placed in one of them, each with a class, an evidence pointer and a signer role; `golive-check` finds 0 dangling pointers and, with `--gate g2`, exits non-zero while any line is open and zero on an all-met fixture.
+- [A] `docs/go-live-checklist.md` holds all 8 lines of Part 19 and the 9 added lines of the table under Tests (17 of 17), with every go-live line promised by S43 to S53 placed in one of them, each with a class, an evidence pointer and a signer role; `golive-check` finds 0 dangling pointers and, with `--gate g2`, exits non-zero while any line is open and zero on an all-met fixture.
 - [A] The Phase 5 record places every Part 18, Stage 5 item with its class and criterion (0 unplaced), and `phase-codes --phase 5` finds OP1, OP3 and OP4 each with a delivering stage TESTED.
 - [A] `wave-check` on `waves-14` says met; it says not met for one unbalanced night (naming it), a broken chain, and a backlog over 1 day (3 of 3); each run writes 1 audit entry with 0 names.
 - [A] `store-release-android.md` and the usability protocol pass `check-runbooks`' link and command checks, and the canary finds 0 marked values in every output of this stage.
@@ -220,14 +222,14 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 | D8 | Default adopted: first districts on Android at G2, the whole state with the complete release at G3 |
 | D14 | Input with stand-in: hosted live; `live-standin` until G2 |
 | D15 | Owner decision before gate G3; a provisional closing date is a checklist line at G2 |
-| OQ-22 | Owner decision before gate G1: the permanent application ID, already in use from the pilot |
+| OQ-22 | Owner decision before gate G1: the permanent application ID, used from the pilot build of S31 on |
 | OQ-16 | Input with stand-in: Kannada listing and page awaiting a native reader before G2 |
 
 ## Master plan sections implemented
 
 - Part 18, Stage 5: Implements "the store listing and public release on Google Play" and OP4; Delivers "the production release for Android, and a signed go-live checklist"; Before moving on (the committee's decision and the order of taluks).
 - Part 19: store accounts and listing rules; reviewers get the demonstration sign-in; releases; support (via S46); opening in waves; the go-live checklist. Part 16: test 11 (the second round) and the release gate.
-- Part 3: OP4 (production deployment in India). Part 20: documents handed over. Part 21: failure 18; the store-account risk. Part 8: a minimum version for new collection only.
+- Part 3: OP4 (production deployment in India). Part 20: documents handed over. Part 21: failure 18; the store-account risk. Part 8: a minimum version for new collection only; "a sync point" named for each taluk of the first wave (checklist line 17). Part 17: no field work from 9 to 28 February 2027.
 
 ## Progress notes
 

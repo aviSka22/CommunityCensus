@@ -10,7 +10,7 @@ Phase 6: Announcements, form management and iPhone (master plan Stage 6). Templa
 
 **Goal.** Owners, super admins, admins, taluk leaders and hobli leaders compose short text announcements, in Kannada, English or both, and send them downward inside their own area to an area, one role or one member, exactly as Part 14's table allows. Admins and above may mark one Important. The server works out the recipients from area and role at the moment of sending and stores one row each on S26's inbox tables; S41's push rings the bell with a fixed title. The sender sees three counts: sent, read, acknowledged. Members mute alerts for ordinary announcements; Important and security alerts cannot be muted in the app. Each sender has 3 announcements a day, 1 of them Important. A leader can start one from the taluk card.
 
-**Why.** Leaders must send instructions down the chain inside the app, and a missed push must lose nothing because the inbox is the delivery (Part 14; AN1 to AN4). The inbox, its system notices and push already exist on one model (PA-03, [ADR-0034](../decisions/0034-one-inbox-model-and-push-per-platform.md)); this stage adds composing, audiences, Important, counts and muting to it, with no second inbox (TRB-08). A sender limit keeps members from learning to ignore alerts (Part 14; [security.md](../architecture/security.md) section 10). Part 18, Stage 6, is accepted when "an announcement to one taluk reaches only that taluk's members, and with push off it still appears at the next open."
+**Why.** Leaders must send instructions down the chain inside the app, and a missed push must lose nothing because the inbox is the delivery (Part 14; AN1 to AN4). The inbox and its system notices, built in S26, and push, built in S41, form one model (PA-03, [ADR-0034](../decisions/0034-one-inbox-model-and-push-per-platform.md)); this stage adds composing, audiences, Important, counts and muting to it, with no second inbox (TRB-08). A sender limit keeps members from learning to ignore alerts (Part 14; [security.md](../architecture/security.md) section 10). Part 18, Stage 6, is accepted when "an announcement to one taluk reaches only that taluk's members, and with push off it still appears at the next open."
 
 Requirement codes delivered here: AN1, AN2 (composed announcements in the inbox), AN3, AN4.
 
@@ -40,7 +40,9 @@ Requirement codes delivered here: AN1, AN2 (composed announcements in the inbox)
 - [S41](S41-owner-alerts-digest-push-freeze.md): the `push.fanout` job enqueued per announcement, `push-titles.yaml` and its loader, the Android channels, the `is_muted(member, kind)` stub, the security class that is never muted, the push stand-in and fake token source, the canary push sink.
 - [S50](S50-in-app-help-training.md): `docs/guides/administrators-guide.md`, where this stage writes its chapter on announcements.
 
-Reached through them (already TESTED): S26's `announcement`, `announcement_recipient`, `inbox_seq`, `send_notice` and its writer, the kind registries, `GET /v1/inbox`, `POST /v1/inbox/marks`, `inbox_item`, Inbox, Announcement or notice, the Home unread line and Important slot; S35's `can.announce` on `GET /v1/map/taluks/{area_id}/card`; S28's `GET /v1/members` for the one-member picker; S22's `announcement.send` (owner, super admin: state; admin, taluk leader, hobli leader: area; sanchalaka, data team: none) and `announcement.send_important` (admins and above), the generated action table on the phone; S23's generated tests, special callers and PE8 scan; S19's Alert preferences screen; S14's area names and search; S04's components; S02's audit writer, repeat keys, `config`.
+Earlier in the roadmap (Phase 5), not a listed dependency: S49's export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason.
+
+Reached through them (TESTED before this stage starts): S26's `announcement`, `announcement_recipient`, `inbox_seq`, `send_notice` and its writer, the kind registries, `GET /v1/inbox`, `POST /v1/inbox/marks`, `inbox_item`, Inbox, Announcement or notice, the Home unread line and Important slot; S35's `can.announce` on `GET /v1/map/taluks/{area_id}/card`; S28's `GET /v1/members` for the one-member picker; S22's `announcement.send` (owner, super admin: state; admin, taluk leader, hobli leader: area; sanchalaka, data team: none) and `announcement.send_important` (admins and above), the generated action table on the phone; S23's generated tests, special callers and PE8 scan; S19's Alert preferences screen; S14's area names and search; S04's components; S02's audit writer, repeat keys, `config`.
 
 **Inputs and stand-ins.**
 
@@ -202,6 +204,7 @@ Fixture `announce-world`: a synthetic state of 2 districts, 3 taluks (A, B in di
 ## Documentation updates
 
 - `docs/data-dictionary.md`: the `announcement` checks, `member_alert_preference`, `config` rows. OpenAPI snapshot: five routes. `routes.yaml`; `actions.yaml` audit entries; `push-titles.yaml`.
+- [data-model.md](../architecture/data-model.md) section 2: the new table (`member_alert_preference`). An export map entry for each new table (S49's `check-map`): mapped, or left out with a coded reason.
 - [screen-map.md](../architecture/screen-map.md): Compose and Sent confirmed; Alert preferences muting; the taluk card button. `.claude/rules/access-audit.md`: `send_announcement` as the only composer. `.claude/rules/mobile-app.md`: the mute preference and its sending.
 - `docs/guides/administrators-guide.md`: the announcements chapter. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 
@@ -219,6 +222,8 @@ Fixture `announce-world`: a synthetic state of 2 districts, 3 taluks (A, B in di
 | D6 | Input with stand-in: named owners and senders; fixture `announce-world` |
 | D11 | Default adopted: admins send inside their districts, or their taluk when assigned on one |
 | OQ-16 | Input with stand-in: Kannada wording of the screens and fixed push titles, awaiting a native reader |
+| OQ-30 | Default adopted: a push shows a fixed title per kind in the member's language (S41's `push-titles.yaml`), never the sender's own title |
+| OQ-31 | Default adopted: counts only; a sender follows up an Important announcement by asking the whole audience again, with no list of who has not acknowledged (Priority 3) |
 
 ## Master plan sections implemented
 

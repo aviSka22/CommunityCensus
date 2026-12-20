@@ -39,7 +39,7 @@ Requirement codes delivered here: none new; completes the first release and prov
 - [S55](S55-announcements.md): Compose, Sent, muting, `announce-world` and the flows `announce-taluk-push-off`, `announce-important-ack`, `announce-mute`.
 - [S56](S56-forms-area-data-team.md): the five Forms screens, `forms-world`, `form-change-two-phones`, `form-change-offline`.
 
-Reached through those (already TESTED): S53 (the matrix, `device-protocol.md`, the simulator matrix); S52 (`apk-scan`, the attack suites); S41 (push, the stand-in, Apple's payload); S31 (demonstration sign-in, `demo-standin`); S29 (release job, simulator build, unsigned archive, IPA when credentials exist, `release-app.md` part B); S21 and S16 (fault flows, accessibility script); S19 and S06 (key store, first-run marker, `reinstall-ios`); S43 (`tools/checks/phase-codes`); S30 (`check-field-verification`).
+Reached through those (TESTED before this stage starts): S53 (the matrix, `device-protocol.md`, the simulator matrix); S52 (`apk-scan`, the attack suites); S41 (push, the stand-in, Apple's payload); S31 (demonstration sign-in, `demo-standin`); S29 (release job, simulator build, unsigned archive, IPA when credentials exist, `release-app.md` part B); S21 and S16 (fault flows, accessibility script); S19 and S06 (key store, first-run marker, `reinstall-ios`); S43 (`tools/checks/phase-codes`); S30 (`check-field-verification`).
 
 **Inputs and stand-ins.**
 
@@ -51,13 +51,14 @@ Reached through those (already TESTED): S53 (the matrix, `device-protocol.md`, t
 | App name and store wording (D17) | S04's placeholders; `--gate g3` refuses them | G3 |
 | Apple's answer on unlisted distribution (OQ-24) | The public listing as fallback, written in the runbook | G3 |
 | A closing date (D15) | The checklist line left open | G3 |
+| The reference phone (a G1 input) and a person to time the 1.1.0 build on it | S21's nightly emulator timings | G3 |
 
 ## Read first
 
 - [release-and-operations.md](../architecture/release-and-operations.md) sections 2 to 5. [test-strategy.md](../architecture/test-strategy.md) sections 1, 2, 5 to 7. [security.md](../architecture/security.md) sections 5 and 7.
 - [sync-protocol.md](../architecture/sync-protocol.md) sections 8 to 13 (the failure table). [design-system.md](../architecture/design-system.md) section 10. [screen-map.md](../architecture/screen-map.md) (every row of Phases 3 to 6).
 - ADR-0024, ADR-0029, ADR-0034, ADR-0018. PA-08, PA-10. Rules: `.claude/rules/mobile-app.md`, `offline-sync.md`, `ui-i18n.md`, `tests-ci.md`, `ops.md`.
-- Master plan Part 18 (Stage 6), Part 3 (all codes), Part 16 (tests 4, 7, 10), Part 19 (store accounts, waves), Part 21 (Apple's account or review).
+- Master plan Part 18 (Stage 6), Part 3 (all codes), Part 11 (the speed limits), Part 16 (tests 4, 7, 10, 15), Part 19 (store accounts, waves), Part 21 (Apple's account or review).
 
 ## Implementation activities
 
@@ -71,7 +72,7 @@ Reached through those (already TESTED): S53 (the matrix, `device-protocol.md`, t
 8. **Runbook** `ops/runbooks/store-release-iphone.md`: A inputs (D2; the bundle ID of OQ-22; the push key); B signed IPA and upload (S29 part B); C listing, App Privacy, review notes with the demonstration sign-in (S31 part D); D the unlisted-distribution request (OQ-24), with the public listing as fallback; E submission and review; F rejection or delay: record, fix, resubmit; Android opens on its date (D8); G pilot iPhones move from TestFlight to the store build before the 90-day end (S31); H `app-versions set` for iPhone; I the complete Android release on Play by S54's part E.
 9. **Protocols for people.** `docs/test-records/phase-6/device-protocol-iphone.md` (S53's protocol plus Face ID or fingerprint, push, reinstall, background sync measured and never relied on) and `listening-protocol.md` (VoiceOver on iPhone and TalkBack on Android over the collection flow, Help, Compose, Sent and the Forms screens, both languages, the largest text).
 10. **Phase 6 record** `docs/test-records/phase-6/acceptance.md` from the first table under Tests; `tools/checks/phase-codes --phase 6`.
-11. **First-release record** `docs/release-records/first-release-acceptance.md`: the evidence table below with, per code, the recorded result of each named criterion. `phase-codes --all` fails a code with no delivering stage, a stage not TESTED, or a named criterion without a recorded passing result.
+11. **First-release record** `docs/release-records/first-release-acceptance.md`: the evidence table below with, per code, the recorded result of each named criterion. `phase-codes --all` checks [A] criteria only: it fails a code with no delivering stage, a stage not TESTED, or a named [A] criterion without a recorded passing result. It lists each named [F] and [X] criterion with its FIELD-VERIFICATION row and state, and does not fail on them: their results arrive at G3, and the last criterion of this stage checks them there.
 12. **G3 lines** in `docs/go-live-checklist.md`: Stage 6 accepted; Apple's approval, or the owners' note that Android opens alone; the closing date decided (D15); `wave-check` met for waves 2 and 3. Then fixes, each rated and re-run on a new candidate.
 
 ## Files and modules
@@ -86,7 +87,7 @@ None, on the server and on the phone; the phone schema version is unchanged. A f
 
 ## API changes
 
-None. The server is shared by both platforms; S41's push sender already speaks Apple's format.
+None. The server is shared by both platforms; the push sender built in S41 speaks Apple's format.
 
 ## UI and UX
 
@@ -135,7 +136,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | EN4 | [S25](S25-onboarding-profile-photo-settings.md), S19 | [A] `onboarding-clean` reaches Home; resumes at each of 6 steps |
 | EN5 | [S19](S19-app-lock-step-up-sign-out-nudges.md) | [A] offline unlock by PIN and by fingerprint, 10 of 10 each |
 | EN6 | [S26](S26-phone-binding-sessions-pinning-inbox.md) | [A] a second-phone sign-in ends the first session and notifies the level above |
-| EN7 | [S31](S31-demo-sign-in-phase3-pilot-build.md), S57 | [A] 3 reserved numbers sign in on test, live gets 0 requests; [X] Apple's review here |
+| EN7 | [S31](S31-demo-sign-in-phase3-pilot-build.md) | [A] 3 reserved numbers sign in on test, live gets 0 requests; [X] Apple's review here |
 | EN8 | [S25](S25-onboarding-profile-photo-settings.md), S18, S28 | [A] Home profile row shows photo, name, role and area |
 | CO1 | [S23](S23-permission-retrofit-generated-tests.md), S12 | [A] 7 roles upload in and out of area: 14 Active rows; Add household for 7 of 7 |
 | CO2 | [S28](S28-team-tab-organisations-viewing-switch.md) | [A] an out-of-area household is Active, counted, flagged and listed for its leader |
@@ -148,14 +149,14 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | CO9 | [S15](S15-location-duplicate-warnings.md), S37 | [A] Possible duplicate on a matching mobile or name; S37 [A] matcher 9 in 10 |
 | CO10 | [S12](S12-household-member-entry-review.md) | [A] Saved shows the reference; the next household keeps the place |
 | CO11 | [S38](S38-held-records-corrections.md), S18 | [A] a correction ends with exactly 1 new version; S18 [A] Change only before Sent |
-| SY1 | [S09](S09-sender-fault-harness-phase1.md), S07 | [A] P1-1: 20 households offline arrive once each after restart |
+| SY1 | [S07](S07-core-form-save.md) | [A] 20 households saved in aeroplane mode survive a force-stop and restart; S09 [A] P1-1: 20 households offline arrive once each after restart |
 | SY2 | [S06](S06-encrypted-store-record-bytes.md) | [A] the pulled database file cannot be opened without the key |
 | SY3 | [S16](S16-full-sync-engine.md), S06, S17 | [A] `random-faults-edits` 500 of 500; S17 [A] no trim before marker and 7 days |
 | SY4 | [S16](S16-full-sync-engine.md), S09 | [A] runs at 30, 120, 600, 3,600 seconds; Sync now and network change start one |
 | SY5 | [S09](S09-sender-fault-harness-phase1.md), S08 | [A] each of 5 bad receipts marks 0 records sent |
 | SY6 | [S08](S08-sync-route-receipts-projector.md), S16 | [A] the same batch twice: 20 identical receipts, 0 new rows |
 | SY7 | [S18](S18-home-my-entries-settings-shell.md) | [A] Home's waiting count equals the store at 4 of 4 points |
-| SY8 | [S53](S53-update-rehearsal-upgrade-device-protocol.md), S21, S29 | [A] upgrade from every archived build; replay of every build, 0 failures |
+| SY8 | [S21](S21-upgrade-speed-phase2-acceptance.md), S16, S17, S53, S29 | [A] C4: the Phase 1 fixtures replay with 0 failures; S53 [A] upgrade from every archived build; replay of every build, 0 failures |
 | SY9 | [S19](S19-app-lock-step-up-sign-out-nudges.md) | [A] alerts at 24 and 48 hours, cancelled after a sync |
 | PE1 | [S22](S22-assignments-permission-matrix-check.md) | [A] 238 of 238 matrix cells equal `actions.yaml` |
 | PE2 | [S22](S22-assignments-permission-matrix-check.md) | [A] two assignments give the union and nothing more |
@@ -186,16 +187,16 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | AN4 | [S55](S55-announcements.md) | [A] muted: 0 pushes for Ordinary, 1 each for Important and security |
 | FM1 | [S56](S56-forms-area-data-team.md) | [A] a question added in the app and approved by a second member |
 | FM2 | [S56](S56-forms-area-data-team.md) | [A] one person refused; test group first; start 48 hours or more ahead |
-| FM3 | [S10](S10-versioned-form-definitions.md), S56 | [A] version 1 and withdrawn-version records `received`; S56 [A] 200 offline |
+| FM3 | [S10](S10-versioned-form-definitions.md) | [A] version 1 and withdrawn-version records `received`; S56 [A] 200 offline (a re-test) |
 | FM4 | [S56](S56-forms-area-data-team.md), S15 | [A] a district rule reaches the phone and governs the next Place step |
-| OP1 | [S44](S44-backups-restore-drills-migration-rehearsal.md), S03 | [A] the monthly drill's ten steps pass; locked copies refuse delete |
+| OP1 | [S44](S44-backups-restore-drills-migration-rehearsal.md), S03 | [A] every step of the monthly drill passes; locked copies refuse delete |
 | OP2 | [S42](S42-status-card-ledger-checksum.md), S17, S43 | [A] five items with time and state word; owners and the named super admin only |
 | OP3 | [S47](S47-named-data-request-weekly-sheet.md) | [A] rehearsal: watermarked, logged file; a second district refused |
 | OP4 | [S54](S54-android-release-readiness-go-live.md), S03, S30, S45, S46 | S45 [A] 16 of 16 rules reach their recipients; S54 [A] gate record; [X] live in India |
 | LA1 | [S04](S04-design-system-gallery.md), S18 | [A] identical key sets, 0 raw keys; S18 [A] language changes without restart |
 | LA2 | [S04](S04-design-system-gallery.md), S18 | [A] 37 components in 12 cells; S18 [A] theme and size change at once |
 | LA3 | [S21](S21-upgrade-speed-phase2-acceptance.md), S04 | [A] C10 at three window sizes, 0 clipped; here [A] the iPad profile |
-| LA4 | [S21](S21-upgrade-speed-phase2-acceptance.md) | [A] C7 download size; [F] C21 timings on the reference phone |
+| LA4 | [S21](S21-upgrade-speed-phase2-acceptance.md) | [A] C7 download size; [F] C21 timings on the reference phone; here [F] the four timings on the 1.1.0 build |
 
 ## Failure scenarios
 
@@ -206,7 +207,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | A TestFlight build nears 90 days | Pilot iPhones sync, then take the store build; nothing is uninstalled |
 | Push does not reach iPhones | The inbox delivers at the next open; S41's retries |
 | A simulator cannot produce a fault | That row is marked real-iPhone-only and is in the device protocol; never skipped silently |
-| A code's criterion has no recorded result | `phase-codes --all` fails; G3 waits |
+| A code's criterion has no recorded result | An [A] criterion: `phase-codes --all` fails. An [F] or [X] criterion: its FIELD-VERIFICATION row stays open and G3 waits |
 
 ## Acceptance criteria
 
@@ -220,7 +221,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [A] The 1.1.0 candidate passes S29's release job; `gate-record` finds 0 lines without evidence; S53's matrix and chain from every archived build, 1.0.0 included, show 0 differences.
 - [A] `check-listing --platform ios` passes the App Store listing in both languages and, with `--gate g3`, refuses the placeholder name, icon and contacts (3 of 3).
 - [A] The Phase 6 record places every Part 18, Stage 6 item with class and criterion (0 unplaced); `phase-codes --phase 6` finds AN1 to AN4, FM1, FM2 and FM4 TESTED.
-- [A] `phase-codes --all` finds 67 of 67 codes, each with a delivering stage TESTED and every criterion named in the evidence table with a recorded passing result.
+- [A] `phase-codes --all` finds 67 of 67 codes, each with a delivering stage TESTED and every [A] criterion named in the evidence table with a recorded passing result.
 - [A] The go-live checklist holds the G3 lines, and `golive-check --gate g3` exits non-zero while any is open; the canary finds 0 marked values over the iPhone jobs.
 - [X] A signed IPA is uploaded under the organisation's Apple account and Apple approves the app, with the reviewer signing in by a reserved number on test and 0 requests for it on live. Stand-in: the simulator build. Runbook parts B to E. Gate G3.
 - [X] Unlisted distribution is granted, or the public listing is used and recorded (OQ-24). Runbook part D. Gate G3.
@@ -231,10 +232,12 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [F] Every row an earlier stage placed under G3 for an iPhone (S04 VoiceOver, S05 autofill, S06 reinstall, S29 signed IPA, S41 push) has a recorded passing result; Face ID or fingerprint unlock is a step of the iPhone device protocol above.
 - [F] A pilot iPhone holding the TestFlight build with waiting records installs the store build over it and sends them all (if iPhones took part in the pilot).
 - [F] The owners sign gate G3: the whole state opens, or Android opens it alone and the reason is recorded (D8).
+- [F] On the reference phone, the 1.1.0 release build in the preview variant (the production variant holds no self-check screen), with 500 records stored, meets the four timings of Part 11, each the median of 10 runs on the self-check screen: the app opens in under 3 seconds, Add household in under 1 second, a step changes in under a third of a second, Save in under 1 second (4 of 4). Stand-in: S21's nightly emulator timings (C6). Gate G3.
+- [F] Every [F] and [X] criterion named in the evidence table under Tests (among them EN7's Apple review, OP4's live deployment in India and LA4's timings on the reference phone) has a recorded passing result in FIELD-VERIFICATION (0 without one). Stand-in: the list `phase-codes --all` prints, with each row's state. Gate G3.
 
 ## Completion conditions
 
-- `first-release-acceptance.md` holds all 67 rows with results; no code is open. Every [F] and [X] row here is in FIELD-VERIFICATION under G3.
+- `first-release-acceptance.md` holds all 67 rows, each with the results of its [A] criteria; no code is open on its [A] side. The results of its [F] and [X] criteria are added as FIELD-VERIFICATION records them, before G3. Every [F] and [X] row here is in FIELD-VERIFICATION under G3.
 - No severity 1 or 2 finding is open on the 1.1.0 candidate. No document says Apple approved or the release is public until a person records it.
 
 ## Documentation updates
@@ -257,13 +260,13 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | D8 | Default adopted: if Apple is late, Android opens the whole state on its date |
 | D15 | Owner decision before gate G3: the closing date and retention |
 | D17 | Input with stand-in: name and store wording; placeholders until G3 |
-| OQ-22 | Owner decision before gate G1: the bundle ID, already used for TestFlight |
+| OQ-22 | Owner decision before gate G1: the bundle ID, used for TestFlight from the pilot build of S31 on |
 | OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. The simulator test covers only what both answers share |
 
 ## Master plan sections implemented
 
 - Part 18, Stage 6: the iPhone release with a demonstration sign-in; Delivers; Tests; Failure scenarios; Accepted when; Before moving on. Part 3: all 67 codes proven.
-- Part 16: tests 4 and 7 on iPhone, 10 (VoiceOver, TalkBack). Part 19: store accounts, unlisted distribution, waves 2 and 3. Part 21: Apple's account or review.
+- Part 16: tests 4 and 7 on iPhone, 10 (VoiceOver, TalkBack), 15 (the Part 11 timings on the reference phone, on the complete release). Part 19: store accounts, unlisted distribution, waves 2 and 3. Part 21: Apple's account or review.
 
 ## Progress notes
 

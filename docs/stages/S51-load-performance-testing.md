@@ -82,7 +82,7 @@ Reached through them (TESTED before this stage starts): the pool setting `DB_POO
 8. **Full-size timings** `tools/load/timings`: on the pre-loaded database run S03's nightly copy, S44's `full-rebuild` from that copy through reopen, S43's register rebuild with its comparison, S17's reconciliation and chain check, `totals.recompute_all`, `tools/audit/verify`, S47's extract on the largest district, and S49's export and verify; record each duration from `backup_run`, `export_run` and job results.
 9. **Alert check.** During the passing mixed run, read `alert_event`. Then a planted slow period (S09 switch `delay` of 1,500 ms on 1 request in 10, at 2 requests a second for 20 minutes) and a held-connections period (a tool holding connections above 80 percent of the limit for 7 minutes) to see `requests.slow` and `db.connections` raise and clear.
 10. **Speed work.** Each limit missed becomes a fix: a query rewrite, an additive index, a pool or setting change, a batch commit change. Each is re-measured with before and after numbers in the summary. A fix never weakens a criterion or a durability step (one transaction per record and the receipt after COMMIT stay as S08 built them).
-11. **CI.** `load-smoke` (S08) stays. A new job `load-smoke-extra` on every change to `server/app/modules/sync/`, `overview/`, `map/` or `core/db/`, and nightly: 1,000 check-ins in 2 minutes, the readers at the same rate on `overview-10k`, the pool-timeout case. A manually started workflow `load-full.yml` runs the full profiles on a large runner.
+11. **CI.** `load-smoke` (S08) stays. Its rate, 200 records a second for 2 minutes, is above the full target of 100 a second for 10 minutes on purpose: a short burst at twice the rate checks headroom on a small database, while the long run on the pre-loaded database proves the sustained target. A new job `load-smoke-extra` on every change to `server/app/modules/sync/`, `overview/`, `map/` or `core/db/`, and nightly: 1,000 check-ins in 2 minutes, the readers at the same rate on `overview-10k`, the pool-timeout case. A manually started workflow `load-full.yml` runs the full profiles on a large runner.
 12. **Documents.** `ops/sizing.md` (the sizing record); `ops/runbooks/load-test-hosted.md`; `docs/test-records/load/` summaries; FIELD-VERIFICATION rows.
 
 ## Files and modules
@@ -100,7 +100,7 @@ Phone database: none.
 
 ## API changes
 
-No new route or field. Every route may already answer 503 `try_later` with `retry_after_seconds` (S02); this stage makes an exhausted pool produce it within `DB_POOL_TIMEOUT_SECONDS`. The sync route keeps answering a slow ledger lock with `try_later(busy)` per item (S08). The OpenAPI snapshot is unchanged unless a route lacked its documented 503.
+No new route or field. From S02 on, every route may answer 503 `try_later` with `retry_after_seconds`; this stage makes an exhausted pool produce it within `DB_POOL_TIMEOUT_SECONDS`. The sync route keeps answering a slow ledger lock with `try_later(busy)` per item (S08). The OpenAPI snapshot is unchanged unless a route lacked its documented 503.
 
 ## UI and UX
 

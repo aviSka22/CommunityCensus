@@ -41,7 +41,7 @@ Requirement codes delivered here: none; supports Part 10 "Proof before the openi
 - [S34](S34-daily-totals-basic-overview.md): `daily_total`, the collection-day rule (`overview/day.py`), the cell-recompute pattern and its marker in `job_schedule.state`, `GET /v1/overview` (the one path the contract records as built), the fixture pattern `overview-10k`.
 - [S37](S37-duplicate-finding-review.md): the name key and `name_key_version` on `household` and `person`, used for record search; the scoring job and backfill, run on the data set so it has realistic candidates.
 
-Reached through them (already TESTED): the register, the ledger, `audit_event` and its indexes, the audit writer and checkpoints, `config`, `job`, `job_schedule` (S02); the receiving service and projector (S08); form versions and added questions (S10); areas with fixed IDs, synthetic hoblis and villages, and the empty `assembly_id` and `lok_sabha_id` columns (S14); the reserved actions `reports.filtered`, `records.search`, `download.named`, `audit.search` (S22) and the generated permission tests (S23); the shared counted filter (S27); `tools/audit/search` and the 1,000,000-row audit volume pattern (S33); the synthetic generator (S01); the compose stack (S03); the Locust smoke level (S08).
+Reached through them (TESTED before this stage starts): the register, the ledger, `audit_event` and its indexes, the audit writer and checkpoints, `config`, `job`, `job_schedule` (S02); the receiving service and projector (S08); form versions and added questions (S10); areas with fixed IDs, synthetic hoblis and villages, and the empty `assembly_id` and `lok_sabha_id` columns (S14); the reserved actions `reports.filtered`, `records.search`, `download.named`, `audit.search` (S22) and the generated permission tests (S23); the shared counted filter (S27); `tools/audit/search` and the 1,000,000-row audit volume pattern (S33); the synthetic generator (S01); the compose stack (S03); the Locust smoke level (S08).
 
 **Inputs and stand-ins.**
 
@@ -134,7 +134,7 @@ No working route. Nine reserved paths, each declared with its action, all of whi
 | `GET /v1/reports/downloads/{id}/parts/{n}` | As the job's kind | A 5-minute link; a step-up proof for named parts |
 | `GET /v1/reports/audit` | `audit.search` | Audit search by actor, subject, action and time; IDs only |
 
-The contract also names `GET /v1/overview` (S34) as the one path already built behind them (Part 11).
+The contract also names `GET /v1/overview`, built in S34, as the one path behind them that answers in the first release (Part 11).
 
 ## UI and UX
 
@@ -206,7 +206,7 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 
 - `docs/data-dictionary.md`: the three summary tables and the `config` and `job_schedule` rows.
 - The OpenAPI snapshot and `routes.yaml`: the nine reserved paths. `docs/contracts/reports-v1.md` (new).
-- `docs/architecture/data-model.md` section 11: the summary tables and that their job is off until A03. `system-overview.md` section 4 if a detail changed.
+- `docs/architecture/data-model.md` section 2: the new tables (the three summary tables); section 11: the summary tables and that their job is off until A03. `system-overview.md` section 4 if a detail changed.
 - `.claude/rules/server-api.md`: the contract's path and "reserved paths answer nothing". `.claude/rules/database.md`: report indexes wait for A03.
 - `docs/stages/after-first-release-outline.md`: A01 to A09 cite the contract. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 

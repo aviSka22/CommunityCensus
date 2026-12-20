@@ -20,7 +20,7 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - The five Forms screens of the screen map, reached from the Data team landing (UX-02), and the Forms row on that landing.
 - A server draft (`form_draft`) edited by data team members, validated by S10's validator on every save; never-allowed changes refused on save; missing labels and other errors block submit; the eight-question warning.
 - Submit: S10's load as `testing` (test group first, OQ-19), and a `form_change` request through S33 with the core variant; `core_questions_only` built in the one check.
-- The effect of the last confirmation: S10's publish with a start date at least 48 hours ahead; notice `form_version_published` to every active member; owner alert `form_change` through S41.
+- The effect of the last confirmation: S10's publish with a start date at least 48 hours ahead; notice `form_version_published` to every active member; owner alert `form_change`, raised once by S41's catalogue mark on `form.version_published`.
 - Closing unapproved drafts: their testing version withdrawn.
 - Versions: status, start date, phones using each (from check-ins), withdrawal from new use.
 - The location rule control (FM4) over S15's `location_rule`.
@@ -36,10 +36,12 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - [S10](S10-versioned-form-definitions.md): `form_version`, `question`, `option`, the format 1 file, the validator, `load`, `publish`, `withdraw`, the 48-hour live guard, `GET /v1/reference/forms`, `member.form_test_group`, audit actions `form.version_*`.
 - [S15](S15-location-duplicate-warnings.md): `location_rule`, its `apply` function under S10's advisory lock, the rule in the forms answer, the phone's `ruleFor`.
 - [S33](S33-approvals-audit-trail.md): `register_kind`, the `form_change` policy (one data team confirmer; core: data team and owner), Approvals and Approval request, the audit catalogue.
-- [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` with kind `form_change`, push titles, the digest.
+- [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` with kind `form_change`, the catalogue mark on `form.version_published` that raises it on publish, push titles, the digest.
 - [S34](S34-daily-totals-basic-overview.md): the Data team landing's row registry, where the Forms row goes.
 - [S38](S38-held-records-corrections.md): "Not asked" in a correction request, which this stage's offline-form test relies on.
 - [S50](S50-in-app-help-training.md): `docs/guides/administrators-guide.md`, where this stage writes its chapter on the Forms area.
+
+Earlier in the roadmap (Phase 5), not a listed dependency: S49's export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason.
 
 Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (collection screens), S17 (`checkin.form_version_in_use`), S22 (`form.draft`, `form.publish`, `location_rule.set`, `form_version.withdraw`, the `core_questions_only` cell), S26 (`send_notice`).
 
@@ -64,12 +66,12 @@ Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (col
 1. **Migration**: `form_draft`, `form_draft_editor`, the `config` and `job_schedule` rows; grants; data dictionary.
 2. **Validator additions** (S10's module, additive): a mandatory question whose condition names a retired option is refused (`condition_never_met`); a draft's save path separates never-allowed errors (refused) from incomplete errors (kept, block submit).
 3. **Draft service** `server/app/modules/forms/drafts.py`: one open draft state-wide (`editing` or `submitted`); `based_on` is the highest loaded version; saves carry the whole definition and `rev`; each saver is recorded as an editor; the answer lists errors, warnings (more than eight added questions; `changes_core`) and the added-question count.
-4. **Kind** `form_change`: `register_kind` with its description (version number, changes in words by question code and label, `changes_core`, test-group phones holding it, the start date) and its effect: refuse unless the draft is `submitted` and its testing version is loaded; publish with `starts_at` = the later of the requested date and 48 hours after now; mark the draft `published`; send `form_version_published` (version number, start date) to every active member; owner alert `operation: published`. Set `enabled: true`. Every editor of the draft goes into `excluded_member_ids`.
+4. **Kind** `form_change`: `register_kind` with its description (version number, changes in words by question code and label, `changes_core`, test-group phones holding it, the start date) and its effect: refuse unless the draft is `submitted` and its testing version is loaded; publish with `starts_at` = the later of the requested date and 48 hours after now; mark the draft `published`; send `form_version_published` (version number, start date) to every active member. The effect raises no owner alert itself: S10's publish writes the audit entry `form.version_published`, and S41's catalogue mark on it raises `form_change` (`operation: published`) once, with source key `form:<version>:published`. Set `enabled: true`. Every editor of the draft goes into `excluded_member_ids`.
 5. **`core_questions_only`** in the one check: an owner's confirm passes only for a `form_change` request whose `changes_core` is true.
 6. **Submit route**: step-up; the requested start date is at least 48 hours ahead; validation passes; S10 `load` as `testing`; create the request (`confirmations_needed` and `must_include_roles` from the policy's core or plain entry).
 7. **Tried first**: a confirmation is refused with `not_tried` until at least `forms.min_test_phones` (1) test-group phones have reported the testing version in use at check-in.
 8. **Close job** `forms.close_unapproved` every 15 minutes: a draft whose request is declined or expired, or that was abandoned, has its testing version withdrawn (S10) and its state set.
-9. **Versions and phones**: each version's count of devices whose newest check-in reports it in `form_version_in_use`, counted over check-ins of the last 30 days. Withdraw route over S10's `withdraw` (refuses the last usable version); owner alert `operation: withdrawn`.
+9. **Versions and phones**: each version's count of devices whose newest check-in reports it in `form_version_in_use`, counted over check-ins of the last 30 days. Withdraw route over S10's `withdraw` (refuses the last usable version); it raises owner alert `form_change` (`operation: withdrawn`) itself, with source key `form:<version>:withdrawn`.
 10. **Location rule routes** over S15's `apply`, one scope at a time, under the advisory lock.
 11. **Phone screens**: Questions list, Question editor, Preview (S11's `FormStep` on the draft; refused for a definition `understands` rejects), Publish and approve, Versions; the location rule section inside Versions; the Forms row on the Data team landing; drafts held in memory with an unsaved-change guard.
 12. **Retire the operator path**: S10's `publish` and S15's `apply` commands refuse on live unless run with `--break-glass <written request reference>`, audited as a named technical person; `forms sheet` stays.
@@ -187,6 +189,7 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 ## Documentation updates
 
 - `docs/data-dictionary.md`: two tables, the `config` and schedule rows. OpenAPI snapshot: ten routes. `routes.yaml`.
+- [data-model.md](../architecture/data-model.md) section 2: the new tables (`form_draft`, `form_draft_editor`). An export map entry for each new table (S49's `check-map`): mapped, or left out with a coded reason.
 - [screen-map.md](../architecture/screen-map.md): the five rows confirmed; the Forms row on the Data team landing; "New form version" under "What a notice opens".
 - `.claude/rules/forms-collection.md` and `access-audit.md` (the `form_change` kind, `core_questions_only`). `docs/FIELD-VERIFICATION.md`: the [F] row.
 

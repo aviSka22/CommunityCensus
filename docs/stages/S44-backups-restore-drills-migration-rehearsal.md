@@ -20,7 +20,7 @@ Requirement codes delivered here: OP1 (started in S03 under PA-04, completed her
 
 - The restore target (PA-13): create, use, destroy, sweep. Its rules are under Security and privacy.
 - The nightly off-site copy completed: a fuller manifest, the 90-day write-once lock set and read back on every object, expiry after the lock.
-- The weekly automatic restore-and-verify and the monthly full drill, with planted-fault tests.
+- The weekly automatic restore-and-verify and the monthly full drill, with a register rebuild in the monthly drill (Part 16, test 13), and planted-fault tests.
 - Point-in-time restore, full rebuild from the off-site copy, and the fall-back when the latest copy is unusable.
 - The reopen step after any real restore: chain verified, erasure list applied again, ledger epoch raised, phones asked to resend.
 - The monthly offline copy, with the last three kept.
@@ -74,12 +74,12 @@ What is proven where:
 ## Implementation activities
 
 1. **Restore target.** `ops/restore-target/create`, `destroy` and `sweep`. The server's typed configuration refuses a database name that starts with `restore_`.
-2. **Manifest.** Extend the nightly script's manifest, all read inside the same exported snapshot as the dump: highest ledger number and that entry's hash; household count by status; person, submission and audit row counts; a row count for every table; the migration revision; PostgreSQL and dump format versions; the length of the erasure list; the fingerprint of the public key used.
+2. **Manifest.** S03's manifest holds the highest ledger number and its entry hash, households by status, a row count for every table (so `person`, `submission` and `audit_event`), the schema revision, the PostgreSQL and PostGIS versions and the public key's fingerprint. Add only the two fields it lacks, read inside the same exported snapshot as the dump: `dump_format_version` (the `pg_dump` version and its archive format version) and `erasure_list_length` (the number of entries in `erasure_list`). The manifest's `format_version` becomes 2; every reader also accepts 1, which lacks the two fields (engineering default).
 3. **Lock and expiry.** Set a 90-day retention on each copy and manifest, read it back, and record `locked_until`. A retention job removes copies whose lock has ended, so erased details do not outlive the lock (Part 10). Engineering default: copies are removed when the lock ends.
 4. **Verification library** in `server/app/core/ops/`: compare a database with a manifest; verify the whole chain (S17's check); re-hash every stored submission; check every audit checkpoint; apply and confirm the erasure list. Its output is counts and hashes only.
 5. **Migration** for `backup_run` (see Database changes).
-6. **Monthly drill**, `ops/drill/run`, in the ten steps below.
-7. **Weekly restore-and-verify**, `ops/drill/weekly`, started by a host timer (`ops/timers/`), not by the worker, which must not control containers. On CI it runs every night with the CI key.
+6. **Monthly drill**, `ops/drill/run`, in the eleven steps below, run in the order listed: step 11, added later, runs after step 7.
+7. **Weekly restore-and-verify**, `ops/drill/weekly`, run inside S03's nightly copy on the night it falls (engineering default: the night to Sunday). That night the host timer (`ops/timers/`) runs `ops/drill/weekly` at 01:00, which starts the nightly copy itself, because the check needs a restore target and the worker must not control containers; the worker's 01:30 run finds the `nightly_copy` row started that Indian day and makes no second copy (engineering default). After the copy's `backup_run` row is written (S03 step 8) and before its scratch files are removed, the job runs drill steps 4 to 10 on the plain dump in the scratch folder. A failed check never changes the copy's own row. Nothing else keeps a plain dump, and the scratch files are still removed on every exit path; if the job is killed, `sweep` removes what it left in the scratch folder. On CI it runs every night with the CI key.
 8. **Restore to a minute.** A compose profile `pitr` that archives the change log; `ops/restore/pitr --to <time>` restores into a restore target for a rehearsal, or prepares the new primary in an incident.
 9. **Reopen**, `ops/restore/reopen`: refuses to open the API until, for this restore, the chain is verified, the erasure list is applied, the epoch is raised and a signed resend instruction naming the floor is published (S17's function), reconciliation has run, and the smoke test passes.
 10. **Full rebuild**, `ops/restore/full-rebuild`: a new empty database from the off-site copy, migrations to head, verification, then reopen. Options: `--copy previous` and `--from-drive <path>`.
@@ -100,17 +100,18 @@ What is proven where:
 | 5 | Compare with live at the copy's moment (the manifest) | Household count by status, person count, submission count, every table's row count, the highest ledger number and its hash: all equal |
 | 6 | Compare with live now | Live's entry at that number has the same hash; live's head is not lower |
 | 7 | Verify the restored copy | Every entry hash and link from entry 1; every submission's hash; every audit checkpoint |
+| 11 | Rebuild the register from the restored copy's submissions with S43's `tools/register/rebuild --target <restore target> --compare` (Part 16, test 13, monthly; runs after step 7) | 0 differences in `household`, `person` and their history tables, apart from S43's `now_readable` class, which is listed for the technical team and does not fail the drill; the counts go into `backup_run.checks` |
 | 8 | Apply the erasure list from write-once storage | 0 personal fields remain for any listed ID |
 | 9 | Record | Seconds per step and in total, each result, who ran it; the status card shows the time and result |
 | 10 | Destroy the target | Container and volume gone; the time written to `backup_run` and the audit trail |
 
-The weekly run is steps 4 to 10 on that night's dump before it is encrypted, plus the read-back checksum of the stored object. It needs no private key, because the key is held only by the two key holders (release-and-operations section 7). It therefore proves the dump restores and verifies; decryption with the holders' key is proven monthly.
+The weekly run (activity 7) is steps 4 to 10, not step 11, on that night's plain dump while S03's nightly copy still holds it in its scratch folder, plus the read-back checksum of the stored object (S03 step 6). It needs no private key, because the key is held only by the two key holders (release-and-operations section 7). It therefore proves the dump restores and verifies; decryption with the holders' key is proven monthly.
 
 ## Files and modules
 
 - `ops/restore-target/`, `ops/drill/`, `ops/restore/`, `ops/offline-copy/`, `ops/migration-rehearsal/`, `ops/restore-point/`, `ops/timers/`, `ops/backup/` (manifest, lock, expiry).
 - `ops/runbooks/restore-drill.md`, `restore-point-in-time.md`, `full-rebuild-from-off-site-copy.md`, `monthly-offline-copy.md`, `migration-rehearsal.md` (the Steps and "How recovery is confirmed" parts; S46 finishes each page).
-- `server/app/core/ops/` (verification library, `backup_run` writer), `server/migrations/`, `server/tests/recovery/`, `tools/fault/` (planted faults), the compose file (profile `pitr`), `.github/workflows/recovery-nightly.yml`.
+- `server/app/core/ops/` (verification library, `backup_run` writer), `server/migrations/`, `server/tests/recovery/`, `tools/fault-injection/recovery/` (planted faults, beside S43's scripts), the compose file (profile `pitr`), `.github/workflows/recovery-nightly.yml`.
 
 ## Database changes
 
@@ -145,8 +146,9 @@ None. The status card (S42) shows the drill time and result from `backup_run`.
 | Test | Level | Expected |
 | --- | --- | --- |
 | Lock | Interface, against the stand-in store | Delete and overwrite of a locked copy are refused; a copy whose lock has ended can be removed |
-| Drill, clean run | Recovery suite, nightly CI | All ten steps pass on the 10,000-household set of S43 |
-| Drill, planted faults (`tools/fault/`) | Recovery suite | Copy missing; copy older than 26 hours; one byte changed; wrong key; one household row removed after restore; one ledger entry altered; erasure list unreadable: each fails with its own code |
+| Drill, clean run | Recovery suite, nightly CI | All eleven steps pass on the 10,000-household set of S43 |
+| Drill, planted faults (`tools/fault-injection/recovery/`) | Recovery suite | Copy missing; copy older than 26 hours; one byte changed; wrong key; one household row removed after restore; one ledger entry altered; erasure list unreadable; one register answer changed after restore (S43's `damage-register`, caught by step 11): each fails with its own code |
+| Weekly check inside the nightly copy | Recovery suite | Runs after the copy's row is written; with the check made to fail the copy's row stays `verified`; 0 plain dump files remain after a pass and a fail, and after a killed check once `sweep` has run; the worker's run that night makes no second copy |
 | Target life | Recovery suite | No target left after a pass, a fail or a killed run; `sweep` finds a planted leftover |
 | Erasure after restore | Recovery suite | A family erased after the copy was made is blank after step 8; `reopen` refuses before it |
 | Restore to a minute | Recovery suite, profile `pitr` | Head equals the last entry at or before the chosen time; headless phones resend above the floor |
@@ -175,11 +177,11 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 
 - [A] Lock: 2 of 2 attempts (delete, overwrite) on a locked copy are refused with the store's own administrator credentials, and `backup_run` holds `locked_until` 90 days ahead.
 - [A] Expiry: a copy whose lock has ended is removed by the retention job; one whose lock has not ended is not (2 of 2).
-- [A] The monthly drill passes all ten steps in nightly CI on the 10,000-household set, and the S42 status route returns that run's time and result.
-- [A] 7 of 7 planted faults fail the drill with the expected code, and each raises exactly one "failed backup" alert to every owner.
+- [A] The monthly drill passes all eleven steps in nightly CI on the 10,000-household set, and the S42 status route returns that run's time and result.
+- [A] 8 of 8 planted faults fail the drill with the expected code, and each raises exactly one "failed backup" alert to every owner.
 - [A] After 20 runs (clean, failed and killed) `sweep` finds 0 targets; a planted leftover is found and reported in 1 of 1 case.
 - [A] Erasure: before step 8 the erased family's fields are present in the restored copy; after it 0 remain; `reopen` refuses before it (1 refusal).
-- [A] Weekly restore-and-verify runs from its schedule on the stand-in, passes, and finishes in under 15 minutes on the 10,000-household set.
+- [A] Weekly restore-and-verify runs inside the nightly copy from its schedule on the stand-in, passes, and finishes in under 15 minutes on the 10,000-household set; afterwards 0 plain dump files remain and that night has exactly 1 `nightly_copy` run.
 - [A] Restore to a minute on the stand-in: the restored head is the last entry at or before the chosen time; the data lost is 5 minutes or less; the epoch rises by 1; 200 records held by headless phones above the floor arrive again with 0 lost and 0 doubled.
 - [A] Full rebuild on the stand-in completes and verifies, with its time recorded; with the latest copy corrupted, the previous night's is used and verifies.
 - [A] Offline copy: read-back checksums match; after 4 runs exactly 3 copies remain and 1 `offline_copy_retired` row exists.
@@ -189,7 +191,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 - [A] The privacy canary finds 0 marked values in the output of every script here.
 - [A] The nightly recovery workflow has passed on 3 consecutive nights.
 - [X] The 90-day lock holds in the real second storage account: a delete by an account administrator is refused. Stand-in: the S3-compatible store. Runbook: `first-deploy.md`, backup section. The master plan completes backups (OP1) in its Stage 5; before the pilot, S03's verified nightly copy and S31's restore of a live copy into a restore target are what exists. Gate G2.
-- [X] The hosted monthly drill passes all ten steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Before the pilot, S31's restore of a live copy into a restore target is the restore drill the plan's Stage 3 asks for. Gate G2, then monthly.
+- [X] The hosted monthly drill passes all eleven steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Before the pilot, S31's restore of a live copy into a restore target is the restore drill the plan's Stage 3 asks for. Gate G2, then monthly.
 - [X] The provider's restore to a chosen minute into a restore target in the live account loses 5 minutes or less. Stand-in: profile `pitr`. Runbook: `restore-point-in-time.md`. Gate G2.
 - [X] A forced failover of the hosted database: the API answers readiness again within 10 minutes (engineering default) and 0 receipted records are missing. Stand-in: the connection-drop test. Gate G2.
 - [X] A migration rehearsal on a live restore target passes before the first release that changes tables. Stand-in: the release workflow. Gate G2.
@@ -212,7 +214,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 ## Handoff
 
 - **S45** reads `backup_run` by kind for the 26-hour and overdue-drill rules, and adds a heartbeat for the weekly timer.
-- **S46** finishes the five runbook pages and writes the page for "both primary and latest backup unusable" on the fall-back built here.
+- **S46** finishes the five runbook pages, writes the page for "both primary and latest backup unusable" on the fall-back built here, and lists the weekly check and the monthly drill with its rebuild step in the routine calendar.
 - **S49** adds the export to `offline-copy/make` and export-verify as a drill step. **S51** times the full rebuild at full size. **S54** takes the go-live line "backups running, a restore drill passed, the second technical person proven". **C01** runs the drill on the final state.
 - Stand-ins left in place: the S3-compatible store, the CI key pair, the `pitr` profile and the drive folder, each replaced by the first-deploy runbook at gate G1.
 
@@ -227,7 +229,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 
 - Part 15: where the data lives; the monthly restore drill; routine (nightly, monthly). Part 9: the backups layer.
 - Part 10: changing the database's structure; erasure applied again after a restore. Part 8: a database restored to an earlier point.
-- Part 16, test 13. Part 21, failures 5, 6 and 14. Part 3, OP1.
+- Part 16, test 13 (the restore drill, the point-in-time restore and, monthly, the register rebuild of step 11). Part 21, failures 5, 6 and 14. Part 3, OP1.
 - Part 18, Stage 5 items carried: OP1; the scripts for "a timed full rebuild from the off-site copy" (the 4-hour limit at full size is in S51); "the second technical person completes a restore alone"; failure scenarios "the database is corrupted", "a backup is unusable" and "a database change goes wrong".
 
 ## Progress notes

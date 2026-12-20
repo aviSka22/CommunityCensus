@@ -172,7 +172,7 @@ Real PostgreSQL with fixture `extract-world`: S41's `owners-world`, two district
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: five tables, the sequence, `config` and schedule rows. OpenAPI snapshot: eight routes. `routes.yaml`.
+- `docs/data-dictionary.md`: five tables, the sequence, `config` and schedule rows. OpenAPI snapshot: eight routes. `routes.yaml`. [data-model.md](../architecture/data-model.md) section 2: the new tables (`extract_download_ticket`, `extract_freeze`, `weekly_sheet`, `weekly_sheet_row`; `extract_job` is listed there).
 - [screen-map.md](../architecture/screen-map.md): the two screens confirmed; "What a notice opens" gains the two notice kinds. `.claude/rules/privacy-and-data.md`: "named rows leave only through `ops/extract/run`".
 - `ops/runbooks/named-extract.md`; the breach page line; `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 
