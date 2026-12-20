@@ -219,7 +219,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - **S17** receives verified `backup_run` rows and manifests; it signs the secured marker only from a manifest, and adds the epoch and resend rules. Until a real off-site store exists the marker stays at zero on live.
 - **S25** receives the file-store interface and the `files` bucket. **S26** receives the two public-key hashes and `renew-check`.
 - **S29** and **S30** receive the stack, the inventory and the access policy. **S31** receives the deploy script and smoke test for its restore drill and pilot build.
-- **S44** receives the copy and restore scripts, `backup_run`, the `offsite` bucket with object lock, and the checklist; it adds the lock, the drills and the restore target. **S46** finishes the runbook pages and rotation steps.
+- **S44** receives the copy and restore scripts, `backup_run`, the `offsite` bucket with object lock, and the checklist; it adds the lock, the drills and the restore target, raises the manifest to `format_version` 2 with two more fields (readers accept 1), and on the weekly night starts this nightly copy from a host timer so the weekly check runs on the plain dump before it is deleted. **S46** finishes the runbook pages and rotation steps.
 - **Stand-ins left in place:** the compose stack for hosting (D14, G1); CI-made backup and TLS keys (real keys and holders at G1, D6); placeholder holders in the inventory (G1); the second bucket for the second account (G1).
 
 ## Open decisions

@@ -40,8 +40,8 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - [S34](S34-daily-totals-basic-overview.md): the Data team landing's row registry, where the Forms row goes.
 - [S38](S38-held-records-corrections.md): "Not asked" in a correction request, which this stage's offline-form test relies on.
 - [S50](S50-in-app-help-training.md): `docs/guides/administrators-guide.md`, where this stage writes its chapter on the Forms area.
+- [S49](S49-portable-export-data-dictionary.md): the export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason; this stage's new tables get their entries.
 
-Earlier in the roadmap (Phase 5), not a listed dependency: S49's export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason.
 
 Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (collection screens), S17 (`checkin.form_version_in_use`), S22 (`form.draft`, `form.publish`, `location_rule.set`, `form_version.withdraw`, the `core_questions_only` cell), S26 (`send_notice`).
 

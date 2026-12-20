@@ -10,7 +10,7 @@ How to read a citation. "S12 [A]3" is the third line of S12's Acceptance criteri
 
 | Code | Requirement (short) | Delivered by | Proven by |
 | --- | --- | --- | --- |
-| EN1 | Welcome screen, logo and name, language first | [S05](stages/S05-welcome-otp-sessions.md) | S05 [A]11 |
+| EN1 | Welcome screen, logo and name, language first | [S05](stages/S05-welcome-otp-sessions.md) | S05 [A]11, [A]15 |
 | EN2 | OTP sign-in only for invited or member numbers | [S05](stages/S05-welcome-otp-sessions.md) | S05 [A]1, [A]2; S24 [A]5 |
 | EN3 | Invitations: one number, role and area; expire; revocable; shareable link | [S24](stages/S24-invitations-otp-protection.md) | S24 [A]3, [A]4, [A]5, [A]10 |
 | EN4 | Onboarding in four steps | [S25](stages/S25-onboarding-profile-photo-settings.md), [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) (part) | S25 [A]1, [A]2; S19 [A]1 |
@@ -32,7 +32,7 @@ How to read a citation. "S12 [A]3" is the third line of S12's Acceptance criteri
 | SY1 | Collection works with no network | [S07](stages/S07-core-form-save.md) | S07 [A]1; S21 [A]14 |
 | SY2 | Saved record goes straight into encrypted storage | [S06](stages/S06-encrypted-store-record-bytes.md), [S07](stages/S07-core-form-save.md) | S06 [A]2, [A]8; S07 [A]1 |
 | SY3 | Never delete, overwrite or discard an unsent record | [S16](stages/S16-full-sync-engine.md), [S06](stages/S06-encrypted-store-record-bytes.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md), [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) (supports) | S06 [A]3, [A]11; S16 [A]3; S17 [A]4, [A]6 |
-| SY4 | Sync on open with network, on tap, and in the background when allowed | [S16](stages/S16-full-sync-engine.md), [S09](stages/S09-sender-fault-harness-phase1.md) | S09 [A]13; S16 [A]4 |
+| SY4 | Sync on open with network, on tap, and in the background when allowed | [S16](stages/S16-full-sync-engine.md), [S09](stages/S09-sender-fault-harness-phase1.md) | S09 [A]13; S16 [A]4, [A]16 |
 | SY5 | Synced only on a verified, signed receipt | [S09](stages/S09-sender-fault-harness-phase1.md), [S08](stages/S08-sync-route-receipts-projector.md), [S02](stages/S02-server-data-foundations.md) (supports) | S08 [A]1; S09 [A]10 |
 | SY6 | Sending the same record twice is harmless | [S08](stages/S08-sync-route-receipts-projector.md), [S09](stages/S09-sender-fault-harness-phase1.md), [S16](stages/S16-full-sync-engine.md), [S02](stages/S02-server-data-foundations.md) (supports), [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) (supports) | S08 [A]2, [A]7; S16 [A]3 |
 | SY7 | Member sees waiting count, last sync, state of each record | [S18](stages/S18-home-my-entries-settings-shell.md) | S18 [A]1, [A]5 |
@@ -42,7 +42,7 @@ How to read a citation. "S12 [A]3" is the third line of S12's Acceptance criteri
 | PE2 | Several people per level; assignment is role plus area; several per person | [S22](stages/S22-assignments-permission-matrix-check.md) | S22 [A]5 |
 | PE3 | Each level invites and manages the levels below, inside its area | [S24](stages/S24-invitations-otp-protection.md) (part), [S27](stages/S27-member-lifecycle-held-list.md) | S24 [A]2; S27 [A]7 |
 | PE4 | An organisation can be an admin, with a named lead | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S28 [A]6 |
-| PE5 | Deactivate, reactivate, replace, move, new number, lost phone | [S27](stages/S27-member-lifecycle-held-list.md) | S27 [A]1, [A]3, [A]5 |
+| PE5 | Deactivate, reactivate, replace, move, new number, lost phone | [S27](stages/S27-member-lifecycle-held-list.md) | S27 [A]1, [A]3, [A]5, [A]14, [A]15 |
 | PE6 | Admin switches data viewing on or off for members below | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S28 [A]2 |
 | PE7 | Server enforces role and area on every request | [S23](stages/S23-permission-retrofit-generated-tests.md), [S22](stages/S22-assignments-permission-matrix-check.md) | S22 [A]4; S23 [A]2 |
 | PE8 | Owners' and super admins' numbers never sent to lower levels | [S23](stages/S23-permission-retrofit-generated-tests.md) | S23 [A]9, [A]10 |
@@ -87,7 +87,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 1 | The order that decides when goals conflict; a census tool and nothing else | Rules: `CLAUDE.md` |
 | 1 | Measures: a village or ward from the list on every household; mandatory answers present; offline households all arrive | S14 [A]11; S11 [A]2; S12 [A]6; S21 [A]14, [F]25 |
 | 1 | Measures: a family of five in 5 to 8 minutes; zero daily difference; collector, phone, version, times and consent on every record | S12 [F]16; S32 [F]6; S17 [A]9; S32 [F]3; S08 [A]1; S13 [A]4 |
-| 1 | Measures: call-back agreement set after the pilot; Part 12's jobs done by administrators alone; consent on every household; speed limits at every stage | S40 [A]4, [F]13; S50 [A]16; S13 [A]5; S21 [F]21 and each screen stage's [F] timings |
+| 1 | Measures: call-back agreement set after the pilot; Part 12's jobs done by administrators alone; consent on every household; speed limits at every stage | S40 [A]4, [F]13; S50 [A]16; S13 [A]5; the reference-phone timings S07 [F]15 to [F]17; S09 [F]20; S11 [F]15; S12 [F]15; S14 [F]16; S18 [F]18, [F]19; S21 [F]21; S28 [F]10; S34 [F]18; S36 [F]9; S50 [F]23; S53 [F]24; S57 [F]22 (the complete release) |
 | 2 | Out of scope: family sign-in, Aadhaar, health questions, household dots, chat, photos of families, tracking | Rules: `CLAUDE.md` rule 5, [privacy-and-data](../.claude/rules/privacy-and-data.md); S15 [A]4; S36 [A]5 |
 | 2 | No questions beyond Part 7 | [forms-collection](../.claude/rules/forms-collection.md); S10 [A]1 |
 | 2 | Later work and "designed for, not built" | Section 6 |
@@ -367,7 +367,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | 12 | Duplicate matcher | S37 | S37 [A]1, [F]13 |
 | 13 | Recovery (the plan puts the point-in-time restore in Stage 4; it is built in S44, Phase 5, with backups in full, PA-04) | S03, S43, S44 | S03 [A]7; S43 [A]7, [A]10; S44 [A]3, [A]8, [A]9 |
 | 14 | Field pilot | S32 | S32 [F]1 |
-| 15 | Low-cost phone speed | S09, S21, each screen stage | S09 [F]20; S21 [F]21; S30 [A]15; S32 [F]7 |
+| 15 | Low-cost phone speed | The stages with reference-phone timings, from S07 to S57 | S07 [F]15 to [F]17; S09 [F]20; S11 [F]15; S12 [F]15; S14 [F]16; S18 [F]18, [F]19; S21 [F]21; S28 [F]10; S34 [F]18; S36 [F]9; S50 [F]23; S53 [F]24; S57 [F]22; field trend S30 [A]15; pilot S32 [F]7 |
 
 ## 5. Plan amendments and the stages they affect
 
@@ -396,7 +396,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
 | PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; whether collection then continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F) |
 | PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1 | S05, S06, S19, S21, S29, S32, S41, S44, S46, S54, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
-| PA-24 | 36 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
+| PA-24 | 38 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
 | PA-25 | After a restore, receipts at or below the floor stay valid and can be secured; a marker-only submission for an erased record | S17, S39 | sync-protocol sections 3, 4, 5, 10 and 13; ADR-0022 |
 | PA-26 | Architecture clarified to match the stages: practice file, onboarding before app lock, pilot variant and flags, error wording, Kannada sources, held records' word, screen protection by build | S04, S05, S10, S18, S19, S20, S24, S25, S29, S31, S41 | security s5; data-model s8; screen-map; system-overview s2; release-and-operations s2, s5; design-system s6, s10; test-strategy s2; ADR-0029 |
 | PA-27 | Number field without stepper; age first instead of a date picker; stacked comparison instead of side by side | S04, S12, S37 | ADR-0033; design-system sections 4 and 7 |
@@ -458,8 +458,6 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 
 ## 8. Decision and question IDs used in the stage files
 
-Built by `build_codes.py --ids` from every stage's Open decisions table, and from the open points the stage text names, checked against [OPEN-QUESTIONS](OPEN-QUESTIONS.md).
-
 | ID | Cited by (Open decisions tables) | In OPEN-QUESTIONS |
 | --- | --- | --- |
 | D2 | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 | Yes |
@@ -493,9 +491,14 @@ Built by `build_codes.py --ids` from every stage's Open decisions table, and fro
 | OQ-25 | S38, S50 | Yes |
 | OQ-26 | S14, S50 | Yes |
 | OQ-27 | S01, S18, S21, S29, S53 | Yes |
-| OQ-28 | S06, S09, S16, S17, S52, S57 | Yes |
+| OQ-28 | S06, S09, S16, S17, S52, S53, S57 | Yes |
+| OQ-29 | S34, S38, S40, S50 | Yes |
+| OQ-30 | S41, S55 | Yes |
+| OQ-31 | S55 | Yes |
+| OQ-32 | S33, S39 | Yes |
+| OQ-34 | S39 | Yes |
 
-In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, OQ-02, OQ-03, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-13, OQ-17, OQ-20.
+In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, OQ-02, OQ-03, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-13, OQ-17, OQ-20, OQ-33.
 
 ## 9. The second independent audit
 

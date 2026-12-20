@@ -39,8 +39,8 @@ Requirement codes delivered here: AN1, AN2 (composed announcements in the inbox)
 - [S36](S36-map-screen-assignment.md): the taluk card bottom sheet (`TalukCard.tsx`) and its button rules; offline buttons that say they need network; the map's `can` flags read through S35's card route.
 - [S41](S41-owner-alerts-digest-push-freeze.md): the `push.fanout` job enqueued per announcement, `push-titles.yaml` and its loader, the Android channels, the `is_muted(member, kind)` stub, the security class that is never muted, the push stand-in and fake token source, the canary push sink.
 - [S50](S50-in-app-help-training.md): `docs/guides/administrators-guide.md`, where this stage writes its chapter on announcements.
+- [S49](S49-portable-export-data-dictionary.md): the export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason; this stage's new tables get their entries.
 
-Earlier in the roadmap (Phase 5), not a listed dependency: S49's export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason.
 
 Reached through them (TESTED before this stage starts): S26's `announcement`, `announcement_recipient`, `inbox_seq`, `send_notice` and its writer, the kind registries, `GET /v1/inbox`, `POST /v1/inbox/marks`, `inbox_item`, Inbox, Announcement or notice, the Home unread line and Important slot; S35's `can.announce` on `GET /v1/map/taluks/{area_id}/card`; S28's `GET /v1/members` for the one-member picker; S22's `announcement.send` (owner, super admin: state; admin, taluk leader, hobli leader: area; sanchalaka, data team: none) and `announcement.send_important` (admins and above), the generated action table on the phone; S23's generated tests, special callers and PE8 scan; S19's Alert preferences screen; S14's area names and search; S04's components; S02's audit writer, repeat keys, `config`.
 

@@ -51,7 +51,7 @@ The only points where engineering waits for people. Each gate's checklist is in 
 | G2 Android opening | First districts on Android | G1 signed; S33 to S54 TESTED; every row under G2 passed, including the pilot's results (S32 ACCEPTED) and the go-live checklist (S54); the owner's sign-off |
 | G3 Complete first release | The whole state, Android and iPhone | G2 signed; S55 to S57 TESTED; every row under G3 passed, including the iPhone checks earlier stages placed there; the owner's sign-off |
 
-A gate opens only when every row under it has passed. A stage becomes ACCEPTED when all its rows have passed, so one with a row under a later gate is ACCEPTED at that gate. Engineering does not wait at a gate. Stages after S31 do not depend on S32, so Phase 4 proceeds while the pilot runs; S32 itself is never READY before the owner has signed G1.
+A gate opens only when every row under it has passed. A stage becomes ACCEPTED when all its rows have passed, so one with a row under a later gate is ACCEPTED at that gate. Releasing a later stage's work to real members before its gate is an exception only the owner can make, recorded as a row in [plan-amendments](plan-amendments.md) (for example, to answer a pilot family's request within its legal limit: S39). Engineering does not wait at a gate. Stages after S31 do not depend on S32, so Phase 4 proceeds while the pilot runs; S32 itself is never READY before the owner has signed G1.
 
 ## Phase 1. First record end to end (master plan Stage 1)
 
@@ -136,8 +136,8 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S55](stages/S55-announcements.md) | Announcements | PLANNED | S36, S41, S50 |
-| [S56](stages/S56-forms-area-data-team.md) | The Forms area for the data team | PLANNED | S10, S15, S33, S34, S38, S41, S50 |
+| [S55](stages/S55-announcements.md) | Announcements | PLANNED | S36, S41, S49, S50 |
+| [S56](stages/S56-forms-area-data-team.md) | The Forms area for the data team | PLANNED | S10, S15, S33, S34, S38, S41, S49, S50 |
 | [S57](stages/S57-iphone-complete-release-acceptance.md) | iPhone verification, the complete release and first-release acceptance | PLANNED | S54, S55, S56 |
 
 ## After the first release
