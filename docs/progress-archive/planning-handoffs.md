@@ -26,3 +26,12 @@ Note added when archived: the stage numbers in this note are the earlier numberi
 - Stopping point: stage writers stopped by the model's usage limit; files they had saved are complete and committed; nothing half-written is on disk.
 - First action for the next session: read RESUME.md in full, then its step 1.
 - Do not assume: that any stage has started; that anything is deployed or run on a phone; that TRACEABILITY is current; that any Kannada text has been checked by a native reader.
+
+**2026-12-20, 05:40 UTC. Second planning revalidation session. No stage. Mode at the end: planning, unfinished.**
+
+- Completed: 25 more stage files (32 of 57 now exist); decision records 0032 to 0038; updates to records 0002, 0003, 0005 to 0011, 0013 to 0016 and the decisions README.
+- Tests run: the stage checker on the 32 files: every template section present, dependencies equal the roadmap's, every criterion classed (506 [A], 79 [F], 42 [X]); the only problems are links to the 25 files not yet written. No code exists, so no code tests.
+- Stopping point: the Fable model's usage limit stopped all writers at 05:34 UTC. Every saved file is complete and pushed; nothing half-written on disk.
+- Remaining: the 25 stage files, then steps 3 to 7 of RESUME.md.
+- First action for the next session: read the stopping point at the top of RESUME.md.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that TRACEABILITY is current; that any Kannada text has been checked by a native reader.

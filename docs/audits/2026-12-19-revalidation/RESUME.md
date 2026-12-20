@@ -2,7 +2,19 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
-> **Stopping point, 2026-12-20, third session (Opus model, on the owner's instruction).** Steps 1, 3 and 4 are done and pushed: all 57 stage files exist and the checker reports 0 problems; `docs/FIELD-VERIFICATION.md` is generated (the generator now places a row under the gate it names); `docs/TRACEABILITY.md` is rebuilt, sections 1 to 8, by `tools/build_codes.py` and by hand. The missing-database-key conflict is recorded as OQ-28 (owner decision), cited by S06, S09, S16, S17, S52 and S57. **Next: step 5** (the second independent audit; then section 9 of TRACEABILITY), then steps 6 and 7. The third session's own notes of points raised by the stage writers are carried into step 5's fixes and the final report.
+> **Stopping point, 2026-12-20 10:30 UTC, third session (Opus model). Stopped on the owner's instruction, not by a limit. Nothing half-written; everything is pushed.**
+>
+> - **Step 1: done.** All 57 stage files exist; `tools/check_stages.py` reports 57 of 57 and 0 problems.
+> - **Step 2: done** (second session).
+> - **Step 3: done.** `docs/FIELD-VERIFICATION.md` generated (120 [F], 72 [X] rows). The generator now files a row under the gate it names.
+> - **Step 4: done.** `docs/TRACEABILITY.md` rebuilt, sections 1 to 8; section 9 waits for step 5. Section 1 and 8 come from `tools/build_codes.py`.
+> - **OQ-28 recorded:** the missing-database-key conflict is an owner decision in OPEN-QUESTIONS (Part A row 5, Part C), cited by S06, S09, S16, S17, S52, S57.
+> - **Step 5: audit run, fixes NOT started.** Five independent reviewers reported 0 severity 1, 22 severity 2, 56 severity 3 and 17 severity 4 findings. Reports: `docs/audits/2026-12-20-second-audit/` (AUD-A, AUD-B1, AUD-B2, AUD-C, AUD-D), with the stage writers' points in `writer-points.md`. **Next action:** fix the findings, starting with the severity 2 ones: the gate definitions (G1 cannot open as filed: AUD-A-01, AUD-D-01 to 03, AUD-B1-03, AUD-C-03); missing roadmap dependencies (AUD-B1-05, AUD-B2-01 to 05, AUD-B2-10, AUD-C-06), each a new plan-amendments row; S13's consent bytes against S06 (AUD-B1-01); S29's release checks (AUD-B1-02); OQ-28 confined to one function in S06 (AUD-B1-04, AUD-C-05, AUD-B2-20); the epoch raise (AUD-C-01); corrections to place and people (AUD-C-02, AUD-B2-09: an owner question); screenshot blocking against the screenshot matrix (AUD-C-04); S33's core-form criterion and bulk switch-off rule (AUD-B2-06, 07); S51's full-size criteria (AUD-B2-08). Then record the audit in TRACEABILITY section 9, run the checker, then steps 6 and 7.
+> - **Steps 6 and 7:** not started.
+>
+> *Earlier stopping points, kept for history:*
+>
+> **Superseded stopping point, 2026-12-20, third session (Opus model, on the owner's instruction).** Steps 1, 3 and 4 are done and pushed: all 57 stage files exist and the checker reports 0 problems; `docs/FIELD-VERIFICATION.md` is generated (the generator now places a row under the gate it names); `docs/TRACEABILITY.md` is rebuilt, sections 1 to 8, by `tools/build_codes.py` and by hand. The missing-database-key conflict is recorded as OQ-28 (owner decision), cited by S06, S09, S16, S17, S52 and S57. **Next: step 5** (the second independent audit; then section 9 of TRACEABILITY), then steps 6 and 7. The third session's own notes of points raised by the stage writers are carried into step 5's fixes and the final report.
 >
 > *Earlier stopping point, kept for history:*
 >
