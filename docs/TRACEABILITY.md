@@ -499,4 +499,26 @@ In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, 
 
 ## 9. The second independent audit
 
-To be completed after the audit.
+Run on 2026-12-20 by five read-only reviewers given only the documents and the owner's criteria. Reports: [docs/audits/2026-12-20-second-audit/](audits/2026-12-20-second-audit/README.md). The per-finding record, with the commit of each fix, is [FIX-TRACKER](audits/2026-12-20-second-audit/FIX-TRACKER.md).
+
+| Reviewer | Area | Severity 1 / 2 / 3 / 4 |
+| --- | --- | --- |
+| AUD-A | Coverage and traceability against the plan and amendments | 0 / 1 / 11 / 1 |
+| AUD-B1 | Stage files S01 to S32 as an implementation guide | 0 / 4 / 14 / 8 |
+| AUD-B2 | Stage files S33 to S57 as an implementation guide | 0 / 9 / 14 / 3 |
+| AUD-C | The whole application as one system | 0 / 5 / 7 / 2 |
+| AUD-D | The governing documents as one set | 0 / 3 / 10 / 3 |
+| Stage writers | Points raised while writing (W-01 to W-14) | 14 points |
+
+**How the findings were resolved.**
+
+- **Gates** (PA-23): a row of FIELD-VERIFICATION sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results are G2's; the device set's Android phones stay at G1, as the plan's Stage 2 requires.
+- **Dependencies** (PA-24): 36 edges added to the roadmap, none forward, none to S32; the order of work is unchanged.
+- **Sync after a restore** (PA-25): receipts at or below a restore's floor stay valid and can be secured.
+- **Architecture texts aligned with their stages** (PA-26) and **three design departures recorded** (PA-27).
+- **Two owner decisions documented, not taken**: OQ-28 (a member's file that cannot be opened) and OQ-29 (correcting a synced household's village or people), with options and consequences in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part F. **Five defaults recorded for review**: OQ-30 to OQ-34.
+- **Criteria**: new criteria were added at the end of each stage's list, so earlier citations keep their numbers. Full-size load and analytics rows of S51 and S48 became [X] at G2, as test-strategy section 2 says of the full load run; each passes against a stated stand-in for TESTED.
+- The three rows that pointed to a "Gaps" section now point to real homes (inputs, OQ-28, PA-27).
+
+The verification of these fixes by a third, independent audit is recorded in section 10.
+
