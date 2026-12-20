@@ -154,7 +154,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 10 | Five statuses, only Active counts; duplicates scored, reviewed, first entry stays, linked | S27 [A]9; S34 [A]2; S37 [A]1, [A]5 |
 | 10 | Erasure in practice; the erasure list applied again after a restore | S39 [A]1, [A]4; S44 [A]6 |
 | 10 | Structure changes: forward only, release login, rehearsed on a restored copy, restore point | S02 [A]1, [A]14; S44 [A]11, [A]12 |
-| 10 | Built now for analytics; the rule for change; proof before the opening; expected size | S48 [A]1, [A]2, [A]5, [A]13; [database](../.claude/rules/database.md) |
+| 10 | Built now for analytics; the rule for change; proof before the opening; expected size | S48 [X]1, [X]2, [A]5, [A]13; [database](../.claude/rules/database.md) |
 | 11 | The stack; development builds; floors Android 7 and iOS 16.4 | S01 [A]8, [A]9 |
 | 11 | Left out: microservices, orchestrator, broker, second database, sockets, sync framework | Rules: `CLAUDE.md` rule 5; [system-overview](architecture/system-overview.md) section 1; PA-16 |
 | 11 | One server program in modules; a job queue in PostgreSQL; PostGIS | S02 [A]13; S01 [A]2; [server-api](../.claude/rules/server-api.md) |
@@ -165,7 +165,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 11 | The sync engine as one written state machine | S16 [A]1; [system-overview](architecture/system-overview.md) section 2 |
 | 11 | Low-cost phones: four speed limits, under 40 MB, 200 households in a sitting, lists draw visible rows, small photos, one district on the map, no idle work | S21 [F]21, [A]7 to [A]9; S14 [A]13; S18 [A]15; S25 [A]3; S36 [A]2 |
 | 11 | Interface rules: one version, repeat key, pages with the area limit, error code with two sentences, fetch only changes, reserved report paths | S01 [A]5, [A]7; S02 [A]12; S14 [A]6; S48 [A]11 |
-| 11 | Size and load: 100 a second for 10 minutes; 30,000 places in the app | S51 [A]3; S14 [A]13 |
+| 11 | Size and load: 100 a second for 10 minutes; 30,000 places in the app | S51 [X]3; S14 [A]13 |
 | 12 | The 13 jobs, each in the app by role | S50 [A]16 (the guide maps all 13): people S24, S27, S36; organisations S28; counts S34; reviews S37, S38 (two records compared stacked, not side by side: PA-27); corrections S38; withdrawals and erasure S39; forms S56; announcements S55; status card S42; weekly sheet and extracts S47; audit S33, S41, S46 |
 | 12 | The request route for named data, no exceptions for rank | S47 [A]1 to [A]6 |
 | 12 | What needs the technical team; audit search on an owner's written request | S46 [A]1, [A]10; [ops](../.claude/rules/ops.md) |
@@ -178,7 +178,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 14 | Kinds: Ordinary, Important for admins and above, System; title, body, end date | S55 [A]3; S26 |
 | 14 | How one travels: store, push title only, fetch, read and acknowledged, three counts | S26 [A]5, [A]6; S41 [A]6; S55 [A]6 |
 | 14 | Alert permission asked once; no background checking; a few broadcasts a day; inbox catches up | S19 [A]14; S21 [A]9; S55 [A]4; S41 [A]9 |
-| 15 | Five places the data lives; 5 minutes and 4 hours; keys and accounts held by two people | S44 [A]1, [A]8, [X]18, [X]19; S51 [A]10; S46 [A]7; S29 [F]28 |
+| 15 | Five places the data lives; 5 minutes and 4 hours; keys and accounts held by two people | S44 [A]1, [A]8, [X]18, [X]19; S51 [X]10; S46 [A]7; S29 [F]28 |
 | 15 | Monthly restore drill; a failed drill is an incident | S44 [A]3, [A]4, [X]17 |
 | 15 | Ten written procedures; who is responsible; routine | S46 [A]1, [A]3, [A]5; S44 [F]21 |
 | 15 | Closing the census | C01 |
@@ -295,18 +295,18 @@ Each phase-end stage carries the plan's list for its phase, every item classed: 
 
 | Part 18 item | Carried by |
 | --- | --- |
-| Implements: fixes and speed work; analytics proof and contract; request route and weekly sheet; training, practice, help; procedures and support; monitoring | S51, S52, S53; S48 [A]2, [A]12; S47 [A]1, [A]7; S50 [A]1; S20 [A]1; S46 [A]1; S45 [A]1 |
+| Implements: fixes and speed work; analytics proof and contract; request route and weekly sheet; training, practice, help; procedures and support; monitoring | S51, S52, S53; S48 [X]2, [A]12; S47 [A]1, [A]7; S50 [A]1; S20 [A]1; S46 [A]1; S45 [A]1 |
 | Implements: the store listing and public release on Google Play | S54 [A]6, [X]14, [X]15 |
 | Depends on: Stage 4; the outside tester booked; trainers named | Input (D14, trainers) |
 | Delivers: the Android production release and a signed go-live checklist | S54 [X]15, [F]21 |
-| Tests: load; outside security test; upgrades from every build; device set; timed rebuild; report queries | S51 [A]3 to [A]7; S52 [F]20; S53 [A]1, [A]2, [F]23; S44 [A]9; S51 [A]10; S48 [A]2 |
-| Failure: server unavailable; database corrupted; backup unusable; a change goes wrong; a bad release | S45 [A]3; S51 [A]7; S44 [A]4, [A]8, [A]9, [A]11; S53 [A]9 |
-| Accepted: the load targets are met | S51 [A]3, [A]4, [A]6, [X]16 |
+| Tests: load; outside security test; upgrades from every build; device set; timed rebuild; report queries | S51 [X]3 to [X]7; S52 [F]20; S53 [A]1, [A]2, [F]23; S44 [A]9; S51 [X]10; S48 [X]2 |
+| Failure: server unavailable; database corrupted; backup unusable; a change goes wrong; a bad release | S45 [A]3; S51 [X]7; S44 [A]4, [A]8, [A]9, [A]11; S53 [A]9 |
+| Accepted: the load targets are met | S51 [X]3, [X]4, [X]6, [X]16 |
 | Accepted: no serious finding from the outside test is open | S52 [A]18, [F]20 |
-| Accepted: a full rebuild from the off-site copy within 4 hours | S51 [A]10, [X]17 |
+| Accepted: a full rebuild from the off-site copy within 4 hours | S51 [X]10, [X]17 |
 | Accepted: the second technical person completes a restore alone | S44 [F]21 |
 | Accepted: a staged update reaches the pilot group, is rolled back, nothing lost | S53 [A]9, [F]22 |
-| Accepted: report queries answer in a few seconds without slowing sync | S48 [A]2, [A]7 |
+| Accepted: report queries answer in a few seconds without slowing sync | S48 [X]2, [X]7 |
 | Accepted: the request-route rehearsal gives a watermarked, logged file and refuses a second district | S47 [A]1, [A]2 |
 | Accepted: the training tried on one group of real members | S50 [F]17 |
 | Before moving on: the committee decides to open the first districts; the order of taluks | S54 [F]20 (D8) |
@@ -338,7 +338,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | The app crashes during Save | S06, S07, S16 | S06 [A]4; S07 [A]3; S16 [A]11 |
 | The network drops or switches during upload | S09, S16 | S09 [A]11; S16 [A]8 |
 | The same batch is sent twice | S08, S09 | S08 [A]2; S09 [A]11 |
-| The server is down | S09, S16, S51 | S16 [A]4, [A]5, [A]8; S51 [A]7 |
+| The server is down | S09, S16, S51 | S16 [A]4, [A]5, [A]8; S51 [X]7 |
 | The server commits but the reply is lost | S09, S16 | S09 [A]11; S16 [A]2 |
 | The database is restored to an earlier point | S17, S43, S44 | S17 [A]7; S43 [A]11 |
 | The phone restarts or the battery dies | S09, S16 | S09 [A]4; S16 [A]11 |
@@ -360,7 +360,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | 5 | Soak | S21, S53 | S21 [A]11, [A]12, [F]25; S53 [A]12 to [A]14, [F]24 |
 | 6 | Upgrade | S21, S29, S53 | S21 [A]1 to [A]3; S29 [A]6; S53 [A]1 to [A]8 |
 | 7 | Device set | S21, S53, S57 | S21 [F]24; S53 [F]23; S57 [F]17 |
-| 8 | Load | S08 (smoke), S48, S51 | S08 [A]11; S48 [A]2, [A]7; S51 [A]3 to [A]7, [X]16 |
+| 8 | Load | S08 (smoke), S48, S51 | S08 [A]11; S48 [X]2, [X]7; S51 [X]3 to [X]7, [X]16 |
 | 9 | Security | S01, S23, S52; repeat in A10 | S01 [A]17; S23 [A]2; S52 [A]1 to [A]3, [F]20 |
 | 10 | Accessibility | S04, S12, S21, S57 | S04 [A]4, [F]19; S12 [F]17; S21 [A]18, [F]28; S57 [A]7, [F]18 |
 | 11 | Usability with real members | S21, S54 | S21 [F]26; S54 [F]18 |

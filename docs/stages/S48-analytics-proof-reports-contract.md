@@ -47,7 +47,7 @@ Reached through them (already TESTED): the register, the ledger, `audit_event` a
 
 | Input | Stand-in until it arrives |
 | --- | --- |
-| The hosted test environment (D14) | The local production-like stack of S03 on stated hardware (at least 4 cores, 16 GB memory, 100 GB free disk), recorded with the results |
+| The hosted test environment (D14) | The local production-like stack of S03 on stated hardware (at least 4 cores, 16 GB memory, 100 GB free disk: a large CI runner, a rented machine or the hosted test environment), recorded with the results. Until one is in hand, the full-proof rows, which are [X], pass against `analytics-1l` on the standard runner with the same limits; the full proof is run before G2. |
 | A readable standby from the host (Part 10 assumption; D14) | A streaming replica in a compose profile `standby`; if a session cannot run it, the primary is used, which is the worse case, and this is recorded |
 | Real hobli and village lists (D5) | S14's synthetic list below the real 31 districts and 240 taluks |
 | Constituency links on villages | Synthetic `assembly_id` values written only into the proof database, marked synthetic; never loaded on live |
@@ -179,15 +179,15 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 
 ## Acceptance criteria
 
-- [A] `analytics-30l` holds 30,00,000 people (±1 percent), 6,00,000 households, 31 districts, 240 taluks, 10,000 members and at least 3,00,00,000 audit rows; the ledger chain verifies and reconciliation shows 0 differences.
-- [A] Each of Q01 to Q21 answers in under 5 seconds on each of 5 runs on the primary, with the hardware recorded, and returns exactly the brute-force result.
-- [A] Each record search Q22 to Q25 answers in under 2 seconds on each of 5 runs and returns exactly the brute-force rows.
-- [A] Q26: the largest district is read in keyset pages of 1,000, each page in under 1 second; and the resumable named list, killed after part 2 and restarted, gives the same row count and checksum as a clean pass.
+- [X] `analytics-30l` holds 30,00,000 people (±1 percent), 6,00,000 households, 31 districts, 240 taluks, 10,000 members and at least 3,00,00,000 audit rows; the ledger chain verifies and reconciliation shows 0 differences. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
+- [X] Each of Q01 to Q21 answers in under 5 seconds on each of 5 runs on the primary, with the hardware recorded, and returns exactly the brute-force result. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
+- [X] Each record search Q22 to Q25 answers in under 2 seconds on each of 5 runs and returns exactly the brute-force rows. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
+- [X] Q26: the largest district is read in keyset pages of 1,000, each page in under 1 second; and the resumable named list, killed after part 2 and restarted, gives the same row count and checksum as a clean pass. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
 - [A] Q21 filters on a question added in form version 2 with no new column and no migration.
-- [A] Each audit search Q27 to Q30 over at least 3 crore rows returns its first page in under 5 seconds.
-- [A] Sync interference: with the query loop running on the primary, the smoke-load level has 0 errors and its 95th percentile is within 10 percent of the run without queries and under 1 second; the same with the loop on the standby.
+- [X] Each audit search Q27 to Q30 over at least 3 crore rows returns its first page in under 5 seconds. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
+- [X] Sync interference: with the query loop running on the primary, the smoke-load level has 0 errors and its 95th percentile is within 10 percent of the run without queries and under 1 second; the same with the loop on the standby. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
 - [A] On `analytics-1l` and `overview-10k` every summary total equals the register count (0 differences), and the four change cases move the right cells within one refresh run.
-- [A] `reports.rebuild_all` on `analytics-30l` finishes within 30 minutes (engineering default) and a following run repairs 0 cells.
+- [X] `reports.rebuild_all` on `analytics-30l` finishes within 30 minutes (engineering default) and a following run repairs 0 cells. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
 - [A] With `report_summaries_enabled` false, both jobs write 0 rows; the migration's seed row is false, and a CI check fails if any seed or environment example sets it true.
 - [A] The 9 reserved paths are refused to every role and the five special callers (generated tests pass), and 0 requests reach a handler body.
 - [A] `check-contract` finds 0 differences between the contract, `routes.yaml` and the OpenAPI snapshot; every row of Part 22's "What it may provide" table is mapped in the contract to a reserved path or marked "not an interface" (0 unmapped).

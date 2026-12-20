@@ -23,7 +23,7 @@ Requirement codes delivered here: QL9 (the audit trail in full; alerts and the d
 - Expiry after 7 days with a reminder at 48 hours. An erasure request never closes by time: it returns to waiting.
 - The functions other stages call: `create_request`, `register_kind` (policy, effect, description), `decide`.
 - Routes to list, open and decide requests; the Approvals screen with "Waiting for you" and "Asked by me".
-- Two kinds switched on: `new_owner` (through S24's invite route) and `bulk_switch_off` (through S27's switch-off route, replacing its refusal over 20).
+- Two kinds switched on: `new_owner` (through S24's invite route) and `bulk_switch_off` (through S27's switch-off route, replacing its refusal past the cap with a request, counted the same way: this call's members plus the caller's switch-offs in the window).
 - System notices: approval waiting, approval reminder, approval result.
 - The audit catalogue: every audited action of Part 9 with its writer and its test; a coverage check over the route registry; the check that risky routes ask for a step-up proof.
 - Audit checkpoints verified at volume; `tools/audit/verify` and `tools/audit/search` for the technical team (Part 12: a search is run on an owner's written request).
@@ -60,16 +60,16 @@ Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoi
 ## Implementation activities
 
 1. Migration: `approval_request`, `approval_decision`, `invitation.approval_request_id`, the `config` rows; append-only trigger on `approval_decision`; data dictionary in the same commit.
-2. `data/reference/approvals/policy.yaml` with its JSON Schema and loader (checked at start and in CI): the nine entries of the policy table below. `reasons.yaml`: coded reasons per kind and the common decline reasons.
-3. `server/app/core/approvals/`: `register_kind`, `create_request`, `decide`, eligibility (below), `list_for`. The effect of the last confirmation runs inside the decision's transaction.
+2. `data/reference/approvals/policy.yaml` with its JSON Schema and loader (checked at start and in CI): the nine entries of the policy table below. An entry whose actions do not exist yet names none: `full_export_release` names its actions only when S49 adds them, so the loader's unknown-action rule (S22) never stops the server. `reasons.yaml`: coded reasons per kind and the common decline reasons.
+3. `server/app/core/approvals/`: `register_kind`, `create_request`, `decide`, eligibility (below), `list_for`. The last confirmation's transaction does, in this order: lock the request row; insert the decision; set the request's state to `approved`; run the kind's effect. If the effect raises, all three are rolled back and the answer is `effect_failed`. An effect may therefore check that its request is `approved` with its confirmations. Each kind sets `area_id` when the request is made: the subject's own area for a one-subject kind; for `bulk_switch_off`, the smallest area that contains every member named; the State row for state-wide kinds.
 4. Routes `GET /v1/approvals`, `GET /v1/approvals/summary`, `GET /v1/approvals/{id}`, `POST /v1/approvals/{id}/decisions`: registry, `routes.yaml`, OpenAPI snapshot, interface tests.
 5. Worker jobs `approvals.remind` and `approvals.expire` (every 15 minutes, in `job_schedule`), with the erasure rule.
-6. Kind `new_owner`: S24's invite route with role owner creates the invitation held back and a request; the effect makes the invitation live. Kind `bulk_switch_off`: S27's switch-off route with more than 20 members creates a request; the effect runs S27's function for each.
+6. Kind `new_owner`: S24's invite route with role owner creates the invitation held back and a request; the effect makes the invitation live. Kind `bulk_switch_off`: S27's switch-off route asks S27's one cap function; when this call's members plus the caller's `member.switched_off` entries in the last `bulk_switch_off_window_minutes` would pass `bulk_switch_off_cap`, the route creates a request for this call's members instead of refusing; the effect runs S27's function for each. Eligibility for this kind also checks `member.manage` over each member named.
 7. System notice kinds `approval_waiting`, `approval_reminder`, `approval_result` (S26 model), worded on the phone.
-8. The Approvals screen and the Approval request view; the Approvals row with its count on the Team landing; the "reviews waiting" line on Home reads the same count.
+8. The Approvals screen and the Approval request view; the Approvals row with its count on the Team landing, registered through S28's `register_waiting` with the same query as `GET /v1/approvals/summary`; the "reviews waiting" line on Home reads the same count.
 9. `data/reference/audit/actions.yaml`: the audit catalogue. Enter every action written by S02 to S33; enter the actions of later stages as `pending` with their stage.
 10. Coverage checks in CI: every route that writes or reads a named record names a catalogued action; every catalogued action that is not `pending` has a test that performs it and finds exactly one entry; every route marked risky has `step_up: true`.
-11. `tools/audit/verify` (recompute every checkpoint) and `tools/audit/search` (by actor, subject, action and time; prints IDs only; audited as a named technical person). The volume test.
+11. `tools/audit/verify` (recompute every checkpoint) and `tools/audit/search` (by actor, subject, action and time; prints IDs only; audited as a named technical person). It is the one audit search tool: S46 adds the owner's written request reference and paging to it, and adds no second tool or catalogue entry. The volume test.
 12. Wording keys, screenshot and Maestro flows, documentation updates.
 
 ## Files and modules
@@ -135,9 +135,9 @@ All four are class `role`; the action is taken from the request's kind through t
 | `GET /v1/approvals/{id}` | none | The item fields; `reason_code`; `note`; `summary` (built by the kind's description function: codes, counts, area names, member names for people kinds; never a family's name or number); `decisions[]` (decider ID, name, role, decision, time); `task` (`kind`, `id`) when a record must be read on the owning stage's screen; `can_decide` and, if not, why | 404 `not_found` (also when out of scope) | Audit `approval.viewed` |
 | `POST /v1/approvals/{id}/decisions` | `decision`: `confirm` or `decline`; `decline_reason_code` (required on decline); the two step-up headers | `state`, `confirmations_given`, `confirmations_needed`, `effect` (`applied` or `none`) | 403 `own_request`, `own_records`, `step_up_required`, `step_up_invalid`, `step_up_expired`, `step_up_replayed`; 404 `not_found`; 409 `already_decided`, `request_closed`, `role_needed` (the last place must go to a role still missing), `kind_off`, `effect_failed` | `Idempotency-Key`; a repeat returns the first answer. Audit `approval.confirmed` or `approval.declined`, and `approval.completed` with the effect's own action. |
 
-**Eligibility**, checked in this order inside `decide`: the kind is enabled; the request is waiting and not past `expires_at`; the caller's live assignments give the kind's confirm action over `area_id` (otherwise `not_found`); the caller is not the requester and not in `excluded_member_ids`; the caller has not decided this request; the caller's role can still fill a place (`must_include_roles`); the step-up proof is good. A decline by one eligible person closes the request. `waiting_for_me` lists exactly the requests that pass the first five tests, with the area limit inside the query.
+**Eligibility**, checked in this order inside `decide`: the kind is enabled; the request is waiting and not past `expires_at`; the caller's live assignments give the kind's confirm action over `area_id` (otherwise `not_found`), and for `bulk_switch_off` over each member named; the caller is not the requester and not in `excluded_member_ids`; the caller has not decided this request; the caller's role can still fill a place (`must_include_roles`); the step-up proof is good. A decline by one eligible person closes the request. `waiting_for_me` lists exactly the requests that pass the first five tests, with the area limit inside the query.
 
-**Changed routes.** S24's invite route with role `owner`, and S27's switch-off route naming more than 20 members, now answer 202 with `approval_request_id` instead of `needs_second_person` or the cap refusal.
+**Changed routes.** S24's invite route with role `owner`, and S27's switch-off route when the call would pass the cap (this call's members plus the caller's switch-offs in the window), now answer 202 with `approval_request_id` instead of `needs_second_person` or the cap refusal.
 
 ## UI and UX
 
@@ -164,16 +164,16 @@ All four are class `role`; the action is taken from the request's kind through t
 
 ## Tests
 
-All against a real PostgreSQL with fixture `approvals-world`: the permission world of S22 plus 3 owners, 3 super admins, 3 data team members, and a test kind with a recording effect.
+All against a real PostgreSQL with fixture `approvals-world`: the permission world of S22 plus 3 owners, 3 super admins, 3 data team members, and a test kind with a recording effect and a plain and a "core" variant (the shape of `form_change`). The generated rule tests run against a test policy that switches on every kind with a recording effect; the real policy file is checked separately.
 
 | Test | Level | Expected |
 | --- | --- | --- |
 | Policy loader | Unit | Nine kinds load; each of 6 bad files is refused; the server does not start on one |
 | Generated rule tests, per kind | Interface | For each of 9 kinds: requester refused; excluded member refused; role without the action gets `not_found`; out of area gets `not_found`; eligible person accepted; no proof refused; replayed proof refused; second decision by the same person refused |
-| Several confirmers | Interface | Erasure: super admin then super admin answers `role_needed`; super admin then owner completes. Core form change: two data team members answer `role_needed`; data team and owner complete. |
-| Atomic effect | Interface | An effect that raises leaves no decision row and the request waiting |
+| Several confirmers | Interface | Erasure: super admin then super admin answers `role_needed`; super admin then owner completes. The test kind's core variant: two confirmers of its role answer `role_needed`; one of them and an owner complete. The real `form_change` is proved in S56, which builds `core_questions_only`. |
+| Atomic effect | Interface | An effect that raises leaves no decision row and the request waiting; an effect that reads its request sees it `approved` with its confirmations |
 | Expiry | Interface, injected clock | Reminder once at 48 hours; expired at 7 days and then refused; an erasure request stays waiting with `expiry_count` 1 and a new date |
-| New owner; bulk switch-off | Interface | One owner alone cannot add an owner; a second can. 20 members switch off at once; 21 wait for a second person; the proposer and the 21 cannot confirm. |
+| New owner; bulk switch-off | Interface | One owner alone cannot add an owner; a second can. 20 members switch off at once; 21 wait for a second person; 15 and then 6 within the window: the second call waits for a second person; the proposer and the members named cannot confirm. |
 | Lists | Interface | `waiting_for_me` equals the set that `decide` would accept, for every member of the fixture |
 | Audit catalogue | Generated | One passing test per catalogued action; 0 routes without an action; 0 risky routes without step-up |
 | Audit at volume | Database | 1,000,000 synthetic audit rows: checkpoints verify; one altered row is found |
@@ -193,14 +193,14 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 
 ## Acceptance criteria
 
-- [A] The nine kinds load from `policy.yaml`; `full_export_release` and `census_close` are off, and no route can create or decide either (2 refusals).
-- [A] For each of the 9 kinds the 8 generated rule tests pass (72 tests).
+- [A] The nine kinds load from `policy.yaml` and the server starts; at this stage only `new_owner` and `bulk_switch_off` are on, `full_export_release` names no action, and no route can create or decide a kind that is off (7 refusals).
+- [A] Against the test policy that switches on all 9 kinds with a recording effect, the 8 generated rule tests pass for each kind (72 tests).
 - [A] An erasure request needs 2 confirmers with at least 1 owner, and neither the logger nor the collector can confirm (4 cases).
-- [A] A core form change needs a data team member and an owner; a non-core one needs 1 data team member (3 cases).
+- [A] The test kind's core variant needs a confirmer of its role and an owner, and its plain variant needs 1 confirmer of its role (3 cases); the real core form change is proved in S56.
 - [A] A decision without a step-up proof, with a replayed proof and with a proof over a different body is refused (3 refusals), and each failure writes 1 audit entry.
 - [A] An effect that fails leaves 0 decision rows and the request waiting.
 - [A] With the clock moved: 1 reminder at 48 hours, expiry at 7 days, and an erasure request still waiting after 8 days.
-- [A] One owner cannot complete `new_owner`; with a second owner the invitation becomes live. 21 members are switched off only after a second eligible person confirms.
+- [A] One owner cannot complete `new_owner`; with a second owner the invitation becomes live. 21 members are switched off only after a second eligible person confirms, and so are 15 followed by 6 within the window (2 of 2).
 - [A] `waiting_for_me` returns exactly the decidable set for all members of the fixture, with 0 requests from outside their area.
 - [A] The coverage check reports 0 state-changing or record-reading routes without a catalogued audit action, and 0 non-pending catalogue actions without a passing test.
 - [A] Every route that confirms an approval or changes people or forms has `step_up: true` (0 exceptions).
@@ -209,12 +209,13 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 - [A] The four routes are in the registry, `routes.yaml` and the OpenAPI snapshot, with tests for good input, bad input and a repeat.
 - [A] Screen checklist for Approvals and Approval request: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; both say they need network when offline.
 - [F] On two physical phones, an owner raises a new-owner request and a second owner confirms it with a fingerprint or PIN.
+- [A] `tools/audit/search` by actor, subject, action and time on the 1,000,000-row set prints IDs only, refuses to run without a named personal account, and writes exactly 1 `audit.searched` entry per run.
 
 ## Completion conditions
 
 - The list of audited actions in `.claude/rules/access-audit.md` equals the catalogue; the count of actions is recorded in Progress notes.
 - Every row of the Part 9 audit list (sign-ins, invitations, role and area changes, reads of a named record, record versions, decisions, downloads, form changes, messages, settings) maps to catalogue actions, written to `audit_event` or, for record versions, to the ledger. The mapping is in the catalogue file.
-- S27's refusal over 20 is removed, and no second path to switch off more than 20 members exists.
+- S27's refusal past the cap is replaced by a request, counted exactly as S27's cap function counts, and no second path to switch off more than 20 members within the window exists.
 
 ## Documentation updates
 

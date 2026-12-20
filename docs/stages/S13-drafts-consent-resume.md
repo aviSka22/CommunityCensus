@@ -18,7 +18,7 @@ Requirement codes delivered here: CO5; CO3 (the consent step, which completes th
 
 **In scope.**
 - The Consent notice screen, drawn from the form version's notice text and version, Kannada first, with the two answers: agrees to be counted; agrees to be contacted about schemes.
-- The consent record in the saved bytes: time, notice version, the two answers, the adult who answered, the collector. A guard that refuses Save without it.
+- The consent record in the saved bytes, in byte format 1's shape fixed by S06: time and notice version in the `consent` block; the two answers and the adult who answered as answers under their codes; the collector as `member_id`. A guard that refuses Save without it. The respondent's consent stands for every member under 18 (master plan Part 9, "Children").
 - The decline path: Family declined: confirm the village, with the remembered village and Change; only a village ID and a count are stored (PA-12, OQ-11).
 - The draft write rule: one exclusive transaction per answer; typed text written when the field is left and after a 1-second pause in typing (engineering default).
 - Resume: a draft reopens at its step and question, on its own form version.
@@ -61,17 +61,17 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 
 ## Implementation activities
 
-1. **Phone migration** through the S06 runner: the draft columns and `declined_tally` below, where S06 has not already made them.
-2. **Draft write rule.** In the record store: `writeAnswer` runs one exclusive transaction that stores the answer, the position and `changed_at`. The flow calls it on every tap, when a text field is left, and 1 second after the last key. A failed write changes nothing and returns a typed error.
-3. **Resume.** `openDraft(id)` restores answers, persons, step and question, and the draft's own form version, whatever version is current.
+1. **Phone migration** through the S06 runner: the one draft column and `declined_tally` below.
+2. **Draft write rule.** In the record store, S06's `putAnswer` is extended rather than joined by a second write path: one exclusive transaction stores the answer, the position and `updated_at`. The flow calls it on every tap, when a text field is left, and 1 second after the last key. A failed write changes nothing and returns a typed error.
+3. **Resume.** S06's `getDraft(id)` gains the position, and the flow restores answers, persons, step and question, and the draft's own form version, whatever version is current.
 4. **Consent notice.** Replace S07's fixed screen. Read the notice from the draft's form version. The first answer is stamped with the phone's clock time. The second question is asked only after a yes to the first.
-5. **Consent record and guard.** At Save the flow adds the consent block to the final answers: `at`, `notice_version`, `counted`, `contact`, `respondent` (person ID from "Who is answering"), `collector` (member ID). Save is refused with `consent_missing` when `counted` is not yes or the notice version is absent.
+5. **Consent record and guard.** In byte format 1's shape (S06), which is never converted: the `consent` block holds `at` (the time of the first answer) and `notice_version`; the two answers are household answers under `consent_count` and `consent_contact`; the adult who answered is the answer `respondent` (the person ID from "Who is answering"); the collector is the record's `member_id`. Save is refused with `consent_missing` when `consent_count` is not `yes` or `consent.notice_version` is absent. The respondent's consent stands for every member under 18 of the household (Part 9, "Children"); no per-child mark is stored, and the data dictionary says so. If the lawyer asks for one (D3), it becomes a question in a later form version.
 6. **Decline.** The screen Family declined: confirm the village. On Confirm, one transaction adds one to `declined_tally` for the village and deletes the draft row. The same path runs when the first answer is changed to no later in the form.
 7. **Resume draft screen and the Add household rule.** With no unfinished draft, Add household opens a new form. With one or more, it opens Resume draft: the drafts, newest first, each with Resume; and Start new.
-8. **Seven-day rule.** `isOld(draft, now)`: true when `changed_at` is 7 days old or more. Resume draft shows the highlight; S18 uses the same function.
+8. **Seven-day rule.** `isOld(draft, now)`: true when `updated_at` is 7 days old or more. Resume draft shows the highlight; S18 uses the same function.
 9. **Discard.** On Resume draft, each first draft has Discard. The dialog names the family (the head's name if typed, otherwise the village and the start time). Confirm deletes the draft row in one transaction with `secure_delete` on. The store refuses to discard a draft whose record has a saved revision.
 10. **Storage full.** Map the store's write failure to the error state of the form screens.
-11. **Server check.** Confirm the register keeps the consent record; add `household.consent_at` and `household.consent_notice_version` and their projector mapping if absent.
+11. **Server columns.** Add `household.consent_at` and `household.consent_notice_version` and their projector mapping (S08 maps `consent_count`, `consent_contact`, `respondent` and `member_id` already).
 12. **Kill and fault flows, wording, documents.**
 
 ## Files and modules
@@ -80,7 +80,7 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 - `apps/mobile/src/services/collection/`: `consent.ts` (the block and the guard), changes to `flow.ts`.
 - `apps/mobile/src/screens/collection/`: `consent-notice`, `family-declined`, `resume-draft`; S07's fixed consent screen removed.
 - `apps/mobile/src/i18n/en.json`, `kn.json`. Maestro flows `kill-each-step`, `decline`, `resume-or-new`, `discard`, `storage-full-mid-form`, `call-interrupt`.
-- `server/app/modules/sync/` (projector mapping), `server/migrations/`, `server/tests/sync/`, only if activity 11 finds a gap.
+- `server/app/modules/sync/` (projector mapping), `server/migrations/`, `server/tests/sync/`.
 
 ## Database changes
 
@@ -88,10 +88,10 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 
 | Table | Columns | Rules |
 | --- | --- | --- |
-| `draft` (S06) | Added if absent: `started_at` text; `changed_at` text; `position` text (JSON: step, person, question code) | A draft row is deleted only by Save (closed in the Save transaction), by a confirmed discard, or by a confirmed decline |
+| `draft` (S06) | Added: `position` text (JSON: step, person, question code), which replaces S06's coarser `step` for resuming; `step` stays and is kept in step. S06's `created_at` is when the draft was started and its `updated_at` is the 7-day clock; no new time columns. | A draft row is deleted only by Save (closed in the Save transaction), by a confirmed discard, or by a confirmed decline |
 | `declined_tally` | `village_id` text, primary key; `count` integer, 0 or more; `changed_at` text | The count only rises. No name, number, time of visit or household ID is kept. |
 
-**Server.** No new table. If absent, `household.consent_at` (timestamp with zone, the phone's time of the answer) and `household.consent_notice_version` (integer), both nullable and filled by the projector, beside the existing `consent_contact`, `respondent_person_id` and `collected_by`. The data dictionary is updated in the same commit.
+**Server.** No new table. `household.consent_at` (timestamp with zone, the phone's time of the answer) and `household.consent_notice_version` (integer), both nullable and filled by the projector, beside the existing `consent_contact`, `respondent_person_id` and `collected_by`. The data dictionary is updated in the same commit.
 
 ## API changes
 
@@ -131,7 +131,7 @@ All three screens work fully offline (W).
 | Kill at each step | Tier 2, Maestro with a forced stop: `family-of-five`, 5 steps, 20 kills each | 100 of 100 reopen with every answer but the one being typed, at the same step |
 | Call interruption | Maestro `call-interrupt`: app sent to the background and stopped | The draft reopens at its question |
 | Resume on its version | Jest and Maestro | A draft begun on version 1 resumes on version 1 after version 2 has started |
-| Consent record | Jest; tier 1 harness to the real server | The bytes hold all six fields; the register row holds contact, respondent, collector, time and notice version |
+| Consent record | Jest against S06's schema and vectors; tier 1 harness to the real server | The bytes hold `consent.at`, `consent.notice_version`, the answers `consent_count`, `consent_contact` and `respondent`, and `member_id`, and pass S06's schema; the register row holds contact, respondent, collector, time and notice version |
 | Consent guard | Jest | Save without a yes, or without a notice version, is refused with `consent_missing` |
 | Decline | Maestro `decline`, then the self-check screen's database search | Count for the village plus one; no draft row; 0 hits for the marker name typed before the answer was changed to no |
 | Decline atomicity | Jest, stop injected inside the transaction | Either the count rose and the draft is gone, or neither |
@@ -163,7 +163,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 - [A] Killing the app 20 times at each of the five steps of a five-member household never loses more than the answer being typed: 100 of 100.
 - [A] In 1,000 random sequences of answers and injected stops, the reopened draft equals every committed answer.
 - [A] A reopened draft returns to the same step and question, on the form version it started with.
-- [A] Every saved record's bytes hold the consent record with all six fields, and the register row built from them holds the same values.
+- [A] Every saved record's bytes hold the consent record in byte format 1's shape (`consent.at`, `consent.notice_version`, the answers `consent_count`, `consent_contact` and `respondent`, and `member_id`), pass S06's schema, and the register row built from them holds the same values.
 - [A] Save without a yes to being counted, or without a notice version, is refused with `consent_missing`.
 - [A] After a decline, the count for the remembered village is one higher, no draft row exists, and a search of every text column of the phone database finds 0 hits for the family's marker values.
 - [A] With no remembered village, the decline screen requires a village before Confirm.
@@ -175,6 +175,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 - [A] The Consent notice shows the Kannada text first in both app languages, and the notice version it shows equals the one in the saved bytes.
 - [A] Screen checklist for Consent notice, Family declined: confirm the village and Resume draft: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; all work with the network off.
 - [F] On a physical phone, power is cut (battery removed or a forced power-off) 5 times during a form; each time the draft reopens with every answer but the one being typed.
+- [A] A household with two members under 18 is saved with one consent record given by its respondent, and the data dictionary entry for `consent_count` states that it covers every member under 18 of that household (Part 9, "Children").
 
 ## Completion conditions
 
@@ -184,8 +185,8 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: the phone columns and `declined_tally`; the two server columns if added.
-- [data-model.md](../architecture/data-model.md) section 8: the added `draft` columns. [screen-map.md](../architecture/screen-map.md): confirm the three rows.
+- `docs/data-dictionary.md`: the phone column and `declined_tally`; the two server columns; under `consent_count`, that the respondent's consent covers every member under 18 of the household.
+- [data-model.md](../architecture/data-model.md) section 8: the added `draft` column. [screen-map.md](../architecture/screen-map.md): confirm the three rows.
 - `.claude/rules/forms-collection.md` and `offline-sync.md`: the three ways a draft row may be deleted; the write rule (every tap, on leaving a field, 1 second after the last key).
 - `docs/FIELD-VERIFICATION.md`: the [F] row; the inputs D3 and OQ-16 under G1. No OpenAPI change.
 

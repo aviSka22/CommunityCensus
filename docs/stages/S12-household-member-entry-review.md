@@ -73,7 +73,7 @@ Reached through them, not direct dependencies: S04 (scaffold, step header, list 
 6. **Member form.** The member-scope core questions for one person in one `FormStep`, with the age rules. Save member returns to the list.
 7. **Added questions.** One screen for added questions of the household scope, shown after Household questions; and the same screen for added member questions, shown after the Member form. Skipped when the version has none.
 8. **Who is answering.** The last screen of step 4: the members as choice rows (the picker beyond seven). Mandatory.
-9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The review-step questions of the definition follow, then Save. Save runs `checkAll`, builds `finalAnswers` and calls the record store.
+9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The review-step questions of the definition follow, then Save. Save runs `checkAll`, builds `finalAnswers` and calls the record store's `save(draftId, finalAnswers)` (S06), the one Save there is.
 10. **Saved.** Tick, reference in large text, Add next household (main), Done (to Home).
 11. **`lastPlace()`.** A record-store read: the place IDs of the member's most recent saved household or open draft.
 12. **Remove** S07's fixed household, review and saved screens and their routes.

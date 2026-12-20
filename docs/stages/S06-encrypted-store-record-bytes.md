@@ -71,7 +71,7 @@ Reached through them: S01 (`expo-sqlite` with SQLCipher, `expo-secure-store`, `e
 5. **First-run marker and backup exclusion.** A marker file in `census-db/`. Android: backup off and both extraction rules excluding everything; iPhone: the exclude-from-backup attribute on the folder. `tools/checks/backup-exclusion` reads the built Android manifest in CI.
 6. **Schema version 1 and the migration runner**, as under Database changes.
 7. **Byte format 1.** The schema, the code file, the serialiser and the vectors, as under Database changes. Write the decision record.
-8. **Record store service**: `createDraft`, `putAnswer`, `putPlace`, `addPerson`, `removePerson`, `getDraft`, `listDrafts`, `eraseEmptyDraft`, `save`, `getRecord`, `listRecords`, `countWaiting`, `readRevision`, `verifyAllHashes`, `subscribe`. `moves.ts` holds the whole move table of sync-protocol section 3 as data; this stage performs only "(none) to Draft" and "Draft to Saved" and refuses the rest.
+8. **Record store service**: `createDraft`, `putAnswer`, `putPlace`, `addPerson`, `removePerson`, `getDraft`, `listDrafts`, `eraseEmptyDraft`, `save(draftId, finalAnswers)`, `getRecord`, `listRecords`, `countWaiting`, `readRevision`, `verifyAllHashes`, `subscribe`. `moves.ts` holds the whole move table of sync-protocol section 3 as data; this stage performs only "(none) to Draft" and "Draft to Saved" and refuses the rest.
 9. **Device index**: a small file in `census-db/` listing, for each member ID with a database on this phone, the file name, the count of records without a receipt, any file that could not be opened with its kind, and `ref_reserved_to` (below). No names.
 10. **The gate.** Wire the encryption check as the first start-up gate of S05's skeleton; build the screen in its four messages.
 11. **Tests, rules file, documents.**
@@ -100,7 +100,7 @@ Reached through them: S01 (`expo-sqlite` with SQLCipher, `expo-secure-store`, `e
 
 A Draft is a `draft` row with `base_rev` 0 and no `record` row. Index: `record(state, first_saved_at)`.
 
-**Save**, one exclusive transaction: read the draft; build the bytes once; hash them; for revision 1 take the next `ref_counter` and form the reference (device code, a hyphen, the counter in four or more digits); insert `record` and `revision`; delete the draft; commit.
+**Save**, `save(draftId, finalAnswers)`, one exclusive transaction: read the draft for its IDs, place, persons and form version; build the bytes once from `finalAnswers`, which the caller makes (S07 passes the draft's answers as they are; from S12, the form engine's final answer set of S11: text normalised, hidden questions absent, soft-check flags added); hash them; for revision 1 take the next `ref_counter` and form the reference (device code, a hyphen, the counter in four or more digits); insert `record` and `revision`; delete the draft; commit.
 
 **The reference never repeats** (OQ-28, shared part). The device code is read from S05's secure-store entry `device.<member id>`, not only from the member's file. Before a Save would use a counter value above the member's `ref_reserved_to` in the device index, the next 10 values are reserved there and the index is flushed. A new file for the same member starts its counter at `ref_reserved_to`. A crash or a lost file can leave a gap in the counter, never a repeat. `save` resolves only after the commit has returned with FULL synchronous. A second `save` for the same ID finds no draft and returns the stored revision.
 

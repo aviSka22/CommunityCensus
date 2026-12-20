@@ -74,7 +74,7 @@ Reached through them (already TESTED): `first-deploy.md`, `ops/secrets-inventory
 6. **Renewals.** The expiry check of S30 reads a list of dated renewals from `config` (`ops.renewal.<name>.expires_on`) and alerts at 30, 14 and 7 days, as it does for the domain. Names: domain, TLS certificate, Apple membership, SMS sender registration, build service plan, monitoring service.
 7. **Secrets inventory and rotation.** For every secret: what it is, the two holders (roles), where the value lives, how often it is rotated, the rotation steps, and what stops if it is lost. `tools/docs/check-secrets` compares the names with `ops/env/` and the CI workflow files. Rotation is rehearsed on the stand-in (Tests).
 8. **Access policy.** Named personal accounts; two-step sign-in on every provider; the database reached only through the logged route; every operator command names its operator and writes an audit entry; no live data on a laptop; a restore only into a restore target; the provider's own access log read monthly; joining and leaving steps. `ops/scripts.yaml` lists every operator command with: changes state, reads named data, audited.
-9. **Audit search.** `ops/audit-search/run`: by actor, subject or action, and a date range; needs the reference of the owner's written request; prints IDs, action codes, times and devices, 500 rows a page; writes one audit entry. Page: `audit-search-on-request.md`.
+9. **Audit search.** Extend S33's `tools/audit/search`, the one audit search tool: it now requires the reference of the owner's written request and pages its output, 500 rows a page; it still prints IDs, action codes, times and devices only and writes S33's one `audit.searched` entry. No second tool. Page: `audit-search-on-request.md`.
 10. **Support process.** The three lines of Part 19, what each handles, when a case moves up, what a helper may never ask for (an OTP, a PIN), the fault note a second-line person sends the technical team (device code, app version, time, screen, what happened; a record's reference only), the severity scale, and how the support backlog is counted for the wave rule of Part 19.
 11. **Roles and duties.** Owners, the named super admin, the technical lead, the second technical person: duties, and which pages each must have read.
 12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; freezing accounts (S41); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
@@ -100,13 +100,13 @@ Reached through them (already TESTED): `first-deploy.md`, `ops/secrets-inventory
 
 ## Files and modules
 
-- `ops/runbooks/` (the pages above, `TEMPLATE.md`, `alerts-index.md`, three alert pages, `audit-search-on-request.md`), `ops/routine-calendar.md`, `ops/secrets-inventory.md`, `ops/access-policy.md`, `ops/roles-and-duties.md`, `ops/scripts.yaml`, `ops/audit-search/`.
+- `ops/runbooks/` (the pages above, `TEMPLATE.md`, `alerts-index.md`, three alert pages, `audit-search-on-request.md`), `ops/routine-calendar.md`, `ops/secrets-inventory.md`, `ops/access-policy.md`, `ops/roles-and-duties.md`, `ops/scripts.yaml`; `tools/audit/search` (extended).
 - `docs/support-process.md`, `docs/handover.md`, `docs/architecture/` (corrections only).
 - `tools/docs/` (`check-runbooks`, `check-secrets`, `walk`), `server/tests/runbooks/`, `server/app/worker/jobs/` (the expiry check's renewals list), `server/migrations/` (config rows), `.github/workflows/runbooks-weekly.yml`.
 
 ## Database changes
 
-No table. New `config` rows `ops.renewal.<name>.expires_on` (date) and `ops.renewal.<name>.placeholder` (true or false) for the six names in activity 6; S30's `ops.domain_expires_on` stays and is read as the domain's date. The audit catalogue (S33) gains `audit.searched` and `renewal.date_set`. Data dictionary updated. No phone change.
+No table. New `config` rows `ops.renewal.<name>.expires_on` (date) and `ops.renewal.<name>.placeholder` (true or false) for the six names in activity 6; S30's `ops.domain_expires_on` stays and is read as the domain's date. The audit catalogue (S33) gains `renewal.date_set`; `audit.searched` is S33's. Data dictionary updated. No phone change.
 
 ## API changes
 
