@@ -25,11 +25,14 @@ Stage numbers show where each group is created.
 | Ledger | `ledger_entry` (number, epoch, event type, subject, content hash, previous hash, entry hash, actor, time); `ledger_head` (one row) | Added, never changed | S02 |
 | Register | `household`, `person` (coded columns from Part 10; added answers as JSON by question code; status; version) | Changed only by the projector applying a ledger event. Can be rebuilt. | S02 tables, S08 projector |
 | History | `household_version`, `person_version` | Added, never changed | S08 |
-| People and access | `member`, `device`, `session`, `otp_code`, `invitation`, `assignment`, `organisation`, `viewing_switch` | Changes are audited | S02, S05, S22 to S28 |
-| Reference | `area`, `area_alias`, `sub_community`, `form_version`, `question`, `option`, `consent_notice` | Versioned. Retired, never removed. | S10, S14 |
-| Workflows | `approval_request`, `approval_decision`, `correction_request`, `duplicate_candidate`, `privacy_request`, `verification_call`, `extract_job`, `erasure_list` | Each step audited | S33, S37 to S40, S47 |
-| Messages | `announcement`, `announcement_recipient`, `push_registration` | Kept to closure | S26, S41, S55 |
-| Operations | `audit_event`, `checkin`, `receipt_log`, `daily_total`, `backup_run`, `reconciliation_run`, `job`, `job_schedule`, `idempotency_key`, `config`, `diagnostic_event` | Added; audit kept a year or more | S02, S08, S17, S30, S34 |
+| People and access | `member`, `device`, `session`, `otp_code`, `otp_attempt`, `otp_lock`, `step_up_challenge`, `invitation`, `assignment`, `organisation`, `viewing_switch`, `member_photo`, `member_freeze` | Changes are audited | S02, S05, S19, S22 to S28, S41 |
+| Reference | `area`, `area_alias`, `sub_community`, `form_version`, `question`, `option`, `consent_notice`, `location_rule`; the Forms area's `form_draft`, `form_draft_editor` | Versioned. Retired, never removed. | S10, S14, S15, S56 |
+| Workflows | `approval_request`, `approval_decision`, `held_review`, `correction_request`, `correction_item`, `duplicate_candidate`, `privacy_request`, `erasure_list`, `erasure_list_copy`, `quality_flag`, `verification_call`, `already_counted_check`, `extract_job`, `extract_freeze`, `extract_download_ticket` | Each step audited | S15, S33, S37 to S40, S47 |
+| Messages | `announcement`, `announcement_recipient`, `push_registration`, `push_send`, `member_alert_preference` | Kept to closure | S26, S41, S55 |
+| Operations | `audit_event`, `audit_checkpoint`, `checkin`, `receipt_log`, `secured_marker`, `resend_instruction`, `daily_total`, `backup_run`, `reconciliation_run`, `rebuild_run`, `job`, `job_schedule`, `idempotency_key`, `config`, `diagnostic_event`, `alert_state`, `alert_event`, `status_card_viewer`, `weekly_sheet`, `weekly_sheet_row`, `export_run` | Added; audit kept a year or more | S02, S08, S17, S30, S34, S42, S43, S45, S47, S49 |
+| Reports (switched off) | `report_household_summary`, `report_person_summary`, `report_collector_summary` | Written only while `report_summaries_enabled` is true; empty in the first release | S48 |
+
+Each stage that adds a table adds it here in the same commit (W-06). The exact columns are in the stage file and, once built, in `docs/data-dictionary.md`.
 
 ## 3. Rules the database itself enforces
 
