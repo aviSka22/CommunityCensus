@@ -151,7 +151,7 @@ All routes are class `role`. Writes carry `Idempotency-Key`; a repeat returns th
 
 - **Verification calls.** Each row: reference, village, "Call by 18 March", attempts so far. Segments: To call, Done.
 - **Verification call.** The head's name in large text, the village, and one main button "Call" that opens the phone's dialler with the number; the screen shows the last four digits only. Then the outcome ("Spoke to the family", "No answer", "Wrong number", "Did not want to talk") and, when reached, the three questions as large choices: "Was your family visited?" (Yes, No, Not sure); "How many people are in your family?" (a number field); "Which village do you live in?" with the record's village shown to the caller and "Same", "Different", "Not sure". Save shows the result in words.
-- **After a disagreement**: "Request correction" (taluk leaders and above, S38) and, when the family says it was not visited, "Propose withdrawal" (admins and above, S39). A caller who cannot use either sees "Your result is recorded. A leader above you can act on it."
+- **After a disagreement**: "Request correction" (taluk leaders and above, S38) and, when the family says it was not visited, "Propose withdrawal" (admins and above, S39). When the village or the number of people differs, an answer correction cannot fix it: that is OQ-29, an owner decision; until it is answered, the route is a withdrawal and a new entry of the household. A caller who cannot use either sees "Your result is recorded. A leader above you can act on it."
 - **Marker.** On the Members list a small "Needs a look" label with an icon and words, never colour alone; on the profile, one line per reason with its figures and "Checked last night". No sort or filter by marker.
 - Screenshots blocked on Verification call (S19's protected list). Wording keys under `quality.*`, `verification.*`, `notices.verificationSampleReady`.
 
@@ -239,6 +239,7 @@ Fixture `quality-world`: the permission world of S22 with taluk shapes loaded; f
 | D5 | Input with stand-in: taluk shapes stand in for village points |
 | D3 | Input with stand-in: calling a family about its own record is assumed covered by the notice; for the lawyer before G1 |
 | OQ-16 | Input with stand-in: Kannada wording awaiting a native reader |
+| OQ-29 | Owner decision: when a call finds a different village or number of people, what the leader can do follows the answer; until then, a withdrawal and a new entry |
 
 ## Master plan sections implemented
 

@@ -144,7 +144,7 @@ None. Existing screens are checked (protected list, rooted phone); no screen is 
 | 30 quiet days | S26 quiet check (day 30, not 29); S05 names the idle rule but has no boundary case | New: refresh at 29 days 23 hours works; at 30 days and 1 minute `session_expired` |
 | Shared address onboarding 30 members | S05 and S24 test 30 OTP sends from one address | New: 30 members from one address each finish sign-in, binding, step-up secret and profile in one hour; 0 refused; the 31st number refused |
 | Second member on one phone | S06 (file and key untouched), S16 `shared-phone`, S18 count only | Re-run on the candidate in tier 2 |
-| Missing database key | S06 tests the set-aside outcome of security.md section 5 | New, common ground only (below) |
+| Missing database key | S06 tests what both answers to OQ-28 share, and the branch once the owner answers | New, common ground only (below) |
 | Android backup exclusion | S06 manifest criterion; S29 `assert-build` | Re-run on the candidate |
 | Screenshot blocking, screens defined | S19 (10 screens); S28, S37, S39, S40 add theirs | Completed list checked here (activity 5) |
 | PIN waits surviving a clock change | S19 criterion | Re-run on the candidate in tier 2 |
@@ -218,7 +218,7 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 | --- | --- |
 | D14 | Input with stand-in: the hosting account, the hosted test environment and the outside security test; the scripted suites until G2 |
 | D6 | Input with stand-in: key holders and the owner who accepts severity 3 findings |
-| OQ-28 | Owner decision before S06 is built: a missing database key. Tested here only on what both answers share |
+| OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. Tested here only on what both answers share |
 
 ## Master plan sections implemented
 

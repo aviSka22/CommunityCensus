@@ -71,7 +71,7 @@ Reached through them (already TESTED; not extra dependencies): the shared "count
 1. **Migration**: `daily_total`, `expected_households`, the `config` rows and the two `job_schedule` rows (below), with the data dictionary. If `job_schedule` has no place for a job's own marker, add `state` (jsonb, nullable).
 2. **The collection-day rule** as one SQL expression and one Python function in `server/app/modules/overview/day.py`, with shared test cases. No other code works out a household's day.
 3. **Cell recomputation.** `recompute_cells(cells)`: for each (taluk, day) and (hobli, day) cell, count from the register with the counted filter of S27; then set each district cell to the sum of its taluks and the state cell to the sum of the districts. People are person rows with status Active inside counted households.
-4. **The refresh job** `totals.refresh`: read ledger entries above the job's marker whose subject is a household; collect the area IDs and day of every version of those households written since the marker and of the version just before (so a corrected place frees its old cell); recompute those cells; advance the marker in the same transaction. One run at a time (the job's unique key).
+4. **The refresh job** `totals.refresh`: read ledger entries above the job's marker whose subject is a household; collect the area IDs and day of every version of those households written since the marker and of the version just before (so a changed place frees its old cell; a place changes only if OQ-29 adds a place correction, and the test writes such a version directly); recompute those cells; advance the marker in the same transaction. One run at a time (the job's unique key).
 5. **Snapshot figures** in the same run, for every area with a live assignment or a household: the four figures defined under Database changes, written to today's row with `snapshot_at`.
 6. **The nightly job** `totals.recompute_all`: recompute every cell into a temporary table, compare, repair, and write the count of repaired cells to the job result and one `totals.repaired` audit entry when it is not zero.
 7. **`GET /v1/overview`** with its `routes.yaml` entry, OpenAPI snapshot and interface tests.
@@ -238,6 +238,7 @@ All server tests run against a real PostgreSQL with the permission world of S22 
 | OQ-11 | Default adopted: the declined tally is shown on no screen here |
 | OQ-16 | Input with stand-in: Kannada written in the session, awaiting a native reader |
 | D14 | Input with stand-in: the local production-like stack |
+| OQ-29 | Owner decision: a place changes after sync only if OQ-29 adds a place correction; the refresh job handles a changed place either way |
 
 ## Master plan sections implemented
 

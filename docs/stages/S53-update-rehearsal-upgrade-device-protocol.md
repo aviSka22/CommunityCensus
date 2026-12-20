@@ -19,7 +19,7 @@ Requirement codes delivered here: none; supports SY3, SY6 and SY8 (Part 16 tests
 **In scope.**
 
 - The upgrade matrix: every build in `ops/release/builds.json` to the candidate, directly and as a chain, on the Android emulator and, for builds that have one, the iPhone simulator.
-- State carried across an upgrade: records in every state, drafts, receipts, the PIN and step-up secret, settings, inbox items, the practice database, a second member's file, a set-aside file, the demonstration folder.
+- State carried across an upgrade: records in every state, drafts, receipts, the PIN and step-up secret, settings, inbox items, the practice database, a second member's file, a member file that could not be opened (kept as OQ-28's answer leaves it), the demonstration folder.
 - An interrupted upgrade, and an older build installed over a newer database.
 - Server compatibility for old builds: migrations from every released schema, and the fixture replay.
 - The over-the-air rehearsal: publish to the pilot group, promote by shares, halt, roll back, publish again; with awkward phone states.
@@ -66,7 +66,7 @@ Reached through those (not extra dependencies): S21 (`tools/upgrade-test/`, `too
 ## Implementation activities
 
 1. **Candidate.** `tools/release/cut` makes the candidate tag; the release job of S29 runs on it. Every test below names this build.
-2. **Seed flows for old builds.** For each archived build, a Maestro flow kept beside its entry in the archive that drives that build to a known state. An old build seeds only what it knows. The newest pilot build seeds fixture `upgrade-seed-full`: 3 drafts at different steps, 12 waiting records, 5 Received, 3 Held, 4 Secured, 2 Trimmed, 1 record with `change_not_sent`, a PIN, the three settings, 4 inbox items with 2 unsent read marks, 5 practice families, a second member's file with 2 waiting records, 1 set-aside file, and a demonstration sign-in with 2 records.
+2. **Seed flows for old builds.** For each archived build, a Maestro flow kept beside its entry in the archive that drives that build to a known state. An old build seeds only what it knows. The newest pilot build seeds fixture `upgrade-seed-full`: 3 drafts at different steps, 12 waiting records, 5 Received, 3 Held, 4 Secured, 2 Trimmed, 1 record with `change_not_sent`, a PIN, the three settings, 4 inbox items with 2 unsent read marks, 5 practice families, a second member's file with 2 waiting records, 1 member file that could not be opened (in place or set aside, as OQ-28's answer leaves it), and a demonstration sign-in with 2 records.
 3. **Matrix runner.** Extend `tools/upgrade-test/` (S21) to read `builds.json` and run, for every build: seed, take the store manifest, install the candidate over it, compare. Then one chain run: oldest build, each later build in order, the candidate. A new archived build joins the matrix with no change to the runner.
 4. **After-upgrade behaviour.** In each run, after the comparison: unlock with the old PIN and no OTP; open each draft at its step; run a sync and check that the seeded waiting records reach the server with the hashes the old build made; check the second member's records arrive on the upload credential.
 5. **Interrupted and backward cases.** Kill the migration half-way 20 times with S06's fault switch. Install the previous archived build over the candidate's database with the emulator's downgrade install: it must write nothing and show Update required. Install the candidate again and compare.
@@ -154,7 +154,7 @@ Fixtures: `upgrade-seed-full`, the per-build seed flows, `soak-2000` (S21), `ota
 
 - [A] Direct upgrade from every build in the index to the candidate (the number of builds is recorded, at least 3): 0 hash differences, every draft reopens with every typed answer, the old PIN unlocks with no OTP asked, and every seeded waiting record reaches the server with its original hash.
 - [A] Chain upgrade from the oldest build through every later build to the candidate: 0 differences after each step.
-- [A] From the pilot build with `upgrade-seed-full`, all seven kinds of carried state are present and unchanged: records in every state, the inbox items with their 2 unsent read marks, the three settings, the 5 practice families, the second member's file, the set-aside file, the demonstration folder (7 of 7).
+- [A] From the pilot build with `upgrade-seed-full`, all seven kinds of carried state are present and unchanged: records in every state, the inbox items with their 2 unsent read marks, the three settings, the 5 practice families, the second member's file, the kept file that could not be opened (same checksum), the demonstration folder (7 of 7).
 - [A] After that upgrade the second member's 2 waiting records arrive on the upload credential and are Held, and the 2 unsent read marks are delivered.
 - [A] With the migration killed half-way 20 times, the copy is restored 20 of 20 times and the final manifest equals the seed.
 - [A] The previous build installed over the candidate's database makes 0 writes and shows Update required; with the candidate installed again the manifest is identical.
@@ -206,6 +206,7 @@ Fixtures: `upgrade-seed-full`, the per-build seed flows, `soak-2000` (S21), `ota
 | OQ-19 | Default adopted: the pilot group is flagged on the server and named by the check-in |
 | D2 | Input with stand-in: a Play internal track for the store-signed upgrade check |
 | D14 | Input with stand-in: the hosted test environment; the compose stack until then |
+| OQ-28 | Owner decision before S06 is TESTED: the seed's unopenable file is kept the way S06's answer leaves it, in place or set aside; the criterion checks only that it is kept unchanged |
 
 ## Master plan sections implemented
 

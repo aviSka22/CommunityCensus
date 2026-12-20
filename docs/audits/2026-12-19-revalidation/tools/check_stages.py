@@ -13,7 +13,10 @@ for m in re.finditer(r"^\| \[(S\d\d)\]\(stages/([^)]+)\) \| (.+?) \| (\w[\w ]*?)
     sid, fn, title, status, deps = m.groups()
     road[sid] = dict(fn=fn, deps=set(re.findall(r"S\d\d", deps)))
 assert len(road) == 57, len(road)
-allowed = {"D%d" % i for i in range(1, 18)} | {"OQ-%02d" % i for i in range(1, 29)}
+oq = open("docs/OPEN-QUESTIONS.md", encoding="utf-8").read()
+# an ID is known when OPEN-QUESTIONS has a table row for it (Part B for D-numbers, Part C for OQ-numbers)
+allowed = set(re.findall(r"^\| (D\d{1,2}|OQ-\d\d) \|", oq, re.M))
+assert {"D1", "D17", "OQ-01", "OQ-28"} <= allowed, sorted(allowed)
 bad = 0; tot = {"A": 0, "F": 0, "X": 0}; present = 0
 for sid in sorted(road):
     p = os.path.join("docs/stages", road[sid]["fn"])

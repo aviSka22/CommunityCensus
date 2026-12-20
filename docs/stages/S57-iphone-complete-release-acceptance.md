@@ -64,7 +64,7 @@ Reached through those (already TESTED): S53 (the matrix, `device-protocol.md`, t
 1. **Candidate.** `tools/release/cut` makes `v1.1.0-b<N>`; S29's release job, S53's matrix and chain from every archived build (1.0.0 included), S52's candidate checks, then `gate-record` writes `docs/release-records/v1.1.0.md`.
 2. **Sync failure suite on the simulator.** Run S16's and S21's tier 2 fault flows on the macOS runner: kills during Save and upload, network cut, server error after commit, the same batch twice, clock changes, storage full (test-only adapter switch), a newer schema, a failed migration. `failure-table` reports each Part 8 row as simulator-tested or real-iPhone-only.
 3. **Missing database key**, as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key). The simulator test asserts only the common ground: the file is never deleted or overwritten, the event reaches the server at the next check-in, and every record reads when the key returns.
-4. **Store checks.** A simulator test reads the file attributes of the database folder, migration copies and set-aside files: each is excluded from iCloud backup (security.md section 5). The key adapter call is asserted ("after first unlock, this device only"); `reinstall-ios` runs on the candidate.
+4. **Store checks.** A simulator test reads the file attributes of the database folder, migration copies and any file kept because it could not be opened: each is excluded from iCloud backup (security.md section 5). The key adapter call is asserted ("after first unlock, this device only"); `reinstall-ios` runs on the candidate.
 5. **Push and announcements on the simulator.** S41's stand-in receives Apple-format payloads; `announce-taluk-push-off`, `announce-mute` and `announce-important-ack` run on the simulator, and `announce-important-ack` on the emulator too.
 6. **Forms and screens.** `form-change-two-phones` with a flagged simulator; every screen of Phases 3 to 6 in the simulator's screenshot matrix and S21's accessibility script; the iPad profile in portrait and full screen.
 7. **App Store material** in `store/ios/`: listing text in both languages (name, subtitle, keywords, description), App Privacy answers, age rating, review notes (the reserved numbers; the code by its secret name only), the privacy address of S54, pictures from the simulator's matrix with synthetic fixtures. `check-listing --platform ios` uses Apple's published limits (engineering default: name and subtitle 30 characters, keywords 100, description 4,000; re-checked at upload).
@@ -96,7 +96,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 
 - Synthetic data only, on test or the stand-ins; the device set uses preview builds against test, as S53.
 - The demonstration code appears only in App Store Connect's review field, by secret name in the repository; reviewers reach test only.
-- No database, copy or set-aside file is in iCloud backup; nothing deletes a database on reinstall; screens showing a named record block screenshots where the iPhone allows (security.md section 5).
+- No database, copy or kept unopenable file is in iCloud backup; nothing deletes a database on reinstall; screens showing a named record block screenshots where the iPhone allows (security.md section 5).
 - iPhone push carries the fixed title and the item ID only (S41, PA-10); no relay but Apple's service.
 - Listing text names the organisation and no government body; the canary runs over every iPhone job.
 
@@ -212,7 +212,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 
 - [A] The sync failure suite on the iPhone simulator: 100 of 100 kills during Save and during upload, and every other fault flow, with 0 records lost and 0 doubled; every row of the Part 8 failure table is simulator-tested or listed real-iPhone-only (0 unassigned).
 - [A] Missing database key on the simulator, common ground: the file checksum is unchanged, the event reaches the server at the next check-in, and 0 records are lost when the key returns.
-- [A] Every database file, copy and set-aside file is excluded from iCloud backup (0 without the flag); the key is stored "after first unlock, this device only"; `reinstall-ios` asks for an OTP.
+- [A] Every database file, copy and kept unopenable file is excluded from iCloud backup (0 without the flag); the key is stored "after first unlock, this device only"; `reinstall-ios` asks for an OTP.
 - [A] On the simulator, Apple-format pushes carry the title only in the registration's language; with alerts refused an announcement to one taluk appears at the next open; with ordinary alerts muted only Important and security alert (3 of 3 flows).
 - [A] On the emulator and the simulator, an Important item stays in Home's Important slot across 2 restarts until "I have read this" and then leaves (2 of 2).
 - [A] `form-change-two-phones` passes with a flagged simulator: the testing version reaches it first, all phones after the start date.
@@ -258,7 +258,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | D15 | Owner decision before gate G3: the closing date and retention |
 | D17 | Input with stand-in: name and store wording; placeholders until G3 |
 | OQ-22 | Owner decision before gate G1: the bundle ID, already used for TestFlight |
-| OQ-28 | Owner decision before S06 is built: a missing database key. The simulator test covers only what both answers share |
+| OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. The simulator test covers only what both answers share |
 
 ## Master plan sections implemented
 

@@ -10,7 +10,7 @@
 - Nothing ever deletes, overwrites or recreates a database. Sign-out, a PIN reset and another member's sign-in delete no key, file, draft or credential.
 - A second member on the same phone gets their own file and cannot read the first member's. Home shows only a count of another member's unsent records.
 - If the key store fails with an error, the app retries and asks the member to restart the phone. It does not go on.
-- If the key is definitely absent, the file is set aside under a new name and kept. The member is told, the event is reported at check-in, and a fresh file opens so collection can continue. Set-aside files are tried again at each start.
+- If the key is definitely absent, the file is set aside under a new name and kept. The member is told, the event is reported at check-in, and a fresh file opens so collection can continue. Set-aside files are tried again at each start. *Open since 2026-12-20: OQ-28, an owner decision, because sync-protocol.md section 9 says the app stops collection instead; see OPEN-QUESTIONS Part F.*
 - A first-run marker lives in the database folder, because the iPhone key store survives an uninstall.
 - The database, its copies and set-aside files are excluded from Android backup and device transfer and from iCloud backup.
 - All writes go through one serialised writer, in exclusive transactions.

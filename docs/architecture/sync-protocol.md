@@ -150,7 +150,7 @@ Quality flags (soft checks, location, speed, an entry outside the collector's ar
 | Remove a saved record entered by mistake | Saved or later | Not possible. It is sent like any other. The member raises a correction request of the kind "this record should not exist"; a leader takes it to the two-person withdrawal path. |
 | Family declines at the consent step | Draft with no answers | Nothing about the family is stored. The declined tally for the village goes up by one and travels in the check-in as a number. |
 
-**An edit after a lost receipt.** The server commits revision 1 but the reply is lost, so the phone still shows Saved. The member changes an answer and revision 2 is sent. The server answers `already_held` with the receipt for revision 1. That receipt's hash matches a retained revision, so the record becomes Received at revision 1 and gets the flag `change_not_sent`. Revision 2 stays on the phone, and the member is offered a correction request filled in from the difference. The edit is never lost and nothing is sent for ever. This keeps the plan's rule that nobody edits a record from a phone after the server holds it.
+**An edit after a lost receipt.** The server commits revision 1 but the reply is lost, so the phone still shows Saved. The member changes an answer and revision 2 is sent. The server answers `already_held` with the receipt for revision 1. That receipt's hash matches a retained revision, so the record becomes Received at revision 1 and gets the flag `change_not_sent`. Revision 2 stays on the phone, and the member is offered a correction request filled in from the difference. The edit is never lost and nothing is sent for ever. This keeps the plan's rule that nobody edits a record from a phone after the server holds it. *Open: OQ-29. If revision 2 changed the village or the list of people, no answer correction can carry it; whether such corrections exist is an owner decision (OPEN-QUESTIONS Part F).*
 
 ## 9. The ten cases the owner asked about
 
@@ -174,7 +174,7 @@ Also defined:
 - **A second member signs in on the same phone.** They get their own empty database. The first member's file is untouched and unreadable to them; Home shows only a count of another member's unsent records. Those go when the first member signs in there again, or as held records on the upload credential.
 - **App update with records waiting.** Bytes are never converted. Before a change to the phone database's structure the file is copied; after it, every record hash is verified; on failure the copy is restored.
 - **A newer database than the app understands.** The app writes nothing and asks for an update.
-- **Key missing or file unreadable.** The app never replaces the database with a new one. It stops collection and reports.
+- **Key missing or file unreadable.** The app never replaces the database with a new one. It stops collection and reports. *Open: OQ-28, an owner decision. security.md section 5 and ADR-0024 say instead that the file is kept aside and collection continues in a fresh file; see OPEN-QUESTIONS Part F. What both share is built in S06.*
 - **Phone full.** Warning before a form opens; a failed write leaves the draft intact and says so.
 - **Wrong phone clock.** The server stamps its own time and keeps both. Trim timing uses server time only.
 

@@ -394,7 +394,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-19 | The upload credential survives sign-out, switch-off, new phone, lost phone | S05, S08, S16, S22, S23, S26, S27 | security section 4 |
 | PA-20 | Erasure: logged by a leader, two approvers, one an owner | S22, S33, S39 | |
 | PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
-| PA-22 | A database per member; an unreadable one is set aside, never deleted | S06, S13, S16, S52, S57 | security section 5 (see Gaps: missing key) |
+| PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; whether collection then continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F) |
 | PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1 | S05, S06, S19, S21, S29, S32, S41, S44, S46, S54, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
 | PA-24 | 36 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
 

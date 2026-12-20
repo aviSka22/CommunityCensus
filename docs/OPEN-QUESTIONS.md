@@ -7,6 +7,7 @@ The one place for anything undecided, and for how each earlier question was sett
 - **Part C**: questions raised by planning (OQ-01 onward), and how each was settled.
 - **Part D**: inputs that people supply, with the stand-in used until each arrives.
 - **Part E**: what the master plan says it could not verify.
+- **Part F**: the open owner decisions in detail: the question, what every answer shares, the options and what each means.
 
 **The rule** (plan amendment PA-02). A decision that the master plan makes with a recommendation is adopted as the default. A question that technical research and established practice can settle is settled with a documented default. Accounts, hosting, legal review and credentials are inputs with stand-ins and never block engineering. The owner can overrule any default; the change is recorded here and in `docs/plan-amendments.md`.
 
@@ -20,7 +21,8 @@ The one place for anything undecided, and for how each earlier question was sett
 | 2 | OQ-22: the permanent application ID for Android and iPhone, and which account publishes first | The first store upload (gate G1) | A placeholder ID is used in development and preview builds |
 | 3 | D15: the closing date and how long named data is kept | Gate G3, and the closure tools | No closure or retention job exists |
 | 4 | Three go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3) | Each gate | Engineering continues past each gate; nothing reaches real members |
-| 5 | OQ-28: what the app does when a phone's database key is missing | S06 is built (the first stage that stores records) | Stage files describe the case only as "as decided by the owner" and test what both answers share: no file deleted or overwritten, no record lost, the event reported at check-in. S06 as written builds one of the two answers; see OQ-28. |
+| 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. Brief: Part F. |
+| 6 | OQ-29: whether, and how, a synced household's village and its list of people can be corrected | S38 starts; at the latest gate G2 | Nothing new is built. The plan's existing route stays: a two-person withdrawal and a new entry of the household. Brief: Part F. |
 
 Defaults the owner may wish to look at, because each is a product choice made on his behalf. No action is needed for work to proceed.
 
@@ -91,7 +93,8 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-25 | How a collector reports a record entered by mistake | Default adopted | A correction request of the kind "this record should not exist", taken by a leader to the two-person withdrawal path |
 | OQ-26 | A village or hamlet missing from the picker | Default adopted | Helper text: choose the main village the hamlet belongs to. A typed hamlet name would be a new form question, for the form freeze (D4). |
 | OQ-27 | Signed over-the-air updates need a paid plan tier | Default adopted | Updates are signed. If the tier is not taken, code updates are switched off and wording is served from the census server. The cost is the owner's call. |
-| OQ-28 | A phone's database key is missing (the key store lost it, or it cannot be read) | **Owner decision** | Two documents disagree. `docs/architecture/sync-protocol.md` section 9: the app stops collection and reports. `docs/architecture/security.md` section 5 and decision record 0024: the app sets the unreadable file aside, untouched, opens a fresh file so collection continues, and reports. Either way no file is deleted or overwritten and the set-aside file can be read again if the key returns. Found in the final revalidation (2026-12-20); left undecided on the owner's instruction. S06 activity 4 and its criterion on the set-aside path follow security.md; if the owner chooses sync-protocol's answer, S06 changes and a plan-amendments row records it. Cited by S09, S16, S17, S52, S57. Part A, row 5. |
+| OQ-28 | A member's database file on a phone cannot be opened: its key is missing, or the file is damaged | **Owner decision** | Two documents disagree: `docs/architecture/sync-protocol.md` section 9 (stop collection and report) and `docs/architecture/security.md` section 5 with decision record 0024 (keep the file aside and carry on in a fresh file). Found in the final revalidation (2026-12-20) and left undecided on the owner's instruction. The brief, with what both answers share and what each means, is in Part F. Cited by S06, S09, S16, S17, S52, S53, S57. Part A, row 5. |
+| OQ-29 | Correcting a synced household's village or its list of people | **Owner decision** | Master plan Part 7 corrects answers only; the place is not a question, and no correction adds or removes a person. Found by the second audit (AUD-C-02, AUD-B2-09). The brief is in Part F. Cited by S34, S38, S40, S50 and sync-protocol section 8. Part A, row 6. |
 
 When something here changes: write the answer and who gave it, change the state, and update the stage files that cite it. Do not delete a row.
 
@@ -125,3 +128,66 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 ## Part E. What the plan says it could not verify
 
 The master plan ends with 24 unverified points. They are not copied here. Checked since, on 2026-12-19: the Expo SDK facts (confirmed); Google Play's one-time fee (25 US dollars, from a secondary source); that iPhone simulator builds need no Apple account (confirmed). Still unverified and able to change a stage: the official number of taluks (S35, S36); Google Play's rules for an app that records caste, and whether the stores require an account-closing option (S27, S54); how the encrypted database and key store behave on low-cost Android phones across system updates (S06, S21); the India date for Android developer verification of directly installed apps (S29, S54); whether the chosen host offers write-once storage and a readable standby (S03, S44, S48).
+
+## Part F. The open owner decisions, in detail
+
+Each brief states the decision, what every answer shares, the options and what each means, what is built until it is answered, and which documents change afterwards. Nothing here chooses an answer. When the owner answers, the answer and who gave it go in the question's row in Part C, a row in `docs/plan-amendments.md` records any change, and the documents listed are updated.
+
+### OQ-28. A member's database file on a phone cannot be opened
+
+**The decision.** What the app does when a member's encrypted database file is on the phone but cannot be opened: (a) its key has gone from the phone's key store, for example after a system update or a security reset; or (b) the key is there but the file is damaged. Two architecture texts disagree. [sync-protocol.md](architecture/sync-protocol.md) section 9 says the app stops collection and reports. [security.md](architecture/security.md) section 5 and [ADR-0024](decisions/0024-local-store-per-member-database-key-handling-and-migration-runner.md) say the app keeps the file aside, untouched, opens a fresh file so collection continues, and reports; they do not cover case (b). The owner may give (a) and (b) the same answer or different ones.
+
+**What every answer shares.** S06 builds and tests these now. They follow from PA-22 and the plan's first rule, never lose a saved record.
+
+- The file is never deleted, overwritten or re-created. Its bytes stay exactly as they were.
+- A key store that answers with an error is tried three times, then the member is asked to restart the phone. Nothing is created, renamed or deleted.
+- The member is told, in plain words, that earlier work could not be opened and has been kept.
+- The event is reported at the next check-in (S17) and listed by reconciliation, so the technical team and the leader know.
+- At every start the app tries the file again with the keys it holds. If it opens, every record hash is verified and its records carry on as before.
+- The household reference never repeats: its counter is kept outside the member's file, so a later file continues after it.
+- Records in the file that were never sent are lost if the key never comes back, under either answer. The paper tally is the safeguard: those houses are visited again (master plan Part 8). No design removes this ([ADR-0024](decisions/0024-local-store-per-member-database-key-handling-and-migration-runner.md), "What follows from it").
+
+**The options.**
+
+| | A. Stop collection and report (sync-protocol section 9) | B. Keep the file aside and carry on in a fresh file (security.md section 5, ADR-0024) |
+| --- | --- | --- |
+| What the member sees | Earlier work could not be opened and has been kept; this phone cannot collect for them until it is solved; their leader has been told. Other members on the phone are not affected. | The same message, then "You can carry on". Collection continues at once in a new, empty file. |
+| Can they collect | Not on this phone, until the key returns or they move to another phone by the new-phone path (S26). Starting fresh on the same phone is not possible, because nothing may delete the file. | Yes, at once. |
+| If the key comes back | The file opens as before, and its unsent records are sent as usual. | The kept file opens beside the new one. Its unsent records must be sent from it, which needs a sender for re-opened files (an addition to S16) and their counts at check-in (S17). |
+| Extra work | None beyond the shared parts. | The sender for re-opened files and its tests (S16). |
+| Risk | A member can be unable to collect in the field for days; collection time is lost; the member may be tempted to uninstall, which destroys the kept file. | A member may not notice that earlier records are trapped; the message and the check-in report are the guard. One member has two files on one phone. |
+| The plan's order of goals | Equal on "never lose a saved record"; fewer moving parts. | Equal on "never lose a saved record"; keeps collection simple for the person holding the phone. |
+
+**When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 stays IN PROGRESS and every later stage waits. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, which creates nothing that would need undoing, and the final answer is given before gate G1, when real members first carry the app.
+
+**What changes once it is answered.** S06 activity 4b, its last criterion, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
+
+### OQ-29. Correcting a synced household's village or its list of people
+
+**The decision.** After a household record has reached the server, can its village and its list of people be corrected, and how? Master plan Part 7 describes a correction as choosing an answer and giving the right value. The place is not a question, and no correction adds a person who was missed or removes one entered by mistake. The census counts households and people by village and taluk, so these two are what the counts are made of.
+
+**What exists today, and stays until this is answered.** A correction request can change any answer of the household or of a person already on the record (S38). A record that should not exist is withdrawn by two people (S39; OQ-25), and the household can then be entered again as a new record. Nothing new is built until the owner answers.
+
+**Why it matters.**
+
+- A household recorded in the wrong village is counted there, and the leader of the right village does not see it.
+- A missed member is missing from the person counts; a person entered by mistake is counted.
+- S40's verification call asks the family how many people they are and which village they live in. When either differs, "Request correction" cannot fix it.
+- On the phone, a change made after a lost reply (sync-protocol section 8, `change_not_sent`) can be offered as a correction only if it changed answers. If it changed the village or the people, it can never reach the server, and that record never trims from the phone.
+
+**The options.**
+
+| | A. Keep the plan as written | B. Add three correction kinds | C. Add only the place correction |
+| --- | --- | --- | --- |
+| How a wrong village or list of people is fixed | A two-person withdrawal ("this record should not exist") and a new entry of the household | A correction of kind `place` (the four area IDs), `add_person` (a new person and their answers) or `remove_person` (kept in history, outside the counts), raised, approved and applied like any other correction | Place as in B; people as in A |
+| Field work | Usually a visit again, with the notice read and consent asked again | None when a leader can confirm by phone | As B for place; as A for people |
+| The family's household reference | Changes (a new slip) | Stays | Stays for place; changes for people |
+| Counts in the meantime | Drop between the withdrawal and the new entry | Corrected at the next refresh | Mixed |
+| People's time | Two approvers for each withdrawal, and a collector's time | The usual correction route (S38) | Between the two |
+| A record whose unsent change touched the place or the people | Stays on the phone; the member raises "this record should not exist" and enters the household again | Sent as a pre-filled correction; the record trims | Place changes are sent; people changes as in A |
+| Work to build | None | S38: three kinds, their appliers and screens; S43: the rebuild replays them; S34: counts follow (its refresh already handles a changed place); S40 and S50: wording; a plan-amendments row | About half of B |
+| Risk | Fixes that need a visit may not happen, so counts stay wrong | Moving a household between villages changes leaders' figures, so the usual approval and the audit trail apply | Between the two |
+
+**When it is needed.** Before S38 starts, so that S38 is built once. At the latest before gate G2, when the first districts open. The pilot runs before S38 and uses the families' request form of S30.
+
+**What changes once it is answered.** Under A: the wording of S38, S40 and S50 says how to use the withdrawal and a new entry, and sync-protocol section 8 says what happens to a record whose unsent change touched the place or the people. Under B or C: a plan-amendments row; S38 gains the kinds and their appliers; S43, S34, S40 and S50 follow; sync-protocol section 8 says the pre-filled correction carries them.

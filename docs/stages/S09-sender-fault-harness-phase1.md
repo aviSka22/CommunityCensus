@@ -194,7 +194,7 @@ This stage:
 | D14 | Input with stand-in: a test server phones can reach; the compose stack on Wi-Fi until G1 |
 | OQ-16 | Input with stand-in: Kannada for the new Home lines, awaiting a native reader |
 | OQ-22 | Owner decision before G1: the tagged build carries the placeholder application ID |
-| OQ-28 | Owner decision before S06 is built: a missing database key. The loss-paths review tests only what both answers share |
+| OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. The loss-paths review tests only what both answers share (OPEN-QUESTIONS Part F) |
 
 ## Master plan sections implemented
 

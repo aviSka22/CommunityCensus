@@ -23,7 +23,7 @@ Requirement codes delivered here: SY3 (the one trim path), SY8 (versions reporte
 - Phone: marker check, Received or Held to Secured, the trim guard and the trim step (the stub; `household_key`; erased records keep no name).
 - The epoch raise and signed resend instruction; phone reset of records above the floor; report of trimmed records above it.
 - Reference-data delta fetch (forms, places) inside the run, replacing S10's and S14's fetch at app open; test group and update channel (OQ-19); minimum build for new collection.
-- Declined tallies stored on the server (OQ-11). Cipher version, set-aside files, rooted flag reported (security section 5).
+- Declined tallies stored on the server (OQ-11). Cipher version, files that could not be opened (OQ-28), rooted flag reported (security section 5).
 - Nightly reconciliation and chain check, `reconciliation_run`, the report hook and `ops/reconcile/show`.
 - Completing the Part 8 failure-table list begun in S16.
 
@@ -217,7 +217,7 @@ Interface tests for the route (good, bad marker, repeat, session, credential, an
 | D14 | Input with stand-in: the compose store stands in for the off-site store until G1 |
 | OQ-11 | Default adopted: declined tallies travel and are stored as counts per village |
 | OQ-19 | Resolved by default: test group and update channel set on the server, told in the check-in |
-| OQ-28 | Owner decision before S06 is built: a missing database key. The check-in reports the event under either answer |
+| OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. The check-in reports the event under either answer |
 
 ## Master plan sections implemented
 

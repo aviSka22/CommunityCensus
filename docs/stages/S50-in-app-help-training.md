@@ -109,7 +109,7 @@ Success states do not apply: these screens only inform.
 | 1 | Install and sign in | Your leader shares the invitation link. Install from the store, choose the language, enter your own number, type the code, set a PIN. "This number is not invited": ask your leader. |
 | 2 | Enrol a family | Add household; read the notice aloud; confirm the place (a hamlet that is missing: choose its main village); household; members one at a time; review; Save; give the family the reference; Add next household. |
 | 3 | Unsent records and sync | Home shows how many families are not yet sent; Sync now; the four words Draft, On this phone, Sent, Needs attention; reminders after 24 and 48 hours; removing the app or clearing its data destroys unsent families. |
-| 4 | Mistakes and corrections | Before a family is sent: Change. After: ask for a correction from the record. A family entered by mistake: the correction kind for a record that should not exist. An unfinished form can be discarded. |
+| 4 | Mistakes and corrections | Before a family is sent: Change. After: ask for a correction from the record. A family entered by mistake: the correction kind for a record that should not exist. An unfinished form can be discarded. A wrong village or a missed or extra person after sending: as the owner decides in OQ-29; until then, ask the leader, who withdraws the record so the household can be entered again. |
 | 5 | The notice and consent | Read the notice in Kannada first; the two answers; if the family says no, nothing about it is kept; who is answering; a family can later ask to correct or erase its details: tell your leader. |
 | 6 | A lost phone | Tell your leader at once; the leader marks the phone lost; unsent families on it are lost; visit them again from the paper tally; sign in on the new phone with a code. |
 
@@ -208,6 +208,7 @@ Success states do not apply: these screens only inform.
 | D4 | Default adopted: stills, cards and scripts follow form version 1 and are made again after the freeze |
 | OQ-21 | Default adopted: topic 4 says an unfinished form can be discarded |
 | OQ-25 | Default adopted: topic 4 names the correction kind for a record that should not exist |
+| OQ-29 | Owner decision: topic 4's line on a wrong village or a missed or extra person follows the answer |
 | OQ-26 | Default adopted: topic 2 repeats the helper text for a missing hamlet |
 
 ## Master plan sections implemented

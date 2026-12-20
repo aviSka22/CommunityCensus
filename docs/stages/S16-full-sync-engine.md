@@ -191,7 +191,7 @@ Tier 2 (emulator, nightly; simulator for the kill flows): kills during Save, req
 | D12 | Default adopted: a switched-off member's or another member's waiting records are sent and held for review |
 | D14 | Input with stand-in: the compose stack stands in for a reachable test server until G1 |
 | OQ-18 | Default adopted: a record is held only for the member's or phone's state, never its content |
-| OQ-28 | Owner decision before S06 is built: a missing database key. The engine never touches a file it cannot open, under either answer |
+| OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. The engine never touches a file it cannot open, under either answer. If the answer is B, this stage also sends from a kept file that opens again (OPEN-QUESTIONS Part F) |
 
 ## Master plan sections implemented
 
