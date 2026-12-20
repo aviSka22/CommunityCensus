@@ -2,7 +2,7 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Part 7; FM1 to FM4; SY8
-- **Related:** S08; S09; S41; D7
+- **Related:** ADR-0019; ADR-0021; ADR-0027; ADR-0037; S10; S11; S56 (stage numbers converted 2026-12-19, PA-18); D7
 
 ## Decision
 
@@ -18,4 +18,4 @@
 ## What follows from it
 
 - Reports must show "not asked" apart from "not answered".
-- Where the data team does this (app or a small web page) is decision D7.
+- Changed 2026-12-19 (PA-02, ADR-0019): D7 is adopted as the default: the data team does this in the app's Forms area (S56). Until that stage, the technical team publishes versions from reviewed files (OQ-15). Before: D7 was open.

@@ -2,7 +2,7 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Part 11; LA4
-- **Related:** S16; .claude/rules/mobile-app.md
+- **Related:** ADR-0018; ADR-0028; ADR-0032; ADR-0036; S21 (stage number converted 2026-12-19, PA-18); .claude/rules/mobile-app.md
 
 ## Decision
 
@@ -17,5 +17,5 @@
 
 ## What follows from it
 
-- Every stage that adds a screen records its timing on the reference phone.
+- Every stage that adds a screen records its timing on the reference phone. Changed 2026-12-19 (PA-01, ADR-0018): a timing on the reference phone is a field check, class [F]. It is a row in `docs/FIELD-VERIFICATION.md` and is needed at a release gate, not before the next stage. The stage itself records the trend on the CI emulator, as a warning.
 - Role screens are loaded only when that role opens them.

@@ -2,13 +2,13 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Parts 4 and 9; gap 3; PE2, PE7
-- **Related:** ADR-0009; ADR-0010; S17; OQ-04, OQ-06, OQ-07
+- **Related:** ADR-0009; ADR-0010; ADR-0023; ADR-0026; S22; S23 (stage numbers converted 2026-12-19, PA-18); OQ-04, OQ-06, OQ-07 (resolved)
 
 ## Decision
 
 - Seven roles. An assignment is one role over one area, with dates; a person can hold several.
 - One permission check, by role, area and action, is used by every request and is closed by default. The area limit is part of the database query itself.
-- The permission matrix in Part 4 is the source: tests are generated from it, and a new route with no entry fails the build.
+- The permission matrix in Part 4 is the source: tests are generated from it, and a new route with no entry fails the build. Changed 2026-12-19 (PA-21, ADR-0026): where the plan's prose differs, the matrix wins, and a route the matrix does not list gets a row derived by the written rules in [security.md](../architecture/security.md), section 6.
 - Who invited whom is kept only as history.
 
 ## Reason

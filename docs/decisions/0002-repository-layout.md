@@ -1,8 +1,8 @@
 # ADR-0002: Repository layout
 
-- **Status:** Assumption (proposed by planning; needs the user's confirmation; see OQ-10)
+- **Status:** Engineering default adopted in the final revalidation, 2026-12-19 (was an assumption; OQ-10 closed)
 - **Source:** Derived from master plan Part 11 (layers of the phone app, modules of the server). The plan names no folders.
-- **Related:** OQ-10; S01
+- **Related:** OQ-10; ADR-0017; ADR-0032; S01
 
 ## Decision
 
@@ -10,6 +10,7 @@
 - `apps/mobile/` the Expo React Native app. Inside `src/`: `design-system/`, `screens/` (entry, home, collection, entries, announcements, settings, team, forms, status), `services/` (form-engine, record-store, sync, auth, and others), `storage/`, `network/`, `i18n/`.
 - `server/` the one FastAPI program and its worker: `app/core/` (permissions, audit, approvals, shared code), `app/modules/` (signin, people, forms, sync, ledger, quality, overview, announcements, reports), `app/worker/`, `migrations/`, `tests/`.
 - `tools/` developer tools: synthetic data, fault injection, load, loaders. `ops/` deployment, backup, drill, monitoring, procedures, the extract script. `data/` non-personal reference data: `boundaries/` (supplied by the user), `reference/`. `docs/` planning and hand-over documents.
+- Changed 2026-12-19: the final revalidation added these folders to the layout (OQ-10 closed; the architecture documents, with ADR-0026, ADR-0030, ADR-0032, ADR-0035 and ADR-0036). In `docs/`: `architecture/`, `contracts/`, `audits/`. In `data/reference/`: `permissions/`, `places/`, `forms/`. In `ops/`: `runbooks/`, `export/`, `env/`. In `tools/`: `boundaries/`, `i18n/`, `fault-injection/`, `load-places/`.
 
 ## Reason
 

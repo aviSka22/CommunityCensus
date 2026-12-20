@@ -2,7 +2,7 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Part 13
-- **Related:** S27; OQ-14
+- **Related:** ADR-0016; ADR-0036; S14; S35; S36 (stage numbers converted 2026-12-19, PA-18); OQ-14
 
 ## Decision
 
@@ -18,4 +18,5 @@
 ## What follows from it
 
 - The supplied files are in `data/boundaries/` and are never edited or replaced by a session. No substitute is downloaded. Bundled shapes and database rows are produced from them by a script.
-- Their source and the checks done are in `data/boundaries/PROVENANCE.md`. Their preparer and terms of use are still open (OQ-14).
+- Changed 2026-12-19 (ADR-0036): the bundled shapes are vector paths, pre-projected per district from the supplied light files. Districts and taluks have fixed IDs, and the script fills shapes and codes onto them by name pair and fails on any mismatch.
+- Their source and the checks done are in `data/boundaries/PROVENANCE.md`. Changed 2026-12-19 (PA-02, OQ-14): their preparer, their terms of use and a yes to 240 taluks are inputs needed at gate G2, when the map reaches members. They block no stage. Before: they were open questions.

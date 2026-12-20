@@ -2,7 +2,7 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Part 10; gap 2
-- **Related:** ADR-0007; S02; S33; S36
+- **Related:** ADR-0007; ADR-0020; ADR-0021; ADR-0022; ADR-0025; ADR-0030; ADR-0035; S02; S17; S42; S43; S48 (stage numbers converted 2026-12-19, PA-18)
 
 ## Decision
 
@@ -20,4 +20,4 @@
 ## What follows from it
 
 - The server's database login cannot delete rows, empty tables or change structure. A separate login runs releases.
-- Structure changes go forward only and are first run against a restored backup.
+- Structure changes go forward only and are first run against a restored backup. Changed 2026-12-19 (PA-13, ADR-0030): that backup is restored to a restore target inside the live account, never to a test server.

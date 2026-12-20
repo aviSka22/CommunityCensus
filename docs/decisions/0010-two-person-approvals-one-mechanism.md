@@ -2,12 +2,13 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Parts 4 and 9; gap 4
-- **Related:** ADR-0007; S25
+- **Related:** ADR-0007; ADR-0023; ADR-0026; ADR-0027; ADR-0035; S33 (stage number converted 2026-12-19, PA-18)
 
 ## Decision
 
 - Seven actions need a second eligible person: named data request, erasure, duplicate mark, withdrawal, form change, new owner, closing the census.
 - All seven run through one mechanism, with one screen, one log and one expiry rule.
+- Changed 2026-12-19 (PA-17, ADR-0027): nine kinds now go through the one mechanism: the seven, switching off more than 20 members at once, and release of a full export (PA-09). A request can need more than one confirmer.
 - At least two owners. Approval is never tied to one fixed individual.
 - Every approval and every change to people or forms asks for the PIN or fingerprint again.
 
@@ -18,4 +19,4 @@
 ## What follows from it
 
 - Switching off more than 20 members at once also needs a second person.
-- The exact count of people for an erasure is open (OQ-05).
+- Changed 2026-12-19 (PA-20, ADR-0027): the count of people for an erasure is settled and OQ-05 is closed. A leader logs the family's request. Two different people then approve it, at least one of them an owner, neither of them the person who logged it or the collector. Before: the count was open.

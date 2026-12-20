@@ -2,7 +2,7 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Part 8; gap 1; SY5, SY6
-- **Related:** ADR-0006; ADR-0011; S07; S13
+- **Related:** ADR-0006; ADR-0011; ADR-0020; ADR-0021; ADR-0022; ADR-0023; S08; S09; S16 (stage numbers converted 2026-12-19, PA-18)
 
 ## Decision
 
@@ -18,4 +18,4 @@
 ## What follows from it
 
 - If any step is missing the record stays Saved and is sent again.
-- The same ID arriving with different bytes keeps the first copy and raises an alert.
+- The same ID arriving with different bytes keeps the first copy. Changed 2026-12-19 (ADR-0020): the server answers `already_held` with the receipt it first issued, and raises an alert only if the phone differs from the first one or the revision is not higher than the one held. Before: it always raised an alert.

@@ -2,7 +2,7 @@
 
 - **Status:** Approved decision
 - **Source:** Master plan Parts 3 (QL1 to QL5), 9, 10; "taken as settled"
-- **Related:** ADR-0006; ADR-0010; S30
+- **Related:** ADR-0006; ADR-0010; ADR-0025; ADR-0027; ADR-0037; S39 (stage number converted 2026-12-19, PA-18)
 
 ## Decision
 
@@ -18,4 +18,4 @@
 ## What follows from it
 
 - Nothing in the app can delete a record, edit the ledger or switch off logging.
-- How the erased marker fits append-only storage is designed in S30 and recorded as its own decision.
+- Changed 2026-12-19 (ADR-0025): how the erased marker fits append-only storage is now decided. Erasure is one database function, the only path that blanks stored bytes, callable only with the ID of an approved erasure request ([data-model.md](../architecture/data-model.md), section 3). Who approves is in ADR-0027 (PA-20). Before: the design was left to the erasure stage, now S39.
