@@ -30,7 +30,7 @@ Requirement codes delivered here: CO6; CO7 (the checks and their wording beside 
 **Out of scope.**
 - The collection screens, the members list, Review and Saved: S12. Consent, drafts and resume: S13. The place step: S14.
 - The lookup behind the soft check "mobile number already used on this phone", and the Possible duplicate screen: S15. Here the check runs against an injected lookup.
-- The definition format, its validator and the phone's definition store: S10 (built). Adding questions in the app: S56.
+- The definition format, its validator and the phone's definition store: S10 (TESTED before this stage starts). Adding questions in the app: S56.
 - The name key for duplicate finding on the server: S37. It builds on this stage's comparison key.
 
 ## Dependencies and inputs
@@ -142,7 +142,7 @@ Wording keys added under `check.hard.*`, `check.soft.*` and `form.*` ("required"
 | Comparison key | Jest and pytest, both reading `comparison-key-v1.json` (at least 30 vectors) | Both give the expected key for every vector: composed and decomposed vowel signs match; ZWNJ and ZWJ variants match; "K.R. Pet" equals "kr pet"; Kannada and Latin text are never made equal |
 | Normalise and digits | Jest | Leading, trailing and doubled spaces removed; a Kannada-digit mobile number becomes ten Latin digits |
 | Conditions | Jest, table of cases on `form-all-types` | `has` and `has_not` each show and hide; a condition on a household answer works for a member question; a condition naming a retired option does not throw |
-| Age rules | Jest, ages 2, 3, 5, 6, 14, 15, 17, 18, 25, 26 | Marital status from 18; education from 6; studying from 3 to 25; main work from 15; all hidden while the age is unknown |
+| Age rules | Jest, ages 2, 3, 5, 6, 14, 15, 17, 18, 25, 26 | Marital status from 18; education from 6; studying from 3 to 25, and class (`study_class`) only when studying is `yes`; main work from 15; all hidden while the age is unknown |
 | Hard checks | Jest, one passing and one failing case each | The five codes above, each with its question code |
 | Soft checks | Jest, one case each, `mobile_on_phone` with a fake lookup | The four codes; a passed check appears in the flags |
 | Hidden and mandatory | Jest, `form-condition-hides-mandatory` | A hidden mandatory question never blocks Next or Save and is absent from the final answers |

@@ -49,7 +49,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 | --- | --- |
 | The frozen form (D4) | Part 7 with the three additions is form version 1 |
 | The 26 sub-community names (D4) | 26 rows named "Sub-community 01" to "26" in both languages, marked `placeholder` |
-| Option lists the plan does not spell out (income bands, house types, land bands, relation, gender, marital status, education, class, work) | The option codes S06 fixed. Where S06 left a list open, a short placeholder list, each option marked `placeholder`. |
+| Option lists the plan does not spell out (income bands, house types, land bands, relation, gender, marital status, education, class levels for `study_class`, work) | The option codes S06 fixed. Where S06 left a list open, a short placeholder list, each option marked `placeholder`. |
 | Consent notice wording (D3, OQ-16) | Placeholder text covering the six points of Part 9, with "[phone number]" in place of a number, marked awaiting review |
 | The Forms area (S56) | Operator commands run by the technical team from reviewed files |
 
@@ -63,14 +63,14 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 ## Implementation activities
 
 1. Write the format 1 schema (`data/reference/forms/format-1.schema.json`) and the decision record that marks it stable.
-2. Write `data/reference/forms/form-v0001.json` from Part 7. Codes come from S06's question-code file; a test fails if the two differ.
+2. Write `data/reference/forms/form-v0001.json` from Part 7. Codes come from S06's question-code file; a test fails if the two differ. "Studying now, and class" is two member questions: `studying`, a single choice of `yes` or `no` asked from age 3 to 25; and `study_class`, a single choice of class levels (placeholder options), asked from age 3 to 25 with the condition `studying` has `yes`.
 3. Migration: the five tables, their triggers, `member.form_test_group`, the sequence `form_change_seq`, two `config` rows. Update the data dictionary in the same commit.
 4. The validator (`server/app/modules/forms/validate.py`), with one named error code per rule below.
 5. The publish functions and the operator commands: `validate`, `load`, `publish`, `withdraw`, `test-group`, `sheet` (prints a version as a table in both languages for the committee), `load-base` (run by the migration job: loads version 1 when `form_version` is empty). Each change writes one audit entry.
 6. The live guards: the start-date lead cannot be under 48 hours on live; a version holding any placeholder, a notice not marked reviewed, or any Kannada question, option or sub-community label not marked reviewed by `tools/i18n mark-reviewed`, can be loaded on live only as withdrawn. The form files are added to `tools/i18n/sources.yaml` (PA-26).
 7. The route `GET /v1/reference/forms`: registry entry, OpenAPI snapshot, interface tests.
 8. The projector check: a form version that is missing or not in `form_version` makes the submission held as `unreadable`, detail `form_version_unknown`.
-9. Register the Phase 1 fixed form. Read the number S07 wrote into its records. If it is 1, nothing more is needed: those records are version 1 records in which the member questions are absent, which is what "not asked" means. If it is another number, load a row for it with status `withdrawn`.
+9. Register the Phase 1 fixed form. Read the number S07 wrote into its records. If it is 1, nothing more is needed: those records are version 1 records in which the member questions are absent, which is what "not asked" means. If it is another number, load a row for it with status `withdrawn`. Consent notice version 1 is loaded with the wording of S07's fixed consent screen, so the notice version 1 that Phase 1 records carry keeps its meaning.
 10. Phone: migration for `form_definition` and `form_state`; the definition store (`apply`, `versionForNewForm`, `get`); version 1 copied into the app at build time and seeded into each new member database.
 11. Phone: a simple fetch at app open when signed in with network. S17 moves this call into the check-in run.
 12. One line on the self-check screen: the form versions this phone holds, with status.
@@ -89,13 +89,13 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 
 | Table | Columns | Rules |
 | --- | --- | --- |
-| `form_version` | `version_no` integer, primary key; `based_on` integer, null only for the first; `status` text: `testing`, `published` or `withdrawn`; `definition_text` text, the file exactly as loaded; `definition_hash` text, SHA-256 of that text in lower-case hex, unique; `consent_notice_version` integer, references `consent_notice`; `changes_core` boolean; `added_question_count` integer; `starts_at` timestamp with zone, required once published; `loaded_at`, `published_at`, `withdrawn_at` timestamps; `loaded_by`, `published_by`, `withdrawn_by` text, as the audit trail names an actor; `created_seq`, `change_seq` bigint from `form_change_seq` | Only the status, its three time and actor pairs, `starts_at` and `change_seq` may change. Status moves `testing` to `published` to `withdrawn`, or `testing` to `withdrawn`, never back. Index on `change_seq`. |
-| `question` | `code` text, primary key; `scope` text: `household` or `member`; `type` text; `core` boolean; `register_column` text, null for an added question; `first_version` integer; `label_kn`, `label_en` text, as in the newest loaded version; `updated_in_version` integer | `code`, `scope`, `type`, `core` and `first_version` never change |
-| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean | Keys never change. `retired_in_version`, once set, is never cleared. |
-| `consent_notice` | `version` integer, primary key; `text_kn`, `text_en` text; `text_hash` text; `kn_reviewed`, `legal_reviewed` boolean, default false; `created_at` timestamp | The texts never change. New wording is a new notice version. |
-| `sub_community` | `code` text, primary key; `name_kn`, `name_en` text; `position` integer; `is_other` boolean, true on exactly one row; `placeholder` boolean; `first_version` integer; `retired_in_version` integer, null while in use | Retired, never removed |
+| `form_version` | `version_no` integer, primary key; `based_on` integer, null only for the first; `status` text: `testing`, `published` or `withdrawn`; `definition_text` text, the file exactly as loaded; `definition_hash` text, SHA-256 of that text in lower-case hex, unique; `consent_notice_version` integer, references `consent_notice`; `changes_core` boolean; `added_question_count` integer; `starts_at` timestamp with zone, required once published; `loaded_at`, `published_at`, `withdrawn_at` timestamps; `loaded_by`, `published_by`, `withdrawn_by` text, as the audit trail names an actor; `created_seq`, `change_seq` bigint from `form_change_seq` | Only the status, its three time and actor pairs, `starts_at` and `change_seq` may change: UPDATE granted on those columns only. Status moves `testing` to `published` to `withdrawn`, or `testing` to `withdrawn`, never back. Index on `change_seq`. |
+| `question` | `code` text, primary key; `scope` text: `household` or `member`; `type` text; `core` boolean; `register_column` text, null for an added question; `first_version` integer; `label_kn`, `label_en` text, as in the newest loaded version; `updated_in_version` integer | `code`, `scope`, `type`, `core` and `first_version` never change. UPDATE granted on `register_column`, `label_kn`, `label_en` and `updated_in_version` only. |
+| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean | Keys and `first_version` never change. `retired_in_version`, once set, is never cleared. UPDATE granted on `label_kn`, `label_en`, `retired_in_version` and `placeholder` only. |
+| `consent_notice` | `version` integer, primary key; `text_kn`, `text_en` text; `text_hash` text; `kn_reviewed`, `legal_reviewed` boolean, default false; `created_at` timestamp | The texts never change. New wording is a new notice version. UPDATE granted on `kn_reviewed` and `legal_reviewed` only. |
+| `sub_community` | `code` text, primary key; `name_kn`, `name_en` text; `position` integer; `is_other` boolean, true on exactly one row; `placeholder` boolean; `first_version` integer; `retired_in_version` integer, null while in use | Retired, never removed. `code`, `is_other` and `first_version` never change. UPDATE granted on `name_kn`, `name_en`, `position`, `placeholder` and `retired_in_version` only. |
 
-- `member.form_test_group` boolean, default false (OQ-19).
+- `member.form_test_group` boolean, default false (OQ-19). S02's UPDATE grant on `member` covers it.
 - `config`: `form_start_lead_hours` 48; `forms_page_size` 5.
 - The register holds codes as received. There is no foreign key from `household`, `person` or `submission` to these tables: an unknown code is stored and flagged, never refused (sync-protocol section 1, principle 4).
 
@@ -168,7 +168,7 @@ No release screen changes. The self-check screen in test builds gains one line. 
 | --- | --- | --- |
 | Validator rules | pytest, one test per rule, fixtures in `server/tests/forms/fixtures/` | Each bad file is refused with its own error code; version 1 passes |
 | Database rules | pytest with the application login | Every delete, and every update of a fixed column, is refused |
-| Publish flow | pytest with an injected clock | 47 hours 59 minutes ahead is refused, 48 hours is accepted; a second run of the same command changes nothing; a different file with a used number is refused |
+| Publish flow | pytest with an injected clock, as the application login | 47 hours 59 minutes ahead is refused, 48 hours is accepted; a second run of the same command changes nothing; a different file with a used number is refused |
 | Route | Interface tests: good, bad marker, signed out, paging over 7 versions, test group on and off | As the contract above |
 | Old and odd versions | Tier 1 harness against the real server | Version 1 after version 2 has started: `received`. A withdrawn version: `received`. Version 999, and no version field: stored, receipted, `held(unreadable)`. |
 | Phase 1 fixtures | Replay of S09's recorded requests | All `received`, none held |

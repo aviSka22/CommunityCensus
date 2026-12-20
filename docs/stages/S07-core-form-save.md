@@ -66,7 +66,7 @@ Reached through S06: S04 (screen scaffold, step header, choice row, text and num
 2. **Fixed place list.** `fixed-places.json`, synthetic, with made-up UUIDs and names in both languages. `services/places/` exposes `list(level, parent)` and `remembered()`; S14 replaces what is behind it.
 3. **Collection flow service.** `services/collection/flow.ts`: start (free-space check, then `createDraft` or reopen the one unfinished draft), write an answer, move between steps, run the hard checks of a step, decline, save. It calls the record store and nothing else. It records the three timing marks.
 4. **Minimal Home.** Add household as the one main button; the line "n families on this phone", read from `countWaiting` and refreshed on the store's change events.
-5. **Consent notice.** The notice, Kannada first; two questions, each a pair of choice rows: agrees to be counted; agrees to be contacted about schemes. "Does not agree to be counted" ends the form: the empty draft is erased and a short notice says nothing was stored.
+5. **Consent notice.** The notice, Kannada first; two questions, each a pair of choice rows: agrees to be counted; agrees to be contacted about schemes. The first answer's time, by the phone's clock, is kept in the draft's `consent_at` (S06). "Does not agree to be counted" ends the form: the empty draft is erased and a short notice says nothing was stored.
 6. **Place.** Four pickers from the fixed list. From the second household the remembered place is shown filled in, with Change.
 7. **Household questions.** Sub-community (with a name field when Other is chosen), head of family, mobile number, ration card type, income band, house (own or rented, and type), farm land. Behaviour as design-system section 7.
 8. **Review and Save.** Every answer on one screen; tapping a line opens its question and returns to Review; the tick row "I am at the family's home"; Save. The button is disabled from the first tap until the store answers.
@@ -86,7 +86,7 @@ Reached through S06: S04 (screen scaffold, step header, choice row, text and num
 
 **Server.** None.
 
-**Phone.** No table change; the structure version stays 1. `phone_status` gains the key `last_place` (the four place IDs). Every record made here carries form version 1 and byte format 1. In its bytes: `persons` is an empty list and `respondent` is absent, because the members step is not asked; `location` is `{"reason": "rule_off"}`; `flags` is empty; an optional question left blank is present with `null`.
+**Phone.** No table change; the structure version stays 1. `phone_status` gains the key `last_place` (the four place IDs). Every record made here carries form version 1 and byte format 1. In its bytes: `consent` is `{"at": the time of the first answer, "notice_version": 1}`, because Phase 1 records carry consent notice version 1 (S10 later loads notice version 1 with the same meaning); `persons` is an empty list and `respondent` is absent, because the members step is not asked; `location` is `{"reason": "rule_off"}`; `flags` is empty; `at_home` is `yes` when the tick row is ticked and `no` when not; an optional question left blank is present with `null`.
 
 ## API changes
 
@@ -127,7 +127,7 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 | Fixed form against the code file | Jest | Every question and option code exists in `core-codes-v1.json` |
 | Hard checks | Jest, table of 12 cases | Mandatory missing and a nine-digit or eleven-digit number block Next with the reason; valid input passes |
 | Flow service | Jest on the Node adapter of S06 | Each answer is in the draft at once; reopening returns the same step and answers; decline leaves 0 rows |
-| Bytes of a saved household | Jest, against S06's schema | Valid format 1; `persons` empty; an unanswered optional question present with `null`; `sub_community_other` absent unless Other |
+| Bytes of a saved household | Jest, against S06's schema | Valid format 1; `consent.notice_version` 1 and `consent.at` set; `persons` empty; `at_home` as ticked; an unanswered optional question present with `null`; `sub_community_other` absent unless Other |
 | Typing | Component test with decomposed Kannada input | The field shows what was typed; the saved bytes are NFC and trimmed |
 | Screens | Component tests | Five states; spoken names; every pressable at least 48 by 48 |
 | Screenshot matrix | Emulator | Home, the four steps, Saved, the low-space sheet, the full-phone error |
@@ -155,7 +155,7 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 ## Acceptance criteria
 
 - [A] With aeroplane mode on, 20 households are saved on the CI emulator; after a force-stop and an emulator restart, 20 records are present and 20 hashes verify.
-- [A] The bytes of each saved household validate against the format 1 schema, with form version 1.
+- [A] The bytes of each saved household validate against the format 1 schema, with form version 1 and consent notice version 1.
 - [A] 100 kills during Save leave 0 half-written records and lose 0 answers given before Review.
 - [A] 20 double taps on Save produce 20 records, not 40.
 - [A] The tick and reference appear only after `save` has resolved (asserted by a test that delays the store by 2 seconds).
@@ -188,7 +188,7 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 ## Handoff
 
 - **S09** receives records to send, the minimal Home on which it puts Sync now, the timing marks its self-check screen shows, and the fixture `phase1-households-20`.
-- **S10** receives the fact that Phase 1 records carry form version 1 with household questions only.
+- **S10** receives the fact that Phase 1 records carry form version 1 with household questions only, and consent notice version 1.
 - **S11 and S12** replace the fixed form description and screens with screens drawn from the definition, add the members step and make the header "of 5". The flow service, Review and Saved are kept and extended.
 - **S13** replaces "reopen the one unfinished draft" with Resume or Start new, and adds the declined tally and discard. **S14** replaces the fixed place list. **S15** replaces the `rule_off` location reason.
 - **S18** replaces the minimal Home.

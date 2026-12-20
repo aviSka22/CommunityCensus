@@ -75,7 +75,7 @@ Reached through them: S01 (Expo Router and `expo-secure-store`, `expo-crypto`, `
 9. **Session store** `apps/mobile/src/services/auth/`: secure-store entries `install.id`, `member.current`, `session.<member id>` (tokens), `device.<member id>` (device ID and code), `upload.<member id>` (credential), all "after first unlock, this device only". Nothing here is ever deleted except the session tokens, by S19's sign-out. With no first-run marker (security section 5), old tokens are ignored and a new `install.id` is made; the marker is read through a port that S06 takes over (S05 writes it as `census-db/first-run`).
 10. **Root navigator and gates**: Expo Router `app/_layout.tsx` runs the gates in order: encryption check (passes until S06), signed in, app lock (S19), onboarding done (S25), update notice (S18). Each gate is a function of state returning pass or a route. "Signed in" passes when `member.current` is set, even if the session has since expired, so collection never waits for a sign-in. The signed-in area is the route group `app/(app)/`, with a placeholder landing that S07 replaces by the minimal Home and S18 turns into the tabs.
 11. **Sign-in event**: `auth.onSignedIn({memberId, deviceId, deviceCode, firstOnThisPhone})`, the hook at which S06 makes the database key.
-12. **Screens**: Welcome and language; Mobile number; OTP; This number is not invited. The sign-in flow can also be opened from inside the app ("Sign in again to send", used by S09 and S18) with the current number filled in.
+12. **Screens**: Welcome and language; Mobile number; OTP; This number is not invited. On a first run Welcome is the first screen, and until a language is chosen it is the only screen that opens: any other route, a deep link included, sends the member back to it. (S06's encryption gate runs before it and shows its own screen only when something is wrong, such as a phone with no cipher.) The sign-in flow can also be opened from inside the app ("Sign in again to send", used by S09 and S18) with the current number filled in.
 13. **Wording, tests, flows, documents.**
 
 ## Files and modules
@@ -154,7 +154,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 | Log scan | pytest over captured logs | 0 numbers, codes, tokens, credentials |
 | Session store and client | Jest | Entries written with the right options; no first-run marker ignores old tokens; refresh-and-retry once on 401 |
 | Gates | Jest | Order fixed; "signed in" passes with an expired session |
-| Flows | Maestro, emulator and simulator, code read with `otp-peek` | `sign-in`, `not-invited`, `wrong-code`, `language-switch`, `second-member` |
+| Flows | Maestro, emulator and simulator, code read with `otp-peek` | `first-run` (fresh install: Welcome first, with the mark, the name and the two language rows; Continue and deep links to the other Entry screens and the signed-in area lead nowhere else before a language is chosen), `sign-in`, `not-invited`, `wrong-code`, `language-switch`, `second-member` |
 | Screens | Component tests, screenshot matrix | The checklist of design-system section 10 |
 
 ## Failure scenarios
@@ -185,6 +185,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [X] A real code arrives by SMS through MSG91 on a registered sender and template (stand-in proven now; hosted test environment at G1).
 - [F] On a physical Android phone, the code is offered by the keyboard's autofill. Gate G1.
 - [F] On a physical iPhone, the code is offered by the keyboard's autofill. Checked with S57's iPhone rows. Gate G3.
+- [A] On a first run the first screen is Welcome, with the logo and the app's name (placeholders until D17) and the language choice, and no other screen can be reached before a language is chosen (flow `first-run`, a flow assertion on the CI emulator and simulator, 2 of 2 platforms).
 
 ## Completion conditions
 

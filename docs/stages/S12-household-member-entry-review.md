@@ -73,7 +73,7 @@ Reached through them, not direct dependencies: S04 (scaffold, step header, list 
 6. **Member form.** The member-scope core questions for one person in one `FormStep`, with the age rules. Save member returns to the list.
 7. **Added questions.** One screen for added questions of the household scope, shown after Household questions; and the same screen for added member questions, shown after the Member form. Skipped when the version has none.
 8. **Who is answering.** The last screen of step 4: the members as choice rows (the picker beyond seven). Mandatory.
-9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The review-step questions of the definition follow, then Save. Save runs `checkAll`, builds `finalAnswers` and calls the record store's `save(draftId, finalAnswers)` (S06), the one Save there is.
+9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The review-step questions of the definition follow, then the tick row "I am at the family's home", then Save. Save runs `checkAll`, builds `finalAnswers` and calls the record store's `save(draftId, finalAnswers)` (S06), the one Save there is. The bytes carry the passed soft-check codes in `flags` (from `finalAnswers`) and the tick row as `at_home`, which the flow passes to Save with the final answers: `yes` when ticked, `no` when not (byte format 1, S06). S08's projector maps both to the register.
 10. **Saved.** Tick, reference in large text, Add next household (main), Done (to Home).
 11. **`lastPlace()`.** A record-store read: the place IDs of the member's most recent saved household or open draft.
 12. **Remove** S07's fixed household, review and saved screens and their routes.
@@ -134,12 +134,12 @@ All six screens work fully offline (W) and use the screen scaffold. Entry is Add
 | Head and member 1 | Jest and component tests | Head typed once; member 1 pre-filled; a later edit in either place shows in both; saved bytes hold the same name under both codes |
 | Members | Component tests | Add, edit, remove (with the dialog); member 1 cannot be removed; the list and Review show the final set |
 | Who is answering | Component test | Lists exactly the current members; blocks Next when empty; a removed member is no longer the answer |
-| Review | Component tests | One row per asked question; "Not answered" shown; a change returns to Review; a newly visible question is asked first |
+| Review | Component tests | One row per asked question; "Not answered" shown; a change returns to Review; a newly visible question is asked first; the tick row saves `at_home` `yes`, and no tick saves `no` |
 | Checks on screen | Maestro `checks-on-screen`, fixtures `family-of-sixteen` | Each reachable hard check blocks with its text; a prepared draft with no head is refused at Save; each soft check passes with one tap and the saved bytes carry its flag |
 | Whole flow | Maestro `enrol-five` on the Android emulator and the iPhone simulator, aeroplane mode, Kannada then English | A five-member household is saved; the reference shows; Add next household opens with the same place |
 | Version kept | Maestro `version-kept` | A form opened on version 1, finished after version 2 starts, is saved with version 1; the next form uses version 2 |
 | Double tap | Maestro | Two fast taps on Save make one record |
-| Register | Tier 1 harness against the real server | `family-of-five` gives 1 household row and 5 person rows whose columns equal the answers; the respondent is one of the 5 |
+| Register | Tier 1 harness against the real server | `family-of-five` gives 1 household row and 5 person rows whose columns equal the answers; `flags` and `at_home` equal the bytes; the respondent is one of the 5 |
 | Accessibility by script | Component tests and the accessibility lint on all six screens | Every control named in both languages; reading order top to bottom; contrast and target size pass |
 | Screenshot matrix | Emulator | Six screens in 2 languages, 2 themes, 3 sizes and 200 percent |
 | Timings | Self-check screen script on the emulator | Add household, step change and Save recorded as trend figures |
@@ -149,7 +149,7 @@ All six screens work fully offline (W) and use the screen scaffold. Entry is Add
 | What goes wrong | What the app does |
 | --- | --- |
 | A draft write fails | The screen stays, says the earlier answers are safe, and offers Try again. It does not move on. |
-| The collector leaves half-way | No question is asked. The draft stays (shown in the list S07 built; My entries from S18). |
+| The collector leaves half-way | No question is asked. The draft stays (listed on Resume draft from S13; in My entries from S18). |
 | The head's name is cleared in step 3 | The mandatory check blocks Next; member 1 keeps its other answers |
 | A member is removed who was "Who is answering" | That answer is cleared and asked again before Review |
 | A family has more than seven members | "Who is answering" uses the searchable picker; the list scrolls and draws only the rows on screen |
@@ -169,7 +169,7 @@ All six screens work fully offline (W) and use the screen scaffold. Entry is Add
 - [A] After Save, the Saved screen shows the tick and the reference, and Add next household opens a new form whose place equals the last one.
 - [A] Two fast taps on Save create one record with one reference.
 - [A] A form opened on version 1 and saved after version 2 has started carries version 1; the next form carries version 2.
-- [A] The register built from `family-of-five` has 1 household and 5 persons, with every Part 7 answer in its column and none missing.
+- [A] The register built from `family-of-five` has 1 household and 5 persons, with every Part 7 answer in its column and none missing, and its `flags` and `at_home` equal those in the bytes.
 - [A] No file under `screens/collection/` or `services/collection/` imports a role or assignment module (import rule in CI), so any signed-in member can enrol.
 - [A] Screen checklist for the six screens: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; all work with the network off.
 - [A] S07's fixed household, review and saved screens no longer exist in the build, and S07's Save tests still pass through the new flow.

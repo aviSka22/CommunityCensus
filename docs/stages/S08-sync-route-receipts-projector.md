@@ -20,7 +20,7 @@ Requirement codes delivered here: SY5 and SY6 (server side), QL1 in part (every 
 - The route exactly as [sync-protocol.md](../architecture/sync-protocol.md) section 4: per-item transactions, the five steps, the four answers, one answer per item in order.
 - The device-upload caller resolver (S02's hook): a live session or the upload credential.
 - Receipt signing (security section 7): the signed text, key IDs, per-environment keys, the spare, a key-pair tool, shared test vectors.
-- `receipt_log`, `household_version`, `person_version`; two arrival columns on `submission`.
+- `receipt_log`, `household_version`, `person_version`; two arrival columns on `submission`; `flags` and `at_home` on `household`.
 - Projector version 1 for byte format 1 (S06) into `household`, `person` and the version tables, inside a savepoint; failure holds the household as `unreadable`.
 - The hold rules skeleton of sync-protocol section 7; `after_close` reserved.
 - The erasure-list check hook, answering "not erased" until S39.
@@ -29,7 +29,7 @@ Requirement codes delivered here: SY5 and SY6 (server side), QL1 in part (every 
 
 **Out of scope.**
 - The phone sender, receipt checks on the phone, fault switches, request fixtures: [S09](S09-sender-fault-harness-phase1.md).
-- The form-version check in the projector: [S10](S10-versioned-form-definitions.md). Register columns for answers that have none yet (consent time, location reason, flags): S12, S13, S15.
+- The form-version check in the projector: [S10](S10-versioned-form-definitions.md). Register columns for byte values that have none yet: consent time and notice version (S13); location reason and time (S15); any Part 7 answer that S12's check finds without one (S12).
 - `POST /v1/sync/checkin`, the secured marker, resend instructions, reconciliation: [S17](S17-checkins-secured-trim-reconciliation.md). Gzip from the phone, adaptive batches: [S16](S16-full-sync-engine.md) (the server accepts gzip now).
 - Permission rows for the route: S22 and S23. The held list for leaders: S27; release: S38. Alert delivery to the technical team: S30, S45.
 - The erasure list and function: S39. The register rebuild from zero: S43. Full load test: S51.
@@ -60,7 +60,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 
 ## Implementation activities
 
-1. **Migration**: `receipt_log`, `household_version`, `person_version`, the two `submission` columns, triggers and grants, `config` rows; data dictionary.
+1. **Migration**: `receipt_log`, `household_version`, `person_version`, the two `submission` columns, the two `household` columns, triggers and grants, `config` rows; data dictionary.
 2. **Format 1 reader** `server/app/modules/sync/format1.py`: parse and validate the bytes against S06's schema; a Python writer for tests in `tools/synthetic/format1.py`. Both pass all of S06's vectors byte for byte.
 3. **Projector version 1** `server/app/modules/sync/projector/v1.py`: a pure function from (submission row, parsed bytes) to household, person and version rows. A registry keyed by byte-format version; an unknown format raises.
 4. **Receipt signer** `server/app/modules/sync/receipts.py`: the signed text below, Ed25519 by the `cryptography` library (recorded in ADR-0028), key ID, `sign_text` reused by S17 for markers. `tools/keys/receipt-keypair` prints a new pair: the private half to a file the operator names, the public half and key ID to the screen.
@@ -83,6 +83,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `submission` (adds) | `auth_mode` text `session` or `credential`, not null for new rows; `arrival_hold_reason` text, null | Set at insert, never changed. They make the projector's input complete, so a rebuild gives the same rows. |
+| `household` (adds) | `flags` text array, not null, default empty (the byte format's sorted flag codes, as received); `at_home` boolean, null when the bytes hold none (the Review confirmation "I am at the family's home") | Written only by the projector, like the rest of the row (S02). S02 grants UPDATE on the table. |
 | `receipt_log` (new) | `id` big integer identity; `record_id` uuid, unique; `rev` integer; `payload_hash` text; `ledger_no` big integer, unique; `ledger_epoch` integer; `server_time` timestamp; `key_id` text; `signature` text (base64); `answer` text `received` or `held`; `hold_reason` text, null; `member_id`, `device_id` uuid; `issued_at` timestamp | Append-only by grants and trigger. One row per submission. |
 | `household_version` (new) | `household_id` uuid; `version` integer; primary key on both; `ledger_no` big integer; `event_type` text; `at` timestamp; `data` jsonb (the household row as written, by column) | Append-only. The erasure function may blank personal keys in `data` (same exception as `submission`, used from S39). |
 | `person_version` (new) | `person_id` uuid; `version` integer; primary key on both; `household_id` uuid; `ledger_no`, `event_type`, `at`, `data` as above | As `household_version` |
@@ -91,7 +92,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 - Grants to `census_app`: SELECT and INSERT only on the three new tables.
 - `config` rows: `sync_max_items` 20, `sync_max_item_bytes` 262144, `sync_lock_wait_ms` 5000, `sync_busy_retry_seconds` 30.
 
-**Projector version 1 mapping** (format 1 codes from S06 to S02 columns). `household`: `id` record ID; `reference`; `status` `active`, or `held` with `hold_reason`; `version` 1; the four place IDs; `sub_community`, `sub_community_other`, `head_name`, `mobile`; `ration_card` to `ration_card_type`, `income_band`, `house_ownership` to `house_tenure`, `house_type`, `land` to `land_band`; `location` from whole microdegrees to a PostGIS point (SRID 4326) and `location_accuracy`, or null with a reason; `collected_by` and `device_id` from the submission; `collected_at` from `saved_at`; `received_at`; `consent_contact` yes to true; `respondent_person_id`; `form_version`; `added_answers` holds answers under codes that are not core codes; `ledger_no`. `person`: one row per entry of `persons`, `position` from 1 in list order, the member codes to S02's columns, `birth` to `birth_date` or `age_stated`, `own_mobile` to `mobile`. Every written row gets version 1 and a version row with event type `submission.received`. `consent_count` must be `yes`; anything else is unreadable. Values with no column yet stay only in the stored bytes; S12, S13 and S15 add columns and the rebuild fills them.
+**Projector version 1 mapping** (format 1 codes from S06 to S02 columns). `household`: `id` record ID; `reference`; `status` `active`, or `held` with `hold_reason`; `version` 1; the four place IDs; `sub_community`, `sub_community_other`, `head_name`, `mobile`; `ration_card` to `ration_card_type`, `income_band`, `house_ownership` to `house_tenure`, `house_type`, `land` to `land_band`; `location` from whole microdegrees to a PostGIS point (SRID 4326) and `location_accuracy`, or null with a reason; `collected_by` and `device_id` from the submission; `collected_at` from `saved_at`; `received_at`; `consent_contact` yes to true; `flags` as received; `at_home` yes to true and no to false; `respondent_person_id`; `form_version`; `added_answers` holds answers under codes that are not core codes; `ledger_no`. `person`: one row per entry of `persons`, `position` from 1 in list order, the member codes to S02's columns of the same name (`name`, `relation`, `gender`, `lives_where`, `marital_status`, `education`, `studying`, `study_class`, `work`), `birth` to `birth_date` or `age_stated`, `own_mobile` to `mobile`. Every written row gets version 1 and a version row with event type `submission.received`. `consent_count` must be `yes`; anything else is unreadable. Values with no column yet (the consent time and notice version, the location reason and time) stay only in the stored bytes; S13 and S15 add those columns and the rebuild fills them.
 
 Phone database: none.
 
@@ -143,7 +144,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 | Identity mismatch | Bytes naming another member: `try_later(sign_in)`, nothing stored |
 | Erasure hook | A fake list holding the ID: `received` with the stored receipt, nothing new |
 | Concurrency | 10 requests with the same record at once: 1 submission, 10 identical receipts; 10 writers of 1,000 records each: the chain verifies with no gap |
-| Projector | All S06 vectors project to the expected rows; the same input twice gives equal rows (pure) |
+| Projector | All S06 vectors project to the expected rows, `flags`, `at_home`, `studying` and `study_class` included; the same input twice gives equal rows (pure) |
 | Receipt vectors | `vectors.json` regenerates identically; a receipt signed with the spare verifies by its key ID |
 | Key guard | Live start refused with no key and with a test key |
 | Auth | Anonymous 401; an expired session with no credential 401; the credential on a `member` fixture route refused |
@@ -185,14 +186,14 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: the three tables, the two columns, the mapping of projector version 1, the `config` rows.
+- `docs/data-dictionary.md`: the three tables, the two `submission` columns and the two `household` columns, the mapping of projector version 1, the `config` rows.
 - `server/openapi/v1.json`: the route, its answers and codes. ADR-0028: the Ed25519 library and Locust. ADR-0022: the signed text and key-ID rule under "What follows from it".
 - `.claude/rules/offline-sync.md`: the item order and the rule "sign inside, answer after COMMIT". `ops/secrets-inventory.md`: `RECEIPT_SIGNING_KEY` and the spare, holders as placeholders. `docs/FIELD-VERIFICATION.md`: the [X] row.
 
 ## Handoff
 
 - **S09** receives the route, the receipt vectors and public keys, and the hook points for its fault switches in `batch.py`.
-- **S10** adds the form-version check to the projector. **S12, S13, S15** add register columns and mappings; the rebuild fills them.
+- **S10** adds the form-version check to the projector. **S13 and S15** add register columns and mappings (S12 only where its check finds a gap); the rebuild fills them.
 - **S16** completes the engine against this route. **S17** receives `sign_text`, `receipt_log` for reconciliation and the resolver for check-in.
 - **S22, S23** receive the route as `device-upload` for `household.enrol`. **S27, S38** receive held households. **S30, S45** turn the audit entries `sync.unreadable` and `sync.already_held_alert` into alerts. **S39** fills the erasure hook. **S43** reruns the projector from zero. **S51** runs the full load.
 - Stand-ins left in place: CI and developer key pairs (G1); the erasure hook answering "not erased" (S39).

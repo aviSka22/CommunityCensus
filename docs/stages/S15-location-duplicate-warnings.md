@@ -30,7 +30,7 @@ Requirement codes delivered here: CO8, CO9 (the phone and online layers; the ser
 - The Forms area screen where the data team sets the rule (FM4 control): S56. Setting it is a data-team action in the matrix (security.md section 6, derived rows).
 - Comparing a reading against the village picked, and "many households at one exact spot": quality marker, S40.
 - Server-side duplicate scoring and review: S37. Door slips and stickers: people's matter (D10), no engineering.
-- Moving the rule fetch into the check-in: S17. Practice mode's no-op online helper: S20. Adding Possible duplicate to the screenshot-protected list: S19 (already listed there).
+- Moving the rule fetch into the check-in: S17. Practice mode's no-op online helper: S20. Adding Possible duplicate to the screenshot-protected list: S19 (it is on S19's list).
 - The record view a match could open: S18.
 
 ## Dependencies and inputs
@@ -61,10 +61,10 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 
 ## Implementation activities
 
-1. **Server migration:** `location_rule`, `already_counted_check`, their triggers and indexes, the `household` columns below if absent, two `config` rows; data dictionary in the same commit.
+1. **Server migration:** `location_rule`, `already_counted_check`, their triggers and indexes, the two `household` columns below, two `config` rows; data dictionary in the same commit.
 2. **Rule file and commands.** `data/reference/forms/location-rules.json` (format 1: `state` rule; `districts[]` of `area_id`, `name_en`, `rule`). `forms location-rules check` (every area is the state row or a district of `area-ids.csv`; rule is `off`, `try` or `required`) and `apply` (writes only changed scopes, each with a number from `form_change_seq` under S10's advisory lock, one audit entry `form.location_rule_changed` per scope). `load-base` seeds the state row as Try when the table is empty.
 3. **Forms route answer.** `GET /v1/reference/forms` gains `location_rules`; OpenAPI snapshot and interface tests updated.
-4. **Projector mapping** (`server/app/modules/sync/`): reading to `location` (SRID 4326 point from microdegrees), `location_accuracy`, `location_at`; or `location_reason`; flag codes kept as received. Tier 1 harness proof.
+4. **Projector mapping** (`server/app/modules/sync/`): the reading's time to `location_at`, or the reason to `location_reason`. S08's mapping covers the point (SRID 4326, from microdegrees), `location_accuracy`, and the flag list, `location_missing` included, as `flags`. Tier 1 harness proof.
 5. **"Already counted" route** in `server/app/modules/quality/already_counted/`: registry entry, OpenAPI, limit, log, audit, interface tests.
 6. **Phone migration** through the S06 runner: `location_rule`, `household_key`, the `draft` columns; backfill `household_key` from the latest revision of every record and from open drafts.
 7. **Rule on the phone.** Apply `location_rules` in the same transaction as the forms page. `ruleFor(place)`: the district's row, else the state row, else Try. The rule is fixed in the draft when the Place step is confirmed.
@@ -89,10 +89,10 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 
 | Table | Columns | Rules |
 | --- | --- | --- |
-| `location_rule` | `id` uuid, primary key; `area_id` uuid, references `area` (the state row or a district); `rule` text: `off`, `try`, `required`; `status` text: `active` or `replaced`; `change_seq` bigint from `form_change_seq`; `source_hash` text (SHA-256 of the rule file); `set_by` text (actor, as the audit names one); `set_at` timestamp with zone | Only `status` may change, once, `active` to `replaced`. Partial unique index on `area_id` where `status = 'active'`. Index on `change_seq`. History is kept for the whole census. |
+| `location_rule` | `id` uuid, primary key; `area_id` uuid, references `area` (the state row or a district); `rule` text: `off`, `try`, `required`; `status` text: `active` or `replaced`; `change_seq` bigint from `form_change_seq`; `source_hash` text (SHA-256 of the rule file); `set_by` text (actor, as the audit names one); `set_at` timestamp with zone | Only `status` may change, once, `active` to `replaced`: UPDATE granted on `status` only. Partial unique index on `area_id` where `status = 'active'`. Index on `change_seq`. History is kept for the whole census. |
 | `already_counted_check` | `id` uuid, primary key (the phone's check ID: the repeat key); `member_id` uuid; `device_id` uuid; `checked_at` timestamp with zone; `number_hash` text (keyed hash; never the number); `counted` boolean | Append-only. Index (`member_id`, `checked_at`). |
 
-- `household`, if absent: `location_reason` text, null; `location_at` timestamp with zone, null; `flags` text array (soft-check and quality codes as received). `location` and `location_accuracy` exist from S02.
+- `household` (adds): `location_reason` text, null; `location_at` timestamp with zone, null. `location` and `location_accuracy` exist from S02, and `flags` from S08.
 - `config`: `already_counted_daily_limit` 40 (security.md section 10); `location_try_seconds` 60.
 
 **Phone**, in the member's database, through the S06 runner (phone schema version plus one). Additive only.
@@ -206,7 +206,7 @@ Fixtures: `phone-with-200-households` (synthetic, fixed seed, with planted same-
 ## Handoff
 
 - **S16** builds change drafts; they keep `household_key` and the location of their record. **S17** moves the rules into the check-in fetch, and its trim clears `household_key.mobile`. **S18** may open a match's Record view from Possible duplicate.
-- **S19** already protects Possible duplicate. **S20** wraps the online helper and the phone lookup in the collection context, with the no-op for practice. **S21** runs the three location flows and C30.
+- **S19** protects Possible duplicate (it is on S19's list). **S20** wraps the online helper and the phone lookup in the collection context, with the no-op for practice. **S21** runs the three location flows and C30.
 - **S23** maps both routes. **S37** builds server scoring on the same comparison key. **S40** reads the location columns and `location_missing`. **S45** watches the refusal count. **S56** gives the data team a screen over `location_rule` (FM4) through two-person publishing.
 - Stand-ins left in place: Try everywhere until districts ask (D13); rule set by operator command (S56); Kannada awaiting review (G1).
 

@@ -23,7 +23,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 - The 37 components of design-system section 4, and the five screen-state pieces of section 5.
 - The adaptive layout primitive: a centred column from 320 by 568 up to a tablet.
 - Language mechanics: `en.json` and `kn.json` with identical keys, i18next with a bundled plural rule, the app's own date, time and number formatters, the glossary, the fallback rule, `tools/i18n`.
-- A device preferences store for language, theme and text size, readable before sign-in.
+- A device preferences store for device-level settings and flags with no personal data (here language, theme and text size), readable before sign-in.
 - Lint rules against hard-coded text, colour, size and text cutting.
 - The gallery, in development and preview builds only.
 - The screenshot harness and layout probe on the emulator; the contrast script; the touch-target test.
@@ -67,7 +67,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 2. **Contrast script** (`tools/design/contrast`): for every declared pair compute the ratio; text pairs need 4.5 to 1, non-text pairs 3 to 1; print a table and fail on any miss. Save the table as a CI artefact.
 3. **Fonts.** Add the four static font files with their licence text, loaded through the build plugin so no screen waits for a font. A script checks whether Noto Sans Kannada holds every character of `en.json` plus digits and punctuation. If it does, it is the one family for all text; if not, English text uses Noto Sans and typed text uses Noto Sans Kannada. Record the result in ADR-0033.
 4. **Icons.** A small set of 24-point outline icons as vector files (engineering default: Material Symbols Outlined; record the choice and licence). One fixed icon for each of: Draft, On this phone, Sent, Needs attention, success, waiting, error, information.
-5. **Device preferences store** (`src/storage/device-prefs/`): one small JSON file in the app's document folder through `expo-file-system`, written to a temporary file and then moved into place. It holds language, theme and text size only.
+5. **Device preferences store** (`src/storage/device-prefs/`): one small JSON file in the app's document folder through `expo-file-system`, written to a temporary file and then moved into place. It holds device-level settings and flags with no personal data: here language, theme and text size. Its keys are one typed list in the module; later stages add their flags to that list (S18 a "language not yet sent" flag, S19 whether the alerts prompt was requested, S25 the onboarding step by member ID).
 6. **Providers.** Theme: the three choices, default Light, following the phone only on "Same as phone". Text scale: in-app factor 1.0, 1.15 or 1.3, times the phone's scale, total capped at 2.0; tab and top-bar labels capped at 1.3 and wrapped to two lines. Reduced motion: motion is 0 when the phone asks.
 7. **Base pieces.** `AppText` (the only way to draw text: takes a key or already-formatted text, a type role and a colour role; never cuts text), `AppPressable` (minimum 48 by 48, spoken name required), `Icon`.
 8. **Language mechanics.** i18next with `en.json` and `kn.json`, plural keys ending `_one` and `_other`, a bundled plural rule, and types generated from the key file so an unknown key fails the type check. `setLanguage` applies at once with no restart and saves to the preferences store. A missing Kannada text falls back to English; in test builds it is shown with a marker and counted.
@@ -98,7 +98,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 | `color.waiting` | `#8A4B00` | `#F3C26B` | Text, icons, fills |
 | `color.error` | `#A8201A` | `#F5A9A3` | Text, icons, the warning button's fill |
 
-- **Pairs.** Text pairs, 4.5 to 1: each of the six text colours on `background` and on `surface`; `background` as text on each of the four fills. Non-text pairs, 3 to 1: `border` on `background` and on `surface`. The script checks exactly this list, and a component may use no other pair.
+- **Pairs.** Text pairs, 4.5 to 1: each of the six text colours on `background` and on `surface` (12); `background` as text on each of the four fills (4); 16 in all. Non-text pairs, 3 to 1: `border` on `background` and on `surface` (2). The script checks exactly this list, and a component may use no other pair.
 - **Type.** `type.title` 22 semibold, `type.heading` 18 semibold, `type.body` 16 regular, `type.label` 14 regular or semibold. Line height 1.5 times the size. Two weights only.
 - **Text scale.** `scale.normal` 1.0, `scale.large` 1.15, `scale.extraLarge` 1.3; `scale.maxTotal` 2.0; `scale.maxBars` 1.3.
 - **Space.** `space.xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24, `xxl` 32; `layout.screenEdge` 16; `layout.questionGap` 24.
@@ -148,7 +148,7 @@ None.
 ## Security and privacy
 
 - The gallery, the probe and every fixture use synthetic text only, from `tools/synthetic/`. No real name or number appears in a screenshot.
-- The preferences store holds language, theme and text size and nothing else. A lint rule forbids importing it outside the providers and the i18n module, so nothing personal can drift into an unencrypted file.
+- The preferences store holds device-level settings and flags with no personal data: never a name, a mobile number, an answer or any record content. Here it holds language, theme and text size; S18, S19 and S25 add flags. A lint rule forbids importing it outside the modules on the rule's allow-list (here the providers and the i18n module; a stage that adds a flag adds its module in the same change), so nothing personal can drift into an unencrypted file.
 - The gallery and the probe are absent from the production variant, checked in CI.
 - Fonts and icons are bundled; the app fetches no font, icon or text from any third party at run time.
 - Never log typed text from a gallery field.
@@ -158,7 +158,7 @@ None.
 | Test | Level and tool | Expected |
 | --- | --- | --- |
 | Tokens equal the document | Jest, `tokens.test.ts` | Every colour, size and step equals `design-system.md` |
-| Contrast | `tools/design/contrast` in CI | 20 text pairs in each theme at 4.5 or better; 2 non-text pairs in each theme at 3 or better; table saved |
+| Contrast | `tools/design/contrast` in CI | 16 text pairs in each theme at 4.5 or better; 2 non-text pairs in each theme at 3 or better; table saved |
 | Components | Jest with React Native Testing Library, fixture `matrix` (2 languages, 2 themes, 3 sizes) | Each of the 37 components and 5 state pieces renders in all 12 cells, exposes a role and a spoken name in both languages, and declares a minimum size of 48 on every pressable |
 | Scale caps | Jest | In-app 1.3 with phone scale 2.0 gives 2.0 for body text and 1.3 for bar labels |
 | Reduced motion | Jest | Motion is 0 when the phone asks for reduced motion |
@@ -189,7 +189,7 @@ None.
 ## Acceptance criteria
 
 - [A] `tokens.test.ts` passes: 0 differences between `tokens.ts` and `docs/architecture/design-system.md`.
-- [A] The contrast script reports every text pair at 4.5 to 1 or better and every non-text pair at 3 to 1 or better, in both themes; the table is saved with the run.
+- [A] The contrast script reports all 16 text pairs at 4.5 to 1 or better and both non-text pairs at 3 to 1 or better, in both themes; the table is saved with the run.
 - [A] All 37 components and the 5 state pieces pass their component tests in 12 cells each (2 languages, 2 themes, 3 text sizes).
 - [A] Every component exposes a spoken name in Kannada and in English, and every pressable declares at least 48 by 48.
 - [A] Every status in the gallery shows an icon and a word; a test fails a status pill given colour alone.
@@ -220,7 +220,7 @@ None.
 
 - `.claude/rules/ui-i18n.md`: component names; how to add a component, a key and a gallery page; how to run the harness; the probe's two counts.
 - ADR-0033: the font result of activity 3, the icon family, the column width, the probe. ADR-0018 only if a matrix cell could not run in CI.
-- `.claude/rules/tests-ci.md`: the commands for the contrast script, `tools/i18n` and the screenshot matrix.
+- `.claude/rules/tests-ci.md`: the commands for the contrast script, `tools/i18n` and the screenshot matrix. `.claude/rules/mobile-app.md`: the preferences store holds device-level settings and flags with no personal data, and a stage that adds a flag adds its key to the typed list and its module to the lint allow-list.
 - `docs/FIELD-VERIFICATION.md`: the four [F] rows.
 - No table, route or screen-map change (the gallery is not a member's screen).
 

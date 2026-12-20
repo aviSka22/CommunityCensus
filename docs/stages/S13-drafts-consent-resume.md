@@ -29,10 +29,10 @@ Requirement codes delivered here: CO5; CO3 (the consent step, which completes th
 - The crash and kill proofs at every step.
 
 **Out of scope.**
-- The household, member and review screens: S12 (built). The place picker used by Change on the decline screen: S14; until then S07's fixed list.
+- The household, member and review screens: S12 (TESTED before this stage starts). The place picker used by Change on the decline screen: S14; until then S07's fixed list.
 - Sending the declined count at check-in and storing it on the server: S17. It is shown on no screen.
 - Drafts in My entries: S18. The change draft of a saved record: S16. Returning to the same step after the app lock, and the sign-out count of drafts: S19.
-- Practice forms, which touch neither drafts nor the count: S20. The free-space check before a form opens: S07 (built).
+- Practice forms, which touch neither drafts nor the count: S20. The free-space check before a form opens: S07 (TESTED before this stage starts).
 - The lawyer's view on one adult answering and on children's details (D3): an input before G1.
 
 ## Dependencies and inputs
