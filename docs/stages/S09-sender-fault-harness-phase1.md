@@ -171,7 +171,7 @@ This stage:
 ## Completion conditions
 
 - **The receipt design is reviewed line by line** (line 1482): `receipt-review.md` is written by a session that did not write S08's or this stage's code. One line each for the four conditions of Part 8, every receipt field, the signed text, the key-ID rule, key custody, every step of S08's item handling, every check of section 5, every answer, the held mark lying outside the signature, the epoch, the spare: where it is in the code, which test proves it, and a verdict. Every finding is fixed or recorded in OPEN-QUESTIONS.
-- **No known way to lose a saved record**: `loss-paths.md` lists every row of Part 8's failure table and sync-protocol section 9 with the test that covers it, the later stage that covers it, or "cannot be designed away" (uninstall, a lost phone) with its safeguards. The missing database key case is written as "as decided by the owner on the open point recorded in OPEN-QUESTIONS (missing database key)"; S06's tests prove the common ground of both outcomes: no file deleted, no record lost, the event reported. No row is open without a named stage.
+- **No known way to lose a saved record**: `loss-paths.md` lists every row of Part 8's failure table and sync-protocol section 9 with the test that covers it, the later stage that covers it, or "cannot be designed away" (uninstall, a lost phone) with its safeguards. The missing database key case is written as "as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key)"; S06's tests prove the common ground of both outcomes: no file deleted, no record lost, the event reported. No row is open without a named stage.
 - `acceptance.md` has one result line for every item of lines 1478 to 1482, with command and run, or the FIELD-VERIFICATION row.
 
 ## Documentation updates
@@ -194,6 +194,7 @@ This stage:
 | D14 | Input with stand-in: a test server phones can reach; the compose stack on Wi-Fi until G1 |
 | OQ-16 | Input with stand-in: Kannada for the new Home lines, awaiting a native reader |
 | OQ-22 | Owner decision before G1: the tagged build carries the placeholder application ID |
+| OQ-28 | Owner decision before S06 is built: a missing database key. The loss-paths review tests only what both answers share |
 
 ## Master plan sections implemented
 

@@ -63,7 +63,7 @@ Reached through those (already TESTED): S53 (the matrix, `device-protocol.md`, t
 
 1. **Candidate.** `tools/release/cut` makes `v1.1.0-b<N>`; S29's release job, S53's matrix and chain from every archived build (1.0.0 included), S52's candidate checks, then `gate-record` writes `docs/release-records/v1.1.0.md`.
 2. **Sync failure suite on the simulator.** Run S16's and S21's tier 2 fault flows on the macOS runner: kills during Save and upload, network cut, server error after commit, the same batch twice, clock changes, storage full (test-only adapter switch), a newer schema, a failed migration. `failure-table` reports each Part 8 row as simulator-tested or real-iPhone-only.
-3. **Missing database key**, as decided by the owner on the open point recorded in OPEN-QUESTIONS (missing database key). The simulator test asserts only the common ground: the file is never deleted or overwritten, the event reaches the server at the next check-in, and every record reads when the key returns.
+3. **Missing database key**, as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key). The simulator test asserts only the common ground: the file is never deleted or overwritten, the event reaches the server at the next check-in, and every record reads when the key returns.
 4. **Store checks.** A simulator test reads the file attributes of the database folder, migration copies and set-aside files: each is excluded from iCloud backup (security.md section 5). The key adapter call is asserted ("after first unlock, this device only"); `reinstall-ios` runs on the candidate.
 5. **Push and announcements on the simulator.** S41's stand-in receives Apple-format payloads; `announce-taluk-push-off`, `announce-mute` and `announce-important-ack` run on the simulator, and `announce-important-ack` on the emulator too.
 6. **Forms and screens.** `form-change-two-phones` with a flagged simulator; every screen of Phases 3 to 6 in the simulator's screenshot matrix and S21's accessibility script; the iPad profile in portrait and full screen.
@@ -258,6 +258,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | D15 | Owner decision before gate G3: the closing date and retention |
 | D17 | Input with stand-in: name and store wording; placeholders until G3 |
 | OQ-22 | Owner decision before gate G1: the bundle ID, already used for TestFlight |
+| OQ-28 | Owner decision before S06 is built: a missing database key. The simulator test covers only what both answers share |
 
 ## Master plan sections implemented
 

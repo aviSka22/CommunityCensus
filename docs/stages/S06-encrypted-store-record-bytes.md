@@ -240,6 +240,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 | --- | --- |
 | D4 | Default adopted: the Part 7 questions with the three additions give the codes; placeholder options until the form is frozen (before G1) |
 | OQ-16 | Input with stand-in: Kannada for the gate messages is written in the session and awaits a native reader |
+| OQ-28 | Owner decision before this stage is built: a missing database key. Activity 4 and its criterion follow security.md section 5 (set aside, open a fresh file); if the owner chooses sync-protocol.md section 9 (stop collection), both change |
 
 ## Master plan sections implemented
 

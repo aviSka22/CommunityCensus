@@ -153,7 +153,7 @@ None. Existing screens are checked (protected list, rooted phone); no screen is 
 | CI log scan | S30 canary covers seven runtime sinks, not CI's own job logs | New: the canary scans every CI step log and text artefact; a planted value in a step log is caught |
 | S01 dependency scan criterion | S01 scans criterion | Re-run on the candidate (activity 6) |
 
-**Missing database key, common ground.** The behaviour itself is as decided by the owner on the open point recorded in OPEN-QUESTIONS (missing database key); sync-protocol.md section 9 and security.md section 5 differ. Whichever is chosen, the test asserts: the file is never deleted or overwritten (checksum equal); the event reaches the server at the next check-in in `store_events`; when the key is supplied again, every record in the file reads and its hash checks (0 lost).
+**Missing database key, common ground.** The behaviour itself is as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key); sync-protocol.md section 9 and security.md section 5 differ. Whichever is chosen, the test asserts: the file is never deleted or overwritten (checksum equal); the event reaches the server at the next check-in in `store_events`; when the key is supplied again, every record in the file reads and its hash checks (0 lost).
 
 Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's release candidate; the CI key pairs.
 
@@ -218,6 +218,7 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 | --- | --- |
 | D14 | Input with stand-in: the hosting account, the hosted test environment and the outside security test; the scripted suites until G2 |
 | D6 | Input with stand-in: key holders and the owner who accepts severity 3 findings |
+| OQ-28 | Owner decision before S06 is built: a missing database key. Tested here only on what both answers share |
 
 ## Master plan sections implemented
 

@@ -1,307 +1,494 @@
 # Traceability
 
-> **Out of date.** This map describes the earlier 42-stage plan. It is being rebuilt for the 57-stage roadmap as part of the planning revalidation; see `docs/audits/2026-12-19-revalidation/RESUME.md`, step 4. Do not rely on it until this notice is gone.
+Proof that every first-release obligation of the [master plan](master-plan.md), as changed by [plan-amendments](plan-amendments.md), has a home: a stage, a rules file, an architecture document, an input people supply, or an item of the [after-the-first-release outline](stages/after-first-release-outline.md). Stage order and status are in [ROADMAP](ROADMAP.md); undecided points are in [OPEN-QUESTIONS](OPEN-QUESTIONS.md); checks that need people, phones or real accounts are in [FIELD-VERIFICATION](FIELD-VERIFICATION.md).
 
-Maps every first-release requirement of [the master plan](master-plan.md) to the stage or stages that deliver it, and records the planning audit. Stage order and status are in [ROADMAP](ROADMAP.md); this file does not repeat them.
-
-How to use it: when a stage reaches TESTED, nothing changes here unless the stage that delivers a requirement changed. If a requirement moves between stages, change this file in the same commit.
+How to read a citation. "S12 [A]3" is the third line of S12's Acceptance criteria list, counting [A], [F] and [X] lines alike; the letter is that line's class. Section 1 links every stage file; elsewhere stage numbers are those of [ROADMAP](ROADMAP.md). If a requirement moves between stages, or a criterion is renumbered, change this file in the same commit. Section 1 is built by `docs/audits/2026-12-19-revalidation/tools/build_codes.py`, and section 8 by the same script with `--ids`. The script reads each stage's "Requirement codes delivered here" line, fails if any of the 67 codes has no stage, and checks that every cited criterion exists and is [A].
 
 ## 1. The 67 requirement codes (master plan Part 3)
 
-Where two stages are listed, the first delivers the main part and the others complete it. The master plan's own mapping is in Part 18; differences from it are listed under OQ-01.
+"(part)" marks a stage that delivers part of a code; "(supports)" a stage that builds what the code needs without delivering it. The first stage listed is the main deliverer. The per-code evidence record for the release is S57's evidence table.
 
-| Code | Requirement (short) | Delivered by |
-| --- | --- | --- |
-| EN1 | Welcome screen, logo and name, language first | S05 |
-| EN2 | OTP sign-in only for invited or member numbers | S05 |
-| EN3 | Invitations: one number, role and area; expire; revocable; shareable link | S18 |
-| EN4 | Onboarding in four steps | S19 |
-| EN5 | Offline unlock by PIN or fingerprint | S15 |
-| EN6 | One active phone per member; second phone needs OTP and tells the leader | S20 |
-| EN7 | Demonstration sign-in for store reviewers, sample data only | S23 |
-| EN8 | Home shows name, photo, role, assigned area | S15 |
-| CO1 | Every active member can enrol households | S10 |
-| CO2 | Entries outside own area allowed and flagged | S22 |
-| CO3 | Form in short steps: consent, place, household, members, review | S10 |
-| CO4 | Members added one at a time, editable running list | S10 |
-| CO5 | Draft saved at every step, reopens after crash | S10 |
-| CO6 | Questions can depend on earlier answers | S09 |
-| CO7 | Plain-word mistakes beside the question; review before Save | S09 |
-| CO8 | Location attempted under the data team's rule | S12 |
-| CO9 | On-phone duplicate warning; online "already counted?" | S12 |
-| CO10 | Household reference and Add next household with place kept | S10 |
-| CO11 | Change own record until synced; afterwards a correction request | S15, S29 |
-| SY1 | Collection works with no network | S06 |
-| SY2 | Saved record goes straight into encrypted storage | S06 |
-| SY3 | Never delete, overwrite or discard an unsent record | S06, S13 |
-| SY4 | Sync on open with network, on tap, and in the background when allowed | S07, S13 |
-| SY5 | Synced only on a verified, signed receipt | S07 |
-| SY6 | Sending the same record twice is harmless | S07 |
-| SY7 | Member sees waiting count, last sync, state of each record | S15 |
-| SY8 | Every released app and form version can upload for the whole census | S08, S16 |
-| SY9 | Nudge at 24 hours without sync, warning at 48 | S15 |
-| PE1 | Seven roles | S17 |
-| PE2 | Several people per level; assignment is role plus area; several per person | S17 |
-| PE3 | Each level invites and manages levels below, inside its area | S18, S22 |
-| PE4 | An organisation can be an admin, with a named lead | S22 |
-| PE5 | Deactivate, reactivate, replace, move, new number, lost phone | S21 |
-| PE6 | Admin switches data viewing on or off for members below | S22 |
-| PE7 | Server enforces role and area on every request | S17 |
-| PE8 | Owners' and super admins' numbers never sent to lower levels | S17 |
-| PE9 | Profile and short activity history per member | S19, S21 |
-| MA1 | Map of districts and taluks with staffing and activity views | S27 |
-| MA2 | Assign people from a district or taluk on the map | S27 |
-| MA3 | Basic counts within the viewer's area | S26 |
-| MA4 | Server-held counts apart from phones' waiting; phones not seen | S26 |
-| MA5 | Expected households per taluk for rough coverage | S26 |
-| QL1 | No role can delete; every change adds a version | S02 |
-| QL2 | Duplicate marked by one person, confirmed by a second | S28 |
-| QL3 | Made-up record withdrawn with a reason, by two people | S30 |
-| QL4 | Family's details erased at its request, by two people | S30 |
-| QL5 | Corrections applied by the data team on an approved request | S29 |
-| QL6 | Server suggests likely duplicates; leader reviews in the app | S28 |
-| QL7 | Quality checks for every collector; "needs a look" marker | S31 |
-| QL8 | Leaders verify a random sample by phone call from the app | S31 |
-| QL9 | Audit trail of every important action; owner alerts and daily digest | S25, S32 |
-| AN1 | Text announcements to an area, role or member, downward | S40 |
-| AN2 | Every announcement lands in an inbox; push is the alert only | S40 |
-| AN3 | Important announcements pinned until acknowledged; sender counts | S40 |
-| AN4 | Members can mute ordinary alerts, not important or security ones | S40 |
-| FM1 | Data team adds questions and options, sets mandatory, in a Forms area | S41 |
-| FM2 | Change published by two people, test group first, with a start date | S41 |
-| FM3 | Records on older form versions always accepted | S08 |
-| FM4 | Data team sets where location is required | S41 |
-| OP1 | Continuous backup, nightly write-once copy, monthly offline copy, monthly drill | S03, S34 |
-| OP2 | Status card for owners and one named super admin | S33 |
-| OP3 | Controlled route for data requests; weekly totals sheet | S35 |
-| OP4 | Monitoring and alerts; production deployment in India | S03, S34, S39 |
-| LA1 | Kannada and English on every screen, switchable | S04 |
-| LA2 | Light and dark, adjustable text size, accessibility settings | S04 |
-| LA3 | One adaptive layout from small phones to tablets | S16 |
-| LA4 | Written speed limits met on a low-cost reference phone | S16 |
+| Code | Requirement (short) | Delivered by | Proven by |
+| --- | --- | --- | --- |
+| EN1 | Welcome screen, logo and name, language first | [S05](stages/S05-welcome-otp-sessions.md) | S05 [A]11 |
+| EN2 | OTP sign-in only for invited or member numbers | [S05](stages/S05-welcome-otp-sessions.md) | S05 [A]1, [A]2; S24 [A]5 |
+| EN3 | Invitations: one number, role and area; expire; revocable; shareable link | [S24](stages/S24-invitations-otp-protection.md) | S24 [A]3, [A]4, [A]5, [A]10 |
+| EN4 | Onboarding in four steps | [S25](stages/S25-onboarding-profile-photo-settings.md), [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) (part) | S25 [A]1, [A]2; S19 [A]1 |
+| EN5 | Offline unlock by PIN or fingerprint | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | S19 [A]2, [A]4 |
+| EN6 | One active phone per member; a second phone needs OTP and tells the leader | [S26](stages/S26-phone-binding-sessions-pinning-inbox.md) | S26 [A]1, [A]2 |
+| EN7 | Demonstration sign-in for store reviewers, sample data only | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | S31 [A]1, [A]2, [A]3 |
+| EN8 | Home shows name, photo, role, assigned area | [S25](stages/S25-onboarding-profile-photo-settings.md), [S18](stages/S18-home-my-entries-settings-shell.md) (part), [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S25 [A]1 |
+| CO1 | Every active member can enrol households | [S23](stages/S23-permission-retrofit-generated-tests.md), [S12](stages/S12-household-member-entry-review.md) | S23 [A]11; S12 [A]12 |
+| CO2 | Entries outside own area allowed and flagged | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S28 [A]4 |
+| CO3 | Form in short steps: consent, place, household, members, review | [S12](stages/S12-household-member-entry-review.md), [S07](stages/S07-core-form-save.md) (part), [S11](stages/S11-form-engine-conditions-checks.md), [S13](stages/S13-drafts-consent-resume.md), [S14](stages/S14-place-lists-pickers.md) | S12 [A]1; S13 [A]4; S14 [A]11 |
+| CO4 | Members added one at a time, editable running list | [S12](stages/S12-household-member-entry-review.md) | S12 [A]3 |
+| CO5 | Draft saved at every step, reopens after a crash | [S13](stages/S13-drafts-consent-resume.md) | S13 [A]1, [A]2, [A]3 |
+| CO6 | Questions can depend on earlier answers | [S11](stages/S11-form-engine-conditions-checks.md), [S10](stages/S10-versioned-form-definitions.md) | S11 [A]4, [A]5 |
+| CO7 | Plain-word mistakes beside the question; review before Save | [S11](stages/S11-form-engine-conditions-checks.md), [S12](stages/S12-household-member-entry-review.md) | S11 [A]2; S12 [A]5, [A]6 |
+| CO8 | Location attempted under the data team's rule | [S15](stages/S15-location-duplicate-warnings.md) | S15 [A]1, [A]2 |
+| CO9 | On-phone duplicate warning; online "already counted?" | [S15](stages/S15-location-duplicate-warnings.md), [S37](stages/S37-duplicate-finding-review.md) | S15 [A]8, [A]9; S37 [A]1 |
+| CO10 | Household reference and Add next household with place kept | [S12](stages/S12-household-member-entry-review.md) | S12 [A]8 |
+| CO11 | Change own record until synced; afterwards a correction request | [S38](stages/S38-held-records-corrections.md), [S18](stages/S18-home-my-entries-settings-shell.md) (supports) | S18 [A]6; S38 [A]3 |
+| SY1 | Collection works with no network | [S07](stages/S07-core-form-save.md) | S07 [A]1; S21 [A]14 |
+| SY2 | Saved record goes straight into encrypted storage | [S06](stages/S06-encrypted-store-record-bytes.md), [S07](stages/S07-core-form-save.md) | S06 [A]2, [A]8; S07 [A]1 |
+| SY3 | Never delete, overwrite or discard an unsent record | [S16](stages/S16-full-sync-engine.md), [S06](stages/S06-encrypted-store-record-bytes.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md), [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) (supports) | S06 [A]3, [A]11; S16 [A]3; S17 [A]4, [A]6 |
+| SY4 | Sync on open with network, on tap, and in the background when allowed | [S16](stages/S16-full-sync-engine.md), [S09](stages/S09-sender-fault-harness-phase1.md) | S09 [A]13; S16 [A]4 |
+| SY5 | Synced only on a verified, signed receipt | [S09](stages/S09-sender-fault-harness-phase1.md), [S08](stages/S08-sync-route-receipts-projector.md), [S02](stages/S02-server-data-foundations.md) (supports) | S08 [A]1; S09 [A]10 |
+| SY6 | Sending the same record twice is harmless | [S08](stages/S08-sync-route-receipts-projector.md), [S09](stages/S09-sender-fault-harness-phase1.md), [S16](stages/S16-full-sync-engine.md), [S02](stages/S02-server-data-foundations.md) (supports), [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) (supports) | S08 [A]2, [A]7; S16 [A]3 |
+| SY7 | Member sees waiting count, last sync, state of each record | [S18](stages/S18-home-my-entries-settings-shell.md) | S18 [A]1, [A]5 |
+| SY8 | Every released app and form version can upload for the whole census | [S21](stages/S21-upgrade-speed-phase2-acceptance.md), [S16](stages/S16-full-sync-engine.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md), [S29](stages/S29-release-build-pipeline.md) (supports), [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) (supports) | S21 [A]4; S16 [A]9; S29 [A]9; S53 [A]8 |
+| SY9 | Nudge at 24 hours without sync, warning at 48 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md) (supports) | S19 [A]12, [A]13 |
+| PE1 | Seven roles | [S22](stages/S22-assignments-permission-matrix-check.md) | S22 [A]1, [A]10 |
+| PE2 | Several people per level; assignment is role plus area; several per person | [S22](stages/S22-assignments-permission-matrix-check.md) | S22 [A]5 |
+| PE3 | Each level invites and manages the levels below, inside its area | [S24](stages/S24-invitations-otp-protection.md) (part), [S27](stages/S27-member-lifecycle-held-list.md) | S24 [A]2; S27 [A]7 |
+| PE4 | An organisation can be an admin, with a named lead | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S28 [A]6 |
+| PE5 | Deactivate, reactivate, replace, move, new number, lost phone | [S27](stages/S27-member-lifecycle-held-list.md) | S27 [A]1, [A]3, [A]5 |
+| PE6 | Admin switches data viewing on or off for members below | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S28 [A]2 |
+| PE7 | Server enforces role and area on every request | [S23](stages/S23-permission-retrofit-generated-tests.md), [S22](stages/S22-assignments-permission-matrix-check.md) | S22 [A]4; S23 [A]2 |
+| PE8 | Owners' and super admins' numbers never sent to lower levels | [S23](stages/S23-permission-retrofit-generated-tests.md) | S23 [A]9, [A]10 |
+| PE9 | Profile and short activity history per member | [S27](stages/S27-member-lifecycle-held-list.md), [S25](stages/S25-onboarding-profile-photo-settings.md), [S28](stages/S28-team-tab-organisations-viewing-switch.md) | S25 [A]1; S27 [A]8 |
+| MA1 | Map of districts and taluks with staffing and activity views | [S36](stages/S36-map-screen-assignment.md), [S35](stages/S35-map-data-area-figures.md) | S36 [A]1, [A]5; S35 [A]2, [A]9 |
+| MA2 | Assign people from a district or taluk on the map | [S36](stages/S36-map-screen-assignment.md), [S35](stages/S35-map-data-area-figures.md) | S36 [A]4 |
+| MA3 | Basic counts within the viewer's area | [S34](stages/S34-daily-totals-basic-overview.md) | S34 [A]1, [A]10 |
+| MA4 | Server-held counts apart from phones' waiting; phones not seen | [S34](stages/S34-daily-totals-basic-overview.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md) (supports) | S34 [A]4, [A]6 |
+| MA5 | Expected households per taluk for rough coverage | [S34](stages/S34-daily-totals-basic-overview.md) | S34 [A]12 |
+| QL1 | No role can delete; every change adds a version | [S43](stages/S43-register-rebuild-phase4-acceptance.md), [S02](stages/S02-server-data-foundations.md) (part), [S08](stages/S08-sync-route-receipts-projector.md) (part) | S43 [A]12; S02 [A]2 |
+| QL2 | Duplicate marked by one person, confirmed by a second | [S37](stages/S37-duplicate-finding-review.md), [S33](stages/S33-approvals-audit-trail.md) (supports) | S37 [A]4, [A]6 |
+| QL3 | Made-up record withdrawn with a reason, by two people | [S39](stages/S39-withdrawals-erasure-family-requests.md), [S33](stages/S33-approvals-audit-trail.md) (supports) | S39 [A]7 |
+| QL4 | Family's details erased at its request, by two people | [S39](stages/S39-withdrawals-erasure-family-requests.md), [S33](stages/S33-approvals-audit-trail.md) (supports) | S39 [A]1; S33 [A]3 |
+| QL5 | Corrections applied by the data team on an approved request | [S38](stages/S38-held-records-corrections.md) | S38 [A]3, [A]4 |
+| QL6 | Server suggests likely duplicates; a leader reviews in the app | [S37](stages/S37-duplicate-finding-review.md) | S37 [A]1, [A]2, [A]7 |
+| QL7 | Quality checks for every collector; "needs a look" marker | [S40](stages/S40-quality-marker-verification-calls.md) | S40 [A]1, [A]6 |
+| QL8 | Leaders verify a random sample by phone call from the app | [S40](stages/S40-quality-marker-verification-calls.md) | S40 [A]3, [A]5 |
+| QL9 | Audit trail of every important action; owner alerts and daily digest | [S33](stages/S33-approvals-audit-trail.md), [S41](stages/S41-owner-alerts-digest-push-freeze.md) | S33 [A]10; S41 [A]1, [A]5 |
+| AN1 | Text announcements to an area, role or member, downward | [S55](stages/S55-announcements.md) | S55 [A]1, [A]2 |
+| AN2 | Every announcement lands in an inbox; push is the alert only | [S55](stages/S55-announcements.md), [S26](stages/S26-phone-binding-sessions-pinning-inbox.md), [S41](stages/S41-owner-alerts-digest-push-freeze.md) | S55 [A]1; S41 [A]9; S57 [A]4 |
+| AN3 | Important announcements pinned until acknowledged; sender sees counts | [S55](stages/S55-announcements.md) | S55 [A]6; S57 [A]5 |
+| AN4 | Members can mute ordinary alerts, not important or security ones | [S55](stages/S55-announcements.md) | S55 [A]7; S41 [A]8 |
+| FM1 | Data team adds questions and options, sets mandatory, in a Forms area | [S56](stages/S56-forms-area-data-team.md) | S56 [A]1, [A]2 |
+| FM2 | A change is published by two people, test group first, with a start date | [S56](stages/S56-forms-area-data-team.md) | S56 [A]1, [A]4, [A]5, [A]6 |
+| FM3 | Records on older form versions always accepted | [S10](stages/S10-versioned-form-definitions.md) | S10 [A]8; S21 [A]4 |
+| FM4 | Data team sets where location is required | [S56](stages/S56-forms-area-data-team.md), [S15](stages/S15-location-duplicate-warnings.md) | S56 [A]8; S15 [A]6 |
+| OP1 | Continuous backup, nightly write-once copy, monthly offline copy, monthly drill | [S44](stages/S44-backups-restore-drills-migration-rehearsal.md), [S03](stages/S03-deployable-package-backup-scripts.md) (part) | S44 [A]1, [A]3, [A]10; S03 [A]7 |
+| OP2 | Status card for owners and one named super admin | [S42](stages/S42-status-card-ledger-checksum.md), [S43](stages/S43-register-rebuild-phase4-acceptance.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md) (supports) | S42 [A]1, [A]2; S43 [A]7 |
+| OP3 | Controlled route for data requests; weekly totals sheet | [S47](stages/S47-named-data-request-weekly-sheet.md) | S47 [A]1, [A]2, [A]7 |
+| OP4 | Monitoring and alerts; production deployment in India | [S54](stages/S54-android-release-readiness-go-live.md), [S03](stages/S03-deployable-package-backup-scripts.md) (part), [S30](stages/S30-observability-pilot-readiness.md) (part), [S45](stages/S45-monitoring-alerts.md), [S46](stages/S46-procedures-operations-documents.md), [S29](stages/S29-release-build-pipeline.md) (supports) | S45 [A]1, [A]3; S03 [A]2; S46 [A]1; S54 [A]9 |
+| LA1 | Kannada and English on every screen, switchable | [S04](stages/S04-design-system-gallery.md), [S18](stages/S18-home-my-entries-settings-shell.md) | S04 [A]6, [A]12; S18 [A]12 |
+| LA2 | Light and dark, adjustable text size, accessibility settings | [S04](stages/S04-design-system-gallery.md), [S18](stages/S18-home-my-entries-settings-shell.md) | S04 [A]3; S18 [A]12 |
+| LA3 | One adaptive layout from small phones to tablets | [S21](stages/S21-upgrade-speed-phase2-acceptance.md), [S04](stages/S04-design-system-gallery.md) (part) | S21 [A]10; S04 [A]11 |
+| LA4 | Written speed limits met on a low-cost reference phone | [S21](stages/S21-upgrade-speed-phase2-acceptance.md) | S21 [A]6, [A]7, [A]8; the [A] rows are trends; S21 [F]21 on the reference phone decides |
 
 ## 2. Other first-release obligations, by plan part
 
-Requirements stated in the plan's text without a code. "Rules" means the item is a standing rule in `CLAUDE.md` or `.claude/rules/`, checked in every stage.
+Obligations stated in the plan's text without a code. "Rules" means a standing rule in `CLAUDE.md` or `.claude/rules/`, checked in every stage. "Input" means people supply it (section 7). Part 18 is section 3; Part 8's failure table and Part 16's tests are section 4.
 
-| Plan part | Obligation | Stage or place |
+| Part | Obligation | Home |
 | --- | --- | --- |
-| 1 | Order that decides when goals conflict | Rules (`CLAUDE.md`) |
-| 1 | Objectives and their measures: zero reconciliation difference, time to enrol, call-back agreement | S33, S24, S31 |
-| 2 | Out-of-scope list (no family sign-in, no Aadhaar, no health questions, no household dots, no chat and so on) | Rules (`CLAUDE.md`, `privacy-and-data.md`) |
-| 4 | Seven roles, role plus area, the permission matrix | S17 |
-| 4 | Permissions reserved for the analytics application, present and switched off | S17, S36 |
-| 4 | A member's life: invite, first sign-in, new phone, new number, lost phone, move, replace, leave, quiet for 30 days | S18, S19, S20, S21 |
-| 4 | Nobody approves their own records or request; peers cover absences | S17, S25 |
-| 5 | What each role sees; never more than four tabs; role screens loaded only when opened | S15, S22 |
-| 5 | The 57 screens: entry | S05, S15, S18, S19 |
-| 5 | The 57 screens: home (home, sync details, update available or required) | S15, S16 |
-| 5 | The 57 screens: collection | S10, S11, S12 |
-| 5 | The 57 screens: my entries | S15, S29 |
-| 5 | The 57 screens: announcements | S20, S40 |
-| 5 | The 57 screens: settings | S19, S38 |
-| 5 | The 57 screens: team | S18, S21, S22, S25, S26, S27, S28, S29, S30 |
-| 5 | The 57 screens: forms; status | S41; S33 |
-| 5 | Five states on every screen; record states in the member's words | S04, S15, Rules (`ui-i18n.md`) |
-| 6 | Design values, about 25 components, form rules, language rules, the gallery | S04 |
-| 6 | WCAG 2.1 AA on the collection flow; trial with five to eight older members | S04, S10, S16, S42 |
-| 7 | Five steps; consent and the declined tally; "who is answering" | S10 |
-| 7 | Core questions for household and member | S06, S08, S10 |
-| 7 | Hard and soft checks | S09 |
-| 7 | Drafts never removed, highlighted after 7 days | S10, S15 |
-| 7 | Location: permission, one-minute attempt, Off, Try, Required, never tracks | S12 |
-| 7 | Duplicate layers: on the phone, online check, on the server | S12, S28 |
-| 7 | Duplicate layer: door slip with the household reference (printing is the committee's) | S10 shows the reference |
-| 7 | Corrections after sync | S29 |
-| 7 | Rules for added questions; safe publishing | S08, S09, S41 |
-| 8 | Encrypted storage, start-up cipher check, key not tied to a fingerprint, no cloud backup | S06 |
-| 8 | App lock: wrong PINs wait, never wipe | S15 |
-| 8 | Save as final bytes with a hash in one flushed transaction | S06 |
-| 8 | Free-space check before a form opens | S10 |
-| 8 | The four conditions of a successful sync | S07 |
-| 8 | Secured, trimming after 7 days, send again on request | S14 |
-| 8 | Batches, per-record answers, retries, triggers, revisions, minimum version | S13 |
-| 8 | Daily reconciliation and phone check-ins | S14, S33 |
-| 8 | Every row of the failure-case table | S07, S13, S14, S15, S16, S21 |
-| 8 | Safeguards: nudges, leader's view of phones last seen, no side copies | S15, S22, S26, Rules (`offline-sync.md`) |
-| 9 | Layer: phone storage (own records only, trimming, no personal data in crash reports, screenshots blocked) | S06, S14, S15, S22, S34 |
-| 9 | Layers: sign-in and sessions | S05, S18, S20 |
-| 9 | Layer: connection (server key and one spare) | S20 |
-| 9 | Layer: server rules, closed by default, area limit in the query | S17 |
-| 9 | Layer: database logins, append-only tables, private network, encrypted disks | S02, S03 |
-| 9 | Layer: administrative actions (PIN again, new-phone alert, freeze) | S25, S32 |
-| 9 | Layer: data leaving the system | S35 |
-| 9 | Layer: backups encrypted, key apart, two key holders | S34 |
-| 9 | Insiders: read log, reading alarm, digest of owners' actions, daily ledger checksum to owners | S22, S32, S33 |
-| 9 | The seven two-person actions through one mechanism | S25, then S28, S30, S35, S41 (closing: C01) |
-| 9 | The audit trail: contents, append-only, chained, off-site copy, kept a year | S02, S25, S34 |
-| 9 | Notice and consent record; least data | S10, Rules (`privacy-and-data.md`) |
-| 9 | People's requests with due dates | S30 |
-| 9 | Breach plan and the freeze switch | S34, S35, S32 |
-| 9 | Data, backups and OTP provider in India; push carries no family data | S03, S05, S32 |
-| 9 | Retention date after which names are blanked | C01 (decision D15); the data model allows it from S02 |
-| 10 | Submissions, ledger, register, history, people, reference, workflows, messages, operations tables | S02, S08, S11, S17, S25, S26, S40 |
-| 10 | Design choices: IDs from the phone, area IDs on every household, name key, mobile last four digits | S02, S06, S11, S22, S28 |
-| 10 | Household statuses: Active, Held, Duplicate, Withdrawn, Erased | S07, S21, S28, S30 |
-| 10 | Erasure in practice, and the erasure list after a restore | S30, S34 |
-| 10 | Structure changes: forward only, tried on a restored backup, restore point, rebuild | S02, S33, S34 |
-| 10 | Built now for the analytics application; the rule for change; proof before the opening | S36, Rules (`database.md`) |
-| 11 | The stack; one app, one server program, one database, one worker; what is left out | S01, S14, Rules |
-| 11 | File store with expiring links | S03, S19 |
-| 11 | Store releases plus staged, reversible over-the-air updates | S37, S39 |
-| 11 | Low-cost phone rules and the four speed limits | S16, and timings in S07, S09, S10, S15, S26, S27 |
-| 11 | Interface rules: one version, unique key on writes, pages, error shape, fetch only changes, reserved report paths | S01, S07, S14, S17, S36 |
-| 11 | Size and load targets | S37 |
-| 12 | Each administrative job done in the app by role (the table of jobs) | S22, S25 to S30, S33, S40, S41 |
-| 12 | The request route for named data; the weekly totals sheet | S35 |
-| 12 | Audit search by the technical team on an owner's written request | S34 |
-| 12 | Wording corrected without a store release | S37 |
-| 12 | Guard rails: reason and PIN again, bulk cap of 20, undo, nothing can delete | S21, S25, S28, S29 |
-| 13 | The map: districts, taluks, card, two views, list, who sees what, no map service | S27 |
-| 13 | The basic overview, refresh times, nothing called real time | S26 |
-| 13 | Team list, the marker, verification calls | S22, S26, S31 |
-| 14 | Announcements: audiences, kinds, travel, counts, permissions, limits | S40 |
-| 14 | System messages to one member; push as the bell | S20, S32 (assumption, OQ-02) |
-| 15 | Five places the data lives; targets of 5 minutes and 4 hours | S03, S14, S34 |
-| 15 | Monthly restore drill; ten written procedures; routine jobs | S34, S33 |
-| 15 | Keys and accounts held by two named people | S34 (checklist; the people are the committee's) |
+| 1 | The order that decides when goals conflict; a census tool and nothing else | Rules: `CLAUDE.md` |
+| 1 | Measures: a village or ward from the list on every household; mandatory answers present; offline households all arrive | S14 [A]11; S11 [A]2; S12 [A]6; S21 [A]14, [F]25 |
+| 1 | Measures: a family of five in 5 to 8 minutes; zero daily difference; collector, phone, version, times and consent on every record | S12 [F]16; S32 [F]6; S17 [A]9; S32 [F]3; S08 [A]1; S13 [A]4 |
+| 1 | Measures: call-back agreement set after the pilot; Part 12's jobs done by administrators alone; consent on every household; speed limits at every stage | S40 [A]4, [F]13; S50 [A]16; S13 [A]5; S21 [F]21 and each screen stage's [F] timings |
+| 2 | Out of scope: family sign-in, Aadhaar, health questions, household dots, chat, photos of families, tracking | Rules: `CLAUDE.md` rule 5, [privacy-and-data](../.claude/rules/privacy-and-data.md); S15 [A]4; S36 [A]5 |
+| 2 | No questions beyond Part 7 | [forms-collection](../.claude/rules/forms-collection.md); S10 [A]1 |
+| 2 | Later work and "designed for, not built" | Section 6 |
+| 4 | Two or three owners, never one, a new owner needs two; an assignment is one role over one area with dates | S22 [A]6, [A]10, [A]12; S33 [A]8 |
+| 4 | Access follows the area (a replaced leader changes nothing below); own accounts; an organisation is a name over real people | S27 [A]2; S31 [A]11; S28 [A]6 |
+| 4 | Nobody approves their own records or request; peers cover absences | S33 [A]3, [A]9; S37 [A]4; S38 [A]5 |
+| 4 | The technical team is not an app role; district level is the admin role (D11) | [security](architecture/security.md) section 9; S46 [A]9; S22 (D11) |
+| 4 | The permission matrix, every cell; matrix wins over prose (PA-21) | S22 [A]1; S23 [A]2 |
+| 4 | Analytics permissions present and switched off | S22 [A]3; S48 [A]11; switched on in A02 |
+| 4 | Member's life: invite (7 days, resend, revoke), first sign-in, new phone | S24 [A]3, [A]4; S25 [A]1; S26 [A]1, [A]2 |
+| 4 | Member's life: new number, lost phone, move, replace, leaves; quiet for 30 days | S27 [A]1 to [A]5; S26 [A]4 |
+| 4 | Invitation link: no secret, used once, a page in both languages | S24 [A]6, [A]10; S31 [A]20 |
+| 5 | What each role sees; a collector never meets a leader's screen | S24 [A]11; S28 [A]8; S18 |
+| 5 | The 57 screens | [screen-map](architecture/screen-map.md), which names each screen's stage |
+| 5 | Navigation: four tabs, one main action, Back, "Step 2 of 5", leaving a form asks nothing | [design-system](architecture/design-system.md) section 8; S04; S12 [A]13; S13 |
+| 5 | Sign out guarded; role screens loaded only when opened | S19 [A]15; S24 [A]12 |
+| 5 | Five states on every screen; record states in the member's words | design-system sections 5 and 10 (the screen checklist [A] in every screen stage); S18 [A]3 |
+| 6 | Named values: colour by job, contrast, Noto type shipped in the app, spacing, targets, themes; status never by colour alone | S04 [A]1, [A]2, [A]4, [A]5; design-system sections 1 to 3 |
+| 6 | About 25 components, each in both languages, both themes, three sizes | S04 [A]3 (see Gaps: "number field with stepper") |
+| 6 | Form rules: label above, seven choices as rows, number keypad, "required" in words, no cut text | S11 [A]12, [A]13; [forms-collection](../.claude/rules/forms-collection.md) |
+| 6 | Language rules: no text in screens; corrected without a store release; dates and lakh grouping | S04 [A]6 to [A]8; S29 [A]10; OQ-27 |
+| 6 | Kannada written first by a native speaker, not machine translated | [ui-i18n](../.claude/rules/ui-i18n.md); input OQ-16; S50 [F]18 |
+| 6 | WCAG 2.1 AA on the collection flow; spoken names; reading order | S21 [A]18, [F]28; S57 [A]7, [F]18 |
+| 6 | Older members try the flow before the freeze; the gallery; a visual designer (not budgeted) | S21 [F]26, [F]27; S54 [F]18; S04 [A]10, [A]13; OPEN-QUESTIONS Part B |
+| 7 | Five steps; the declined tally stores only a village count (PA-12) | S12 [A]1; S13 [A]6, [A]7; S14 [A]11 |
+| 7 | Core household and member questions, "Other", ages, the three additions (D4) | S10 [A]1; S11 [A]4; S12 [A]4, [A]7, [A]11 |
+| 7 | Hard and soft checks | S11 [A]2, [A]3; S12 [A]6 |
+| 7 | Drafts: every answer written, highlighted at 7 days, never removed by the app; own draft may be discarded (PA-11) | S13 [A]1, [A]10, [A]11 |
+| 7 | Location: one prompt after an explanation; one minute; Off, Try, Required; reasons; never tracks | S15 [A]1 to [A]5 |
+| 7 | Duplicate layers: phone, online check with a daily limit, door slip, server | S15 [A]8, [A]9; S12 [A]8 (reference shown; slips are a committee input); S37 [A]1 |
+| 7 | Corrections after sync, result told to the collector | S38 [A]3, [A]11 |
+| 7 | Added questions: types, where, both labels, one condition, mandatory forward only, retired options, never allowed, warning past eight | S10 [A]2, [A]17; S11 [A]5, [A]7, [A]11; S56 [A]2, [A]3 |
+| 7 | Publishing: test group, second approver (owner for core), 48 hours, open form keeps its version, every version accepted, withdraw never delete, "not asked" | S56 [A]1, [A]4 to [A]6; S10 [A]4, [A]6, [A]8, [A]14; S12 [A]10; S11 [A]9 |
+| 8 | Encrypted store; start-up cipher check; key not tied to a fingerprint; out of the cloud backup | S06 [A]8, [A]9, [A]14 to [A]16; S19 [A]7; S57 [A]3 |
+| 8 | App lock: growing wait, OTP after ten, never wipes | S19 [A]4, [A]5 |
+| 8 | Save: final bytes and SHA-256 in one flushed transaction, never changed; free-space check | S06 [A]2, [A]4; S07 [A]5, [A]9 |
+| 8 | The four conditions of a successful sync | S08 [A]1; S09 [A]10; [sync-protocol](architecture/sync-protocol.md) section 5 |
+| 8 | Secured marker, trim after 7 days, send again on request | S17 [A]2 to [A]7 |
+| 8 | Sending: batches of 20, per-record answers, same ID twice, retries with offsets, triggers, background a bonus, sign-in expired, accept and flag, old versions upload | S16 [A]4, [A]5, [A]7, [A]9; S08 [A]3, [A]4, [A]6; S09 [A]16; S21 [A]9 |
+| 8 | Changes before sync are revisions; after sync only corrections, each naming its version | S16 [A]2; S38 [A]6, [A]7 |
+| 8 | Daily reconciliation from check-ins, shown on the status card | S17 [A]1, [A]9; S42 [A]1 |
+| 8 | Safeguards: nudges; leader's view of phones (3 days unseen); paper tally; no side copies | S19 [A]12; S28 [A]5; S34 [A]6; S32 [F]8; S50 [A]6; [offline-sync](../.claude/rules/offline-sync.md) |
+| 8 | Safeguard: named places to sync (taluk meetings, sangha offices) | See Gaps |
+| 9 | Phone storage: own records only, trimming, crash reports stripped, screenshots blocked | S28 [A]1; S31 [A]8; S17 [A]4; S30 [A]5; S19 [A]16 |
+| 9 | Sign-in: eligible numbers only, six digits, 5 minutes, five tries, limits, a second route | S05 [A]2 to [A]4; S24 [A]8, [A]9 |
+| 9 | Sessions tied to the phone, ended on switch-off and lost phone; upload credential (PA-19); the server's key and a spare | S05 [A]5; S26 [A]3, [A]8, [X]11; S27 [A]3, [A]4 |
+| 9 | Server rules: one check, closed by default, the area inside the query | S22 [A]4, [A]8; S23 [A]1 |
+| 9 | Database: no delete login, append-only tables, a release login, private network, encrypted disks | S02 [A]2, [A]3, [A]17; S03 [X]19; S46 [X]13 |
+| 9 | Administrative actions: proof again, freeze; the nine alerts to owners | S19 [A]8; S33 [A]11; S41 [A]1, [A]2 |
+| 9 | Data leaving the system: the request route only; the export as a script (PA-09) | S47 [A]1 to [A]4; S49 [A]10 |
+| 9 | Backups: encrypted, key apart, write-once, two key holders, monthly drill | S03 [A]8; S44 [A]1, [A]3; S46 [A]7 |
+| 9 | Insiders: read log, reading alarm, owners in each other's digest, daily checksum, signed no-misuse rule | S28 [A]2; S41 [A]4, [A]5; S42 [A]4; input D6 |
+| 9 | Two-person actions through one mechanism: nine kinds (PA-17) | S33 [A]1, [A]2; S37, S39, S47, S49, S56 |
+| 9 | Audit trail: contents, IDs only, append-only, chained, copied nightly, kept a year | S02 [A]9, [A]10; S33 [A]10, [A]13; [data-model](architecture/data-model.md) section 2 |
+| 9 | Notice read aloud; consent record; purpose and least data | S13 [A]4, [A]13; S10 [A]1; [privacy-and-data](../.claude/rules/privacy-and-data.md) |
+| 9 | One adult answering for the family; children; erasure by blanking (lawyer) | Input D3 (G1); S39 [F]15 |
+| 9 | Families' requests logged with due dates, 15 and 90 days | S39 [A]8; interim route S30 [F]27 |
+| 9 | Retention date after which names are blanked | C01; owner decision D15 |
+| 9 | Breach plan: 6 and 72 hours, freeze switch for extracts and accounts | S30 [F]26; S46 [F]17; S41 [A]2; S47 [A]5 |
+| 9 | Data in India; OTP by an Indian provider; push carries no family data | S03 [X]16; S05 [X]12; S41 [A]6; S55 [A]9; S54 [X]17 |
+| 10 | Submissions and ledger never altered; the register built from them | S02 [A]2 to [A]7; S08 [A]1; S43 [A]1 |
+| 10 | What is stored, and the rule for each kind | [data-model](architecture/data-model.md) section 2; S02 |
+| 10 | IDs from the phone; area IDs on every household; name key; mobile stored in full, last four shown | S06 [A]6; S14 [A]10; S11 [A]1; last four on screens: S37, S38, S40 |
+| 10 | Five statuses, only Active counts; duplicates scored, reviewed, first entry stays, linked | S27 [A]9; S34 [A]2; S37 [A]1, [A]5 |
+| 10 | Erasure in practice; the erasure list applied again after a restore | S39 [A]1, [A]4; S44 [A]6 |
+| 10 | Structure changes: forward only, release login, rehearsed on a restored copy, restore point | S02 [A]1, [A]14; S44 [A]11, [A]12 |
+| 10 | Built now for analytics; the rule for change; proof before the opening; expected size | S48 [A]1, [A]2, [A]5, [A]13; [database](../.claude/rules/database.md) |
+| 11 | The stack; development builds; floors Android 7 and iOS 16.4 | S01 [A]8, [A]9 |
+| 11 | Left out: microservices, orchestrator, broker, second database, sockets, sync framework | Rules: `CLAUDE.md` rule 5; [system-overview](architecture/system-overview.md) section 1; PA-16 |
+| 11 | One server program in modules; a job queue in PostgreSQL; PostGIS | S02 [A]13; S01 [A]2; [server-api](../.claude/rules/server-api.md) |
+| 11 | Caching: daily totals refreshed every few minutes; versioned reference lists | S34 [A]8; S14 [A]12 |
+| 11 | File store in India with expiring links; push by Firebase and Apple (PA-10); OTP by MSG91 and a second route | S03 [A]10; S25 [A]5, [X]15; S41 [X]12; S57 [X]15; S24 [A]9, [X]17 |
+| 11 | Over-the-air updates: pilot group first, roll-back, never a phone schema change | S29 [A]10 to [A]12; S53 [A]9, [A]11 |
+| 11 | Hosting: managed PostgreSQL with standby and a test copy, in India (D14) | S03 [X]16; S44 [X]19 |
+| 11 | The sync engine as one written state machine | S16 [A]1; [system-overview](architecture/system-overview.md) section 2 |
+| 11 | Low-cost phones: four speed limits, under 40 MB, 200 households in a sitting, lists draw visible rows, small photos, one district on the map, no idle work | S21 [F]21, [A]7 to [A]9; S14 [A]13; S18 [A]15; S25 [A]3; S36 [A]2 |
+| 11 | Interface rules: one version, repeat key, pages with the area limit, error code with two sentences, fetch only changes, reserved report paths | S01 [A]5, [A]7; S02 [A]12; S14 [A]6; S48 [A]11 |
+| 11 | Size and load: 100 a second for 10 minutes; 30,000 places in the app | S51 [A]3; S14 [A]13 |
+| 12 | The 13 jobs, each in the app by role | S50 [A]16 (the guide maps all 13): people S24, S27, S36; organisations S28; counts S34; reviews S37, S38; corrections S38; withdrawals and erasure S39; forms S56; announcements S55; status card S42; weekly sheet and extracts S47; audit S33, S41, S46 |
+| 12 | The request route for named data, no exceptions for rank | S47 [A]1 to [A]6 |
+| 12 | What needs the technical team; audit search on an owner's written request | S46 [A]1, [A]10; [ops](../.claude/rules/ops.md) |
+| 12 | Guard rails: reason, what will change, proof again; bulk cap of 20; undo where possible; nothing deletes | S33 [A]8, [A]11; S27 [A]6; S37 [A]6; S38 [A]1; S23 [A]14 |
+| 13 | The map: card, assign, two views, a list, who sees what, areas only, offline shapes; the boundary files' facts | S36 [A]1 to [A]6; S35 [A]2, [A]4, [A]6, [A]9, [F]15 |
+| 13 | Overview figures; waiting never in the count; refresh time on every figure | S34 [A]1 to [A]6, [A]15 |
+| 13 | Team list without ranking; the marker's seven checks; verification calls | S34 [A]13; S40 [A]1 to [A]4 |
+| 13 | Deliberately not in the app | Rules: `CLAUDE.md` rule 5 |
+| 14 | Who sends to whom, downward only, no replies; the system as a sender | S55 [A]2; S26 [A]7 |
+| 14 | Kinds: Ordinary, Important for admins and above, System; title, body, end date | S55 [A]3; S26 |
+| 14 | How one travels: store, push title only, fetch, read and acknowledged, three counts | S26 [A]5, [A]6; S41 [A]6; S55 [A]6 |
+| 14 | Alert permission asked once; no background checking; a few broadcasts a day; inbox catches up | S19 [A]14; S21 [A]9; S55 [A]4; S41 [A]9 |
+| 15 | Five places the data lives; 5 minutes and 4 hours; keys and accounts held by two people | S44 [A]1, [A]8, [X]18, [X]19; S51 [A]10; S46 [A]7; S29 [F]28 |
+| 15 | Monthly restore drill; a failed drill is an incident | S44 [A]3, [A]4, [X]17 |
+| 15 | Ten written procedures; who is responsible; routine | S46 [A]1, [A]3, [A]5; S44 [F]21 |
 | 15 | Closing the census | C01 |
-| 16 | Tests 1 and 2 (unit and interface) | Every stage; set up in S01 |
-| 16 | Test 3 (permission matrix) | S17 |
-| 16 | Test 4 (sync failure) | S07, S13, S16, S37, S42 |
-| 16 | Tests 5, 6, 7 (soak, upgrade, device set) | S16, S37, S42 |
-| 16 | Tests 8 and 9 (load, security) | S37; scans from S01 |
-| 16 | Tests 10 and 11 (accessibility, usability with real members) | S04, S10, S16, S38, S42 |
-| 16 | Test 12 (duplicate matcher) | S28 |
-| 16 | Test 13 (recovery) | S33, S34 |
-| 16 | Test 14 (field pilot) | S24 |
-| 16 | Test 15 (low-cost phone speed) | S16 and each stage's timings |
-| 16 | Definition of done; release gate; severity levels; synthetic data generator | Rules (`tests-ci.md`), S39, S01 |
-| 18 | Acceptance lists of plan Stages 1 to 6 and the pilot | S07, S16, S23, S24, S33, S39, S42 |
-| 19 | Store listings, demonstration sign-in, "ask to leave" | S39, S42, S23, S19 |
-| 19 | Environments and release rules | S03, S39 |
-| 19 | Training material, practice mode, in-app help | S38 |
-| 19 | Support lines, waves, go-live checklist | S39 (documents; the people are the committee's) |
-| 20 | What is watched and who is told | S34 |
-| 20 | Documents handed over | S02, S34, S36, S38, S39 |
-| 21 | Failure modes 1 to 11 and 13 to 18 | S21, S10, S13, S34, S33, S34, S32, S21, S41, S28, S17, S40, S34, S34, S35, S18, S39 (in that order) |
+| 16 | "A feature is done only when"; the release gate; severity levels | [tests-ci](../.claude/rules/tests-ci.md); [test-strategy](architecture/test-strategy.md) section 6; S29 [A]20; S54 [A]2 |
+| 16 | Test servers never hold real data; a generator of names and households | PA-13; S44 [A]13; S01 [A]16 |
+| 17 | Six stages and a pilot; the defer list | [ROADMAP](ROADMAP.md) |
+| 17 | Hours, dates, price; no field work during the national census | Not tracked (OQ-17); D1; the committee |
+| 19 | Store accounts and the fallback | Input D2 (G1) |
+| 19 | Listings name the organisation, carry a privacy policy, no government wording | S54 [A]5, [A]6, [F]19; S57 [A]9 |
+| 19 | Demonstration sign-in; "ask to leave" | S31 [A]1 to [A]5; S27 [A]11; S57 [X]13 |
+| 19 | Environments (real data only on live); release order, one a week, a way back, old versions upload | S31 [A]6; S44 [A]13; S29 [A]10; [ops](../.claude/rules/ops.md); S03 [A]3; S54 [A]4 |
+| 19 | Distribution beyond the stores (PA-08) | S29 [X]26; S57 [X]14; [release-and-operations](architecture/release-and-operations.md) section 4 |
+| 19 | Training: three levels, six videos, picture guide, help, three rules; practice mode; support lines | S50 [A]1, [A]6, [A]13 to [A]15, [F]17; S20 [A]1; S46 [F]18 |
+| 19 | Opening in waves; the go-live checklist | S54 [A]10, [A]12, [F]21; S57 [A]12 |
+| 20 | What is watched and who is told; spend check; OTP only to invited numbers; sizes after the pilot; 72-hour files | S45 [A]1 to [A]9; S05 [A]2; S51 [F]19; S47 [A]4 |
+| 20 | Upkeep: weekly release, monthly drill and role review, renewals, place-list changes | S46 [A]5, [A]6; S44; S14 [A]4 |
+| 20 | Platform upgrade during the count; yearly privacy review and repeat test | M01; the committee; A10 |
+| 20 | Documents handed over | S46 [A]11; S49 [A]14; S50 [A]16; S29 [A]20 |
+| 21 | Failure modes 1 to 18 | 1 S27, S19, S32; 2 S13, S30; 3 S09, S16, S45; 4 S45, S46, S51; 5 S43, S44; 6 S44; 7 S19, S33, S41; 8 S27, S26; 9 S10, S56; 10 S15, S37; 11 S22, S23, S41, S52; 12 A04; 13 S26, S41, S55; 14 S44, S43; 15 S46, S44; 16 S47, S46; 17 S24, S45; 18 S31, S54, S57 |
+| 21 | Risks, dependencies and the seventeen decisions | Section 7; [OPEN-QUESTIONS](OPEN-QUESTIONS.md) |
 
-## 3. Not in the first release
+## 3. Master plan Part 18, item by item
 
-No first-release stage may build these. They are held as outline items only.
+Each phase-end stage carries the plan's list for its phase, every item classed: S09 (Stage 1), S21 (Stage 2), S31 (Stage 3), S32 (the pilot), S43 (Stage 4), S46 with S54 (Stage 5), S57 (Stage 6). The rows below name the stage and criterion that carry each item; the phase-end stage's own table has the detail. "Input" items are in section 7.
+
+**Stage 1. First record end to end** (record: S09)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| Implements: project set-up with builds and tests for both platforms; test and live servers in India, backups from day one | S01 [A]1, [A]10, [A]11; S03 [A]2, [A]4, [X]16, [X]17 |
+| Implements: the design system and gallery; welcome, language and OTP sign-in for members entered by the technical team | S04 [A]3, [A]10; S05 [A]1, [A]11 |
+| Implements: the core form as fixed screens; encrypted storage with the start-up check | S07 [A]1, [A]13; S06 [A]8, [A]9 |
+| Implements: save, send and verified receipt; submissions and ledger on the server | S02 [A]4; S08 [A]1; S09 [A]1 |
+| Depends on: team and start date, hosting, SMS registration, the draft form, the reference phone | Input (D1, D14, SMS, D4, reference phone) |
+| Delivers: test builds for both platforms, the server, the gallery | S09 [A]19 |
+| Tests: unit and interface; first sync failure tests | S01 [A]1, [A]18; S02 [A]11; S09 [A]11 |
+| Tests: accessibility of the gallery; first timings on the reference phone | S04 [A]4, [A]15, [F]19; S07 [A]12, [F]15 to [F]17; S09 [F]20 |
+| Failure: app killed during Save and during upload; network lost; same record twice; no encryption | S06 [A]4; S07 [A]3; S09 [A]4, [A]11; S08 [A]2; S06 [A]9 |
+| Accepted: 20 households offline, restart, reconnect; all on the server once with matching hashes | S09 [A]1, [F]2, [X]3 |
+| Accepted: ten kills during upload lose nothing | S09 [A]4, [F]5 |
+| Accepted: the app refuses to collect when encryption is absent | S09 [A]6 |
+| Accepted: every component in both languages, both themes, three sizes | S09 [A]7; S04 [F]17 |
+| Accepted: one backup has been restored | S09 [A]8, [X]9; S03 [A]7 |
+| Before moving on: the receipt design reviewed line by line; no known way to lose a saved record | S09 completion conditions; S09 [F]21 |
+
+**Stage 2. Complete collection, offline hardened** (record: S21's trace table)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| Implements: versioned form, entry, drafts, review, places, location, duplicate warning, app lock, full sync engine, My entries, nudges, speed | S10 to S20; S21 [A]20 |
+| Depends on: Stage 1; form freeze; place lists; Kannada wording | Input (D4, D5, OQ-16) |
+| Delivers: a build for a full day with no network on a low-cost phone | S21 [A]14, [F]21, [F]22 |
+| Tests: sync failure suite, soak, upgrade, device set, usability, accessibility, speed | S21 [A]1 to [A]3, [A]11 to [A]13, [A]18, [F]23 to [F]29 |
+| Failure: every Part 8 row except a lost phone and a switched-off member | S21 [A]13; S16 [A]13; S17 [A]12 |
+| Accepted: the sync failure suite passes on every phone in the device set | S21 [A]13, [F]24 |
+| Accepted: 2,000 households entered offline all arrive | S21 [A]11, [A]12, [F]25 |
+| Accepted: an older first-time user enrols a family of five in under 10 minutes | S21 [F]26 |
+| Accepted: a new form version reaches a test phone; an old-version record is accepted | S21 [A]4, [F]30 |
+| Accepted: Off, Try and Required behave as written | S21 [A]15, [F]30 |
+| Accepted: an upgrade from the Stage 1 build keeps drafts and waiting records | S21 [A]1, [A]2, [F]23 |
+| Accepted: every speed limit of Part 11 on the reference phone | S21 [F]21 |
+| Before moving on: the form signed as frozen; usability problems fixed | Input D4, S32 [F]12; S21 [F]27 |
+
+**Stage 3. People, roles and access** (record: S31's trace table)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| Implements: assignments, the check and its tests, invitations, onboarding, lifecycle, organisations, phone binding, Home and Team by role, team lists, viewing switch, held list | S22 to S28; S31 [A]21 |
+| Depends on: Stage 2; pilot taluks and leaders; a Google account | Input (pilot arrangements, D2) |
+| Delivers: the pilot build on a closed track and TestFlight; the invitation page | S31 [A]17, [X]23, [X]24, [X]26 |
+| Tests: permission matrix; lifecycle cases; invitation expiry and revoking; OTP limits; a restore drill | S31 [A]7, [A]13, [A]14 |
+| Failure: a member leaves; reading another area; a lost phone; a forwarded link | S31 [A]9, [A]13; S23 [A]4 |
+| Accepted: generated permission tests pass for every route | S31 [A]7 |
+| Accepted: a sanchalaka's phone holds only their own records | S31 [A]8, [F]30 |
+| Accepted: a forwarded link, an expired or revoked invitation, are refused | S31 [A]9 |
+| Accepted: a switched-off member's waiting records arrive in the held list | S31 [A]10 |
+| Accepted: replacing a taluk leader changes nothing below | S31 [A]11 |
+| Accepted: no lower role ever receives an owner's or super admin's number | S31 [A]12 |
+| Accepted: the restore drill passes | S31 [A]14, [X]27 |
+| Before moving on: lawyer's review; members invited through the app; agreement to start | Input D3; S32 [F]2; gate G1 sign-off |
+
+**Pilot in two taluks, and its fixes** (S32, field stage)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| What happens: 20 to 40 members, two taluks, one to two weeks, daily debrief, phone models recorded | S32 [F]1, [F]7, [F]9 |
+| Accepted: the nightly reconciliation balances every night | S32 [F]3 |
+| Accepted: nine in ten complete their first sign-in without the technical team | S32 [F]5 |
+| Accepted: a family of five in 8 minutes or less by the end of the first week | S32 [F]6 |
+| Accepted: no phone fails the speed limits by a wide margin; no severity 1 open | S32 [F]7, [F]10 |
+| Before moving on: severity 1 and 2 fixed; last wording changes before the freeze | S32 [F]10, [F]12 |
+
+**Stage 4. Map, basic overview and quality essentials** (record: S43's trace table)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| Implements: map, counts, duplicates, held records, marker, calls, corrections, approvals, withdrawals, erasure, requests, audit, alerts, digest, card, reconciliation, rebuild | S33 to S42, S17; S43 [A]15 |
+| Depends on: Stage 3 and pilot data (PA-15); Kannada names; boundary files' terms | S43 [F]21; S36 [F]11; S35 [F]15 |
+| Delivers: the build leaders use | S43 [A]17, [X]19 |
+| Tests: matcher on the name set; recovery incl. a changed ledger row and the rebuild; approval rules; 240 taluks | S37 [A]1; S43 [A]7, [A]10; S33 [A]2; S35 [A]2; S36 [A]1, [F]9 |
+| Failure: same household twice; a leader's account taken over; a ledger row altered; register damaged | S37 [A]4; S41 [A]2, [A]4; S43 [A]5, [A]7 |
+| Accepted: a super admin assigns from the map on the reference phone within the limits | S36 [A]4, [F]10 |
+| Accepted: counts match a manual count and never mix in waiting records | S43 [A]13, [F]20; S34 [A]1, [A]4 |
+| Accepted: planted duplicates found at the target rate | S37 [A]2 |
+| Accepted: a duplicate mark needs two people and can be reversed | S37 [A]4, [A]6 |
+| Accepted: a changed ledger row is caught the same night | S43 [A]7 |
+| Accepted: the rebuilt register equals the live one | S43 [A]1, [X]18 |
+| Accepted: an owner freezes a test account; its sessions end within a minute | S41 [A]2, [F]13 |
+| Accepted: every sensitive action in the audit trail and the owners' digest | S33 [A]10; S41 [A]5 |
+| Before moving on: the committee's own people review the pilot data | S43 [F]21 |
+
+**Stage 5. Hardening and launch readiness** (record: S46's table and S54 [A]11)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| Implements: fixes and speed work; analytics proof and contract; request route and weekly sheet; training, practice, help; procedures and support; monitoring | S51, S52, S53; S48 [A]2, [A]12; S47 [A]1, [A]7; S50 [A]1; S20 [A]1; S46 [A]1; S45 [A]1 |
+| Implements: the store listing and public release on Google Play | S54 [A]6, [X]14, [X]15 |
+| Depends on: Stage 4; the outside tester booked; trainers named | Input (D14, trainers) |
+| Delivers: the Android production release and a signed go-live checklist | S54 [X]15, [F]21 |
+| Tests: load; outside security test; upgrades from every build; device set; timed rebuild; report queries | S51 [A]3 to [A]7; S52 [F]20; S53 [A]1, [A]2, [F]23; S44 [A]9; S51 [A]10; S48 [A]2 |
+| Failure: server unavailable; database corrupted; backup unusable; a change goes wrong; a bad release | S45 [A]3; S51 [A]7; S44 [A]4, [A]8, [A]9, [A]11; S53 [A]9 |
+| Accepted: the load targets are met | S51 [A]3, [A]4, [A]6, [X]16 |
+| Accepted: no serious finding from the outside test is open | S52 [A]18, [F]20 |
+| Accepted: a full rebuild from the off-site copy within 4 hours | S51 [A]10, [X]17 |
+| Accepted: the second technical person completes a restore alone | S44 [F]21 |
+| Accepted: a staged update reaches the pilot group, is rolled back, nothing lost | S53 [A]9, [F]22 |
+| Accepted: report queries answer in a few seconds without slowing sync | S48 [A]2, [A]7 |
+| Accepted: the request-route rehearsal gives a watermarked, logged file and refuses a second district | S47 [A]1, [A]2 |
+| Accepted: the training tried on one group of real members | S50 [F]17 |
+| Before moving on: the committee decides to open the first districts; the order of taluks | S54 [F]20 (D8) |
+
+**Stage 6. Announcements, form management and iPhone** (record: S57's table)
+
+| Part 18 item | Carried by |
+| --- | --- |
+| Implements: announcements; the Forms area; the iPhone release with a demonstration sign-in | S55 [A]1 to [A]7; S56 [A]1, [A]4 to [A]6; S57 [X]13 |
+| Depends on: Stage 5; an Apple account; the announcement rule signed | Input D2; S55 [F]15 |
+| Delivers: the complete first release on both stores | S57 [X]13, [X]16 |
+| Tests: sync failure suite and device set on iPhone; push off; form change offline; VoiceOver | S57 [A]1, [A]4, [A]6, [F]17, [F]18; S55 [A]1; S56 [A]1 |
+| Failure: push not delivered; form changes with phones offline; Apple slow or refuses | S41 [A]9; S55 [A]1; S56 [A]1; S57 failure table (D8) |
+| Accepted: the sync failure suite passes on iPhone | S57 [A]1, [F]17 |
+| Accepted: an announcement to one taluk reaches only it; with push off, at the next open | S55 [A]1, [F]14; S57 [A]4 |
+| Accepted: a question added, approved, test group first, offline records shown "not asked" | S56 [A]1, [F]12 |
+| Accepted: Apple approves the app | S57 [X]13 |
+| Before moving on: the whole state opens; Android alone if Apple is late | S57 [F]21 (D8); gate G3 |
+
+After the first release, the closure tools' acceptance (a full closing rehearsal) belongs to C01.
+
+## 4. Part 8's failure cases and Part 16's tests
+
+**The failure-case table of Part 8.** S17's completion conditions hold the same map with test names (`failure-table.yaml`); S16 [A]13, S17 [A]12, S53 [A]15 and S57 [A]1 check that every row has a test or an owning stage.
+
+| Part 8 row | Stages | Criteria |
+| --- | --- | --- |
+| The app crashes during a form | S13 | S13 [A]1, [A]2, [F]15 |
+| The app crashes during Save | S06, S07, S16 | S06 [A]4; S07 [A]3; S16 [A]11 |
+| The network drops or switches during upload | S09, S16 | S09 [A]11; S16 [A]8 |
+| The same batch is sent twice | S08, S09 | S08 [A]2; S09 [A]11 |
+| The server is down | S09, S16, S51 | S16 [A]4, [A]5, [A]8; S51 [A]7 |
+| The server commits but the reply is lost | S09, S16 | S09 [A]11; S16 [A]2 |
+| The database is restored to an earlier point | S17, S43, S44 | S17 [A]7; S43 [A]11 |
+| The phone restarts or the battery dies | S09, S16 | S09 [A]4; S16 [A]11 |
+| The app is updated with records waiting | S06, S21, S53 | S06 [A]13; S21 [A]1 to [A]3; S53 [A]1 to [A]5 |
+| The phone is full | S06, S07, S13, S16 | S06 [A]7; S07 [A]9, [A]10; S13 [A]12; S16 [A]12 |
+| The phone's clock is wrong | S16, S17 | S16 [A]12; S17 [A]4 |
+| The member signs out | S19, S21 | S19 [A]15; S21 [A]17 |
+| The member is switched off with records waiting | S08, S09, S27 | S08 [A]5; S09 [A]16; S27 [A]1 |
+| The app is uninstalled or its data cleared | Cannot be designed away: S19, S50 | S19 [A]15 (the warning); S50 [A]6 |
+| The phone is lost, stolen or broken before sync | Cannot be designed away: S19, S26, S27, S28 | S19 [A]12; S26 [A]2; S27 [A]3; S28 [A]5; S32 [F]8 |
+
+**The tests of Part 16.** Owning stages as in [test-strategy](architecture/test-strategy.md) section 7.
+
+| # | Test | Stages | Criteria |
+| --- | --- | --- | --- |
+| 1, 2 | Unit and interface | Every stage; set up in S01, S02 | S01 [A]1, [A]18; S02 [A]11; each route's good, bad and repeat tests |
+| 3 | Permission matrix | S22, S23 | S22 [A]1; S23 [A]2, [A]8 |
+| 4 | Sync failure | S09, S16, S17, S21, S53, S57 | S09 [A]11; S16 [A]3; S21 [A]13; S53 [A]15; S57 [A]1, [F]17 |
+| 5 | Soak | S21, S53 | S21 [A]11, [A]12, [F]25; S53 [A]12 to [A]14, [F]24 |
+| 6 | Upgrade | S21, S29, S53 | S21 [A]1 to [A]3; S29 [A]6; S53 [A]1 to [A]8 |
+| 7 | Device set | S21, S53, S57 | S21 [F]24; S53 [F]23; S57 [F]17 |
+| 8 | Load | S08 (smoke), S48, S51 | S08 [A]11; S48 [A]2, [A]7; S51 [A]3 to [A]7, [X]16 |
+| 9 | Security | S01, S23, S52; repeat in A10 | S01 [A]17; S23 [A]2; S52 [A]1 to [A]3, [F]20 |
+| 10 | Accessibility | S04, S12, S21, S57 | S04 [A]4, [F]19; S12 [F]17; S21 [A]18, [F]28; S57 [A]7, [F]18 |
+| 11 | Usability with real members | S21, S54 | S21 [F]26; S54 [F]18 |
+| 12 | Duplicate matcher | S37 | S37 [A]1, [F]13 |
+| 13 | Recovery | S03, S43, S44 | S03 [A]7; S43 [A]7, [A]10; S44 [A]3, [A]8, [A]9 |
+| 14 | Field pilot | S32 | S32 [F]1 |
+| 15 | Low-cost phone speed | S09, S21, each screen stage | S09 [F]20; S21 [F]21; S30 [A]15; S32 [F]7 |
+
+## 5. Plan amendments and the stages they affect
+
+| Amendment | In short | Stages affected | Also in |
+| --- | --- | --- | --- |
+| PA-01 | TESTED moves work on; field checks gate releases | Every stage ([A], [F], [X] classes); S21, S31, S32 | [ROADMAP](ROADMAP.md) status words; FIELD-VERIFICATION |
+| PA-02 | Accounts and credentials are inputs with stand-ins | Every stage ("Inputs and stand-ins"); S03 | OPEN-QUESTIONS, the rule |
+| PA-03 | Inbox in Phase 3, push in Phase 4, composing in Phase 6 | S26, S41, S55 | [system-overview](architecture/system-overview.md) section 6 |
+| PA-04 | Backup scripts in Phase 1, OP1 completed in Phase 5 | S03, S44 | [release-and-operations](architecture/release-and-operations.md) section 7 |
+| PA-05 | Practice mode in Phase 2 | S20; S46, S50 | |
+| PA-06 | Reconciliation in Phase 2; error reports, uptime, alerts, breach page before the pilot | S17, S30, S45 | |
+| PA-07 | One release-pipeline stage before the pilot build | S01 (update client), S29 | release-and-operations sections 2 to 5 |
+| PA-08 | Stores plus a direct APK and unlisted iPhone distribution | S29, S54, S57 | release-and-operations section 4 |
+| PA-09 | The portable export, a script; release needs two owners | S49; S33, S41 | [data-export](architecture/data-export.md) |
+| PA-10 | Firebase for Android, Apple's service for iPhone | S41, S55, S57 | system-overview section 6 |
+| PA-11 | A member may discard their own unfinished draft | S13 | sync-protocol section 8 |
+| PA-12 | Decline keeps the village; "who is answering" after members; head is member 1 | S12, S13 | |
+| PA-13 | Live restores go to an isolated restore target | S03, S29, S31, S32, S39, S43, S44, S49 | release-and-operations section 7 |
+| PA-14 | The viewing switch governs browsing; review tasks read their own records | S22, S28, S33, S37, S38, S40 | [security](architecture/security.md) section 6 |
+| PA-15 | Engineering checks use synthetic pilot-shaped data | S31, S32, S37, S40, S43 | |
+| PA-16 | One container image, no orchestrator | S03, S29 | release-and-operations section 6 |
+| PA-17 | Nine kinds of two-person action; several confirmers | S27, S33, S37, S39, S49 | security section 8 |
+| PA-18 | 57 stages | All; [ROADMAP](ROADMAP.md) | |
+| PA-19 | The upload credential survives sign-out, switch-off, new phone, lost phone | S05, S08, S16, S22, S23, S26, S27 | security section 4 |
+| PA-20 | Erasure: logged by a leader, two approvers, one an owner | S22, S33, S39 | |
+| PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
+| PA-22 | A database per member; an unreadable one is set aside, never deleted | S06, S13, S16, S52, S57 | security section 5 (see Gaps: missing key) |
+
+## 6. Not in the first release
+
+No first-release stage builds these. Each is held as an outline item in [the outline](stages/after-first-release-outline.md).
 
 | Plan item | What | Outline item |
 | --- | --- | --- |
 | RP1, RP6 | Totals with filters; the small-number rule | A03 |
 | RP2 | Named downloads | A04 |
 | RP3 | Collector reports, record search, charts and comparisons | A06, A07 |
-| RP4 | Detailed maps | A08 |
-| RP5 | Desk tools, audit search, invitations from a list, system pages | A05, A09 |
-| RP7 | Closure tools | C01 |
-| RP8 | Voice, per-member delivery lists, tablet layouts, a wording editor | X01 to X04 |
-| Part 21, failure 12 | A large export failing half way | A04 |
-| Part 2 | Designed for, not built: scheme eligibility, a members' own app, guidance, a second round | No item. Not planned by the master plan. |
+| RP4 | Detailed maps of progress and population; constituency links (Part 10) | A08 |
+| RP5 | Desk tools; audit search; invitations from a list; system pages; requests register | A05, A09 |
+| RP7 | Closure tools (Part 15 "Closing the census"; Part 18's closing rehearsal) | C01 |
+| RP8 | Voice announcements; per-member delivery lists; tablet layouts; a wording editor | X01, X02, X03, X04 |
+| Part 2, Priority 2 | Dashboards and constituency views | A06, A08 |
+| Part 4 | The reserved analytics permissions switched on | A02 |
+| Part 9 | An authenticator code and short sessions for the analytics application | A02 |
+| Part 12 | The "with the analytics application" column | A03, A04, A05, A09; X04 |
+| Part 14 | Voice; lists of who read what | X01, X02 |
+| Part 16, test 9 | The outside test repeated for the analytics application | A10 |
+| Part 20 | A platform upgrade during the count | M01 |
+| Part 21, failure 12 | A large export failing half-way | A04 |
+| Part 22 | Website or desktop; a read-only analyst role | A01 |
+| Part 2 | Designed for, not built: scheme eligibility, a members' own app, guidance, a second round | No item; not planned |
 
-## 4. Obligations that belong to people, not to the build
+## 7. Inputs people supply, and the gate that needs each
 
-The plan gives some work to the committee or to Avi: the registered body and store accounts, SMS registration, the form freeze, place lists, the lawyer's review, branding, test phones, pilot arrangements, the security tester, the second technical person and the boundary files. None has a stage, but each gates one. They are listed once, with their state and the stages they gate, in Part C of [OPEN-QUESTIONS](OPEN-QUESTIONS.md).
+The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, and each is a row of [FIELD-VERIFICATION](FIELD-VERIFICATION.md) under its gate. "Stages" lists the stages whose Open decisions table names the ID, or that name the input.
 
-## 5. Decisions and open questions against stages
-
-Built from the "Blocking open decisions" table of every stage file. D numbers are the master plan's own decision list; OQ numbers are questions raised by this planning work. Both are explained in [OPEN-QUESTIONS](OPEN-QUESTIONS.md).
-
-| ID | Blocks the start of | Gates exit or completion of | Other stages affected |
+| Input or decision | ID | Gate | Stages |
 | --- | --- | --- | --- |
-| D1 | every stage (start gate) | - | - |
-| D2 | S24, S39, S42 | S23 | - |
-| D3 | S24 | S10, S23 | S30 |
-| D4 | - | S08, S09, S10, S11, S16 | S06 |
-| D5 | - | S11, S16, S27 | - |
-| D6 | S24 | - | - |
-| D7 | S41 | - | - |
-| D8 | S39 | - | - |
-| D9 | - | - | S35 |
-| D10 | - | - | S12, S28, S31 |
-| D11 | - | - | S17 |
-| D12 | - | - | S13, S14, S21, S22 |
-| D13 | - | - | S12 |
-| D14 | S03 | S37 | S34, S36 |
-| D15 | - | S42 | S39 |
-| D16 | every stage (start gate) | - | - |
-| D17 | S39 | - | - |
-| OQ-01 | - | - | S15, S19, S22 |
-| OQ-02 | - | - | S20, S32, S35, S40 |
-| OQ-03 | - | - | S03, S07, S14, S34 |
-| OQ-04 | - | - | S17, S27 |
-| OQ-05 | - | - | S25, S30 |
-| OQ-06 | - | - | S17, S30, S31 |
-| OQ-07 | - | - | S17, S29 |
-| OQ-08 | - | - | S05, S12, S18, S20, S25, S26, S31, S32, S40 |
-| OQ-09 | - | - | S01, S02, S05, S06, S07, S14, S18, S19, S27, S28, S34, S37 |
-| OQ-10 | - | - | S01 |
-| OQ-11 | - | - | S10 |
-| OQ-12 | - | - | S19, S23 |
-| OQ-13 | - | - | S01, S42 |
-| OQ-14 | - | S27 | S11 |
-| OQ-15 | - | - | S08, S12 |
-| OQ-16 | - | - | S04, S38 |
-| OQ-17 | - | - | S24, S25 |
-| OQ-18 | - | - | S21, S22, S29 |
-| OQ-19 | - | - | S08, S37, S41 |
-| OQ-20 | - | - | S16, S24, S33, S37, S38 |
+| Approve the roadmap and amendments; one instruction to start | Part A, 1 | Before any implementation | All |
+| Team and money; the contract between Avi and the committee | D1, D16 | Not an engineering gate (PA-02) | None |
+| The registered body, D-U-N-S number and website; Google and Apple accounts | D2 | G1 (Apple for iPhone: G3) | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 |
+| The permanent application ID; which account publishes first | OQ-22 (owner) | G1, before the first upload | S01, S09, S18, S21, S24, S29, S31, S32, S41, S54, S57 |
+| SMS sender and OTP template registration | None | G1 | S05, S24, S31, S32, S46 |
+| Hosting account and budget; the outside security tester | D14 | G1; outside test G2 | 27 stages, S02 to S54 (section 8) |
+| The frozen form, the 26 names, ration card wording | D4 | G1 | S06, S07, S10, S11, S12, S21, S32, S38, S47, S50, S56 |
+| Hobli, village and ward lists; Kannada place names checked | D5 | G1 | S07, S14, S21, S22, S32, S34 to S37, S40, S43, S48, S51 |
+| The lawyer's review: one adult, children, notice, erasure, retention | D3 | G1 | S07, S10, S12, S13, S25, S30, S31, S32, S39, S40, S46, S54 |
+| Named owners, super admins and data team; the signed rule | D6 | G1 | 26 stages, S03 to S56 (section 8) |
+| A native reader for Kannada wording | OQ-16 | G1 collection flow; G2 the rest | 39 screen and wording stages (section 8) |
+| A low-cost reference phone; the device set of at least eight | None | G1; G2 (iPhones G3) | Reference phone: 22 stages; device set: S21, S53, S57 |
+| Pilot taluks, leaders, trainers; slips or stickers | None | G1 | S31, S32; slips S12, S15, S54 |
+| Boundary files: terms of use, who prepared them, a yes to 240 taluks | OQ-14 | G2 | S14, S35, S36, S43 |
+| Name, logo and colours; store wording | D17 | G2 | S01, S04, S05, S24, S25, S29, S50, S54, S57 |
+| A second technical person | None | G2 | S03, S44, S46, S48, S54 |
+| Trainers and the committee's support people | None | G2 | S32, S46, S50, S54 |
+| The order of opening; waves | D8 | G2 and G3 | S54, S57 |
+| The announcement rule signed by senders | None | G3 | S55, S57 |
+| Retention after closure and a closing date | D15 (owner) | G3, and C01 | S25, S30, S33, S39, S49, S54, S57 |
+| Three go or no-go sign-offs | Part A, 4 | G1, G2, G3 | S32, S54, S57 |
+| Defaults adopted, changeable by the owner: Forms area, named data route, quality essentials, district level, three behaviours, location rule | D7, D9 to D13 | None | D7 S10, S56; D9 S47; D10 S15, S37, S40; D11 S22, S23, S24, S28, S36, S55; D12 S16, S17, S19, S27, S28; D13 S15, S21, S56 |
 
-## 6. Assumptions inside the stage plans
+## 8. Decision and question IDs used in the stage files
 
-No stage adds a feature or a technology that the master plan does not contain. Where the plan was silent, the stage plans assume the following; each needs the user's confirmation and is tracked under the ID shown.
+Built by `build_codes.py --ids` from every stage's Open decisions table, and from the open points the stage text names, checked against [OPEN-QUESTIONS](OPEN-QUESTIONS.md).
 
-| Assumption | Why it was needed | ID |
+| ID | Cited by (Open decisions tables) | In OPEN-QUESTIONS |
 | --- | --- | --- |
-| Folder layout of the repository | Rules files load by path | OQ-10, ADR-0002 |
-| A plain list of system notices in S20 and push in S32, before announcements in S40 | The plan tells leaders and owners things in Stages 3 to 5 but builds the channel in Stage 6 | OQ-02 |
-| Basic backups in S03, the rest of OP1 in S34 | The plan needs restores from Stage 1 but lists OP1 under Stage 5 | OQ-03 |
-| The technical team publishes forms and sets the location rule until S41 | Stage 2 needs both; the Forms area is Stage 6 | OQ-15 |
-| CO2 delivered in S22; EN8 finished in S19 and S22 | They need areas, roles and photos, which arrive in Stage 3 | OQ-01 |
-| The permission matrix is followed where the prose differs | The plan generates the permission tests from the matrix | OQ-04, OQ-06, OQ-07 |
-| A stage with steps only people can do stays IMPLEMENTED until they record results | A coding session cannot run a pilot, a usability trial or an outside security test | OQ-20 |
-| Developer aids not named in the plan: a developer set-up note, test records under `docs/test-records/`, a fault-injection tool, a test-group flag on phones | Needed to carry out tests the plan does name (Part 16, tests 4 to 8; Part 7, test group) | None |
+| D2 | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 | Yes |
+| D3 | S07, S10, S12, S13, S25, S30, S31, S32, S39, S40, S46, S54 | Yes |
+| D4 | S06, S07, S10, S11, S12, S21, S32, S38, S47, S50, S56 | Yes |
+| D5 | S07, S14, S21, S22, S32, S34, S35, S36, S37, S40, S43, S48, S51 | Yes |
+| D6 | S03, S08, S09, S22, S23, S26, S27, S28, S30, S32, S33, S38, S39, S41, S42, S43, S44, S45, S46, S47, S48, S49, S52, S54, S55, S56 | Yes |
+| D7 | S10, S56 | Yes |
+| D8 | S54, S57 | Yes |
+| D9 | S47 | Yes |
+| D10 | S15, S37, S40 | Yes |
+| D11 | S22, S23, S24, S28, S36, S55 | Yes |
+| D12 | S16, S17, S19, S27, S28 | Yes |
+| D13 | S15, S21, S56 | Yes |
+| D14 | S02, S03, S08, S09, S16, S17, S21, S23, S26, S30, S31, S32, S34, S35, S39, S42, S43, S44, S45, S46, S47, S48, S49, S51, S52, S53, S54 | Yes |
+| D15 | S25, S30, S33, S39, S49, S54, S57 | Yes |
+| D17 | S01, S04, S05, S24, S25, S29, S50, S54, S57 | Yes |
+| OQ-08 | S02 | Yes |
+| OQ-09 | S02 | Yes |
+| OQ-11 | S07, S13, S17, S20, S34 | Yes |
+| OQ-12 | S31 | Yes |
+| OQ-14 | S14, S35, S36, S43 | Yes |
+| OQ-15 | S10, S15 | Yes |
+| OQ-16 | S01, S04, S05, S06, S07, S09, S10, S11, S12, S13, S14, S15, S18, S19, S20, S21, S24, S25, S26, S27, S28, S31, S32, S33, S34, S36, S37, S38, S39, S40, S41, S42, S43, S47, S49, S50, S54, S55, S56 | Yes |
+| OQ-18 | S08, S16, S27 | Yes |
+| OQ-19 | S10, S17, S18, S29, S53, S56 | Yes |
+| OQ-21 | S13, S20, S50 | Yes |
+| OQ-22 | S01, S09, S18, S21, S24, S29, S31, S32, S41, S54, S57 | Yes |
+| OQ-23 | S33, S49 | Yes |
+| OQ-24 | S57 | Yes |
+| OQ-25 | S38, S50 | Yes |
+| OQ-26 | S14, S50 | Yes |
+| OQ-27 | S01, S18, S21, S29, S53 | Yes |
+| OQ-28 | S06, S09, S16, S17, S52, S57 | Yes |
 
-## 7. Why 42 stages and not 35 to 40
+In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, OQ-02, OQ-03, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-13, OQ-17, OQ-20.
 
-The first release is split into 42 stages: 41 build stages and the pilot. That is two more than the range asked for. The reasons:
+## 9. The second independent audit
 
-- Six stages were blocked by a decision or an outside input when this was planned (S03, S24, S27, S39, S41, S42; S27 has since been unblocked). Each is kept as its own stage so that it blocks nothing else. Merging any of them into a neighbour would block that neighbour too.
-- The master plan sizes the first release at about 1,300 hours. At 42 stages each is already a large single session; fewer stages would make several of them too big to finish and test in one sitting.
-- Each phase ends with a stage that runs the plan's own acceptance list for that phase, so that the plan's rule holds: a stage that has not passed does not hand over.
-
-Merges that would bring the count to 40, if the user prefers: S28 with S31 (duplicates with the quality marker), and S35 with S36 (the request route with the analytics proof). Neither is recommended, because the halves have different dependencies and tests.
-
-## 8. Planning audit record
-
-Carried out on 2026-12-19 at the end of the planning session, by script and by reading. "Stage files" means the 42 files `docs/stages/S01` to `S42`.
-
-| Check | Method | Result |
-| --- | --- | --- |
-| Every requirement code maps to at least one stage | Script over the stage data: 67 codes (EN 8, CO 11, SY 9, PE 9, MA 5, QL 9, AN 4, FM 4, OP 4, LA 4) | Pass. 67 of 67 covered; table in section 1. |
-| Every uncoded obligation in Parts 1 to 21 maps to a stage, a rule, or a later outline item | Read the master plan end to end and listed obligations by part; script checked every stage ID cited exists | Pass. Table in section 2. Items for people are in OPEN-QUESTIONS Part C. |
-| Every acceptance item in Part 18 (Stages 1 to 6 and the pilot) appears in a stage's acceptance criteria | Compared item by item | Pass. They sit in S04, S06, S07, S08, S12, S16 to S18, S21 to S24, S26 to S28, S32 to S42. |
-| Every stage has measurable acceptance criteria | Script: at least four criteria per stage and at least one stated number; then read each | Pass. 42 of 42. Some criteria need people or real devices (OQ-20). |
-| Every stage file has all required sections | Script: 15 headings in each of 42 files | Pass. |
-| Dependencies point only backward, so there is no cycle | Script: every dependency has a lower stage number | Pass. |
-| No unauthorised feature or technology | Read each stage's scope against the plan; searched the new documents for names of technology the plan leaves out | Pass, with the assumptions in section 6. Technology names appear only in "left out" lists. |
-| Nothing is marked READY, IN PROGRESS, IMPLEMENTED or TESTED | Script over ROADMAP and the Status line of each stage file | Pass. 36 PLANNED, 6 BLOCKED. Later work: 15 items NOT PLANNED. |
-| ROADMAP, PROGRESS and stage files agree on status | Script compared the roadmap table with each stage file; PROGRESS's blocked list compared by reading | Pass. |
-| Open decisions are linked to the stages they affect | Script: every D and OQ ID used in a stage file is defined in OPEN-QUESTIONS; the stage lists under each OQ match the stage files | Pass. Table in section 5. |
-| Blocked stages name the decision that blocks them | Read | Pass. S03: D14. S24: D2, D3, D6. S27: boundary files, OQ-14, D5. S39: D2, D8, D17. S41: D7. S42: D2. |
-| Update, same day: the boundary files arrived | The user supplied them; saved in `data/boundaries/` and checked (see PROVENANCE there). Status script and link script run again | S27 moved from BLOCKED to PLANNED in its stage file, ROADMAP and PROGRESS. Now 37 PLANNED, 5 BLOCKED. Rows above record the state before this. |
-| Update, same day: Kannada place names written | On the user's instruction; `data/reference/places/`. Script: the 31 districts and 240 taluks match the boundary list; only Kannada letters | Pass for completeness and form. Correctness of spelling is not checked: it needs a native reader (D5, OQ-16). No status changed. |
-| Links between documents resolve | Script over every relative link in the new files | Pass. No broken link. |
-| Size limits | `wc -l` | Pass. `CLAUDE.md` 87 lines (limit 100). Rules files 25 to 64 lines (limit about 150). Stage files 102 to 121 lines (target about 120). PROGRESS 66 lines. Decision files at most 23 lines. |
-| The master plan and the earlier draft are unchanged | `git status` | Pass. |
-| A new session can resume without this conversation | Walked the resume procedure in `CLAUDE.md` from a cold start: index, roadmap, ledger, S01 | Pass. The ledger states the mode, the next action and the first file to read. |
-| No real personal data, secrets or keys | Read the new files | Pass. The documents hold no personal data. |
-
-Known weaknesses of this audit, stated plainly:
-
-- The uncoded-obligation table was built by one reader. A second read of Parts 7 to 9 against section 2 before Phase 2 starts would be cheap insurance.
-- "Small enough for one session" is a judgement. S10, S17, S27 and S34 are the largest; if a session cannot finish one, it should stop at a clean point and record it, not split the stage silently.
-- The Claude Code documentation for `CLAUDE.md` and `.claude/rules/` was read online on the audit date. The format may change; `planning-docs.md` does not restate it.
+To be completed after the audit.

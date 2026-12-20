@@ -117,7 +117,7 @@ None. S18 shows last contact, Secured and Trimmed as "Sent", the trimmed summary
 - Enforce: a marker only from a manifest read back and matched; signatures on marker and resend; no marker on live without `OFFSITE_STORE_VERIFIED`; no stand-in marker accepted by the production variant (CI bundle check); trim only through the permit; trim time from server time only.
 - The check-in carries counts, codes, versions and IDs; never names, numbers or answers. Declined tallies are counts per village. The credential gets no statuses or reference data.
 - Never log: tokens, the upload credential, the private signing key. Reconciliation output holds counts, numbers and IDs only.
-- How a missing database key is handled is as decided by the owner on the open point recorded in OPEN-QUESTIONS (missing database key); either way the event is reported in `store_events` and listed by reconciliation.
+- How a missing database key is handled is as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key); either way the event is reported in `store_events` and listed by reconciliation.
 
 ## Tests
 
@@ -215,6 +215,7 @@ Interface tests for the route (good, bad marker, repeat, session, credential, an
 | D14 | Input with stand-in: the compose store stands in for the off-site store until G1 |
 | OQ-11 | Default adopted: declined tallies travel and are stored as counts per village |
 | OQ-19 | Resolved by default: test group and update channel set on the server, told in the check-in |
+| OQ-28 | Owner decision before S06 is built: a missing database key. The check-in reports the event under either answer |
 
 ## Master plan sections implemented
 

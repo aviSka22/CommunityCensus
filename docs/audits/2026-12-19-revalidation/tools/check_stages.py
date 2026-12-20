@@ -13,7 +13,7 @@ for m in re.finditer(r"^\| \[(S\d\d)\]\(stages/([^)]+)\) \| (.+?) \| (\w[\w ]*?)
     sid, fn, title, status, deps = m.groups()
     road[sid] = dict(fn=fn, deps=set(re.findall(r"S\d\d", deps)))
 assert len(road) == 57, len(road)
-allowed = {"D%d" % i for i in range(1, 18)} | {"OQ-%02d" % i for i in range(1, 28)}
+allowed = {"D%d" % i for i in range(1, 18)} | {"OQ-%02d" % i for i in range(1, 29)}
 bad = 0; tot = {"A": 0, "F": 0, "X": 0}; present = 0
 for sid in sorted(road):
     p = os.path.join("docs/stages", road[sid]["fn"])

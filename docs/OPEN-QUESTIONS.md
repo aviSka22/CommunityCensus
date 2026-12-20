@@ -20,6 +20,7 @@ The one place for anything undecided, and for how each earlier question was sett
 | 2 | OQ-22: the permanent application ID for Android and iPhone, and which account publishes first | The first store upload (gate G1) | A placeholder ID is used in development and preview builds |
 | 3 | D15: the closing date and how long named data is kept | Gate G3, and the closure tools | No closure or retention job exists |
 | 4 | Three go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3) | Each gate | Engineering continues past each gate; nothing reaches real members |
+| 5 | OQ-28: what the app does when a phone's database key is missing | S06 is built (the first stage that stores records) | Stage files describe the case only as "as decided by the owner" and test what both answers share: no file deleted or overwritten, no record lost, the event reported at check-in. S06 as written builds one of the two answers; see OQ-28. |
 
 Defaults the owner may wish to look at, because each is a product choice made on his behalf. No action is needed for work to proceed.
 
@@ -90,6 +91,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-25 | How a collector reports a record entered by mistake | Default adopted | A correction request of the kind "this record should not exist", taken by a leader to the two-person withdrawal path |
 | OQ-26 | A village or hamlet missing from the picker | Default adopted | Helper text: choose the main village the hamlet belongs to. A typed hamlet name would be a new form question, for the form freeze (D4). |
 | OQ-27 | Signed over-the-air updates need a paid plan tier | Default adopted | Updates are signed. If the tier is not taken, code updates are switched off and wording is served from the census server. The cost is the owner's call. |
+| OQ-28 | A phone's database key is missing (the key store lost it, or it cannot be read) | **Owner decision** | Two documents disagree. `docs/architecture/sync-protocol.md` section 9: the app stops collection and reports. `docs/architecture/security.md` section 5 and decision record 0024: the app sets the unreadable file aside, untouched, opens a fresh file so collection continues, and reports. Either way no file is deleted or overwritten and the set-aside file can be read again if the key returns. Found in the final revalidation (2026-12-20); left undecided on the owner's instruction. S06 activity 4 and its criterion on the set-aside path follow security.md; if the owner chooses sync-protocol's answer, S06 changes and a plan-amendments row records it. Cited by S09, S16, S17, S52, S57. Part A, row 5. |
 
 When something here changes: write the answer and who gave it, change the state, and update the stage files that cite it. Do not delete a row.
 
