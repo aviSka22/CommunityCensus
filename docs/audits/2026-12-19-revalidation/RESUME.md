@@ -2,16 +2,14 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
-> **Stopping point, 2026-12-20 10:30 UTC, third session (Opus model). Stopped on the owner's instruction, not by a limit. Nothing half-written; everything is pushed.**
+> **Stopping point, 2026-12-20, fourth session (Opus model). Fixing the second audit's findings; owner instruction of 2026-12-20: fix all findings without deciding OQ-28 or OQ-29, then run a third comprehensive audit.**
 >
-> - **Step 1: done.** All 57 stage files exist; `tools/check_stages.py` reports 57 of 57 and 0 problems.
-> - **Step 2: done** (second session).
-> - **Step 3: done.** `docs/FIELD-VERIFICATION.md` generated (120 [F], 72 [X] rows). The generator now files a row under the gate it names.
-> - **Step 4: done.** `docs/TRACEABILITY.md` rebuilt, sections 1 to 8; section 9 waits for step 5. Section 1 and 8 come from `tools/build_codes.py`.
-> - **OQ-28 recorded:** the missing-database-key conflict is an owner decision in OPEN-QUESTIONS (Part A row 5, Part C), cited by S06, S09, S16, S17, S52, S57.
-> - **Fix tracker:** every finding, the decisions taken for the fixes, and what is fixed (with the commit) are in **[FIX-TRACKER](../2026-12-20-second-audit/FIX-TRACKER.md)**. A session that continues this work needs only this block and that file. Avin said on 2026-12-20 to go on with the fixes.
-> - **Step 5: audit run, fixes NOT started.** Five independent reviewers reported 0 severity 1, 22 severity 2, 56 severity 3 and 17 severity 4 findings. Reports: `docs/audits/2026-12-20-second-audit/` (AUD-A, AUD-B1, AUD-B2, AUD-C, AUD-D), with the stage writers' points in `writer-points.md`. **Next action:** fix the findings, starting with the severity 2 ones: the gate definitions (G1 cannot open as filed: AUD-A-01, AUD-D-01 to 03, AUD-B1-03, AUD-C-03); missing roadmap dependencies (AUD-B1-05, AUD-B2-01 to 05, AUD-B2-10, AUD-C-06), each a new plan-amendments row; S13's consent bytes against S06 (AUD-B1-01); S29's release checks (AUD-B1-02); OQ-28 confined to one function in S06 (AUD-B1-04, AUD-C-05, AUD-B2-20); the epoch raise (AUD-C-01); corrections to place and people (AUD-C-02, AUD-B2-09: an owner question); screenshot blocking against the screenshot matrix (AUD-C-04); S33's core-form criterion and bulk switch-off rule (AUD-B2-06, 07); S51's full-size criteria (AUD-B2-08). Then record the audit in TRACEABILITY section 9, run the checker, then steps 6 and 7.
-> - **Steps 6 and 7:** not started.
+> - **Steps 1 to 4: done.** Step 5's audit: done (reports in `docs/audits/2026-12-20-second-audit/`).
+> - **Step 5's fixes: in progress.** The record of every finding, with the commit of each fix, is **[FIX-TRACKER](../2026-12-20-second-audit/FIX-TRACKER.md)**: read its Status column to see what is left. All 22 severity 2 findings are fixed, apart from the two owner decisions: OQ-28 and OQ-29, documented with their options in OPEN-QUESTIONS Part F and not decided. New amendment rows PA-23 to PA-27; new defaults OQ-30 to OQ-34; TRACEABILITY section 9 written.
+> - **Checks to run after any change:** `tools/check_stages.py` (0 problems); `tools/build_codes.py` and `--ids` (exit 0); `tools/gen_field_verification.py` when an [F] or [X] criterion changes (no result is recorded yet, so regenerating is safe). New criteria go at the end of a stage's list so TRACEABILITY's citations keep their numbers.
+> - **Next:** finish the open tracker rows; regenerate TRACEABILITY sections 1 and 8 from `build_codes.py`; run the **third audit** (independent reviewers: every finding verified in the documents, no new contradictions, gates and dependencies consistent, early release intact) and record it in TRACEABILITY section 10; then step 6 (PROGRESS, PR description) and step 7 (the report).
+>
+> *Superseded stopping point, 2026-12-20 10:30 UTC, third session (Opus model):* step 5's audit run, fixes not started (stopped on the owner's instruction).
 >
 > *Earlier stopping points, kept for history:*
 >
