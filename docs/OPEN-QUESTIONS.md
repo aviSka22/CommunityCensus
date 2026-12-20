@@ -35,6 +35,10 @@ Defaults the owner may wish to look at, because each is a product choice made on
 | The declined tally is a count per village, shown on no screen | OQ-11 |
 | A record is held only because of the member's or phone's state, never its content | OQ-18 |
 | Erasure needs two approvers, one of them an owner | PA-20 |
+| A replaced profile photo is kept, never deleted, until the retention decision (D15) | S25 |
+| Push shows a fixed title per kind, never the sender's own | OQ-30 |
+| Hobli leaders do not log families' requests | OQ-32 |
+| A confirmed withdrawal cannot be undone | OQ-34 |
 
 ## Part B. The master plan's decisions
 
@@ -88,13 +92,18 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-20 | Acceptance steps a session cannot do | Resolved | PA-01 and `docs/FIELD-VERIFICATION.md` |
 | OQ-21 | May a member discard a draft | Default adopted | Yes, their own unfinished draft, after a confirmation; it is erased (PA-11). The app never removes a draft by itself. |
 | OQ-22 | The permanent application ID, and which account publishes first | **Owner decision** | It cannot be changed after the first upload. Part A, row 2. |
-| OQ-23 | Who may release a full export outside backup custody | Default adopted | Two owners. No release route is switched on until the owner confirms; custody runs only. |
+| OQ-23 | Who may release a full export outside backup custody | Default adopted | Two owners. No release route is switched on until the owner confirms; custody runs only. Asking for a release is a route and a screen (S49), switched off until this is answered; the export itself is never a route or a screen (PA-09). |
 | OQ-24 | iPhone listing: unlisted or public | Default adopted | Unlisted, by link; public listing as the fallback. Owner's choice before G3. |
 | OQ-25 | How a collector reports a record entered by mistake | Default adopted | A correction request of the kind "this record should not exist", taken by a leader to the two-person withdrawal path |
 | OQ-26 | A village or hamlet missing from the picker | Default adopted | Helper text: choose the main village the hamlet belongs to. A typed hamlet name would be a new form question, for the form freeze (D4). |
 | OQ-27 | Signed over-the-air updates need a paid plan tier | Default adopted | Updates are signed. If the tier is not taken, code updates are switched off and wording is served from the census server. The cost is the owner's call. |
 | OQ-28 | A member's database file on a phone cannot be opened: its key is missing, or the file is damaged | **Owner decision** | Two documents disagree: `docs/architecture/sync-protocol.md` section 9 (stop collection and report) and `docs/architecture/security.md` section 5 with decision record 0024 (keep the file aside and carry on in a fresh file). Found in the final revalidation (2026-12-20) and left undecided on the owner's instruction. The brief, with what both answers share and what each means, is in Part F. Cited by S06, S09, S16, S17, S52, S53, S57. Part A, row 5. |
 | OQ-29 | Correcting a synced household's village or its list of people | **Owner decision** | Master plan Part 7 corrects answers only; the place is not a question, and no correction adds or removes a person. Found by the second audit (AUD-C-02, AUD-B2-09). The brief is in Part F. Cited by S34, S38, S40, S50 and sync-protocol section 8. Part A, row 6. |
+| OQ-30 | The title a push shows for an announcement | Default adopted | A fixed title per notice kind, in the member's language (S41, `push-titles.yaml`), never the sender's own title, so no push carries a name or record details. Part 14's "title only" can also be read as the sender's title; the owner may choose that, and then the title is checked for names and numbers before it is sent. Raised by a stage writer (W-04). Cited by S41, S55. |
+| OQ-31 | Following up an important announcement (Part 21, failure 13) | Default adopted | Counts only: the sender sees how many have read and acknowledged (Part 14; S55), and the leader follows up by asking the whole audience again. Part 21's "follow-up list" and "phones those who have not acknowledged" need per-member lists, which Part 14 makes Priority 3 (X02, the owner's option). Second audit AUD-A-05. Cited by S55. |
+| OQ-32 | Who may log a family's request and ask for erasure | Default adopted | Taluk leaders and above, in their area (security.md section 6, derived row), because hobli leaders, an optional level, do no review work. Part 9 says "any leader"; the owner may widen it to hobli leaders. Second audit AUD-A-11. Cited by S33, S39. |
+| OQ-33 | Households that reach the server after the census closes (C01) | Default adopted, for C01's planning | The plan says the server "stops taking" households collected after the closing time (Part 15, closing step 3) and that late uploads of households collected before it go to the held list. The outline reads "stops taking" as "stops counting": after-close households are received, receipted and held with reason `after_close`, never refused, because nothing authentic is ever thrown away (sync-protocol section 1, principle 4). The owner may choose to refuse them instead when C01 is planned. Second audit AUD-A-12. Cited by the after-the-first-release outline. |
+| OQ-34 | Undoing a confirmed withdrawal | Default adopted | Not possible: Part 12's list of what can be undone does not include a withdrawal. A household withdrawn by mistake is entered again. The owner may ask for a two-person reversal like the duplicate mark's. Raised by a stage writer (W-09). Cited by S39. |
 
 When something here changes: write the answer and who gave it, change the state, and update the stage files that cite it. Do not delete a row.
 
