@@ -15,3 +15,14 @@ Older handoff notes from planning sessions, newest first. Moved here unchanged f
 - Things a new session must not assume: that any stage has started; that the repository layout in ADR-0002 is confirmed; that the boundary files' terms of use are settled; that the Kannada place names have been checked by a native reader; that any Kannada text is final.
 
 Note added when archived: the stage numbers in this note are the earlier numbering. The map to the present numbers is in `docs/plan-amendments.md` (PA-18).
+
+## Handoff note moved from PROGRESS on 2026-12-20
+
+**2026-12-20. Planning revalidation session. No stage. Mode at the end: planning, unfinished.**
+
+- Completed: everything in the "Done" column above. All are documents and can be checked in the repository.
+- Tests run: the stage checker on the 7 written stage files: they have every template section, their linked dependencies equal the roadmap's, and every criterion is classed; the only problems reported are links to stage files not yet written. No code exists, so no code tests were run.
+- Remaining: the "Still to do" column, in the order of RESUME.md.
+- Stopping point: stage writers stopped by the model's usage limit; files they had saved are complete and committed; nothing half-written is on disk.
+- First action for the next session: read RESUME.md in full, then its step 1.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that TRACEABILITY is current; that any Kannada text has been checked by a native reader.

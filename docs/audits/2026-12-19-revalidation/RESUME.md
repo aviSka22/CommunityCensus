@@ -2,7 +2,20 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
-> **Update, 2026-12-20, second session.** The work restarted from step 1 on the same branch. Stage files and decision records are committed and pushed in small batches as they are saved, so sections 2 and 5 below may be behind the repository. The repository is the fact: run `python3 docs/audits/2026-12-19-revalidation/tools/check_stages.py`; every `MISSING` line is a stage file still to write, and a file that is present is complete unless the checker reports a problem in it. Check `docs/decisions/` for which of 0032 to 0038 exist. Then continue from the first step in section 5 that is not finished.
+> **Stopping point, 2026-12-20 05:40 UTC, second session.** The second session restarted step 1 and stopped when the Fable model's usage limit was reached (it resets at 16:00 UTC). Everything saved is complete, committed and pushed; nothing half-written is on disk.
+>
+> - **Step 1:** 32 of 57 stage files exist and pass the checker apart from links to files not yet written. **25 still to write:** S05, S08, S09, S15, S16, S17, S25, S26, S27, S28, S36, S39, S40, S41, S42, S43, S47, S48, S49, S51, S52, S54, S55, S56, S57. Give each the same writer instruction as in section 5 (writer-brief.md, then stage-corrections.md). The file names are in ROADMAP. Writers of later files must read the files now present that they depend on.
+> - **Step 2: done.** Records 0032 to 0038 written; 0002, 0003, 0005 to 0011, 0013 to 0016 and the decisions README updated. The writer of step 2 reported six points it left alone; they are listed under "Points for the lead" below, for steps 5 and 7.
+> - **Steps 3 to 7:** not started.
+> - The repository is the fact: run `python3 docs/audits/2026-12-19-revalidation/tools/check_stages.py`; every `MISSING` line is a stage file still to write.
+>
+> **Points for the lead, found while writing step 2 (not yet decided; nothing changed):**
+> 1. A missing database key: `docs/architecture/sync-protocol.md` section 9 says the app stops collection and reports; `security.md` section 5 and ADR-0024 say it sets the file aside and opens a fresh file so collection continues. One must be corrected through a new row in plan-amendments or a note in OPEN-QUESTIONS, and the owner told.
+> 2. ADR-0012 still uses earlier stage numbers (S35, S36 should now read S47, S48). Not on step 2's list.
+> 3. ADR-0001 still gives a stage-file limit of about 120 lines and omits plan-amendments, architecture and FIELD-VERIFICATION from its list of homes.
+> 4. The master plan's Part 6 "number field with stepper" is not in `design-system.md` section 4, and no amendment records dropping it.
+> 5. Two choices in ADR-0036 (an indexed comparison-key column rather than full-text search; map shapes pre-projected per district from the light files) have no home in `data-model.md` sections 6 and 7.
+> 6. The decisions README's introduction still names OQ-09 as open and defines only two status words.
 
 ## 1. What the owner asked for
 
