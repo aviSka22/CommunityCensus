@@ -20,7 +20,9 @@ for sid in sorted(names):
         if not mm: continue
         k += 1; counts[mm.group(1)] += 1
         text = mm.group(2).strip().replace("|","/")
-        rows[gate(int(sid[1:]))].append((f"FV-{sid}-{k:02d}", f"[{sid}](stages/{names[sid]})", mm.group(1), text))
+        explicit = [a or b for a, b in re.findall(r"(?:[Gg]ate (G[123])\b|\b(G[123])\))", text)]
+        g = explicit[-1] if explicit else gate(int(sid[1:]))  # a row that names its gate goes under that gate
+        rows[g].append((f"FV-{sid}-{k:02d}", f"[{sid}](stages/{names[sid]})", mm.group(1), text))
 out = []
 out.append("""# Field verification
 
@@ -37,7 +39,7 @@ The register of every check that a development session and CI cannot make: those
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
-Rows were first drawn from the stage files on 2026-12-19. [F] rows: %d. [X] rows: %d.
+Rows were first drawn from the stage files on 2026-12-20. [F] rows: %d. [X] rows: %d.
 """ % (counts["F"], counts["X"]))
 inputs = {
 "G1": ["The registered body confirmed; its developer accounts exist (D2)", "The lawyer's written view on consent, children and the notice (D3)", "The final form content, the 26 names and the ration card wording (D4)", "Official hobli, village and ward lists loaded (D5)", "A native reader has checked the Kannada wording of the collection flow and the place names (OQ-16, D5)", "Named owners, super admins and data team; the no-misuse rule signed (D6)", "Hosting chosen; test and live environments provisioned by `ops/runbooks/first-deploy.md` (D14)", "SMS sender and OTP template registered; the second OTP route working", "The permanent application ID decided (OQ-22)", "A reference phone in hand", "Pilot taluks, leaders and trainers named; slips or stickers printed"],
