@@ -24,6 +24,7 @@ Requirement codes delivered here: CO3 (steps 3 to 5 and the step frame; consent 
 - "How many people in the family?" before the members; the rows on one screen: add, edit and remove before Save (CO4, PA-39).
 - Exactly three preset answers, visible and changeable with one tap: gender where the relation implies it, "lives here", and "Who is answering" set to the head when the head is 18 or over. Everything else is unselected (PA-39).
 - "Who is answering", at the end of the members step, picked from the members (PA-12).
+- Under a member row, when "elsewhere in Karnataka" is chosen, one optional pick: "Which district?" from the 31 districts, skippable (PA-42). Nothing is asked for "here" or "outside Karnataka".
 - Review: every answer on one screen, a tap on any line changes it and returns to Review, Save. No tick row: the meeting-place question replaces it (PA-39).
 - Saved: a tick, a thank-you, the member's own count of households, the household reference, Add next household with the place kept (CO10, PA-39).
 - Hard and soft checks of Part 7 on these screens, through S11's components.
@@ -183,6 +184,7 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 - [A] Sub-community shows as one list of large rows with the last used first, and in every step no optional question comes before a mandatory one (PA-39).
 - [A] Of 2 test households, At their home saves `at_home` `yes` and Somewhere else saves `no`, and Review has no tick row (PA-39).
 - [A] The saved count on Saved rises by one after each of 5 saves (PA-39).
+- [A] The district pick shows under a member row only when "elsewhere in Karnataka" is chosen, is skippable, and the saved bytes carry `lives_district` with a district code or `not_said`, or no key when skipped; for "here" and "outside Karnataka" it is never shown (PA-42; component tests over the three answers).
 
 ## Completion conditions
 

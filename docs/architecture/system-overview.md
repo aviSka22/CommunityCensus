@@ -12,7 +12,8 @@ flowchart TD
   W --> N[Push: Firebase for Android, Apple for iPhone]
   G --> O[OTP by SMS, two providers]
   DB --> B[Backups: continuous, nightly off-site, monthly offline]
-  AA[Later: analytics application] -.reports contract.-> G
+  DK[Later: desktop application, Electron] -.reports contract, desk host.-> DP[Desk process: same image]
+  DP -->|reading login, standby if any| DB
 ```
 
 ## 1. What is deliberately left out
@@ -60,6 +61,7 @@ No screen shows other people's records from storage, because none are stored.
 ## 4. The server
 
 - One FastAPI program in modules: sign-in, people, forms, sync, ledger, quality, overview, announcements, and a reports module that stays empty; later stages add owners, status, extracts, the weekly sheet, legal and records (ADR-0002). Shared code (configuration, database access, the route registry, the permission check, audit, approvals, areas) lives in `core`. Modules call each other's functions; they do not read each other's tables.
+- From S58 the same image also runs as a desk process for the desktop application, with its own host name, pool and reading login; the phone API mounts no desk route (ADR-0048; [desktop-data-access.md](desktop-data-access.md) section 5).
 - One worker runs jobs from the `job` table: audit checkpoints, duplicate scoring, daily totals, nightly reconciliation and the ledger check, the off-site copy, push sending in chunks so the one worker is never held, digests, and the daily retention of by-products (PA-35; data-model section 3).
 - OTP delivery statuses arrive by the SMS provider's delivery webhook on one authenticated route that carries a request ID and a status and no mobile number; nothing is polled (PA-35).
 - **Interface rules.** One versioned interface, `/v1`, alive for the whole census: add, never break. Every write carries a unique key, except the check-in, which is safe to repeat by its file counter and event IDs (PA-33). When two people change the same member, role, organisation or request at once, the first to commit wins and nothing is merged (PA-35). Lists come in pages, with the area limit inside the query. The OpenAPI file is committed, and CI fails on a breaking change.

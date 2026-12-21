@@ -35,7 +35,7 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 - The held list itself and the hold rules: [S27](S27-member-lifecycle-held-list.md), S08. Records held as `unreadable` go to the technical team, not to leaders.
 - Withdrawal of a record that should not exist, erasure, and families' requests: [S39](S39-withdrawals-erasure-family-requests.md).
 - Correcting a synced household's village, or adding or removing a person: not built. OQ-29 is answered with option A (PA-39): a sent household is finished, a person found later is entered as a new entry, and a household that should not exist goes to withdrawal as "this record should not exist" (S39).
-- Desk tools and bulk corrections: the analytics application (A05).
+- Desk tools and bulk corrections: the desktop application (A05).
 
 ## Dependencies and inputs
 

@@ -2,7 +2,7 @@
 
 The design behind master plan Parts 4 and 9. Where this file is more detailed than the plan, the detail is an engineering default recorded in the decision file named in each section. Conventions for code are in `.claude/rules/access-audit.md` and `privacy-and-data.md`.
 
-Signing in proves who a person is. It grants nothing. What a person may do is decided on every request by their role and area (section 6).
+Signing in proves who a person is. It grants nothing. The desktop application's sign-in, desk sessions, grants and field groups are in [desktop-access-control.md](desktop-access-control.md); they add to this file and change nothing in it for the phone. What a person may do is decided on every request by their role and area (section 6).
 
 ## 1. OTP sign-in (S05, S24)
 
@@ -105,7 +105,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 ## 8. Approvals (S33). ADR-0027, PA-17
 
 - One mechanism: an `approval_request`, any number of `approval_decision` rows (decider, role, decision, time, step-up proof), and a policy per kind: who may ask, who may confirm, how many confirmations, whether one must be an owner, and the expiry.
-- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case, full export release, closing the census (reserved for the closure tools). The access case replaces the bulk switch-off kind (PA-38): it opens on an objection ("This is a mistake") or automatically on a suspension, is decided by two agreeing panel votes, never closes by time, and the owner is final. Until S33, objections go to the owners.
+- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case, full export release, desk export grant (from S58, confirmed with the desk proof: PA-41, ADR-0047), closing the census (reserved for the closure tools). The access case replaces the bulk switch-off kind (PA-38): it opens on an objection ("This is a mistake") or automatically on a suspension, is decided by two agreeing panel votes, never closes by time, and the owner is final. Until S33, objections go to the owners.
 - Nobody confirms their own request or an action on their own records.
 - Erasure: logged by a taluk leader or above; approved by two different owners or super admins, at least one an owner (PA-20). An expired erasure request returns to waiting; it is never closed by time.
 - A core form change: a second data team member and an owner.

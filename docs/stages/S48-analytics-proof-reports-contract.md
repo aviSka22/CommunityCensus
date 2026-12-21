@@ -8,7 +8,7 @@ Phase 5: Hardening and launch readiness (master plan Stage 5). Template and rule
 
 ## Goal and why it is needed
 
-**Goal.** On a database of 30 lakh synthetic people, the queries the later analytics application will need answer in a few seconds, mostly from report summary tables, while sync at the smoke-load level is not slowed. The proof covers totals by every dimension of Part 22, any two crossed, trends by day, a filter on an added question, record search, a resumable one-district named list and audit search over tens of millions of rows. The interface for reports and downloads is written as `docs/contracts/reports-v1.md`; its paths are reserved in the route registry and closed to every role. The summary tables exist and their refresh job is built, but the job stays off in production until A03. The reports module answers nothing.
+**Goal.** On a database of 30 lakh synthetic people, the queries the later desktop application will need answer in a few seconds, mostly from report summary tables, while sync at the smoke-load level is not slowed. The proof covers totals by every dimension of Part 22, any two crossed, trends by day, a filter on an added question, record search, a resumable one-district named list and audit search over tens of millions of rows. The interface for reports and downloads is written as `docs/contracts/reports-v1.md`; its paths are reserved in the route registry and closed to every role. The summary tables exist and their refresh job is built, but the job stays off in production until S63. The reports module answers nothing.
 
 **Why.** The backend is built once for the whole system, and the later application must join it with no reshaping (Part 10, "Built now, so the analytics application needs no restructuring" and "The rule for change"). The plan requires the proof before the opening, and the contract to be written at the same time (Part 10, "Proof before the opening"; Part 11, interface rules; Part 18, Stage 5).
 
@@ -22,14 +22,14 @@ Requirement codes delivered here: none; supports Part 10 "Proof before the openi
 - Three report summary tables beside `daily_total`, filled from the register with the shared "counted" filter; the refresh job and the full rebuild job, switched off in production by configuration.
 - The query set of about 30 queries (below), each tied to a row of Part 22, with timings.
 - The sync-interference run: the smoke-load level with and without the query set, against the primary and against a readable standby.
-- `docs/contracts/reports-v1.md`: reserved paths, inputs, outputs, paging, the area limit, the small-number rule, freshness, downloads, record search logging, and the indexes A03 must add.
-- The reserved paths in `routes.yaml` and the OpenAPI snapshot, mapped to the four reserved actions of S22, closed to every role, with generated tests.
+- `docs/contracts/reports-v1.md`: reserved paths, inputs, outputs, paging, the area limit, the small-number rule, freshness, downloads, record search logging, and the indexes S63 must add.
+- The reserved paths in `routes.yaml` and the OpenAPI snapshot, mapped to the reserved actions of S22 (four of the plan and five for the desktop, PA-43), closed to every role, with generated tests.
 - A one-lakh "proof-smoke" profile that runs in CI on every change to the reports module.
 
 **Out of scope.**
 
-- Any report, filter, chart, search or download screen or working route: the analytics application (A01 to A09).
-- Switching on the summary refresh job in production, and the report indexes as migrations: A03.
+- Any report, filter, chart, search or download screen or working route: the desktop application (S58 to S69).
+- Switching on the summary refresh job in production, and the report indexes as migrations: S63.
 - The named data request route and its extract script: [S47](S47-named-data-request-weekly-sheet.md). The portable export and its run on this data set: [S49](S49-portable-export-data-dictionary.md).
 - Full load targets, the full-size rebuild timing and the hosted load run: [S51](S51-load-performance-testing.md).
 - Completing the data dictionary: S49. Maps of single households: never (Part 22).
@@ -51,7 +51,7 @@ Reached through them (TESTED before this stage starts): the register, the ledger
 | A readable standby from the host (Part 10 assumption; D14) | A streaming replica in a compose profile `standby`; if a session cannot run it, the primary is used, which is the worse case, and this is recorded |
 | Real hobli and village lists (D5) | S14's synthetic list below the real 31 districts and 240 taluks |
 | Constituency links on villages | Synthetic `assembly_id` values written only into the proof database, marked synthetic; never loaded on live |
-| The analytics application's written requirements (A01) | The Part 22 tables, row by row |
+| The desktop application's written requirements (PA-40 to PA-43 and `docs/architecture/desktop-*.md`) | The Part 22 tables, row by row |
 | Named reviewers of the contract (D6) | The [F] row waits; the coverage table in the contract is checked by script now |
 
 ## Read first
@@ -70,12 +70,13 @@ Reached through them (TESTED before this stage starts): the register, the ledger
 5. **Generator profile** `analytics-30l` in `tools/synthetic/` (seeded; distribution below) and the one-lakh profile `analytics-1l`.
 6. **Loader** `tools/analytics-proof/load`: builds record bytes with the generator and passes them, in batches of 1,000, to the server's own receiving service (the code behind the sync route, without HTTP), so submissions, ledger, register and history are real. Then it runs S37's backfill, S34's recompute, `reports.rebuild_all`, and writes the audit rows by the audit writer's bulk path followed by the checkpoint job. It ends with the chain check and reconciliation, which must pass.
 7. **Query set** `tools/analytics-proof/queries.yaml` and `sql/`: each entry has an ID, the Part 22 row it proves, its source (summary, register or audit), its parameters and its expected-result check against a brute-force count.
-8. **Proof indexes** `tools/analytics-proof/indexes.sql`: candidate indexes the queries need, applied to the proof database only and listed in the contract for A03. None is a migration here.
+8. **Proof indexes** `tools/analytics-proof/indexes.sql`: candidate indexes the queries need, applied to the proof database only and listed in the contract for S63. None is a migration here.
 9. **Runner** `tools/analytics-proof/run --target primary|standby`: warms once, runs each query 5 times, records milliseconds, row counts and the result check; writes a JSON results file (a CI artefact, never committed) and a Markdown table.
 10. **Sync interference** `tools/analytics-proof/interference`: S08's Locust smoke level for 2 minutes alone, then again with 4 workers looping queries Q01 to Q21; once with the queries on the primary and once on the standby.
 11. **Resumable named list** `tools/analytics-proof/named-list`: writes one district's named rows in parts of 10,000 to a scratch folder with a stored cursor; a kill after part 2 and a restart give the same rows and checksum as one clean pass. Scratch files hold synthetic data only and are deleted by the tool.
-12. **Reserved paths**: the reports module mounts the nine paths of the contract; each is declared in `routes.yaml` with its reserved action and `reserved: true`; the handler body only raises `not_available`. OpenAPI snapshot with `x-reserved: true`.
+12. **Reserved paths**: the reports module mounts the eleven paths of the contract; each is declared in `routes.yaml` with its reserved action and `reserved: true`; the handler body only raises `not_available`. OpenAPI snapshot with `x-reserved: true`.
 13. **Contract** `docs/contracts/reports-v1.md`, and `tools/analytics-proof/check-contract`, which compares the contract's path table with `routes.yaml` and the OpenAPI snapshot.
+14a. **Desktop proof** (PA-43): Q31 to Q38 in the query set, and `tools/analytics-proof/change-feed`, which checks on `analytics-1l` that every register-changing event in the applier registries names the household as subject and has version rows with its ledger number, and that the state as of H rebuilt from version rows equals the register at H (a copy taken at H).
 14. **CI**: `analytics-proof-smoke` on `analytics-1l` on every change to `server/app/modules/reports/` or the proof tools; the full proof is a documented command, run in a session or by a manually started workflow on a large runner.
 
 **The data set `analytics-30l`** (engineering default, from one seed): 6,00,000 households and 30,00,000 people (±1 percent) over 31 districts, 240 taluks and S14's synthetic hoblis and villages; collected over 90 days; statuses Active 93, Held 3, Duplicate 2, Withdrawn 1, Erased 1 percent; 10,000 members with assignments; form version 1 for the first 60 days and version 2 after, adding one household question and one person question; 2 percent of households planted as duplicates; at least 3,00,00,000 audit rows spread over the catalogued actions.
@@ -94,11 +95,14 @@ Reached through them (TESTED before this stage starts): the register, the ledger
 | Q22 to Q25 | Record search by name key, mobile number, village (first page) and household reference | Register |
 | Q26 | One-district named list, keyset pages of 1,000 | Register |
 | Q27 to Q30 | Audit search by actor and month, by subject, by action and day, and counts by action for a week | `audit_event` |
+| Q31 to Q34 | Desktop (PA-43): statewide counts combining household and person dimensions (district by gender for BPL households; education group by sub-community; people living in Bengaluru by home district, through `lives_district_id` and the analysis groups; taluk by age band for one income band) | Register join |
+| Q35 to Q37 | Desktop: one export chunk of 2,000 households and their people as of a ledger number H, from the version rows: in a full run; in an incremental run; after an erasure in between | Version rows |
+| Q38 | Desktop: the change feed: households named by ledger entries in (W, H] for a week of 1 lakh changes, with their scope as of W and H | `ledger_entry`, version rows |
 
 ## Files and modules
 
 - `server/app/modules/reports/` (`age_band.py`, `summaries.py`, `reserved_routes.py`), `server/app/worker/jobs/reports.py`, `server/migrations/`, `server/tests/reports/`.
-- `data/reference/permissions/routes.yaml` (nine reserved entries).
+- `data/reference/permissions/routes.yaml` (eleven reserved entries).
 - `tools/synthetic/` (profiles `analytics-30l`, `analytics-1l`); `tools/analytics-proof/` (`load`, `queries.yaml`, `sql/`, `indexes.sql`, `run`, `interference`, `named-list`, `check-contract`).
 - `docs/contracts/reports-v1.md` (new). The compose file (profile `standby`). `.github/workflows/analytics-proof.yml`.
 
@@ -120,7 +124,7 @@ Phone database: none.
 
 ## API changes
 
-No working route. Nine reserved paths, each declared with its action, all of which S22 created with `enabled: false` and every cell `none`. Every caller is refused by the one check with 403 `not_allowed`; the handler, if ever reached, raises 404 `not_available`. The full inputs and outputs are in the contract.
+No working route. Eleven reserved paths, each declared with its action, all of which S22 created with `enabled: false` and every cell `none`. Every caller is refused by the one check with 403 `not_allowed`; the handler, if ever reached, raises 404 `not_available`. The full inputs and outputs are in the contract.
 
 | Reserved path | Reserved action | Purpose in the contract |
 | --- | --- | --- |
@@ -129,9 +133,11 @@ No working route. Nine reserved paths, each declared with its action, all of whi
 | `GET /v1/reports/collectors` | `reports.filtered` | Collector report for an area |
 | `POST /v1/reports/records/search` | `records.search` | Search terms in the body, never the URL; paged results |
 | `GET /v1/reports/records/{household_id}` | `records.search` | One record; audit `record.read_named` |
-| `POST /v1/reports/downloads` | `reports.filtered` for totals; `download.named` for named lists | Starts a background job; named lists keep the request route's controls |
-| `GET /v1/reports/downloads/{id}` | As the job's kind | Job state and parts |
-| `GET /v1/reports/downloads/{id}/parts/{n}` | As the job's kind | A 5-minute link; a step-up proof for named parts |
+| `POST /v1/reports/export-series` | `export.records`; `export.named` and `export.contact` by field group | Defines a desk export series (PA-41, ADR-0046) |
+| `POST /v1/reports/export-series/{id}/runs` | As the series | Creates a run over the ledger window (W, H] |
+| `GET /v1/reports/exports/{run_id}` | As the series | The run's manifest and chunk list |
+| `GET /v1/reports/exports/{run_id}/chunks/{n}` | As the series | One chunk, as of H, streamed |
+| `POST /v1/reports/exports/{run_id}/complete` | As the series | The desktop's check value; verifies the run and moves the watermark |
 | `GET /v1/reports/audit` | `audit.search` | Audit search by actor, subject, action and time; IDs only |
 
 The contract also names `GET /v1/overview`, built in S34, as the one path behind them that answers in the first release (Part 11).
@@ -157,8 +163,8 @@ None. No screen, row or wording key is added.
 | Refresh after changes | Interface | A release from Held, a duplicate mark, a withdrawal and a corrected place move the right cells within one run; a vanished combination reads 0 |
 | Switched off | Interface | With `report_summaries_enabled` false both jobs do nothing and write nothing |
 | Killed run | Integration | A refresh killed mid-run repeats the same range and gives the same cells |
-| Reserved paths | Generated (S23) | 9 paths, every role in and out of area, the five special callers: all refused; 0 handler calls |
-| Contract check | Script in CI | Contract, `routes.yaml` and the OpenAPI snapshot list the same 9 reserved paths |
+| Reserved paths | Generated (S23) | 11 paths, every role in and out of area, the five special callers: all refused; 0 handler calls |
+| Contract check | Script in CI | Contract, `routes.yaml` and the OpenAPI snapshot list the same 11 reserved paths |
 | Migrations | CI migration lint | No ALTER or DROP of an existing table or column in this stage's revision |
 | Proof-smoke | CI, `analytics-1l` | Every query returns its expected result; timings recorded as a trend |
 | Full proof | Command on `analytics-30l` | The criteria below |
@@ -189,33 +195,35 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 - [A] On `analytics-1l` and `overview-10k` every summary total equals the register count (0 differences), and the four change cases move the right cells within one refresh run.
 - [X] `reports.rebuild_all` on `analytics-30l` finishes within 30 minutes (engineering default) and a following run repairs 0 cells. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
 - [A] With `report_summaries_enabled` false, both jobs write 0 rows; the migration's seed row is false, and a CI check fails if any seed or environment example sets it true.
-- [A] The 9 reserved paths are refused to every role and the five special callers (generated tests pass), and 0 requests reach a handler body.
+- [A] The 11 reserved paths are refused to every role and the five special callers (generated tests pass), and 0 requests reach a handler body.
 - [A] `check-contract` finds 0 differences between the contract, `routes.yaml` and the OpenAPI snapshot; every row of Part 22's "What it may provide" table is mapped in the contract to a reserved path or marked "not an interface" (0 unmapped).
 - [A] No migration of this stage alters or drops an existing table or column (migration lint passes).
 - [A] The privacy canary finds 0 marked values in the results files and tool logs.
 - [X] The full proof is repeated on the hosted test environment with the host's readable standby, and meets the same limits. Stand-in: the local stack and profile `standby`. Gate G2.
 - [F] The contract is read line by line and agreed by the second technical person and one owner, named in the record with the date (D6). Gate G2.
+- [A] Change feed (PA-43): on `analytics-1l`, every event type in the register-event and projector registries names the household as subject and writes version rows with its ledger number (0 exceptions), and the state as of a chosen H rebuilt from version rows equals a register copy taken at H (0 differences).
+- [X] Each of Q31 to Q34 answers in under 5 seconds and each of Q35 to Q37 in under 2 seconds on each of 5 runs, and Q38 in under 5 seconds, each returning exactly the brute-force result. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
 
 ## Completion conditions
 
-- The contract records the measured timings, the hardware, the PostgreSQL settings and the proof indexes A03 must add as migrations.
+- The contract records the measured timings, the hardware, the PostgreSQL settings and the proof indexes S63 must add as migrations.
 - The data-set recipe (profile, seed, loader command, time taken) is recorded, so S49 and S51 can rebuild the same database.
 - The reports module contains no handler that returns data (a search in CI).
 
 ## Documentation updates
 
 - `docs/data-dictionary.md`: the three summary tables and the `config` and `job_schedule` rows.
-- The OpenAPI snapshot and `routes.yaml`: the nine reserved paths. `docs/contracts/reports-v1.md` (new).
-- `docs/architecture/data-model.md` section 2: the new tables (the three summary tables); section 11: the summary tables and that their job is off until A03. `system-overview.md` section 4 if a detail changed.
-- `.claude/rules/server-api.md`: the contract's path and "reserved paths answer nothing". `.claude/rules/database.md`: report indexes wait for A03.
-- `docs/stages/after-first-release-outline.md`: A01 to A09 cite the contract. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
+- The OpenAPI snapshot and `routes.yaml`: the eleven reserved paths. `docs/contracts/reports-v1.md` (new).
+- `docs/architecture/data-model.md` section 2: the new tables (the three summary tables); section 11: the summary tables and that their job is off until S63. `system-overview.md` section 4 if a detail changed.
+- `.claude/rules/server-api.md`: the contract's path and "reserved paths answer nothing". `.claude/rules/database.md`: report indexes wait for S63.
+- `docs/stages/after-first-release-outline.md`: S58 to S69 cite the contract. `docs/FIELD-VERIFICATION.md`: the [X] and [F] rows.
 
 ## Handoff
 
 - **S49** runs the portable export and `ops/export/verify` on `analytics-30l` by the recorded recipe.
 - **S51** uses the recipe as its pre-loaded database and the interference tool as a starting point for the full load run.
-- **A01 to A09** build against `reports-v1.md`; **A03** switches on `reports.refresh` in production and adds the proof indexes as migrations.
-- Stand-ins left: the local stack and compose standby (hosted run, G2); synthetic hoblis, villages and constituency links (D5; constituency links are an analytics item, A08).
+- **S58 to S69** build against `reports-v1.md`; **S63** switches on `reports.refresh` in production and adds the proof indexes as migrations.
+- Stand-ins left: the local stack and compose standby (hosted run, G2); synthetic hoblis, villages and constituency links (D5; constituency links are S67's).
 
 ## Open decisions
 

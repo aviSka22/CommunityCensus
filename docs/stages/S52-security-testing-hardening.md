@@ -30,7 +30,7 @@ Requirement codes delivered here: none; Part 16 test 9 (the scans themselves wer
 
 - Load, and whether alarms raise falsely under load: S51. Upgrades, the over-the-air rehearsal and the device set: S53.
 - The release candidate's full gate record, the go-live checklist and its line "no serious security finding open": S54.
-- Real iPhones and VoiceOver: S57. The repeat outside test for the analytics application: A10.
+- Real iPhones and VoiceOver: S57. The repeat outside test for the desktop application: S70.
 - The permission generator and the special callers (used, not changed): S23. A platform or SDK upgrade: M01.
 - The yearly privacy review and repeat test if the system lives on (Part 20): the committee, after the first release.
 - New features.
@@ -211,7 +211,7 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 ## Handoff
 
 - **S54** takes the go-live line "no serious security finding open" from the register and the firm's row.
-- **S55** and **S56** add their routes to the generated suites; each new route gets its attack cases. **A10** repeats the outside test for the analytics application.
+- **S55** and **S56** add their routes to the generated suites; each new route gets its attack cases. **S70** repeats the outside test for the desktop application.
 - Stand-ins left: the compose stack for the hosted run (G2); the CI key pairs (G1); the outside firm not yet booked (D14, G2).
 
 ## Open decisions

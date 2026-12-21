@@ -1,6 +1,6 @@
 # CommunityCensus
 
-An offline-first census application for the Arya Idiga community in Karnataka. Invited members record households on Android and iPhone, with or without network; the phone keeps each record safe and the server proves it holds it. Stack: React Native with Expo and TypeScript, FastAPI, PostgreSQL with PostGIS, encrypted SQLite on the phone. A separate analytics application comes later and is not part of the first release.
+An offline-first census application for the Arya Idiga community in Karnataka. Invited members record households on Android and iPhone, with or without network; the phone keeps each record safe and the server proves it holds it. Stack: React Native with Expo and TypeScript, FastAPI, PostgreSQL with PostGIS, encrypted SQLite on the phone. A separate, read-only Electron desktop application for a few authorised people comes after the first release (Phases 7 to 10) and is not part of it.
 
 This file is an index. It holds no status, history, dates or stage detail. Hard limit: 100 lines.
 

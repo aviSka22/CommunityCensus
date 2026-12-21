@@ -1,10 +1,10 @@
 # Field verification
 
-The register of every check that a development session and CI cannot make: those that need a person, a physical phone, real members or an outside firm ([F]), and those that need a real account, credential or hosted service ([X]). It also holds the checklists for the three release gates. Why this exists: plan amendment PA-01 and `docs/decisions/0018`. The gate rules are in [ROADMAP](ROADMAP.md), "Release gates" (PA-23).
+The register of every check that a development session and CI cannot make: those that need a person, a physical phone, real members or an outside firm ([F]), and those that need a real account, credential or hosted service ([X]). It also holds the checklists for the four release gates. Why this exists: plan amendment PA-01 and `docs/decisions/0018`. The gate rules are in [ROADMAP](ROADMAP.md), "Release gates" (PA-23).
 
 **How it is used**
 
-- Each row sits under the gate that first needs it: the gate its criterion names ("Gate Gn", "(... Gn)" or "before Gn"), otherwise the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57). So a stage's iPhone check can sit under G3 while its other rows sit under G1.
+- Each row sits under the gate that first needs it: the gate its criterion names ("Gate Gn", "(... Gn)" or "before Gn"), otherwise the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57, G4 for S58 to S70). So a stage's iPhone check can sit under G3 while its other rows sit under G1.
 - A stage is TESTED without these rows. It is ACCEPTED when every one of its rows here has a recorded passing result, which for a stage with a row under a later gate is at that gate.
 - A gate opens only when every row under it has passed, the stages it covers are TESTED, the gate before it is signed, and the owner has signed it off.
 - The person who makes a check fills in Result (pass or fail, with the measured value), Who and Date. Nobody records a result for a check they did not make.
@@ -14,7 +14,7 @@ The register of every check that a development session and CI cannot make: those
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
-Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. [F] rows: 124. [X] rows: 105.
+Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. [F] rows: 143. [X] rows: 132.
 
 ## Gate G1. The pilot: real members in two taluks
 
@@ -234,6 +234,7 @@ Recorded during and after the pilot, which starts only when G1 is signed. G2 nee
 | FV-S48-07 | [S48](stages/S48-analytics-proof-reports-contract.md) | X | Each audit search Q27 to Q30 over at least 3 crore rows returns its first page in under 5 seconds. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2. |  |  |  |
 | FV-S48-08 | [S48](stages/S48-analytics-proof-reports-contract.md) | X | Sync interference: with the query loop running on the primary, the smoke-load level has 0 errors and its 95th percentile is within 10 percent of the run without queries and under 1 second; the same with the loop on the standby. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2. |  |  |  |
 | FV-S48-09 | [S48](stages/S48-analytics-proof-reports-contract.md) | X | `reports.rebuild_all` on `analytics-30l` finishes within 30 minutes (engineering default) and a following run repairs 0 cells. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2. |  |  |  |
+| FV-S48-10 | [S48](stages/S48-analytics-proof-reports-contract.md) | X | Each of Q31 to Q34 answers in under 5 seconds and each of Q35 to Q37 in under 2 seconds on each of 5 runs, and Q38 in under 5 seconds, each returning exactly the brute-force result. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2. |  |  |  |
 | FV-S49-01 | [S49](stages/S49-portable-export-data-dictionary.md) | X | A custody run on live: the first hosted monthly offline copy carries the encrypted package and verify passes on the restore target. Stand-in: the nightly recovery suite. Runbook: `monthly-offline-copy.md`. Gate G2. |  |  |  |
 | FV-S49-02 | [S49](stages/S49-portable-export-data-dictionary.md) | X | `tools/datadict/check` runs against the hosted live schema (structure only, through the logged route) with 0 differences. Stand-in: the CI schema. Gate G2. |  |  |  |
 | FV-S49-03 | [S49](stages/S49-portable-export-data-dictionary.md) | F | A person not on the technical team opens a synthetic package in a spreadsheet program with only `data-dictionary.md` beside it and answers 5 written questions about it correctly. Gate G2. |  |  |  |
@@ -269,6 +270,7 @@ Recorded during and after the pilot, which starts only when G1 is signed. G2 nee
 | FV-S51-22 | [S51](stages/S51-load-performance-testing.md) | X | Restore storm, full: 10,000 phones send about 100,000 records again within 3 hours; 0 lost, 0 doubled. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2. |  |  |  |
 | FV-S51-23 | [S51](stages/S51-load-performance-testing.md) | X | Inbox storm: 10,000 fetches in 60 seconds with the 95th percentile under 2 seconds. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2. |  |  |  |
 | FV-S51-24 | [S51](stages/S51-load-performance-testing.md) | X | The 8-hour run on the aged database meets every limit above, and API and worker memory in the last hour is within 10 percent of the first (flat). Stand-in: profile `scaled` with `standby`; full size as above. Gate G2. |  |  |  |
+| FV-S51-25 | [S51](stages/S51-load-performance-testing.md) | X | Desk loop (PA-43): the full load run is repeated with S48's `interference` tool also running Q31 to Q38 and one statewide export run (Q35 chunks in a loop, 3 at once), and sync's 95th percentile stays within 10 percent of the run without it and under 1 second, with 0 errors. Stand-in: the local production-like stack with the compose standby, as the other full-size rows of this stage. Gate G2. |  |  |  |
 | FV-S52-01 | [S52](stages/S52-security-testing-hardening.md) | X | The thirteen suites pass against the hosted test environment by `tools/security/attack --target hosted-test`. Stand-in: the compose stack. Gate G2. |  |  |  |
 | FV-S52-02 | [S52](stages/S52-security-testing-hardening.md) | F | The outside firm tests the hosted test environment and the release-candidate APK under the brief; every finding is in the register; 0 serious findings are open, and the firm has re-tested each serious one that was fixed. Gate G2. |  |  |  |
 | FV-S52-03 | [S52](stages/S52-security-testing-hardening.md) | F | The owner accepts in writing, in the register, each severity 3 finding left unfixed, with its reason. Gate G2. |  |  |  |
@@ -328,6 +330,74 @@ Recorded during and after the pilot, which starts only when G1 is signed. G2 nee
 | FV-S57-09 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | The owners sign gate G3: the whole state opens, or Android opens it alone, recorded as a plan-amendments row that moves the iPhone rows to a later iPhone release (D8; ROADMAP). |  |  |  |
 | FV-S57-10 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | On the reference phone, the 1.1.0 release build in the preview variant (the production variant holds no self-check screen), with 500 records stored, meets the four timings of Part 11, each the median of 10 runs on the self-check screen: the app opens in under 3 seconds, Add household in under 1 second, a step changes in under a third of a second, Save in under 1 second (4 of 4). Stand-in: S21's nightly emulator timings (C6). Gate G3. |  |  |  |
 | FV-S57-11 | [S57](stages/S57-iphone-complete-release-acceptance.md) | F | Every [F] and [X] criterion named in the evidence table under Tests (among them EN7's Apple review, OP4's live deployment in India and LA4's timings on the reference phone) has a recorded passing result in FIELD-VERIFICATION (0 without one). Stand-in: the list `phase-codes --all` prints, with each row's state. Gate G3. |  |  |  |
+
+### Sign-off
+
+| Signed by the owner | Date | Notes |
+| --- | --- | --- |
+|  |  |  |
+
+## Gate G4. The desktop application on live data
+
+### Inputs people supply
+
+| ID | Input | Result | Who | Date |
+| --- | --- | --- | --- | --- |
+| IN-G4-01 | The outside security test of the desktop application done, with no serious finding open (S70) |  |  |  |
+| IN-G4-02 | The lawyer's view of desk exports, local copies and saved files (OQ-37) |  |  |  |
+| IN-G4-03 | A Windows code-signing certificate and the Apple Developer ID for the desktop installers |  |  |  |
+| IN-G4-04 | Named desk users, with their grants given by owners (OQ-36 answered) |  |  |  |
+| IN-G4-05 | Assembly and Lok Sabha constituency links for villages (S67) |  |  |  |
+| IN-G4-06 | A Windows and a Mac computer for desktop testing |  |  |  |
+
+### Checks from the stage files
+
+| ID | Stage | Class | Check | Result | Who | Date |
+| --- | --- | --- | --- | --- | --- | --- |
+| FV-S58-01 | [S58](stages/S58-desk-server-surface.md) | X | With S48's smoke load running, a desk loop through the desk process leaves sync's 95th percentile within 10 percent of the run without it and under 1 second, with 0 errors. Stand-in: `analytics-1l` on the local stack with the compose standby; the hosted run is S70's. Gate G4. |  |  |  |
+| FV-S58-02 | [S58](stages/S58-desk-server-surface.md) | X | On the hosted test environment the desk host serves only desk routes and the API host only phone routes, with the same two TLS pins. Stand-in: the local stack's host rule. Gate G4. |  |  |  |
+| FV-S58-03 | [S58](stages/S58-desk-server-surface.md) | F | Two named owners read the grant rules and the desk proof in the contract and agree them in writing (D6, OQ-36). Gate G4. |  |  |  |
+| FV-S59-01 | [S59](stages/S59-electron-shell-security-build.md) | X | Windows installers are signed with the organisation's certificate and Mac builds are signed with its Developer ID and notarised; both install on a clean computer without a warning. Stand-in: unsigned and ad hoc signed builds on CI runners. Gate G4. |  |  |  |
+| FV-S59-02 | [S59](stages/S59-electron-shell-security-build.md) | X | A Mac build updates from the hosted update host after signature checks. Stand-in: the Windows update test on the stand-in host. Gate G4. |  |  |  |
+| FV-S59-03 | [S59](stages/S59-electron-shell-security-build.md) | X | The production publish runs in the protected environment with a reviewer who is not the requester, against the hosted update host. Stand-in: the guard's check on the stand-in host. Gate G4. |  |  |  |
+| FV-S59-04 | [S59](stages/S59-electron-shell-security-build.md) | F | On one real Windows computer and one real Mac, a person installs the signed build, sees the Not signed in screen connect to the test environment, and uses it by keyboard alone in both languages. Gate G4. |  |  |  |
+| FV-S60-01 | [S60](stages/S60-desk-sign-in-computers-grants.md) | X | On the hosted test environment, an owner gives `stats` and asks for `export`, a second owner confirms on another computer, and the holder signs in and receives the key part. Stand-in: the local stack with two desktop instances on CI runners. Gate G4. |  |  |  |
+| FV-S60-02 | [S60](stages/S60-desk-sign-in-computers-grants.md) | F | Two named people sign in on a real Windows computer and a real Mac with their own authenticator apps, lock and unlock, and one owner revokes the other's computer. Gate G4. |  |  |  |
+| FV-S61-01 | [S61](stages/S61-desk-records-browsing.md) | X | On `analytics-30l`, a page of 200 in the largest taluk and a household detail each answer in under 1 second on each of 5 runs on the standby. Stand-in: `analytics-1l` on the standard CI runner with the same limits. Gate G4. |  |  |  |
+| FV-S61-02 | [S61](stages/S61-desk-records-browsing.md) | X | On the hosted test environment with its standby, Home's ledger number trails the primary by no more than the recorded replay lag. Stand-in: the compose standby. Gate G4. |  |  |  |
+| FV-S61-03 | [S61](stages/S61-desk-records-browsing.md) | F | A desk user with real-size synthetic data walks from Home to a village and opens 5 households by keyboard alone in Kannada, and an owner sees their 5 opens in the audit trail. Gate G4. |  |  |  |
+| FV-S62-01 | [S62](stages/S62-desk-search.md) | X | Q22 to Q25 through the route answer their first page in under 2 seconds on each of 5 runs on `analytics-30l`, hardware recorded. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4. |  |  |  |
+| FV-S62-02 | [S62](stages/S62-desk-search.md) | X | The same timings with the desk process on the hosted environment's standby. Stand-in: the compose `standby` profile. Gate G4. |  |  |  |
+| FV-S62-03 | [S62](stages/S62-desk-search.md) | F | A native Kannada reader searches 20 common names in both scripts on the test server and records whether each finds the other spelling (at least 19 of 20). Gate G4. |  |  |  |
+| FV-S63-01 | [S63](stages/S63-desk-statistics.md) | X | Q31 to Q34 through the route answer in under 5 seconds on each of 5 runs on `analytics-30l`, or the stage stops with an open question and adds no analysis table. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4. |  |  |  |
+| FV-S63-02 | [S63](stages/S63-desk-statistics.md) | X | Q01 to Q21 through the route answer in under 5 seconds on each of 5 runs, on the standby. Stand-in: `analytics-1l` and the compose `standby` profile. Gate G4. |  |  |  |
+| FV-S63-03 | [S63](stages/S63-desk-statistics.md) | F | The data team checks 10 tables against their own expectations on the test server, including one cross with hidden cells, and records the result. Gate G4. |  |  |  |
+| FV-S64-01 | [S64](stages/S64-export-engine-server.md) | X | Each chunk of 2,000 households builds in under 2 seconds (Q35 to Q37 through the route, 5 runs) on `analytics-30l`. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4. |  |  |  |
+| FV-S64-02 | [S64](stages/S64-export-engine-server.md) | X | A full statewide run on `analytics-30l`, pulled by the reference client two chunks at a time, completes and verifies in under 30 minutes on S48's stated hardware. Stand-in: `analytics-1l` with the same client, finishing in under 1 minute. Gate G4. |  |  |  |
+| FV-S64-03 | [S64](stages/S64-export-engine-server.md) | X | For a week's window of 1 lakh changed households the members are found in under 5 seconds (Q38), and any run, full statewide included, is created with its check value in under 60 seconds (engineering default). Stand-in: `analytics-1l` with 5,000 changed households and the same limits. Gate G4. |  |  |  |
+| FV-S65-01 | [S65](stages/S65-desk-downloads-local-dataset.md) | X | A full statewide run on `analytics-30l`, downloaded and verified by the app on a Windows computer of the stated hardware, finishes in under 30 minutes. Stand-in: `analytics-1l` on the CI Windows runner, under 2 minutes. Gate G4. |  |  |  |
+| FV-S65-02 | [S65](stages/S65-desk-downloads-local-dataset.md) | F | On a signed build, on one Windows and one Mac computer, a member downloads a series, the network is pulled out mid-run and restored, and the run verifies; recorded with the computer and person. Gate G4. |  |  |  |
+| FV-S66-01 | [S66](stages/S66-desk-saved-files-export-register.md) | F | On a Windows and a Mac test computer, Excel opens a password-protected file with its password and shows Kannada correctly, and a CSV ZIP opens with the tool the procedure names. Gate G4. |  |  |  |
+| FV-S66-02 | [S66](stages/S66-desk-saved-files-export-register.md) | F | A person follows `saved-files-and-pen-drives.md` with an encrypted pen drive and records each step as done. Gate G4. |  |  |  |
+| FV-S66-03 | [S66](stages/S66-desk-saved-files-export-register.md) | X | Saving the statewide dataset of `analytics-30l` (30 lakh people) as protected Excel finishes in under 30 minutes on a stated test computer (engineering default). Stand-in: `analytics-1l` on CI's Windows runner, scaled. Gate G4. |  |  |  |
+| FV-S67-01 | [S67](stages/S67-desk-maps-constituencies.md) | F | On the lower-specified test computer, the state map draws in under 1 second and a district opens in under 0.5 seconds (engineering defaults). Gate G4. |  |  |  |
+| FV-S67-02 | [S67](stages/S67-desk-maps-constituencies.md) | F | A native reader checks constituency names in Kannada as shown on the desktop. Gate G4. |  |  |  |
+| FV-S67-03 | [S67](stages/S67-desk-maps-constituencies.md) | X | The real constituency list is loaded on live: every village of the real list linked, 224 assembly and 28 Lok Sabha constituencies active, `tools/constituencies/check` 0 problems. Stand-in: the synthetic list on the test environment. Gate G4. |  |  |  |
+| FV-S68-01 | [S68](stages/S68-desk-charts-trends-collector-reports.md) | F | On a Windows and a Mac test computer, a PDF summary in Kannada and one in English print and display correctly, and a reader checks one of each against the screen. Gate G4. |  |  |  |
+| FV-S68-02 | [S68](stages/S68-desk-charts-trends-collector-reports.md) | X | On live data, the collector report for the largest district and 90-day trends by district answer in under 5 seconds. Stand-in: `analytics-1l` on the test environment. Gate G4. |  |  |  |
+| FV-S69-01 | [S69](stages/S69-desk-owner-tools-audit-procedures.md) | X | On `analytics-30l` (at least 3 crore audit rows) the first page of each of the 4 audit search shapes answers in under 5 seconds on each of 5 runs. Stand-in: `analytics-1l` on the standard CI runner with the same limits. Gate G4. |  |  |  |
+| FV-S69-02 | [S69](stages/S69-desk-owner-tools-audit-procedures.md) | F | An owner and the second technical person walk `lost-computer-or-drive.md` on the test environment with a synthetic holder, and record each step done within its time. Gate G4. |  |  |  |
+| FV-S69-03 | [S69](stages/S69-desk-owner-tools-audit-procedures.md) | F | The lawyer's view confirms or corrects the breach and erasure steps for desk copies, and the pages are updated to it (OQ-37). Gate G4. |  |  |  |
+| FV-S70-01 | [S70](stages/S70-desk-security-load-release.md) | X | The outside firm's test of the desktop and the desk routes ends with no serious finding open (severity 1 or 2, or high or critical). Stand-in: suites 14 and 15 and activities 1 to 6. Gate G4. |  |  |  |
+| FV-S70-02 | [S70](stages/S70-desk-security-load-release.md) | X | On the hosted test environment, S51's full load with the desk loop has 0 errors and sync's 95th percentile within 10 percent of the run without desk load and under 1 second, both with and without the standby. Stand-in: S51's sized stack with compose `standby`, recorded as provisional. Gate G4. |  |  |  |
+| FV-S70-03 | [S70](stages/S70-desk-security-load-release.md) | X | A full statewide export of 30 lakh people finishes from create to verified in under 30 minutes on the hosted test environment. Stand-in: `analytics-1l` on the sized stack, scaled and recorded as provisional. Gate G4. |  |  |  |
+| FV-S70-04 | [S70](stages/S70-desk-security-load-release.md) | X | OQ-38 is answered in OPEN-QUESTIONS from the hosted measurement, and if a standby is required it is a G4 row that has passed. Stand-in: a provisional answer from the sized-stack run. Gate G4. |  |  |  |
+| FV-S70-05 | [S70](stages/S70-desk-security-load-release.md) | X | The Windows installer's signature and the Mac build's Developer ID signature and notarisation verify on the release candidate. Stand-in: unsigned builds on test computers only. Gate G4. |  |  |  |
+| FV-S70-06 | [S70](stages/S70-desk-security-load-release.md) | F | The lawyer's written view of desk exports (OQ-37) is recorded, and every change it asks for is made in the owning stage. Gate G4. |  |  |  |
+| FV-S70-07 | [S70](stages/S70-desk-security-load-release.md) | F | Each named desk user has a grant recorded by an owner, export rights confirmed by a second owner, and 0 grants go to anyone outside the roles OQ-36 allows. Gate G4. |  |  |  |
+| FV-S70-08 | [S70](stages/S70-desk-security-load-release.md) | F | On one real Windows and one real Mac computer, a named user installs the signed build, signs in, and walks every desktop area once; the results are recorded. Gate G4. |  |  |  |
+| FV-S70-09 | [S70](stages/S70-desk-security-load-release.md) | F | The release runbook's steps are recorded as done: installers and the update feed published only from CI after a second person's review, and links given only to named users. Gate G4. |  |  |  |
+| FV-S70-10 | [S70](stages/S70-desk-security-load-release.md) | F | The owner signs the G4 checklist with the date. Gate G4. |  |  |  |
 
 ### Sign-off
 

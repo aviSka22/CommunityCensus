@@ -32,7 +32,7 @@ Requirement codes delivered here: QL9 (the audit trail in full; alerts and the d
 **Out of scope.**
 
 - Each workflow and its screens: duplicates [S37](S37-duplicate-finding-review.md); corrections and held records [S38](S38-held-records-corrections.md); withdrawal and erasure [S39](S39-withdrawals-erasure-family-requests.md); named data request [S47](S47-named-data-request-weekly-sheet.md); full export release [S49](S49-portable-export-data-dictionary.md); form change [S56](S56-forms-area-data-team.md). Closing the census: closure tools (C01).
-- Owner alerts, the daily digest, push and emergency suspension: [S41](S41-owner-alerts-digest-push-freeze.md). Audit search for owners: the analytics application.
+- Owner alerts, the daily digest, push and emergency suspension: [S41](S41-owner-alerts-digest-push-freeze.md). Audit search for owners: the desktop application.
 
 ## Dependencies and inputs
 
@@ -101,7 +101,7 @@ Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoi
 
 Indexes: `state, kind, area_id`; `requested_by, state`; `subject_kind, subject_id`; `expires_at` where waiting. Unique: one waiting request per `kind`, `subject_id` and `params ->> 'operation'`.
 
-**`approval_decision`** (new, append-only by privileges and trigger): `id` uuid; `request_id` uuid, references the request; `decider_id` uuid; `decider_role` text (the role whose cell allowed it); `decision` text, `confirm` or `decline`; `decline_reason_code` text, null on confirm; `step_up_challenge_id` uuid, unique, references `step_up_challenge`; `device_id` uuid; `decided_at` timestamp with zone. Unique on `request_id, decider_id`.
+**`approval_decision`** (new, append-only by privileges and trigger): `id` uuid; `request_id` uuid, references the request; `decider_id` uuid; `decider_role` text (the role whose cell allowed it); `decision` text, `confirm` or `decline`; `decline_reason_code` text, null on confirm; `step_up_challenge_id` uuid, unique, null, references `step_up_challenge`; `device_id` uuid, null (both set for every decision in the first release, by a check; S58 adds a desk proof as the other allowed kind, PA-43); `decided_at` timestamp with zone. Unique on `request_id, decider_id`.
 
 **`invitation`** gains `approval_request_id` (uuid, null). An invitation whose request is not approved is not live: no OTP is sent for it.
 

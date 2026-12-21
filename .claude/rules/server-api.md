@@ -10,7 +10,7 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 ## Shape
 
 - One FastAPI program divided into modules: signin, people, forms, sync, ledger, quality, overview, announcements, reports, and the six later stages add: owners, status, extracts, weekly_sheet, legal, records (ADR-0002). No separate services.
-- The reports module stays empty until the analytics application. Its paths are reserved by the contract written in S48 and are closed to every role.
+- The reports module stays empty until the desktop application. Its paths are reserved by the contract written in S48 and are closed to every role.
 - One worker process. Background jobs use the queue kept in PostgreSQL. No message broker, no cache server, no live sockets, no orchestrator.
 - Shared code (configuration, database access, route registry, permission check, audit writer, approvals, areas) lives in `server/app/core/`. Modules call each other's functions; they do not read each other's tables.
 - Configuration is typed and read from the environment. The server refuses to start when a required name is missing, or when a development-only option (the stand-in OTP route, a stand-in secured marker) is set on live.

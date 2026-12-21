@@ -27,7 +27,7 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 
 **Out of scope.**
 - Changing a core question's type, loading place lists, the test-group and update-pilot flags: technical team commands (S10, S17; Part 12).
-- A wording editor for existing text: X04 (Priority 3). Reports that show "not asked": the analytics application.
+- A wording editor for existing text: X04 (Priority 3). Reports that show "not asked": the desktop application.
 - iPhone verification of these screens and VoiceOver: [S57](S57-iphone-complete-release-acceptance.md).
 
 ## Dependencies and inputs

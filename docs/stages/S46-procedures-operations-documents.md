@@ -110,7 +110,7 @@ No table. New `config` rows `ops.renewal.<name>.expires_on` (date) and `ops.rene
 
 ## API changes
 
-None. The audit search, the walker and the checkers are commands, not routes. No route reads the audit trail (the reserved `audit.search` action stays off until the analytics application).
+None. The audit search, the walker and the checkers are commands, not routes. No route reads the audit trail (the reserved `audit.search` action stays off until the desktop application).
 
 ## UI and UX
 

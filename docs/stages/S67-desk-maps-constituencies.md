@@ -10,7 +10,7 @@ Phase 10: Maps, charts, owner tools and the desktop release (master plan Part 22
 
 **Goal.** A desk user with the `stats` right opens a map of Karnataka's 31 districts, coloured by a chosen figure, and opens any district to see its taluks coloured the same way. The figures are households, people, the per cent of people or households with a chosen answer (for example education group "none"), and each area's share of the population above it. They come from `GET /v1/reports/totals`; the shapes come from S35's simplified shapes, packaged with the desktop and drawn with no map service and no network. Every map has a legend with five classes, a table beside it that does everything the map does, and the time its figures reflect. No point for a household is ever drawn. Villages carry their assembly and Lok Sabha constituency from a supplied list, loaded by a checked tool, and totals by constituency answer through the same route. On test, synthetic links stand in.
 
-**Why.** Part 22 lists "Detailed maps: progress and population by district and taluk, and by hobli and village once those boundaries have a source", with the control "areas only", and lists counts "by constituency" and "constituency links" among the administration functions. The plan moved constituency links to the analytics application ("Loaded with the analytics application. Village IDs and coordinates are stored from the first day"). ADR-0013 draws maps from the committed boundary files only.
+**Why.** Part 22 lists "Detailed maps: progress and population by district and taluk, and by hobli and village once those boundaries have a source", with the control "areas only", and lists counts "by constituency" and "constituency links" among the administration functions. The plan moved constituency links to the desktop application ("Loaded with the desktop application. Village IDs and coordinates are stored from the first day"). ADR-0013 draws maps from the committed boundary files only.
 
 Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 
@@ -192,7 +192,7 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 ## Master plan sections implemented
 
 - Part 22: Detailed maps (district and taluk; areas only); Reports and filters (counts by constituency); Administration (constituency links).
-- Part 13: facts about the supplied files, drawn offline from simplified shapes. The plan's table of changes: constituency links loaded with the analytics application. PA-40; ADR-0013; ADR-0044.
+- Part 13: facts about the supplied files, drawn offline from simplified shapes. The plan's table of changes: constituency links loaded with the desktop application. PA-40; ADR-0013; ADR-0044.
 
 ## Progress notes
 

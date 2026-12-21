@@ -180,6 +180,7 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 - [X] Inbox storm: 10,000 fetches in 60 seconds with the 95th percentile under 2 seconds. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
 - [A] PostgreSQL counts 0 deadlocks after every run of this stage, the scaled runs in CI included (PA-35; required before gate G1 through S02's and S08's lock-order tests).
 - [X] The 8-hour run on the aged database meets every limit above, and API and worker memory in the last hour is within 10 percent of the first (flat). Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
+- [X] Desk loop (PA-43): the full load run is repeated with S48's `interference` tool also running Q31 to Q38 and one statewide export run (Q35 chunks in a loop, 3 at once), and sync's 95th percentile stays within 10 percent of the run without it and under 1 second, with 0 errors. Stand-in: the local production-like stack with the compose standby, as the other full-size rows of this stage. Gate G2.
 
 ## Completion conditions
 

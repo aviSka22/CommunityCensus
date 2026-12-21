@@ -31,7 +31,7 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 - Each level manages only the levels below it, inside its own area. Exception: any member may add a sanchalaka in their own area (PA-37). Taking access away needs the person's agreement or a second, higher leader (PA-38); see security.md section 6.
 - Nobody sees the statewide picture except owners, super admins and the data team's totals.
 - The viewing switch governs browsing only. A read that belongs to a review task follows that task's own row and is logged with the task ID.
-- The permissions reserved for the analytics application exist in the model and stay switched off.
+- The permissions reserved for the desktop application exist in the model and stay switched off.
 - The technical team is not a role in the app.
 
 ## Approvals

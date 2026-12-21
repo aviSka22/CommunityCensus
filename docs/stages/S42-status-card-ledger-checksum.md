@@ -26,7 +26,7 @@ Requirement codes delivered here: OP2 (the status card; reconciliation and the c
 **Out of scope.**
 - Reconciliation and the chain check: S17 (used). The drill and its `backup_run` kinds: [S44](S44-backups-restore-drills-migration-rehearsal.md). Alerts for a failed check or backup: S41 (and S45 for the full rule set).
 - The register rebuild and the Stage 4 recovery tests: [S43](S43-register-rebuild-phase4-acceptance.md).
-- System pages with history or charts: the analytics application (A09). Nothing here shows a trend or a list of records.
+- System pages with history or charts: the desktop application (A09). Nothing here shows a trend or a list of records.
 
 ## Dependencies and inputs
 

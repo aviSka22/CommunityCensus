@@ -46,7 +46,7 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 
 | Input | Stand-in until it arrives |
 | --- | --- |
-| Notice wording reviewed by the lawyer (D3); kept short, the aim about 60 Kannada words, the wording still the lawyer's (PA-39) | Notice version 1, placeholder text from S10, of 60 Kannada words or fewer |
+| Notice wording reviewed by the lawyer (D3); kept short, the aim about 60 Kannada words, the wording still the lawyer's (PA-39); it names every purpose, including analysis, statistics and exports to the organisation's authorised officials on secured computers (PA-43, OQ-37) | Notice version 1, placeholder text from S10, of 60 Kannada words or fewer |
 | A native reader for the notice and the new screens (OQ-16) | Session-written Kannada, marked awaiting review |
 | A physical phone for the power-loss check | Forced stops on the CI emulator; the [F] row waits |
 

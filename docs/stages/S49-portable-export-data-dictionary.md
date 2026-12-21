@@ -30,7 +30,7 @@ Requirement codes delivered here: none; owner requirement PA-09 and PA-17; Part 
 
 - The named data request route for one district: [S47](S47-named-data-request-weekly-sheet.md).
 - Switching the release kind on: a one-line policy change after the owner's answer to OQ-23 is recorded in OPEN-QUESTIONS.
-- The final archive at closure: C01, which calls this script. The analytics application reads the live database through the reports contract of [S48](S48-analytics-proof-reports-contract.md), not the export.
+- The final archive at closure: C01, which calls this script. The desktop application reads the live database through the reports contract of [S48](S48-analytics-proof-reports-contract.md), not the export.
 - The audit trail in the package: it stays in the database and its off-site copy (data-export.md section 3 does not list it).
 
 ## Dependencies and inputs

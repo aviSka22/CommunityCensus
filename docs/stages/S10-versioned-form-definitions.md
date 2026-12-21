@@ -33,7 +33,7 @@ Requirement codes delivered here: FM3; CO6 (the data side: the condition lives i
 - Place lists: S14. The location rule, which rides on this stage's fetch route: S15.
 - Calling the fetch from the check-in, and reporting the version in use: S17.
 - The Forms area, drafting in the app, two-person publishing, an owner for core questions, the count of phones on each version (Part 7, publishing steps 1 to 3): S56 with S33.
-- Corrections after sync (Part 7): S38. Reports that show "not asked": the analytics application.
+- Corrections after sync (Part 7): S38. Reports that show "not asked": the desktop application.
 
 ## Dependencies and inputs
 
@@ -49,7 +49,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 | --- | --- |
 | The frozen form (D4) | Part 7 with the three additions is form version 1 |
 | The 26 sub-community names (D4) | 26 rows named "Sub-community 01" to "26" in both languages, marked `placeholder` |
-| Option lists the plan does not spell out (income bands, house types, land bands, relation, gender, marital status, education, class levels for `study_class`, work) | The option codes S06 fixed. Where S06 left a list open, a short placeholder list, each option marked `placeholder`. |
+| Option lists the plan does not spell out (income bands, house types, land bands, relation, gender, marital status, education, class levels for `study_class`, work); for the desktop, the frozen lists also need education with `never_schooled` and ordered levels, fixed income and land bands, and an analysis group for each option (PA-42) | The option codes S06 fixed. Where S06 left a list open, a short placeholder list, each option marked `placeholder`. |
 | Consent notice wording (D3, OQ-16) | Placeholder text covering the six points of Part 9, with "[phone number]" in place of a number, marked awaiting review |
 | The Forms area (S56) | Operator commands run by the technical team from reviewed files |
 
@@ -91,7 +91,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 | --- | --- | --- |
 | `form_version` | `version_no` integer, primary key; `based_on` integer, null only for the first; `status` text: `testing`, `published` or `withdrawn`; `definition_text` text, the file exactly as loaded; `definition_hash` text, SHA-256 of that text in lower-case hex, unique; `consent_notice_version` integer, references `consent_notice`; `changes_core` boolean; `added_question_count` integer; `starts_at` timestamp with zone, required once published; `loaded_at`, `published_at`, `withdrawn_at` timestamps; `loaded_by`, `published_by`, `withdrawn_by` text, as the audit trail names an actor; `created_seq`, `change_seq` bigint from `form_change_seq` | Only the status, its three time and actor pairs, `starts_at` and `change_seq` may change: UPDATE granted on those columns only. Status moves `testing` to `published` to `withdrawn`, or `testing` to `withdrawn`, never back. Index on `change_seq`. |
 | `question` | `code` text, primary key; `scope` text: `household` or `member`; `type` text; `core` boolean; `register_column` text, null for an added question; `first_version` integer; `label_kn`, `label_en` text, as in the newest loaded version; `updated_in_version` integer | `code`, `scope`, `type`, `core` and `first_version` never change. UPDATE granted on `register_column`, `label_kn`, `label_en` and `updated_in_version` only. |
-| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean | Keys and `first_version` never change. `retired_in_version`, once set, is never cleared. UPDATE granted on `label_kn`, `label_en`, `retired_in_version` and `placeholder` only. |
+| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean; `analysis_group` text, null (PA-42: the group the desktop counts the option under, for example `none` or `graduate` for education; may change in a later version without changing data) | Keys and `first_version` never change. `retired_in_version`, once set, is never cleared. UPDATE granted on `label_kn`, `label_en`, `retired_in_version` and `placeholder` only. |
 | `consent_notice` | `version` integer, primary key; `text_kn`, `text_en` text; `text_hash` text; `kn_reviewed`, `legal_reviewed` boolean, default false; `created_at` timestamp | The texts never change. New wording is a new notice version. UPDATE granted on `kn_reviewed` and `legal_reviewed` only. |
 | `sub_community` | `code` text, primary key; `name_kn`, `name_en` text; `position` integer; `is_other` boolean, true on exactly one row; `placeholder` boolean; `first_version` integer; `retired_in_version` integer, null while in use | Retired, never removed. `code`, `is_other` and `first_version` never change. UPDATE granted on `name_kn`, `name_en`, `position`, `placeholder` and `retired_in_version` only. |
 

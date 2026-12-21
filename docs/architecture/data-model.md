@@ -30,7 +30,8 @@ Stage numbers show where each group is created.
 | Workflows | `approval_request`, `approval_decision`, `held_review`, `correction_request`, `correction_item`, `duplicate_candidate`, `privacy_request`, `erasure_list`, `erasure_list_copy`, `quality_flag`, `verification_call`, `already_counted_check`, `extract_job`, `extract_freeze`, `extract_download_ticket` | Each step audited | S15, S33, S37 to S40, S47 |
 | Messages | `announcement`, `announcement_recipient`, `push_registration`, `push_send`, `member_alert_preference` | Kept to closure | S26, S41, S55 |
 | Operations | `audit_event`, `audit_checkpoint`, `device_report` (each member file's latest check-in report, one row per file ID, replaced only by a report with a higher counter: PA-32, PA-33), `phone_event` (what a phone reported that needs attention, inserted once by its phone-made ID, never replaced), `receipt_log`, `secured_marker`, `resend_instruction`, `daily_total`, `duplicate_scan_state` (one row: how far duplicate scoring has read), `backup_run`, `reconciliation_run`, `rebuild_run`, `job`, `job_schedule`, `idempotency_key`, `config`, `diagnostic_event`, `alert_state`, `alert_event`, `status_card_viewer`, `weekly_sheet`, `weekly_sheet_row`, `export_run` | Added; audit kept a year or more; by-products pruned by the retention function (section 3) | S02, S08, S17, S30, S34, S37, S42, S43, S45, S47, S49 |
-| Reports (switched off) | `report_household_summary`, `report_person_summary`, `report_collector_summary` | Written only while `report_summaries_enabled` is true; empty in the first release | S48 |
+| Reports (switched off) | `report_household_summary`, `report_person_summary`, `report_collector_summary` | Written only while `report_summaries_enabled` is true; empty in the first release; switched on in S63 | S48 |
+| Desktop (after the first release) | `desk_grant`, `desk_computer`, `member_totp`, `export_series`, `desk_export_run`, `desk_export_chunk`, `desk_file_save`, `desk_file_erasure_notice`, `constituency` | Grants and computers changed by owners and audited; export rows added and moved through their states; nothing deleted | S58, S60, S64, S66, S67 |
 
 Each stage that adds a table adds it here in the same commit (W-06). The exact columns are in the stage file and, once built, in `docs/data-dictionary.md`.
 
@@ -43,7 +44,7 @@ Each stage that adds a table adds it here in the same commit (W-06). The exact c
 - **First commit wins** (PA-35). When two people change the same member, role, organisation or request at once, the first to commit wins; the second is refused and shown the current state. Nothing is merged. A member row carries a version for this.
 - **Erasure** is the one path that blanks stored bytes. One database function does it, callable only with the ID of an approved erasure request. It blanks the personal fields in the register and history, replaces the submission's bytes with a marker that keeps the hash, and adds the ID to `erasure_list`. The list is also written to write-once storage off-site, is applied again after any restore, and is checked by the sync route on every insert.
 - Every household row carries its village, hobli, taluk and district IDs, so "inside my area" is an indexed filter in the query.
-- Indexes from the first stages: area and status; collector and date; mobile number; name key; ledger number. Report indexes are added when the analytics application needs them.
+- Indexes from the first stages: area and status; collector and date; mobile number; name key; ledger number. Report indexes are added when the desktop application needs them.
 
 ## 4. The projector and the rebuild
 
@@ -101,6 +102,8 @@ The phone's structure has a version number; the record bytes have their own form
 
 One `job` table read with `FOR UPDATE SKIP LOCKED` by the one worker, with run-at time, attempts and a unique key, and a `job_schedule` table for the nightly and periodic jobs. No queue library and no broker.
 
-## 11. Built now for the analytics application
+## 11. Built now for the desktop application
+
+The desktop application (PA-40, ADR-0044) reads through the change feed of section 3 and the version rows, so it needs no new register column (ADR-0045). `person.lives_district_id` (PA-42) and the route registry's `client` field (PA-43) are added in the first release.
 
 As master plan Part 10: coded columns for every profile answer, added answers searchable by question code, daily totals per area, the name key and mobile index, the job queue, the approvals mechanism, the audit trail and the file store. The permissions reserved for analytics exist in the model, switched off. `session.client_kind` is reserved so the later application can sign in beside the phone app.

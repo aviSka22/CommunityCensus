@@ -29,7 +29,7 @@ Requirement codes delivered here: MA1 (the data and the bundled shapes), MA2 (th
 
 - The map screen, its two views, the list beside it, the card sheet, assignment and invite from the card: [S36](S36-map-screen-assignment.md).
 - Sending an announcement from the card: S55 (this stage's card answer says whether the caller may).
-- Hobli, village, ward and constituency shapes; population maps; a dot for a household: not in the first release (Part 13; analytics item A08).
+- Hobli, village, ward and constituency shapes; population maps; a dot for a household: not in the first release (Part 13; the desktop application, S67).
 - The state outline: nothing in the first release draws or queries it, so it is not loaded.
 - Kannada names and aliases of districts and taluks: loaded by S14. The one-page procedure for updating place lists: S46.
 - Any change to a file under `data/boundaries/`: never, by any stage.

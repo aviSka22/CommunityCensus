@@ -35,7 +35,7 @@ A restore raises the ledger epoch (sync-protocol section 10). The desktop treats
 
 ## 3. Reading records
 
-- **Lists** come a page at a time, by keyset on (area, household ID) or (receipt ledger number), never by offset. A page is at most 200 households. The area limit is inside the query (security.md section 6).
+- **Lists** are offered at taluk level and below (engineering default, S61); they come a page at a time, by keyset on (area, household ID) or (receipt ledger number), never by offset. A page is at most 200 households. The area limit is inside the query (security.md section 6).
 - **A record opened** shows the household, its people and its versions. Opening a named record is audited (`record.read_named`), as Part 22 requires; a list page is audited once per page with the IDs it returned.
 - **Search** terms travel in a request body, never a URL. Search by name uses the name key of S37; by mobile number, the exact index; by household reference, exact; by village, the area index. Results are pages of 50.
 
@@ -68,7 +68,7 @@ The danger is a desk query or export taking database time, connections or worker
 
 | Measure | What it does |
 | --- | --- |
-| A reading login, `census_reader` | SELECT only on the tables the desktop reads; column grants leave out `submission.payload`; a statement timeout of 20 seconds and an idle-transaction timeout of 30 seconds, set on the login |
+| A reading login, `census_reader` | SELECT only on the tables the desktop reads; column grants leave out `submission.payload`. Column grants cannot hide keys inside the JSON of version rows, so a field allow-list in the reports module decides every field that leaves the server, and tests check that no coordinate, note or flag leaves; a statement timeout of 20 seconds and an idle-transaction timeout of 30 seconds, set on the login |
 | A separate desk process | The same server image run in a fourth mode, `desk`, beside `api`, `worker` and `migrate` (PA-16), on its own host name, with its own small connection pool. Only routes declared `client: desk` are mounted in it; the phone API mounts none of them. A desk surge can exhaust only the desk process. |
 | The standby, where the host gives one | The desk process reads the readable standby; it writes (grants, export runs, audit) to the primary through a second, tiny pool. Before serving an export chunk it checks the standby has replayed at least to the run's H. |
 | Limits | At most 4 heavy statistics queries and 3 export chunk streams at once across the desk process, 2 requests at once per person; over the limit, the answer is `try_later` with a wait (configuration, engineering defaults) |

@@ -33,7 +33,7 @@ Requirement codes delivered here: QL2, QL6, CO9 (the server layer; the on-phone 
 - The on-phone warning and the "already counted" check: [S15](S15-location-duplicate-warnings.md).
 - "A high share of duplicates" on the quality marker: [S40](S40-quality-marker-verification-calls.md).
 - Withdrawal of a made-up record, and erasing linked duplicates together: [S39](S39-withdrawals-erasure-family-requests.md).
-- Search, bulk handling and desk tools for duplicates: the analytics application (A05, A07).
+- Search, bulk handling and desk tools for duplicates: the desktop application (desk tools: outline item A05; search: S62).
 
 ## Dependencies and inputs
 

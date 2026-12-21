@@ -28,7 +28,7 @@ Expected users (Part 22, owner requirement 2026-12-21): owners, super admins, ad
 | Languages | English and Kannada, the same i18n mechanics and glossary as the phone app (system-overview section 3) | Engineering default |
 | Server contract | `docs/contracts/reports-v1.md` (S48), extended by S58; desk sign-in under `/v1/desk/` | Engineering default |
 | Local data | One encrypted SQLite file per member per computer (section 5) | Engineering default |
-| Charts and maps | Chosen in S67 and S68 from libraries that work offline with no outside service; maps draw the committed boundary files (ADR-0013), never a map provider's tiles | Engineering default |
+| Charts and maps | Chosen in S67 and S68, by written criteria recorded in those stages, from libraries that work offline with no outside service; maps draw the committed boundary files (ADR-0013), never a map provider's tiles | Engineering default |
 | Packaging | Signed installers: Windows (code-signing certificate), Mac (Developer ID, notarised). Linux not planned. | Engineering default; certificates are inputs at G4 |
 | Updates | Signed updates published from CI after a second person's review, the same two-person rule as phone updates (S29) | Engineering default |
 
@@ -87,15 +87,15 @@ All additive (data-model section 9). Every route is declared in the route regist
 
 | Stage | Tables | Routes |
 | --- | --- | --- |
-| S58 | `desk_grant` (member, rights, given by, approval, starts, expires, ended, version); `desk_computer` (member, label, platform, app version, bound, last seen, revoked, wrapped key part); the reading login; desk `config` rows; approval kind `desk_export_grant` | `GET /v1/desk/me`; `GET`, `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end` |
-| S60 | `member_totp` (member, wrapped secret, confirmed, last used step) | `POST /v1/desk/session/otp`, `/verify`, `/refresh`, `/end`; `POST /v1/desk/totp`; `POST /v1/desk/computers`; `GET /v1/desk/computers/{id}/key-part` |
+| S58 | `desk_grant` (member, rights, given by, approval, starts, expires, ended, version); `desk_computer` (member, label, platform, app version, secret hash, wrapped key part and wrap key ID, bound, last seen, revoked); `session.desk_computer_id`; desk proof columns on `approval_decision`; the reading login; desk `config` rows; approval kind `desk_export_grant` | `GET /v1/desk/me`; `GET /v1/desk/grants`, `/grants/candidates`; `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end`, `/decisions` |
+| S60 | `member_totp` (member, wrapped secret, confirmed, last used step); `otp_code.purpose` (`phone` or `desk`, default `phone`) | `POST /v1/desk/session/otp`, `/verify`, `/refresh`, `/end`; `POST /v1/desk/totp`, `/totp/reset`; `GET`, `POST /v1/desk/computers`; `POST /v1/desk/computers/{id}/revoke`; `GET /v1/desk/computers/{id}/key-part` |
 | S61 | None | `GET /v1/reports/areas/{area_id}/households`; `GET /v1/reports/records/{household_id}`; `GET /v1/reports/freshness` |
-| S62 | None | `POST /v1/reports/records/search` |
+| S62 | The search proof indexes S48 recorded for Q22 to Q25 | `POST /v1/reports/records/search` |
 | S63 | Report indexes (from S48's list), summaries switched on | `GET /v1/reports/totals` |
-| S64 | `export_series`, `desk_export_run`, `desk_export_chunk` | `GET`, `POST /v1/reports/export-series`; `POST /v1/reports/export-series/{id}/runs`, `/close`; `GET /v1/reports/exports/{run_id}`; `GET /v1/reports/exports/{run_id}/chunks/{n}`; `POST /v1/reports/exports/{run_id}/complete` |
+| S64 | `export_series`, `desk_export_run`, `desk_export_chunk`; the export proof indexes S48 recorded for Q35 to Q38 | `GET`, `POST /v1/reports/export-series`; `POST /v1/reports/export-series/{id}/runs`, `/close`; `GET /v1/reports/exports/{run_id}`; `GET /v1/reports/exports/{run_id}/chunks/{n}`; `POST /v1/reports/exports/{run_id}/complete` |
 | S66 | `desk_file_save`; `desk_file_erasure_notice` | `POST /v1/reports/exports/{run_id}/saves`; `GET /v1/reports/saves/notices`; `POST /v1/reports/saves/{id}/deleted` |
-| S67 | Constituency links on villages (`area.assembly_id`, `area.lok_sabha_id`), from an input list | None beyond `totals` with constituency dimensions |
-| S68 | None (saved views are kept on the computer) | `GET /v1/reports/trends`; `GET /v1/reports/collectors` |
+| S67 | `constituency` (assembly and Lok Sabha, number, names); links on villages (`area.assembly_id`, `area.lok_sabha_id`), from an input list | None beyond `totals` with constituency dimensions |
+| S68 | None (saved views are kept on the computer) | `GET /v1/reports/trends`; `GET /v1/reports/collectors`; both take S63's `save` mode for an audited PDF of aggregates |
 | S69 | None | `GET /v1/reports/audit`; `GET /v1/reports/export-register` |
 
 The phone app's routes, tables and behaviour do not change in Phases 7 to 10.

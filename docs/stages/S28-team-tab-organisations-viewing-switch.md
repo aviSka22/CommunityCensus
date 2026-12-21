@@ -28,7 +28,7 @@ Requirement codes delivered here: PE4, PE6, PE9 (the leader's view of a profile)
 **Out of scope.**
 - Basic counts and the Area overview (where the switch's entry row later sits): S34. Figures per member and the quality marker on these lists: S34, S40. The map and the taluk card: S36.
 - Reviews and their task reads: S37, S38, S40. The record actions themselves: S38, S39. Approvals and its row: S33. The status card: S42. Emergency suspension: S41. The reading alarm: S41.
-- Lifecycle actions: [S27](S27-member-lifecycle-held-list.md). Searching records by name or field: the analytics application (`records.search`, reserved).
+- Lifecycle actions: [S27](S27-member-lifecycle-held-list.md). Searching records by name or field: the desktop application (`records.search`, reserved).
 
 ## Dependencies and inputs
 

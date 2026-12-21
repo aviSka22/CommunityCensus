@@ -29,7 +29,7 @@ Requirement codes delivered here: CO3 (the place step). It also supplies the are
 
 **Out of scope.**
 - Shapes, LGD and KGIS codes on the district and taluk rows, and the repair of the Kolar shape: S35. The map: S36.
-- Assembly and Lok Sabha links: the analytics application (A08). The columns exist, empty.
+- Assembly and Lok Sabha links: the desktop application (S67). The columns exist, empty.
 - Assignments that point at areas: S22. Counts by area: S34.
 - Moving the place fetch into the check-in: S17. The runbook for updating place lists: S46.
 - The sub-community list: S10 (TESTED before this stage starts). Choosing the official source of the lower lists: decision D5, an input.

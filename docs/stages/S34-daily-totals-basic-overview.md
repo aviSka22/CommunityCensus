@@ -10,7 +10,7 @@ Phase 4: Map, basic overview and quality essentials (master plan Stage 4). Templ
 
 **Goal.** Each leader sees a handful of plain numbers for their own area: households and people counted, active and inactive collectors, the same figures one level down, records waiting on phones as last reported (an area total only), and a rough coverage figure against an expected number a leader entered. A member's activity is judged only from households the server holds; no time a phone was seen is kept or shown (PA-29). The data team sees the state's numbers from their own area of the app. Every figure shows when it was refreshed. All of it is served from one table of daily totals that the worker keeps current.
 
-**Why.** Leaders must be able to tell whether an area is moving. The server does all the counting and sends a phone a few numbers, never the records behind them (Part 13, the basic overview; Part 11, caching and "what is kept off the phone"). The same table later serves the map (S35), the status card (S42), the weekly sheet (S47) and the report summaries of the analytics application (Part 10, "fast totals").
+**Why.** Leaders must be able to tell whether an area is moving. The server does all the counting and sends a phone a few numbers, never the records behind them (Part 13, the basic overview; Part 11, caching and "what is kept off the phone"). The same table later serves the map (S35), the status card (S42), the weekly sheet (S47) and the report summaries of the desktop application (Part 10, "fast totals").
 
 Requirement codes delivered here: MA3, MA4, MA5.
 
@@ -33,7 +33,7 @@ Requirement codes delivered here: MA3, MA4, MA5.
 
 - Staffing and activity figures per taluk, the taluk card and the map: S35, S36.
 - The "needs a look" marker on team lists: S40. Counts of reviews waiting on the Team landing: S27, S33, S37, S38.
-- The status card: S42. The weekly totals sheet: S47. Report summaries, trends and filters: S48 and the analytics application. The overview under full load: S51.
+- The status card: S42. The weekly totals sheet: S47. Report summaries, trends and filters: S48 and the desktop application. The overview under full load: S51.
 - The Forms row and the Corrections to apply row of the Data team landing: S56, S38.
 - The declined tally: stored since S17, shown on no screen in the first release (OQ-11).
 - Demographic breakdowns, filters, data tables, charts, comparisons, downloads, rankings of members: never in the app (Part 13).

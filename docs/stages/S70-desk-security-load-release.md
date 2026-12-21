@@ -205,7 +205,7 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 
 ## Master plan sections implemented
 
-- Part 16: test 9 (the outside security test repeated for the analytics application); the severity table.
+- Part 16: test 9 (the outside security test repeated for the desktop application); the severity table.
 - Part 22: keeping it fast without touching the phones; who gets in; downloads' controls as amended. ROADMAP gate G4. PA-40; PA-41; ADR-0044; ADR-0048.
 
 ## Progress notes

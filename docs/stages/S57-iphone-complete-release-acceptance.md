@@ -27,7 +27,7 @@ Requirement codes delivered here: none new; completes the first release and prov
 
 **Out of scope.**
 
-- New features; tablet-specific layouts (X03); the analytics application (A01 to A10); closure tools (C01).
+- New features; tablet-specific layouts (X03); the desktop application (S58 to S70, after G3); closure tools (C01).
 - Announcements and the Forms area themselves: S55, S56 (used and re-run here, not changed). Load and security tests: S51, S52 (the server is shared).
 - Uploading, Apple's review and the Play roll-out: people at G3 ([X] rows).
 
@@ -248,7 +248,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 
 ## Handoff
 
-- **The committee** receives the complete first release, the signed checklist and the evidence. **C01** builds on the 1.1.0 tag; **M01** reruns this stage's iPhone suite; **A01** starts from S48's contract.
+- **The committee** receives the complete first release, the signed checklist and the evidence. **C01** builds on the 1.1.0 tag; **M01** reruns this stage's iPhone suite; **S58** starts from S48's contract.
 - Stand-ins left: none in the build. Real accounts, Apple's answers and the device set are recorded at G3.
 
 ## Open decisions

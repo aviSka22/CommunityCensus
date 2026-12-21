@@ -52,4 +52,4 @@ Erased households appear as empty numbered rows, exactly as in the register. "No
 
 ## 6. What it is for later
 
-The closure tools (C01) use the same script for the final archive. The analytics application reads the live database through the reports contract, not the export.
+The closure tools (C01) use the same script for the final archive. The desktop application's exports ([desktop-exports.md](desktop-exports.md)) use the same file conventions but read the live database through the reports contract, not the export.

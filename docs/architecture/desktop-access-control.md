@@ -19,9 +19,10 @@ A desk request is answered only if all three pass, in the one permission check (
 | `export` | Export series with the profile field group only (no names, no numbers) | An owner, confirmed by a different owner (approval kind `desk_export_grant`, ADR-0027) | Their assignment areas |
 | `export_named` | Add the named field group to their series | As `export` | Their assignment areas; the whole state only for owners and super admins (Part 22: nobody reaches statewide named data by default) |
 | `export_contact` | Add the contact field group: mobile numbers of households that consented to contact | As `export` | As `export_named` |
-| `audit` | Audit search, the export register, desk grant lists | Owners for owners and super admins only | State |
+| `audit` | Audit search (owners and super admins); the export register and desk grant lists (owners only, S58's `desk.audit`) | Owners | State |
 
-- **Expected holders** (engineering default): owners, super admins and the data team, state; admins, their district or the state as assigned. Other senior people only if the owner adds the analyst role (OQ-36).
+- **Expected holders** (engineering default): owners, super admins and the data team, state; admins, their district or the state as assigned. Other senior people only if the owner adds the analyst role (OQ-36). Because statewide named data is only for owners and super admins, the data team (which holds the state) never holds `export_named` or `export_contact`. At least two owners must exist before anyone has an export right, since nobody confirms their own request.
+- The desk `records` right takes the place of the phone app's viewing switch (PA-14) for desk reads: the switch governs browsing in the app only (engineering default, for the owner to confirm).
 - A grant lasts 180 days and is renewed by an owner after looking at the holder's export register; an expired grant stops every series (engineering default).
 - A grant is ended by any owner at once, with a reason; ending a grant, a suspension, or the end of the member's role stops every desk request and makes their local datasets unopenable (desktop-application section 5).
 - **Keep it simple** (owner instruction, 2026-12-21): no extra approval for each export run, each view or each saved file. The second owner is asked once, when the export right is given. Every run and every save is still logged and shown to owners.
@@ -40,12 +41,12 @@ Collector identities are shown to admins and above only, in the collector report
 
 ## 4. Small numbers and aggregation
 
-- Below taluk level, a cell under 5 is shown as "fewer than 5" to anyone without `records` (Part 22). Totals are computed after suppression so the hidden cell cannot be worked out from one table (engineering default: the second-smallest cell in the row is also hidden when only one is suppressed).
+- Below taluk level, a cell under 5 is shown as "fewer than 5" to anyone without `records` (Part 22). Totals are computed after suppression so the hidden cell cannot be worked out from one table (engineering default: when one cell of a row or a column is hidden, the next-smallest cell of that row or column is hidden too, and row and column totals are checked so no hidden cell can be worked out by subtraction).
 - Maps colour districts and taluks only; hobli and village maps wait for their boundaries (D5) and follow the same rule.
 
 ## 5. Audit and the owners' view
 
-Every desk action writes an audit entry with IDs and codes only (security.md section 9): sign-in and computer binding; each list page and each named record opened (`record.read_named`); each search (its kind, never its terms); each statistics query's filters as codes; each export run created, chunk served, run verified or failed; each file saved with its purpose and save ID; each grant given, renewed, ended. A reading alarm like the app's (security.md section 10) fires for more than 300 named records opened in an hour. Owners see in the daily digest: desk sign-ins, runs, saves and alarms. Audit is kept at least one year (master plan Part 10; the Rules' one-year minimum, section 6).
+Every desk action writes an audit entry with IDs and codes only (security.md section 9): sign-in and computer binding; each list page and each named record opened (`record.read_named`); each search (its kind, never its terms); each statistics query's filters as codes; each export run created, chunk served, run verified or failed; each file saved with its purpose and save ID; each grant given, renewed, ended. A reading alarm like the app's (security.md section 10) fires for more than 300 named records read in an hour, counting every named row on a list page as well as each record opened, and a search alarm fires for more than 100 searches in an hour (engineering defaults). Owners see in the daily digest: desk sign-ins, runs, saves and alarms. Audit is kept at least one year (master plan Part 10; the Rules' one-year minimum, section 6).
 
 ## 6. Indian law: what is known, and what a lawyer must confirm
 

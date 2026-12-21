@@ -26,7 +26,7 @@ Requirement codes delivered here: OP3.
 - Screens "+ Named data request" and "+ Weekly totals sheet"; their rows on the Team landing.
 
 **Out of scope.**
-- Self-service downloads, filters and reports: the analytics application (A04). The full portable export: [S49](S49-portable-export-data-dictionary.md).
+- Self-service downloads, filters and reports: the desktop application (S64 to S66). The full portable export: [S49](S49-portable-export-data-dictionary.md).
 - Approving: S33's Approvals screen (used, not changed). The breach page itself: S46.
 - Load figures for the script on 30 lakh people: [S51](S51-load-performance-testing.md). Scripted attacks on these routes: [S52](S52-security-testing-hardening.md).
 

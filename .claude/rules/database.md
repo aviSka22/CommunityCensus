@@ -26,6 +26,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 ## The register
 
 - Household and person rows change only when the projector applies a ledger event. Every change adds a version row.
+- **The change feed** (PA-43, ADR-0045): every event that changes the register names the household as its ledger subject and writes its version rows with that event's ledger number. The desktop's exports read "state as of ledger number H" from version rows and find changes from the ledger alone, so a register change outside an event is a defect. Derived columns filled outside an event (`name_key`, `out_of_area`, `form_seconds`) are never exported.
 - The register must always be rebuildable from submissions and ledger. Do not store in it anything that cannot be derived from them or from logged workflow events.
 - Household and person IDs come from the phone and never change. Supplied codes (LGD, KGIS) are attributes, never keys.
 - Every household row carries village, hobli, taluk and district IDs. "Inside my area" is a filter in the query, never applied afterwards.
@@ -35,6 +36,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 ## Logins
 
 - The application login cannot delete rows, empty tables or change structure. A separate release login runs migrations. Neither is a superuser, and CI runs migrations as a non-superuser.
+- From S58 a reading login, `census_reader`, serves the desktop: SELECT only, no submission bytes, a statement timeout (ADR-0048). Large indexes on live tables are built `CONCURRENTLY`, one per migration; the release login may drop only an invalid index left by its own failed concurrent build (S63).
 
 ## Changing structure
 
