@@ -49,7 +49,7 @@ Reached through them: `submission`, `household`, `person`, the ledger and S02's 
 
 | Input | Stand-in until it arrives |
 | --- | --- |
-| The lawyer's view on erasure by blanking and on who may ask for a family (D3) | The design follows the plan; the [X] row waits at G1 |
+| The lawyer's view on erasure by blanking and on who may ask for a family (D3) | The design follows the plan; the [F] row waits at G1 |
 | Named owners and super admins (D6) | Synthetic members of the permission world |
 | Write-once storage on the chosen host (D14) | The S3-compatible store with object lock in the local stack (S03) |
 | Kannada wording (OQ-16) | Written in the session, marked awaiting review |
@@ -237,7 +237,7 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 - **S40** registers the `verification_call` source of a withdrawal, classes its columns, and adds its call result to the canary test.
 - **S41** delivers the alerts and digest lines marked here. **S43** replays the two events in the rebuild. **S44** calls `tools/erasure/reapply` in `reopen` and reads the list length into the manifest. **S47** and **S49** never export a blanked value; S49 exports `privacy_request` without notes.
 - **S50** describes families' requests (topic 5). Every later stage that adds a personal column classes it, or CI fails.
-- **For the pilot's families.** A pilot family's correction or erasure request waits on S30's families' request page with its 90-day due date. If, 60 days after a request, S38 and S39 are not yet on live, the technical team tells the owners, who decide how the legal duty is met (master plan Part 9). One way is to release the server side and screens of S33 to S39 early, through S29's release gate, to the owners and leaders who need them; that is an exception to the gate rule, which only the owners can make (ROADMAP, "Release gates"). Nothing is changed by hand in the database.
+- **For the pilot's families.** A pilot family's correction or erasure request waits on S30's families' request page with its 90-day due date. S38 and S39 reach the pilot's leaders and owners on live as soon as they are TESTED, through S29's release gate, like all later work for people already let in (ROADMAP, "Release gates"). If, 60 days after a request, they are still not on live, the technical team tells the owners, who decide how the legal duty is met (master plan Part 9). Nothing is changed by hand in the database.
 - Stand-ins left: write-once storage on the local stack (G1, D14); the lawyer's view (G1, D3); Kannada awaiting review (G2).
 
 ## Open decisions

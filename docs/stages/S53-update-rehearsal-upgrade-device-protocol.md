@@ -171,7 +171,7 @@ Fixtures: `upgrade-seed-full`, the per-build seed flows, `soak-2000` (S21), `ota
 - [A] `ops/release/ota-rehearsal-report` prints, for each flagged phone of the fixture, equal state counts before and after, and writes 1 audit entry.
 - [A] The canary of S30 finds 0 marked values over the three workflows.
 - [A] The device protocol names at least eight device classes and every step has a pass mark that is a number or yes or no (checked by script).
-- [X] The rehearsal passes on the hosted update service with the real signing key, on the preview pilot channel, with publish, share, halt and roll-back. Stand-in: the stand-in server. Runbook: `ota-update.md`.
+- [X] The rehearsal passes on the hosted update service with the real signing key, on the preview pilot channel, with publish, share, halt and roll-back; or, if the plan tier is not taken (OQ-27), the same rehearsal passes for wording served from the census server. Stand-in: the stand-in server. Runbook: `ota-update.md`.
 - [X] The candidate, uploaded to a Play internal track, updates a phone that holds the pilot build from the closed track, with its waiting records and drafts intact. Stand-in: the upgrade job with one signing key. Runbook: `release-app.md`, part A.
 - [F] A staged update reaches at least 5 real phones of the pilot group, is rolled back, and the report shows equal state counts before and after for every one of them.
 - [F] The device protocol passes on every Android phone and the Android tablet of the device set, each step recorded with model and system version, with no record lost or doubled. The iPhones and the iPad follow in S57.

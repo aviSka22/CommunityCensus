@@ -183,8 +183,8 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 - [X] The Android build is signed with the organisation's upload key and the app is enrolled in Play App Signing (`release-app.md`, part A). Stand-in: the run's key.
 - [X] A signed IPA is built with the organisation's Apple credentials (`release-app.md`, part B). Stand-in: the simulator build and the unsigned archive. Needed for an iPhone pilot only if the Apple account is ready (S31); required at Gate G3.
 - [X] The same tag builds on the build service (`release-app.md`, part C). Stand-in: the local path.
-- [X] Publish, share, halt and roll-back work on the hosted update service with the real signing key (`ota-update.md`). Stand-in: the stand-in server.
-- [X] The production update channel is a protected CI environment whose reviewer is not the requester (`ota-update.md`, step 1). Stand-in: the guard's check.
+- [X] Publish, share, halt and roll-back work on the hosted update service with the real signing key (`ota-update.md`), or it is recorded that the plan tier is not taken and code updates are switched off (OQ-27). Stand-in: the stand-in server.
+- [X] The production update channel is a protected CI environment whose reviewer is not the requester (`ota-update.md`, step 1), or it is recorded that code updates are switched off (OQ-27). Stand-in: the guard's check.
 - [X] The Play-signed universal APK can be downloaded, and installs over a Play install with no uninstall (`release-app.md`, part D). Not verified until the first upload; if Play does not offer it, the direct route is recorded as unavailable.
 - [X] A second copy of the archive is kept in the hosted file store (`release-app.md`, part E). Stand-in: the compose store.
 - [F] Two named people hold each signing key, the update key and each store account from the moment it is created; `ops/secrets-inventory.md` names them.

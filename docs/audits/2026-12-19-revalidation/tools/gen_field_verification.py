@@ -17,20 +17,35 @@ rm = open("docs/ROADMAP.md", encoding="utf-8").read()
 names = {m.group(1): m.group(2) for m in re.finditer(r"^\| \[(S\d\d)\]\(stages/([^)]+)\)", rm, re.M)}
 assert len(names) == 57
 def gate(n): return "G1" if n <= 31 else ("G2" if n <= 54 else "G3")
+# Row IDs are never reused. Where criteria were reclassified from [A] to [X]
+# after their stage's rows were numbered, the rows numbered first keep their
+# numbers (these criterion ordinals, in row order) and the new rows follow
+# (third audit AUD3-R4-15, AUD3-R3-02).
+PINNED = {"S48": [15, 16], "S49": [], "S51": [16, 17, 18, 19]}
 rows = {"G1": [], "G2": [], "G3": []}; pilot = []; counts = {"F": 0, "X": 0}
 for sid in sorted(names):
     p = os.path.join(root, "docs/stages", names[sid]); s = open(p, encoding="utf-8").read()
     m = re.search(r"^## Acceptance criteria\n(.*?)(?=^## )", s, re.M | re.S)
-    k = 0
+    found = []; ordinal = 0
     for l in m.group(1).split("\n"):
-        mm = re.match(r"\s*(?:[-*]|\d+\.)\s*\[(F|X)\]\s*(.+)", l)
+        mm = re.match(r"\s*(?:[-*]|\d+\.)\s*\[(A|F|X)\]\s*(.+)", l)
         if not mm: continue
-        k += 1; counts[mm.group(1)] += 1
-        text = mm.group(2).strip().replace("|", "/")
+        ordinal += 1
+        if mm.group(1) == "A": continue
+        counts[mm.group(1)] += 1
+        found.append((ordinal, mm.group(1), mm.group(2).strip().replace("|", "/")))
+    number = {}
+    for o in PINNED.get(sid, []):
+        number[o] = len(number) + 1
+    for o, _, _ in found:
+        if o not in number: number[o] = len(number) + 1
+    assert set(number) == {o for o, _, _ in found}, sid
+    for o, cls, text in sorted(found, key=lambda f: number[f[0]]):
         named = re.findall(r"\b[Gg]ate (G[123])\b", text)
         closing = re.findall(r"\b(G[123])\)", text)
-        g = named[-1] if named else (closing[-1] if closing else gate(int(sid[1:])))
-        row = (f"FV-{sid}-{k:02d}", f"[{sid}](stages/{names[sid]})", mm.group(1), text)
+        before = re.findall(r"\bbefore (G[123])\b", text)
+        g = named[-1] if named else (closing[-1] if closing else (before[-1] if before else gate(int(sid[1:]))))
+        row = (f"FV-{sid}-{number[o]:02d}", f"[{sid}](stages/{names[sid]})", cls, text)
         if sid == "S32": pilot.append(row)
         else: rows[g].append(row)
 out = []
@@ -40,20 +55,20 @@ The register of every check that a development session and CI cannot make: those
 
 **How it is used**
 
-- Each row sits under the gate that first needs it: the gate its criterion names, otherwise the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57). So a stage's iPhone check can sit under G3 while its other rows sit under G1.
+- Each row sits under the gate that first needs it: the gate its criterion names (\"Gate Gn\", \"(... Gn)\" or \"before Gn\"), otherwise the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57). So a stage's iPhone check can sit under G3 while its other rows sit under G1.
 - A stage is TESTED without these rows. It is ACCEPTED when every one of its rows here has a recorded passing result, which for a stage with a row under a later gate is at that gate.
 - A gate opens only when every row under it has passed, the stages it covers are TESTED, the gate before it is signed, and the owner has signed it off.
 - The person who makes a check fills in Result (pass or fail, with the measured value), Who and Date. Nobody records a result for a check they did not make.
 - A failed check opens a fix, rated by the severity table in `.claude/rules/tests-ci.md`. Severity 1 and 2 fixes come before any new stage.
-- A session that changes a stage's [F] or [X] criteria changes its rows here in the same commit. A new criterion is added at the end of its stage's list, so it takes the next free row number. Row IDs are never reused.
+- A session that changes a stage's [F] or [X] criteria changes its rows here in the same commit. A new criterion is added at the end of its stage's list, so it takes the next free row number. Row IDs are never reused: where a criterion was reclassified to [F] or [X] after its stage's rows were numbered, the earlier rows keep their numbers and the new row takes the next free one.
 - Test builds carry a self-check screen (from S09) that runs the timings and scripted flows and shows the numbers, so most [F] rows take minutes.
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
-Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second audit, before any result existed. [F] rows: %d. [X] rows: %d.
+Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. [F] rows: %d. [X] rows: %d.
 """ % (counts["F"], counts["X"]))
 inputs = {
-"G1": ["The registered body confirmed; its Google Play developer account exists (D2). The Apple account is asked for too (Part 17), but the pilot needs it only for iPhones, through TestFlight", "The lawyer's written view on consent, children and the notice (D3)", "The final form content, the 26 names and the ration card wording (D4)", "Official hobli, village and ward lists loaded (D5)", "A native reader has checked the Kannada wording of the collection flow and the place names (OQ-16, D5)", "Named owners, super admins and data team; the no-misuse rule signed (D6)", "Hosting chosen; test and live environments provisioned by `ops/runbooks/first-deploy.md` (D14)", "SMS sender and OTP template registered; the second OTP route working", "The permanent application ID decided (OQ-22)", "A reference phone in hand, and the Android phones and Android tablet of the device set (master plan Part 16, test 7; the plan's Stage 2)", "Pilot taluks, leaders and trainers named; slips or stickers printed; a place to sync named in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, \"a sync point\")", "The pilot's dates are clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17)"],
+"G1": ["The registered body confirmed; its Google Play developer account exists (D2). The Apple account is asked for too (Part 17), but the pilot needs it only for iPhones, through TestFlight", "The lawyer's written view on the notice, consent and one adult answering for the family, children, erasure by blanking and who may ask for a family, retention, and the hosting contract (D3; Part 9, Part 17 and the plan's Stage 3)", "The final form content, the 26 names and the ration card wording (D4)", "Official hobli, village and ward lists loaded (D5)", "A native reader has checked the Kannada wording of the collection flow and the place names (OQ-16, D5)", "Named owners, super admins and data team; the no-misuse rule signed (D6)", "Hosting chosen; test and live environments provisioned by `ops/runbooks/first-deploy.md` (D14)", "SMS sender and OTP template registered; the second OTP route working", "The permanent application ID decided (OQ-22)", "A reference phone in hand, and the Android phones and Android tablet of the device set (master plan Part 16, test 7; the plan's Stage 2)", "Pilot taluks, leaders and trainers named; slips or stickers printed; a place to sync named in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, \"a sync point\")", "The pilot's dates are clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17)", "The build and update service account in the organisation's name, with two named holders; whether the paid tier for signed updates is taken is recorded (OQ-27)"],
 "G2": ["The outside security test done, with no serious finding open (D14)", "The app's name, logo, colours and store wording (D17)", "Boundary files: terms of use, who prepared them, and a yes to 240 taluks (OQ-14)", "A native reader has checked all Kannada wording", "The Android phones and Android tablet of the device set in hand for the Stage 5 run (S53)", "A second technical person has run a restore alone", "Trainers and support lines ready", "The order of waves agreed, with no field work from 9 to 28 February 2027 (Part 17); a provisional closing date set (D15)", "The go-live checklist of master plan Part 19 signed", "A place to sync named for each taluk of the first wave, and for each later taluk as it is brought in (Part 8; Part 19)"],
 "G3": ["An Apple developer account in the organisation's name; unlisted or public listing chosen (OQ-24)", "The announcement rule signed by senders", "Retention and the closing date decided (D15)", "The iPhones and the iPad of the device set in hand (Part 16, test 7; the plan's Stage 6)"],
 }

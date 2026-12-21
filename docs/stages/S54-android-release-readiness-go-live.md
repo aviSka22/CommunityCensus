@@ -184,7 +184,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 - [A] `store-release-android.md` and the usability protocol pass `check-runbooks`' link and command checks, and the canary finds 0 marked values in every output of this stage.
 - [X] The listing, pictures, content rating, data safety, target audience and access note are entered under the organisation's Play account and the app passes Play's review for production. Stand-in: `check-listing`. Runbook parts B to D. Gate G2.
 - [X] The candidate goes to production by staged roll-out at 10, 50 and 100 percent with the stop conditions watched, and the latest build is raised only at 100. Stand-in: S29's and S53's rehearsals. Runbook part E. Gate G2.
-- [X] A member outside the pilot group installs the app from Google Play in India and signs in by an invitation. Stand-in: the emulator install. Gate G2.
+- [X] A person already let in whose Google account is not on the closed track's tester list (a committee reviewer) installs the app from the production listing on Google Play in India and signs in by their invitation. Stand-in: the emulator install. Gate G2.
 - [X] On the hosted live environment in India the release deployment passes the smoke test after deployment, and the listing's privacy address opens the page. Stand-in: `live-standin`. Gate G2.
 - [F] The second usability round: five to eight older members, after one demonstration, enrol a family of five with a median under 10 minutes; every problem is rated, and those rated 1 or 2 are fixed and checked again before G2.
 - [F] A native reader checks the listing and the privacy page in Kannada, and an owner confirms that the listing names the organisation and carries no government wording (D17).

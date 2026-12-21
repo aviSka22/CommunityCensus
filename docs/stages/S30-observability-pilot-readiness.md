@@ -197,7 +197,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 - [A] `ops/daily-check` prints its nine numbers on the seeded stack, exits with an error when reconciliation is unbalanced, and writes 1 audit entry.
 - [A] The route is in the route registry, the OpenAPI snapshot and the matrix routes file; the contract check and the generated permission tests pass.
 - [A] The three runbook pages hold the six parts the rules require (trigger, first fifteen minutes, steps, who decides, who is told, how recovery is confirmed), checked by script.
-- [A] `check-field-verification` finds 0 [F] or [X] criteria of S01 to S30 without a row, and the 11 inputs for G1 are listed.
+- [A] `check-field-verification` finds 0 [F] or [X] criteria of S01 to S30 without a row, and every input that OPEN-QUESTIONS Part D needs at G1 is listed as an IN-G1 row (13 today).
 - [X] The outside uptime check watches the hosted test and live hosts, and stopping the test API raises a phone call to two people within 5 minutes. Stand-in: the receiver. Runbook: `monitoring-setup.md`, part A.
 - [X] Each nightly job on the hosted hosts has a heartbeat monitor, and a job skipped on test raises an alert. Stand-in: the receiver. Runbook part B.
 - [X] The expiry check reads the real certificate, and the domain's renewal date is entered. Stand-in: test certificates. Runbook part C.

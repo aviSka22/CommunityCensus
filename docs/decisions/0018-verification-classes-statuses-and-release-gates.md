@@ -28,7 +28,7 @@
 
 ## What follows from it
 
-- Nothing reaches real members before the gate that covers them is signed. Engineering does not wait at a gate.
+- No one is let in before the gate that covers them is signed. Changed 2026-12-21 (PA-23): later work of TESTED stages reaches people already let in before the next gate, through the release gate in Part 19's order, because that gate's rows measure it. Engineering does not wait at a gate.
 - If CI cannot run an emulator, the affected criteria become [F] and this record is updated. Nothing is skipped silently.
 - A failed [F] or [X] check opens a fix rated by severity. Severity 1 and 2 fixes come before any new stage.
 - Test builds carry a self-check screen, so a person who is not a developer can clear a phase's field rows in minutes.

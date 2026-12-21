@@ -192,7 +192,7 @@ Fixture `announce-world`: a synthetic state of 2 districts, 3 taluks (A, B in di
 - [A] "Send an announcement" shows on the taluk card only when `can.announce` is true, and opens Compose with that taluk chosen.
 - [A] Screen checklist for Compose, Sent with counts, the changed Inbox and notice screen, Alert preferences and the taluk card: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [X] Through the real Firebase project, an Ordinary and an Important announcement reach a real Android phone with ordinary alerts muted: only the Important one alerts, both are in the inbox. Stand-in: the push stand-in. Gate G3 (iPhone in S57).
-- [F] On physical phones, a taluk leader sends to their taluk; a phone with alerts refused shows it at the next open; an Important item stays on Home until "I have read this".
+- [F] On live, in an area opened at G2, a taluk leader sends to their taluk from a physical phone; it reaches only that taluk's members; a phone with alerts refused shows it at the next open; an Important item stays on Home until "I have read this".
 - [F] The senders' announcement rule is agreed by the committee and recorded before the whole state opens.
 
 ## Completion conditions

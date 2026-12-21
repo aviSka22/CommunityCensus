@@ -117,6 +117,7 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | Google Play developer account | Committee, with Avi | CI signing key | G1 |
 | Apple developer account in the organisation's name | Committee, with Avi | Simulator builds | Asked for before the pilot (Part 17), so iPhones can join it through TestFlight; required at G3 (the plan's Stage 6) |
 | SMS sender and OTP template registration | Avi | The stand-in OTP route, on development and test only | G1 |
+| Build and update service account in the organisation's name, with two named holders; whether the paid tier for signed updates is taken (OQ-27) | Avi | The local build path and the stand-in update server | G1 |
 | Hosting account and budget (D14) | Avi | The local production-like stack | G1 |
 | The frozen form, the 26 names, the ration card wording (D4) | Committee | Form version 1 with placeholder names | G1 |
 | Hobli, village and ward lists (D5) | Avi, then the committee | A synthetic list of realistic size | G1 |

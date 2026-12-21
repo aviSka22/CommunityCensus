@@ -164,7 +164,7 @@ Success states do not apply: these screens only inform.
 - [A] The Practice row in Help opens the Practice screen, and Start practice shows the banner (`help-to-practice`).
 - [A] With a topic open, a language change redraws it in the other language with that language's stills.
 - [A] When a still is made to fail, its description shows and the steps stay in order.
-- [A] The secure flag is absent on Help and Help topic and present on Record view straight after.
+- [A] On a production-variant build on the CI emulator, the secure flag is absent on Help and Help topic and present on Record view straight after.
 - [A] A scan of the Help keys and the training documents finds 0 runs of ten digits, apart from the synthetic-form numbers on the practice cards.
 - [A] Screen checklist for Help, Help topic and the Practice Finish state: the states that apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control and still named for screen readers; every target at least 48 by 48; works offline as the screen map says.
 - [A] The six video scripts pass the check: purpose, shot list, narration in both languages, an English narration of 250 to 400 words, a closing rule, and the awaiting-review mark (6 of 6).

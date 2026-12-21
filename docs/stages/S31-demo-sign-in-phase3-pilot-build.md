@@ -157,6 +157,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 | The preflight finds a placeholder or a CI key | The upload is refused and the missing input is named |
 | The store rejects the closed test | The reason is recorded in the acceptance record; a fixed build with a higher number follows |
 | The Apple account is not ready | The pilot runs on Android only. This is recorded, and iPhone members join at G3. |
+| The iPhone checks for the pilot have not passed | iPhones are not in the pilot yet; they join once that row passes, or at G3 |
 | A TestFlight build nears its 90 days | The runbook sets a date by which every pilot iPhone has synced and a newer build is on the channel (release-and-operations section 4) |
 | The hosted restore does not verify | Gate G1 does not open. It is treated as an incident. |
 | A Stage 3 item fails | A fix is rated by severity; the item is run again on a new candidate. The test is never weakened. |
@@ -194,6 +195,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - [X] A real OTP arrives by SMS on the first route and, on the second resend, by the second route. Stand-in: the stand-in OTP route. Runbook part H.
 - [F] On a real Android phone, a person examines a sanchalaka's app storage with developer tools and finds one encrypted database and no readable name or number.
 - [F] On the reference phone, a person walks the Phase 3 script: invite by the share sheet into WhatsApp, onboarding, 5 households offline, sync, and a lost-phone report by the leader.
+- [F] Only if iPhones join the pilot: before any pilot iPhone holds a real family, S21's device protocol passes on a physical iPhone with the TestFlight build, with 0 records lost or doubled, and on that iPhone a reinstall starts as a first run and the code is offered by autofill; otherwise it is recorded that the pilot runs on Android only (Part 16, test 4: the sync failure tests on real phones at every release). Gate G1.
 
 ## Completion conditions
 

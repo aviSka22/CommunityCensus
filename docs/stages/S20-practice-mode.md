@@ -157,7 +157,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - [A] With the practice key removed, and with the file made unreadable, Start practice succeeds, and the check-in reports no set-aside file.
 - [A] The seeded import violation fails the build, and the type test shows the sync engine and the read models refuse the practice store.
 - [A] With 0 real records waiting and 5 practice families held, the waiting queries return 0 after 24 and 48 hours, and no reminder is scheduled and no Home banner shows.
-- [A] The secure flag is absent on every screen under the practice provider and present on Review in real mode straight after Finish practice.
+- [A] On a production-variant build on the CI emulator, the secure flag is absent on every screen under the practice provider and present on Review in real mode straight after Finish practice.
 - [A] Guarded sign-out after a practice session names 0 families and 0 drafts from practice.
 - [A] With two members on one phone, each has their own practice file, and neither session opens the other's.
 - [A] In aeroplane mode, and with the sign-in expired, a practice family of five is completed from Start practice to Finish practice.
@@ -165,7 +165,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - [A] Screen checklist for the Practice screen and the practice Saved screen: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; works offline as the screen map says.
 - [A] The OpenAPI snapshot and the member database's schema version are unchanged by this stage.
 - [F] On the reference phone in aeroplane mode, a person enrols 2 practice families; after reconnecting, the server shows 0 new households and Home says "All sent".
-- [F] On a real Android phone, a screenshot taken during practice succeeds and shows the banner, and a screenshot of a real Review screen taken straight after is refused or blank.
+- [F] On a real Android phone with a production-variant build, a screenshot taken during practice succeeds and shows the banner, and a screenshot of a real Review screen taken straight after is refused or blank.
 
 ## Completion conditions
 

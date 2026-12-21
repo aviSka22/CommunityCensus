@@ -73,7 +73,7 @@ Reached through those (TESTED before this stage starts): S53 (the matrix, `devic
 9. **Protocols for people.** `docs/test-records/phase-6/device-protocol-iphone.md` (S53's protocol plus Face ID or fingerprint, push, reinstall, background sync measured and never relied on) and `listening-protocol.md` (VoiceOver on iPhone and TalkBack on Android over the collection flow, Help, Compose, Sent and the Forms screens, both languages, the largest text).
 10. **Phase 6 record** `docs/test-records/phase-6/acceptance.md` from the first table under Tests; `tools/checks/phase-codes --phase 6`.
 11. **First-release record** `docs/release-records/first-release-acceptance.md`: the evidence table below with, per code, the recorded result of each named criterion. `phase-codes --all` checks [A] criteria only: it fails a code with no delivering stage, a stage not TESTED, or a named [A] criterion without a recorded passing result. It lists each named [F] and [X] criterion with its FIELD-VERIFICATION row and state, and does not fail on them: their results arrive at G3, and the last criterion of this stage checks them there.
-12. **G3 lines** in `docs/go-live-checklist.md`: Stage 6 accepted; Apple's approval, or the owners' note that Android opens alone; the closing date decided (D15); `wave-check` met for waves 2 and 3. Then fixes, each rated and re-run on a new candidate.
+12. **G3 lines** in `docs/go-live-checklist.md`: Stage 6 accepted; Apple's approval, or the owners' plan-amendments row that Android opens alone and the iPhone rows move to a later iPhone release (ROADMAP, "If the whole state must open sooner"); the closing date decided (D15); `wave-check` met for waves 2 and 3. Then fixes, each rated and re-run on a new candidate.
 
 ## Files and modules
 
@@ -231,7 +231,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [F] By ear, VoiceOver on a real iPhone and TalkBack on a real Android phone read the collection flow, Help, Compose, Sent and the Forms screens in order, in Kannada and English, at the largest text size.
 - [F] Every row an earlier stage placed under G3 for an iPhone (S04 VoiceOver, S05 autofill, S06 reinstall, S29 signed IPA, S41 push) has a recorded passing result; Face ID or fingerprint unlock is a step of the iPhone device protocol above.
 - [F] A pilot iPhone holding the TestFlight build with waiting records installs the store build over it and sends them all (if iPhones took part in the pilot).
-- [F] The owners sign gate G3: the whole state opens, or Android opens it alone and the reason is recorded (D8).
+- [F] The owners sign gate G3: the whole state opens, or Android opens it alone, recorded as a plan-amendments row that moves the iPhone rows to a later iPhone release (D8; ROADMAP).
 - [F] On the reference phone, the 1.1.0 release build in the preview variant (the production variant holds no self-check screen), with 500 records stored, meets the four timings of Part 11, each the median of 10 runs on the self-check screen: the app opens in under 3 seconds, Add household in under 1 second, a step changes in under a third of a second, Save in under 1 second (4 of 4). Stand-in: S21's nightly emulator timings (C6). Gate G3.
 - [F] Every [F] and [X] criterion named in the evidence table under Tests (among them EN7's Apple review, OP4's live deployment in India and LA4's timings on the reference phone) has a recorded passing result in FIELD-VERIFICATION (0 without one). Stand-in: the list `phase-codes --all` prints, with each row's state. Gate G3.
 
