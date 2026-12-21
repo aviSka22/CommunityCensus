@@ -80,3 +80,22 @@ Every figure shows when it was last refreshed; nothing is called real time (Part
 - Direct database connections, database copies on a computer, and any second database or analytics engine (Part 11, "Deliberately left out").
 - Desk versions of duplicate review, held records and invitations from a list (Part 22's A05 and part of A09): they write, and stay outline items (after-first-release-outline) until separately justified.
 - Offline desk work, Linux builds, and a public or web version (engineering default).
+
+## 8. What Phases 7 to 10 add to the server
+
+All additive (data-model section 9). Every route is declared in the route registry with `client: desk`, mounted only in the desk process, and checked by the one permission check (security.md section 6). The data routes keep the `/v1/reports/` prefix of the reports contract (S48); sign-in and computers use `/v1/desk/`.
+
+| Stage | Tables | Routes |
+| --- | --- | --- |
+| S58 | `desk_grant` (member, rights, given by, approval, starts, expires, ended, version); `desk_computer` (member, label, platform, app version, bound, last seen, revoked, wrapped key part); the reading login; desk `config` rows; approval kind `desk_export_grant` | `GET /v1/desk/me`; `GET`, `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end` |
+| S60 | `member_totp` (member, wrapped secret, confirmed, last used step) | `POST /v1/desk/session/otp`, `/verify`, `/refresh`, `/end`; `POST /v1/desk/totp`; `POST /v1/desk/computers`; `GET /v1/desk/computers/{id}/key-part` |
+| S61 | None | `GET /v1/reports/areas/{area_id}/households`; `GET /v1/reports/records/{household_id}`; `GET /v1/reports/freshness` |
+| S62 | None | `POST /v1/reports/records/search` |
+| S63 | Report indexes (from S48's list), summaries switched on | `GET /v1/reports/totals` |
+| S64 | `export_series`, `desk_export_run`, `desk_export_chunk` | `GET`, `POST /v1/reports/export-series`; `POST /v1/reports/export-series/{id}/runs`, `/close`; `GET /v1/reports/exports/{run_id}`; `GET /v1/reports/exports/{run_id}/chunks/{n}`; `POST /v1/reports/exports/{run_id}/complete` |
+| S66 | `desk_file_save`; `desk_file_erasure_notice` | `POST /v1/reports/exports/{run_id}/saves`; `GET /v1/reports/saves/notices`; `POST /v1/reports/saves/{id}/deleted` |
+| S67 | Constituency links on villages (`area.assembly_id`, `area.lok_sabha_id`), from an input list | None beyond `totals` with constituency dimensions |
+| S68 | None (saved views are kept on the computer) | `GET /v1/reports/trends`; `GET /v1/reports/collectors` |
+| S69 | None | `GET /v1/reports/audit`; `GET /v1/reports/export-register` |
+
+The phone app's routes, tables and behaviour do not change in Phases 7 to 10.

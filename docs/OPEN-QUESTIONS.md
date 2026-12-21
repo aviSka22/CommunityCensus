@@ -22,6 +22,7 @@ The one place for anything undecided, and for how each earlier question was sett
 | 3 | D15: the closing date and how long named data is kept | A provisional closing date at gate G2 (Part 19's go-live checklist; IN-G2-08); the decision at gate G3, and the closure tools | No closure or retention job exists |
 | 4 | Three go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3) | Each gate | Engineering continues past each gate; no one new is let in until it is signed (ROADMAP, "Release gates") |
 | 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. If they are all that is left, S06 is BLOCKED and the 51 stages after it wait, unless the owner takes the placeholder route in Part F. Brief: Part F. |
+| 6 | OQ-36: whether other senior people, beyond owners, super admins, admins and the data team, may use the desktop application through a read-only analyst role (Part 22 leaves this to the owner) | S58 starts (after the first release) | Desk grants are given only to owners, super admins, admins and the data team |
 
 Defaults the owner may wish to look at, because each is a product choice made on the owner's behalf. No action is needed for work to proceed.
 
@@ -59,6 +60,11 @@ Defaults the owner may wish to look at, because each is a product choice made on
 | "Where are you meeting this family?" is its own first screen, before the notice; a family met somewhere else gets no location reading and is left out of the location quality checks | PA-39; S12, S15, S40 |
 | Two answers on a member's row are preset (gender from the relation, "lives here") and the respondent is preset to the head; the timed trial before the form is frozen checks them against what families said | PA-39; S12, S21 |
 | A phone marked lost is still bound again by the member's own fresh sign-in; the review's proposal never to bind it again was dropped, because one leader can mark a phone lost and a forced reinstall destroys unsent records | PA-34; ADR-0041 |
+| A member who lives elsewhere in Karnataka is asked one optional follow-up: which district. Education, income and land lists are fixed for analysis when the form is frozen (D4) | PA-42; S06, S08, S10, S12 |
+| The consent notice names analysis, statistics and exports to the organisation's authorised officials, in the lawyer's words | PA-43; S13; OQ-37 |
+| Desktop exports: an export right is confirmed once by a second owner, never per run; statewide named data only for owners and super admins; grants last 180 days; coordinates never leave the server; mobile numbers only for households that agreed to contact | PA-41; ADR-0047 |
+| The desktop's local dataset opens only online, so revocation locks it; files saved out are Excel with a password or CSV in an encrypted ZIP unless the person gives a reason | PA-41; ADR-0047; desktop-application section 5 |
+| The desk process reads the standby where the host has one; without one, the primary with limits, and S70 decides whether a standby is needed for G4 | OQ-38; ADR-0048 |
 
 ## Part B. The master plan's decisions
 
@@ -125,6 +131,9 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-33 | Households that reach the server after the census closes (C01) | Default adopted, for C01's planning | The plan says the server "stops taking" households collected after the closing time (Part 15, closing step 3) and that late uploads of households collected before it go to the held list. The outline reads "stops taking" as "stops counting": after-close households are received, receipted and held with reason `after_close`, never refused, because nothing authentic is ever thrown away (sync-protocol section 1, principle 4). The owner may choose to refuse them instead when C01 is planned. Second audit AUD-A-12. Cited by the after-the-first-release outline. |
 | OQ-34 | Undoing a confirmed withdrawal | Default adopted | Not possible: Part 12's list of what can be undone does not include a withdrawal. A household withdrawn by mistake is entered again. The owner may ask for a two-person reversal like the duplicate mark's. Raised by a stage writer (W-09). Cited by S39. |
 | OQ-35 | Who releases households that were uploaded on the credential while a session had expired | Default adopted | Nobody has to: they are released when the same member next signs in on the same phone and that phone lists them by ID and hash at its next check-in (PA-34; ADR-0041). The owner may instead ask for a leader to release them, as for a switched-off member. Households held for a stop or a suspension wait for that decision (PA-38). Raised by the pre-build review of 2026-12-21. Cited by S17, S26. |
+| OQ-36 | A read-only analyst role for the desktop application | **Owner decision**, needed before S58 | Part 22: "Whether to add a read-only analyst role is decided when the application is specified (needs your approval, later)". The owner's message of 2026-12-21 lists "other specifically authorised senior officials" among desk users. If yes: a role with no app rights, assigned to an area by an owner, given desk grants like an admin. If no: only owners, super admins, admins and the data team. S58 is written to take either answer; the role row in the permission matrix is the only difference. |
+| OQ-37 | The lawyer's view of the desktop application | Input (D3 widened) | Two parts. **Before G1**: the consent notice's wording names analysis, statistics and exports to authorised officials (PA-43). **Before G4**: whether copies on officials' computers and pen drives are processing by the organisation; how erasure applies to saved files; how erasure fits the one-year log minimum of the DPDP Rules; whether the CERT-In directions apply to the organisation; names of children in named exports; the risk of being named a significant data fiduciary. Research notes: desktop-access-control section 6. A G1 row (notice) and a G4 row (the rest). |
+| OQ-38 | A readable standby for the desk process | Default adopted | The desk process reads the standby where the host gives one (D14). Without one it reads the primary with the reading login's limits, and S70's hosted load run decides: if sync's 95th percentile stays within 10 percent with desk load, no standby is needed; otherwise a standby becomes a G4 requirement and is recorded here. ADR-0048. |
 
 When something here changes: write the answer and who gave it, change the state, and update the stage files that cite it. Do not delete a row.
 
@@ -155,6 +164,11 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | Boundary files: terms of use, preparer, a yes to 240 taluks (OQ-14) | Avi | The files as supplied | G2 |
 | Trainers and the committee's support people | Committee | None needed for engineering | G2 |
 | The announcement rule signed by senders | Committee | None needed for engineering | G3 |
+| Code-signing for the desktop: a Windows code-signing certificate and the Apple Developer ID (the organisation's Apple account) | Avi, with the committee | Unsigned development builds, on test computers only | G4 |
+| Windows and Mac computers for desktop testing, one of each at least | Avi | CI's Windows and Mac runners | G4 |
+| Assembly and Lok Sabha constituency links for villages | Avi | Synthetic links on the test environment only | G4 (S67) |
+| The lawyer's view of the notice's desk purposes (before G1) and of desk exports (before G4) (OQ-37) | Committee | The design follows desktop-access-control section 6 | G1 and G4 |
+| Named desk users and their grants | Owners | Synthetic members on the test environment | G4 |
 
 ## Part E. What the plan says it could not verify
 

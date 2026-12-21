@@ -2,7 +2,7 @@
 
 One line per stage, in the order the work is done. The order of work lives here and nowhere else. Current position and handoff notes are in [PROGRESS](PROGRESS.md). Detail is in each stage file under [stages/](stages/README.md).
 
-This file holds no dates, hours or history. The master plan's own six stages are called phases here; each is split into stages sized for one focused working session. Why there are 57 stages, and how the earlier 42 map to them, is in [plan-amendments](plan-amendments.md) (PA-18).
+This file holds no dates, hours or history. The master plan's own six stages are called phases here; each is split into stages sized for one focused working session. Why there are 57 stages for the first release, and how the earlier 42 map to them, is in [plan-amendments](plan-amendments.md) (PA-18). Phases 7 to 10 (S58 to S70) are the desktop application, built after the first release (PA-40).
 
 ## Status words
 
@@ -43,15 +43,16 @@ Rules:
 
 ## Release gates
 
-The only points where engineering waits for people. Each gate's checklist is in [FIELD-VERIFICATION](FIELD-VERIFICATION.md): every [F] and [X] criterion is a row there under the gate that first needs it, which is the gate the criterion names, or else the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57). The inputs people supply are rows there too (PA-23).
+The only points where engineering waits for people. Each gate's checklist is in [FIELD-VERIFICATION](FIELD-VERIFICATION.md): every [F] and [X] criterion is a row there under the gate that first needs it, which is the gate the criterion names, or else the gate of its stage's phase (G1 for S01 to S31, G2 for S32 to S54, G3 for S55 to S57, G4 for S58 to S70). The inputs people supply are rows there too (PA-23).
 
 | Gate | Opens | Needs |
 | --- | --- | --- |
 | G1 Pilot | Real members in two taluks use the pilot build | S01 to S31 TESTED; every row under G1 passed: the inputs for the pilot, test and live provisioned by the runbook, and the checks placed there (those of S01 to S31, and S39's record of the lawyer's view); the owner's sign-off |
 | G2 Android opening | First districts on Android | G1 signed; S33 to S54 TESTED; every row under G2 passed, including the pilot's results (S32 ACCEPTED) and the go-live checklist (S54); the owner's sign-off |
 | G3 Complete first release | The whole state, Android and iPhone | G2 signed; S55 to S57 TESTED; every row under G3 passed, including the iPhone checks earlier stages placed there; the owner's sign-off |
+| G4 Desktop application | The desktop application on live data, for the people an owner grants desk access (PA-40) | G3 signed; S58 to S70 TESTED; every row under G4 passed, including the outside security test of the desktop, the hosted load run with desk traffic and the lawyer's view of desk exports; the owner's sign-off |
 
-A gate opens only when every row under it has passed. A stage becomes ACCEPTED when all its rows have passed, so one with a row under a later gate is ACCEPTED at that gate. A gate lets new people in, by invitation: G1 the pilot (its collectors and leaders in the pilot taluks, the owners, super admins and data team, and the committee's reviewers), G2 the first districts, G3 the whole state. Later work reaches people already let in before the next gate, because that gate's own rows measure it (the plan's Stage 4 has the committee review the pilot data in the app; its Stage 5 sends a staged update to the pilot group; its Stage 6 sends a new build to the open areas). Only work of TESTED stages is released this way, through S29's release gate, in Part 19's order (internal testers, then the pilot group, then a share of members, then everyone); a table change released to live before S44 is first rehearsed on a restore target (S31's runbook, part F). Letting in people whom no signed gate has opened is an exception only the owner can make, recorded as a row in [plan-amendments](plan-amendments.md). Engineering does not wait at a gate. Stages after S31 do not depend on S32, so Phase 4 proceeds while the pilot runs; S32 itself is never READY before the owner has signed G1.
+A gate opens only when every row under it has passed. A stage becomes ACCEPTED when all its rows have passed, so one with a row under a later gate is ACCEPTED at that gate. A gate lets new people in, by invitation: G1 the pilot (its collectors and leaders in the pilot taluks, the owners, super admins and data team, and the committee's reviewers), G2 the first districts, G3 the whole state, G4 desk users to live data (before G4 the desktop reaches only the test environment and synthetic data). Later work reaches people already let in before the next gate, because that gate's own rows measure it (the plan's Stage 4 has the committee review the pilot data in the app; its Stage 5 sends a staged update to the pilot group; its Stage 6 sends a new build to the open areas). Only work of TESTED stages is released this way, through S29's release gate, in Part 19's order (internal testers, then the pilot group, then a share of members, then everyone); a table change released to live before S44 is first rehearsed on a restore target (S31's runbook, part F). Letting in people whom no signed gate has opened is an exception only the owner can make, recorded as a row in [plan-amendments](plan-amendments.md). Engineering does not wait at a gate. Stages after S31 do not depend on S32, so Phase 4 proceeds while the pilot runs; S32 itself is never READY before the owner has signed G1.
 
 ## Phase 1. First record end to end (master plan Stage 1)
 
@@ -140,24 +141,49 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S56](stages/S56-forms-area-data-team.md) | The Forms area for the data team | PLANNED | S10, S15, S33, S34, S38, S41, S49, S50 |
 | [S57](stages/S57-iphone-complete-release-acceptance.md) | iPhone verification, the complete release and first-release acceptance | PLANNED | S54, S55, S56 |
 
+## Phase 7. Desktop foundation (master plan Part 22; PA-40)
+
+| Stage | Title | Status | Depends on |
+| --- | --- | --- | --- |
+| [S58](stages/S58-desk-server-surface.md) | Desk server surface: grants, the reading login, the desk process and the contract | PLANNED | S33, S48, S57 |
+| [S59](stages/S59-electron-shell-security-build.md) | Electron shell, security baseline, build, signing and updates | PLANNED | S29, S58 |
+| [S60](stages/S60-desk-sign-in-computers-grants.md) | Desk sign-in, computer binding, idle lock and grants | PLANNED | S58, S59 |
+
+## Phase 8. Reading and counting (master plan Part 22; PA-40)
+
+| Stage | Title | Status | Depends on |
+| --- | --- | --- | --- |
+| [S61](stages/S61-desk-records-browsing.md) | Records: area tree, household lists and detail, freshness | PLANNED | S60 |
+| [S62](stages/S62-desk-search.md) | Record search | PLANNED | S37, S61 |
+| [S63](stages/S63-desk-statistics.md) | Statistics: combinable filters, totals, percentages and crosses | PLANNED | S48, S61 |
+
+## Phase 9. Exports (master plan Part 22; PA-41)
+
+| Stage | Title | Status | Depends on |
+| --- | --- | --- | --- |
+| [S64](stages/S64-export-engine-server.md) | Export engine on the server: series, runs, chunks and checks | PLANNED | S39, S58 |
+| [S65](stages/S65-desk-downloads-local-dataset.md) | Download manager and the encrypted local dataset | PLANNED | S60, S64 |
+| [S66](stages/S66-desk-saved-files-export-register.md) | Saving files, the export register and erasure follow-through | PLANNED | S65 |
+
+## Phase 10. Maps, charts, owner tools and the desktop release (master plan Part 22; PA-40)
+
+| Stage | Title | Status | Depends on |
+| --- | --- | --- | --- |
+| [S67](stages/S67-desk-maps-constituencies.md) | District and taluk maps, and constituency links | PLANNED | S35, S63 |
+| [S68](stages/S68-desk-charts-trends-collector-reports.md) | Charts, comparisons, trends, collector reports and PDF summaries | PLANNED | S63 |
+| [S69](stages/S69-desk-owner-tools-audit-procedures.md) | Owner tools: export register, audit search and desk procedures | PLANNED | S46, S66 |
+| [S70](stages/S70-desk-security-load-release.md) | Desktop security test, load with desk traffic, and the desktop release (gate G4) | PLANNED | S62, S66, S67, S68, S69 |
+
 ## After the first release
 
-Outline only. These have no stage files and no acceptance criteria yet; see [the outline](stages/after-first-release-outline.md). C01 must be planned properly by the middle of the count. X01 (voice announcements) and X02 (per-member delivery lists) were dropped by the owner ([plan-amendments](plan-amendments.md), PA-31 and PA-30); their IDs are not reused.
+Outline only. These have no stage files and no acceptance criteria yet; see [the outline](stages/after-first-release-outline.md). The analytics items A01 to A10 are now the desktop application's stages S58 to S70, except A05 and part of A09, which stay here (PA-40). C01 must be planned properly by the middle of the count. X01 (voice announcements) and X02 (per-member delivery lists) were dropped by the owner ([plan-amendments](plan-amendments.md), PA-31 and PA-30); their IDs are not reused.
 
 | Item | Title | Status |
 | --- | --- | --- |
 | M01 | Platform upgrade during the count (toolchain, store minimums) | NOT PLANNED |
 | C01 | Closure tools (built during the count, before the closing date) | NOT PLANNED |
-| A01 | Analytics: requirements, website or desktop, analyst role | NOT PLANNED |
-| A02 | Analytics: sign-in with authenticator code, permissions switched on | NOT PLANNED |
-| A03 | Analytics: totals with filters and the small-number rule | NOT PLANNED |
-| A04 | Analytics: controlled downloads | NOT PLANNED |
-| A05 | Analytics: desk review tools for duplicates and quality | NOT PLANNED |
-| A06 | Analytics: charts, comparisons and collector reports | NOT PLANNED |
-| A07 | Analytics: record search | NOT PLANNED |
-| A08 | Analytics: detailed maps and constituency links | NOT PLANNED |
-| A09 | Analytics: audit search, system pages, invitations from a list, requests register | NOT PLANNED |
-| A10 | Analytics: repeat outside security test and release | NOT PLANNED |
+| A05 | Desktop: desk review tools for duplicates, held records and quality (they write; each needs its own justification and amendment) | NOT PLANNED |
+| A09 | Desktop: invitations from a list and the register of families' requests (they write) | NOT PLANNED |
 | X03 | Priority 3, optional: tablet-specific layouts | NOT PLANNED |
 | X04 | Priority 3, optional: a wording editor for the data team | NOT PLANNED |
 

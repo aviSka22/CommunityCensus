@@ -1,0 +1,210 @@
+# S63. Statistics: combinable filters, totals, percentages and crosses
+
+Phase 8: Reading and counting (master plan Part 22; PA-40). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** A desk user with the `stats` right builds a table on the Statistics screen: any number of filters over place, household, person and added-question dimensions, grouped by up to two of them, with counts of households and people, percentages of the filtered total, the denominators, and "not asked", "not said" and "unknown" shown apart. The server answers from S48's summary tables when it can and from the register otherwise, within 20 seconds, with the ledger number and refresh time. Below taluk level, small cells are hidden from people without the `records` right. A table is saved to CSV or PDF, and each save is audited. The summary refresh runs in production and the proof indexes exist as migrations. Whether an analysis table is needed is decided by measurement, not added by default.
+
+**Why.** Part 22: "Counts by district, taluk, hobli, village, constituency, sub-community, ration card type, age, gender, education, occupation, economic status, collector, date. Any two crossed into a table", with the small-number control, "Counting is done on the server" and "Figures carry the time they were last refreshed". PA-42 adds the analysis groups and the district where a member lives. Design: [desktop-data-access.md](../architecture/desktop-data-access.md) section 4.
+
+Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master plan Part 22.
+
+## Scope
+
+**In scope.**
+
+- Switching on `reports.refresh` in production (`report_summaries_enabled` true), only after `reports.rebuild_all` has filled the summaries and a comparison shows 0 differences.
+- S48's proof indexes as migrations, one per migration, created concurrently, rehearsed on a restore target.
+- `GET /v1/reports/totals`, desk process only, action `reports.filtered`, grant right `stats`; the summary or register path; the 10-minute cache; the small-number rule with the second-smallest-cell rule; the save mode for files.
+- Analysis groups from the code-list files, and the dimensions `lives_where` and `lives_district`.
+- The measurement of S48's Q31 to Q34 through the route, and the rule for an analysis table.
+- The desktop Statistics screen: filter builder, table, crosses, CSV and PDF save of aggregates.
+
+**Out of scope.**
+
+- Constituency dimensions: S67. Charts, trends, collector reports, saved views and PDF summaries with charts: S68.
+- Row-level exports: S64 to S66. Record search: [S62](S62-desk-search.md).
+- An analysis table: added only by a later amendment if the measurement fails (below).
+
+## Dependencies and inputs
+
+**Earlier stages.**
+
+- [S48](S48-analytics-proof-reports-contract.md): the three summary tables, `reports.refresh` and `reports.rebuild_all`, `report_summaries_enabled`, the age band function, the query set with Q31 to Q34 (PA-43), `tools/analytics-proof/indexes.sql` and the contract's index list, `analytics-1l`, `analytics-30l`, the runner.
+- [S61](S61-desk-records-browsing.md): the desk reports router, the area picker and area tree, the freshness line component, the desktop screen frame and its states, the main-process save dialog helper.
+
+Reached through them (TESTED before this stage starts): the desk process, `census_reader` with its 20-second limit, desk grants, the desk limits and `try_later` (S58); the Electron shell and bridge (S59); desk sign-in and the idle lock (S60); the shared counted filter (S27); form versions, options and added answers (S10); `person.lives_district_id` (S08, PA-42); `daily_total` and the collection-day rule (S34); the restore target procedure (S44); S22's reserved action `reports.filtered`; S23's generated permission tests.
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives |
+| --- | --- |
+| The frozen code lists with analysis groups (D4, PA-42) | Form version 1's option codes with a synthetic `analysis_group` on each option, marked synthetic in the test files only |
+| The hosted environment and standby (D14, OQ-38) | S48's stated hardware and the compose `standby` profile; `analytics-1l` for the [X] rows |
+| Real hobli and village lists (D5) | S14's synthetic lists |
+| Kannada wording | Written in the session, marked awaiting a native reader |
+
+## Read first
+
+- [desktop-data-access.md](../architecture/desktop-data-access.md) sections 2, 4, 5 and 6; [desktop-access-control.md](../architecture/desktop-access-control.md) sections 2 to 5; [desktop-application.md](../architecture/desktop-application.md) sections 5, 6 and 8; [desktop-exports.md](../architecture/desktop-exports.md) section 2 (analysis groups).
+- [data-model.md](../architecture/data-model.md) sections 5 and 9; [design-system.md](../architecture/design-system.md) sections 5, 9 and 10; `docs/contracts/reports-v1.md`.
+- ADR-0021 (not asked and not answered), ADR-0045, ADR-0048. Rules: `database.md`, `server-api.md`, `access-audit.md`, `desktop-app.md` (S59), `ui-i18n.md`, `tests-ci.md`, `ops.md`.
+
+## Implementation activities
+
+1. **Switch-on runbook** `ops/runbooks/report-summaries-on.md` (S46's page form) and its script: run `reports.rebuild_all` on production with the job enabled for that run only; run `tools/analytics-proof/compare-summaries` (every summary total against a brute-force register count); only at 0 differences set `report_summaries_enabled` true by a release (config change with audit), and watch two refresh cycles. Rehearsed first on a restore target.
+2. **Index migrations.** One Alembic revision per index of S48's list not yet present: `op.execute` inside `autocommit_block()`, `CREATE INDEX CONCURRENTLY IF NOT EXISTS` with the contract's name, run by the release login; after it, a check of `pg_index.indisvalid`. If invalid, the migration fails and the runbook's retry drops only that invalid index (the one drop allowed, of an index the failed revision made) and runs again. Each rehearsed on a restore target with last night's backup, timed (PA-13).
+3. **Dimensions** `server/app/modules/reports/dimensions.py`: one entry per dimension code with its level (place, household, person, added), column or expression, code list, the summary tables that hold it, and whether it may group. Place: `district`, `taluk`, `hobli`, `village`. Household: `sub_community`, `ration_card_type`, `income_band`, `land_band`, `house_tenure`, `house_type`, `consent_contact`, `status`, `collection_day`, `collector` (admins and above), `form_version`, `at_home`. Person: `gender`, `age_band`, `relation`, `marital_status`, `education`, `education_group`, `studying`, `study_class`, `work`, `lives_where`, `lives_district`. Added: `aq.<question_code>`.
+4. **Analysis groups**: read from the published code lists (`data/reference/forms/`, PA-42) through S10's forms module into a code-to-group map per list; `<list>_group` dimensions become a CASE expression built from that map. `lives_district` is the district where the person lives: the household's district when `lives_where` is here, `lives_district_id` when elsewhere in Karnataka, `outside_karnataka`, or `not_said`. "Lives in Bengaluru" is `lives_district` equal to Bengaluru Urban.
+5. **Answer states.** Every dimension carries the codes `not_asked` (question not in the household's form version or not shown by its condition), `not_said` (the "not said" option) and `unknown` (no value, or age with neither birth date nor stated age).
+6. **Planner** `server/app/modules/reports/totals.py`: parse and validate; if every dimension and filter is in one summary table, and status is not used, read it; else build one register query on `census_reader` with the area condition first, then coded conditions, joining `person` to `household` when both levels are used. Count `households` (distinct) and `persons` (people of those households, or matching people when a person dimension is used). The counted filter (S27) applies unless `status` is a dimension or filter.
+7. **Small numbers** `suppress.py`: for callers without `records`, when the query's area or a place dimension is hobli, village or ward, every cell from 0 to 4 becomes `lt5`; in any row with exactly one hidden cell, the next smallest cell in that row is hidden too; percentages of hidden cells are hidden; margins stay as computed.
+8. **Cache**: in memory in the desk process, 10 minutes, key = (normalised query, caller's area set, `records` or not, ledger head). Saves bypass the cache.
+9. **Route**: registry entry `client: desk`, action `reports.filtered` (S58 switched its cells on), `desk_right: stats`, `desk_load: heavy` (S58's limiter counts it against `desk_heavy_queries_max`); OpenAPI snapshot; contract entry built.
+10. **Measurement**: run Q31 to Q34 and Q01 to Q21 through the route on `analytics-30l` with the indexes. If every one meets its limit, no analysis table. If any misses, stop the stage at IMPLEMENTED, record the timings, and add an open question for the owner proposing a worker-filled analysis table; none is added in this stage.
+11. **Statistics screen** and **save** (UI below); main-process CSV writer and PDF through a hidden window's `printToPDF`.
+12. Tests, documents, FIELD-VERIFICATION rows.
+
+## Files and modules
+
+- `server/app/modules/reports/` (`dimensions.py`, `groups.py`, `totals.py`, `suppress.py`, `cache.py`, `routes_totals.py`); `server/migrations/` (index revisions); `server/tests/reports/test_totals*.py`, `test_suppress.py`.
+- `tools/analytics-proof/compare-summaries`; `ops/runbooks/report-summaries-on.md`, `ops/runbooks/report-indexes.md`.
+- `data/reference/permissions/routes.yaml`; the OpenAPI snapshot; `docs/contracts/reports-v1.md`.
+- `apps/desktop/main/reports/totals.ts`, `save-aggregate.ts`; `apps/desktop/renderer/screens/statistics/` (`StatisticsScreen.tsx`, `FilterBuilder.tsx`, `TotalsTable.tsx`, `PrintTable.tsx`); `apps/desktop/renderer/i18n/en.json`, `kn.json`; `apps/desktop/tests/statistics/`.
+
+## Database changes
+
+- No new table or column. Indexes: every entry of S48's recorded list not yet present, one revision each, concurrent. The list itself is in the contract; this stage does not invent indexes.
+- `config`: `report_summaries_enabled` true on production after activity 1; `desk_totals_cache_seconds` 600; `desk_small_cell_limit` 5 (engineering defaults).
+- No analysis table, materialised view or column store unless an amendment follows the measurement.
+
+Phone database: none.
+
+## API changes
+
+| Route | Class, action | Request (query parameters, codes only) | Answer | Errors | Repeat key, audit |
+| --- | --- | --- | --- | --- | --- |
+| `GET /v1/reports/totals` | `role`, `reports.filtered`, area; `client: desk`; grant right `stats` | `area_id` (default: all the caller's areas); `group` (0 to 2 dimension codes, comma-separated); `f.<dimension>` (one or more codes, comma-separated; any number of dimensions); `from`, `to` (collection days, optional); `save` (`csv` or `pdf`, optional) | `cells[]`: the group codes, `households`, `persons`, `households_pct`, `persons_pct` (of the filtered total), or `lt5`; `rows` and `columns` margins; `denominator` (`households`, `persons` of the filtered total); `source` (`summary` or `register`); `ledger_no`; `refreshed_at`; `suppressed` count; labels in both languages for every code | 400 `bad_dimension`, `bad_code`, `too_many_groups`, `cannot_group`; 403 `not_allowed`, `wrong_client` and S58's lock refusals, `grant_right_missing`; 404 `area_not_found`; 429 `try_later` with `retry_after_seconds`; 504 `query_timeout` | A read. Audit `reports.totals` with dimension and filter codes and area ID; with `save`, audit `reports.totals_saved` with the same and the format |
+
+- Filters within one dimension are joined by "or", across dimensions by "and". Percentages are of the filtered total, as the design says; the table states its denominator.
+- `ledger_no` is the summary refresh mark for a summary answer and the ledger head read for a register answer; `refreshed_at` is its time.
+- No parameter carries a name, number or free text, so the query string holds no personal data.
+
+## UI and UX
+
+| Screen | Entry | Loading | Empty | Offline | Error | Content |
+| --- | --- | --- | --- | --- | --- | --- |
+| Statistics | Side bar "Statistics" (the `stats` right) | Table shape and "Counting..." after 1 second | "No counted households match these filters." | "Statistics need a network connection." | Server sentence; timeout: "This table took too long. Narrow the place or remove a filter."; `try_later`: waits and retries once | Table, denominators, freshness, save buttons |
+
+- **Filter builder**: Place (S61's area picker), then four groups (Household, Person, Added questions, Analysis groups) listing the dimensions of desktop-data-access section 4 with their options as tick lists. Chosen filters show as removable chips ("Gender: Female"). "Group rows by" and "Group columns by" pickers, each optional.
+- **Table**: rows and columns with labels in the chosen language; each cell shows count and percentage; a toggle between households and people. "Not asked", "Not said" and "Unknown" are separate rows or columns in italics with a note under the table explaining each. Hidden cells read "fewer than 5". Under the table: "Out of N households and M people matching the filters", the source, and the freshness line.
+- **Save**: "Save as CSV" and "Save as PDF" open the operating system's save dialog. The file repeats the filters in words, the denominators, the ledger number, the refresh time and the small-number note. CSV is UTF-8 with a byte-order mark.
+- Keyboard: every picker, chip and button by Tab; Enter applies; the table is read row by row by screen readers. Keys under `stats.*`.
+
+## Security and privacy
+
+- Three locks (S58). Callers without `records` never receive a hidden value, before or after the cache: the cache key includes that right and the area set.
+- Only aggregates leave this route; no household or person ID is returned. Collector dimensions only for admins and above (desktop-access-control section 3).
+- Each query and each save is audited with codes and IDs only. Saved files hold aggregates; they are not row exports and need no purpose step (engineering default).
+- The switch-on and index migrations run with the release login; the application login gains nothing.
+
+## Tests
+
+| Test | Level | Expected |
+| --- | --- | --- |
+| Summaries switched on | Integration on a restore target fixture | Rebuild then compare: 0 differences; then two refresh runs keep 0 differences |
+| Index revisions | CI migration lint and a restore-target rehearsal | One index per revision, concurrent, valid afterwards; 0 ALTER or DROP of an existing table or column |
+| Totals equal brute force | Interface on `analytics-1l` | 200 random queries (0 to 2 groups, 0 to 5 filters, both levels): every cell equals a brute-force count (0 differences), on both paths |
+| Path choice | Interface | Summary-only dimensions use `summary`; village, status, `lives_district`, an added question or mixed summaries use `register` |
+| Analysis groups | Interface | "Educated" equals the sum of its member codes; "lives in Bengaluru" counts the two defined cases and no other |
+| Answer states | Interface | Not asked, not said and unknown are separate cells for a core and an added question |
+| Small numbers | Unit and interface | Below taluk, without `records`: every 0 to 4 cell is `lt5`; a row with one hidden cell hides its next smallest; with `records` nothing hidden; at taluk and above nothing hidden |
+| Cache | Interface | Same query and head within 10 minutes: one database query; a new ledger head: a new query; another caller's scope: never served |
+| Timeout and limits | Interface | A planted slow query ends at 20 seconds with `query_timeout`; a fifth heavy query gives `try_later` |
+| Permissions | Generated (S23 pattern) | All roles, no `stats` right, a phone session, five special callers |
+| Measurement | Command on `analytics-30l` | Q01 to Q21 and Q31 to Q34 through the route, 5 runs each |
+| Screen | Vitest and Playwright's Electron driver | Five states, building a cross by keyboard only, both languages, saved CSV opens with Kannada intact, PDF has the filters and note |
+
+## Failure scenarios
+
+| What goes wrong | What the system does |
+| --- | --- |
+| The comparison before switch-on shows differences | The switch stays off; `reports.rebuild_all` repairs and the comparison runs again; differences that remain are a severity 2 problem |
+| An index build fails or is left invalid | The revision fails; the runbook retry removes only that invalid index; collection is unaffected |
+| Q31 to Q34 miss their limit | The stage stops at IMPLEMENTED with timings; an open question is raised; no table is added silently |
+| A summary lags the register | The answer says its refresh time; the person may add `status` or a village to read the register |
+| A code list changes its groups | The next query uses the new map; past saved files keep their old figures and say so by their date |
+| The heavy-query limit is reached | `try_later`; sync is unaffected because the desk process has its own pool |
+
+## Acceptance criteria
+
+- [A] Before `report_summaries_enabled` is set true, the comparison of every summary total with the register shows 0 differences, and two refresh runs later it still shows 0.
+- [A] Each index revision creates exactly one index concurrently and the index is valid; the rehearsal on a restore target is recorded with its time.
+- [A] 200 random queries on `analytics-1l` equal brute-force counts in every cell (0 differences), on both the summary and the register path.
+- [A] Callers without `records` receive 0 values from 0 to 4 in tables below taluk level, and in every row with one hidden cell a second cell is hidden; callers with `records` receive every value.
+- [A] "Not asked", "not said" and "unknown" are distinct cells for a core and an added question; "educated" and "lives in Bengaluru" equal their defined sums.
+- [A] Each query writes 1 `reports.totals` audit entry and each save 1 `reports.totals_saved` entry, with codes only (privacy canary: 0 marked values).
+- [A] Generated permission tests pass for every role, a caller without `stats`, a phone session and the five special callers.
+- [A] Screen checklist for Statistics: five states; English and Kannada with no hard-coded text and identical keys in both files; every control usable by keyboard with a visible focus; contrast at least 4.5 to 1 by script; screen map updated.
+- [X] Q31 to Q34 through the route answer in under 5 seconds on each of 5 runs on `analytics-30l`, or the stage stops with an open question and adds no analysis table. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
+- [X] Q01 to Q21 through the route answer in under 5 seconds on each of 5 runs, on the standby. Stand-in: `analytics-1l` and the compose `standby` profile. Gate G4.
+- [F] The data team checks 10 tables against their own expectations on the test server, including one cross with hidden cells, and records the result. Gate G4.
+
+## Completion conditions
+
+- The contract's totals entry is built, with the dimension list, the timings and the indexes added.
+- The switch-on runbook has been rehearsed on a restore target, and its record is in `docs/PROGRESS.md`.
+- The measurement result, and the decision "no analysis table" or the open question's ID, is recorded in the contract.
+
+## Documentation updates
+
+- `docs/contracts/reports-v1.md`; OpenAPI snapshot; `routes.yaml`.
+- `docs/data-dictionary.md` (indexes, config). `docs/architecture/data-model.md` section 2 (summaries switched on) and section 11.
+- `docs/architecture/screen-map.md` (desktop Statistics); `ops/runbooks/`; `docs/FIELD-VERIFICATION.md`.
+
+## Handoff
+
+- **S67** adds constituency dimensions to the same planner and draws maps from this route.
+- **S68** builds charts, trends and PDF summaries on this route and the save pattern.
+- **S70** repeats the timings with desk load on the hosted environment.
+- Stand-ins left: synthetic analysis groups until D4; synthetic villages (D5).
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D5 | Input with stand-in: synthetic villages for village tables |
+| D14 | Input with stand-in: stated hardware for the full timings |
+| OQ-38 | Default adopted: the standby where the host gives one |
+| OQ-36 | None until decided; an analyst role would need a `reports.filtered` cell |
+
+## Master plan sections implemented
+
+- Part 22: Reports and filters, the small-number control, "Counting is done on the server", "Figures carry the time they were last refreshed".
+- Part 10: summaries and added answers by code. PA-40; PA-42 (analysis groups, lives district); PA-43 (Q31 to Q34).
+
+## Progress notes
+
+- [ ] 1 Summary switch-on runbook and rehearsal
+- [ ] 2 Index migrations
+- [ ] 3 Dimensions
+- [ ] 4 Analysis groups and lives district
+- [ ] 5 Answer states
+- [ ] 6 Planner
+- [ ] 7 Small numbers
+- [ ] 8 Cache
+- [ ] 9 Route, registry, OpenAPI, contract
+- [ ] 10 Measurement and the analysis-table rule
+- [ ] 11 Statistics screen and saves
+- [ ] 12 Tests, documents, FIELD-VERIFICATION rows
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.

@@ -1,0 +1,220 @@
+# S59. Electron shell, security baseline, build, signing and updates
+
+Phase 7: Desktop foundation (master plan Part 22; PA-40). Template and rules: [README](README.md).
+
+## Status
+
+**PLANNED.** Planned in full; no implementation exists.
+
+## Goal and why it is needed
+
+**Goal.** `apps/desktop/` exists as an Electron application for Windows and Mac that opens a "Not signed in" window, asks the test environment's desk host for `GET /v1/health` through a main-process client that pins the same two keys as the phone, and shows the answer. Every point of the security baseline in desktop-application section 4 is set and checked by an automated CI test. CI builds Windows and Mac installers on every change, unsigned for now; a release tag produces archived builds, and signed updates are published from CI only after a second person's review. English and Kannada, desktop design tokens and the first desktop components follow the phone's mechanics. There is no sign-in yet.
+
+**Why.** Part 22 lists installers, signing certificates and updates as the price of a desktop application. The owner chose Electron (PA-40); ADR-0044 makes its security baseline part of this stage, tested again in S70. A renderer that can reach the network, Node or a token would undo the server's controls. Updates follow the phone's two-person rule (ADR-0029, S29), and the Electron version follows ADR-0028's upgrade rule.
+
+Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
+
+## Scope
+
+**In scope.**
+
+- The `apps/desktop/` layout (`main/`, `preload/`, `renderer/`, `tests/`), its toolchain and lockfile, as activities below.
+- The security baseline of desktop-application section 4, each point with an automated check.
+- The main-process API client with two-pin certificate checking; the typed bridge with schema checks on every message.
+- i18n mechanics (en and kn, identical keys), the desktop design tokens and a first component set, keyboard and contrast rules.
+- The "Not signed in" shell, the Settings panel (language, theme, text size), the update notice.
+- CI builds for Windows (x64) and Mac (arm64 and x64); the release job, archive and checksums; signing with stand-ins; the update host and the publish job with its two-person rule; staged roll-out and halt.
+- The Electron version policy and its CI check.
+
+**Out of scope.**
+
+- Sign-in, sessions, computer binding, the lock screen, grants screens: S60. Any data screen: S61 onward.
+- The local dataset and its key: S65. Saving files: S66.
+- The outside security test of the desktop and the G4 release: S70. Owner procedures for a lost computer: S69.
+- Any change to the phone app or its build: none in Phases 7 to 10.
+
+## Dependencies and inputs
+
+**Earlier stages.**
+
+- [S29](S29-release-build-pipeline.md): the release-tag pattern, `SHA256SUMS`, `build-info.json`, the build archive and index, the publish guard's check that approver and requester differ, the protected CI environment, the release checklist and the secrets inventory entries.
+- [S58](S58-desk-server-surface.md): the desk process and its host name; `GET /v1/health` mounted there as `client: both`; the contract v1.1 (header names, error shape, `try_later`).
+
+Reached through them (TESTED before this stage starts): the API pin list and its two hashes (S26); the error shape and the client header names (S01); the language glossary and `tools/i18n` (S04); the design system values (S04); the privacy canary (S30).
+
+**Inputs and stand-ins.**
+
+| Input | Stand-in until it arrives |
+| --- | --- |
+| Windows code-signing certificate (on a hardware or cloud key) | Unsigned builds; for the update test, a self-signed certificate made in each CI run and trusted only on that runner |
+| Apple Developer ID and notarisation key (the organisation's Apple account) | Ad hoc signed Mac builds, not notarised; Mac update tests wait ([X]) |
+| The update host (D14) | `tools/release/desktop-update-standin/`, a static HTTPS server on the runner |
+| A second person to review a publish | The publish job's own check that approver and requester differ |
+| Windows and Mac test computers | CI's Windows and Mac runners |
+| The live desk host's TLS key (D14) | The local stack's keys from `make-keys`; production pins empty and refused by the release checks |
+| Kannada wording by a native reader (OQ-16) | Written in the session, marked awaiting review |
+
+## Read first
+
+- `docs/architecture/desktop-application.md` sections 3, 4 and 5; `security.md` section 7; `release-and-operations.md` sections 1 to 5; `system-overview.md` section 3; `design-system.md` sections 1, 2, 3, 5 and 9; `test-strategy.md` sections 2 and 6.
+- Decisions: ADR-0044, ADR-0028, ADR-0029, ADR-0047; ADR-0002 (layout). PA-40.
+- Rules: `ui-i18n.md`, `tests-ci.md`, `privacy-and-data.md`; the new `desktop-app.md` written here.
+
+## Implementation activities
+
+1. **Layout and toolchain** (engineering defaults): Electron's current stable line on the day the stage starts, TypeScript, React, Vite for the renderer, electron-builder for packaging and electron-updater for updates, `@electron/fuses`, Vitest and React Testing Library, Playwright's Electron driver for end-to-end tests. Exact versions written into `release-and-operations.md` section 1. Lockfile committed. The rules files' `paths:` lists gain `apps/desktop/` and `.claude/rules/desktop-app.md` is written.
+2. **Window and renderer lockdown** `main/window.ts`: `contextIsolation`, `sandbox`, `webSecurity` on; `nodeIntegration`, `nodeIntegrationInWorker`, `webviewTag`, `allowRunningInsecureContent` off; the renderer loads only `app://` packaged files through a custom protocol; `will-navigate`, `will-redirect` and `setWindowOpenHandler` refuse everything; `setPermissionRequestHandler` and `setPermissionCheckHandler` deny all; DevTools off in production builds.
+3. **Content Security Policy** sent as a response header by the `app://` protocol: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`. No inline script, no `eval`.
+4. **Bridge** `preload/bridge.ts`: exposes `window.census` with a fixed list of operations (`health`, `settings.get`, `settings.set`, `update.state`, `update.restart`; S60 adds more). `main/ipc.ts` checks the sender frame is the main window's top frame at an `app://` address, and checks every message against its schema (zod); a failure is refused, counted and logged without its content. No token, key or file path crosses the bridge.
+5. **Fuses** set at build: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `EnableCookieEncryption` on, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on.
+6. **API client** `main/api/client.ts`, the only code that opens a connection: Node `https` with `checkServerIdentity` comparing the SHA-256 of the server's public key to the two pins for that host from `apps/desktop/config/api-pins.<env>.json`; hosts allowed: the desk host and the update host only (the update host is not pinned; its files are signature-checked). Adds S01's header names with desktop values (`X-App-Variant` `desk-production` and so on), a fresh `Idempotency-Key` per write, the error shape to typed errors. A CI check asserts the desktop's production pins equal the phone's.
+7. **Variants**: development (local stack, no pins, DevTools on), preview (test environment, the CI stack's pins), production (live desk host, the production pins). One variant per installer; the variant is shown on the "About" line.
+8. **i18n**: i18next with `renderer/i18n/en.json` and `kn.json`; the phone's formatters (dates, 12-hour Indian time, lakh and crore grouping) copied into `renderer/format/`, with a CI test that the phone's and the desktop's give the same strings for 20 cases; `tools/i18n` covers `apps/desktop/`; the glossary is the phone's.
+9. **Tokens and components** `renderer/design/`: the colours, type families and spacing of design-system sections 1 to 3; the same sizes (reading text and labels 16, headings 18, titles 22; nothing smaller than 16); text size Normal, Large (1.15), Extra large (1.3); Light and Dark themes. Components: app frame (side navigation, top bar), button (main, secondary, text, warning), text field, select, table with keyboard navigation, tree, tabs, dialog, banner, empty state, loading shape, error panel, status pill, figure with its refresh time. A gallery window in development builds.
+10. **Shell screens**: Not signed in (with the server check), Settings, the update notice; their five states and wording keys under `desk.shell.*`, `desk.settings.*`, `desk.update.*`.
+11. **Security test suite** `apps/desktop/tests/security/` (below), run in CI on the packaged build of each platform.
+12. **Builds in CI** `.github/workflows/desktop.yml` on every change under `apps/desktop/`: lint, unit, component, security suite, packaged builds on `windows-latest` (NSIS installer, x64) and `macos-latest` (dmg and zip, arm64 and x64), the end-to-end smoke against the local stack.
+13. **Release job** `.github/workflows/desktop-release.yml` on a tag `desktop-vMAJOR.MINOR.PATCH`: build number from the index `ops/release/desktop-builds.json` (only rising), signs when the certificate secret names are set and says which in `build-info.json`, notarises the Mac build when the Apple key exists, writes `SHA256SUMS`, archives installers, update metadata and source maps beside the phone archive.
+14. **Updates**: electron-updater checks the update host at start and every 6 hours; downloads in the background; verifies the code signature (Windows publisher name equals the organisation's certificate subject; Mac code signature of the same team) and the SHA-512 in the metadata; installs only after the person presses "Restart now" or at the next quit. Unsigned builds never apply an update. Downgrades refused.
+15. **Publish job and guard** `.github/workflows/desktop-publish.yml`, started by hand with target build, action (`publish <share>`, `promote <share>`, `halt`) and requester; it runs in the protected environment `desktop-release`, whose reviewer is not the requester; `tools/release/desktop-publish-guard` refuses an unarchived build, an unsigned build, a build number not above the published one, and an approver equal to the requester. Share uses the metadata's staging percentage. The way back is halt and a fixed build with a higher number.
+16. **Electron version policy** (ADR-0028): a scheduled CI job each month compares the pinned major with the supported window published by the Electron project and fails when the pinned major has under 60 days of support left; an upgrade is a planned item, never a side effect.
+17. **Documents**: `ops/runbooks/release-desktop.md` (sign, notarise, publish, halt); release checklist lines for the desktop; secrets inventory names.
+
+## Files and modules
+
+- `apps/desktop/main/` (`index.ts`, `window.ts`, `protocol.ts`, `ipc.ts`, `api/client.ts`, `updates.ts`, `settings.ts`), `apps/desktop/preload/bridge.ts`, `apps/desktop/renderer/` (`app/`, `design/`, `screens/shell/`, `i18n/en.json`, `kn.json`), `apps/desktop/config/api-pins.*.json`, `apps/desktop/electron-builder.yml`, `apps/desktop/tests/` (`unit/`, `component/`, `security/`, `e2e/`).
+- `.github/workflows/desktop.yml`, `desktop-release.yml`, `desktop-publish.yml`, `desktop-electron-support.yml`.
+- `tools/release/desktop-publish-guard`, `tools/release/desktop-update-standin/`, `tools/i18n/` (desktop paths); `ops/release/desktop-builds.json`; `ops/runbooks/release-desktop.md`; `ops/secrets-inventory.md`; `.claude/rules/desktop-app.md`.
+
+## Database changes
+
+None. The desktop stores only its settings (language, theme, text size, window size) in a JSON file in the app's data folder.
+
+## API changes
+
+None. The shell calls `GET /v1/health` on the desk host (S01's answer: status, server version, server time).
+
+## UI and UX
+
+| Screen (desktop screen map name) | Entry | Loading | Empty | Offline | Error |
+| --- | --- | --- | --- | --- | --- |
+| Not signed in | App start | "Checking the census server" with a loading shape | Not applicable | "No internet connection. The app needs the internet to work." with Try again | Pin failure: "This computer could not confirm it is talking to the census server. Do not continue. Contact the technical team." Other failures: "The census server did not answer." with Try again |
+| Settings (panel) | Top bar, Settings | Not applicable | Not applicable | Works offline (local settings) | "Could not save the setting." |
+| Update notice (banner) | After a verified download | Not applicable | Not applicable | Not shown | "The update could not be checked and was not installed." |
+
+- Content of Not signed in: the app name, "Connected to the census server", the server version and its time in Indian time, "Sign-in comes in the next version" (replaced in S60). A language switch (ಕನ್ನಡ, English) sits on the first screen.
+- Desktop screen checklist (used by every desk screen stage): five states; English and Kannada with no hard-coded text and identical keys; both themes; three text sizes and 200 percent window zoom with nothing clipped; every control reachable and usable by keyboard alone (Tab order follows reading order, visible focus ring, Enter and Space activate, Escape closes a dialog); every control named for screen readers in both languages; contrast 4.5 to 1 by script; pointer targets at least 32 by 32 (engineering default); its row in the desktop screen map.
+- The desktop screen map is a new section of `docs/architecture/screen-map.md`.
+
+## Security and privacy
+
+- Everything in desktop-application section 4 is enforced and tested here; a failing check fails CI.
+- The renderer never holds a token, a key or a path; it cannot open a connection (`connect-src 'none'`).
+- Logs: a local file, rotated, no request bodies, no tokens, no personal data; the privacy canary scans the end-to-end test's logs. No crash reporter or outside telemetry (engineering default).
+- Signing secrets live only in CI's secret store and with two named holders; no certificate or key is committed.
+- An unsigned build is labelled "Test build, not for real data" on every window and refuses the production variant.
+
+## Tests
+
+| Test | Level | Expected |
+| --- | --- | --- |
+| Web preferences | Security suite, Playwright Electron, packaged build | Reads `getLastWebPreferences()` of every window: the 7 settings of activity 2 as required, 0 exceptions |
+| Navigation and windows | Security suite | Navigation to an outside address, `window.open`, a `webview` and a redirect are each refused (4 of 4); the page stays on `app://` |
+| Permissions | Security suite | Camera, location, notifications and clipboard read requested from the renderer: 4 denied |
+| CSP | Security suite | The header is present on every `app://` response; an inline script and a `fetch` from the renderer are blocked (2 of 2) |
+| Bridge | Unit and security suite | 10 malformed messages and 1 message from a non-main frame are refused and counted; `window.census` has exactly the listed operations; `require`, `process` and `ipcRenderer` are undefined in the renderer |
+| Fuses | Security suite | `@electron/fuses` read on each packaged binary: 6 of 6 as set |
+| Pinning | Integration | A local TLS server with a key outside the pins: refused; with the pinned key: accepted; a host not on the list: refused |
+| Health | End to end, local stack | The shell shows "Connected" and the server version from the desk host |
+| i18n | Unit, CI | Identical keys in `en.json` and `kn.json`; 0 hard-coded strings in `renderer/` (lint); placeholders match |
+| Screens | Component and screenshot matrix | 3 screens × 5 states × 2 languages × 2 themes × 3 text sizes and 200 percent zoom; axe finds 0 violations; keyboard-only flow reaches every control |
+| Release | CI, tag on a test branch | Installers, metadata, `SHA256SUMS`, `build-info.json` for both platforms; a lower build number fails |
+| Updates | End to end on Windows runner, stand-in host | Run-signed build updates to a higher run-signed build after "Restart now"; a build signed by another certificate, an unsigned one and a lower version are refused (3 of 3) |
+| Publish guard | Unit | Good case passes; 4 bad cases refused |
+
+Fixtures: the local stack of S03 with the desk process (S58); `make-keys` TLS pairs; a run-signed and an other-signed build.
+
+## Failure scenarios
+
+| What goes wrong | What the system does |
+| --- | --- |
+| The pin check fails with a working network | The shell stops and says so; nothing is sent; the event is logged without addresses of people |
+| An update fails its signature check | Not installed; the current version keeps working; the notice says so |
+| A bad update is published | Halt (share 0); publish a fixed build with a higher number; downgrades are not used |
+| Electron falls out of support during the count | The monthly job fails; the upgrade is planned and tested like any release |
+| A certificate expires or is lost | The runbook's steps: revoke, new certificate, new build; existing installs keep working until the next update |
+| A renderer bug tries to reach Node or the network | Blocked by sandbox, CSP and the bridge; the security suite catches the regression |
+
+## Acceptance criteria
+
+- [A] The security suite passes on the packaged Windows and Mac builds: 7 web preferences, 4 navigation refusals, 4 permission denials, 2 CSP blocks, 11 bridge refusals and 6 fuses, with 0 exceptions.
+- [A] The renderer has no `require`, `process` or `ipcRenderer`, and `window.census` exposes exactly 5 operations.
+- [A] The API client refuses an unpinned key and an unlisted host and accepts the pinned key (3 of 3); the desktop's production pins equal the phone's (CI check).
+- [A] The shell shows the desk host's server version and time from `GET /v1/health` on the local stack, and each error state appears when its fault is injected (3 of 3).
+- [A] `en.json` and `kn.json` have identical keys and placeholders, and the lint finds 0 hard-coded strings under `renderer/`.
+- [A] Desktop screen checklist for Not signed in, Settings and the update notice: five states, both languages, both themes, three text sizes and 200 percent zoom, keyboard-only use, screen-reader names, contrast at least 4.5 to 1, targets at least 32 by 32 (axe: 0 violations).
+- [A] A tag produces Windows and Mac installers, update metadata, `SHA256SUMS` and `build-info.json`, archived and indexed; a tag with a build number not above the index fails.
+- [A] On the Windows runner, a run-signed build updates to a higher run-signed build only after "Restart now", and refuses another certificate, an unsigned build and a lower version (3 of 3).
+- [A] The publish guard passes the good case and refuses 4 bad ones (5 of 5), and an unsigned build never applies an update.
+- [A] The privacy canary finds 0 marked values in the desktop's logs from the end-to-end run.
+- [X] Windows installers are signed with the organisation's certificate and Mac builds are signed with its Developer ID and notarised; both install on a clean computer without a warning. Stand-in: unsigned and ad hoc signed builds on CI runners. Gate G4.
+- [X] A Mac build updates from the hosted update host after signature checks. Stand-in: the Windows update test on the stand-in host. Gate G4.
+- [X] The production publish runs in the protected environment with a reviewer who is not the requester, against the hosted update host. Stand-in: the guard's check on the stand-in host. Gate G4.
+- [F] On one real Windows computer and one real Mac, a person installs the signed build, sees the Not signed in screen connect to the test environment, and uses it by keyboard alone in both languages. Gate G4.
+
+## Completion conditions
+
+- `release-and-operations.md` section 1 holds the exact Electron, Node and packaging versions.
+- `docs/release-checklist.md` has the desktop lines, each automated line naming its command.
+
+## Documentation updates
+
+- `docs/architecture/desktop-application.md` section 4: any detail changed while building; `screen-map.md`: the desktop section with three rows; `release-and-operations.md` sections 1 to 5: the desktop builds, signing, update host and way back.
+- `.claude/rules/desktop-app.md` (new) and its row in CLAUDE.md's rules table; `paths:` lists; `ui-i18n.md` (the desktop screen checklist).
+- `ops/secrets-inventory.md`; `ops/runbooks/release-desktop.md`; `docs/release-checklist.md`; FIELD-VERIFICATION: the [X] and [F] rows.
+
+## Handoff
+
+- **S60** adds sign-in, the lock and the owner screens to this shell, and bridge operations for them; tokens stay in the main process.
+- **S61 to S68** build screens with these components and the desktop screen checklist.
+- **S70** repeats the security suite and adds the outside test.
+- Stand-ins left: unsigned and ad hoc builds, the stand-in update host, CI runners as test computers (G4 inputs).
+
+## Open decisions
+
+| ID | Effect on this stage |
+| --- | --- |
+| D14 | Input with stand-in: the update host and the live desk host's keys |
+| OQ-16 | Input with stand-in: Kannada wording awaiting a native reader |
+
+## Master plan sections implemented
+
+- Part 22: "Installers for Windows and Mac, signing certificates, updates"; the Electron choice (PA-40).
+- Part 11: app updates (signed, staged, able to be halted); Part 19: releases and the way back; Part 16: the release gate.
+- ADR-0028 (toolchain and upgrade rule), ADR-0029 (signing and two-person publishing), ADR-0044.
+
+## Progress notes
+
+- [ ] 1 Layout and toolchain
+- [ ] 2 Window and renderer lockdown
+- [ ] 3 Content Security Policy
+- [ ] 4 Bridge with schema checks
+- [ ] 5 Fuses
+- [ ] 6 API client with pinning
+- [ ] 7 Variants
+- [ ] 8 i18n
+- [ ] 9 Tokens and components
+- [ ] 10 Shell screens
+- [ ] 11 Security test suite
+- [ ] 12 CI builds
+- [ ] 13 Release job and archive
+- [ ] 14 Updates
+- [ ] 15 Publish job and guard
+- [ ] 16 Electron version policy
+- [ ] 17 Documents
+- [ ] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded
+- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Session log (newest first): none yet.

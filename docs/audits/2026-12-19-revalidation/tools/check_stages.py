@@ -12,7 +12,7 @@ road = {}
 for m in re.finditer(r"^\| \[(S\d\d)\]\(stages/([^)]+)\) \| (.+?) \| (\w[\w ]*?) \| (.+?) \|$", rm, re.M):
     sid, fn, title, status, deps = m.groups()
     road[sid] = dict(fn=fn, deps=set(re.findall(r"S\d\d", deps)))
-assert len(road) == 57, len(road)
+assert len(road) == 70, len(road)  # 57 first-release stages and 13 desktop stages (PA-40)
 oq = open("docs/OPEN-QUESTIONS.md", encoding="utf-8").read()
 # an ID is known when OPEN-QUESTIONS has a table row for it (Part B for D-numbers, Part C for OQ-numbers)
 allowed = set(re.findall(r"^\| (D\d{1,2}|OQ-\d\d) \|", oq, re.M))
@@ -52,4 +52,4 @@ for sid in sorted(road):
 for sid, r in road.items():
     for d in r["deps"]:
         if int(d[1:]) >= int(sid[1:]): print("FORWARD DEPENDENCY", sid, d); bad += 1
-print(f"stage files present: {present} of 57; criteria A/F/X: {tot}; problems: {bad}")
+print(f"stage files present: {present} of 70; criteria A/F/X: {tot}; problems: {bad}")
