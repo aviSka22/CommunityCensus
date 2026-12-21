@@ -81,7 +81,7 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 Engineering's part, in order. Each numbered item leaves a dated entry in `docs/pilot/`, with IDs and numbers only.
 
 1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the update pilot group and the form test group, and the TestFlight date is set if iPhones take part. While pilot iPhones use TestFlight, a fresh build is uploaded to it no more than 80 days after the previous one, until S57's store build replaces it (a TestFlight build stops after 90 days; release-and-operations section 4). Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
-2. **Every morning.** Run `ops/daily-check` and write its nine numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, phones not seen for 3 days, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
+2. **Every morning.** Run `ops/daily-check` and write its eight numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
 3. **Every debrief.** Take the trainers' problems, give each a line in `docs/pilot/problems.md` with a severity (1, 2 or 3), an owner and a state. A family, a member or a village is never named there; a record is given by its ID or household reference.
 4. **Severity 1** (a record lost, or data seen by someone who should not see it): stop the release or fix it the same day; tell the owners the same day; start `data-breach.md` if data was seen. **Severity 2** (collection or sync blocked for many members): fix within a day. **Severity 3**: the next weekly release.
 5. **Each fix.** Wording, or code that touches neither native code nor the phone database: a signed update through the publish job to the pilot channel, then onward (S29). Anything else: a store build with a higher number through the full release gate, with the upgrade test from the pilot build. After every fix the full automated suite, the fixture replay and the canary run, and the result is recorded against the problem.
@@ -129,7 +129,7 @@ What is measured, and how. Every measure is a number.
 | First sign-in without the technical team | The trainers' support log against the count of members who completed onboarding |
 | Typical time for a family of five | A trainer times at least 10 enrolments of five-person families in each taluk in the last two days of the first week and takes the middle value. Cross-check: the middle value of save time minus consent time, by a query that returns one number. |
 | Phones against the speed limits | S30's daily `timing` events by phone model, against the limits of Part 11. "By a wide margin" is more than double a limit (test-strategy section 4). |
-| Nothing lost | Each member's paper tally against received, held and still-on-phone counts |
+| Nothing lost | Each member's paper tally against the households received and held, and the count still on the phone as its own Home screen shows it at the last debrief (no per-member figure comes from the server: PA-29) |
 | Regression after a fix | The full automated suite, the upgrade test from the pilot build with drafts and waiting records, the fixture replay, the canary |
 
 ## Failure scenarios
@@ -216,4 +216,6 @@ What is measured, and how. Every measure is a number.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the morning record holds the daily check's eight numbers, without phones not seen; the "nothing lost" check reads the still-on-phone count from each member's own phone (PA-29).

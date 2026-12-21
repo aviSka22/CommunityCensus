@@ -31,7 +31,7 @@ Requirement codes delivered here: OP4 in part (the baseline before the pilot; mo
 
 **Out of scope.**
 
-- The rest of the Part 20 table (phones not seen, backups older than 26 hours, database limits, OTP delivery, crash rate, spend) and routing to owners and leaders: [S45](S45-monitoring-alerts.md).
+- The rest of the Part 20 table (backups older than 26 hours, database limits, OTP delivery, crash rate, spend; its Phones row is dropped by PA-29) and routing to owners: [S45](S45-monitoring-alerts.md).
 - Alerts to owners, the daily digest and account freeze: S41. The status card: S42 (it reads the measure built here).
 - The breach page in final form and the other procedures: [S46](S46-procedures-operations-documents.md).
 - Logging a family's request in the app, corrections and erasure: S38, S39.
@@ -43,7 +43,7 @@ Requirement codes delivered here: OP4 in part (the baseline before the pilot; mo
 **Earlier stages.**
 
 - [S03](S03-deployable-package-backup-scripts.md): the container image and compose stack; typed configuration with its live guards; `ops/smoke`; `ops/runbooks/first-deploy.md`; `ops/secrets-inventory.md`; the written access policy (named accounts, two-step sign-in, logged database access); the nightly off-site copy job and `backup_run`.
-- [S17](S17-checkins-secured-trim-reconciliation.md): the `checkin` rows (app and system version, phone model, form and schema version, failed-receipt count); the nightly reconciliation and chain check with `reconciliation_run` and its report hook; the list of nightly jobs.
+- [S17](S17-checkins-secured-trim-reconciliation.md): the `device_report` rows (app and system version, phone model, form and schema version, records waiting) and `phone_event` rows (failed receipts, store events); the nightly reconciliation and chain check with `reconciliation_run` and its report hook; the list of nightly jobs.
 - [S29](S29-release-build-pipeline.md): the six request headers in the request context; the build archive with source maps; `tools/release/symbolicate`; `ops/release/builds.json`.
 - [S22](S22-assignments-permission-matrix-check.md): the matrix files `actions.yaml` and `routes.yaml`, where the one new route is declared.
 - [S23](S23-permission-retrofit-generated-tests.md): the generated tests and response scans, run over the new route.
@@ -158,7 +158,7 @@ None. No screen is added or changed. The error state of every screen (S04) now c
 | Measure and alert | Tier 1 with fault switches (S09) | Counts exact; one alert per window |
 | Heartbeats and expiry | Compose profile `monitoring` | As the criteria |
 | Canary | CI job on fixture `canary-seed` | 0 hits in seven sinks: API logs, worker logs, `diagnostic_event`, `audit_event`, alert payloads, the phone's waiting file with the emulator log, push payloads (the scanner's interface; S41 connects its sink) |
-| Daily check | Seeded stack | Prints: reconciliation result, chain result, heartbeats on time, age of the off-site copy, sync success over 24 hours, phones not seen for 3 days, waiting records reported, errors by code and build, phone models with slowest timings |
+| Daily check | Seeded stack | Prints: reconciliation result, chain result, heartbeats on time, age of the off-site copy, sync success over 24 hours, waiting records reported, errors by code and build, phone models with slowest timings (no phones-not-seen figure: PA-29) |
 
 Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-events` (one valid event of each kind), certificates with 31, 29, 13 and 6 days left.
 
@@ -194,7 +194,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 - [A] One `timing` event a day per phone holds the slowest and median of the four timings; the emulator's values are recorded.
 - [A] The canary finds 0 marked values in the seven sinks on a clean run and catches 7 of 7 planted leaks.
 - [A] The live configuration refuses to start with the stand-in receiver or a fault switch set, and with the alert channel or a heartbeat name missing (4 of 4).
-- [A] `ops/daily-check` prints its nine numbers on the seeded stack, exits with an error when reconciliation is unbalanced, and writes 1 audit entry.
+- [A] `ops/daily-check` prints its eight numbers on the seeded stack, exits with an error when reconciliation is unbalanced, and writes 1 audit entry.
 - [A] The route is in the route registry, the OpenAPI snapshot and the matrix routes file; the contract check and the generated permission tests pass.
 - [A] The three runbook pages hold the six parts the rules require (trigger, first fifteen minutes, steps, who decides, who is told, how recovery is confirmed), checked by script.
 - [A] `check-field-verification` finds 0 [F] or [X] criteria of S01 to S30 without a row, and every input that OPEN-QUESTIONS Part D needs at G1 is listed as an IN-G1 row.
@@ -250,4 +250,6 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the daily check prints eight numbers, without phones not seen; it reads `device_report` and `phone_event` (PA-29, PA-32).

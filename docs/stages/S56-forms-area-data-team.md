@@ -22,7 +22,7 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - Submit: S10's load as `testing` (test group first, OQ-19), and a `form_change` request through S33 with the core variant; `core_questions_only` built in the one check.
 - The effect of the last confirmation: S10's publish with a start date at least 48 hours ahead; notice `form_version_published` to every active member; owner alert `form_change`, raised once by S41's catalogue mark on `form.version_published`.
 - Closing unapproved drafts: their testing version withdrawn.
-- Versions: status, start date, phones using each (from check-ins), withdrawal from new use.
+- Versions: status, start date, phones using each (from phones' latest check-in reports, PA-32), withdrawal from new use.
 - The location rule control (FM4) over S15's `location_rule`.
 
 **Out of scope.**
@@ -43,7 +43,7 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - [S49](S49-portable-export-data-dictionary.md): the export map `ops/export/map.yaml` and its `check-map`, which fails CI while a new table is neither mapped nor left out with a reason; this stage's new tables get their entries.
 
 
-Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (collection screens), S17 (`checkin.form_version_in_use`), S22 (`form.draft`, `form.publish`, `location_rule.set`, `form_version.withdraw`, the `core_questions_only` cell), S26 (`send_notice`).
+Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (collection screens), S17 (`device_report.form_version_in_use`), S22 (`form.draft`, `form.publish`, `location_rule.set`, `form_version.withdraw`, the `core_questions_only` cell), S26 (`send_notice`).
 
 **Inputs and stand-ins.**
 
@@ -69,9 +69,9 @@ Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (col
 4. **Kind** `form_change`: `register_kind` with its description (version number, changes in words by question code and label, `changes_core`, test-group phones holding it, the start date) and its effect: refuse unless the draft is `submitted` and its testing version is loaded; publish with `starts_at` = the later of the requested date and 48 hours after now; mark the draft `published`; send `form_version_published` (version number, start date) to every active member. The effect raises no owner alert itself: S10's publish writes the audit entry `form.version_published`, and S41's catalogue mark on it raises `form_change` (`operation: published`) once, with source key `form:<version>:published`. Set `enabled: true`. Every editor of the draft goes into `excluded_member_ids`.
 5. **`core_questions_only`** in the one check: an owner's confirm passes only for a `form_change` request whose `changes_core` is true.
 6. **Submit route**: step-up; the requested start date is at least 48 hours ahead; validation passes; S10 `load` as `testing`; create the request (`confirmations_needed` and `must_include_roles` from the policy's core or plain entry).
-7. **Tried first**: a confirmation is refused with `not_tried` until at least `forms.min_test_phones` (1) test-group phones have reported the testing version in use at check-in.
+7. **Tried first**: when a test-group phone's check-in names a testing version in use, the check-in route records that phone against the version once (`form_try`, below); the latest report alone would forget a version tried before another (PA-32). A confirmation is refused with `not_tried` until at least `forms.min_test_phones` (1) phones are recorded for the testing version.
 8. **Close job** `forms.close_unapproved` every 15 minutes: a draft whose request is declined or expired, or that was abandoned, has its testing version withdrawn (S10) and its state set.
-9. **Versions and phones**: each version's count of devices whose newest check-in reports it in `form_version_in_use`, counted over check-ins of the last 30 days. Withdraw route over S10's `withdraw` (refuses the last usable version); it raises owner alert `form_change` (`operation: withdrawn`) itself, with source key `form:<version>:withdrawn`.
+9. **Versions and phones**: each version's count of devices whose latest report, received in the last 30 days, names it in `form_version_in_use` (the report's time is used here and is never shown as a member's activity: PA-29). Withdraw route over S10's `withdraw` (refuses the last usable version); it raises owner alert `form_change` (`operation: withdrawn`) itself, with source key `form:<version>:withdrawn`.
 10. **Location rule routes** over S15's `apply`, one scope at a time, under the advisory lock.
 11. **Phone screens**: Questions list, Question editor, Preview (S11's `FormStep` on the draft; refused for a definition `understands` rejects), Publish and approve, Versions; the location rule section inside Versions; the Forms row on the Data team landing; drafts held in memory with an unsaved-change guard.
 12. **Retire the operator path**: S10's `publish` and S15's `apply` commands refuse on live unless run with `--break-glass <written request reference>`, audited as a named technical person; `forms sheet` stays.
@@ -90,6 +90,7 @@ Reached through them: S11 (`understands`, `FormStep`, `QuestionField`), S12 (col
 | --- | --- | --- |
 | `form_draft` | `id` uuid; `based_on` integer; `version_no` integer, null until submit; `definition_text` text; `rev` integer; `state` text (`editing`, `submitted`, `published`, `declined`, `abandoned`); `changes_core` boolean; `added_question_count` integer; `requested_starts_at` timestamp, null; `approval_request_id` uuid, null; `created_by` uuid; `created_at`, `updated_at`, `closed_at` timestamp | One row in `editing` or `submitted` at most (partial unique index). State moves forward only. Kept to closure. |
 | `form_draft_editor` | `draft_id`, `member_id` uuid, primary key on both; `first_saved_at`, `last_saved_at` timestamp | Feeds `excluded_member_ids` |
+| `form_try` | `form_version` integer; `device_id` uuid; primary key on both; `first_reported_at` timestamp | Inserted once, from a test-group phone's check-in that names a testing version; never updated. Feeds "Tried first" |
 
 `config`: `forms.min_test_phones` 1, `forms.added_warning` 8, `forms.in_use_days` 30. `job_schedule`: `forms.close_unapproved` every 15 minutes. No change to S10's or S15's tables. Phone: no table change; drafts and lists live in memory.
 
@@ -145,7 +146,7 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 | Never allowed | Interface, one case per S10 rule | Each save refused with its code (8 of 8); `condition_never_met` refused |
 | Labels and warning | Interface | Submit with a missing Kannada label refused; a ninth added question warns and still submits |
 | Two people | Interface | The submitter and any editor cannot confirm; a second data team member completes a plain change; a core change needs an owner too; an owner cannot confirm a plain change |
-| Tried first | Interface | A confirmation before any test-group check-in reports the version: `not_tried`; after: accepted |
+| Tried first | Interface | A confirmation before any test-group phone's report names the version: `not_tried`; after: accepted |
 | Start date | Interface, injected clock | 47 hours 59 minutes refused; approval late: the start becomes 48 hours after approval |
 | End to end | Maestro `form-change-two-phones` | A question added on phone A, approved on phone B, reaches the flagged emulator first, then after the start date the unflagged one |
 | Offline across a change | Tier 1 harness `form-change-offline` | Phones offline through the change send 200 records on the old version: 200 received, the new question "not asked" in the register and in S38's correction request |
@@ -174,7 +175,7 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 - [A] Publishing by one person is refused; a core change without an owner is refused; an owner cannot confirm a plain change (3 of 3).
 - [A] A start date under 48 hours ahead is refused, and no version starts less than 48 hours after its last confirmation.
 - [A] A confirmation is refused until at least 1 test-group phone has reported the testing version in use.
-- [A] Versions shows, for each version, a phone count equal to the devices whose newest check-in in 30 days reports it; withdrawing the last usable version is refused.
+- [A] Versions shows, for each version, a phone count equal to the devices whose latest report, received in the last 30 days, names it; withdrawing the last usable version is refused.
 - [A] A location rule set for a district reaches a phone at its next check-in and governs the next Place step there.
 - [A] Re-test of S41 (TRB-20): publishing and withdrawing each alert every owner exactly once and appear in the next digest.
 - [A] The ten routes pass good, bad and repeat tests, answer `not_allowed` to every role but the data team (owners only through S33), and are in the registry, `routes.yaml` and the OpenAPI snapshot.
@@ -236,4 +237,6 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: phones per form version from the latest reports; "Tried first" reads a small insert-once table, `form_try`, because the latest report alone would forget a version tried before another (PA-32).

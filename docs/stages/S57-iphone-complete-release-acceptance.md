@@ -36,7 +36,7 @@ Requirement codes delivered here: none new; completes the first release and prov
 **Earlier stages.**
 
 - [S54](S54-android-release-readiness-go-live.md): the 1.0.0 tag and gate record, `gate-record`, `check-listing`, `GET /privacy`, the runbook form, `golive-check` and the go-live checklist.
-- [S55](S55-announcements.md): Compose, Sent, muting, `announce-world` and the flows `announce-taluk-push-off`, `announce-important-ack`, `announce-mute`.
+- [S55](S55-announcements.md): Compose, Sent, muting, `announce-world` and the flows `announce-taluk-push-off`, `announce-important-open`, `announce-mute`.
 - [S56](S56-forms-area-data-team.md): the five Forms screens, `forms-world`, `form-change-two-phones`, `form-change-offline`.
 
 Reached through those (TESTED before this stage starts): S53 (the matrix, `device-protocol.md`, the simulator matrix); S52 (`apk-scan`, the attack suites); S41 (push, the stand-in, Apple's payload); S31 (demonstration sign-in, `demo-standin`); S29 (release job, simulator build, unsigned archive, IPA when credentials exist, `release-app.md` part B); S21 and S16 (fault flows, accessibility script); S19 and S06 (key store, first-run marker, `reinstall-ios`); S43 (`tools/checks/phase-codes`); S30 (`check-field-verification`).
@@ -66,7 +66,7 @@ Reached through those (TESTED before this stage starts): S53 (the matrix, `devic
 2. **Sync failure suite on the simulator.** Run S16's and S21's tier 2 fault flows on the macOS runner: kills during Save and upload, network cut, server error after commit, the same batch twice, clock changes, storage full (test-only adapter switch), a newer schema, a failed migration. `failure-table` reports each Part 8 row as simulator-tested or real-iPhone-only.
 3. **Missing database key**, as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key). The simulator test asserts only the common ground: the file is never deleted or overwritten, the event reaches the server at the next check-in, and every record reads when the key returns.
 4. **Store checks.** A simulator test reads the file attributes of the database folder, migration copies and any file kept because it could not be opened: each is excluded from iCloud backup (security.md section 5). The key adapter call is asserted ("after first unlock, this device only"); `reinstall-ios` runs on the candidate.
-5. **Push and announcements on the simulator.** S41's stand-in receives Apple-format payloads; `announce-taluk-push-off`, `announce-mute` and `announce-important-ack` run on the simulator, and `announce-important-ack` on the emulator too.
+5. **Push and announcements on the simulator.** S41's stand-in receives Apple-format payloads; `announce-taluk-push-off`, `announce-mute` and `announce-important-open` run on the simulator, and `announce-important-open` on the emulator too.
 6. **Forms and screens.** `form-change-two-phones` with a flagged simulator; every screen of Phases 3 to 6 in the simulator's screenshot matrix and S21's accessibility script; the iPad profile in portrait and full screen.
 7. **App Store material** in `store/ios/`: listing text in both languages (name, subtitle, keywords, description), App Privacy answers, age rating, review notes (the reserved numbers; the code by its secret name only), the privacy address of S54, pictures from the simulator's matrix with synthetic fixtures. `check-listing --platform ios` uses Apple's published limits (engineering default: name and subtitle 30 characters, keywords 100, description 4,000; re-checked at upload).
 8. **Runbook** `ops/runbooks/store-release-iphone.md`: A inputs (D2; the bundle ID of OQ-22; the push key); B signed IPA and upload (S29 part B); C listing, App Privacy, review notes with the demonstration sign-in (S31 part D); D the unlisted-distribution request (OQ-24), with the public listing as fallback; E submission and review; F rejection or delay: record, fix, resubmit; Android opens on its date (D8); G pilot iPhones move from TestFlight to the store build before the 90-day end (S31); H `app-versions set` for iPhone; I the complete Android release on Play by S54's part E.
@@ -108,7 +108,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | Item | Class | Proven by |
 | --- | --- | --- |
 | Depends on: Stage 5; an Apple account in the organisation's name; the announcement rule signed by senders | [F], [X] | S54 at G2; D2; S55's rule row |
-| Implements: announcements with inbox, push, targeting, Important, counts, muting | [A], [X], [F] | S55; activity 5 here |
+| Implements: announcements with inbox, push, targeting, Important, counts (the number addressed: PA-30), muting | [A], [X], [F] | S55; activity 5 here |
 | Implements: the Forms area, two-person publishing, a test group, a start date | [A], [F] | S56; activity 6 here |
 | Implements: the iPhone release with a demonstration sign-in for Apple's review | [A], [X] | This stage; S31 |
 | Delivers: the complete first release on both stores | [X] | Runbook parts B to I |
@@ -170,7 +170,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | MA1 | [S36](S36-map-screen-assignment.md), S35 | [A] 31 districts and 240 taluks selectable, 240 of 240 cards |
 | MA2 | [S36](S36-map-screen-assignment.md), S35 | [A] a super admin assigns a taluk leader from the card in one flow |
 | MA3 | [S34](S34-daily-totals-basic-overview.md) | [A] figures equal manual SQL for state, 2 districts, 6 taluks, 18 hoblis |
-| MA4 | [S34](S34-daily-totals-basic-overview.md), S17 | [A] 500 reported waiting kept apart from the count; phones not seen equal SQL |
+| MA4 | [S34](S34-daily-totals-basic-overview.md), S17 | [A] 500 reported waiting kept apart from the count; members' activity from households only, with no list of phones not seen (PA-29) |
 | MA5 | [S34](S34-daily-totals-basic-overview.md) | [A] expected households set and replaced with history; coverage right |
 | QL1 | [S43](S43-register-rebuild-phase4-acceptance.md), S02, S08 | [A] 0 deletes succeed as `census_app`; gap-free version counts |
 | QL2 | [S37](S37-duplicate-finding-review.md) | [A] a mark and its reversal each need two different people |
@@ -183,7 +183,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | QL9 | [S33](S33-approvals-audit-trail.md), S41 | [A] 0 routes without an audit action; S41 [A] 14 alert kinds reach every owner |
 | AN1 | [S55](S55-announcements.md) | [A] one taluk only (0 rows elsewhere); the audience suite, 0 mismatches |
 | AN2 | [S55](S55-announcements.md), S26, S41 | [A] with alerts refused the item appears at the next open; here on iPhone |
-| AN3 | [S55](S55-announcements.md) | [A] counts equal recipient rows; here [A] Important stays until acknowledged |
+| AN3 | [S55](S55-announcements.md), S26 | [A] nothing about reading travels back; here [A] Important stays until opened (PA-30) |
 | AN4 | [S55](S55-announcements.md) | [A] muted: 0 pushes for Ordinary, 1 each for Important and security |
 | FM1 | [S56](S56-forms-area-data-team.md) | [A] a question added in the app and approved by a second member |
 | FM2 | [S56](S56-forms-area-data-team.md) | [A] one person refused; test group first; start 48 hours or more ahead |
@@ -192,7 +192,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | OP1 | [S44](S44-backups-restore-drills-migration-rehearsal.md), S03 | [A] every step of the monthly drill passes; locked copies refuse delete |
 | OP2 | [S42](S42-status-card-ledger-checksum.md), S17, S43 | [A] five items with time and state word; owners and the named super admin only |
 | OP3 | [S47](S47-named-data-request-weekly-sheet.md) | [A] rehearsal: watermarked, logged file; a second district refused |
-| OP4 | [S54](S54-android-release-readiness-go-live.md), S03, S30, S45, S46 | S45 [A] 16 of 16 rules reach their recipients; S54 [A] gate record; [X] live in India |
+| OP4 | [S54](S54-android-release-readiness-go-live.md), S03, S30, S45, S46 | S45 [A] 15 of 15 rules reach their recipients; S54 [A] gate record; [X] live in India |
 | LA1 | [S04](S04-design-system-gallery.md), S18 | [A] identical key sets, 0 raw keys; S18 [A] language changes without restart |
 | LA2 | [S04](S04-design-system-gallery.md), S18 | [A] 37 components in 12 cells; S18 [A] theme and size change at once |
 | LA3 | [S21](S21-upgrade-speed-phase2-acceptance.md), S04 | [A] C10 at three window sizes, 0 clipped; here [A] the iPad profile |
@@ -215,7 +215,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [A] Missing database key on the simulator, common ground: the file checksum is unchanged, the event reaches the server at the next check-in, and 0 records are lost when the key returns.
 - [A] Every database file, copy and kept unopenable file is excluded from iCloud backup (0 without the flag); the key is stored "after first unlock, this device only"; `reinstall-ios` asks for an OTP.
 - [A] On the simulator, Apple-format pushes carry the title only in the registration's language; with alerts refused an announcement to one taluk appears at the next open; with ordinary alerts muted only Important and security alert (3 of 3 flows).
-- [A] On the emulator and the simulator, an Important item stays in Home's Important slot across 2 restarts until "I have read this" and then leaves (2 of 2).
+- [A] On the emulator and the simulator, an Important item stays in Home's Important slot across 2 restarts until it is opened, and then leaves (2 of 2; PA-30).
 - [A] `form-change-two-phones` passes with a flagged simulator: the testing version reaches it first, all phones after the start date.
 - [A] Every screen of Phases 3 to 6 passes the screen checklist on the simulator (2 languages, 2 themes, 3 text sizes and 200 percent, 0 clipped) and S21's accessibility script on both platforms; the iPad profile shows the form column centred and at most 600 wide, portrait and full screen.
 - [A] The 1.1.0 candidate passes S29's release job; `gate-record` finds 0 lines without evidence; S53's matrix and chain from every archived build, 1.0.0 included, show 0 differences.
@@ -277,4 +277,6 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: MA4 and AN3 rows follow PA-29 and PA-30; Important stays until opened. Criterion 5 rewritten in place.

@@ -24,7 +24,7 @@ The one place for anything undecided, and for how each earlier question was sett
 | 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. If they are all that is left, S06 is BLOCKED and the 51 stages after it wait, unless the owner takes the placeholder route in Part F. Brief: Part F. |
 | 6 | OQ-29: whether, and how, a synced household's village and its list of people can be corrected | S38 starts; at the latest gate G2 | Nothing new is built. The plan's existing route stays: a two-person withdrawal and a new entry of the household. If S38 is reached without an answer, S38 is BLOCKED and the 18 stages that depend on it wait, unless the owner lets S38 go ahead with what every option keeps. Brief: Part F. |
 
-Defaults the owner may wish to look at, because each is a product choice made on his behalf. No action is needed for work to proceed.
+Defaults the owner may wish to look at, because each is a product choice made on the owner's behalf. No action is needed for work to proceed.
 
 | Default | Where |
 | --- | --- |
@@ -39,13 +39,14 @@ Defaults the owner may wish to look at, because each is a product choice made on
 | Push shows a fixed title per kind, never the sender's own | OQ-30 |
 | Hobli leaders do not log families' requests | OQ-32 |
 | A confirmed withdrawal cannot be undone | OQ-34 |
-| Following up an important announcement shows counts only, not a list of who has not read it | OQ-31 |
 | Households that reach the server after the census closes are received and held, never refused ("stops taking" read as "stops counting") | OQ-33 |
 | The write-once lock on nightly copies arrives with S44, after the pilot; until then S03's verified nightly copy and S31's restore protect the pilot's data. The owner may bring the lock forward to before the pilot: retention on the second storage account in S03, and one G1 row | PA-23; release-and-operations section 7 |
 | The device set's Android phones and tablet are needed at G1, as the plan's Stage 2 acceptance requires. The owner may accept them at G2 instead, which changes that acceptance | PA-23 |
 | Twenty full-size checks (7 of S48, 1 of S49, 12 of S51) are [X]: they run on hired hardware before G2, because the standard CI runner cannot hold the 30-lakh set. A paid large CI runner would keep them [A] | S48, S49, S51 |
 | iPhones join the pilot only after S31's iPhone row passes on a real iPhone; otherwise the pilot is Android only. The owner may decide on Android only from the start | PA-23; S31 |
 | The form-change acceptance of the plan's Stage 6 runs on the hosted test environment, so no trial question is asked of real families | PA-28; S56 |
+| Records waiting on phones are still shown, as an area total only, "as last reported" and apart from the count, with no per-member view and no times; the owner asked to drop when phones were seen, not this total, and may drop it too | PA-29; S34, S35, S36, S42 |
+| A fall in sync traffic across all phones (a day under a quarter of the week's daily average) raises the sync rule to the technical team, naming no phone or member, in place of Part 20's phones rule | PA-29; S45 |
 | A household with no member aged 18 or over is recorded, flagged `head_under_18`, with a child as respondent, until the lawyer's view (D3) says otherwise; the owner may instead refuse such households | S12; D3 |
 
 ## Part B. The master plan's decisions
@@ -72,7 +73,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | D16 | The contract between Avi and the committee | A matter between people | Not an engineering gate |
 | D17 | The app's name and store wording | Input, with a placeholder name | Needed at G2 for the store listing |
 
-"For later, not now" in the plan: website or desktop for analytics (A01); a read-only analyst role (A01); each Priority 3 item (X01 to X04); a visual designer for two weeks at the start (would improve S04; not budgeted).
+"For later, not now" in the plan: website or desktop for analytics (A01); a read-only analyst role (A01); each remaining Priority 3 item (X03, X04; X01 voice and X02 per-member delivery lists were dropped by the owner, PA-31 and PA-30); a visual designer for two weeks at the start (would improve S04; not budgeted).
 
 ## Part C. Questions raised by planning
 
@@ -108,7 +109,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | OQ-28 | A member's database file on a phone cannot be opened: its key is missing, or the file is damaged | **Owner decision** | Two documents disagree: `docs/architecture/sync-protocol.md` section 9 (stop collection and report) and `docs/architecture/security.md` section 5 with decision record 0024 (keep the file aside and carry on in a fresh file). Found in the final revalidation (2026-12-20) and left undecided on the owner's instruction. The brief, with what both answers share and what each means, is in Part F. Cited by S06, S09, S16, S17, S52, S53, S57. Part A, row 5. |
 | OQ-29 | Correcting a synced household's village or its list of people | **Owner decision** | Master plan Part 7 corrects answers only; the place is not a question, and no correction adds or removes a person. Found by the second audit (AUD-C-02, AUD-B2-09). The brief is in Part F. Cited by S34, S38, S40, S50 and sync-protocol section 8. Part A, row 6. |
 | OQ-30 | The title a push shows for an announcement | Default adopted | A fixed title per notice kind, in the member's language (S41, `push-titles.yaml`), never the sender's own title, so no push carries a name or record details. Part 14's "title only" can also be read as the sender's title; the owner may choose that, and then the title is checked for names and numbers before it is sent. Raised by a stage writer (W-04). Cited by S41, S55. |
-| OQ-31 | Following up an important announcement (Part 21, failure 13) | Default adopted | Counts only: the sender sees how many have read and acknowledged (Part 14; S55), and the leader follows up by asking the whole audience again. Part 21's "follow-up list" and "phones those who have not acknowledged" need per-member lists, which Part 14 makes Priority 3 (X02, the owner's option). Second audit AUD-A-05. Cited by S55. |
+| OQ-31 | Following up an important announcement (Part 21, failure 13) | Resolved | By the owner on 2026-12-21 (PA-30): nothing about reading is sent back, so there are no counts and no lists of who has not read; an Important announcement stays at the top of each member's Home until opened, and a leader follows up an important instruction through the chain. The earlier default was counts only. Second audit AUD-A-05. Cited by S55. |
 | OQ-32 | Who may log a family's request and ask for erasure | Default adopted | Taluk leaders and above, in their area (security.md section 6, derived row), because hobli leaders, an optional level, do no review work. Part 9 says "any leader"; the owner may widen it to hobli leaders. Second audit AUD-A-11. Cited by S33, S39. |
 | OQ-33 | Households that reach the server after the census closes (C01) | Default adopted, for C01's planning | The plan says the server "stops taking" households collected after the closing time (Part 15, closing step 3) and that late uploads of households collected before it go to the held list. The outline reads "stops taking" as "stops counting": after-close households are received, receipted and held with reason `after_close`, never refused, because nothing authentic is ever thrown away (sync-protocol section 1, principle 4). The owner may choose to refuse them instead when C01 is planned. Second audit AUD-A-12. Cited by the after-the-first-release outline. |
 | OQ-34 | Undoing a confirmed withdrawal | Default adopted | Not possible: Part 12's list of what can be undone does not include a withdrawal. A household withdrawn by mistake is entered again. The owner may ask for a two-person reversal like the duplicate mark's. Raised by a stage writer (W-09). Cited by S39. |
@@ -178,7 +179,7 @@ Each brief states the decision, what every answer shares, the options and what e
 
 **When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and the 51 stages after it wait. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
 
-**What changes once it is answered.** S06 activity 4b, its criterion 22, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
+**What changes once it is answered.** S06 activity 4b, its criterion 22, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts, and a file number in the key of `device_report`, which keeps only each file's latest report since PA-32). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
 
 ### OQ-29. Correcting a synced household's village or its list of people
 

@@ -94,7 +94,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S25](stages/S25-onboarding-profile-photo-settings.md) | Onboarding, profile, photo and settings | PLANNED | S03, S15, S18, S24 |
 | [S26](stages/S26-phone-binding-sessions-pinning-inbox.md) | Phone binding, sessions, the pinned connection and the inbox | PLANNED | S16, S17, S19, S23, S25 |
 | [S27](stages/S27-member-lifecycle-held-list.md) | Member lifecycle and the held list | PLANNED | S23, S26 |
-| [S28](stages/S28-team-tab-organisations-viewing-switch.md) | Team tab, organisations and the viewing switch | PLANNED | S17, S24, S25, S27 |
+| [S28](stages/S28-team-tab-organisations-viewing-switch.md) | Team tab, organisations and the viewing switch | PLANNED | S24, S25, S27 |
 | [S29](stages/S29-release-build-pipeline.md) | Release build pipeline, signing and over-the-air updates | PLANNED | S21, S26 |
 | [S30](stages/S30-observability-pilot-readiness.md) | Observability baseline and pilot readiness | PLANNED | S03, S17, S22, S23, S29 |
 | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | Demonstration sign-in, Phase 3 acceptance and the pilot build | PLANNED | S21, S28, S29, S30 |
@@ -142,7 +142,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 
 ## After the first release
 
-Outline only. These have no stage files and no acceptance criteria yet; see [the outline](stages/after-first-release-outline.md). C01 must be planned properly by the middle of the count.
+Outline only. These have no stage files and no acceptance criteria yet; see [the outline](stages/after-first-release-outline.md). C01 must be planned properly by the middle of the count. X01 (voice announcements) and X02 (per-member delivery lists) were dropped by the owner ([plan-amendments](plan-amendments.md), PA-31 and PA-30); their IDs are not reused.
 
 | Item | Title | Status |
 | --- | --- | --- |
@@ -158,8 +158,6 @@ Outline only. These have no stage files and no acceptance criteria yet; see [the
 | A08 | Analytics: detailed maps and constituency links | NOT PLANNED |
 | A09 | Analytics: audit search, system pages, invitations from a list, requests register | NOT PLANNED |
 | A10 | Analytics: repeat outside security test and release | NOT PLANNED |
-| X01 | Priority 3, optional: voice announcements | NOT PLANNED |
-| X02 | Priority 3, optional: per-member delivery lists | NOT PLANNED |
 | X03 | Priority 3, optional: tablet-specific layouts | NOT PLANNED |
 | X04 | Priority 3, optional: a wording editor for the data team | NOT PLANNED |
 

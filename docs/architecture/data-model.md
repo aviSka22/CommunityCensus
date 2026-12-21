@@ -29,7 +29,7 @@ Stage numbers show where each group is created.
 | Reference | `area`, `area_alias`, `sub_community`, `form_version`, `question`, `option`, `consent_notice`, `location_rule`, `expected_households` (added to only, each value with who set it and when); the Forms area's `form_draft`, `form_draft_editor` | Versioned. Retired, never removed. | S10, S14, S15, S34, S56 |
 | Workflows | `approval_request`, `approval_decision`, `held_review`, `correction_request`, `correction_item`, `duplicate_candidate`, `privacy_request`, `erasure_list`, `erasure_list_copy`, `quality_flag`, `verification_call`, `already_counted_check`, `extract_job`, `extract_freeze`, `extract_download_ticket` | Each step audited | S15, S33, S37 to S40, S47 |
 | Messages | `announcement`, `announcement_recipient`, `push_registration`, `push_send`, `member_alert_preference` | Kept to closure | S26, S41, S55 |
-| Operations | `audit_event`, `audit_checkpoint`, `checkin`, `receipt_log`, `secured_marker`, `resend_instruction`, `daily_total`, `duplicate_scan_state` (one row: how far duplicate scoring has read), `backup_run`, `reconciliation_run`, `rebuild_run`, `job`, `job_schedule`, `idempotency_key`, `config`, `diagnostic_event`, `alert_state`, `alert_event`, `status_card_viewer`, `weekly_sheet`, `weekly_sheet_row`, `export_run` | Added; audit kept a year or more | S02, S08, S17, S30, S34, S37, S42, S43, S45, S47, S49 |
+| Operations | `audit_event`, `audit_checkpoint`, `device_report` (each phone's latest check-in report, one row per member file, replaced at each check-in: PA-32), `phone_event` (what a report named that needs attention, never replaced), `receipt_log`, `secured_marker`, `resend_instruction`, `daily_total`, `duplicate_scan_state` (one row: how far duplicate scoring has read), `backup_run`, `reconciliation_run`, `rebuild_run`, `job`, `job_schedule`, `idempotency_key`, `config`, `diagnostic_event`, `alert_state`, `alert_event`, `status_card_viewer`, `weekly_sheet`, `weekly_sheet_row`, `export_run` | Added; audit kept a year or more | S02, S08, S17, S30, S34, S37, S42, S43, S45, S47, S49 |
 | Reports (switched off) | `report_household_summary`, `report_person_summary`, `report_collector_summary` | Written only while `report_summaries_enabled` is true; empty in the first release | S48 |
 
 Each stage that adds a table adds it here in the same commit (W-06). The exact columns are in the stage file and, once built, in `docs/data-dictionary.md`.
@@ -82,7 +82,7 @@ One encrypted file per member ([security.md](security.md), section 5). A separat
 | `receipt` | Verified receipts, with ledger number and epoch |
 | `sync_attempt` | Attempt counts, next attempt time, last answer code |
 | `declined_tally` | Village ID and a count |
-| `inbox_item` | Announcements and notices, with read and acknowledged marks waiting to be sent |
+| `inbox_item` | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
 | `phone_status` | Secured marker, epoch, last contact, versions |
 
 Reference data (forms, sub-communities) lives in the member's database. Place lists ship as a separate read-only database bundled with the app and updated by changes only. Practice mode uses its own separate file, and nothing in it is a record.

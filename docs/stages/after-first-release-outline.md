@@ -15,7 +15,7 @@ C01 must be planned properly, as its own stage file, by the middle of the count.
 **C01. Closure tools** (RP7; Part 15 "Closing the census"; about 40 hours in the plan).
 - Freeze: two owners close the census through the approvals mechanism; the register becomes read-only; the final ledger checksum is recorded.
 - Collection ends at the closing time; earlier households still upload for 30 days. A household collected before the close that arrives after it goes to the held list, as the plan says (Part 18, "After the first release"). A household collected after the close is still received, receipted and held with the reason `after_close`; it is never refused, because no saved record is ever lost. The plan says the server "stops taking" such households; reading that as "stops counting" is a default recorded as OQ-33, for the owner when C01 is planned.
-- Final sweep lists, reconciliation on the final state, a restore drill on the final state.
+- Final sweep lists: as PA-29 leaves them, a technical-team list of the members whose phones last reported records not yet sent, read from `device_report` (S17), for their leaders to call; no phones-not-seen list. Reconciliation on the final state, a restore drill on the final state.
 - Final outputs: totals by place and profile, and a method note. Collectors' access ends; phones show "census closed".
 - Archive and the retention date (decision D15). The final archive includes the portable export of S49.
 - The plan's acceptance: a full closing rehearsal on a copy of the live data.
@@ -41,10 +41,9 @@ The rest (about 220 hours in the plan):
 - **A09. Administration** (rest of RP5). Audit search, system pages, invitations from a list, the register of families' requests with due dates.
 - **A10. Security test and release.** The outside security test is repeated when the analytics application is built (Part 16, test 9).
 
-## Priority 3 (optional; only if the owner judges each worth its cost; about 80 hours in the plan)
+## Priority 3 (optional; only if the owner judges each worth its cost; about 80 hours in the plan before two items were dropped)
 
-- **X01. Voice announcements.** The announcement record already has room for an audio clip (S26, S55).
-- **X02. Per-member delivery lists** for announcements.
+- **X01 and X02 are dropped** by the owner on 2026-12-21 ([plan-amendments](../plan-amendments.md), PA-31 and PA-30): announcements stay text only, and nothing records who read what. Their IDs are not reused.
 - **X03. Tablet-specific layouts.**
 - **X04. A wording editor** for the data team.
 

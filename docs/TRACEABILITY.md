@@ -50,7 +50,7 @@ How to read a citation. "S12 [A]3" is the third line of S12's Acceptance criteri
 | MA1 | Map of districts and taluks with staffing and activity views | [S36](stages/S36-map-screen-assignment.md), [S35](stages/S35-map-data-area-figures.md) | S36 [A]1, [A]5; S35 [A]2, [A]9 |
 | MA2 | Assign people from a district or taluk on the map | [S36](stages/S36-map-screen-assignment.md), [S35](stages/S35-map-data-area-figures.md) | S36 [A]4 |
 | MA3 | Basic counts within the viewer's area | [S34](stages/S34-daily-totals-basic-overview.md) | S34 [A]1, [A]10 |
-| MA4 | Server-held counts apart from phones' waiting; phones not seen | [S34](stages/S34-daily-totals-basic-overview.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md) (supports) | S34 [A]4, [A]6 |
+| MA4 | Server-held counts apart from phones' waiting, an area total only; no list of phones not seen; activity from households (PA-29) | [S34](stages/S34-daily-totals-basic-overview.md), [S17](stages/S17-checkins-secured-trim-reconciliation.md) (supports) | S34 [A]4, [A]13 |
 | MA5 | Expected households per taluk for rough coverage | [S34](stages/S34-daily-totals-basic-overview.md) | S34 [A]12 |
 | QL1 | No role can delete; every change adds a version | [S43](stages/S43-register-rebuild-phase4-acceptance.md), [S02](stages/S02-server-data-foundations.md) (part), [S08](stages/S08-sync-route-receipts-projector.md) (part) | S43 [A]12; S02 [A]2 |
 | QL2 | Duplicate marked by one person, confirmed by a second | [S37](stages/S37-duplicate-finding-review.md), [S33](stages/S33-approvals-audit-trail.md) (supports) | S37 [A]4, [A]6 |
@@ -63,7 +63,7 @@ How to read a citation. "S12 [A]3" is the third line of S12's Acceptance criteri
 | QL9 | Audit trail of every important action; owner alerts and daily digest | [S33](stages/S33-approvals-audit-trail.md), [S41](stages/S41-owner-alerts-digest-push-freeze.md) | S33 [A]10; S41 [A]1, [A]5 |
 | AN1 | Text announcements to an area, role or member, downward | [S55](stages/S55-announcements.md) | S55 [A]1, [A]2 |
 | AN2 | Every announcement lands in an inbox; push is the alert only | [S55](stages/S55-announcements.md), [S26](stages/S26-phone-binding-sessions-pinning-inbox.md), [S41](stages/S41-owner-alerts-digest-push-freeze.md) | S55 [A]1; S41 [A]9; S57 [A]4 |
-| AN3 | Important announcements pinned until acknowledged; sender sees counts | [S55](stages/S55-announcements.md) | S55 [A]6; S57 [A]5 |
+| AN3 | Important announcements pinned until opened; nothing about reading reported back (PA-30) | [S55](stages/S55-announcements.md), [S26](stages/S26-phone-binding-sessions-pinning-inbox.md) (part) | S55 [A]6; S57 [A]5 |
 | AN4 | Members can mute ordinary alerts, not important or security ones | [S55](stages/S55-announcements.md) | S55 [A]7; S41 [A]8 |
 | FM1 | Data team adds questions and options, sets mandatory, in a Forms area | [S56](stages/S56-forms-area-data-team.md) | S56 [A]1, [A]2 |
 | FM2 | A change is published by two people, test group first, with a start date | [S56](stages/S56-forms-area-data-team.md) | S56 [A]1, [A]4, [A]5, [A]6 |
@@ -98,7 +98,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 4 | The permission matrix, every cell; matrix wins over prose (PA-21) | S22 [A]1; S23 [A]2 |
 | 4 | Analytics permissions present and switched off | S22 [A]3; S48 [A]11; switched on in A02 |
 | 4 | Member's life: invite (7 days, resend, revoke), first sign-in, new phone | S24 [A]3, [A]4; S25 [A]1; S26 [A]1, [A]2 |
-| 4 | Member's life: new number, lost phone, move, replace, leaves; quiet for 30 days | S27 [A]1 to [A]5; S26 [A]4 |
+| 4 | Member's life: new number, lost phone, move, replace, leaves; quiet for 30 days (a code at the next use; no flag: PA-29) | S27 [A]1 to [A]5; S26 [A]4 |
 | 4 | Invitation link: no secret, used once, a page in both languages | S24 [A]6, [A]10; S31 [A]20 |
 | 5 | What each role sees; a collector never meets a leader's screen | S24 [A]11; S28 [A]8; S18 |
 | 5 | The 57 screens | [screen-map](architecture/screen-map.md), which names each screen's stage |
@@ -129,7 +129,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 8 | Sending: batches of 20, per-record answers, same ID twice, retries with offsets, triggers, background a bonus, sign-in expired, accept and flag, old versions upload | S16 [A]4, [A]5, [A]7, [A]9; S08 [A]3, [A]4, [A]6; S09 [A]16; S21 [A]9 |
 | 8 | Changes before sync are revisions; after sync only corrections, each naming its version | S16 [A]2; S38 [A]6, [A]7 |
 | 8 | Daily reconciliation from check-ins, shown on the status card | S17 [A]1, [A]9; S42 [A]1 |
-| 8 | Safeguards: nudges; leader's view of phones (3 days unseen); paper tally; no side copies | S19 [A]12; S28 [A]5; S34 [A]6; S32 [F]8; S50 [A]6; [offline-sync](../.claude/rules/offline-sync.md) |
+| 8 | Safeguards: nudges; the leader's view as PA-29 leaves it (the area total of records waiting, S34 [A]4; no per-member view of phones, S28 [A]5); paper tally; no side copies | S19 [A]12; S28 [A]5; S34 [A]4; S32 [F]8; S50 [A]6; [offline-sync](../.claude/rules/offline-sync.md) |
 | 8 | Safeguard: named places to sync (taluk meetings, sangha offices) | Input: OPEN-QUESTIONS Part D; FIELD-VERIFICATION IN-G1-11 (pilot taluks) and IN-G2-10 (each later taluk); S32 inputs |
 | 9 | Phone storage: own records only, trimming, crash reports stripped, screenshots blocked | S28 [A]1; S31 [A]8; S17 [A]4; S30 [A]5; S19 [A]16 |
 | 9 | Sign-in: eligible numbers only, six digits, 5 minutes, five tries, limits, a second route | S05 [A]2 to [A]4; S24 [A]8, [A]9 |
@@ -171,12 +171,12 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 12 | What needs the technical team; audit search on an owner's written request | S46 [A]1, [A]10; [ops](../.claude/rules/ops.md) |
 | 12 | Guard rails: reason, what will change, proof again; bulk cap of 20; undo where possible; nothing deletes | S33 [A]8, [A]11; S27 [A]6; S37 [A]6; S38 [A]1; S23 [A]14 |
 | 13 | The map: card, assign, two views, a list, who sees what, areas only, offline shapes; the boundary files' facts | S36 [A]1 to [A]6; S35 [A]2, [A]4, [A]6, [A]9, [F]15 |
-| 13 | Overview figures; waiting never in the count; refresh time on every figure | S34 [A]1 to [A]6, [A]15 |
+| 13 | Overview figures; waiting never in the count; activity from households, no phones not seen (PA-29); refresh time on every figure | S34 [A]1 to [A]6, [A]13, [A]15 |
 | 13 | Team list without ranking; the marker's seven checks; verification calls | S34 [A]13; S40 [A]1 to [A]4 |
 | 13 | Deliberately not in the app | Rules: `CLAUDE.md` rule 5 |
 | 14 | Who sends to whom, downward only, no replies; the system as a sender | S55 [A]2; S26 [A]7 |
 | 14 | Kinds: Ordinary, Important for admins and above, System; title, body, end date | S55 [A]3; S26 |
-| 14 | How one travels: store, push title only, fetch, read and acknowledged, three counts | S26 [A]5, [A]6; S41 [A]6; S55 [A]6 |
+| 14 | How one travels: store, push title only, fetch when the check-in shows something new; read state kept on the phone; no counts (PA-30, PA-32) | S26 [A]5, [A]6; S41 [A]6; S55 [A]6 |
 | 14 | Alert permission asked once; no background checking; a few broadcasts a day; inbox catches up | S19 [A]14; S21 [A]9; S55 [A]4; S41 [A]9 |
 | 15 | Five places the data lives; 5 minutes and 4 hours; keys and accounts held by two people | S44 [A]1, [A]8, [X]18, [X]19; S51 [X]10; S46 [A]7; S29 [F]28 |
 | 15 | Monthly restore drill; a failed drill is an incident | S44 [A]3, [A]4, [X]17 |
@@ -198,7 +198,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 20 | Upkeep: weekly release, monthly drill and role review, renewals, place-list changes | S46 [A]5, [A]6; S44; S14 [A]4 |
 | 20 | Platform upgrade during the count; yearly privacy review and repeat test | M01; the committee; A10 |
 | 20 | Documents handed over | S46 [A]11; S49 [A]14; S50 [A]16; S29 [A]20 |
-| 21 | Failure modes 1 to 18 | 1 S27, S19, S32; 2 S13, S30; 3 S09, S16, S45; 4 S45, S46, S51; 5 S43, S44; 6 S44; 7 S19, S33, S41; 8 S27, S26; 9 S10, S56; 10 S15, S37; 11 S22, S23, S41, S52; 12 A04; 13 S26, S41, S55, with follow-up by counts only (OQ-31: per-member read lists are X02); 14 S44, S43; 15 S46, S44; 16 S47, S46; 17 S24, S45; 18 S31, S54, S57 |
+| 21 | Failure modes 1 to 18 | 1 S27, S19, S32; 2 S13, S30; 3 S09, S16, S45; 4 S45, S46, S51; 5 S43, S44; 6 S44; 7 S19, S33, S41; 8 S27, S34, S46 (the leader knows, "Not active", the monthly role review: PA-29); 9 S10, S56; 10 S15, S37; 11 S22, S23, S41, S52; 12 A04; 13 S26, S41, S55, with follow-up through the chain (OQ-31 resolved by the owner, PA-30: no counts, no lists); 14 S44, S43; 15 S46, S44; 16 S47, S46; 17 S24, S45; 18 S31, S54, S57 |
 | 21 | Risks, dependencies and the seventeen decisions | Section 7; [OPEN-QUESTIONS](OPEN-QUESTIONS.md) |
 
 ## 3. Master plan Part 18, item by item
@@ -348,7 +348,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | The member signs out | S19, S21 | S19 [A]15; S21 [A]17 |
 | The member is switched off with records waiting | S08, S09, S27 | S08 [A]5; S09 [A]16; S27 [A]1 |
 | The app is uninstalled or its data cleared | Cannot be designed away: S19, S50 | S19 [A]15 (the warning); S50 [A]6 |
-| The phone is lost, stolen or broken before sync | Cannot be designed away: S19, S26, S27, S28 | S19 [A]12; S26 [A]2; S27 [A]3; S28 [A]5; S32 [F]8 |
+| The phone is lost, stolen or broken before sync | Cannot be designed away: S19, S26, S27; the paper tally (S50) | S19 [A]12; S26 [A]2; S27 [A]3; S32 [F]8 |
 
 **The tests of Part 16.** Owning stages as in [test-strategy](architecture/test-strategy.md) section 7.
 
@@ -401,6 +401,10 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-26 | Architecture clarified to match the stages: practice file, onboarding before app lock, pilot variant and flags, error wording, Kannada sources, held records' word, screen protection by build | S04, S05, S10, S18, S19, S20, S24, S25, S29, S31, S41 | security s5; data-model s8; screen-map; system-overview s2; release-and-operations s2, s5; design-system s6, s10; test-strategy s2; ADR-0029 |
 | PA-27 | Number field without stepper; age first instead of a date picker; stacked comparison instead of side by side | S04, S12, S37 | ADR-0033; design-system sections 4 and 7 |
 | PA-28 | Stage 6's form-change acceptance runs on hosted test; on live only a question the committee decided | S56 | FIELD-VERIFICATION FV-S56-01 |
+| PA-29 | A member's activity judged from the households the server holds; no last seen, phones not seen, quiet flag or phones alert; records waiting shown only as area totals; a fall in sync traffic raises the sync rule | S05, S08, S17, S26, S27, S28, S30, S32, S34, S42, S45, S46, S52, S54, S57 | ADR-0039; data-model, security, screen-map |
+| PA-30 | Nothing about reading announcements travels back; Important stays on Home until opened; OQ-31 closed; X02 dropped | S26, S41, S55, S57 | ADR-0034; system-overview section 6; data-model |
+| PA-31 | Announcements text only; voice (X01) dropped; no audio field | S26, S50, S55 | ADR-0034; after-first-release outline |
+| PA-32 | The server keeps each phone's latest check-in report and its events, not a row per contact; the inbox is fetched only when something is new | S17, S26, S30, S51, S53, S56 | ADR-0039; sync-protocol section 4; data-model |
 
 ## 6. Not in the first release
 
@@ -414,12 +418,12 @@ No first-release stage builds these. Each is held as an outline item in [the out
 | RP4 | Detailed maps of progress and population; constituency links (Part 10) | A08 |
 | RP5 | Desk tools; audit search; invitations from a list; system pages; requests register | A05, A09 |
 | RP7 | Closure tools (Part 15 "Closing the census"; Part 18's closing rehearsal) | C01 |
-| RP8 | Voice announcements; per-member delivery lists; tablet layouts; a wording editor | X01, X02, X03, X04 |
+| RP8 | Voice announcements; per-member delivery lists; tablet layouts; a wording editor | X03, X04; voice (X01) and per-member delivery lists (X02) dropped by the owner (PA-31, PA-30) |
 | Part 2, Priority 2 | Dashboards and constituency views | A06, A08 |
 | Part 4 | The reserved analytics permissions switched on | A02 |
 | Part 9 | An authenticator code and short sessions for the analytics application | A02 |
 | Part 12 | The "with the analytics application" column | A03, A04, A05, A09; X04 |
-| Part 14 | Voice; lists of who read what | X01, X02 |
+| Part 14 | Voice; lists of who read what | Dropped by the owner (PA-31, PA-30); X01 and X02 are not reused |
 | Part 16, test 9 | The outside test repeated for the analytics application | A10 |
 | Part 20 | A platform upgrade during the count | M01 |
 | Part 21, failure 12 | A large export failing half-way | A04 |

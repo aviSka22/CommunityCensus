@@ -2,6 +2,18 @@
 
 Older handoff notes from planning sessions, newest first. Moved here unchanged from PROGRESS.md.
 
+## Handoff note moved from PROGRESS on 2026-12-21, when the owner's changes were applied
+
+**2026-12-21. Fourth planning revalidation session (Opus model), continued after a usage limit. No stage. Mode at the end: planning, finished; waiting for the owner.**
+
+- Completed: the second audit's fixes (106 of 109 fixed; 3 wait for OQ-28 and OQ-29); the third independent audit (four reviewers, 63 findings, one of severity 1) and every fix; a check of those fixes (15 points, two of severity 1) and every fix; a model of the restore rules, kept with the audit; TRACEABILITY sections 9 and 10; this ledger. Commits are listed in the two audits' trackers.
+- Tests run: `check_stages.py`: 57 of 57, 0 problems, criteria 812 [A], 124 [F], 93 [X]. `build_codes.py` and `--ids`: exit 0, equal to TRACEABILITY sections 1 and 8. 950 citations and 1,436 links resolve. No dependency points forward. FIELD-VERIFICATION regenerates unchanged. `restore_model.py`: 0 of 60,000 random histories trim a record the server lacks. No code exists, so no code tests.
+- Stopping point: the revalidation is done and pushed. Nothing is half-written.
+- New questions: none; OQ-28 and OQ-29 still wait for the owner. New rows: FV-S31-10, FV-S49-04, IN-G1-13, IN-G1-14, IN-G2-11. New amendment: PA-28; PA-23 and PA-25 corrected.
+- Remaining: the owner's review and the instruction to start; then S01.
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger; if the owner's instruction is quoted here, start S01; if not, wait.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that the owner has answered OQ-28 or OQ-29; that any Kannada text has been checked by a native reader.
+
 ## Handoff note moved from PROGRESS on 2026-12-21
 
 **2026-12-20, 10:30 UTC. Third planning revalidation session (Opus model). No stage. Mode at the end: planning, unfinished. Stopped on the owner's instruction.**

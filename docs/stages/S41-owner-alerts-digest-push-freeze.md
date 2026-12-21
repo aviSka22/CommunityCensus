@@ -26,7 +26,7 @@ Requirement codes delivered here: QL9 (alerts and the daily digest; the audit tr
 - Freeze and unfreeze routes, the "+ Freeze an account" screen, and a break-glass unfreeze command on the committee's written word (SEC-18).
 
 **Out of scope.**
-- Composing, audiences, Important sending, counts and muting: [S55](S55-announcements.md). S41 leaves a mute check that S55 fills.
+- Composing, audiences, Important sending, the number each announcement was addressed to, and muting: [S55](S55-announcements.md). S41 leaves a mute check that S55 fills.
 - The ledger checksum and the status card: [S42](S42-status-card-ledger-checksum.md) (it adds a digest section). Monitoring rules beyond the sources named here: [S45](S45-monitoring-alerts.md).
 - Raising the named data request alerts: [S47](S47-named-data-request-weekly-sheet.md); export release alerts: [S49](S49-portable-export-data-dictionary.md); form change alerts from the Forms area: [S56](S56-forms-area-data-team.md); failed drill alerts: [S44](S44-backups-restore-drills-migration-rehearsal.md). This stage registers their kinds and wording.
 - The extract freeze switch: S47. Audit search for owners: the analytics application.
@@ -206,7 +206,7 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 ## Handoff
 
 - **S42** registers the ledger checksum digest section and reads `member_freeze` for nothing; **S43** adds cause `anchor_mismatch` to `ledger_check_failed`; **S44** raises `backup_failed` for its run kinds; **S45** adds cause `reconciliation_difference` and routes owners through `raise_owner_alert`; **S47** raises `named_request`; **S49** raises `export_release`; **S56** raises `form_change` with `operation` `withdrawn` from the Forms area, and nothing for a publish, which the catalogue mark here alerts once. Each of S42, S43, S44, S45, S47, S49 and S56 carries a re-test criterion that its alert source reaches every owner once (TRB-20).
-- **S55** fills `is_muted`, adds Important sending, audiences and counts on the same tables, and never mutes the security class. **S46** links freeze and break-glass in the breach page. **S57** verifies iPhone delivery.
+- **S55** fills `is_muted`, adds Important sending, audiences and the number addressed on the same tables, and never mutes the security class. **S46** links freeze and break-glass in the breach page. **S57** verifies iPhone delivery.
 - Stand-ins left: the push stand-in and fake token source (G2, G3); placeholder IDs (OQ-22); Kannada awaiting review (OQ-16).
 
 ## Open decisions
@@ -247,4 +247,6 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: S55 adds no read counts, only the number each announcement was addressed to (PA-30).

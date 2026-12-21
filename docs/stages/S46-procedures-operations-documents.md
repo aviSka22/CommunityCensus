@@ -160,7 +160,7 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 - [A] 5 of 5 planted bad pages fail the checker.
 - [A] The scripted walk-through of each of the 12 pages passes on the compose stack, and the weekly workflow has passed twice in a row.
 - [A] Every alert kind of S30 and S45 maps to an existing page (0 unmapped).
-- [A] The calendar and the scheduled jobs agree both ways (0 differences), and it has a line for each item of Part 15's routine table and Part 20's upkeep table, plus the monthly register rebuild of S44's drill and the 80-day TestFlight upload line of activity 5.
+- [A] The calendar and the scheduled jobs agree both ways (0 differences), and it has a line for each item of Part 15's routine table (as PA-29 leaves it: no chasing of phones not seen) and Part 20's upkeep table, plus the monthly register rebuild of S44's drill and the 80-day TestFlight upload line of activity 5.
 - [A] A renewal date 29 days ahead raises exactly 1 alert; all 6 renewals are in `config`.
 - [A] Every secret name in use is in the inventory with two holder roles, a rotation interval and steps (0 missing), and the secret scan finds 0 values.
 - [A] 7 of 7 rotation rehearsals finish with 0 failed smoke checks, and receipts signed with the spare key verify on every archived build.
@@ -237,4 +237,6 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the weekly routine has no chasing of phones not seen (PA-29); the calendar criterion says so in place.

@@ -73,8 +73,8 @@ No screen shows other people's records from storage, because none are stored.
 
 ## 6. The inbox and push (ADR-0034, PA-03, PA-10)
 
-- **One inbox model** from the start: `announcement` and `announcement_recipient`, with kinds System, Ordinary and Important, and one route, "inbox since marker". S26 builds it for system notices; S41 adds push; S55 adds composing, audiences, counts and muting. Nothing is built twice.
-- **The inbox is the delivery; push is only the bell.** The app fetches the inbox at every open. Inbox items are kept in the encrypted database; read and acknowledged marks wait offline and are sent later.
+- **One inbox model** from the start: `announcement` and `announcement_recipient`, with kinds System, Ordinary and Important, and one route, "inbox since marker". S26 builds it for system notices; S41 adds push; S55 adds composing, audiences and muting. Nothing is built twice.
+- **The inbox is the delivery; push is only the bell.** The app fetches the inbox when the check-in at opening, or a push, shows something newer (PA-32). Inbox items are kept in the encrypted database. Read state stays on the phone: opening an item clears its unread mark, an Important item stays at the top of Home until opened, and nothing about reading is sent (PA-30).
 - **Push.** Android through Firebase; iPhone through Apple's service directly. The payload is a title only, in the recipient's language, with no family data. System notices are stored as a kind and parameters and worded on the phone.
 - A push registration is ended on sign-out, switch-off, freeze, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (ADR-0034; S41).
 - **Permission.** The app explains, then asks once (S19). If refused, nothing else changes: Home shows the unread count, and every reminder also appears on Home.

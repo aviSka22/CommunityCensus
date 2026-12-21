@@ -8,7 +8,7 @@ Phase 4: Map, basic overview and quality essentials (master plan Stage 4). Templ
 
 ## Goal and why it is needed
 
-**Goal.** Owners, and the one super admin an owner names, open a status card from the Team landing and see in plain words, each with its time: sync health (sync success over 24 hours, phones not seen, records waiting), the last nightly backup and restore check, the last restore drill, and the last reconciliation and ledger check. Every night the ledger checksum (epoch, head number and the head entry's hash) goes to every owner inside the daily digest, so each owner's phone keeps a history of checksums, and the card compares the checksums on the phone with the ledger as it stands now.
+**Goal.** Owners, and the one super admin an owner names, open a status card from the Team landing and see in plain words, each with its time: sync health (sync success over 24 hours, records waiting on phones as last reported; no time a phone was seen, PA-29), the last nightly backup and restore check, the last restore drill, and the last reconciliation and ledger check. Every night the ledger checksum (epoch, head number and the head entry's hash) goes to every owner inside the daily digest, so each owner's phone keeps a history of checksums, and the card compares the checksums on the phone with the ledger as it stands now.
 
 **Why.** OP2 asks for a status card for owners and one named super admin with sync health, backups and the last restore drill (Part 3; Part 12, "Where each job is done"). The named super admin looks at it every day for five minutes (Part 15, "Who is responsible"). The daily ledger checksum sent to the owners makes a silent change by someone with server access detectable (Part 9, insiders; Part 15, routine). TRB-13 adds the naming of the super admin and defines sync health; TRB-20 asks that checksums be kept on owners' phones.
 
@@ -31,9 +31,9 @@ Requirement codes delivered here: OP2 (the status card; reconciliation and the c
 ## Dependencies and inputs
 
 **Earlier stages.**
-- [S17](S17-checkins-secured-trim-reconciliation.md): `reconciliation_run` (result, epoch, head number, the three check flags), the job `sync.reconcile` and its hook `on_reconciliation_result`, `checkin`.
+- [S17](S17-checkins-secured-trim-reconciliation.md): `reconciliation_run` (result, epoch, head number, the three check flags), the job `sync.reconcile` and its hook `on_reconciliation_result`.
 - [S33](S33-approvals-audit-trail.md): the audit catalogue and its coverage check, the risky-action pattern with step-up, the Team landing's row counts.
-- [S34](S34-daily-totals-basic-overview.md): the state row of `daily_total` (`waiting_reported`, `phones_reporting`, `phones_not_seen`, `snapshot_at`).
+- [S34](S34-daily-totals-basic-overview.md): the state row of `daily_total` (`waiting_reported`, `phones_reporting`, `snapshot_at`).
 - [S41](S41-owner-alerts-digest-push-freeze.md): `register_digest_section`, the `owner_digest` notice and its layout on the phone, `raise_owner_alert` with `ledger_check_failed`.
 
 Reached through them: the ledger and `verify_chain` (S02); `backup_run` kinds `nightly_copy` and `restore_verify` (S03); the one check and `named_status_viewer` cell (S22); routes and generated tests (S23); `inbox_item` (S26); the Team landing and its status row slot (S28); the `sync.batch` measure rows (S30).
@@ -70,7 +70,7 @@ Reached through them: the ledger and `verify_chain` (S02); `backup_run` kinds `n
 
 | Item | Figures | Good | Needs attention | Overdue or not yet |
 | --- | --- | --- | --- | --- |
-| Sync health | Success share of `sync.batch` over 24 hours and batch count; `phones_not_seen`; `waiting_reported` with `phones_reporting` | 98 in 100 or more, with at least 50 batches | Under 98 in 100 | "Too few to judge" under 50 batches |
+| Sync health | Success share of `sync.batch` over 24 hours and batch count; `waiting_reported` with `phones_reporting` | 98 in 100 or more, with at least 50 batches | Under 98 in 100 | "Too few to judge" under 50 batches |
 | Last backup | Newest finished `nightly_copy`: time, result, age in hours; newest `restore_verify`: time, result | Verified, under 26 hours old | Failed | Over 26 hours: Overdue; none: Not yet run |
 | Last restore drill | Newest finished `drill`: time, result, minutes taken | Passed, under 35 days old | Failed | Over 35 days: Overdue; none: No drill yet |
 | Reconciliation and ledger check | Newest `reconciliation_run`: time, result, `chain_ok`; from S43 also `anchors_ok` | Balanced and chain whole (`chain_ok` true; from S43 also `anchors_ok` not false), under 26 hours old | Difference, chain break, anchor mismatch (from S43) or failed | Over 26 hours: Overdue |
@@ -134,7 +134,7 @@ All against real PostgreSQL with fixture `status-world`: S41's `owners-world` pl
 | --- | --- | --- |
 | Each item's states | Interface, injected clock, one case per cell of the states table | 17 cases give their state word; a missing drill gives "No drill yet" |
 | Sync health | Interface | 1,000 batches with 15 failures in 24 hours: 98.5, Good; with 25: Needs attention; 40 batches: Too few to judge |
-| Waiting kept apart | Interface | Waiting 500 is shown as waiting; no item adds it to a count |
+| Waiting kept apart | Interface | Waiting 500 is shown as waiting; no item adds it to a count; the answer holds 0 fields for phones seen |
 | Viewer | Interface | An owner names super admin A; A reads the card; the owner names B; A is refused, B reads; an admin and an unnamed super admin are refused; a super admin whose assignment ended is refused |
 | Step-up | Interface | Naming without a proof, or with a replayed one, is refused and audited |
 | Checksum digest | Interface | After the nightly run, every owner's digest holds the date, epoch, head number and hash; a failed run gives "check did not run" and S41's alert |
@@ -161,7 +161,7 @@ All against real PostgreSQL with fixture `status-world`: S41's `owners-world` pl
 - [A] Every owner's digest after the nightly run holds the checksum (epoch, head number, head hash) of that night's run (3 of 3 owners).
 - [A] Re-test of S41 (TRB-20): a failed nightly check still alerts every owner exactly once, and the digest carrying the checksum reaches every owner exactly once.
 - [A] A ledger row altered and re-chained in the test shows as a mismatch for every phone-held checksum at or after it, on the card and in `tools/ledger/compare-checksums`.
-- [A] Waiting records never appear inside any count on the card (0 cases).
+- [A] Waiting records never appear inside any count on the card (0 cases), and no item shows when phones were seen (0 fields; PA-29).
 - [A] The three routes pass good, bad and repeat tests and are in the registry, `routes.yaml` and the OpenAPI snapshot.
 - [A] Screen checklist for the Status card and the Team landing status row: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says (L).
 - [X] On the hosted live environment the card shows the real nightly copy, restore check and drill times. Stand-in: compose stack rows. Runbook: `ops/runbooks/restore-drill.md` (S44). Gate G2.
@@ -181,7 +181,7 @@ All against real PostgreSQL with fixture `status-world`: S41's `owners-world` pl
 
 ## Handoff
 
-- **S43** uses the card and the checksum in its tampered-ledger test and Phase 4 acceptance, and extends the "Reconciliation and ledger check" rule with its nightly anchor check (`anchors_ok`). **S44** writes `drill` rows that the card reads unchanged, and re-tests its failed-backup alert. **S45** reads `status_card_viewer` to route `phones.rising` to the named super admin. **S46** puts the daily card check in the routine calendar.
+- **S43** uses the card and the checksum in its tampered-ledger test and Phase 4 acceptance, and extends the "Reconciliation and ledger check" rule with its nightly anchor check (`anchors_ok`). **S44** writes `drill` rows that the card reads unchanged, and re-tests its failed-backup alert. **S46** puts the daily card check in the routine calendar.
 - Stand-ins left: synthetic viewer (D6); compose-stack backup rows until the host exists (D14, G1, G2); Kannada awaiting review (OQ-16).
 
 ## Open decisions
@@ -215,4 +215,6 @@ All against real PostgreSQL with fixture `status-world`: S41's `owners-world` pl
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: sync health shows no phones-not-seen figure; records waiting stay, as last reported (PA-29). The criterion on waiting is extended in place.

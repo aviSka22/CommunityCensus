@@ -91,7 +91,7 @@ Reached through them: S01 (Expo Router and `expo-secure-store`, `expo-crypto`, `
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `member` (adds) | `mobile` text, ten digits, unique; `name` text (set by the script; S25 lets the member set it); `language` text `kn` or `en`, default `kn`; `state` text `active` or `switched_off`, default `active`; `frozen` boolean, default false; `updated_at` timestamp | UPDATE on `member` comes from S02's grants (the whole table); here only `state`, `frozen`, `language` and `updated_at` are written, and later stages add their own columns. Index on `mobile`. |
-| `device` (adds) | `install_id` uuid; `device_code` text, unique; `upload_credential_hash` text, unique, null; `credential_issued_at` timestamp; `binding_state` text `bound`, `replaced` or `lost`, default `bound`; `platform`, `os_version`, `model`, `app_version` text; `last_seen_at` timestamp | Unique on (`member_id`, `install_id`). Partial unique index: one `bound` device per member. |
+| `device` (adds) | `install_id` uuid; `device_code` text, unique; `upload_credential_hash` text, unique, null; `credential_issued_at` timestamp; `binding_state` text `bound`, `replaced` or `lost`, default `bound`; `platform`, `os_version`, `model`, `app_version` text, as at sign-in (no time a phone was last seen is kept: PA-29) | Unique on (`member_id`, `install_id`). Partial unique index: one `bound` device per member. |
 | `otp_code` (new) | `id` uuid; `member_id` uuid, references `member`; `mobile_key` text; `code_hash` text (HMAC of the code and the row ID with `OTP_HASH_KEY`); `created_at`, `expires_at` timestamps; `tries_used` integer, default 0; `state` text `live`, `used`, `cancelled`, `exhausted`; `provider` text; `install_id` uuid, null; `address_key` text (keyed hash of the network address) | Added; only `state` and `tries_used` change. Indexes on (`mobile_key`, `created_at`), (`install_id`, `created_at`), (`address_key`, `created_at`). |
 | `session` (new) | `id` uuid; `member_id`, `device_id` uuid; `client_kind` text, default `phone` (reserved for analytics); `access_hash` text, unique; `access_expires_at` timestamp; `refresh_hash` text, unique; `refresh_previous_hash` text, null; `refresh_last_used_at` timestamp; `absolute_expires_at` timestamp, null (set by role from S26); `created_at`, `ended_at` timestamps; `end_reason` text, null | Partial unique index: one live (`ended_at` null) session per member. |
 
@@ -242,4 +242,6 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the `device` table keeps no time a phone was last seen (PA-29).

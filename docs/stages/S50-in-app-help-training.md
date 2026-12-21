@@ -31,7 +31,7 @@ Requirement codes delivered here: none; supports the training of Part 19 and the
 - Practice mode itself: S20. Privacy notice and about: S25. The first usability trial: S21; the second: S54.
 - The support process (who staffs each line, how a call is passed on): S46.
 - Store listing wording: S54. The administrators' guide chapters on announcements and the Forms area: S55, S56.
-- A wording editor for the data team: X04. Video or audio inside the app: X01 and never in this release.
+- A wording editor for the data team: X04. Video or audio inside the app: never in this release; voice announcements are dropped altogether (PA-31).
 
 ## Dependencies and inputs
 
@@ -239,4 +239,6 @@ Success states do not apply: these screens only inform.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: no audio in the app in this release; voice announcements dropped altogether (PA-31).

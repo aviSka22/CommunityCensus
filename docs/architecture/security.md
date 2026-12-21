@@ -17,7 +17,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 
 - Two opaque random tokens, stored on the server only as hashes: an access token (15 minutes) and a refresh token. Every request loads the session, the member's state and the phone binding with one indexed read, so switching a member off, a lost-phone report or a freeze takes effect on the next request, with no live connection needed.
 - The refresh token changes on every use. The token just before it stays valid until the new one is first used, because lost replies are routine on village networks. Any older token ends the session and raises a notice.
-- The refresh token dies after 30 days without use (the plan's "quiet for 30 days"). For owners, super admins, admins and the data team it also dies 30 days after sign-in.
+- The refresh token dies after 30 days without use (the plan's "quiet for 30 days"; it is checked when the token is next used, and nobody is flagged: PA-29). For owners, super admins, admins and the data team it also dies 30 days after sign-in.
 - One live session per member, on one bound phone. A sign-in on a second phone needs a fresh OTP, ends the first session, and tells every active holder of the level directly above; for an owner or super admin it tells all owners.
 - Answers the app understands: `session_expired`, `member_switched_off`, `phone_replaced`, `phone_lost`, `frozen`.
 - No server-side session state ever stops the member unlocking the app with the PIN or collecting. Only sending and online screens wait for a sign-in.

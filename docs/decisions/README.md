@@ -6,7 +6,7 @@ One short file per architecture decision, with its reason. The master plan stays
 - **Owner requirement** means the owner's final revalidation brief asked for it.
 - **Engineering default** means planning chose it where the plan is silent; it stands until the owner overrules it.
 - **Assumption** means planning proposed it and the owner has not yet confirmed it.
-- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0038, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
+- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0039, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
 - Keep each file under about 40 lines.
 - The detailed designs live in [`docs/architecture/`](../architecture/system-overview.md). The records here say why each choice was made and what was rejected.
 
@@ -16,7 +16,7 @@ An invited member records a household on a phone with no network. The phone keep
 
 ## Index
 
-Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review.
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32).
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -58,3 +58,4 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0036](0036-areas-fixed-ids-aliases-place-search-and-map-drawing.md) | Areas: fixed IDs, aliases, place search and map drawing | Engineering default |
 | [0037](0037-collection-flow-clarifications.md) | Collection flow clarifications | Engineering default |
 | [0038](0038-roadmap-of-57-stages.md) | A roadmap of 57 stages | Engineering default |
+| [0039](0039-lean-server-load.md) | Lean server load: what phones report and what the server keeps | Owner requirement (PA-32); details are engineering defaults |

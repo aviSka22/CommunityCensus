@@ -41,7 +41,7 @@ Requirement codes delivered here: PE5, PE3 (managing the levels below), PE9 (the
 - [S23](S23-permission-retrofit-generated-tests.md): `routes.yaml` entries, the generator and oracle with the five special callers, request builders, the recorder and PE8 scan, `contact_view`.
 - [S26](S26-phone-binding-sessions-pinning-inbox.md): `end_sessions`, `replace_device`, `mark_device_lost`, `leaders_directly_above`, `send_notice` and the kind registries on both sides, the session-answer banners, the credential upload into Held proven end to end.
 
-Reached through them: S22 (`member.manage` and its three `same_as` rows, `held.review`, `grant_assignment`, `end_assignment`, `assignment.replaces_assignment_id`, the one check), S24 (Team landing shell, `invitation` with `replaces_assignment_id`, the create route), S25 (member name, Settings row registry), S19 (`require_step_up`, `prove()`, the risky-action sheet), S17 (`checkin` rows: last seen, records waiting as last reported), S08 (hold reasons on `household`), S05 (`member.state`, `member.mobile`, `otp_code`), S02 (audit writer, `config`, repeat keys).
+Reached through them: S22 (`member.manage` and its three `same_as` rows, `held.review`, `grant_assignment`, `end_assignment`, `assignment.replaces_assignment_id`, the one check), S24 (Team landing shell, `invitation` with `replaces_assignment_id`, the create route), S25 (member name, Settings row registry), S19 (`require_step_up`, `prove()`, the risky-action sheet), S08 (hold reasons on `household`), S05 (`member.state`, `member.mobile`, `otp_code`), S02 (audit writer, `config`, repeat keys).
 
 **Inputs and stand-ins.**
 
@@ -107,13 +107,13 @@ All `role` routes take `Idempotency-Key` for writes and a step-up proof (securit
 | `POST /v1/assignments/{id}/move` | `member.manage` on it, and the invite action for the new role and area | `role`, `area_id`, `organisation_id`, `reason_code` | old `assignment` (ended `moved`), new `assignment` | 409 `already_ended`; 422 `role_area_mismatch`, `same_place` | `assignment.moved` |
 | `POST /v1/assignments/{id}/replace` | `member.manage` on it, and its invite action | `member_id` or `mobile`, `reason_code` | old `assignment` (ended `replaced`); new `assignment`, or `invitation` and `share_link` | 409 `already_ended`, `member_switched_off`, `bulk_cap` (when the old holder's last role ends); 422 `bad_mobile`, `one_of_member_or_mobile` | `assignment.replaced`; `member.switched_off` when the old holder had no other role |
 | `POST /v1/members/{id}/change-number` | `member.change_number`; member | `mobile`, `reason_code` | `member_id`, `mobile_last4` | 409 `number_in_use`; 422 `bad_mobile`, `same_number` | `member.number_changed` |
-| `POST /v1/members/{id}/phone-lost` | `member.mark_phone_lost`; member | `reason_code` (`lost`, `stolen`, `broken`) | `last_seen_at`, `waiting_reported`, `reported_at` | 409 `no_bound_phone` | `device.marked_lost` |
-| `GET /v1/members/{id}/actions` | `team.read`; member | none | `name`, `state`, `leave_requested_at`, `assignments[]` (`id`, `role`, area names, organisation, `starts_at`, `can_manage`), `phone` (`binding_state`, `last_seen_at`, `waiting_reported`), `can` (`switch_off`, `reactivate`, `change_number`, `phone_lost`, `assign`) | none | none |
+| `POST /v1/members/{id}/phone-lost` | `member.mark_phone_lost`; member | `reason_code` (`lost`, `stolen`, `broken`) | `reported_at` | 409 `no_bound_phone` | `device.marked_lost` |
+| `GET /v1/members/{id}/actions` | `team.read`; member | none | `name`, `state`, `leave_requested_at`, `assignments[]` (`id`, `role`, area names, organisation, `starts_at`, `can_manage`), `phone` (`binding_state`), `can` (`switch_off`, `reactivate`, `change_number`, `phone_lost`, `assign`) | none | none |
 | `GET /v1/members/{id}/activity` | `team.read`; member | `cursor` | `items[]` (`at`, `code`, `actor_name`, `role`, `area_id`, `reason_code`); `next_cursor` | 422 `bad_cursor` | none |
 | `GET /v1/held` | `held.review`; list | `area_id`, `cursor`, `limit` 1 to 50 | `items[]`: `household_id`, `reference`, village and taluk names, `hold_reason`, `collected_by` (`member_id`, `name`), `collected_on`, `received_at`; `total`, `by_reason`; `next_cursor`; `fetched_at` | 422 `bad_cursor` | none (no named record) |
 | `POST /v1/me/leave-request` | `member`; `own_data.use` | `ask` (true or false), `reason_code` | `leave_requested_at` or null | none | `member.leave_requested` or `member.leave_withdrawn` |
 
-- Activity lists these audit actions only: invitation used, assignment granted, ended, moved, replaced, switched off, reactivated, number changed, phone marked lost, new-phone sign-in, quiet flag, leave requested and withdrawn. Never a number, code or note.
+- Activity lists these audit actions only: invitation used, assignment granted, ended, moved, replaced, switched off, reactivated, number changed, phone marked lost, new-phone sign-in, leave requested and withdrawn. Never a number, code or note.
 - A replace by `mobile` calls S24's create with `replaces_assignment_id`; the old role ends at once. No answer holds a full mobile number; names come through `contact_view`.
 
 ## UI and UX
@@ -125,7 +125,7 @@ All `role` routes take `Idempotency-Key` for writes and a step-up proof (securit
 | + Ask to leave | Settings | Shape while the state loads | Not applicable | N | As above |
 | Team landing ("Waiting for you" group added) | Tab | S24 | S24 | L | S24 |
 
-- **Member actions.** Name, state, roles and areas, the phone line ("Last seen 3 days ago; 4 families were waiting then"), a leave request if any. Buttons by `can`: Switch off, Reactivate, Give a role, End this role, Move, Replace, Change number, Phone lost. Each opens the risky-action sheet: what will change in words, a coded reason, then PIN or fingerprint. Switch off says "Their records stay. Anything still on their phone will arrive for review." Ending the last role says the member will be switched off. Phone lost says "Families not yet sent from that phone are lost. Visit them again from the paper tally."
+- **Member actions.** Name, state, roles and areas, the phone's binding state in words (in use, replaced, reported lost), a leave request if any. Nothing says when the phone was last seen or what it holds (PA-29). Buttons by `can`: Switch off, Reactivate, Give a role, End this role, Move, Replace, Change number, Phone lost. Each opens the risky-action sheet: what will change in words, a coded reason, then PIN or fingerprint. Switch off says "Their records stay. Anything still on their phone will arrive for review." Ending the last role says the member will be switched off. Phone lost says "Families not yet sent from that phone are lost. Visit them again from the paper tally."
 - **Held records.** Rows: reference, village, collector, reason in words, collected date; counts by reason on top; one line: "These families are safe and not counted. Reviewing them arrives in a later version." No family name.
 - **Ask to leave.** What happens (your records stay; a leader will switch you off; anything waiting will still be sent), an optional reason, Send; when sent, "Your leaders have been told" and Withdraw.
 - Keys under `lifecycle.*`, `held.list.*`, `leave.*`, `notices.memberAskedToLeave.*`, `notices.memberNumberChanged.*`.
@@ -165,7 +165,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 | What goes wrong | What the system does |
 | --- | --- |
 | A member leaves with records unsent | Switched off; the phone keeps sending on the credential; records wait held; history stays |
-| A phone is lost | Access ends at the next request; the leader sees last seen and waiting count; the paper tally guides revisits |
+| A phone is lost | Access ends at the next request; the paper tally names the houses to visit again (no count of what the phone held is shown: PA-29) |
 | A leader is replaced while members below are offline | Nothing changes for them; access follows the area |
 | A leader tries to switch off a whole taluk at once | Refused over 20 in an hour; S33 later asks a second person |
 | A number is changed to one already in use | Refused `number_in_use`; nothing changes |
@@ -242,4 +242,6 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the lost-phone answer and member actions carry no last seen or waiting count; no quiet flag in the activity list (PA-29).

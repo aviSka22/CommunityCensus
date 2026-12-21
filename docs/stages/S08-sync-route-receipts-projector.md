@@ -65,7 +65,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 3. **Projector version 1** `server/app/modules/sync/projector/v1.py`: a pure function from (submission row, parsed bytes) to household, person and version rows. A registry keyed by byte-format version; an unknown format raises.
 4. **Receipt signer** `server/app/modules/sync/receipts.py`: the signed text below, Ed25519 by the `cryptography` library (recorded in ADR-0028), key ID, `sign_text` reused by S17 for markers. `tools/keys/receipt-keypair` prints a new pair: the private half to a file the operator names, the public half and key ID to the screen.
 5. **Key settings**: `RECEIPT_SIGNING_KEY` (secret, base64 of the 32-byte seed). Start is refused when it is missing, and on live when its public key is the published RFC 8032 test key or one listed in `data/reference/receipt/test-public-keys.json`.
-6. **Device-upload resolver**: a valid access token whose session is live, member active and unfrozen and device bound gives mode `session`; otherwise a valid `X-Upload-Credential` gives mode `credential` with that device's member; otherwise the session's state answer, or 401 `sign_in_required`. It records the device's `last_seen_at` and app version through S05's device function.
+6. **Device-upload resolver**: a valid access token whose session is live, member active and unfrozen and device bound gives mode `session`; otherwise a valid `X-Upload-Credential` gives mode `credential` with that device's member; otherwise the session's state answer, or 401 `sign_in_required`. It writes nothing to the device row on a request (PA-29, PA-32): the versions are set at sign-in (S05) and reported at each check-in (S17).
 7. **Batch handler** in `server/app/modules/sync/batch.py`, by the order under API changes.
 8. **Hold rules** `server/app/modules/sync/holds.py`: a function of the caller and its state at arrival, returning a reason or none, in this order: `member_inactive`, `not_bound_phone`, `no_live_sign_in`. `unreadable` comes from the projector; `after_close` is reserved and never returned.
 9. **Erasure hook** `server/app/modules/sync/erasure_hook.py`: `erased_receipt(record_id)` returns none until S39 provides the list.
@@ -231,4 +231,6 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the upload resolver writes nothing to the device row on a request (PA-29, PA-32).

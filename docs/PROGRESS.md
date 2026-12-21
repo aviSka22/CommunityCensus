@@ -2,14 +2,14 @@
 
 The first place to look for the current state. It is short on purpose: it holds the current position and the newest handoff note only. Older notes are in [progress-archive/](progress-archive/README.md). Status words are defined in [ROADMAP](ROADMAP.md).
 
-Last updated: 2026-12-21, by the fourth planning revalidation session.
+Last updated: 2026-12-21, by the planning session that applied the owner's changes PA-29 to PA-32.
 
 ## Where the project is
 
 | Question | Answer |
 | --- | --- |
-| Mode | **Planning. The final planning revalidation is finished and waits for the owner's review.** Not implementation. |
-| The owner's instruction to start building | **Not yet given.** Nothing is built before it is quoted here. |
+| Mode | **Planning, finished.** On 2026-12-21 the owner wrote "I think the plan is finalized", asked for four changes (now PA-29 to PA-32) and asked for the plan to be pushed. Not implementation. |
+| The owner's instruction to start building | **Not yet given.** Asking for the plan to be pushed is not that instruction. Nothing is built before it is quoted here. |
 | Current phase and stage | None started. The first is Phase 1, [S01](stages/S01-repo-toolchain-ci.md), once the owner approves and gives the instruction. |
 | Stages | 57 of 57 written to the template, all PLANNED. The stage checker reports 0 problems. |
 | Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | None. |
@@ -22,10 +22,10 @@ Last updated: 2026-12-21, by the fourth planning revalidation session.
 | Part | Where |
 | --- | --- |
 | Six audits of the first plans; then the second and third independent audits of the revised set, and a check of the third audit's fixes. Every finding is fixed or waits for an owner decision | [audits/](audits/2026-12-21-third-audit/README.md); TRACEABILITY sections 9 and 10 |
-| 28 recorded changes to the master plan, each with its reason; the plan's own text unchanged | [plan-amendments](plan-amendments.md) |
-| Nine architecture documents; decision records 0017 to 0038 | [architecture/](architecture/system-overview.md), [decisions/](decisions/README.md) |
+| 32 recorded changes to the master plan, each with its reason; the plan's own text unchanged. PA-29 to PA-32 are the owner's decisions of 2026-12-21: a member's activity judged from the households the server holds, with no time a phone was seen; nothing about reading announcements sent back; announcements in text only; less server work with no loss of data safety | [plan-amendments](plan-amendments.md) |
+| Nine architecture documents; decision records 0017 to 0039 | [architecture/](architecture/system-overview.md), [decisions/](decisions/README.md) |
 | 57 stages in roadmap order; three release gates | [ROADMAP](ROADMAP.md), [stages/](stages/README.md) |
-| 217 checks that need people, phones or real accounts, and 29 inputs, each under the gate that needs it | [FIELD-VERIFICATION](FIELD-VERIFICATION.md) |
+| 216 checks that need people, phones or real accounts, and 29 inputs, each under the gate that needs it | [FIELD-VERIFICATION](FIELD-VERIFICATION.md) |
 | Every requirement traced to the stages and criteria that deliver it | [TRACEABILITY](TRACEABILITY.md) |
 
 ## What waits for the owner
@@ -42,7 +42,7 @@ Last updated: 2026-12-21, by the fourth planning revalidation session.
 
 ## Precise next action
 
-The owner reviews the result (pull request #1 and the final report) and either asks for changes or gives the instruction to start, which is then quoted here. After that, take S01 as its stage file says, and the stages after it in roadmap order. Do not write application code before the instruction.
+The owner reviews the result (pull request #1 and the final report) and either asks for changes or gives the instruction to start building, which is then quoted here. After that, take S01 as its stage file says, and the stages after it in roadmap order. Do not write application code before the instruction.
 
 ## What the next session reads first
 
@@ -50,12 +50,12 @@ CLAUDE.md, then ROADMAP, then this ledger, then the stage to work on (CLAUDE.md,
 
 ## Newest handoff note
 
-**2026-12-21. Fourth planning revalidation session (Opus model), continued after a usage limit. No stage. Mode at the end: planning, finished; waiting for the owner.**
+**2026-12-21. Planning session that applied the owner's changes (Opus model). No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**
 
-- Completed: the second audit's fixes (106 of 109 fixed; 3 wait for OQ-28 and OQ-29); the third independent audit (four reviewers, 63 findings, one of severity 1) and every fix; a check of those fixes (15 points, two of severity 1) and every fix; a model of the restore rules, kept with the audit; TRACEABILITY sections 9 and 10; this ledger. Commits are listed in the two audits' trackers.
-- Tests run: `check_stages.py`: 57 of 57, 0 problems, criteria 812 [A], 124 [F], 93 [X]. `build_codes.py` and `--ids`: exit 0, equal to TRACEABILITY sections 1 and 8. 950 citations and 1,436 links resolve. No dependency points forward. FIELD-VERIFICATION regenerates unchanged. `restore_model.py`: 0 of 60,000 random histories trim a record the server lacks. No code exists, so no code tests.
-- Stopping point: the revalidation is done and pushed. Nothing is half-written.
-- New questions: none; OQ-28 and OQ-29 still wait for the owner. New rows: FV-S31-10, FV-S49-04, IN-G1-13, IN-G1-14, IN-G2-11. New amendment: PA-28; PA-23 and PA-25 corrected.
-- Remaining: the owner's review and the instruction to start; then S01.
+- Completed: the owner's four decisions recorded as PA-29 to PA-32, with [ADR-0039](decisions/0039-lean-server-load.md) and dated "Changed" lines in ADR-0034, and applied to the stage files, six architecture documents, OPEN-QUESTIONS (OQ-31 resolved; two new defaults for the owner to look at), ROADMAP (X01 and X02 dropped; S28 no longer depends on S17), the after-first-release outline, `build_codes.py`, TRACEABILITY and FIELD-VERIFICATION. An independent read-only review found 27 points (none of severity 1); all are fixed or answered in PA-29. After it, the area total of records waiting on phones was kept, because the owner did not ask to drop it, and a daily check of sync volume replaces the dropped phones rule (S45). Criteria were rewritten in place; S45's dropped [F] at position 21 became an [A], so no cited number moved.
+- Tests run: `check_stages.py`: 57 of 57, 0 problems, criteria 813 [A], 123 [F], 93 [X]. `build_codes.py` and `--ids`: exit 0, equal to TRACEABILITY sections 1 and 8. 952 citations and 1,440 links resolve. No dependency points forward. FIELD-VERIFICATION regenerated: FV-S45-05 removed, FV-S51-07 and FV-S55-02 reworded. `restore_model.py`: 0 of 60,000 random histories trim a record the server lacks. No code exists, so no code tests.
+- Stopping point: done and pushed. Nothing is half-written.
+- New questions: none. OQ-31 resolved (PA-30). Row removed: FV-S45-05. New amendments: PA-29, PA-30, PA-31, PA-32.
+- Remaining: the owner's instruction to start building; then S01.
 - First action for the next session: read CLAUDE.md, ROADMAP and this ledger; if the owner's instruction is quoted here, start S01; if not, wait.
 - Do not assume: that any stage has started; that anything is deployed or run on a phone; that the owner has answered OQ-28 or OQ-29; that any Kannada text has been checked by a native reader.

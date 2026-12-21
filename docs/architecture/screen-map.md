@@ -77,7 +77,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Inbox | All | Tab | W (cached) | S26 |
 | Announcement or notice | All | Inbox; push tap | W (cached) | S26 |
 | Compose | L and above | Inbox | N | S55 |
-| Sent, with counts | L and above | Inbox | L | S55 |
+| Sent (what was sent, to whom, how many people; no read counts: PA-30) | L and above | Inbox | L | S55 |
 
 ## Settings, reached from the profile row on Home
 

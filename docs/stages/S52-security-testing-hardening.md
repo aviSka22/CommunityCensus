@@ -141,7 +141,7 @@ None. Existing screens are checked (protected list, rooted phone); no screen is 
 | --- | --- | --- |
 | Stand-in OTP refused on live | S05 criterion (start refused, `otp-peek` refuses) | Re-run in suite 12 |
 | Refresh rotation and reuse | S05 rotation criterion; S26 reuse notice | Re-run in suite 4 |
-| 30 quiet days | S26 quiet check (day 30, not 29); S05 names the idle rule but has no boundary case | New: refresh at 29 days 23 hours works; at 30 days and 1 minute `session_expired` |
+| 30 quiet days | S26 tests the idle rule at 31 days (PA-29 dropped the quiet flag and its nightly check); S05 names the idle rule but has no boundary case | New: refresh at 29 days 23 hours works; at 30 days and 1 minute `session_expired` |
 | Shared address onboarding 30 members | S05 and S24 test 30 OTP sends from one address | New: 30 members from one address each finish sign-in, binding, step-up secret and profile in one hour; 0 refused; the 31st number refused |
 | Second member on one phone | S06 (file and key untouched), S16 `shared-phone`, S18 count only | Re-run on the candidate in tier 2 |
 | Missing database key | S06 tests what both answers to OQ-28 share, and the branch once the owner answers | New, common ground only (below) |
@@ -235,4 +235,6 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the 30 quiet days case tests the idle rule only (PA-29).
