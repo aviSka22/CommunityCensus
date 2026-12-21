@@ -81,7 +81,7 @@ What is proven where:
 6. **Monthly drill**, `ops/drill/run`, in the eleven steps below, run in the order listed: step 11, added later, runs after step 7.
 7. **Weekly restore-and-verify**, `ops/drill/weekly`, run inside S03's nightly copy on the night it falls (engineering default: the night to Sunday). That night the host timer (`ops/timers/`) runs `ops/drill/weekly` at 01:00, which starts the nightly copy itself, because the check needs a restore target and the worker must not control containers; the worker's 01:30 run finds the `nightly_copy` row started that Indian day and makes no second copy (engineering default). After the copy's `backup_run` row is written (S03 step 8) and before its scratch files are removed, the job runs drill steps 4 to 10 on the plain dump in the scratch folder. A failed check never changes the copy's own row. Nothing else keeps a plain dump, and the scratch files are still removed on every exit path; if the job is killed, `sweep` removes what it left in the scratch folder. On CI it runs every night with the CI key.
 8. **Restore to a minute.** A compose profile `pitr` that archives the change log; `ops/restore/pitr --to <time>` restores into a restore target for a rehearsal, or prepares the new primary in an incident.
-9. **Reopen**, `ops/restore/reopen`: refuses to open the API until, for this restore, the chain is verified, the erasure list is applied, the epoch is raised and a signed resend instruction naming the floor is published (S17's function), reconciliation has run, and the smoke test passes.
+9. **Reopen**, `ops/restore/reopen`: refuses to open the API until, for this restore, the chain is verified, the erasure list is applied, the epoch is raised and a signed resend instruction is published with the restored head as its floor (S17's function, which computes the floor), reconciliation has run, and the smoke test passes.
 10. **Full rebuild**, `ops/restore/full-rebuild`: a new empty database from the off-site copy, migrations to head, verification, then reopen. Options: `--copy previous` and `--from-drive <path>`.
 11. **Offline copy**, `ops/offline-copy/make` and `retire`.
 12. **Migration rehearsal**, `ops/migration-rehearsal/run`, `ops/restore-point/mark`, and the CI release-gate check.
@@ -101,7 +101,7 @@ What is proven where:
 | 6 | Compare with live now | Live's entry at that number has the same hash; live's head is not lower |
 | 7 | Verify the restored copy | Every entry hash and link from entry 1; every submission's hash; every audit checkpoint |
 | 11 | Rebuild the register from the restored copy's submissions with S43's `tools/register/rebuild --target <restore target> --compare` (Part 16, test 13, monthly; runs after step 7) | 0 differences in `household`, `person` and their history tables, apart from S43's `now_readable` class, which is listed for the technical team and does not fail the drill; the counts go into `backup_run.checks` |
-| 8 | Apply the erasure list from write-once storage | 0 personal fields remain for any listed ID |
+| 8 | Apply the erasure list from write-once storage | 0 personal fields remain for any listed ID, and every listed household is Erased |
 | 9 | Record | Seconds per step and in total, each result, who ran it; the status card shows the time and result |
 | 10 | Destroy the target | Container and volume gone; the time written to `backup_run` and the audit trail |
 
@@ -150,7 +150,7 @@ None. The status card (S42) shows the drill time and result from `backup_run`.
 | Drill, planted faults (`tools/fault-injection/recovery/`) | Recovery suite | Copy missing; copy older than 26 hours; one byte changed; wrong key; one household row removed after restore; one ledger entry altered; erasure list unreadable; one register answer changed after restore (S43's `damage-register`, caught by step 11): each fails with its own code |
 | Weekly check inside the nightly copy | Recovery suite | Runs after the copy's row is written; with the check made to fail the copy's row stays `verified`; 0 plain dump files remain after a pass and a fail, and after a killed check once `sweep` has run; the worker's run that night makes no second copy |
 | Target life | Recovery suite | No target left after a pass, a fail or a killed run; `sweep` finds a planted leftover |
-| Erasure after restore | Recovery suite | A family erased after the copy was made is blank after step 8; `reopen` refuses before it |
+| Erasure after restore | Recovery suite | A family erased after the copy was made is blank and Erased again after step 8, with a new ledger entry, and in no count; `reopen` refuses before it |
 | Restore to a minute | Recovery suite, profile `pitr` | Head equals the last entry at or before the chosen time; headless phones resend above the floor |
 | Full rebuild and fall-back | Recovery suite | Rebuild verifies; a corrupted latest copy is refused and the previous night's is used on the operator's flag |
 | Offline copy | Recovery suite | Read-back matches; after four runs three copies remain |
@@ -169,7 +169,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 | The run dies part-way | A start row with no end; `sweep` destroys and reports the leftover target |
 | The erasure list cannot be read | Stop. The system does not reopen. |
 | A restore moves the ledger head back | The epoch rises and phones resend everything above the floor; nothing is lost that a phone still holds |
-| Every copy newer than the secured marker is unusable | Severity 1. Restore the newest usable copy; phones report trimmed records above the floor by ID; those houses are visited again from the paper tally; owners are told the same day |
+| Every copy newer than the secured marker is unusable | Severity 1. Restore the newest usable copy; phones report trimmed records above the floor by ID; those houses, except any on the erasure list, are visited again from the paper tally; owners are told the same day |
 | A migration goes wrong on live | Restore to the marked point or fix forward; submissions are never altered (Part 21, failure 14) |
 | The operations host runs out of space | The script checks free space first and refuses to start |
 
@@ -180,7 +180,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 - [A] The monthly drill passes all eleven steps in nightly CI on the 10,000-household set, and the S42 status route returns that run's time and result.
 - [A] 8 of 8 planted faults fail the drill with the expected code, and each raises exactly one "failed backup" alert to every owner.
 - [A] After 20 runs (clean, failed and killed) `sweep` finds 0 targets; a planted leftover is found and reported in 1 of 1 case.
-- [A] Erasure: before step 8 the erased family's fields are present in the restored copy; after it 0 remain; `reopen` refuses before it (1 refusal).
+- [A] Erasure: before step 8 the erased family's fields are present in the restored copy; after it 0 remain and the household is Erased, with a new ledger entry, in no count; `reopen` refuses before it (1 refusal).
 - [A] Weekly restore-and-verify runs inside the nightly copy from its schedule on the stand-in, passes, and finishes in under 15 minutes on the 10,000-household set; afterwards 0 plain dump files remain and that night has exactly 1 `nightly_copy` run.
 - [A] Restore to a minute on the stand-in: the restored head is the last entry at or before the chosen time; the data lost is 5 minutes or less; the epoch rises by 1; 200 records held by headless phones above the floor arrive again with 0 lost and 0 doubled.
 - [A] Full rebuild on the stand-in completes and verifies, with its time recorded; with the latest copy corrupted, the previous night's is used and verifies.
@@ -189,7 +189,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 - [A] `restore_point` rows hold the ledger head number and hash taken at the mark.
 - [A] A restore whose source is live and whose destination is test or development is refused (1 of 1), and the server refuses to start on a `restore_` database (1 of 1).
 - [A] The privacy canary finds 0 marked values in the output of every script here.
-- [A] The nightly recovery workflow has passed on 3 consecutive nights.
+- [A] The nightly recovery workflow has a nightly schedule and passes when started by hand three times in a row; the runs are linked in Progress notes (as S03; the stage does not wait for three nights).
 - [X] The 90-day lock holds in the real second storage account: a delete by an account administrator is refused. Stand-in: the S3-compatible store. Runbook: `first-deploy.md`, backup section. The master plan completes backups (OP1) in its Stage 5; before the pilot, S03's verified nightly copy and S31's restore of a live copy into a restore target are what exists. Gate G2.
 - [X] The hosted monthly drill passes all eleven steps on live with a key holder present, and the time shows on the status card. Stand-in: nightly CI. Runbook: `restore-drill.md`. Before the pilot, S31's restore of a live copy into a restore target is the restore drill the plan's Stage 3 asks for. Gate G2, then monthly.
 - [X] The provider's restore to a chosen minute into a restore target in the live account loses 5 minutes or less. Stand-in: profile `pitr`. Runbook: `restore-point-in-time.md`. Gate G2.

@@ -73,7 +73,7 @@ Three flags sit beside the state and change only what the member is told:
 | Held | Received | Check-in lists the record as released | State. A change of the member's word only: nothing about bytes, sending or trimming depends on it, because Received and Held are secured and trimmed alike. |
 | Received or Held | Secured | A signed secured marker of the phone's epoch covers the receipt's ledger number, and the receipt is of that epoch or passes the floor rule of section 5 | State; trim time = server time + 7 days |
 | Secured | Trimmed | Server time, as last heard at a check-in, has passed the trim time | Details removed; summary and receipt kept |
-| Received, Held or Secured | Saved | A signed resend instruction (new epoch, floor M) and the receipt is above M | State; the old receipt is kept as history. The phone keeps the epoch and floor of every verified instruction. |
+| Received, Held or Secured | Saved | A signed resend instruction (new epoch, floor M) and the receipt is above M | State; the old receipt is kept as history. The phone applies instructions oldest first, one epoch at a time, and keeps the epoch and floor of each. |
 
 Never allowed: any delete of a saved record; any change to stored bytes; a change while Sending or later; Saved straight to Secured or Trimmed; any move out of Trimmed; any move that touches bytes, sending or trimming on an unsigned statement from the server. The one move made on an unsigned statement, Held to Received, changes only the member's word.
 
@@ -86,7 +86,7 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 - Each item: `record_id`, `rev`, `payload_hash`, `payload` (the bytes, base64). The latest unsent revision of each record is the one sent.
 - The server handles each item on its own, in its own database transaction:
   1. Hash the received bytes. If the result differs from `payload_hash`, answer `try_later(hash_mismatch)`. Nothing is stored.
-  2. If the erasure list holds this ID, answer `received` with the existing receipt and store nothing new. If no submission exists, because a restore went back past it, write a marker-only submission (the phone's hash, `erased` true, and the kept values read from the bytes, such as the reference and area IDs, but no answers) with its ledger entry and receipt that, so nothing personal is stored again and the phone stops sending (engineering default, PA-25; S39).
+  2. If the erasure list holds this ID, answer `received` with the existing receipt and store nothing new. If no submission exists, because a restore went back past it, write a marker-only submission (the phone's hash, `erased` true, and the kept values read from the bytes, such as the reference and area IDs, but no answers) with its ledger entry, and answer with its receipt, so nothing personal is stored again and the phone stops sending (engineering default, PA-25; S39).
   3. Look up `record_id`. If a submission exists, answer `already_held` with the existing receipt. Raise an alert only if the phone differs from the first one or `rev` is not higher than the one held.
   4. Otherwise write the submission (bytes, hash, phone, member, form version, received time) and its ledger entry, then run the projector (section 7) inside a savepoint, and commit. Only after the commit is confirmed, issue the receipt.
   5. Answer `received`, or `held(reason)` if a hold rule applies.
@@ -104,7 +104,7 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 **`POST /v1/sync/checkin`** runs at every contact, before any batch.
 
 - The phone reports: app version, update ID, platform and system version, phone model, database schema version, form version in use, counts of records in each state and with each flag, the highest ledger number it holds a receipt for, failed-receipt count since the last check-in, declined tallies by village, free space.
-- The server answers, each part only as changes since the marker the phone sends: server time; the signed secured marker (`secured_up_to`, epoch); a signed resend instruction if one applies; later statuses of the phone's own records; the minimum app version for new collection; the update channel; versions of forms and reference lists; the count of unread inbox items.
+- The server answers, each part only as changes since the marker the phone sends: server time; the signed secured marker (`secured_up_to`, epoch); every signed resend instruction newer than the phone's epoch, oldest first; later statuses of the phone's own records; the minimum app version for new collection; the update channel; versions of forms and reference lists; the count of unread inbox items.
 
 **Reference data** (forms, place lists, sub-communities) is fetched only when its version differs from the phone's, and then only the changes, in pages.
 
@@ -112,7 +112,7 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 
 ## 5. The checks before a record is marked sent
 
-All must hold: the receipt's `record_id` is the record's own; the receipt's hash equals the stored hash of one of the record's retained revisions; the signature verifies against a key the app carries; the epoch is the phone's, or it is older and the receipt's ledger number is at or below the floor of every resend instruction the phone has verified since that epoch. Entries at or below a floor survive a restore unchanged, so their receipts stay true (PA-25). If any fails, the record stays Saved, the failure is counted and reported at the next check-in, and it is sent again later.
+All must hold: the receipt's `record_id` is the record's own; the receipt's hash equals the stored hash of one of the record's retained revisions; the signature verifies against a key the app carries; the epoch is the phone's, or it is older, the phone holds a verified resend instruction for every later epoch up to its own, and the receipt's ledger number is at or below the floor of each. Entries at or below a floor survive a restore unchanged, so their receipts stay true. The phone's epoch rises only through those instructions, one epoch at a time, so a phone offline across two restores cannot skip the first one's floor (PA-25). If any fails, the record stays Saved, the failure is counted and reported at the next check-in, and it is sent again later.
 
 ## 6. Triggers, retries and load
 
@@ -186,7 +186,7 @@ Also defined:
 2. After the off-site object is read back and its checksum matches, the server publishes the secured marker from the manifest, signed with the receipt key.
 3. At its next check-in the phone marks its receipted records up to that number Secured.
 4. Seven days of server time later, the record is Trimmed.
-5. If the server ever loses recent data, a restore raises the ledger epoch and names a floor M. Phones send again everything they hold in full above M, and report by ID any trimmed record above M. Records at or below M stay as they are: the phone keeps M, accepts an older-epoch receipt at or below it (a reply lost before the restore comes back that way), and a marker of the new epoch secures them (PA-25).
+5. If the server ever loses recent data, a restore raises the ledger epoch by one, with the restored head's last number as the floor M; the floor is computed, never typed. Phones send again everything they hold in full above M, and report by ID any trimmed record above M. Records at or below M stay as they are: the phone keeps M, accepts an older-epoch receipt at or below it (a reply lost before the restore comes back that way), and a marker of the new epoch secures them. A phone that missed several restores receives every instruction since its epoch and applies them oldest first (PA-25).
 
 Until the nightly off-site copy runs against real storage, the marker stays at zero and phones trim nothing. A stand-in marker is allowed only in development and test builds, and CI checks that a release build cannot use it.
 
@@ -212,6 +212,7 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 | Atomic items | One bad item in 20; connection cut after 7 answers | Tier 1 |
 | Receipts | Wrong hash, wrong ID, bad signature, unknown key, an older epoch above a floor or with no resend instruction: none marks a record sent. A receipt signed by the spare key is accepted, and so is an older-epoch receipt at or below every later floor. | Unit and tier 1 |
 | Restore after a lost reply | Reply lost, then a restore with the floor above that entry: the record becomes Received on the old-epoch receipt and is Secured by the next marker | Tier 1 |
+| Two restores while offline | A record above the first floor and below the second is sent again and never Secured on its old receipt; a withheld instruction leaves 0 records secured; the floor equals the restored head | Tier 1 |
 | Kill and restart | Killed during Save, during a request and during the write of receipts, 100 times each | Tier 2 |
 | Random faults | Random sequences of faults and edits never lose or double a record | Tier 1, property test |
 | Secured and resend | Marker from the manifest only; an unsigned or old-epoch marker is ignored; resend returns what the phone still holds | Tier 1 |

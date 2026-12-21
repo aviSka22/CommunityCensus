@@ -36,7 +36,7 @@ The most important code in the project. The specification is `docs/architecture/
 
 ## What counts as sent
 
-All of: the receipt's record ID is the record's own; its hash equals the stored hash of a retained revision; its signature verifies against a key the app carries; its epoch is the phone's, or older with a ledger number at or below the floor of every resend instruction since (sync-protocol section 5). Otherwise the record stays Saved and goes again.
+All of: the receipt's record ID is the record's own; its hash equals the stored hash of a retained revision; its signature verifies against a key the app carries; its epoch is the phone's, or older with a verified resend instruction for every later epoch and a ledger number at or below each one's floor (sync-protocol section 5). The phone's epoch rises only through those instructions, applied oldest first. Otherwise the record stays Saved and goes again.
 
 ## On the server
 
