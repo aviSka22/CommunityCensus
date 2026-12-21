@@ -8,7 +8,7 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3 and the p
 
 ## Goal and why it is needed
 
-**Goal.** A member has one bound phone. A sign-in on a second phone tells every active holder of the level directly above (for an owner, super admin or data team member, all owners); the old phone stops reading, keeps collecting, and its waiting records still arrive, held, on its upload credential. Senior roles' sign-ins end after 30 days, a reused refresh token ends the session and tells the member, and a member who has not used the app for 30 days signs in again with a code (no flag to anyone: PA-29). The phone shows what each session answer means. The app talks to the API only over a connection pinned to the team's TLS key or its spare. The final inbox model exists: one pair of tables, one "inbox since marker" route, read state kept on the phone only and never sent (PA-30), the Inbox and the notice screen, the unread count and the Important slot on Home, and system notices stored as a kind and parameters, worded on the phone.
+**Goal.** A member has one bound phone. A sign-in on a second phone tells every active holder of the level directly above (for an owner, super admin or data team member, all owners); the old phone stops reading, keeps collecting, and its waiting records still arrive, held, on its upload credential. Senior roles' sign-ins end after 30 days, a reused refresh token ends the session and tells the member, and a member who has not used the app for 30 days signs in again with a code (no flag to anyone: PA-29). The phone shows what each session answer means, and households never wait for a sign-in: after `session_expired`, `member_switched_off` or `frozen` (a suspension) the phone keeps collecting and sends on its upload credential, the server stores, receipts and holds, and the collector sees "Sent", with "with your leader" (PA-34, [ADR-0041](../decisions/0041-sessions-that-never-interrupt-collection.md)). An install marked lost or replaced is never bound again. The app talks to the API only over a connection pinned to the team's TLS key or its spare. The final inbox model exists: one pair of tables, one "inbox since marker" route, read state kept on the phone only and never sent (PA-30), the Inbox and the notice screen, the unread count and the Important slot on Home, and system notices stored as a kind and parameters, worded on the phone.
 
 **Why.** EN6: one active phone per member; a second phone needs a fresh OTP and tells the leader (Part 3; Part 4 "A member's life"). Part 9's sessions and connection layers. Leaders and owners must be told things from this phase, so the inbox moves here (PA-03, [ADR-0034](../decisions/0034-one-inbox-model-and-push-per-platform.md)); one model avoids three (TRB-08). Pinning to two keys lets a key change without locking phones out (SEC-09, [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md)).
 
@@ -20,7 +20,8 @@ Requirement codes delivered here: EN6; AN2 (the inbox as the delivery, system ki
 - New-phone notice in S05's verify step; the leaders-directly-above query; all owners for owners, super admins and the data team (SEC-13).
 - Session rules of security section 2 that S05 left: the 30-day absolute limit for owners, super admins, admins and the data team; the token-reuse notice; `end_sessions` and the binding functions `replace_device` and `mark_device_lost` (routes for the latter are S27's).
 - The 30 quiet days rule as PA-29 leaves it: the next use needs an OTP, through S05's idle rule when the session is next used; no flag, notice or nightly job.
-- The phone's handling of `phone_replaced`, `phone_lost`, `member_switched_off`, `frozen` and `session_expired`.
+- The phone's handling of `phone_replaced`, `phone_lost`, `member_switched_off`, `frozen` (suspended) and `session_expired`: keep collecting and send on the credential in every case (PA-34).
+- Release of an expired session's held households when the same member next signs in on the same phone and lists them by ID and hash (engineering default, OQ-35).
 - The old phone's waiting records arriving Held through the credential, end to end (the engine is S16's).
 - Pinning by build plugin, API hosts only; the local "update the app" mode after repeated pin failures; renewed certificate on the same key.
 - The inbox: `announcement`, `announcement_recipient`, `GET /v1/inbox`, `send_notice`, the notice-kind registries on server and phone, `inbox_item` with its read state kept on the phone, Inbox, Announcement or notice, the Home unread line and Important slot, the inbox marker in the check-in answer.
@@ -28,7 +29,7 @@ Requirement codes delivered here: EN6; AN2 (the inbox as the delivery, system ki
 
 **Out of scope.**
 - Push, its registration and the unmutable security class in use: S41. Composing, audiences, Important sending and muting: S55.
-- Switch-off, number change and the lost-phone action with its screen: [S27](S27-member-lifecycle-held-list.md). Freeze: S41.
+- Switch-off, number change and the lost-phone action with its screen: [S27](S27-member-lifecycle-held-list.md). Suspension, which replaces the freeze (PA-38): S41. Release of households held for a stop or a suspension: S27 and S38.
 - Notice kinds of later stages, registered by them: S27 (lifecycle), S33 (`approval_waiting`, `approval_reminder`, `approval_result`), S38 (`correction_decided`, `record_held_or_returned`), S39 (`record_set_aside`, `family_request_due`, `family_request_updated`), S40 (`verification_sample_ready`), and "New form version" (screen map) from the stage that publishes forms.
 - A leaders' view of when phones were seen or what they hold: none exists (PA-29).
 
@@ -54,7 +55,7 @@ Reached through them: S05 (verify, sessions, `device.binding_state`, `session.ab
 ## Read first
 
 - [security.md](../architecture/security.md) sections 2, 4, 6 and 7. [system-overview.md](../architecture/system-overview.md) section 6. [screen-map.md](../architecture/screen-map.md): Announcements, Home, "What a notice opens". [data-model.md](../architecture/data-model.md) sections 2 and 8. [design-system.md](../architecture/design-system.md) sections 5, 6 and 10.
-- [ADR-0034](../decisions/0034-one-inbox-model-and-push-per-platform.md), [ADR-0023](../decisions/0023-sessions-upload-credential-and-step-up-proof.md), [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md).
+- [ADR-0034](../decisions/0034-one-inbox-model-and-push-per-platform.md), [ADR-0023](../decisions/0023-sessions-upload-credential-and-step-up-proof.md), [ADR-0041](../decisions/0041-sessions-that-never-interrupt-collection.md), [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md).
 - `.claude/rules/access-audit.md`, `server-api.md`, `mobile-app.md`, `ui-i18n.md`, `privacy-and-data.md`. Master plan Part 4 (a member's life), Part 9 (sessions, connection), Part 14.
 
 ## Implementation activities
@@ -64,13 +65,13 @@ Reached through them: S05 (verify, sessions, `device.binding_state`, `session.ab
 3. **Leaders above** `server/app/core/people/leaders.py`: `leaders_directly_above(member_id)` returns active, unfrozen members holding the nearest level above any of the member's assignments, in an area containing it, going one level higher when a level is empty; for an owner, super admin or data team member, all active owners (data team: engineering default). Reuse S25's query if it is one function; otherwise move it here with its answer unchanged.
 4. **Notice service** `server/app/modules/announcements/`: the kind registry (`key` matching `[a-z][a-z0-9_.]*`, parameter schema of IDs, codes, counts, times and a member's display name, `class` `security` or `system`, recipients rule, `opens`); `send_notice(kind, member_ids, params, source_key)` writes one `announcement` and its recipient rows in the caller's transaction, refuses unknown kinds and parameters outside the schema, and writes audit `notice.sent` (kind, count). A repeated `source_key` sends nothing. S41 adds push here.
 5. **New phone**: in S05's verify transaction, when an earlier bound device of the member becomes `replaced`, send `new_phone_signin` (member ID and name, role, area, time) to `leaders_directly_above`; source key `new_phone:<new device id>`.
-6. **Session rules**: at sign-in set `absolute_expires_at` to 30 days for a member holding owner, super admin, admin or data team; on S05's `session.token_reuse`, send `token_reuse` to the member; `end_sessions(member_id or device_id, reason)`, `replace_device` and `mark_device_lost` (binding state, sessions ended, audit), for S27's routes.
+6. **Session rules**: at sign-in set `absolute_expires_at` to 30 days for a member holding owner, super admin, admin or data team; on S05's `session.token_reuse`, send `token_reuse` to the member; `end_sessions(member_id or device_id, reason)`, `replace_device` and `mark_device_lost` (binding state, sessions ended, audit), for S27's routes. `release_after_expiry(member, device, listed)`: at the first check-in after an OTP sign-in on the same bound device, release the households held `no_live_sign_in` for that member and device whose ID and hash the phone lists, through S17's released status event (engineering default, OQ-35).
 7. **Number locked**: on S24's `otp.number_locked`, send `otp_number_locked` to the leaders above the member holding the number, or to the inviter of a pending invitation.
 8. **No quiet check** (PA-29): a member who has not used the app for 30 days gets `session_expired` at the next request through S05's idle rule and signs in with a code. Nothing is flagged, no notice is sent and no job looks for quiet members.
 9. **Inbox route** and the check-in field (API changes); `routes.yaml` entry; generated tests.
 10. **Phone migration** (phone schema version plus one): `inbox_item`; `phone_status` keys `inbox_marker`, `account_state`.
 11. **Phone inbox service** `services/inbox/`: fetch only when the check-in reports an `inbox_marker` above the phone's, when a push arrives (S41) or on Try again, with a session and network (PA-32); store in one transaction; keep read state on the phone only: `read_at` is set when the member opens an item and is never sent (PA-30). The phone notice registry maps each kind to `notices.<camelCaseKind>.title` and `.body` with named parameters and to an `opens` target (`inbox_item`, `record`, `sync_details`, `approvals`, `family_request`, `verification_calls`); a kind, or a target, this build does not know shows `notices.general.*` and opens the item.
-12. **Session answers on the phone**: `phone_replaced`, `phone_lost`, `member_switched_off`: remove only this member's tokens, set `account_state`, show the Home banner, keep collecting, send on the credential (S16). `frozen`: banner only; records wait. `session_expired`: S18's "sign in again" banner.
+12. **Session answers on the phone**: `phone_replaced`, `phone_lost`, `member_switched_off`, `frozen` (suspended) and `session_expired`: remove only this member's tokens, set `account_state`, show the Home banner, keep collecting, send on the credential (S16), with no sign-in before sending (PA-34). A household the server holds reads "Sent", with the line "with your leader"; "Needs attention" is kept for what the collector must do. After the next OTP sign-in on this phone, the first check-in lists the member's households held `no_live_sign_in` by ID and hash.
 13. **Pinning** `apps/mobile/plugins/with-api-pins.js`: from build configuration `API_PINS` (host and two SHA-256 public-key hashes per host), write the Android network security configuration (a pin set per host, no expiry) and the iPhone pinned-domains entries. Development: no pins; preview: the CI stack's pair; production: `apps/mobile/config/api-pins.production.json` (live host and S31's demonstration host). The file store, push services and update service are not listed.
 14. **Pin failure**: after 3 consecutive pin-class failures to the API host while a request to the update service's host succeeds, set `pin_failure`, pause sending, keep collecting, and open S18's Update screen in a new `connection` mode; a later successful API request clears it.
 15. **Screens**: Inbox, Announcement or notice, the Home unread line and Important slot, banners, the Update mode; wording; flows; documents.
@@ -99,6 +100,7 @@ Reached through them: S05 (verify, sessions, `device.binding_state`, `session.ab
 | --- | --- | --- | --- | --- | --- |
 | `GET /v1/inbox` | `member`, `own_data.use` | `since` (seq, default 0), `limit` 1 to 100 | `items[]`: `id`, `kind`, `notice_kind`, `class`, `params`, the four texts, `created_at`, `ends_at`, `seq`; `marker`; `has_more` | 401 and 403 session codes; 422 `bad_marker`, `bad_limit` | A read that writes nothing; no audit |
 | `POST /v1/sync/checkin` (S17), answer adds | as S17 | none | `inbox_marker` (the caller's newest `seq`), with a session only | as S17 | as S17 |
+| `POST /v1/sync/checkin` (S17), request adds | as S17 | `held_listed[]` (`record_id`, `payload_hash`, S17's field), at most 200, with a session only | `released[]` IDs | as S17 | as S17; audit `held.released_after_expiry` with the count |
 
 Only the caller's own rows are read, by a filter inside the query. The route refuses the upload credential and is in the OpenAPI snapshot. No route takes read or acknowledged marks (PA-30).
 
@@ -111,7 +113,7 @@ Only the caller's own rows are read, by a filter inside the query. The route ref
 
 - Inbox: newest first; Important items not yet opened first; unread in bold with a dot and the word "New"; each row a kind icon, title and date. Success: opening an item clears its unread mark on this phone; nothing is sent (PA-30).
 - Notice: title and body in the app's language, with a switch to the other language when both exist; a system notice worded from its kind; a button to what the kind opens. There is no acknowledgement button (PA-30).
-- Home: "3 new in Announcements" opening Inbox; the Important slot shows the oldest unopened Important title until it is opened or ends; the tab shows the count. Every count is worked out on the phone. Banners: phone replaced, phone lost, switched off, frozen, each saying records stay safe and what happens to them.
+- Home: "3 new in Announcements" opening Inbox; the Important slot shows the oldest unopened Important title until it is opened or ends; the tab shows the count. Every count is worked out on the phone. Banners: phone replaced, phone lost, switched off, suspended, session expired, each saying "You can keep adding families. They are sent and wait with your leader." Session expired adds "Sign in again when you have network" (PA-34).
 - Update available or required gains the `connection` mode: "This app needs an update to connect safely. Your families are safe on this phone." Collection stays open.
 - Keys: `inbox.*`, `notices.newPhoneSignin.*`, `notices.tokenReuse.*`, `notices.otpNumberLocked.*`, `notices.general.*`, `home.inbox.*`, `home.account.*`, `update.connection.*`.
 
@@ -136,6 +138,7 @@ Only the caller's own rows are read, by a filter inside the query. The route ref
 | Later kinds fit | Unit | Test kinds shaped like S33, S38, S39 and S40's (request ID, record ID with result code, count) store, fetch, word and open their targets |
 | Read on the phone | Jest and Maestro | Items opened offline lose their unread mark, still after a restart and once the network returns; 0 requests carry read state |
 | Pinning | Emulator (the newest image and an Android API 24, Android 7.0, image, as S01's job) and simulator against the TLS stack | Live key: works; spare key: works; another key from a trusted CA: refused; renewed certificate on the same key: works; file store with another key: works. The same five on API 24, so a pin set or certificate chain that Android 7.0 does not accept fails here, before G1 (the live chain is a line of S03's provider checklist) |
+| Never wait for sign-in | Maestro and pytest | For `session_expired`, `member_switched_off` and `frozen`: 2 households saved and sent on the credential, 0 sign-in prompts before sending, held, shown "Sent" with "with your leader"; after an OTP sign-in on the same phone the expired-session ones are released |
 | Pin failure | Maestro | 3 failures with the update host reachable: the `connection` mode shows; Add household still works; recovery clears it |
 | Screens | Component tests, screenshot matrix | The checklist of design-system section 10 |
 
@@ -148,6 +151,7 @@ Only the caller's own rows are read, by a filter inside the query. The route ref
 | A push never arrives (S41 onward) | The inbox catches up at the next open |
 | An item is opened offline | Its unread mark clears on the phone; nothing waits to be sent |
 | The server presents an unknown key | Refused; after repeated failures the app asks for an update; collection continues |
+| A session expires where no SMS arrives | Collecting and sending continue on the credential; the households wait held until the member signs in again on that phone |
 | The TLS certificate is renewed | Same key, same pins; nothing changes |
 | A notice kind is newer than the app | The general wording shows; the item opens |
 
@@ -165,6 +169,9 @@ Only the caller's own rows are read, by a filter inside the query. The route ref
 - [A] Screen checklist for Inbox, Announcement or notice, the changed Home and the Update `connection` mode: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [X] The production build pins the live key and spare made by the key holders (G1).
 - [F] With two physical phones, a new-phone sign-in reaches the leader's inbox and the old phone's waiting records arrive held.
+- [A] After `session_expired`, `member_switched_off` and `frozen` (3 cases), the phone saves 2 households each and sends them on the credential with 0 sign-in prompts; each arrives held and reads "Sent" with "with your leader", never "Needs attention" (PA-34).
+- [A] After an OTP sign-in by the same member on the same phone, the listed households held `no_live_sign_in` are released at the next check-in (3 of 3); a wrong hash, another member's and another device's are not (3 of 3).
+- [A] A fresh OTP sign-in from an install whose device row is `lost` binds that phone again and keeps the mark in history (1 of 1), as before PA-34; until then that install's credential uploads arrive held.
 
 ## Completion conditions
 
@@ -221,3 +228,4 @@ Only the caller's own rows are read, by a filter inside the query. The route ref
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: no quiet check, flag or notice; read state stays on the phone, with no marks route and no times on recipient rows; no audio column; the inbox is fetched only when the check-in or a push shows something new; AN3 in part (PA-29 to PA-32). Criteria 4 to 7 rewritten in place.
+- 2026-12-21: updated for PA-34, PA-38 (owner's decisions of 2026-12-21): never wait for sign-in; held reads Sent; a found phone binds again as before.

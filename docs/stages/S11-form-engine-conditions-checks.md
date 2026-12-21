@@ -63,7 +63,7 @@ Reached through them, not direct dependencies: S01 (Jest, pytest, CI emulator), 
 1. **Text utilities.** `normaliseForSave` (NFC, trim, collapse runs of spaces), `toLatinDigits` (Kannada digits U+0CE6 to U+0CEF become 0 to 9), `comparisonKey` version 1 (NFC; remove U+200C and U+200D; lower-case Latin letters; drop full stops). Write the vectors file first, then the TypeScript and the Python functions against it.
 2. **The "understood" test.** `understands(definition)`: the format number is 1, and every question type, step name and condition form is one this build knows. `usableVersion(store, now)` wraps S10's `versionForNewForm` and returns the newest started version that is understood; version 1 is bundled, so there is always one.
 3. **Age.** `ageOn(birthOrAge, today)`: completed years from a full date of birth, or the stated age. "Today" is the phone's date in Indian time, passed in.
-4. **The view.** `buildView(definition, answers, today)` returns the five steps in order, the visible household questions of each step, and for each member the visible member questions. A question is visible when its condition holds and, for a member question, the member's age is inside `ask_age`. Age-ruled questions stay hidden until the member's age is known. The function is pure and holds no state.
+4. **The view.** `buildView(definition, answers, today)` returns the five steps in order, the visible household questions of each step, and for each member the visible member questions. A question is visible when its condition holds and, for a member question, the member's age is inside `ask_age`. Age-ruled questions stay hidden until the member's age is known. Within each step and each member, mandatory questions come first and optional ones last, each group in definition order (PA-39). The function is pure and holds no state. Beside it, `presets(memberAnswers, members)` (PA-39, engineering default for how) returns exactly three preset answers and no others: a member's gender where the relation implies it, from a fixed table `relation-gender-v1` keyed by S06's core option codes (a relation that implies no gender gives no preset); "lives where" set to lives here; and "Who is answering" set to the head when the head is 18 or over. The engine only proposes them; S12 writes them to the draft.
 5. **Checks.** `checkField` (format, run when a field is left), `checkStep` (hard and soft problems of one step, run on Next) and `checkAll` (every step, run before Save). Each problem names its kind, its question code, the member where it applies, and a wording key.
 6. **The final answer set.** `finalAnswers(definition, answers, passedSoft)`: text normalised, digits converted, hidden questions absent, asked and unanswered questions present and empty, and the list of soft-check flag codes. S12 hands this to the record store's Save.
 7. **Form components.** `QuestionField` maps a question type to its S04 component. `FormStep` lays the questions of a step in one scroll and owns Next. `SoftCheckSheet` lists the soft problems once, with one button to pass them. Each is added to the gallery.
@@ -99,11 +99,11 @@ No release screen is added. The screens that use these components are built in S
 | Rule | Where |
 | --- | --- |
 | The label sits above the field and stays visible. A mandatory question says "required" in words. | `QuestionField` |
-| Up to seven options show as choice rows; more use the searchable picker. Several-choice questions use tick rows. | `QuestionField` |
+| Up to seven options show as choice rows; more use the searchable picker. Several-choice questions use tick rows. The `sub_community` type is the exception: always one list of large choice rows, the last used first (PA-39). | `QuestionField` |
 | `number` and `mobile` open the number keypad. `name` and `short_text` accept any script, with autocorrect off. | `QuestionField` |
 | `birth_or_age` asks the age first, with optional day, month and year boxes. The phone's date picker is not used. | `QuestionField` |
 | A retired option is not offered. An answer already held with a retired option still shows its label. | `QuestionField` |
-| Nothing is selected in advance. | `QuestionField` |
+| Nothing is selected in advance, except a preset answer the flow passes in, which shows as selected and changes with one tap (PA-39). | `QuestionField` |
 | The questions of a step are in one scroll. After a one-tap answer the screen moves to the next unanswered question. | `FormStep` |
 | Next is always enabled. With problems it scrolls to the first, shows each beside its question in words with an icon, and speaks the first to a screen reader. | `FormStep` |
 | A format check runs when a field is left, never while typing. | `FormStep` |
@@ -152,6 +152,7 @@ Wording keys added under `check.hard.*`, `check.soft.*` and `form.*` ("required"
 | One engine, two forms | Jest | Version 1 and `form-all-types` both build a view with no type-specific branch outside `QuestionField` |
 | Components | React Native Testing Library | Each rule of the behaviour table; every pressable at least 48 by 48; spoken names present |
 | Screenshot matrix | Emulator, Form preview | Every question type in 2 languages, 2 themes, 3 sizes and 200 percent, nothing clipped |
+| Presets and order | Jest, every relation code of version 1; a member with optional questions | Gender is preset only for a relation in `relation-gender-v1`; "lives where" is lives here; the respondent is the head only when the head is 18 or over; no other question has a preset; mandatory questions come before optional ones |
 | Engine speed | Jest benchmark, fixture `household-12-members` | `buildView` plus `checkAll` under 20 ms (median of 100) on the CI runner |
 
 Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form files above.
@@ -185,6 +186,8 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 - [A] Checklist for the form components on the Form preview screen: both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; works with the network off.
 - [A] `buildView` plus `checkAll` for a 12-member household takes under 20 ms on the CI runner (engineering default; a guard against regressions).
 - [F] On the reference phone, a step change on the Form preview screen with a 12-member household takes under a third of a second (self-check screen, median of 10).
+- [A] `presets` returns at most three preset answers (gender where the relation implies it, "lives where", the respondent), and for version 1 no other question is ever preset: every relation code tested, 0 other presets (PA-39).
+- [A] In every step of version 1 and `form-all-types`, no optional question is shown before a mandatory one (PA-39).
 
 ## Completion conditions
 
@@ -201,7 +204,7 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 
 ## Handoff
 
-- **S12** receives the engine, the three components and the final answer set, and builds Household questions, Members list, Member form, Added questions and Review on them.
+- **S12** receives the engine, the three components and the final answer set, and builds Household questions, the Members list (one row per member, PA-39), Added questions and Review on them, using `presets` for the three preset answers.
 - **S13** uses `usableVersion` when a draft is created and keeps a resumed draft on its own version.
 - **S14** uses `comparisonKey` for place search, on the phone and in the loader. **S15** supplies the `mobile_on_phone` lookup and uses the key for the head's-name match.
 - **S21** times the real flow on the reference phone. **S37** builds the name key on the Python comparison key.
@@ -238,4 +241,6 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): three presets proposed by the engine; optional questions last; sub-community rows. Two criteria appended.

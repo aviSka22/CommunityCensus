@@ -6,7 +6,7 @@ Phase 4: Map, basic overview and quality essentials (master plan Stage 4). Templ
 
 **PLANNED.** Planned in full; no implementation exists.
 
-One decision waits for the owner before this stage starts: OQ-29, whether a synced household's village and list of people can be corrected (OPEN-QUESTIONS Part F). Without an answer the stage is BLOCKED (OQ-29 in PROGRESS) and the stages after it wait, unless the owner lets it go ahead with answer corrections only, which every option keeps; the new correction kinds, if any, are then added after it is TESTED, before G2.
+OQ-29 was answered by the owner with option A on 2026-12-21 (PA-39): a household that has been sent is finished; nothing is added to it or changed from the phone, no new correction kind is built, and a person found later is entered as a new entry. Answer corrections and the withdrawal route stay as written, so this stage waits on no owner decision.
 
 ## Goal and why it is needed
 
@@ -26,14 +26,15 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 - The Correction request screen: questions from the record's form version; the old value shown only when the phone still has it; pre-filled from the difference when the record carries `change_not_sent`.
 - Approval by a taluk leader or above in the area, never the requester or the collector.
 - The data team's "Corrections to apply" list and view; applying one correction at a time, naming the version it was made against; a decision when the record changed in between.
-- Register events `household.released`, `household.returned`, `household.corrected`.
+- Register events `household.returned` and `household.corrected`; `household.released` comes from S17 (PA-34).
+- Release of one member's held households together, by one job on S02's job table, when a stop or suspension is reversed (PA-38): S27's reactivation with reason `stop_reversed`, an upheld access case (S33), and later S41's lift of a mistaken suspension.
 - A system notice to the collector with the result.
 
 **Out of scope.**
 
 - The held list itself and the hold rules: [S27](S27-member-lifecycle-held-list.md), S08. Records held as `unreadable` go to the technical team, not to leaders.
 - Withdrawal of a record that should not exist, erasure, and families' requests: [S39](S39-withdrawals-erasure-family-requests.md).
-- Correcting a synced household's village, or adding or removing a person: not in the master plan, which corrects answers only. Whether and how to allow it is OQ-29, an owner decision (OPEN-QUESTIONS Part F). If the owner lets this stage go ahead before answering, it builds no such correction, and the plan's route is a withdrawal as "this record should not exist" (S39) and a new entry of the household.
+- Correcting a synced household's village, or adding or removing a person: not built. OQ-29 is answered with option A (PA-39): a sent household is finished, a person found later is entered as a new entry, and a household that should not exist goes to withdrawal as "this record should not exist" (S39).
 - Desk tools and bulk corrections: the analytics application (A05).
 
 ## Dependencies and inputs
@@ -66,11 +67,11 @@ Reached through them: the projector, the version tables and the register (S02, S
 
 1. Migration: `held_review`, `correction_request`, `correction_item`, `household.returned_reason_code`; append-only trigger on `held_review`; data dictionary.
 2. Register the three event appliers. `household.corrected` validates each new value against the record's own form version (type, option exists, the hard checks of Part 7), writes the values, recomputes derived columns with the projector's own derivation step, and adds version rows for the household and each person changed.
-3. Held review: `GET /v1/held/{household_id}`, release, return; coded reasons; the notice to the collector.
+3. Held review: `GET /v1/held/{household_id}`, release, return; coded reasons; the notice to the collector. `release_member_holds(member_id, cause_id)` enqueues one `held.release_member` job, which releases, through the `household.released` applier with reason `stop_reversed` and the reversal's actor, every household of that member held `member_inactive` or `no_live_sign_in` and received since the stop or suspension began; a repeat of the same cause releases nothing more (engineering default).
 4. Correction routes for the requester: the correction form, raise, list, view.
 5. Approval route with the rules below; forwarding of `should_not_exist`.
 6. Data team routes: to-apply list, apply view, apply. A row lock on the household serialises applications.
-7. **Registrations on earlier registries.** S28: `register_task_kind` for `held` (the household is Held for a leader-facing reason, inside the caller's `held.review` area), `correction` (a request waiting for approval that the caller may approve: in area, neither requester nor collector) and `correction_apply` (an approved request, and a data team caller who did not collect the record); `register_waiting('corrections_to_approve', 'correction.approve', count_fn)` for the Corrections and requests row, and `register_waiting('corrections_to_apply', 'correction.apply', count_fn)` for the count on the Data team landing row and Home's line (the Held records row and its count come from S27 and S28); `register_record_action('request_correction', rule)` for "Request correction" on "A record in my area". S17: `status_events.register` for `household.released` (`released`), `household.returned` (`returned`) and `household.corrected` (`corrected`). Each task route here gives the task's own view; S28's `GET /v1/records/{household_id}?task=` gives the full record for the same task; both resolve it through the one registry (engineering default).
+7. **Registrations on earlier registries.** S28: `register_task_kind` for `held` (the household is Held for a leader-facing reason, inside the caller's `held.review` area), `correction` (a request waiting for approval that the caller may approve: in area, neither requester nor collector) and `correction_apply` (an approved request, and a data team caller who did not collect the record); `register_waiting('corrections_to_approve', 'correction.approve', count_fn)` for the Corrections and requests row, and `register_waiting('corrections_to_apply', 'correction.apply', count_fn)` for the count on the Data team landing row and Home's line (the Held records row and its count come from S27 and S28); `register_record_action('request_correction', rule)` for "Request correction" on "A record in my area". S17: `status_events.register` for `household.returned` (`returned`) and `household.corrected` (`corrected`); `household.released` is already registered by S17 (PA-34) and is used here. Each task route here gives the task's own view; S28's `GET /v1/records/{household_id}?task=` gives the full record for the same task; both resolve it through the one registry (engineering default).
 8. Phone: migration for two `record` columns (phone schema version plus one); the Correction request screen; pre-fill from `change_not_sent`; final wording for held, returned, released and corrected.
 9. Team screens: review on Held records; Corrections and requests; "Request correction" on "A record in my area".
 10. Data team: "Corrections to apply" and its row with a count on the Data team landing; the count line on Home.
@@ -208,6 +209,8 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 - [A] The eleven routes are in the registry, `routes.yaml` and the OpenAPI snapshot with good, bad and repeat tests; every audit action is in the catalogue with a test.
 - [A] Screen checklist for Held records, Corrections and requests, Correction request, Held or returned record and Corrections to apply: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [F] A trained tester raises a correction on a physical phone for a record older than 8 days, and a second and third person approve and apply it.
+- [A] After a stop is reversed, one `held.release_member` job releases all 5 of that member's households held since the stop (5 of 5 Active, 5 ledger entries), leaves their households held before the stop as they were, and a second run for the same reversal releases 0 (PA-38).
+- [A] No route or phone path adds a person to, or changes the village of, a sent household; a person found later is saved as a new entry (PA-39).
 
 ## Completion conditions
 
@@ -235,7 +238,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 | ID | Effect on this stage |
 | --- | --- |
 | OQ-25 | Default adopted: "this record should not exist" is a correction kind passed on to withdrawal |
-| OQ-29 | Owner decision before this stage starts: whether a synced household's village and list of people can be corrected. Without it the stage is BLOCKED, unless the owner lets it build answer corrections only (Part F); the answer is needed at the latest before G2 (IN-G2-11). |
+| OQ-29 | Answered 2026-12-21 with option A (PA-39): no village or people correction is built; answer corrections and withdrawal stay as written. Nothing here waits on it. |
 | D6 | Input with stand-in: synthetic data team members |
 | D4 | Input with stand-in: form version 1 with placeholder lists |
 | OQ-16 | Input with stand-in: Kannada wording awaiting a native reader |
@@ -266,3 +269,4 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-21: updated for PA-38, PA-39 (owner's decisions of 2026-12-21): OQ-29 answered option A; release held households together on reversal.

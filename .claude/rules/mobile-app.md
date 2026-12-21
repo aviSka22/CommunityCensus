@@ -18,7 +18,7 @@ The design is `docs/architecture/system-overview.md` sections 2 and 3, with `scr
 ## Navigation
 
 - Expo Router, with a route group per role, so a role's screens load only when that role opens them.
-- Start-up gates, in order: encryption check, signed in, app lock, onboarding done, update notice, tabs. While onboarding is not done, the app-lock gate passes the member on to onboarding, which runs Set PIN after Profile set-up (PA-26; screen-map).
+- Start-up gates, in order: encryption check, signed in, onboarding done, update notice, tabs. No app lock before the tabs or during collection; the unlock is asked at a record opened from My entries, the Team tab and the data team area (PA-36; screen-map). Onboarding runs Set PIN after Profile set-up, only on a phone with no screen lock.
 - Never more than four tabs, each with an icon and a word: Home, My entries, Team (leaders only), Announcements. No side menu. Nothing that works only by swiping.
 - One main action per screen, as a full-width button at the bottom. A Back button on every screen.
 - The profile row on Home is the one way into Settings, Help, practice and the data team's area.

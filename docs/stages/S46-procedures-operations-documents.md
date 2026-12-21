@@ -77,7 +77,7 @@ Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/
 9. **Audit search.** Extend S33's `tools/audit/search`, the one audit search tool: it now requires the reference of the owner's written request and pages its output, 500 rows a page; it still prints IDs, action codes, times and devices only and writes S33's one `audit.searched` entry. No second tool. Page: `audit-search-on-request.md`.
 10. **Support process.** The three lines of Part 19, what each handles, when a case moves up, what a helper may never ask for (an OTP, a PIN), the fault note a second-line person sends the technical team (device code, app version, time, screen, what happened; a record's reference only), the severity scale, and how the support backlog is counted for the wave rule of Part 19.
 11. **Roles and duties.** Owners, the named super admin, the technical lead, the second technical person: duties, and which pages each must have read.
-12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; freezing accounts (S41); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
+12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; suspending accounts (S41; the suspension that replaced the freeze, PA-38); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
 13. **Architecture review and hand-over index.** Read each file in `docs/architecture/` against the code, correct drift, and list in `docs/handover.md` each document of Part 20 with its path and the stage that completes it.
 14. **Walk-through suite** in `server/tests/runbooks/` and a weekly CI workflow; FIELD-VERIFICATION rows.
 
@@ -90,7 +90,7 @@ Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/
 | 3 | Restore to a point in time | `restore-point-in-time.md` | S44's profile `pitr`, then reopen |
 | 4 | Full rebuild from the off-site copy | `full-rebuild-from-off-site-copy.md` | S44's full rebuild |
 | 5 | Both primary and latest backup unusable | `primary-and-latest-backup-unusable.md` | Latest copy corrupted; previous copy used; phones resend above the floor |
-| 6 | Admin account taken over | `admin-account-taken-over.md` | Freeze; sessions end; the account's actions listed by the audit search |
+| 6 | Admin account taken over | `admin-account-taken-over.md` | Suspend (S41, PA-38); sessions end; the account's actions listed by the audit search |
 | 7 | Data breach | `data-breach.md` | The freeze commands run; reports and telling families are steps for people |
 | 8 | Lost signing key or store account | `lost-signing-key-or-store-account.md` | Code updates switched off by S29's switch; the publish guard refuses an unknown key; store steps are console steps |
 | 9 | OTP provider down | `otp-provider-down.md` | First route failing; second route switched on; a sign-in completes |
@@ -240,3 +240,4 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the weekly routine has no chasing of phones not seen (PA-29); the calendar criterion says so in place.
+- 2026-12-21: updated for PA-38 (owner's decisions of 2026-12-21): the breach and takeover pages say suspension, not freeze.

@@ -46,7 +46,7 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 
 | Input | Stand-in until it arrives |
 | --- | --- |
-| Notice wording reviewed by the lawyer (D3) | Notice version 1, placeholder text from S10 |
+| Notice wording reviewed by the lawyer (D3); kept short, the aim about 60 Kannada words, the wording still the lawyer's (PA-39) | Notice version 1, placeholder text from S10, of 60 Kannada words or fewer |
 | A native reader for the notice and the new screens (OQ-16) | Session-written Kannada, marked awaiting review |
 | A physical phone for the power-loss check | Forced stops on the CI emulator; the [F] row waits |
 
@@ -64,7 +64,7 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 1. **Phone migration** through the S06 runner: the one draft column and `declined_tally` below.
 2. **Draft write rule.** In the record store, S06's `putAnswer` is extended rather than joined by a second write path: one exclusive transaction stores the answer, the position and `updated_at`. The flow calls it on every tap, when a text field is left, and 1 second after the last key. A failed write changes nothing and returns a typed error.
 3. **Resume.** S06's `getDraft(id)` gains the position, and the flow restores answers, persons, step and question, and the draft's own form version, whatever version is current.
-4. **Consent notice.** Replace S07's fixed screen. Read the notice from the draft's form version. The first answer is stamped with the phone's clock time. The second question is asked only after a yes to the first.
+4. **Consent notice.** Replace S07's fixed screen; S07's "Where are you meeting this family?" screen stays before it, as the first question of the household (PA-39). Read the notice from the draft's form version. No audio: the notice is read aloud by the collector (PA-31, PA-39). The first answer is stamped with the phone's clock time. The second question is asked only after a yes to the first.
 5. **Consent record and guard.** In byte format 1's shape (S06), which is never converted: the `consent` block holds `at` (the time of the first answer) and `notice_version`; the two answers are household answers under `consent_count` and `consent_contact`; the adult who answered is the answer `respondent` (the person ID from "Who is answering", S12); the collector is the record's `member_id`. Save is refused with `consent_missing` when `consent_count` is not `yes` or `consent.notice_version` is absent. The respondent is recorded as consenting, as parent or guardian, for every member under 18 of the household (Part 9, "Children"); no per-child mark is stored, and the data dictionary says so. If the lawyer asks for one (D3), it becomes a question in a later form version.
 6. **Decline.** The screen Family declined: confirm the village. On Confirm, one transaction adds one to `declined_tally` for the village and deletes the draft row. The same path runs when the first answer is changed to no later in the form.
 7. **Resume draft screen and the Add household rule.** With no unfinished draft, Add household opens a new form. With one or more, it opens Resume draft: the drafts, newest first, each with Resume; and Start new.
@@ -103,7 +103,7 @@ All three screens work fully offline (W).
 
 | Screen (screen map name) | Entry | Loading | Empty | Offline | Error | Success |
 | --- | --- | --- | --- | --- | --- | --- |
-| Consent notice | Add household (step 1 of 5) | Shape of the text | Not applicable | Works | "Could not keep this answer. Nothing is lost." with Try again | Moves to step 2 |
+| Consent notice | Where are you meeting this family? (step 1 of 5) | Shape of the text | Not applicable | Works | "Could not keep this answer. Nothing is lost." with Try again | Moves to step 2 |
 | Family declined: confirm the village | A no on the Consent notice | Shape | No remembered village: asks to choose one | Works | "Could not note this. Try again." | Short notice "Noted. Nothing about this family was kept.", then Home |
 | Resume draft | Add household with a draft open; a draft in My entries (S18) | Shape of rows | Not shown when there is no draft | Works | "Could not read the drafts. Nothing is lost." with Try again | Opens the form at its step |
 
@@ -176,6 +176,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 - [A] Screen checklist for Consent notice, Family declined: confirm the village and Resume draft: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; all work with the network off.
 - [F] On a physical phone, power is cut (battery removed or a forced power-off) 5 times during a form; each time the draft reopens with every answer but the one being typed.
 - [A] A household with two members under 18 is saved with one consent record given by its adult respondent, and the data dictionary entry for `consent_count` states that the respondent is recorded as consenting, as parent or guardian, for every member under 18 of that household (Part 9, "Children").
+- [A] The notice text used in tests has 60 Kannada words or fewer, and the Consent notice screen has no audio or recording control (PA-39, PA-31).
 
 ## Completion conditions
 
@@ -233,4 +234,6 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): short notice, about 60 Kannada words, no audio; meeting place first. One criterion appended.

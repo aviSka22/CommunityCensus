@@ -21,6 +21,7 @@ Requirement codes delivered here: none; supports the training of Part 19 and the
 - The Help screen and the Help topic view: six topics as text and stills, about 1 MB in all, with no video inside the app.
 - The three rules (sync every evening, keep the paper tally, never share your sign-in): at the top of Help, and after Finish practice.
 - The row in Help that opens Practice, and the Help row in Settings.
+- The help "?" on each form step (S12's step header) opens the matching topic, with no audio (PA-39).
 - The stills: made from the screenshot matrix with synthetic families, in both languages, under a size budget checked in CI.
 - Training documents in `docs/training/`: six video scripts, the one-page picture guide, session outlines for the three levels of trainee, practice-family cards, the trial protocol.
 - The administrators' guide in `docs/guides/`: every chapter of the outline, and English drafts of the chapters whose features exist.
@@ -107,13 +108,14 @@ Success states do not apply: these screens only inform.
 
 | # | Topic | Must say |
 | --- | --- | --- |
-| 1 | Install and sign in | Your leader shares the invitation link. Install from the store, choose the language, enter your own number, type the code, set a PIN. "This number is not invited": ask your leader. |
-| 2 | Enrol a family | Add household; read the notice aloud; confirm the place (a hamlet that is missing: choose its main village); household; members one at a time; review; Save; give the family the reference; Add next household. |
-| 3 | Unsent records and sync | Home shows how many families are not yet sent; Sync now; the four words Draft, On this phone, Sent, Needs attention; reminders after 24 and 48 hours; removing the app or clearing its data destroys unsent families. |
-| 4 | Mistakes and corrections | Before a family is sent: Change. After: ask for a correction from the record. A family entered by mistake: the correction kind for a record that should not exist. An unfinished form can be discarded. A wrong village or a missed or extra person after sending: as the owner decides in OQ-29; until then, ask the leader, who withdraws the record so the household can be entered again. |
+| 1 | Install and sign in | Your leader shares the invitation link. Install from the store, choose the language, enter your own number, type the code, set a PIN only if your phone has no screen lock (PA-36). "This number is not invited": ask your leader. |
+| 2 | Enrol a family | Add household; say where you are meeting the family; read the notice aloud; confirm the place (a hamlet that is missing: choose its main village); household; how many people; one row per person, checking the answers already filled in; review; Save; give the family the reference; Add next household (PA-39). |
+| 3 | Unsent records and sync | Home shows how many families are not yet sent; Sync now; the four words Draft, On this phone, Sent, Needs attention ("Sent, with your leader" needs nothing from you, PA-34); reminders after 24 and 48 hours; removing the app or clearing its data destroys unsent families. |
+| 4 | Mistakes and corrections | Before a family is sent: Change. After: ask for a correction from the record. A family entered by mistake: the correction kind for a record that should not exist. An unfinished form can be discarded. After sending, a family is finished (OQ-29, option A, PA-39): a person found later is entered as a new entry; a wrong village: ask the leader, who withdraws the record so the household can be entered again. |
 | 5 | The notice and consent | Read the notice in Kannada first; the two answers; if the family says no, nothing about it is kept; who is answering; a family can later ask to correct or erase its details: tell your leader. |
 | 6 | A lost phone | Tell your leader at once; the leader marks the phone lost; unsent families on it are lost; visit them again from the paper tally; sign in on the new phone with a code. |
 
+- **Step help.** The "?" on each form step opens one topic at its step (engineering default): the meeting-place and consent screens open topic 5; Place, Household questions, Members list and Review open topic 2 at the matching step. Back returns to the form step unchanged. Text and stills only.
 - **Help** has no search, because there are six rows. The Practice row opens the Practice screen of S20; topics 2 and 5 end with the same row.
 - **Who to ask:** "Ask your taluk or hobli leader first." No name and no number is shown.
 - **Stills** sit on a card with a border, scale with the screen width, and are the same Light-theme pictures in both themes. Every step makes sense without its still.
@@ -178,6 +180,7 @@ Success states do not apply: these screens only inform.
 - [F] The administrators' guide chapters present at this stage exist in Kannada, written by a native writer from the English.
 - [F] By ear, TalkBack reads a Help topic's steps and still descriptions in order, in Kannada.
 - [F] On the reference phone, Help and a topic with stills each open in under 1 second (engineering default).
+- [A] On each of the 6 form screens that carry it, the help "?" opens the topic and step named under UI and UX with the network off, and Back returns to the same form step with every answer kept; no audio file exists in the help folder (PA-39).
 
 ## Completion conditions
 
@@ -209,7 +212,7 @@ Success states do not apply: these screens only inform.
 | D4 | Default adopted: stills, cards and scripts follow form version 1 and are made again after the freeze |
 | OQ-21 | Default adopted: topic 4 says an unfinished form can be discarded |
 | OQ-25 | Default adopted: topic 4 names the correction kind for a record that should not exist |
-| OQ-29 | Owner decision: topic 4's line on a wrong village or a missed or extra person follows the answer |
+| OQ-29 | Answered with option A (PA-39): topic 4 says a sent family is finished and a person found later is a new entry |
 | OQ-26 | Default adopted: topic 2 repeats the helper text for a missing hamlet |
 
 ## Master plan sections implemented
@@ -241,4 +244,5 @@ Success states do not apply: these screens only inform.
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: updated for PA-34, PA-36, PA-39 (owner's decisions of 2026-12-21): help "?" on each form step; new flow in topic 2; OQ-29 option A. One criterion appended.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: no audio in the app in this release; voice announcements dropped altogether (PA-31).

@@ -20,7 +20,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 - The rule table below: signal, threshold, window, recipients, all as `config` rows beside S30's `alert.*` rows.
 - One evaluation job in the worker on S30's alert sender, with alert state added: raise, repeat by S30's rule, clear.
-- New signals: OTP delivery share, crash share per build, slow-request share, queue delay, database storage and connections, a missed scheduled job.
+- New signals: OTP delivery share, reported by the provider's delivery webhook and never polled, with the share of codes entered within 5 minutes and the send failures beside it (PA-35); crash share per build, slow-request share, queue delay, database storage and connections, a missed scheduled job.
 - Routing to two groups: the technical team (S30's alert channel) and owners (S41's owner alert and digest). No rule sends a notice to leaders (PA-29).
 - A re-test of the refusal alarm of `security.md` section 10. S41 builds the refusal alarm (its activity 12); this stage re-tests it and adds no second rule.
 - A re-test of every S41 alert kind whose source is raised here, and of S30's certificate and domain expiry alerts.
@@ -51,7 +51,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 | --- | --- | --- |
 | The outside monitoring service account (uptime, heartbeats, phone-call alerts), part of D14 | S30's `tools/monitoring-standin/` in the compose stack, which records every ping and alert | G1 for the baseline; G2 for the full table |
 | Phone numbers of the technical team on call (D6) | Placeholder names in `ops/env/`; the stand-in receiver | G2 |
-| The SMS providers' delivery reports | The stand-in OTP provider returns scripted delivery statuses | G2 |
+| The SMS providers' delivery reports | The stand-in OTP provider posts scripted delivery reports to the webhook | G2 |
 | The stores' crash figures | The app's own unclean-exit count | G2 |
 | The monthly budget figure (D14) | A placeholder amount in the spend-check page | G2 |
 | The hosted database's size and connection limit | Values typed into `config` from the compose stack | G1 |
@@ -67,9 +67,9 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 ## Implementation activities
 
 1. **Rule registry.** `server/app/core/alerts/rules.py`, beside S30's sender: one entry per rule with its key, signal function, comparison, window, minimum volume, recipients and runbook page. S30's baseline rules move into it unchanged. Thresholds are read from `config` under `alert.<key>.*`; the defaults below are seeded by migration.
-2. **Migration** for `alert_state`, `alert_event`, two columns on `otp_code`, two on `job_schedule`, and one more allowed kind on `diagnostic_event` (Database changes).
+2. **Migration** for `alert_state`, `alert_event`, three columns on `otp_code`, two on `job_schedule`, and one more allowed kind on `diagnostic_event` (Database changes).
 3. **Samplers.** S30's measure writer gains four codes, written as `measure` rows once a minute: `requests.minute` (total, server errors, over 1 second, counted by the API middleware), `db.size` and `db.connections` (read from PostgreSQL's own statistics views), `queue.oldest_due` (age of the oldest due row in `job`).
-4. **OTP delivery.** The SMS provider interface gains `fetch_delivery_status`. A worker job asks for the status of codes sent in the last 30 minutes and writes it to `otp_code`. No new route. The stand-in provider returns scripted statuses.
+4. **OTP delivery** (PA-35). The provider's send now keeps its request ID on `otp_code`. One route, `POST /v1/signin/otp/delivery` (API changes), takes the provider's delivery report, which carries the request ID and a status and no mobile number, and writes the status to that row. Nothing is polled. The evaluation job computes three measures from `otp_code`: Part 20's delivered share, the share of codes used (a code lives 5 minutes, so a used code was entered within 5), and the sends the provider refused. The stand-in provider posts scripted reports to the route.
 5. **Crash share.** S30's app reporter keeps three more whole numbers beside its daily timings, outside the record database: starts, unclean exits, and fatal errors reported. A flag is set at start and cleared when the app goes to the background cleanly; a flag still set at the next start is one unclean exit, which also counts native crashes. The counts are posted as one `session_health` event a day and then reset. Engineering default, because the plan gives the threshold and not the measure.
 6. **Evaluation job**, every minute (it replaces S30's `sync_success_check` and keeps its behaviour): compute each signal, compare, and move `alert_state`. A rule must be bad for its whole window before it raises. While it stays bad it repeats by S30's `alert.repeat_minutes` (30); rules checked once a day repeat once a day. A clear is sent once, when the rule has been good for one full window.
 7. **Routing.** Technical team: S30's `send_alert`, whose fixed payload (kind, environment, time, counts, run ID) is unchanged; the value and the threshold travel as counts, and the runbook page is looked up from the kind. Owners: S41's function, kinds "failed ledger check" and "failed backup" with a cause parameter; no new owner-facing kind is invented.
@@ -103,7 +103,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 ## Files and modules
 
-- `server/app/core/alerts/` (rules, evaluation, routing, state), `server/app/core/observability/` (measure codes, the request counter), `server/app/worker/jobs/` (evaluation, delivery status), `server/app/modules/signin/` (provider interface), `server/migrations/`, `server/tests/monitoring/`.
+- `server/app/core/alerts/` (rules, evaluation, routing, state), `server/app/core/observability/` (measure codes, the request counter), `server/app/worker/jobs/` (evaluation), `server/app/modules/signin/` (provider interface, delivery route), `server/migrations/`, `server/tests/monitoring/`.
 - `apps/mobile/src/services/diagnostics/` (session health).
 - `ops/monitor/test-fire`, `ops/daily-check`, `ops/monitoring/` (definitions for the new monitors, `spend-check.md`), `ops/runbooks/monitoring-setup.md`, `.github/workflows/monitoring-nightly.yml`.
 
@@ -111,10 +111,10 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 
 All additive. Data dictionary updated in the same commit.
 
-- **`diagnostic_event`** (S30): the allowed values of `kind` gain `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors`. The four new measure codes need no change: they are `measure` rows. No second measures table is added, and none is purged, as S30 decided.
+- **`diagnostic_event`** (S30): the allowed values of `kind` gain `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors`. The four new measure codes need no change: they are `measure` rows. No second measures table is added. `session_health` rows, like `timing` and `measure` rows, are pruned after 90 days by S02's retention function (PA-35).
 - **`alert_state`**: `rule_key` text; `scope_id` text (an area ID, a build number, or `all`); `state` text (`ok`, `raised`); `since` timestamp; `last_value` numeric; `last_sent_at` timestamp. Primary key (`rule_key`, `scope_id`).
 - **`alert_event`** (added to, never changed): `id` uuid; `rule_key`; `scope_id`; `kind` text (`raised`, `reminded`, `cleared`, `test`, `delivery_failed`); `value` numeric; `threshold` numeric; `recipients` text (`technical`, `owners`); `at` timestamp. Index on (`rule_key`, `at` descending).
-- **`otp_code`** (S05): new columns `delivery_status` text (`unknown`, `delivered`, `failed`; default `unknown`) and `delivery_checked_at` timestamp, null.
+- **`otp_code`** (S05): new columns `provider_request_id` text, null, indexed; `delivery_status` text (`unknown`, `delivered`, `failed`; default `unknown`); `delivery_checked_at` timestamp, null (when the report arrived).
 - **`job_schedule`** (S02): new columns `expected_every_seconds` integer and `grace_seconds` integer.
 - **`config`**: the `alert.<key>.*` rows for every rule in the table, beside S30's.
 
@@ -122,10 +122,11 @@ Phone: no change to the record database and no change to the phone schema versio
 
 ## API changes
 
-No new route.
+One new route (PA-35).
 
 | Change | Detail |
 | --- | --- |
+| `POST /v1/signin/otp/delivery` | Class `public`, authenticated by the provider's shared secret in a header, compared in constant time (engineering default; the provider's signature where it offers one). Body: `request_id`, `status`; no mobile number is read or stored, and other fields are ignored. Repeat rule `natural`: a status only moves from `unknown`. Answer 204, also for an unknown request ID; 401 with a wrong secret, nothing written. Not audited; never logged with a number. In the registry and the OpenAPI snapshot. |
 | `POST /v1/diagnostics` (S30), one more allow-listed kind | `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors` (whole numbers, 0 to 10,000); the build comes from the six headers of S29. Any other key is dropped as before. Additive; older builds are unaffected. |
 | `ops/daily-check`, `ops/monitor/test-fire` | Commands in the server image, not routes. |
 
@@ -138,7 +139,7 @@ No new screen and no notice kind. The phones notice of the earlier text was drop
 - An alert message holds a rule key, an environment name, numbers, a time and IDs. Never a name, a mobile number, an answer or a record's content. The privacy canary's sinks gain `alert_event`; S30's canary scans the stand-in receiver.
 - Owners are reached only through S41, so the security class cannot be muted in the app.
 - `session_health` carries three numbers and the build. No device identifier beyond what S30's diagnostics route stores.
-- OTP delivery status is stored against the code's row, whose number is held only as S05 stores it. The status is never logged with a number.
+- OTP delivery status is stored against the code's row, whose number is held only as S05 stores it. The status is never logged with a number. The delivery route takes no number, and its secret is listed in `ops/secrets-inventory.md`.
 - `test-fire` is audited. No command or route can switch a rule off; a threshold change is a `config` change, audited as a setting changed. The live server still refuses to start with the stand-in receiver configured (S30).
 
 ## Tests
@@ -157,6 +158,7 @@ No new screen and no notice kind. The phones notice of the earlier text was drop
 | Dead worker | Interface | With the worker stopped, the stand-in reports the missed five-minute ping within its grace period |
 | Channel down | Interface | S30's three retries run; an `alert_event` of kind `delivery_failed` is written; the rule stays raised, so the next evaluation sends it when the channel returns |
 | OTP share, crash share | Unit and interface | Scripted statuses of 8 delivered in 10 raise; 3 unclean exits in 250 starts raise for that build only |
+| Delivery route | Interface | Right secret sets the status by request ID; wrong secret 401 and nothing written; a number in the body is not stored; 0 provider status calls |
 | Privacy | The canary of S30 | 0 marked values in alert messages, notices, `alert_event` and logs |
 | Session health on the phone | Jest and one emulator flow | A force-stop is counted as one unclean exit; a normal background is not |
 
@@ -194,10 +196,11 @@ Fixtures: the permission world of S22; the 10,000-household set of S43; for each
 - [A] The privacy canary finds 0 marked values in alert messages, notices, `alert_event`, `measure` rows and logs.
 - [X] Each rule is test-fired on the hosted test environment and reaches a real phone of the technical team by call or message. Stand-in: `tools/monitoring-standin/`. Runbook: `monitoring-setup.md`, a new part C. Gate G2.
 - [X] The outside service probes the live health route every minute from outside the hosting provider, and a 2-minute outage in a rehearsal is reported. Gate G2.
-- [X] The SMS providers' real delivery reports feed `otp.delivery`. Stand-in: scripted statuses. Gate G2.
+- [X] The SMS providers' real delivery webhooks feed `otp.delivery`. Stand-in: scripted reports posted to the route. Gate G2.
 - [X] The stores' consoles show the crash figure for the released build, and the daily glance compares it with the app's own count. Gate G2.
 - [A] After 7 days of 1,000 batch requests a day, a day of 240 raises `sync.success` once to the technical team and a day of 300 does not; the message names no phone or member (PA-29).
 - [A] The spend check is written (activity 12): `ops/monitoring/spend-check.md` holds the monthly steps, the budget line (a placeholder until D14), the threshold of a fifth over budget and who is told, and `ops/runbooks/first-deploy.md` holds the step that sets the provider's billing alert at 120 percent; the alert suite's check finds all 5 (5 of 5).
+- [A] The delivery route: 100 reports with the right secret set 100 statuses; 10 with a wrong secret set 0; a report naming a mobile number stores none of it; the suite makes 0 status requests to a provider; `ops/daily-check` shows the delivered share, the share of codes used and the refused sends together (PA-35).
 
 ## Completion conditions
 
@@ -245,3 +248,4 @@ Fixtures: the permission world of S22; the 10,000-household set of S43; for each
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the phones rule, its notice and its field check are dropped; 15 automatic rules; `sync.success` gains a daily check of volume, so a fault that stops phones reaching the server still raises (PA-29). Criteria 1, 7 and 15 rewritten in place; the [F] at position 21 (FV-S45-05) is replaced by the [A] for the daily volume check, so no criterion moves.
+- 2026-12-21, planning session, no code: updated for PA-35 (owner's decisions of 2026-12-21): OTP delivery by webhook, three measures, diagnostics retention. One [X] rewritten, one [A] appended.

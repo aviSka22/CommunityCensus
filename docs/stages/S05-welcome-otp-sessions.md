@@ -22,7 +22,7 @@ Requirement codes delivered here: EN1, EN2.
 - OTP rules of [security.md](../architecture/security.md) section 1: six digits, 5 minutes, five tries, hashed, single use, a new code cancels the old; one answer `not_invited` for every refused number.
 - The OTP limits of security section 10 that count sends and distinct numbers per number, per phone and per network address. The lock after 15 wrong codes, `otp_attempt` and the second provider are S24's.
 - The SMS provider interface, the MSG91 adapter and the stand-in adapter (live refuses to start with it); the operator command that reads a stand-in code.
-- Sessions as security section 2: opaque tokens, rotation, the reuse rule, the five state answers, one live session per member on one bound phone.
+- Sessions as security section 2: opaque tokens, the access lifetime by role, rotation that survives lost replies, the reuse rule, the five state answers, one live session per member on one bound phone (PA-34).
 - The member caller resolver for the route class `member` (S02's hook).
 - Device code and upload credential issued at the first sign-in on a phone.
 - The member-entry script for the technical team.
@@ -69,7 +69,7 @@ Reached through them: S01 (Expo Router and `expo-secure-store`, `expo-crypto`, `
 3. **SMS providers** in `server/app/modules/signin/sms/`: interface `send(mobile, text) -> provider_message_id`; `msg91` adapter (timeout 5 seconds, no retry inside); `standin` adapter writing the code to a file in `OTP_STANDIN_OUTBOX_DIR`. Live refuses to start with `OTP_PROVIDER=standin` or the outbox setting present. `tools/ops/otp-peek --mobile <n>` reads the newest stand-in code, off live only.
 4. **OTP request** route: eligibility (an active, unfrozen member with that number), limits, code generation, send, answer. Both answers wait for the same floor (`otp_answer_floor_ms`, default 800) so timing does not tell a member from a stranger.
 5. **OTP verify** route: code check, then in one transaction: end any earlier live session of the member; find or create the device row for (member, install); bind it; issue tokens; issue the upload credential when the row is new or the phone says it holds none; set `member.language`.
-6. **Session service** in `server/app/modules/signin/sessions.py`: token issue, refresh with rotation and the reuse rule, end; the state answers.
+6. **Session service** in `server/app/modules/signin/sessions.py`: token issue, refresh with rotation and the reuse rule, end; the state answers. The access lifetime comes from `access_minutes(member_id)`: `access_token_minutes_field` when every role is sanchalaka or hobli leader, else `access_token_minutes_senior`; the roles come from a hook that returns none until S22 fills it, and no role takes the shorter lifetime (engineering default; [ADR-0041](../decisions/0041-sessions-that-never-interrupt-collection.md)).
 7. **Member resolver** in `server/app/core/routes/`: one indexed read of session, member and device by the access-token hash; it answers `sign_in_required` or a state answer, or gives the handler `(member_id, device_id, session_id)`. Replaces S02's closed resolver for class `member`.
 8. **Phone network client** `apps/mobile/src/network/client.ts`: base address per variant; https only, except that the development variant may use http to the emulator host (`10.0.2.2`, `localhost`); the preview variant built by CI also trusts that run's certificate authority, supplied at build time; sends the five S01 headers plus `X-Install-Id`; a fresh `Idempotency-Key` per write; maps the error shape to typed errors; on 401 `sign_in_required` with an access token, refreshes once and retries once.
 9. **Session store** `apps/mobile/src/services/auth/`: secure-store entries `install.id`, `member.current`, `session.<member id>` (tokens), `device.<member id>` (device ID and code), `upload.<member id>` (credential), all "after first unlock, this device only". Nothing here is ever deleted except the session tokens, by S19's sign-out. With no first-run marker (security section 5), old tokens are ignored and a new `install.id` is made; the marker is read through a port that S06 takes over (S05 writes it as `census-db/first-run`).
@@ -93,11 +93,11 @@ Reached through them: S01 (Expo Router and `expo-secure-store`, `expo-crypto`, `
 | `member` (adds) | `mobile` text, ten digits, unique; `name` text (set by the script; S25 lets the member set it); `language` text `kn` or `en`, default `kn`; `state` text `active` or `switched_off`, default `active`; `frozen` boolean, default false; `updated_at` timestamp | UPDATE on `member` comes from S02's grants (the whole table); here only `state`, `frozen`, `language` and `updated_at` are written, and later stages add their own columns. Index on `mobile`. |
 | `device` (adds) | `install_id` uuid; `device_code` text, unique; `upload_credential_hash` text, unique, null; `credential_issued_at` timestamp; `binding_state` text `bound`, `replaced` or `lost`, default `bound`; `platform`, `os_version`, `model`, `app_version` text, as at sign-in (no time a phone was last seen is kept: PA-29) | Unique on (`member_id`, `install_id`). Partial unique index: one `bound` device per member. |
 | `otp_code` (new) | `id` uuid; `member_id` uuid, references `member`; `mobile_key` text; `code_hash` text (HMAC of the code and the row ID with `OTP_HASH_KEY`); `created_at`, `expires_at` timestamps; `tries_used` integer, default 0; `state` text `live`, `used`, `cancelled`, `exhausted`; `provider` text; `install_id` uuid, null; `address_key` text (keyed hash of the network address) | Added; only `state` and `tries_used` change. Indexes on (`mobile_key`, `created_at`), (`install_id`, `created_at`), (`address_key`, `created_at`). |
-| `session` (new) | `id` uuid; `member_id`, `device_id` uuid; `client_kind` text, default `phone` (reserved for analytics); `access_hash` text, unique; `access_expires_at` timestamp; `refresh_hash` text, unique; `refresh_previous_hash` text, null; `refresh_last_used_at` timestamp; `absolute_expires_at` timestamp, null (set by role from S26); `created_at`, `ended_at` timestamps; `end_reason` text, null | Partial unique index: one live (`ended_at` null) session per member. |
+| `session` (new) | `id` uuid; `member_id`, `device_id` uuid; `client_kind` text, default `phone` (reserved for analytics); `access_hash` text, unique; `access_expires_at` timestamp; `refresh_used_hash` text, unique, null (the phone's last-used refresh token); `refresh_pending` text array (hashes issued in exchange for it and not yet used, at most `refresh_pending_max`); `refresh_retired` text array (the last 20 retired hashes, for the reuse rule); GIN indexes on both arrays; `refresh_last_used_at` timestamp; `absolute_expires_at` timestamp, null (set by role from S26); `created_at`, `ended_at` timestamps; `end_reason` text, null | Partial unique index: one live (`ended_at` null) session per member. |
 
 - **Device code** (engineering default): four characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no I, L, O, U), random with retry on a clash, for example `K7FM`; never reused. The household reference is the code, a hyphen and the counter (S06).
 - **Tokens and credential**: 32 random bytes, base64url, prefixed `cca_`, `ccr_`, `ccu_` so the log redaction can match them; stored as SHA-256.
-- **`config` rows** (security section 10; names as S24 uses them): `otp_resend_wait_seconds` (30, then 60), `otp_sends_per_number_15min` 3, `otp_sends_per_number_day` 6, `otp_sends_per_phone_hour` 10, `otp_numbers_per_phone_day` 5, `otp_sends_per_address_hour` 60, `otp_numbers_per_address_hour` 30, `otp_answer_floor_ms` 800, `access_token_minutes` 15, `refresh_idle_days` 30. Limits are counted from `otp_code` rows.
+- **`config` rows** (security section 10; names as S24 uses them): `otp_resend_wait_seconds` (30, then 60), `otp_sends_per_number_15min` 3, `otp_sends_per_number_day` 6, `otp_sends_per_phone_hour` 10, `otp_numbers_per_phone_day` 5, `otp_sends_per_address_hour` 60, `otp_numbers_per_address_hour` 30, `otp_answer_floor_ms` 800, `access_token_minutes_field` 720 (sanchalakas and hobli leaders), `access_token_minutes_senior` 60 (taluk leaders, admins, super admins, owners and the data team; PA-34), `refresh_pending_max` 10, `refresh_idle_days` 30. Limits are counted from `otp_code` rows.
 
 **Phone.** No database. Secure-store entries as activity 9; the language stays in S04's preferences file.
 
@@ -112,8 +112,8 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 | `POST /v1/signin/refresh` | `public` (authenticated by the refresh token in the body, because the access token has expired); natural: the rotation rule | `refresh_token` | 200: new `access_token`, `refresh_token`, `access_expires_in`, `server_time` | 401 `session_expired`; 403 `member_switched_off`, `phone_replaced`, `phone_lost`, `frozen` |
 | `POST /v1/signin/end` | `member`; natural: ending an ended session succeeds | none | 204 | 401 `sign_in_required` |
 
-- **Rotation** (security section 2): a refresh with the current token issues a new pair; the previous refresh token keeps working until the new one is first used. A token older than that ends the session (`end_reason` `token_reuse`), answers `session_expired`, and writes audit `session.token_reuse`; the notice to the member is S26's.
-- **State answers**, on every `member` route and on refresh: `member_switched_off` (member state), `frozen`, `phone_replaced` or `phone_lost` (binding state), else `session_expired` (ended, idle 30 days, or past `absolute_expires_at`). A 15-minute access expiry answers 401 `sign_in_required`, and the client refreshes.
+- **Rotation** (security section 2; PA-34): sign-in puts its refresh token in `refresh_pending`. A refresh is accepted with the last-used token or a pending one. A pending token becomes the last-used one, and the other pending tokens and the earlier last-used token are retired. Every accepted refresh issues a new pair whose refresh token joins `refresh_pending`. So a phone whose replies are lost repeats its last-used token, and every token issued for it stays valid until one of them is first used: lost replies never end a session. A retired token ends the session (`end_reason` `token_reuse`), answers `session_expired`, and writes audit `session.token_reuse`; the notice to the member is S26's.
+- **State answers**, on every `member` route and on refresh: `member_switched_off` (member state), `frozen`, `phone_replaced` or `phone_lost` (binding state), else `session_expired` (ended, idle 30 days, or past `absolute_expires_at`). An expired access token answers 401 `sign_in_required`, and the client refreshes (the phone renews before that, by elapsed time: S16).
 - **A sign-in on another phone** ends the earlier session and marks the earlier device `replaced`; its upload credential still works (S08). The leaders' notice is S26's.
 - **Audit**: `otp.sent`, `otp.refused` (reason code; number as keyed hash), `otp.failed`, `session.started`, `session.ended`, `session.token_reuse`, `device.bound`, `device.replaced`, `device.credential_issued`. IDs only.
 - Codes added to the catalogue with Kannada and English sentences: those above.
@@ -146,7 +146,8 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 | Code rules | pytest with a fake clock | Good code signs in; wrong code counts down; sixth try `code_exhausted`; after 300 s `code_expired`; reuse `code_used`; a new code cancels the old |
 | Limits | pytest, table of every row | Each limit trips at its number with its code and `retry_after_seconds`; 30 different numbers from one address in an hour all succeed |
 | Repeat keys | pytest | Same request key: one SMS. Verify repeated after a lost reply: new secrets, the first ones refused |
-| Rotation | pytest | Current works; previous works until the new one is used; older ends the session and audits |
+| Rotation | pytest | Two and three lost replies in a row: the last-used token still works, and any token issued for it works until one is used; a retired token ends the session and audits |
+| Access lifetime | pytest, roles from a test hook | Field roles 720 minutes; any senior role, a mix, or no role 60 |
 | State answers | pytest, states set by fixture | Each of the five codes on refresh and on a `member` fixture route; a second-phone sign-in marks the first device `replaced` |
 | Device code, credential | pytest, 10,000 devices | Codes unique, alphabet only; credential hash stored, value never in a row or log |
 | Stand-in on live | pytest on the settings class | Start refused with `OTP_PROVIDER=standin` or the outbox set; `otp-peek` refuses on live |
@@ -164,9 +165,9 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 | The SMS provider is down or slow | 503 `try_later`; the code is cancelled; the member sees a plain sentence and can try again |
 | No network on Mobile number or OTP | The offline strip; the typed number is kept |
 | The verify reply is lost | The phone repeats with the same key; it gets fresh secrets for the same sign-in |
-| A refresh reply is lost | The previous refresh token still works |
+| Refresh replies are lost, once or several times in a row | The last-used token still works; each token issued for it works until one is used (PA-34) |
 | A stolen old refresh token is used | The session ends and the event is audited |
-| The session expires while offline | Collection carries on; only sending waits; the gate still passes |
+| The session expires while offline | Collection carries on; sending goes on the upload credential (S08, S16; PA-34); the gate still passes |
 | The app is reinstalled on an iPhone | No first-run marker: old tokens ignored, a new install ID, a new device row and code |
 
 ## Acceptance criteria
@@ -175,7 +176,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [A] An unknown, a switched-off and a frozen number each get 403 `not_invited`, cause 0 provider calls, and the three answers are identical in body.
 - [A] The sixth wrong try, a code older than 5 minutes and a reused code are each refused with their own code; a new code cancels the old one.
 - [A] Every OTP limit of security section 10 that this stage owns trips at its configured number (7 of 7), and 30 numbers from one address in an hour are not refused.
-- [A] Token rotation: the previous refresh token works until the new one is used; an older one ends the session and writes 1 audit entry.
+- [A] Token rotation: after 2 and after 3 lost refresh replies in a row the session survives, each token issued for the last-used one working until one of them is first used; a retired token ends the session and writes 1 audit entry (PA-34).
 - [A] The five state answers come back for the five states on refresh and on a `member` route (5 of 5).
 - [A] 10,000 device codes are unique; no token, credential, code or number appears in 1 run of the log scan over the whole suite.
 - [A] The server refuses to start in the live environment with the stand-in adapter or its outbox configured, and `otp-peek` refuses on live.
@@ -186,6 +187,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [F] On a physical Android phone, the code is offered by the keyboard's autofill. Gate G1.
 - [F] On a physical iPhone, the code is offered by the keyboard's autofill. Checked with S57's iPhone rows. Gate G3.
 - [A] On a first run the first screen is Welcome, with the logo and the app's name (placeholders until D17) and the language choice, and no other screen can be reached before a language is chosen (flow `first-run`, a flow assertion on the CI emulator and simulator, 2 of 2 platforms).
+- [A] The access token lasts 720 minutes for a sanchalaka and for a hobli leader, and 60 minutes for a taluk leader, a member holding both kinds of role and a member with no role yet (5 of 5, roles from a test hook; PA-34).
 
 ## Completion conditions
 
@@ -245,3 +247,4 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the `device` table keeps no time a phone was last seen (PA-29).
+- 2026-12-21, planning session, no code: updated for PA-34 (owner's decisions of 2026-12-21): access lifetime by role; rotation survives lost refresh replies. Criterion 5 rewritten in place; one criterion appended.

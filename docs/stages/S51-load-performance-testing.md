@@ -8,7 +8,7 @@ Phase 5: Hardening and launch readiness (master plan Stage 5). Template and rule
 
 ## Goal and why it is needed
 
-**Goal.** On a database pre-loaded with 30 lakh synthetic people, on stated hardware shaped like the intended host, the server meets the load targets of [release-and-operations.md](../architecture/release-and-operations.md) section 10: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; 10,000 phones checking in within an hour; the basic overview under 2 seconds while that load runs. A full rebuild from the off-site copy and a register rebuild from submissions each finish within 4 hours at that size. Phones returning after a 30-minute outage arrive spread out, with nothing lost or doubled. The connection pools fit the database's limit, and an exhausted pool answers "try later" instead of hanging. Monitoring raises nothing falsely under the targets and raises when it should. The sizing is written down, and every speed fix found is made and re-measured. CI runs the smoke level on every change; the full run on the hosted test environment is an [X] runbook step.
+**Goal.** On a database pre-loaded with 30 lakh synthetic people, on stated hardware shaped like the intended host, the server meets the load targets of [release-and-operations.md](../architecture/release-and-operations.md) section 10: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; 10,000 phones checking in within an hour; the basic overview under 2 seconds while that load runs. A full rebuild from the off-site copy and a register rebuild from submissions each finish within 4 hours at that size. Phones returning after a 30-minute outage arrive spread out, with nothing lost or doubled. The connection pools fit the database's limit, and an exhausted pool answers "try later" instead of hanging. Monitoring raises nothing falsely under the targets and raises when it should. The sizing is written down, and every speed fix found is made and re-measured. CI runs the smoke level on every change; the full run on the hosted test environment is an [X] runbook step. "The server carries 10,000 members" is a hypothesis until these runs measure it (PA-35): every route is recorded at the 50th, 95th and 99th percentile and the maximum, and the added runs of activity 12 measure the ledger lock with a synchronous standby, the nightly copy, the trim wave, a restore storm, an inbox storm, an aged database, 8 hours and deadlocks. Load follows the check-in moments of PA-33, never a check-in per save.
 
 **Why.** Part 16 test 8: "The server holds at 10,000 members". Part 18, Stage 5 is accepted only when "the load targets are met" and "a full rebuild from the off-site copy completes within 4 hours". Part 21, failure 4: the load test is a prevention, and "phones return spread over time". Part 20: server sizes are set after the pilot measures real load. Audit findings TRB-14 and REL-08 ask for stated hardware, a pre-loaded database and the pool checked against the connection limit.
 
@@ -25,6 +25,7 @@ Requirement codes delivered here: none; Part 16 test 8 (with S08's smoke level a
 - Pool sizing: the check that every pool fits the connection limit; a pool wait limit that answers 503 `try_later`.
 - Full-size timings: S44's full rebuild, S43's register rebuild, the nightly jobs, S47's extract script; S49's export time recorded beside them.
 - Alert behaviour under load for S45's rules.
+- The measures and runs added by PA-35 (activity 12) and their pass marks, which are engineering defaults.
 - Speed work and fixes found, each re-measured.
 - The sizing record, the hosted runbook, CI jobs, results summaries.
 
@@ -72,18 +73,19 @@ Reached through them (TESTED before this stage starts): the pool setting `DB_POO
 3. **Phone fleet.** `tools/load/seed-phones --count 10000`, run inside the server image: active members with assignments spread over the 240 taluks, one bound device each, a session and an upload credential, made by the server's own services (no OTP, so the address limits of security.md section 10 are not touched). Secrets go to a temporary file read by Locust and deleted at the end of the run. Refuses when the environment setting is `live`.
 4. **Scenarios** in `tools/load/scenarios/`, each a Locust user class with the client headers of S01 and gzip bodies:
    - `upload`: records from `format1.py`; batch sizes drawn from 1 to 20 (half single records); 3 in 100 are repeats that must answer `already_held`; 2 in 100 batches on the upload credential alone (held).
-   - `checkin`: one check-in per phone with its counts and markers, and a second from one phone in ten, each replacing that phone's report (PA-32); arrivals in the hour shaped as an evening burst, half of them in 10 minutes (engineering default).
+   - `checkin`: one check-in per phone with its counts and markers, and a second from one phone in ten, each replacing that phone's report (PA-32); arrivals in the hour shaped as an evening burst, half of them in 10 minutes (engineering default). Check-ins come only from PA-33's moments (opening, Sync now, a push, the daily background one); `upload` sends batches with no check-in before them.
    - `readers`: 200 leader sessions calling `GET /v1/overview` (state, district, taluk callers), `GET /v1/map/figures` and the taluk card at about one call each per 10 seconds (engineering default).
    - `return`: each phone holds 5 waiting records and follows section 6's waits (30 seconds, 2 minutes, 10 minutes, then hourly, each with up to a fifth random offset), the 30-second timeout and batch halving. 50 headless engines of S16 take part, so the real engine is in the run.
    - `stepup`: upload rate raised by 25 records a second every 2 minutes until p95 reaches 1 second or an error appears.
-5. **Run harness** `tools/load/run --profile <name>`: starts the sized stack, restores the pre-loaded dump, seeds the fleet, runs the scenario, then checks the database: one submission per sent record, reconciliation 0 differences, chain verifies. Writes a JSON results file (CI artefact, never committed) and a Markdown summary of numbers only.
+5. **Run harness** `tools/load/run --profile <name>`: starts the sized stack, restores the pre-loaded dump, seeds the fleet, runs the scenario, then checks the database: one submission per sent record, reconciliation 0 differences, chain verifies. Writes a JSON results file (CI artefact, never committed) and a Markdown summary of numbers only, with the 50th, 95th and 99th percentile and the maximum for every route (PA-35).
 6. **Pool sizing.** Typed setting `API_PROCESSES` (default 2, from "more than one app server", Part 21) and `DB_POOL_TIMEOUT_SECONDS` (default 5; engineering defaults). A pool wait past the timeout answers 503 `try_later` with `retry_after_seconds` 30, never a hang. `ops status` and `ops/smoke/run` change their check to: `API_PROCESSES` × `DB_POOL_API` + `DB_POOL_WORKER` + 5 at most the connection limit.
 7. **Diagnosis.** `pg_stat_statements` in the sized stack only (normalised statements, no values), read by `tools/load/top-statements` into the summary. Not added on hosted systems unless the provider checklist lists it.
 8. **Full-size timings** `tools/load/timings`: on the pre-loaded database run S03's nightly copy, S44's `full-rebuild` from that copy through reopen, S43's register rebuild with its comparison, S17's reconciliation and chain check, `totals.recompute_all`, `tools/audit/verify`, S47's extract on the largest district, and S49's export and verify; record each duration from `backup_run`, `export_run` and job results.
 9. **Alert check.** During the passing mixed run, read `alert_event`. Then a planted slow period (S09 switch `delay` of 1,500 ms on 1 request in 10, at 2 requests a second for 20 minutes) and a held-connections period (a tool holding connections above 80 percent of the limit for 7 minutes) to see `requests.slow` and `db.connections` raise and clear.
 10. **Speed work.** Each limit missed becomes a fix: a query rewrite, an additive index, a pool or setting change, a batch commit change. Each is re-measured with before and after numbers in the summary. A fix never weakens a criterion or a durability step (one transaction per record and the receipt after COMMIT stay as S08 built them).
 11. **CI.** `load-smoke` (S08) stays. Its rate, 200 records a second for 2 minutes, is above the full target of 100 a second for 10 minutes on purpose: a short burst at twice the rate checks headroom on a small database, while the long run on the pre-loaded database proves the sustained target. A new job `load-smoke-extra` on every change to `server/app/modules/sync/`, `overview/`, `map/` or `core/db/`, and nightly: 1,000 check-ins in 2 minutes, the readers at the same rate on `overview-10k`, the pool-timeout case. A manually started workflow `load-full.yml` runs the full profiles on a large runner.
-12. **Documents.** `ops/sizing.md` (the sizing record); `ops/runbooks/load-test-hosted.md`; `docs/test-records/load/` summaries; FIELD-VERIFICATION rows.
+12. **Added runs** (PA-35; engineering defaults; on the sized stack with S48's compose profile `standby`, a synchronous standby): `locks`, the ledger service's held and waited times, recorded on non-live environments only, at 100 households a second; `nightcopy`, `upload` while S03's nightly copy runs; `trimwave`, every phone's check-in after the first marker, with the trim cap; `restorestorm`, a restore then 10,000 phones sending about 100,000 records again (a scaled run in S30 for the pilot, full here); `inboxstorm`, 10,000 inbox fetches in 60 seconds; `aged`, the `mixed` profile on a database aged with six months of by-products as the retention function leaves them, run for 8 hours with the API and worker memory sampled each minute; `deadlocks`, PostgreSQL's deadlock count read after every run.
+13. **Documents.** `ops/sizing.md` (the sizing record); `ops/runbooks/load-test-hosted.md`; `docs/test-records/load/` summaries; FIELD-VERIFICATION rows.
 
 ## Files and modules
 
@@ -129,6 +131,7 @@ None.
 | Mixed busy hour | Profile `mixed` | All limits at once; the worker keeps up |
 | Outage return | Profile `return` | All records arrive spread out; none lost or doubled |
 | Step-up | Profile `stepup` | The breaking rate recorded |
+| Added runs (PA-35) | Profiles `locks`, `nightcopy`, `trimwave`, `restorestorm`, `inboxstorm`, `aged`, and the deadlock count | The pass marks below |
 | Full-size timings | `tools/load/timings` | Each limit below |
 | Alerts | Alert check of activity 9 | 0 false raises; two rules raise and clear |
 | Canary | CI | 0 marked values in results, summaries and tool logs |
@@ -168,6 +171,15 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 - [X] A full rebuild from the hosted test environment's own off-site copy of the pre-loaded database completes within 4 hours. Stand-in: the local run above. Gate G2.
 - [X] `ops/smoke/run` passes the sizing check against the real connection limits of the test and live databases. Stand-in: the sized stack. Gate G2.
 - [F] A named technical person compares the pilot's measured peak with `ops/sizing.md` and records the live size chosen, with the date (Part 20). Gate G2.
+- [X] Ledger lock at 100 households a second with the synchronous standby: held under 15 ms and waited under 500 ms at the 99th percentile. Stand-in: profile `scaled` with `standby`; full size as above. S30 runs the scaled pre-pilot version of this check; this is the full-size run (PA-35).
+- [X] Upload at the 99th percentile under 2 seconds, with 0 requests reaching the 30-second timeout. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
+- [X] During the nightly copy, upload's 95th percentile stays within 20 percent of the same run without it. Stand-in: profile `scaled` with `standby`; full size as above. S30 runs the scaled pre-pilot version of this check; this is the full-size run (PA-35).
+- [X] Trim wave: with the trim cap, check-in's 95th percentile is under 1 second. Stand-in: profile `scaled` with `standby`; full size as above. S30 runs the scaled pre-pilot version of this check; this is the full-size run (PA-35).
+- [X] Restore storm, scaled: after a restore, a thirtieth of 10,000 phones send a thirtieth of about 100,000 records again within 3 hours; 0 lost, 0 doubled. Stand-in: profile `scaled`. S30 runs the scaled pre-pilot version of this check; this is the full-size run (PA-35).
+- [X] Restore storm, full: 10,000 phones send about 100,000 records again within 3 hours; 0 lost, 0 doubled. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
+- [X] Inbox storm: 10,000 fetches in 60 seconds with the 95th percentile under 2 seconds. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
+- [A] PostgreSQL counts 0 deadlocks after every run of this stage, the scaled runs in CI included (PA-35; required before gate G1 through S02's and S08's lock-order tests).
+- [X] The 8-hour run on the aged database meets every limit above, and API and worker memory in the last hour is within 10 percent of the first (flat). Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
 
 ## Completion conditions
 
@@ -206,7 +218,7 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 - [ ] 1 Stated hardware; 2 pre-loaded database; 3 phone fleet
 - [ ] 4 Scenarios; 5 run harness; 6 pool sizing and timeout
 - [ ] 7 Diagnosis; 8 full-size timings; 9 alert check
-- [ ] 10 Speed work; 11 CI jobs; 12 documents
+- [ ] 10 Speed work; 11 CI jobs; 12 added runs; 13 documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -215,3 +227,4 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the check-in hour counts one report row per phone, with one phone in ten checking in twice so that the replacement is tested (PA-32).
+- 2026-12-21, planning session, no code: updated for PA-33, PA-35 (owner's decisions of 2026-12-21): percentiles, lock, copy, trim, restore, inbox, aged, deadlock runs. Nine criteria appended.

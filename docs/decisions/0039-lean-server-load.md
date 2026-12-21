@@ -6,7 +6,7 @@
 
 ## Decision
 
-- Phones report to the server only what protects records or is needed to run the census. Every sync run still starts with the check-in, which brings the secured marker, the resend instructions and the signed list of held records.
+- Phones report to the server only what protects records or is needed to run the census. Every sync run still starts with the check-in, which brings the secured marker, the resend instructions and the signed list of held records. Changed 2026-12-21 (PA-33): a run sends its batches first, and the check-in follows only at five moments, once a day from the background when nothing waits; the first "Rejected" line no longer holds; see ADR-0040.
 - The server keeps each phone's latest check-in report: one row per member file on a phone, replaced at each check-in. A report that names something needing attention (a database file with no key or that cannot be opened, failed receipts, records trimmed above a restore's floor) also writes an event row, which is never replaced. Reconciliation reads the latest reports and the events since its last run.
 - A member's activity is judged from the counted households the server holds, by collection day, never from phone contacts (PA-29). Records waiting on phones are summed into area totals only. The report's time is used by reconciliation, the technical team and the Forms area's count of phones on each form version, never shown as anyone's activity.
 - Nothing about reading announcements is sent back (PA-30). The inbox is fetched only when the check-in at opening, or a push, shows something newer.

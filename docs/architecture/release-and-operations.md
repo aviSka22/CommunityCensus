@@ -86,16 +86,16 @@ Targets: lose no more than 5 minutes of data; be running again within 4 hours.
 - **App errors** are posted with an allow-list of fields to the server's own diagnostics route and stored in the one database. Native crash rates come from the stores' consoles. A hosted error service abroad is rejected: it leaves India and captures screen text by default.
 - **From outside:** one uptime check, a heartbeat from each nightly job (a missed heartbeat alerts, because a dead server cannot report itself), and one alert channel that reaches the technical team by phone.
 - **A CI canary** seeds marked synthetic names, numbers, codes and tokens, runs the suite, then scans logs, diagnostics, push payloads and audit rows. Any hit fails the build.
-- **Alerts and thresholds** are those of master plan Part 20, plus TLS certificate and domain expiry.
+- **Alerts and thresholds** are those of master plan Part 20, plus TLS certificate and domain expiry. OTP delivery statuses arrive by the provider's delivery webhook, never by polling; Part 20's delivery measure is shown with the share of codes entered within 5 minutes and the send failures beside it (PA-35; S45).
 - Built before the pilot (S30); completed in S45.
 
 ## 9. Procedures and routine
 
-One page each, in `ops/runbooks/`: the ten of master plan Part 15, plus changing a key or certificate, and updating place lists. Each states the trigger, the first fifteen minutes, the steps, who decides, who is told, and how recovery is confirmed. The breach page is drafted before the pilot. A routine calendar lists the nightly, daily, weekly, monthly and yearly jobs of Parts 15 and 20, renewals included.
+One page each, in `ops/runbooks/`: the ten of master plan Part 15, plus changing a key or certificate, and updating place lists. Each states the trigger, the first fifteen minutes, the steps, who decides, who is told, and how recovery is confirmed. The breach page is drafted before the pilot. A routine calendar lists the nightly, daily, weekly, monthly and yearly jobs of Parts 15 and 20, renewals included, and the daily retention of by-products ([data-model.md](data-model.md) section 3; PA-35).
 
 ## 10. Sizing
 
-A busy day is under one submission a second on average. One small application server and a small managed database are enough. Targets, measured in S51: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; the basic overview under 2 seconds; 10,000 check-ins in an hour. CI holds a smoke level from S08: 200 records a second for 2 minutes.
+A busy day is under one submission a second on average. One small application server and a small managed database are expected to be enough; "the server carries 10,000 members" is a hypothesis until S51 measures it (PA-35). Targets, measured in S51: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; the basic overview under 2 seconds; 10,000 check-ins in an hour. Every route is measured at the 50th, 95th and 99th percentile and the maximum, with the ledger lock's held and waited times on the database with its synchronous standby, uploads during the nightly copy, the first-marker trim wave, a restore followed by every phone sending again, an inbox fetch storm, an aged database, an 8-hour run and a deadlock test. The lock times with the standby, the nightly-copy run, the trim wave, a scaled restore storm and the deadlock test are required before gate G1. Load runs follow the check-in moments of PA-33, not a check-in per save. CI holds a smoke level from S08: 200 records a second for 2 minutes.
 
 ## 11. Handed over with the system
 

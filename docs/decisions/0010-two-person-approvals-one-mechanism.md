@@ -11,6 +11,7 @@
 - Changed 2026-12-19: PA-17, ADR-0027. Nine kinds now go through the one mechanism: the seven, switching off more than 20 members at once, and release of a full export (PA-09). A request can need more than one confirmer.
 - At least two owners. Approval is never tied to one fixed individual.
 - Every approval and every change to people or forms asks for the PIN or fingerprint again.
+- Changed 2026-12-21 (PA-36, PA-38): step-up proof is asked only for the actions listed in security.md section 3, not for adding sanchalakas or hobli leaders; the bulk switch-off kind is dropped and replaced by the access case, because every stop now needs two people; see ADR-0042 and ADR-0043.
 
 ## Reason
 

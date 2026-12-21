@@ -8,7 +8,7 @@
 
 - Draft discard (PA-11): the app never removes a draft by itself. A member may discard their own unfinished draft, after a confirmation that names the family. The draft is then erased. A saved record can never be discarded.
 - The head as member 1 (PA-12): the head typed in the household step becomes member 1, already filled in.
-- Who is answering (PA-12): asked at the end of the members step, when the list it is picked from exists.
+- Who is answering (PA-12): asked at the end of the members step, when the list it is picked from exists. Changed 2026-12-21 (PA-39): it is preset to the head when the head is 18 or over, one tap to change, and the household's first question is now "Where are you meeting this family?"; see design-system.md section 7.
 - The declined tally (PA-12): if the family does not agree at the consent step, nothing about the family is stored. The app shows the remembered village with a Change button and adds one to that village's count. Only the village and a count are kept.
 - The count travels in the check-in as a number, is stored on the server, and is shown on no screen in the first release (OQ-11).
 - A mistaken record: a saved record entered by mistake is sent like any other. The member raises a correction request of the kind "this record should not exist", and a leader takes it to the two-person withdrawal path (OQ-25). It is withdrawn, never deleted.

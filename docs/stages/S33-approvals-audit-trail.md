@@ -8,7 +8,7 @@ Phase 4: Map, basic overview and quality essentials (master plan Stage 4). Templ
 
 ## Goal and why it is needed
 
-**Goal.** One approvals mechanism serves every two-person action: one request table, one decision row per confirmer, one policy per kind, one screen, one log and one expiry rule. Nine kinds are registered; two are switched on here (new owner, bulk switch-off) and the rest by the stages that own them. The audit trail covers every action the plan lists, and a catalogue with a test per action proves it.
+**Goal.** One approvals mechanism serves every two-person action: one request table, one decision row per confirmer, one policy per kind, one screen, one log and one expiry rule. Nine kinds are registered; two are switched on here (new owner, and the access case of PA-38, which replaces bulk switch-off) and the rest by the stages that own them. The audit trail covers every action the plan lists, and a catalogue with a test per action proves it.
 
 **Why.** The most dangerous actions need two people, and all of them run through one mechanism (Part 9, "Actions that need two people"; PA-17, PA-20). Every sensitive action must leave a trace the owners can read (Part 9, "The audit trail"). S37, S38, S39, S47, S49 and S56 all call this mechanism instead of building their own.
 
@@ -23,7 +23,8 @@ Requirement codes delivered here: QL9 (the audit trail in full; alerts and the d
 - Expiry after 7 days with a reminder at 48 hours. An erasure request never closes by time: it returns to waiting.
 - The functions other stages call: `create_request`, `register_kind` (policy, effect, description), `decide`.
 - Routes to list, open and decide requests; the Approvals screen with "Waiting for you" and "Asked by me".
-- Two kinds switched on: `new_owner` (through S24's invite route) and `bulk_switch_off` (through S27's switch-off route, replacing its refusal past the cap with a request, counted the same way: this call's members plus the caller's switch-offs in the window).
+- Two kinds switched on: `new_owner` (through S24's invite route) and `access_case` (PA-38, [ADR-0042](../decisions/0042-adding-people-and-taking-access-away.md)): opened by S27's objection ("This is a mistake") or automatically by a suspension (S41), decided when two panel votes agree, never closed by time, the owner the final appeal. The bulk switch-off kind is dropped.
+- The panel duty: `member.panel_duty` (`member` or `reserve`), set by `tools/people/panel-duty` on the committee's written list (engineering default). It grants no read of family records. Selection advice is in ADR-0042.
 - System notices: approval waiting, approval reminder, approval result.
 - The audit catalogue: every audited action of Part 9 with its writer and its test; a coverage check over the route registry; the check that risky routes ask for a step-up proof.
 - Audit checkpoints verified at volume; `tools/audit/verify` and `tools/audit/search` for the technical team (Part 12: a search is run on an owner's written request).
@@ -31,7 +32,7 @@ Requirement codes delivered here: QL9 (the audit trail in full; alerts and the d
 **Out of scope.**
 
 - Each workflow and its screens: duplicates [S37](S37-duplicate-finding-review.md); corrections and held records [S38](S38-held-records-corrections.md); withdrawal and erasure [S39](S39-withdrawals-erasure-family-requests.md); named data request [S47](S47-named-data-request-weekly-sheet.md); full export release [S49](S49-portable-export-data-dictionary.md); form change [S56](S56-forms-area-data-team.md). Closing the census: closure tools (C01).
-- Owner alerts, the daily digest, push and freeze: [S41](S41-owner-alerts-digest-push-freeze.md). Audit search for owners: the analytics application.
+- Owner alerts, the daily digest, push and emergency suspension: [S41](S41-owner-alerts-digest-push-freeze.md). Audit search for owners: the analytics application.
 
 ## Dependencies and inputs
 
@@ -40,7 +41,7 @@ Requirement codes delivered here: QL9 (the audit trail in full; alerts and the d
 - [S28](S28-team-tab-organisations-viewing-switch.md): the Team landing with its "Waiting for you" group, where the Approvals row and its count go; team lists and the member profile, used to show who a people request names; the `task_bound` hook.
 - [S31](S31-demo-sign-in-phase3-pilot-build.md): the Phase 3 acceptance record and the pilot build. Through it everything before the pilot is an ancestor, including S30's privacy canary and `send_alert`, which this stage's criteria use.
 
-Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoint, `job`, `job_schedule`, `config` and the repeat-key helper (S02); `require_step_up` and the phone's `prove()` (S19); the one check, `second_person`, `with_owner`, `assert_not_own`, `routes.yaml` (S22) and the generated tests (S23); the invite route and invitation table (S24); system notices as kind and parameters, and the inbox (S26); the switch-off function and its cap of 20 (S27); the privacy canary (S30).
+Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoint, `job`, `job_schedule`, `config` and the repeat-key helper (S02); `require_step_up` and the phone's `prove()` (S19); the one check, `second_person`, `with_owner`, `assert_not_own`, `routes.yaml` (S22) and the generated tests (S23); the invite route and invitation table (S24); system notices as kind and parameters, and the inbox (S26); the access request, `access_objection` and reactivation with reason `stop_reversed` (S27); the privacy canary (S30).
 
 **Inputs and stand-ins.**
 
@@ -53,18 +54,18 @@ Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoi
 ## Read first
 
 - `docs/architecture/security.md` sections 3, 6, 8, 9 and 10; `data-model.md` sections 2, 3 and 10; `system-overview.md` sections 4 and 6; `screen-map.md` (Team; "What a notice opens"); `design-system.md` sections 4, 5 and 10.
-- `docs/decisions/0027-approvals-with-several-confirmers.md`, `0010`, `0023`, `0025`, `0026`. `docs/plan-amendments.md`: PA-14, PA-17, PA-20.
+- `docs/decisions/0027-approvals-with-several-confirmers.md`, `0010`, `0023`, `0025`, `0026`. `docs/plan-amendments.md`: PA-14, PA-17, PA-20, PA-36, PA-38. ADR-0042.
 - Master plan Part 4 (rules for every role; delegation and approvals), Part 9 (administrative actions; two people; alerts; audit trail), Part 12 (guard rails).
 - Rules: `access-audit.md`, `server-api.md`, `database.md`, `ui-i18n.md`, `privacy-and-data.md`, `tests-ci.md`.
 
 ## Implementation activities
 
-1. Migration: `approval_request`, `approval_decision`, `invitation.approval_request_id`, the `config` rows; append-only trigger on `approval_decision`; data dictionary in the same commit.
+1. Migration: `approval_request`, `approval_decision`, `invitation.approval_request_id`, `member.panel_duty`, the `config` rows; append-only trigger on `approval_decision`; data dictionary in the same commit.
 2. `data/reference/approvals/policy.yaml` with its JSON Schema and loader (checked at start and in CI): the nine entries of the policy table below. An entry whose actions do not exist yet names none: `full_export_release` names its actions only when S49 adds them, so the loader's unknown-action rule (S22) never stops the server. `reasons.yaml`: coded reasons per kind and the common decline reasons.
-3. `server/app/core/approvals/`: `register_kind`, `create_request`, `decide`, eligibility (below), `list_for`. The last confirmation's transaction does, in this order: lock the request row; insert the decision; set the request's state to `approved`; run the kind's effect. If the effect raises, all three are rolled back and the answer is `effect_failed`. An effect may therefore check that its request is `approved` with its confirmations. Each kind sets `area_id` when the request is made: the subject's own area for a one-subject kind; for `bulk_switch_off`, the smallest area that contains every member named; the State row for state-wide kinds.
+3. `server/app/core/approvals/`: `register_kind`, `create_request`, `decide`, eligibility (below), `list_for`. The last confirmation's transaction does, in this order: lock the request row; insert the decision; set the request's state to `approved`; run the kind's effect. If the effect raises, all three are rolled back and the answer is `effect_failed`. An effect may therefore check that its request is `approved` with its confirmations. Each kind sets `area_id` when the request is made: the subject's own area for a one-subject kind; the State row for state-wide kinds and for `access_case`.
 4. Routes `GET /v1/approvals`, `GET /v1/approvals/summary`, `GET /v1/approvals/{id}`, `POST /v1/approvals/{id}/decisions`: registry, `routes.yaml`, OpenAPI snapshot, interface tests.
 5. Worker jobs `approvals.remind` and `approvals.expire` (every 15 minutes, in `job_schedule`), with the erasure rule.
-6. Kind `new_owner`: S24's invite route with role owner creates the invitation held back and a request; the effect makes the invitation live. Kind `bulk_switch_off`: S27's switch-off route asks S27's one cap function; when this call's members plus the caller's `member.switched_off` entries in the last `bulk_switch_off_window_minutes` would pass `bulk_switch_off_cap`, the route creates a request for this call's members instead of refusing; the effect runs S27's function for each. Eligibility for this kind also checks `member.manage` over each member named.
+6. Kind `new_owner`: S24's invite route with role owner creates the invitation held back and a request; the effect makes the invitation live. Kind `access_case`: S27's objection creates a case for its `access_objection` row (open objections are moved over once), and S41's suspension will create one. Two `confirm` votes uphold the objection and the effect reverses it (S27's reactivation with reason `stop_reversed`; for a suspension, S41's lift); two `decline` votes dismiss it. A single vote decides nothing. Excluded: the asker, the confirmer and the person. A reserve votes only on a case where one of the five is excluded.
 7. System notice kinds `approval_waiting`, `approval_reminder`, `approval_result` (S26 model), worded on the phone.
 8. The Approvals screen and the Approval request view; the Approvals row with its count on the Team landing, registered through S28's `register_waiting` with the same query as `GET /v1/approvals/summary`; the "reviews waiting" line on Home reads the same count.
 9. `data/reference/audit/actions.yaml`: the audit catalogue. Enter every action written by S02 to S33; enter the actions of later stages as `pending` with their stage.
@@ -75,7 +76,7 @@ Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoi
 ## Files and modules
 
 - `server/app/core/approvals/` (`policy.py`, `service.py`, `eligibility.py`, `routes.py`, `jobs.py`); `server/app/core/audit/` (`catalogue.py`, `coverage.py`); `server/migrations/`; `server/tests/approvals/`, `server/tests/audit/`.
-- `server/app/modules/people/` (the two wired kinds). `data/reference/approvals/`, `data/reference/audit/`.
+- `server/app/modules/people/` (the two wired kinds); `tools/people/panel-duty`. `data/reference/approvals/`, `data/reference/audit/`.
 - `apps/mobile/src/screens/team/approvals/`; `apps/mobile/src/services/approvals/` (in memory only); `apps/mobile/src/i18n/en.json`, `kn.json`.
 - `tools/audit/`; `tools/synthetic/` (fixture `approvals-world`, built on the permission world).
 
@@ -118,7 +119,7 @@ Phone database: none. Lists are held in memory with their fetch time.
 | `withdrawal` | `withdrawal.propose`: owner, super admin, admin in area | `withdrawal.confirm`: a different owner or super admin | 1 | The collector | Yes | S39 |
 | `form_change` | `form.draft`: data team | `form.publish`: a second data team member; an owner as well for a core question | 1; data team. Core: 2; data team and owner | none | Yes | S56 |
 | `new_owner` | `owner.add`: owner | `owner.add`: a second owner | 1; owner | The person proposed | Yes | Here |
-| `bulk_switch_off` | `member.manage` over every member named | `member.manage` over every member named | 1 | The members named | Yes | Here |
+| `access_case` | None: opened by an objection (S27) or a suspension (S41) | `access_case.decide`: panel duty | 2 agreeing votes | The asker, the confirmer, the person | No | Here |
 | `full_export_release` | Owner (action added by S49) | A different owner | 1; owner | none | Yes | S49, after OQ-23 |
 | `census_close` | `census.close`: owner | `census.close`: a second owner | 1; owner | none | Yes | Closure tools |
 
@@ -135,9 +136,9 @@ All four are class `role`; the action is taken from the request's kind through t
 | `GET /v1/approvals/{id}` | none | The item fields; `reason_code`; `note`; `summary` (built by the kind's description function: codes, counts, area names, member names for people kinds; never a family's name or number); `decisions[]` (decider ID, name, role, decision, time); `task` (`kind`, `id`) when a record must be read on the owning stage's screen; `can_decide` and, if not, why | 404 `not_found` (also when out of scope) | Audit `approval.viewed` |
 | `POST /v1/approvals/{id}/decisions` | `decision`: `confirm` or `decline`; `decline_reason_code` (required on decline); the two step-up headers | `state`, `confirmations_given`, `confirmations_needed`, `effect` (`applied` or `none`) | 403 `own_request`, `own_records`, `step_up_required`, `step_up_invalid`, `step_up_expired`, `step_up_replayed`; 404 `not_found`; 409 `already_decided`, `request_closed`, `role_needed` (the last place must go to a role still missing), `kind_off`, `effect_failed` | `Idempotency-Key`; a repeat returns the first answer. Audit `approval.confirmed` or `approval.declined`, and `approval.completed` with the effect's own action. |
 
-**Eligibility**, checked in this order inside `decide`: the kind is enabled; the request is waiting and not past `expires_at`; the caller's live assignments give the kind's confirm action over `area_id` (otherwise `not_found`), and for `bulk_switch_off` over each member named; the caller is not the requester and not in `excluded_member_ids`; the caller has not decided this request; the caller's role can still fill a place (`must_include_roles`); the step-up proof is good. A decline by one eligible person closes the request. `waiting_for_me` lists exactly the requests that pass the first five tests, with the area limit inside the query.
+**Eligibility**, checked in this order inside `decide`: the kind is enabled; the request is waiting and not past `expires_at`; the caller's live assignments give the kind's confirm action over `area_id` (otherwise `not_found`), and for `access_case` the panel duty; the caller is not the requester and not in `excluded_member_ids`; the caller has not decided this request; the caller's role can still fill a place (`must_include_roles`); the step-up proof is good. A decline by one eligible person closes the request, except `access_case`, which closes only when two votes agree. `waiting_for_me` lists exactly the requests that pass the first five tests, with the area limit inside the query.
 
-**Changed routes.** S24's invite route with role `owner`, and S27's switch-off route when the call would pass the cap (this call's members plus the caller's switch-offs in the window), now answer 202 with `approval_request_id` instead of `needs_second_person` or the cap refusal. S27's role-ending and replacement routes keep the `bulk_cap` refusal when ending a last role would pass the cap (engineering default): many members are switched off in bulk through the switch-off route's request first, and their roles are ended after.
+**Changed routes.** S24's invite route with role `owner` now answers 202 with `approval_request_id` instead of `needs_second_person`. S27's objection now opens an access case, and the owners are told of the case instead of deciding it (PA-38).
 
 ## UI and UX
 
@@ -147,7 +148,7 @@ All four are class `role`; the action is taken from the request's kind through t
 | + Approval request (new row in the screen map) | Approvals | Shape | Not applicable | Needs network | As above; a refused decision shows its sentence |
 
 - Two segments: "Waiting for you" and "Asked by me". Each row: what is asked in words, the area, who asked, days left, "1 of 2 confirmed".
-- The request view shows the reason, exactly what will change, who has decided, and one main action. Confirm and Decline open the risky-action sheet of S04 (reason on decline, what will change, PIN or fingerprint). Success: a tick and "Confirmed. One more person is needed" or "Done".
+- The request view shows the reason, exactly what will change, who has decided, and one main action. Confirm and Decline open the risky-action sheet of S04 (reason on decline, what will change, "Confirm it is you"). For an access case the two buttons read "Reverse it" and "Keep it", and the view shows no family's details. Success: a tick and "Confirmed. One more person is needed" or "Done".
 - Where a record must be read first (a duplicate pair, an erasure), a button opens the owning stage's screen; this stage shows no family's details.
 - A requester sees their own request with no decision buttons. Kinds the role cannot confirm never appear.
 - Wording keys under `approvals.*` and `notices.approval*`; a label per kind, reason code and error code.
@@ -173,7 +174,7 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 | Several confirmers | Interface | Erasure: super admin then super admin answers `role_needed`; super admin then owner completes. The test kind's core variant: two confirmers of its role answer `role_needed`; one of them and an owner complete. The real `form_change` is proved in S56, which builds `core_questions_only`. |
 | Atomic effect | Interface | An effect that raises leaves no decision row and the request waiting; an effect that reads its request sees it `approved` with its confirmations |
 | Expiry | Interface, injected clock | Reminder once at 48 hours; expired at 7 days and then refused; an erasure request stays waiting with `expiry_count` 1 and a new date |
-| New owner; bulk switch-off | Interface | One owner alone cannot add an owner; a second can. 20 members switch off at once; 21 wait for a second person; 15 and then 6 within the window: the second call waits for a second person; the proposer and the members named cannot confirm. With 20 switch-offs in the window, ending another member's last role is still refused `bulk_cap`, not turned into a request. |
+| New owner; access case | Interface | One owner alone cannot add an owner; a second can. An objection opens 1 case; one vote decides nothing; two "Reverse it" votes reactivate the member; two "Keep it" votes dismiss; the asker, the confirmer, the person and a member without panel duty are refused; the case is still open after 30 days |
 | Lists | Interface | `waiting_for_me` equals the set that `decide` would accept, for every member of the fixture |
 | Audit catalogue | Generated | One passing test per catalogued action; 0 routes without an action; 0 risky routes without step-up |
 | Audit at volume | Database | 1,000,000 synthetic audit rows: checkpoints verify; one altered row is found |
@@ -183,7 +184,7 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 
 | What goes wrong | What the system does |
 | --- | --- |
-| A leader's unlocked phone is picked up | No decision passes without the PIN or fingerprint |
+| A leader's unlocked phone is picked up | No decision passes without "Confirm it is you" |
 | An approver is away | Any other eligible person decides; a reminder goes at 48 hours; the request expires at 7 days and the requester is told |
 | An erasure request passes 7 days | It stays waiting, the eligible confirmers are reminded, and the event is catalogued for the owners' digest (S41) |
 | Two people confirm at the same moment | A row lock on the request serialises them; the second sees the new state |
@@ -193,29 +194,30 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 
 ## Acceptance criteria
 
-- [A] The nine kinds load from `policy.yaml` and the server starts; at this stage only `new_owner` and `bulk_switch_off` are on, `full_export_release` names no action, and no route can create or decide a kind that is off (7 refusals).
+- [A] The nine kinds load from `policy.yaml` and the server starts; at this stage only `new_owner` and `access_case` are on, `full_export_release` names no action, and no route can create or decide a kind that is off (7 refusals).
 - [A] Against the test policy that switches on all 9 kinds with a recording effect, the 8 generated rule tests pass for each kind (72 tests).
 - [A] An erasure request needs 2 confirmers with at least 1 owner, and neither the logger nor the collector can confirm (4 cases).
 - [A] The test kind's core variant needs a confirmer of its role and an owner, and its plain variant needs 1 confirmer of its role (3 cases); the real core form change is proved in S56.
 - [A] A decision without a step-up proof, with a replayed proof and with a proof over a different body is refused (3 refusals), and each failure writes 1 audit entry.
 - [A] An effect that fails leaves 0 decision rows and the request waiting.
 - [A] With the clock moved: 1 reminder at 48 hours, expiry at 7 days, and an erasure request still waiting after 8 days.
-- [A] One owner cannot complete `new_owner`; with a second owner the invitation becomes live. 21 members are switched off only after a second eligible person confirms, and so are 15 followed by 6 within the window (2 of 2).
+- [A] One owner cannot complete `new_owner`; with a second owner the invitation becomes live. An access case is decided only by two agreeing panel votes (1 vote: still open; 2 "Reverse it": member reactivated; 2 "Keep it": dismissed), and is still open after 30 days (PA-38).
 - [A] `waiting_for_me` returns exactly the decidable set for all members of the fixture, with 0 requests from outside their area.
 - [A] The coverage check reports 0 state-changing or record-reading routes without a catalogued audit action, and 0 non-pending catalogue actions without a passing test.
-- [A] Every route that confirms an approval or changes people or forms has `step_up: true` (0 exceptions).
+- [A] Every route whose action is on the step-up list of security.md section 3 (PA-36) has `step_up: true` (0 exceptions).
 - [A] No audit row, notice, log line or push payload produced by this stage's tests holds a canary name, number or note text.
 - [A] With 1,000,000 audit rows, `tools/audit/verify` passes in under 10 minutes on the CI runner and fails after one row is altered.
 - [A] The four routes are in the registry, `routes.yaml` and the OpenAPI snapshot, with tests for good input, bad input and a repeat.
 - [A] Screen checklist for Approvals and Approval request: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; both say they need network when offline.
 - [F] On two physical phones, an owner raises a new-owner request and a second owner confirms it with a fingerprint or PIN.
 - [A] `tools/audit/search` by actor, subject, action and time on the 1,000,000-row set prints IDs only, refuses to run without a named personal account, and writes exactly 1 `audit.searched` entry per run.
+- [A] On an access case the asker, the confirmer, the person and a member without panel duty are each refused (4 refusals); a reserve is refused unless one of the five is excluded; a panel member's session reads 0 named household records.
 
 ## Completion conditions
 
 - The list of audited actions in `.claude/rules/access-audit.md` equals the catalogue; the count of actions is recorded in Progress notes.
 - Every row of the Part 9 audit list (sign-ins, invitations, role and area changes, reads of a named record, record versions, decisions, downloads, form changes, messages, settings) maps to catalogue actions, written to `audit_event` or, for record versions, to the ledger. The mapping is in the catalogue file.
-- S27's refusal past the cap is replaced by a request, counted exactly as S27's cap function counts, and no second path to switch off more than 20 members within the window exists.
+- Every S27 objection, open or new, has exactly one access case, and no `bulk_switch_off` kind or cap remains (PA-38).
 
 ## Documentation updates
 
@@ -247,8 +249,8 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 
 ## Master plan sections implemented
 
-- Part 9: actions that need two people (one mechanism, one screen, one log, one expiry rule); the administrative actions layer (PIN or fingerprint again); the audit trail. Part 4: nobody approves their own request or records; add an owner; delegation and approvals.
-- Part 12: guard rails (reason, what will change, proof again; more than 20 at once needs a second person); the audit search by the technical team. Part 10: the `approval_request` sketch, as amended by PA-17.
+- Part 9: actions that need two people (one mechanism, one screen, one log, one expiry rule); the administrative actions layer (proof again, for the PA-36 list); the audit trail. Part 4: nobody approves their own request or records; add an owner; delegation and approvals.
+- Part 12: guard rails (reason, what will change, proof again; the bulk rule dropped by PA-38, every stop needing two people); the audit search by the technical team. Part 10: the `approval_request` sketch, as amended by PA-17.
 - Part 3: QL9. Part 18, Stage 4: "the approvals mechanism", "the audit trail in full", "approval rules" tests.
 
 ## Progress notes
@@ -258,7 +260,7 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 - [ ] 3 Core functions and eligibility
 - [ ] 4 Four routes
 - [ ] 5 Reminder and expiry jobs
-- [ ] 6 `new_owner` and `bulk_switch_off` wired
+- [ ] 6 `new_owner` and `access_case` wired
 - [ ] 7 Notice kinds
 - [ ] 8 Approvals screen, request view, counts
 - [ ] 9 Audit catalogue
@@ -271,3 +273,4 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-21: updated for PA-36, PA-38 (owner's decisions of 2026-12-21): access case replaces bulk switch-off; panel duty; step-up list.

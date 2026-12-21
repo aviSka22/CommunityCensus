@@ -8,7 +8,7 @@
 
 - [sync-protocol.md](../architecture/sync-protocol.md) is the one specification: the states and allowed moves (section 3), the routes (section 4), the checks before "sent" (section 5), the failure cases (section 9). Code, tests and that file change together.
 - The plan's seven states. Sending is held in memory only: on disk a record without a receipt is Saved, so a crash needs no repair.
-- Two sync routes: a batch of up to 20 records, each stored in its own transaction with its own answer, and a check-in at every contact. The answers are `received`, `held`, `already_held` and `try_later`. Nothing is refused for its content.
+- Two sync routes: a batch of up to 20 records, each stored in its own transaction with its own answer, and a check-in at every contact. The answers are `received`, `held`, `already_held` and `try_later`. Nothing is refused for its content. Changed 2026-12-21 (PA-33): the check-in follows the batches and runs only at five moments, with no stored answer and no repeat key; see ADR-0040.
 - A change before a receipt writes a new revision. All revisions are kept until the record is trimmed. A receipt is accepted when its hash equals that of any retained revision.
 - An edit after a lost receipt: the server keeps the revision it holds and answers `already_held` with that receipt. The record becomes Received at that revision with the flag `change_not_sent`. The later revision stays on the phone, and the member is offered a correction request filled in from the difference.
 - The projector runs inside a savepoint of the submission's transaction. If it fails, the submission and its receipt stand and the household is held as `unreadable`.

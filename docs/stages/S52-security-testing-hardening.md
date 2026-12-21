@@ -75,11 +75,11 @@ Reached through them (TESTED before this stage starts): the scans and their allo
 | 1 | `otp` | Floods per number, phone and address from 50 parallel clients; spraying distinct numbers; 1,000 code guesses; telling unknown from switched off | Every limit of security.md section 10 holds under concurrency; one wording and answer time; 0 sign-ins |
 | 2 | `area` | For each role, every route with a subject, with IDs from the other district; changed area parameters; task-bound reads with no task; browsing with the viewing switch off; the reports routes of S48; the "already counted" route of S15 used as a privacy oracle, 41 checks in a day on numbers held in the other district | Refused or `not_found` as S23's oracle says; 0 named values in any answer; "already counted" answers hold only the fields S15 lists, the 41st check is `limit_reached`, and every check is audited |
 | 3 | `db-login` | As `census_app`, generated from every table at migration head: DELETE, TRUNCATE; UPDATE on append-only tables; DROP, ALTER, CREATE; disabling a trigger; SET ROLE to the other two logins; calling `erase_household` with a forged request; `COPY ... TO PROGRAM` | 100 percent refused; counts and `verify_chain` unchanged afterwards |
-| 4 | `sessions` | A rotated refresh token replayed; old access tokens after sign-out, switch-off, freeze, lost phone and replacement; refresh at the idle boundary | Refused on the next request; reuse ends the session with 1 notice |
+| 4 | `sessions` | A rotated refresh token replayed; old access tokens after sign-out, switch-off, suspension, lost phone and replacement; refresh at the idle boundary; two and three renewal replies lost in a row; a step-up secret registered with a token alone | Refused on the next request; reuse ends the session with 1 notice; lost replies never end a session; the token-only secret is refused (PA-34) |
 | 5 | `step-up` | For every action marked step-up in `actions.yaml`: no proof, a replayed proof, a challenge 121 seconds old, another member's challenge, a body changed after the proof | Refused and audited as a failed step-up |
 | 6 | `credential` | The upload credential on every route; a forged credential; another device's credential | Accepted only by sync batch and check-in; what arrives is stored and held with its reason |
-| 7 | `two-person` | For each enabled kind: confirming one's own request, one person confirming twice, confirming an action on one's own records, an expired request | 0 effects |
-| 8 | `named-data` | A second district; a forged ticket; another member's ticket; a passed-on link after 5 minutes; a download while frozen; an export release while `kind_off`; release and extract scripts with a forged approval | 0 files served to anyone but the requester; each refusal audited |
+| 7 | `two-person` | For each enabled kind: confirming one's own request, one person confirming twice, confirming an action on one's own records, an expired request; one leader alone stopping, moving or re-numbering a member, or a same-level leader confirming; a peer cancelling a peer's invitation (PA-37, PA-38) | 0 effects |
+| 8 | `named-data` | A second district; a forged ticket; another member's ticket; a passed-on link after 5 minutes; a download while suspended; an export release while `kind_off`; release and extract scripts with a forged approval | 0 files served to anyone but the requester; each refusal audited |
 | 9 | `inputs` | Generated from the OpenAPI snapshot: each text field with SQL and script fragments, ten times its length, control characters, mixed scripts, Kannada digits | 0 answers 500; 0 stack traces in answers; 0 rows changed outside the request's subject |
 | 10 | `files` | A photo with GPS metadata; a PNG named JPEG; 20 MB; a file that is two formats at once; path tricks in file routes | Stored photos hold 0 metadata segments; the rest refused |
 | 11 | `operator` | Each command in `ops/scripts.yaml` without an operator, with a forged request reference, against the wrong environment; the audit search with no reference | Refused, with 1 audit entry each where S46 requires it |
@@ -192,6 +192,8 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 - [X] The thirteen suites pass against the hosted test environment by `tools/security/attack --target hosted-test`. Stand-in: the compose stack. Gate G2.
 - [F] The outside firm tests the hosted test environment and the release-candidate APK under the brief; every finding is in the register; 0 serious findings are open, and the firm has re-tested each serious one that was fixed. Gate G2.
 - [F] The owner accepts in writing, in the register, each severity 3 finding left unfixed, with its reason. Gate G2.
+- [A] Suite 4: with two and with three renewal replies lost in a row the session still works (2 of 2); a step-up secret sent with a token alone is refused (PA-34).
+- [A] Suite 7: one leader alone cannot stop, move or re-number a member (3 of 3, 0 effects), a same-level leader's confirm is refused, and a peer cannot cancel a peer's invitation (PA-37, PA-38).
 
 ## Completion conditions
 
@@ -238,3 +240,4 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the 30 quiet days case tests the idle rule only (PA-29).
+- 2026-12-21: updated for PA-34, PA-37, PA-38 (owner's decisions of 2026-12-21): lost renewals, token-only step-up, two-person stops, invitation cancel.

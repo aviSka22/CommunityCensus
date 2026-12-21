@@ -18,7 +18,7 @@ Requirement codes delivered here: PE4, PE6, PE9 (the leader's view of a profile)
 
 **In scope.**
 - Team landing in three groups with a row registry on the phone and `GET /v1/team/waiting` with server count providers; S27's held row moved onto it; the status row slot for S42.
-- Members list and Member profile and activity (role, area, photo through S25's `photo_link`, the phone's binding state, leave request, the activity of S27, Call through `contact_view`).
+- Members list and Member profile and activity (role, area, photo through S25's `photo_link`, the phone's binding state, leave request, who added the member (PA-37), the activity of S27, Call through `contact_view`).
 - Organisations: list, add, rename, name or change the lead, retire when nothing is open under it; the organisation choice on Invite for role admin.
 - The `viewing_switch` table and routes; the `viewing_on` condition hook, including a predicate for lists; the Viewing switch screen.
 - The `task_bound` condition hook and its task-kind registry, ready for S37, S38 and S40.
@@ -27,7 +27,7 @@ Requirement codes delivered here: PE4, PE6, PE9 (the leader's view of a profile)
 
 **Out of scope.**
 - Basic counts and the Area overview (where the switch's entry row later sits): S34. Figures per member and the quality marker on these lists: S34, S40. The map and the taluk card: S36.
-- Reviews and their task reads: S37, S38, S40. The record actions themselves: S38, S39. Approvals and its row: S33. The status card: S42. Freeze: S41. The reading alarm: S41.
+- Reviews and their task reads: S37, S38, S40. The record actions themselves: S38, S39. Approvals and its row: S33. The status card: S42. Emergency suspension: S41. The reading alarm: S41.
 - Lifecycle actions: [S27](S27-member-lifecycle-held-list.md). Searching records by name or field: the analytics application (`records.search`, reserved).
 
 ## Dependencies and inputs
@@ -98,7 +98,7 @@ Every route below is in the registry, `routes.yaml`, the OpenAPI snapshot and th
 | --- | --- | --- | --- | --- | --- |
 | `GET /v1/team/waiting` | `member`, `own_data.use`; each provider applies its own action through `scope_filter` | none | `rows[]` (`key`, `count`) for the providers whose action the caller holds; `fetched_at` | none | none |
 | `GET /v1/members` | `team.read`; list | `area_id`, `state` (`active` default, `switched_off`), `cursor`, `limit` 1 to 50 | `items[]`: `member_id`, `name`, `photo` (`link`, `link_expires_at`) or null, `roles[]` (role, area names, organisation names), `state`, `phone` (`binding_state`), `leave_requested`, `mobile_last4`; `next_cursor` | none | none |
-| `GET /v1/members/{id}` | `team.read`; member | none | The item above plus `mobile` (`contact_view`, purpose `call`), `activity` (first page of S27's), `can_read_records` | none | none |
+| `GET /v1/members/{id}` | `team.read`; member | none | The item above plus `mobile` (`contact_view`, purpose `call`), `added_by` (name and date, from the used invitation's `invited_by`; null for a member entered by script), `activity` (first page of S27's), `can_read_records` | none | none |
 | `GET /v1/members/{id}/records` | `record.read_named` (`viewing_on`); list | `cursor` | `items[]`: `household_id`, `reference`, village name, `collected_on`, `status`, `head_name`; 20 a page | none | `record.list_read` (household IDs) |
 | `GET /v1/records/out-of-area` | `team.read`; list | `area_id`, `cursor` | `items[]`: `household_id`, `reference`, village name, collector name and own area names, `collected_on`, `status`; no family name | none | none |
 | `GET /v1/records/{household_id}` | `action_by` query `task`: absent gives `record.read_named`; `held`, `duplicate`, `correction`, `correction_apply` give the `task.read.*` action (`verification` is refused here: a verifier sees only S40's call view, the head's name, the village and Call, master plan Part 13); household | `task` (`<kind>:<id>`), optional | Household: reference, status, hold reason, `out_of_area`, place names, collector name, dates, consent, coded and added answers, `mobile_last4`; `persons[]` (name, relation, gender, age or birth year, coded answers); `version`; `can` from the record-actions registry | none | `record.read_named` (household ID; task ID or `browse`) |
@@ -129,7 +129,7 @@ All Team screens fetch on open and keep answers in memory with their time. N unl
 
 - **Landing.** Rows only for the actions the member holds (generated action table). "Waiting for you": Held records (S27), Entries from outside the area, then rows added by S33 to S40. "Your area": Viewing switch here; overview rows from S34, the map from S36. "People": Members, Invite, Pending invitations, Organisations. Owners and the named super admin get the status row slot (S42).
 - **Members list.** Sections by area, names in order; never ordered by any figure. Row: photo or initials, name, role and area, "Asked to leave" where so (S34 adds households counted and "Not active"). Tabs: Active, Switched off. Windowed rendering.
-- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, Call (only where a number is returned), Actions (S27's Member actions), "Records collected" only when `can_read_records`, and the activity list in words.
+- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37), Call (only where a number is returned), Actions (S27's Member actions, which ask and confirm as PA-38 says), "Records collected" only when `can_read_records`, and the activity list in words.
 - **Viewing switch.** For each area the member may set: the current switch, who set it and when, what lower levels see, and an On or Off choice through the risky-action sheet with a reason.
 - **A record in my area.** Review rows of S04; a top line "Read online. Not kept on this phone. This read is logged."; the action buttons the `can` map allows. Protected from screenshots. **Organisations**: add or rename in a sheet; lead chosen from the organisation's admins. **Invite**: an Organisation choice appears for role admin.
 - Keys under `team.landing.*`, `members.*`, `member.*`, `organisations.*`, `viewing.*`, `records.*`, `outOfArea.*`.
@@ -181,6 +181,7 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 - [A] In a sanchalaka's session the Team load marker stays unset; the tab shows for 5 of 7 roles.
 - [A] Screen checklist for Team landing, Members list, Member profile and activity, Organisations, Viewing switch, A record in my area and Entries from outside the area: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [F] A list of 500 members scrolls smoothly on the reference phone.
+- [A] Member profile shows who added the member and when, taken from the used invitation, for 3 of 3 fixture members, and shows none for a member entered by script (PA-37).
 
 ## Completion conditions
 
@@ -235,3 +236,4 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the members list and profile carry no last seen, waiting, not-seen or quiet fields; S17 is no longer a dependency (PA-29). Criterion 5 rewritten in place.
+- 2026-12-21: updated for PA-37, PA-38 (owner's decisions of 2026-12-21): profile shows who added the member; actions follow requests.

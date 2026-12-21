@@ -19,12 +19,12 @@ Requirement codes delivered here: SY7; LA1 and LA2 (the in-app controls; the mec
 **In scope.**
 
 - Tab shell: Home, My entries, Announcements (an empty state only until S26). The Team tab is added by S24.
-- Home: profile row (initials and name), the one way into Settings; Add household; the waiting line ("3 families not yet sent" or "All sent") with the last sync time, opening Sync details; own count; needs-attention line; a count-only line for another member's unsent records on this phone; a "sign in again to send" banner; empty named slots for the reminder banner (S19), the important announcement and the unread count (S26).
+- Home: profile row (initials and name), the one way into Settings; Add household; the waiting line ("3 families not yet sent" or "All sent") with the last sync time, opening Sync details; own count with a thank-you line (PA-39); needs-attention line; an empty named slot for the second button, "Add a helper" ("Add people" for leaders), which S24 fills (PA-37); a count-only line for another member's unsent records on this phone; a "sign in again to send" banner; empty named slots for the reminder banner (S19), the important announcement and the unread count (S26).
 - Sync details: waiting count, last sync time, each waiting record with its state, why sending is paused, next try time, Sync now.
 - My entries: one list with four fixed state chips and their counts; drafts with S13's 7-day highlight; Record view; Held or returned record; Change on a record that is On this phone; the summary view of a trimmed record; an online section of own entries that are not on this phone.
 - `GET /v1/me/entries`, the member's own entries from the server.
 - Settings shell (a list built from a row registry), Language, Theme and text size; `PUT /v1/me/language`.
-- Update available or required: the screen, the start-up gate, the Home notice, and the guard on Add household.
+- Update available or required: the screen, the start-up gate, the Home notice with its date, and the guard on Add household after a grace period (PA-34).
 
 **Out of scope.**
 
@@ -65,15 +65,15 @@ Reached through those stages (each TESTED before this stage starts; not extra de
 
 ## Implementation activities
 
-1. **Read models.** In `services/entries/`, pure query functions over the record store: waiting count, counts per member word, needs-attention count, own count, a paged list, last sync time. Add `memberWord(state, flags)`, the one mapping of design-system section 6. Its flags include `held`: the receipt answer was held and no later `released` status has come, so a Secured or Trimmed record that the server still keeps outside the counts shows Needs attention, never Sent (PA-26). Screens re-read on the change events of the record store and the sync engine.
+1. **Read models.** In `services/entries/`, pure query functions over the record store: waiting count, counts per member word, needs-attention count, own count, a paged list, last sync time. Add `memberWord(state, flags)`, the one mapping of design-system section 6. Its flags include `held`: the receipt answer was held and no later `released` status has come. Such a record shows Sent with the extra line "with your leader", because the collector has nothing to do; Needs attention is only for what the collector must do (PA-34, replacing the PA-26 wording). Screens re-read on the change events of the record store and the sync engine.
 2. **Tab shell.** The tabs route group with Home, My entries and Announcements (empty state). Labels follow design-system sections 2 and 8. Add the "update notice" gate to S05's gate skeleton.
 3. **Home.** Replace S07's minimal Home. Build each part listed under Scope, with the three named slots empty.
 4. **Sync details.** Waiting records with state, attempt count, next try time and last answer in words; pause reasons (no network, sign in again, server busy); Sync now, disabled while a run is in flight.
 5. **My entries list.** Newest first, drawing only the rows on screen. Chips: Draft, On this phone, Sent, Needs attention, each an icon, a word and a count. Tapping a chip narrows the list to it; tapping it again shows all.
-6. **Record view, and Held or returned record.** Read-only review rows from the stored revision. Change opens the record store's change draft (S16) and is disabled with "Sending now" while the record is in a request. A trimmed record shows the kept summary and the fixed line that its full details are stored safely. A held or flagged record shows the reason and what to do.
+6. **Record view, and Held or returned record.** Read-only review rows from the stored revision. Change opens the record store's change draft (S16) and is disabled with "Sending now" while the record is in a request. A trimmed record shows the kept summary and the fixed line that its full details are stored safely. A held record shows Sent, "with your leader", and nothing to do (PA-34). A record with another flag shows the reason and what to do. Opening a record from My entries asks for an unlock, which S19 adds (PA-36); until then it opens directly.
 7. **Own entries from the server.** Build `GET /v1/me/entries` with its registry entry, snapshot and tests. In My entries, show rows that are not in the phone database under their own heading, with the fetch time.
 8. **Settings shell, Language, Theme and text size.** Rows come from a registry so later stages add a row without touching the layout; a row is never shown before its screen exists. Changes apply at once, with no restart. Build `PUT /v1/me/language`; an offline change is sent at the next contact.
-9. **Update status.** A service that reads the minimum app version from `phone_status` (S17) and the update client's "ready" state (S01). Build the screen in its two modes, the gate, the Home notice and the Add household guard.
+9. **Update status.** A service that reads the minimum app version from `phone_status` (S17) and the update client's "ready" state (S01). Build the screen in its two modes, the gate, the Home notice and the Add household guard. When the minimum rises above the build, the notice gives the date on which Add household will stop, and the guard waits until then: 14 days from when the phone first heard the higher minimum, kept in `phone_status` (engineering default). A minimum marked as protecting against a build that damages data has no grace period (PA-34).
 10. **Wording, checks and documents.** Keys in both language files; screenshot and Maestro flows; the self-check screen of S09 gains "seed 500 records" and timings for Home, My entries and Record view; the documents under Documentation updates.
 
 ## Files and modules
@@ -115,8 +115,9 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 
 - **Success** states: "All sent" with a tick on Home and Sync details; the saved tick itself is on the Saved screen (S12).
 - **Home never shows a family's name.** It shows the member's own name and counts.
-- **Needs attention** on Home reads "2 families need attention" and opens My entries narrowed to that chip.
-- **Update required** (the build is below the minimum for new collection): Add household is disabled with the reason; Sync now, My entries and resuming an existing draft keep working; the screen has Update now and Continue. It is also where S06's "newer database than this app" refusal lands. **Update available** can be dismissed once per version; a downloaded update is applied only when no form is open.
+- **Needs attention** on Home reads "2 families need attention" and opens My entries narrowed to that chip. A held household is not counted there: it reads "Sent, with your leader" (PA-34).
+- **Own count** reads as thanks, for example "Thank you. You have added 42 families." (engineering default wording key `home.thanks`; Kannada by a native writer).
+- **Update required** (the build is below the minimum for new collection): first a dated notice, "Please update by {date}", with Add household still working; after the grace period, or at once for a build that damages data, Add household is disabled with the reason (PA-34); Sync now, My entries and resuming an existing draft keep working; the screen has Update now and Continue. It is also where S06's "newer database than this app" refusal lands. **Update available** can be dismissed once per version; a downloaded update is applied only when no form is open.
 - **Language**: two choice rows. **Theme**: Light, Dark, Same as phone; default Light. **Text size**: Normal, Large, Extra large, with a sample sentence in Kannada.
 - Wording keys added under `home.*`, `syncDetails.*`, `entries.*`, `record.*`, `settings.*`, `update.*`, `tabs.*`. The four state words and the three answer words come from S04's glossary and are not redefined.
 - For `server_status` the app ships a label key for each of the six values with placeholder wording; S38 and S39 own the final wording and what the member is asked to do.
@@ -161,22 +162,23 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 - [A] The Home waiting count equals the database count of records without a verified receipt after each of save, restart, change and sync (4 of 4 checks in `home-count`).
 - [A] The tier 1 property test finds no case, in 1,000 random sequences, where the waiting count differs from the store.
 - [A] `memberWord` returns the word of design-system section 6 for all 7 states and 4 flags (`stuck`, `change_not_sent`, `server_status`, `held`); each word is shown with its icon in both languages.
-- [A] With fixture `entries-mixed`, the four chips show 2, 3, 6 and 4, the secured record that was held counting under Needs attention; narrowing by each chip lists exactly those records; the 8-day-old draft is highlighted.
+- [A] With fixture `entries-mixed`, the four chips show 2, 3, 8 and 2, the held record and the secured record that was held counting under Sent with the line "with your leader" (PA-34); narrowing by each chip lists exactly those records; the 8-day-old draft is highlighted.
 - [A] Sync details shows the waiting count, the last sync time and one row per waiting record; Sync now starts one run, and a second tap during the run starts none.
 - [A] A record On this phone offers Change and saving writes revision 2 with revision 1 kept; a Sent record offers no Change; a record in a request shows Change disabled.
 - [A] A trimmed record opens offline and shows head's name, village, reference and the stored-safely line; no other answer is shown.
-- [A] A held record and records flagged `stuck` and `change_not_sent` each show a reason and what to do, in both languages.
+- [A] A held record shows Sent with "with your leader" and asks nothing of the collector; records flagged `stuck` and `change_not_sent` each show a reason and what to do, in both languages (PA-34).
 - [A] `GET /v1/me/entries` passes its interface tests: 120 rows in 3 pages with no gap or repeat; 0 rows of another member in any answer; no item field outside the five listed; refused for the anonymous, upload-credential and switched-off callers.
 - [A] After a reinstall on the emulator, My entries lists the member's earlier households from the server (reference, village, date, status), and nothing is written to the phone database by that list.
 - [A] `PUT /v1/me/language` passes good, bad and repeat tests and writes one audit entry per change.
 - [A] Language, theme and text size each change at once with no restart, persist across a restart, and a form open during the change keeps every answer.
-- [A] With the minimum version above the build: Add household is disabled with its reason, Sync now still uploads 3 waiting records, and an existing draft can be resumed and saved.
+- [A] With the minimum version above the build: on day 0 and day 13 (clock moved) the notice shows its date and Add household works; on day 14, and at once for a minimum marked as damaging data, Add household is disabled with its reason; in every case Sync now still uploads 3 waiting records and an existing draft can be resumed and saved (PA-34).
 - [A] A second member on the same phone sees only a count of the first member's unsent records (fixture `two-members-one-phone`).
 - [A] My entries with 2,000 records mounts no more than 30 rows at a time.
 - [A] Screen checklist for every screen in the UI table: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [A] Both routes are in the route registry and the OpenAPI snapshot, and the contract check passes.
 - [F] On the reference phone with 500 records stored, the release build opens to Home in under 3 seconds (median of 10 cold starts).
 - [F] On the reference phone with 500 records stored, the self-check screen times the opening of My entries and of a Record view at under 1 second each (engineering default, matching the plan's limit for Add household).
+- [A] Home shows the own count as a thank-you line, and the slot for the second button is present and empty until S24 fills it; Home still shows no family's name (PA-37, PA-39).
 
 ## Completion conditions
 
@@ -231,4 +233,6 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-34, PA-36, PA-37, PA-39 (owner's decisions of 2026-12-21): held reads Sent, dated update grace, helper slot, thanks, record unlock. Criteria 4, 8 and 13 rewritten in place; one appended.

@@ -8,7 +8,7 @@
 
 - Four layers, each talking only to the one below: screens, components, services, storage and network. The record store and the sync engine import nothing from React Native.
 - Navigation is Expo Router, with typed routes and a route group per role, so a role's screens load only when that role opens them.
-- Start-up passes fixed gates in this order: encryption check, signed in, app lock, onboarding done, update notice, then the tabs. Changed 2026-12-21 (PA-26): while onboarding is not done, the app-lock gate passes the member on to the onboarding controller, which runs Set PIN after Profile set-up (Part 5).
+- Start-up passes fixed gates in this order: encryption check, signed in, app lock, onboarding done, update notice, then the tabs. Changed 2026-12-21 (PA-26): while onboarding is not done, the app-lock gate passes the member on to the onboarding controller, which runs Set PIN after Profile set-up (Part 5). Changed 2026-12-21 (PA-36): no app-lock gate stands before the tabs; the unlock is asked at a record opened from My entries, the Team tab and the data team area, and Set PIN runs only on a phone with no screen lock; see ADR-0043.
 - Three kinds of state, kept apart. The member's own work lives in the encrypted database. What the server knows is fetched when a screen opens, kept in memory with the time it was fetched, and never written to disk. Small session state sits in one in-memory store.
 - Language: `en.json` and `kn.json` with identical keys, loaded by i18next with a bundled plural rule. No text is written inside a screen. A missing Kannada text falls back to English, never to a raw key.
 - Dates, times and numbers use the app's own formatters, not the phone's: always Indian time, lakh and crore grouping, Latin digits in both languages.

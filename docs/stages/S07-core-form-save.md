@@ -18,6 +18,7 @@ Requirement codes delivered here: SY1, SY2 (in use on screen); CO3 in part (cons
 
 **In scope.**
 - A minimal Home: Add household, and the count of families on this phone.
+- The first question of every household, "Where are you meeting this family?" (at their home, or somewhere else), on its own fixed screen before the Consent notice; it replaces the Review tick (PA-39).
 - Four fixed screens and the result screen: Consent notice, Place, Household questions, Review, Saved.
 - A short fixed place list (synthetic), with the place remembered from the last household.
 - Every answer written to the draft as it is given; an unfinished form reopens at its step.
@@ -66,10 +67,10 @@ Reached through S06: S04 (screen scaffold, step header, choice row, text and num
 2. **Fixed place list.** `fixed-places.json`, synthetic, with made-up UUIDs and names in both languages. `services/places/` exposes `list(level, parent)` and `remembered()`; S14 replaces what is behind it.
 3. **Collection flow service.** `services/collection/flow.ts`: start (free-space check, then `createDraft` or reopen the one unfinished draft), write an answer, move between steps, run the hard checks of a step, decline, save. It calls the record store and nothing else. It records the three timing marks.
 4. **Minimal Home.** Add household as the one main button; the line "n families on this phone", read from `countWaiting` and refreshed on the store's change events.
-5. **Consent notice.** The notice, Kannada first; two questions, each a pair of choice rows: agrees to be counted; agrees to be contacted about schemes. The first answer's time, by the phone's clock, is kept in the draft's `consent_at` (S06). "Does not agree to be counted" ends the form: the empty draft is erased and a short notice says nothing was stored.
+5. **Meeting place, then the consent notice.** First the question "Where are you meeting this family?" as two choice rows, At their home and Somewhere else, nothing selected in advance (PA-39). It is a flow value, not a definition question: kept in the draft as `at_home`, `yes` or `no` (engineering default). Then the notice, Kannada first; two questions, each a pair of choice rows: agrees to be counted; agrees to be contacted about schemes. The first answer's time, by the phone's clock, is kept in the draft's `consent_at` (S06). "Does not agree to be counted" ends the form: the empty draft is erased and a short notice says nothing was stored.
 6. **Place.** Four pickers from the fixed list. From the second household the remembered place is shown filled in, with Change.
 7. **Household questions.** Sub-community (with a name field when Other is chosen), head of family, mobile number, ration card type, income band, house (own or rented, and type), farm land. Behaviour as design-system section 7.
-8. **Review and Save.** Every answer on one screen; tapping a line opens its question and returns to Review; the tick row "I am at the family's home"; Save. The button is disabled from the first tap until the store answers.
+8. **Review and Save.** Every answer on one screen, the meeting place included; tapping a line opens its question and returns to Review; Save. There is no tick row: the meeting-place question replaces it (PA-39). The button is disabled from the first tap until the store answers.
 9. **Saved.** A tick, the reference in large type, Add next household (place kept), and Done.
 10. **Failure wording.** The low-space sheet; the "phone is full" error state on Review.
 11. **Toolchain check line and timing output.** The emulator job prints the timing marks to the run summary.
@@ -86,7 +87,7 @@ Reached through S06: S04 (screen scaffold, step header, choice row, text and num
 
 **Server.** None.
 
-**Phone.** No table change; the structure version stays 1. `phone_status` gains the key `last_place` (the four place IDs). Every record made here carries form version 1 and byte format 1. In its bytes: `consent` is `{"at": the time of the first answer, "notice_version": 1}`, because Phase 1 records carry consent notice version 1 (S10 later loads notice version 1 with the same meaning); `persons` is an empty list and `respondent` is absent, because the members step is not asked; `location` is `{"reason": "rule_off"}`; `flags` is empty; `at_home` is `yes` when the tick row is ticked and `no` when not; an optional question left blank is present with `null`.
+**Phone.** No table change; the structure version stays 1. `phone_status` gains the key `last_place` (the four place IDs). Every record made here carries form version 1 and byte format 1. In its bytes: `consent` is `{"at": the time of the first answer, "notice_version": 1}`, because Phase 1 records carry consent notice version 1 (S10 later loads notice version 1 with the same meaning); `persons` is an empty list and `respondent` is absent, because the members step is not asked; `location` is `{"reason": "rule_off"}`; `flags` is empty; `at_home` is `yes` for At their home and `no` for Somewhere else (PA-39); an optional question left blank is present with `null`.
 
 ## API changes
 
@@ -99,7 +100,8 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 | Screen (screen map name) | Entry | Loading | Empty | Offline | Error | Success |
 | --- | --- | --- | --- | --- | --- | --- |
 | Home (minimal) | After the gates | Shape of the count line | "No families yet" with Add household | Quiet strip; everything works | "Could not read this phone's records. Nothing is lost." with Try again | The count |
-| Consent notice | Add household | Shape of the notice | Not applicable | Works | "Could not start a new family. Nothing was lost." with Try again | Moves to Place |
+| Where are you meeting this family? | Add household | None | Not applicable | Works | "Could not start a new family. Nothing was lost." with Try again | Moves to Consent notice |
+| Consent notice | Where are you meeting this family? | Shape of the notice | Not applicable | Works | "Could not start a new family. Nothing was lost." with Try again | Moves to Place |
 | Place | Consent | Shape of four rows | Remembered place absent: four empty pickers | Works | As above | Moves on |
 | Household questions | Place | Shape of the questions | Not applicable | Works | A problem is shown beside its question, in words with an icon | Moves to Review |
 | Review | Household questions | Shape of the rows | Not applicable | Works | "This phone is full. Your answers are kept as a draft. Free some space and try again." | Moves to Saved |
@@ -110,7 +112,7 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 - Back, and the phone's own back, go to the previous step; from the first step they go to Home. Leaving never asks a question.
 - Nothing is chosen in advance except the remembered place.
 - The low-space sheet says how much space is left and that saved records are safe; it has one button, Continue. It never blocks collection.
-- Wording keys under `home.*`, `consent.*`, `place.*`, `household.*`, `review.*`, `saved.*`, `space.*`. Option labels are keyed by option code.
+- Wording keys under `home.*`, `meeting.*`, `consent.*`, `place.*`, `household.*`, `review.*`, `saved.*`, `space.*`. Option labels are keyed by option code.
 
 ## Security and privacy
 
@@ -127,7 +129,7 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 | Fixed form against the code file | Jest | Every question and option code exists in `core-codes-v1.json` |
 | Hard checks | Jest, table of 12 cases | Mandatory missing and a nine-digit or eleven-digit number block Next with the reason; valid input passes |
 | Flow service | Jest on the Node adapter of S06 | Each answer is in the draft at once; reopening returns the same step and answers; decline leaves 0 rows |
-| Bytes of a saved household | Jest, against S06's schema | Valid format 1; `consent.notice_version` 1 and `consent.at` set; `persons` empty; `at_home` as ticked; an unanswered optional question present with `null`; `sub_community_other` absent unless Other |
+| Bytes of a saved household | Jest, against S06's schema | Valid format 1; `consent.notice_version` 1 and `consent.at` set; `persons` empty; `at_home` as answered at the first question; an unanswered optional question present with `null`; `sub_community_other` absent unless Other |
 | Typing | Component test with decomposed Kannada input | The field shows what was typed; the saved bytes are NFC and trimmed |
 | Screens | Component tests | Five states; spoken names; every pressable at least 48 by 48 |
 | Screenshot matrix | Emulator | Home, the four steps, Saved, the low-space sheet, the full-phone error |
@@ -166,11 +168,12 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 - [A] When Save fails with `storage_full`, the error state is shown and the draft still holds every answer.
 - [A] Home's count equals `countWaiting` after each of 20 saves.
 - [A] The emulator job prints the three timing marks for 20 households (trend only; the reference phone decides).
-- [A] Screen checklist for Home (minimal), Consent notice, Place, Household questions, Review and Saved: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; works offline as the screen map says.
+- [A] Screen checklist for Home (minimal), Where are you meeting this family?, Consent notice, Place, Household questions, Review and Saved: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; works offline as the screen map says.
 - [A] The consent notice shows Kannada first in both app languages.
 - [F] On the reference phone, release build: Add household opens in under 1 second (median of 10).
 - [F] On the reference phone, release build: a step changes in under a third of a second (median of 10).
 - [F] On the reference phone, release build: Save completes in under 1 second (median of 10).
+- [A] The first screen after Add household asks "Where are you meeting this family?" with nothing selected; of 2 test households, At their home saves `at_home` `yes` and Somewhere else saves `no`; Review shows no tick row (PA-39).
 
 ## Completion conditions
 
@@ -231,4 +234,6 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): meeting-place question asked first; it replaces the Review tick. One criterion appended; the screen checklist criterion names the new screen.

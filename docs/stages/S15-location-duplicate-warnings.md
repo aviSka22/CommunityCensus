@@ -18,7 +18,7 @@ Requirement codes delivered here: CO8, CO9 (the phone and online layers; the ser
 
 **In scope.**
 - The "Why we ask for location" explain-and-ask screen; the system prompt requested once, after it, for use while the app is open only (UX-05).
-- The location service: starts at the Place step, runs only while a form is on screen, up to 60 seconds of trying, keeps the best reading and its accuracy, stops at Save, on leaving the form or when the app leaves the screen.
+- The location service: starts at the Place step only when the family is met at their home; "Somewhere else" takes no reading (PA-39). It runs only while a form is on screen, up to 60 seconds of trying, keeps the best reading and its accuracy, stops at Save, on leaving the form or when the app leaves the screen.
 - The rule: server table, a reviewed rule file loaded by the technical team (OQ-15), delivery on the forms route of S10, the phone's copy, and the choice of rule by the household's district (D13: Try everywhere by default).
 - Required with no reading: the collector picks a reason; the record saves with flag `location_missing`.
 - The Location status screen and a location line in the step frame.
@@ -68,7 +68,7 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 5. **"Already counted" route** in `server/app/modules/quality/already_counted/`: registry entry, OpenAPI, limit, log, audit, interface tests.
 6. **Phone migration** through the S06 runner: `location_rule`, `household_key`, the `draft` columns; backfill `household_key` from the latest revision of every record and from open drafts.
 7. **Rule on the phone.** Apply `location_rules` in the same transaction as the forms page. `ruleFor(place)`: the district's row, else the state row, else Try. The rule is fixed in the draft when the Place step is confirmed.
-8. **Location service** (`services/location/`, no React Native imports in its logic; the platform call behind an interface): `start(draftId)`, `stop()`, `retry()`; foreground "while in use" only; stops early at 20 m accuracy or better (engineering default); writes the best reading to the draft through the S13 write rule.
+8. **Location service** (`services/location/`, no React Native imports in its logic; the platform call behind an interface): `start(draftId)`, `stop()`, `retry()`; not started when the draft's `at_home` is `no`, and stopped if the answer is changed to `no` (PA-39); foreground "while in use" only; stops early at 20 m accuracy or better (engineering default); writes the best reading to the draft through the S13 write rule.
 9. **Why we ask for location** screen and the once-only prompt, shown before the first form unless every rule held is Off.
 10. **Location line and Location status screen**; the Required reason sheet before Save; byte values and the `location_missing` flag.
 11. **Duplicate lookup.** `household_key` kept in the same transactions as draft writes, Save, discard and decline. `phoneMatches(draft)` returns other households with the same mobile, or the same head's-name comparison key, excluding the same record ID. It is the injected lookup of S11.
@@ -90,7 +90,7 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `location_rule` | `id` uuid, primary key; `area_id` uuid, references `area` (the state row or a district); `rule` text: `off`, `try`, `required`; `status` text: `active` or `replaced`; `change_seq` bigint from `form_change_seq`; `source_hash` text (SHA-256 of the rule file); `set_by` text (actor, as the audit names one); `set_at` timestamp with zone | Only `status` may change, once, `active` to `replaced`: UPDATE granted on `status` only. Partial unique index on `area_id` where `status = 'active'`. Index on `change_seq`. History is kept for the whole census. |
-| `already_counted_check` | `id` uuid, primary key (the phone's check ID: the repeat key); `member_id` uuid; `device_id` uuid; `checked_at` timestamp with zone; `number_hash` text (keyed hash; never the number); `counted` boolean | Append-only. Index (`member_id`, `checked_at`). |
+| `already_counted_check` | `id` uuid, primary key (the phone's check ID: the repeat key); `member_id` uuid; `device_id` uuid; `checked_at` timestamp with zone; `number_hash` text (keyed hash; never the number); `counted` boolean | Append-only for the application login. Index (`member_id`, `checked_at`). The retention role of S02 may delete rows older than 7 days, and no other role may (PA-35). |
 
 - `household` (adds): `location_reason` text, null; `location_at` timestamp with zone, null. `location` and `location_accuracy` exist from S02, and `flags` from S08.
 - `config`: `already_counted_daily_limit` 40 (security.md section 10); `location_try_seconds` 60.
@@ -103,7 +103,7 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 | `household_key` | `record_id` text, primary key; `kind` text: `draft` or `record`; `mobile` text, null; `head_key` text, null; `village_id` text; `head_name` text; `saved_at` text | Index on `mobile`; index on `head_key`. Holds no answer beyond what the warning shows. S17's trim sets `mobile` to null and keeps the name, as the trimmed stub does. |
 | `draft` (S06, S13) | Added: `location` text (JSON: rule, best reading or state); `online_check` text (JSON: number checked, answer, taluk, date, day) | Written by the S13 write rule |
 
-`phone_status` gains the key `already_counted_stop_day` (the Indian date on which the limit was reached). Bytes: `location` holds the reading in whole microdegrees and metres, or a reason: `rule_off`, `no_reading`, `permission_refused` (Try), or under Required the collector's choice of `no_signal_indoors`, `permission_refused`, `entered_later`. `flags` may gain `location_missing`. No change to byte format 1.
+`phone_status` gains the key `already_counted_stop_day` (the Indian date on which the limit was reached). Bytes: `location` holds the reading in whole microdegrees and metres, or a reason: `rule_off`, `no_reading`, `permission_refused` (Try), or under Required the collector's choice of `no_signal_indoors`, `permission_refused`, `entered_later`; or, under any rule, `met_elsewhere` when the family was met somewhere else (PA-39; engineering default code). `met_elsewhere` never raises `location_missing`. `flags` may gain `location_missing`. No change to byte format 1.
 
 ## API changes
 
@@ -120,7 +120,7 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 | Screen (screen map name) | Entry | Loading | Empty | Offline | Error | Success |
 | --- | --- | --- | --- | --- | --- | --- |
 | Why we ask for location | Before the first form | Not applicable | Not applicable | Works | Not applicable | Continue opens the system prompt once |
-| Location status | The location line, any step; before Save under Required | "Looking for your location" with seconds left | Rule Off: "Location is not taken here." | Works (location needs no network) | "Could not read the location. The family's answers are safe." with Try again | Tick and "Found, within {n} metres" |
+| Location status | The location line, any step; before Save under Required | "Looking for your location" with seconds left | Rule Off: "Location is not taken here." Met somewhere else: "Location is not taken when you meet a family away from home." | Works (location needs no network) | "Could not read the location. The family's answers are safe." with Try again | Tick and "Found, within {n} metres" |
 | Possible duplicate | Next on Household questions; Save on Review | Shape of two records | Not shown when nothing matches | Works for phone matches; the online part is simply absent | "Could not check this phone's families. The answers are safe." with Continue | Both households shown; two choices |
 
 - **Why we ask for location.** Three short lines, Kannada first: why (to check that families are counted in the right village); when (only while a form is open, never between households); that saving never needs it. Continue. If the member refuses, collection carries on.
@@ -145,6 +145,7 @@ Reached through them, not direct dependencies: S01 (`expo-location` installed), 
 | Rule delivery | Interface tests; Maestro `rule-change` | A district changed to Required reaches the phone at the next app open; marker paging covers forms and rules together |
 | `ruleFor` | Jest, table of 6 cases | District row, else state, else Try; fixed for an open draft |
 | Location service | Jest with a fake platform and clock | Starts at Place, stops at Save, leaving, background and 60 s; best reading kept; early stop at 20 m; no start with rule Off |
+| Met somewhere else | Jest and Maestro `location-elsewhere`, rule Required, mock location on | No request to the platform; bytes hold `{"reason": "met_elsewhere"}`; no `location_missing`; no reason sheet |
 | Three location flows | Maestro with mock location: `location-off`, `location-try`, `location-required` | Off: `rule_off`, no request made. Try: reading and accuracy in the bytes; with no fix, `no_reading` and no flag. Required, no fix: reason asked, saved, `location_missing` flagged |
 | Permission refused | Maestro `location-refused` | Prompt shown once; collection continues; Try stores `permission_refused` |
 | No tracking | Built manifest and Info.plist inspection; emulator `dumpsys location` over 5 minutes idle on Home | No background permission; 0 location requests from the app outside a form |
@@ -179,7 +180,7 @@ Fixtures: `phone-with-200-households` (synthetic, fixed seed, with planted same-
 - [A] The built Android manifest declares no background location permission, the iPhone Info.plist has no "always" location key or background location mode, and over 5 idle minutes outside a form the app makes 0 location requests.
 - [A] The system location prompt is requested at most once, only after Why we ask for location; with permission refused, 3 households still save.
 - [A] Changing one district's rule with `apply` changes behaviour on a phone after one app open, with no app release; the other districts keep theirs.
-- [A] With the application login, deletes and fixed-column updates on `location_rule` and `already_counted_check` fail.
+- [A] With the application login, deletes and fixed-column updates on `location_rule` and `already_counted_check` fail; S02's retention role can delete only `already_counted_check` rows older than 7 days (PA-35).
 - [A] A household whose mobile, or head's name by comparison key, matches another on the phone opens Possible duplicate with both shown; 0 false matches against the record's own change draft; the lookup takes under 100 ms over 2,000 records.
 - [A] The "already counted" answer contains only `counted`, `taluk_id`, the two taluk names, `date` and `checks_left`; the 41st check in a day returns `limit_reached`; a repeat with the same `check_id` is not counted; every call writes one audit entry and no entry holds the number.
 - [A] With the network off or the server slowed past 3 seconds, the online check is skipped and the form moves on within 3 seconds.
@@ -189,6 +190,7 @@ Fixtures: `phone-with-200-households` (synthetic, fixed seed, with planted same-
 - [F] On a physical phone, outdoors under Try a reading and its accuracy are stored; indoors under Required with location off the reason is asked and the record saves (S21 C30).
 - [F] On a physical phone left 30 minutes on Home between households, the phone's location indicator never shows the app.
 - [X] The "already counted" check answers within 3 seconds over mobile data against the hosted test environment, by runbook. Proven now on the local production-like stack.
+- [A] In `location-elsewhere` (rule Required), a household met somewhere else makes 0 location requests, saves with the reason `met_elsewhere`, shows no reason sheet and carries no `location_missing` flag (PA-39).
 
 ## Completion conditions
 
@@ -246,4 +248,6 @@ Fixtures: `phone-with-200-households` (synthetic, fixed seed, with planted same-
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): no location reading for a family met somewhere else; reason `met_elsewhere`. One criterion appended.

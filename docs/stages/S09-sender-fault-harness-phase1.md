@@ -136,7 +136,7 @@ Unit (Jest): each receipt check alone; the sender's answer table; one run at a t
 | Network lost or switched during upload | No valid receipt: the records stay Saved and go again |
 | The app is killed during upload or during the receipt write | On disk every record without a stored receipt is Saved; the next run gets the existing receipts |
 | A receipt is forged, altered or signed by an unknown key | The record stays Saved; the failure is counted; it is sent again |
-| The session has expired | Sending stops with "Sign in again to send"; collection goes on |
+| The session has expired | At this stage sending stops with "Sign in again to send" and collection goes on. S16 replaces this: the records are sent on the upload credential and held, and the line becomes a quiet "sign in again when you have network" (PA-34) |
 | The member is switched off or the phone replaced | The batch goes again on the credential; records are Held |
 | A partial reply | Treated as no reply |
 | The production build has no receipt keys | Nothing is ever marked sent; S29's release checks stop such a build |
@@ -161,7 +161,7 @@ This stage:
 - [A] Each of the 3 triggers (app opened, a Save, Sync now) starts a run, and a trigger during a run starts none (Jest, 4 of 4).
 - [A] On the emulator's preview build the self-check screen shows the four timings, 100 percent of the receipt vectors passing, and "Enter 20 households" saves 20 records with 20 hashes verified.
 - [A] The Phase 1 fixtures replay against the current server with 0 failures, and the replay job runs on every change.
-- [A] With the session answering `member_switched_off`, the batch is resent on the credential and the records end Held (1 of 1); with an expired session nothing is sent and the status line says "Sign in again to send".
+- [A] With the session answering `member_switched_off`, the batch is resent on the credential and the records end Held (1 of 1); with an expired session nothing is sent and the status line says "Sign in again to send" (this stage's minimal sender only; S16 sends on the credential instead, PA-34).
 - [A] The production variant's bundle contains no self-check route, no fault switch client and no test key (bundle search, 0 hits); live refuses to start with fault switches or the recorder (2 of 2).
 - [A] Screen checklist for the changed Home: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; works offline.
 - [A] The `phase-1` tag carries the APK, the simulator build, `SHA256SUMS`, `build-info.json` and the fixtures, and the checksums verify.
@@ -223,3 +223,4 @@ This stage:
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-21: updated for PA-34 (owner's decisions of 2026-12-21): the expired-session behaviour here is replaced by S16.

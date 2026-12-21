@@ -8,32 +8,36 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 
 - A code is sent only to a number that holds a live invitation or membership. It is six digits, valid 5 minutes, five tries. The server generates it, stores only its hash, and it works once; a new code cancels the old.
 - The app shows one screen and one wording, "this number is not invited", for a number that is unknown, expired, revoked or switched off. The server's answer does not say which.
-- The second resend goes through the second SMS provider automatically. There is no invitation SMS: an invitation is shared by the leader as a link that carries no secret.
+- The second resend goes through the second SMS provider automatically. There is no invitation SMS: an invitation is shared by the member who made it as a link that carries no secret.
 - Limits are in section 10. Limits count distinct numbers per phone and per network address as well as sends, so a training hall on one address is not locked out.
 - **The stand-in route.** Until the SMS sender is registered, a stand-in delivers codes in development and test. It exists only when the environment is not live. The live server refuses to start with it configured, and CI tests that. The code is read by a test-only operator command, never from an API answer or a log.
 - **The demonstration sign-in** (EN7). Reserved demonstration numbers make the app talk to the test environment, which holds only synthetic data and accepts a fixed code. The live server has no demonstration members and no fixed-code path.
 
-## 2. Sessions (S05, S26). ADR-0023
+## 2. Sessions (S05, S26). ADR-0023, ADR-0041, PA-34
 
-- Two opaque random tokens, stored on the server only as hashes: an access token (15 minutes) and a refresh token. Every request loads the session, the member's state and the phone binding with one indexed read, so switching a member off, a lost-phone report or a freeze takes effect on the next request, with no live connection needed.
-- The refresh token changes on every use. The token just before it stays valid until the new one is first used, because lost replies are routine on village networks. Any older token ends the session and raises a notice.
+- Two opaque random tokens, stored on the server only as hashes: an access token and a refresh token. The access token lasts 12 hours for sanchalakas and hobli leaders and 1 hour for taluk leaders, admins, super admins, owners and the data team; a member with several roles takes the shortest (PA-34). Every request loads the session, the member's state and the phone binding with one indexed read, so switching a member off, a lost-phone report or a suspension takes effect on the next request, whatever the token's remaining life, with no live connection needed.
+- The phone renews before it sends, by elapsed time, one renewal at a time. A refusal followed by a renewal and one retry stays as the fallback.
+- The refresh token changes on every use. Every token issued in exchange for the phone's last-used token stays valid until one of them is first used, so lost replies, routine on village networks, never end a session (PA-34). Reuse of an older token ends the session and raises a notice.
 - The refresh token dies after 30 days without use (the plan's "quiet for 30 days"; it is checked when the token is next used, and nobody is flagged: PA-29). For owners, super admins, admins and the data team it also dies 30 days after sign-in.
 - One live session per member, on one bound phone. A sign-in on a second phone needs a fresh OTP, ends the first session, and tells every active holder of the level directly above; for an owner or super admin it tells all owners.
-- Answers the app understands: `session_expired`, `member_switched_off`, `phone_replaced`, `phone_lost`, `frozen`.
-- No server-side session state ever stops the member unlocking the app with the PIN or collecting. Only sending and online screens wait for a sign-in.
+- Answers the app understands: `session_expired`, `member_switched_off`, `phone_replaced`, `phone_lost`, `frozen`, which is the answer for a suspended member (PA-38). Engineering default: the answer code, the column `member.frozen` and the table `member_freeze` keep their names; in words, the action is "suspension".
+- No server-side session state ever stops the member collecting or sending. Households never wait for a sign-in (section 4); only online screens wait for one.
 - Tokens live in the phone's secure key store. They are never logged.
 
-## 3. The app lock and the step-up proof (S19). ADR-0023
+## 3. The app lock and the step-up proof (S19). ADR-0023, ADR-0043, PA-36
 
-- The app lock is a PIN (4 digits; 6 for owners, super admins, admins and the data team) or a strong fingerprint or face check. It locks at cold start and after 5 minutes in the background, and unlocking returns to the same screen and form step. Five wrong PINs bring a growing wait that survives a clock change; ten bring an OTP. Forgot PIN leads to an OTP. Wrong PINs never wipe anything.
-- **Step-up proof.** The plan asks for the PIN or fingerprint again on every approval and every change to people or forms. The server cannot see a local PIN entry, so: when the PIN is set the phone registers a step-up secret, kept in the secure store and released by the app only after a local PIN or fingerprint success. For each such action the app asks the server for a challenge (single use, valid 2 minutes) and sends a keyed hash over the challenge and the request body. The server refuses the action without it. A replayed proof is refused.
+- **The lock guards saved families and leaders' work, not collecting.** Opening the app, Add household, the form, drafts and Add a helper ask for nothing, and nothing locks while a form is open. Three places ask to unlock: a record opened from My entries, the Team tab and the data team area; they stay open 15 minutes.
+- Unlocking uses the phone's own fingerprint, face or screen lock. Only where the phone has no screen lock does the app ask for its own PIN, for those places only: 4 digits, or 6 for owners, super admins, admins and the data team. Five wrong PINs bring a growing wait that survives a clock change; ten bring an OTP. Forgot PIN leads to an OTP. Wrong PINs never wipe anything, and a forgotten PIN never stops collection.
+- **Step-up proof** ("Confirm it is you"). The server cannot see a local unlock, so the phone registers a step-up secret, kept in the secure store and released by the app only after a local unlock. The secret is registered only with a fresh OTP, never with a token alone (PA-34). For each listed action the app asks the server for a challenge (single use, valid 2 minutes) and sends a keyed hash over the challenge and the request body. The server refuses the action without it. A replayed proof is refused.
+- Step-up is asked only for (PA-36): asking for or confirming that someone be stopped, moved, lose a role or change number; giving the taluk leader role or a higher one; approvals and panel decisions; named data requests and export release; publishing a form; the viewing switch; changes to organisations; suspension. Not for adding sanchalakas or hobli leaders, or for sharing an invitation again. Sign-in stays one OTP.
 
-## 4. The upload credential (S05, S08, S26, S27). ADR-0023, PA-19
+## 4. The upload credential (S05, S08, S26, S27). ADR-0023, ADR-0041, PA-19, PA-34
 
 - At first sign-in on a phone the server issues a random credential bound to that phone and member. The phone keeps it in the secure store; the server keeps its hash.
 - It is accepted only by the sync batch and check-in routes. It can read nothing. It does not expire during the census and survives sign-out, session expiry, switch-off, a new phone and a lost-phone report.
-- The phone uses it only when the server has answered `member_switched_off`, `phone_replaced` or `phone_lost`, or when the records belong to a member who is not the one signed in on that phone. Ordinary expiry still asks for an OTP, as the plan says.
-- Every record that arrives on the credential alone is stored, receipted and held (`no_live_sign_in`, `member_inactive` or `not_bound_phone`). Taking held uploads from a phone reported lost is an assumption recorded here: it can only add records for a leader to review.
+- The phone uses it when the server has answered `session_expired`, `member_switched_off`, `frozen` (suspended), `phone_replaced` or `phone_lost`, or when the records belong to a member who is not the one signed in on that phone. Households never wait for a sign-in (PA-34).
+- Every record that arrives on the credential alone is stored, receipted and held (`no_live_sign_in`, `member_inactive`, which also covers a suspended member, or `not_bound_phone`). To its collector a held household reads "Sent", with the line "with your leader"; "Needs attention" is kept for what the collector must do. Taking held uploads from a phone reported lost is an assumption recorded here: it can only add records for a leader to review.
+- Release. Held households of an expired session are released when the same member next signs in on the same phone and that phone lists them by ID and hash at its next check-in (engineering default, OQ-35). Those held for a stop or a suspension wait for that decision; a reversal releases that member's held households together, by one job (PA-38).
 
 ## 5. The store on the phone (S06). ADR-0024, PA-22
 
@@ -65,17 +69,21 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 | Verification calls | Taluk leaders and above, in their area, never on their own entries. |
 | Corrections for a data team member's own entries | The data team cannot raise one. A leader of the area does; a different data team member applies it. |
 | Duplicate review | Taluk leaders and above. |
+| Add a sanchalaka (PA-37) | Any member, in their own area, with no step-up, approval or limit. Leaders add the roles below them as before; step-up only for taluk leader and above. The adder may undo their own addition alone within 30 days. |
+| Stop, move, end a role, change a number (PA-38) | A request: asked by a leader over the area (owners and super admins anywhere), confirmed by the person in the app or by a second leader at a higher level than the asker, over that area. Both give step-up. Lapses after 7 days. Same-level leaders cannot act on each other. A member who asked to leave is stopped by one leader. A member changes their own number with an OTP to the new number. Ending a leader role leaves a sanchalaka in that area. |
+| Emergency suspension (PA-38) | Any owner or super admin, on anyone below them, with a reason and a note. Ends by itself after 72 hours unless made an ordinary stop; opens a panel case; tells all owners. Lifted early by a different owner or super admin, or by the panel. |
+| Access panel (PA-38) | Members with the panel duty flag; no power to read family records. Two agreeing votes decide; no vote from the asker, the confirmer or the person. The owner is the final appeal. Selection advice: [ADR-0042](../decisions/0042-adding-people-and-taking-access-away.md). |
 
 - **Derived rows**, for routes the matrix does not list:
 
 | Route | Who |
 | --- | --- |
 | A route serving only the caller's own data | Own, every role |
-| Resend or revoke an invitation | As the invite row for that role |
-| Reactivate, change number, mark a phone lost | As "deactivate, replace or move" |
+| Share an invitation again | Its inviter, with no step-up |
+| Cancel an unused invitation | Its inviter or a leader above the inviter, never a peer (PA-37) |
+| Reactivate, mark a phone lost | As "deactivate, replace or move" (a number change is a request, above) |
 | Enter expected households; log a family's request | Taluk leaders and above, in area (hobli leaders do no review work; Part 9 says "any leader": default OQ-32) |
 | Reverse a duplicate mark | As propose and confirm a duplicate |
-| Freeze an account | Any owner. Unfreeze: a different owner. Both alert all owners. |
 | Name the super admin who sees the status card; freeze extracts | Owner |
 | Set the location rule; withdraw a form version | Data team |
 | Send an Important announcement | Admins and above |
@@ -83,7 +91,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 | See the name and number of leaders directly above, in one's own area | Every member. Never an owner's or super admin's number (PE8). |
 
 - **The viewing switch** (PA-14). Off by default, stored per area, applies to levels below the setter. It governs browsing. A read bound to a task (a duplicate pair, a held record, a correction awaiting approval, a verification call) follows that task's own row and is logged with the task ID.
-- Generated tests cover every route against every role, inside and outside the area, own and not own, and five more callers: anonymous, switched off, frozen, a replaced phone, and the upload credential. They check what comes back, not only the status code.
+- Generated tests cover every route against every role, inside and outside the area, own and not own, and five more callers: anonymous, switched off, suspended (`frozen`), a replaced phone, and the upload credential. They check what comes back, not only the status code.
 - The automatic API documentation pages are switched off on live.
 
 ## 7. Keys and the connection (S03, S08, S26). ADR-0022
@@ -97,7 +105,7 @@ Signing in proves who a person is. It grants nothing. What a person may do is de
 ## 8. Approvals (S33). ADR-0027, PA-17
 
 - One mechanism: an `approval_request`, any number of `approval_decision` rows (decider, role, decision, time, step-up proof), and a policy per kind: who may ask, who may confirm, how many confirmations, whether one must be an owner, and the expiry.
-- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, bulk switch-off (more than 20), full export release, closing the census (reserved for the closure tools).
+- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case, full export release, closing the census (reserved for the closure tools). The access case replaces the bulk switch-off kind (PA-38): it opens on an objection ("This is a mistake") or automatically on a suspension, is decided by two agreeing panel votes, never closes by time, and the owner is final. Until S33, objections go to the owners.
 - Nobody confirms their own request or an action on their own records.
 - Erasure: logged by a taluk leader or above; approved by two different owners or super admins, at least one an owner (PA-20). An expired erasure request returns to waiting; it is never closed by time.
 - A core form change: a second data team member and an owner.
@@ -121,7 +129,8 @@ Kept in one configuration table and reviewed at each release gate. This settles 
 | Wrong codes | 15 in a day locks the number for 1 hour and tells the leader |
 | Per phone | 10 sends an hour, 5 different numbers a day |
 | Per network address | 60 sends and 30 different numbers an hour |
-| Access token; refresh token | 15 minutes; 30 days without use |
+| Access token; refresh token | 12 hours (sanchalakas, hobli leaders) or 1 hour (others); 30 days without use (PA-34) |
+| Access request (stop, move, role, number); suspension | Lapses after 7 days; ends after 72 hours (PA-38) |
 | Step-up challenge | 2 minutes, single use |
 | Approval expiry | 7 days, with a reminder at 48 hours |
 | Reading alarm | 100 browsing reads in an hour, or 300 in a day |

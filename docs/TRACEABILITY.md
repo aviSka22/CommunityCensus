@@ -405,6 +405,13 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-30 | Nothing about reading announcements travels back; Important stays on Home until opened; OQ-31 closed; X02 dropped | S26, S41, S55, S57 | ADR-0034; system-overview section 6; data-model |
 | PA-31 | Announcements text only; voice (X01) dropped; no audio field | S26, S50, S55 | ADR-0034; after-first-release outline |
 | PA-32 | The server keeps each phone's latest check-in report and its events, not a row per contact; the inbox is fetched only when something is new | S17, S26, S30, S51, S53, S56 | ADR-0039; sync-protocol section 4; data-model |
+| PA-33 | A household is sent first; the check-in follows the batches at five moments, stores a report with a counter and no answer; roles travel in the answer | S09, S16, S17, S24, S51 | ADR-0040; ADR-0020 and ADR-0039 (changed lines); sync-protocol sections 4 and 6; system-overview |
+| PA-34 | Access tokens of 12 hours or 1 hour by role; renewal before sending that survives lost replies; households never wait for a sign-in; held reads "Sent, with your leader"; notice before the version guard; the step-up secret needs a fresh OTP | S05, S08, S09, S16, S17, S18, S19, S26, S52 | ADR-0041; security.md sections 2 and 4; sync-protocol sections 7 and 9; design-system section 6; OQ-35 |
+| PA-35 | OTP delivery by webhook; push in chunks; one retention function for by-products; lock order; first commit wins; load evidence, with a pre-pilot check | S02, S08, S15, S27, S30, S41, S45, S51 | data-model section 3; system-overview; release-and-operations; rules files server-api and database |
+| PA-36 | No passcode to collect; the phone's own lock for saved families and leaders' work; a shorter step-up list | S18, S19, S20, S21, S22, S24, S25, S36 | ADR-0043; ADR-0023 (changed line); security.md section 3; screen-map |
+| PA-37 | Any member adds a sanchalaka from Home, with no passcode, approval or limit; the adder may undo for 30 days | S22, S23, S24, S28, S36, S52 | ADR-0042; ADR-0008 (changed line); security.md section 6; screen-map |
+| PA-38 | Two people to take access away, or the person's agreement; "This is a mistake" and the access panel; emergency suspension in place of the freeze; no bulk switch-off kind | S22, S23, S26, S27, S33, S38, S41, S46, S52 | ADR-0042; ADR-0010 and ADR-0027 (changed lines); security.md sections 6 and 8; data-model |
+| PA-39 | The household visit: where the family is met asked first, people counted first, one row per person, three presets, larger text, a timed trial; OQ-29 answered with option A | S04, S06, S07, S11, S12, S13, S15, S18, S21, S25, S34, S38, S40, S50 | design-system sections 2, 6 and 7; screen-map; ADR-0032, ADR-0033 and ADR-0037 (changed lines); OQ-29 |
 
 ## 6. Not in the first release
 
@@ -443,7 +450,7 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | SMS sender and OTP template registration | None | G1 | S05, S24, S31, S32, S46 |
 | The build and update service account; whether the paid tier for signed updates is taken | OQ-27 (IN-G1-13) | G1 | S01, S18, S21, S29, S53 |
 | What the app does when a member's database file cannot be opened | OQ-28 (owner; IN-G1-14) | Before S06 is TESTED, or by G1 on the placeholder route | S06, S09, S16, S17, S52, S53, S57 |
-| Correcting a synced household's village or people | OQ-29 (owner; IN-G2-11) | Before S38 starts, or by G2 if S38 goes ahead with what every option keeps | S34, S38, S40, S50 |
+| Correcting a synced household's village or people | OQ-29 (answered by the owner on 2026-12-21 with option A, PA-39; IN-G2-11) | Answered; nothing new is built | S34, S38, S40, S50 |
 | Hosting account and budget; the outside security tester | D14 | G1; outside test G2 | 27 stages, S02 to S54 (section 8) |
 | The frozen form, the 26 names, ration card wording | D4 | G1 | S06, S07, S10, S11, S12, S21, S32, S38, S47, S50, S56 |
 | Hobli, village and ward lists; Kannada place names checked | D5 | G1 | S07, S14, S21, S22, S32, S34 to S37, S40, S43, S48, S51 |
@@ -506,7 +513,7 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | OQ-32 | S33, S39 | Yes |
 | OQ-34 | S39 | Yes |
 
-In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, OQ-02, OQ-03, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-13, OQ-17, OQ-20, OQ-33.
+In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, OQ-02, OQ-03, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-13, OQ-17, OQ-20, OQ-33, OQ-35.
 
 ## 9. The second independent audit
 

@@ -85,6 +85,7 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 13. **Operator commands.** `ops/diagnostics/report` (counts by kind, code, build and phone model; stacks resolved with `symbolicate`) and `ops/daily-check` (the numbers under Tests). Each run by a person writes an audit entry, actor type "named technical person".
 14. **Documents.** `ops/runbooks/data-breach.md` (draft), `pilot-family-requests.md`, `monitoring-setup.md`.
 15. **G1 checklist.** `tools/docs/check-field-verification` compares every [F] and [X] criterion of the stage files with the register, in CI. Add the rows of this stage.
+16. **Pre-pilot load check** (PA-35; engineering default). `tools/prepilot-load/`: a plain driver that sends synthetic households from S01's generator through the upload and check-in routes of the hosted test environment, which runs with its synchronous standby; never live. Four runs: `locks` (100 households a second for 10 minutes, the ledger service recording how long its lock was held and waited for), `nightcopy` (the same while S03's nightly copy runs), `trimwave` (every seeded phone checks in after the first secured marker, with S17's trim cap), `restorestorm-small` (a restore, then 300 seeded phones send 3,000 records again). Results go in the run log. S51 repeats all four at full size.
 
 ## Files and modules
 
@@ -111,7 +112,7 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 | `app_version`, `app_build`, `variant`, `update_id`, `platform`, `os_version`, `phone_model`, `schema_version`, `form_version` | text or integer, nullable | As the check-in holds them |
 | `detail` | jsonb, nullable | Numbers only, keys fixed per kind (`slowest_ms`, `median_ms`, `ok`, `failed`) |
 
-Indexes: (`received_at`); (`kind`, `code`, `received_at`); (`app_build`, `received_at`); (`device_id`, `received_at`). No purge job is built: the server login cannot delete (Part 9), volume is bounded by the limits below, and how long rows are kept is settled with retention (D15).
+Indexes: (`received_at`); (`kind`, `code`, `received_at`); (`app_build`, `received_at`); (`device_id`, `received_at`). The server login cannot delete (Part 9). The per-phone daily `timing` rows stay; `timing` and `measure` rows (and S45's `session_health`) are pruned after 90 days by S02's retention function, which this migration grants DELETE on the table; no other kind is pruned (PA-35).
 
 New `config` rows: `diag.events_per_device_hour` (60), `alert.sync_success_floor` (98), `alert.sync_window_minutes` (15), `alert.repeat_minutes` (30), `alert.expiry_days` (30, 14, 7), `ops.domain_expires_on` (date).
 
@@ -156,6 +157,7 @@ None. No screen is added or changed. The error state of every screen (S04) now c
 | Waiting file | Jest and emulator: 60 errors offline, then network | 50 kept, posted after check-in, file emptied |
 | Save is unaffected | Emulator: diagnostics host unreachable, 20 households saved and synced | All 20 Received |
 | Measure and alert | Tier 1 with fault switches (S09) | Counts exact; one alert per window |
+| Retention | pytest, seeded rows | `timing` and `measure` rows past 90 days pruned by S02's function; other kinds and younger rows kept |
 | Heartbeats and expiry | Compose profile `monitoring` | As the criteria |
 | Canary | CI job on fixture `canary-seed` | 0 hits in seven sinks: API logs, worker logs, `diagnostic_event`, `audit_event`, alert payloads, the phone's waiting file with the emulator log, push payloads (the scanner's interface; S41 connects its sink) |
 | Daily check | Seeded stack | Prints: reconciliation result, chain result, heartbeats on time, age of the off-site copy, sync success over 24 hours, waiting records reported, errors by code and build, phone models with slowest timings (no phones-not-seen figure: PA-29) |
@@ -204,6 +206,11 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 - [X] Native crash rates for the pilot build can be read in the Play console, and in TestFlight if the Apple account exists. Stand-in: none; JavaScript errors arrive through the diagnostics route.
 - [F] The lawyer and one owner have read the breach page draft, and the owners' private copy names who decides, with the 6-hour and 72-hour reports.
 - [F] The person families phone holds the request form, and a test call to the number on the notice reaches them.
+- [A] A retention run removes 100 percent of the seeded `timing` and `measure` rows older than 90 days and 0 younger rows or rows of any other kind (PA-35).
+- [X] Pre-pilot `locks` on the hosted test environment with its synchronous standby: at 100 households a second the ledger lock is held under 15 ms and waited for under 500 ms at the 99th percentile. Stand-in: the compose stack with a standby container. Gate G1 (PA-35).
+- [X] Pre-pilot `nightcopy`: upload's 95th percentile during the nightly copy stays within 20 percent of the same run without it. Stand-in: the compose stack. Gate G1 (PA-35).
+- [X] Pre-pilot `trimwave`: with the trim cap, check-in's 95th percentile is under 1 second. Stand-in: the compose stack. Gate G1 (PA-35).
+- [X] Pre-pilot `restorestorm-small`: after a restore, 300 seeded phones send 3,000 records again; 0 lost, 0 doubled, and PostgreSQL counts 0 deadlocks. Stand-in: the compose stack. Gate G1 (PA-35).
 
 ## Completion conditions
 
@@ -231,7 +238,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 | D14 | Input with stand-in: the hosting account and the outside monitoring service |
 | D3 | Input with stand-in: the lawyer's view on the breach page and families' requests; the draft follows Part 9 |
 | D6 | Input with stand-in: who decides in a breach and who families phone; role words until named |
-| D15 | Owner decision before gate G3: how long diagnostics rows are kept is settled with retention |
+| D15 | Owner decision before gate G3: how long diagnostics rows are kept is settled with retention; PA-35 already fixes 90 days for `timing`, `session_health` and `measure` rows |
 
 ## Master plan sections implemented
 
@@ -253,3 +260,5 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 Session log (newest first):
 
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the daily check prints eight numbers, without phones not seen; it reads `device_report` and `phone_event` (PA-29, PA-32).
+- 2026-12-21, planning session, no code: updated for PA-35 (owner's decisions of 2026-12-21): timing and measure rows pruned after 90 days; one criterion appended.
+- 2026-12-21: updated for PA-35 (owner's decisions of 2026-12-21): the pre-pilot load check and its four G1 rows; S51 repeats them at full size.

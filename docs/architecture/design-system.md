@@ -27,9 +27,9 @@ Status is never shown by colour alone: one fixed icon and a word for each status
 ## 2. Type
 
 - **Typeface.** Noto Sans Kannada and Noto Sans, shipped inside the app. Two weights only, regular and semibold. No italics, no synthetic bold, no letter-spacing, no all-capitals: each harms Kannada.
-- **Sizes.** Title 22, heading 18, reading text 16, labels 14. Nothing smaller than 14. Questions and answers are 16.
+- **Sizes.** Title 22, heading 18, reading text 16, labels 16. Nothing smaller than 16. Questions and answers are 18. These are one step larger than first planned, for older members in sunlight (PA-39).
 - **Line height** 1.5 or more. The gallery has a card of stacked Kannada conjuncts (ಸ್ತ್ರೀ, ಕ್ಷ್ಮ, ಷ್ಟ್ರ) that proves nothing is clipped.
-- **Scaling.** The in-app choice is Normal (1.0), Large (1.15) or Extra large (1.3). It multiplies the phone's own text scale, and the total is capped at 2.0. Tab and top-bar labels are capped at 1.3 and wrap to two lines.
+- **Scaling.** The in-app choice is Normal (1.0), Large (1.15) or Extra large (1.3). It multiplies the phone's own text scale, and the total is capped at 2.0. Tab and top-bar labels are capped at 1.3 and wrap to two lines. The first start offers the language and the text size together, on one screen (PA-39).
 - Text wraps. It is never cut with dots, because a cut Kannada word can change meaning.
 
 ## 3. Space, shape, motion, icons
@@ -76,7 +76,8 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 | Draft | Draft | |
 | Saved | On this phone | "Sending now" while a request is in flight |
 | Received, Secured, Trimmed | Sent | A trimmed record says its full details are stored safely |
-| Held, or any flag | Needs attention | The reason and what to do. A Secured or Trimmed record whose receipt answer was `held`, with no later `released` status, stays here (PA-26). |
+| Held by the server (receipt answer `held`, no later `released` status) | Sent | "With your leader". The collector has nothing to do (PA-34, replacing the PA-26 wording). |
+| Any flag the collector must act on | Needs attention | The reason and what to do. Used only for what the collector must do (PA-34). |
 
 Three answer words are fixed in both languages and never mixed: Not asked, Not answered, Not said.
 
@@ -89,9 +90,12 @@ Three answer words are fixed in both languages and never mixed: Not asked, Not a
 - Date of birth or age: age first, with optional day, month and year boxes. The phone's own date picker is not used, because it follows the phone's language.
 - Next is always enabled. Tapped with problems, it scrolls to the first one, shown beside its question in words with an icon, and spoken to a screen reader. A format check runs when the member leaves a field. Soft checks appear as one sheet on Next and can be passed with one tap.
 - The main button stays above the keyboard.
-- Nothing is selected in advance except the place remembered from the last household.
+- Nothing is selected in advance except: the place remembered from the last household; on each member row, gender where the relation implies it and "lives here"; and "Who is answering", set to the head when the head is 18 or over. Each preset is visible and changes with one tap. No other answer is preset (PA-39).
+- The first question of a household is "Where are you meeting this family?" (at their home, or somewhere else). It replaces the tick on Review (PA-39).
+- Members are one compact row per person on one screen (name, relation, gender, age), with the age-dependent questions under each row. The sub-community list is one list of large rows, last used first, even past seven choices. Optional questions come last (PA-39).
+- Each form step has a help "?" beside its header, opening a short help topic (S50, PA-39).
 - Changing an answer from Review returns to Review.
-- A double tap on Save makes one record.
+- A double tap on Save makes one record. The Saved screen says thank you and shows the member's own count of households (PA-39).
 - Leaving a form never asks a question, because the draft is already saved. Nothing times out while a form is open.
 - The step header says "Step 2 of 5".
 

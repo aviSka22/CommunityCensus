@@ -20,7 +20,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 
 ## The ledger
 
-- The next number and the previous entry's hash are taken while holding a lock on the single `ledger_head` row. Never use a sequence for ledger numbers.
+- The next number and the previous entry's hash are taken while holding a lock on the single `ledger_head` row. Never use a sequence for ledger numbers. A transaction that may write an audit entry takes the audit lock before the ledger lock (PA-35; `docs/architecture/data-model.md` section 3).
 - Each entry stores its own hash. A restore that moves the head back raises the ledger epoch.
 
 ## The register

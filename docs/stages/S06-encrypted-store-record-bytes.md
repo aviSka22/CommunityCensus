@@ -119,9 +119,9 @@ A Draft is a `draft` row with `base_rev` 0 and no `record` row. Index: `record(s
 | `place` | `{"district_id", "taluk_id", "hobli_id", "village_id"}` |
 | `answers` | Household answers by question code |
 | `persons` | Ordered list of `{"id": UUID, "answers": {...}}`; empty when the members step was not asked |
-| `location` | `{"lat_ud", "lon_ud", "accuracy_m", "at"}` in whole microdegrees and metres, or `{"reason": code}` with `rule_off`, `no_reading`, `no_signal_indoors`, `permission_refused` or `entered_later` |
+| `location` | `{"lat_ud", "lon_ud", "accuracy_m", "at"}` in whole microdegrees and metres, or `{"reason": code}` with `rule_off`, `no_reading`, `no_signal_indoors`, `permission_refused`, `entered_later` or `met_elsewhere` (S15; PA-39) |
 | `flags` | Sorted list of soft-check codes |
-| `at_home` | `yes` or `no` (the Review confirmation) |
+| `at_home` | `yes` or `no` (the answer to "Where are you meeting this family?", asked first; PA-39) |
 
 - Canonical form: UTF-8 with no byte-order mark; object keys sorted by code point; no white space; non-ASCII written as itself; only the escapes JSON requires; whole numbers only, no exponent.
 - Text is put into NFC, trimmed and has runs of spaces collapsed, once, at Save. Nothing else is changed.
@@ -278,3 +278,4 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-21: updated for PA-39 (owner's decisions of 2026-12-21): `at_home` comes from the first question; location reason `met_elsewhere`.

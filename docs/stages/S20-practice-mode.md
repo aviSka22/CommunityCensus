@@ -105,7 +105,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - **Practice Saved screen.** A tick; "Practice family saved. It was not sent and is not counted."; no household reference; "If this was a real family, enter it again with Add household."
 - **No tab bar** inside the flow. Add household on Home never opens practice, and no real screen shows the banner.
 - **Leaving** asks no question: the practice draft is dropped, because it is not a record.
-- **App lock** during practice returns to the same step, still in practice. An app restart opens Home, not practice.
+- **App lock.** Nothing locks while a practice form is open, as for a real one (PA-36). An app restart opens Home, not practice. A practice form follows the same steps as a real one, the meeting-place question first (PA-39).
 - Wording keys under `practice.*`. The glossary word for the banner is fixed in both languages.
 
 ## Security and privacy
@@ -223,4 +223,6 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): no lock during a practice form; practice follows the new flow.

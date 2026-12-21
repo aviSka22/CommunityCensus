@@ -60,15 +60,17 @@ No screen shows other people's records from storage, because none are stored.
 ## 4. The server
 
 - One FastAPI program in modules: sign-in, people, forms, sync, ledger, quality, overview, announcements, and a reports module that stays empty; later stages add owners, status, extracts, the weekly sheet, legal and records (ADR-0002). Shared code (configuration, database access, the route registry, the permission check, audit, approvals, areas) lives in `core`. Modules call each other's functions; they do not read each other's tables.
-- One worker runs jobs from the `job` table: audit checkpoints, duplicate scoring, daily totals, nightly reconciliation and the ledger check, the off-site copy, push sending, digests.
-- **Interface rules.** One versioned interface, `/v1`, alive for the whole census: add, never break. Every write carries a unique key. Lists come in pages, with the area limit inside the query. The OpenAPI file is committed, and CI fails on a breaking change.
+- One worker runs jobs from the `job` table: audit checkpoints, duplicate scoring, daily totals, nightly reconciliation and the ledger check, the off-site copy, push sending in chunks so the one worker is never held, digests, and the daily retention of by-products (PA-35; data-model section 3).
+- OTP delivery statuses arrive by the SMS provider's delivery webhook on one authenticated route that carries a request ID and a status and no mobile number; nothing is polled (PA-35).
+- **Interface rules.** One versioned interface, `/v1`, alive for the whole census: add, never break. Every write carries a unique key, except the check-in, which is safe to repeat by its file counter and event IDs (PA-33). When two people change the same member, role, organisation or request at once, the first to commit wins and nothing is merged (PA-35). Lists come in pages, with the area limit inside the query. The OpenAPI file is committed, and CI fails on a breaking change.
 - **Configuration** is typed and checked at start. Adjustable numbers live in one `config` table ([security.md](security.md), section 10).
 
 ## 5. Caching and network use
 
 - Almost no caching on the server: a table of daily totals per area, refreshed every few minutes, serves the overview and the map.
 - The phone fetches only what changed since its last contact: forms, place lists, the inbox, the secured marker, the status of its own records. Each has a version or marker.
-- The phone does no polling in the background. It talks to the server when the app opens, when a record is saved, when network returns, on Sync now, and when a push arrives.
+- The phone does no polling. It sends when the app opens, when a record is saved, when network returns, on Sync now and when a push arrives, households first; it checks in only at the moments of [sync-protocol.md](sync-protocol.md) section 4, from the background at most once a day when nothing waits (PA-33).
+- Lists of people carry a photo ID; the phone fetches each photo once and keeps it (PA-35).
 - The server does all counting. A phone receives a few numbers, a page of a list, or one record, never a data set.
 
 ## 6. The inbox and push (ADR-0034, PA-03, PA-10)
@@ -76,7 +78,7 @@ No screen shows other people's records from storage, because none are stored.
 - **One inbox model** from the start: `announcement` and `announcement_recipient`, with kinds System, Ordinary and Important, and one route, "inbox since marker". S26 builds it for system notices; S41 adds push; S55 adds composing, audiences and muting. Nothing is built twice.
 - **The inbox is the delivery; push is only the bell.** The app fetches the inbox when the check-in at opening, or a push, shows something newer (PA-32). Inbox items are kept in the encrypted database. Read state stays on the phone: opening an item clears its unread mark, an Important item stays at the top of Home until opened, and nothing about reading is sent (PA-30).
 - **Push.** Android through Firebase; iPhone through Apple's service directly. The payload is a title only, in the recipient's language, with no family data. System notices are stored as a kind and parameters and worded on the phone.
-- A push registration is ended on sign-out, switch-off, freeze, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (ADR-0034; S41).
+- A phone registers for push when its token or language changes and once a month (PA-35). A push registration is ended on sign-out, switch-off, suspension, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (ADR-0034; S41).
 - **Permission.** The app explains, then asks once (S19). If refused, nothing else changes: Home shows the unread count, and every reminder also appears on Home.
 - **Reminders** to sync at 24 and 48 hours are local notifications set on the phone and need no network. Because some phones drop scheduled alerts, the same reminder shows as a banner on Home.
 - **What a tap opens** is fixed per kind in the screen map. There are no links into the app from outside it in the first release.

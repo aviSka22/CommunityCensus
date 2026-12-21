@@ -99,7 +99,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 | `color.error` | `#A8201A` | `#F5A9A3` | Text, icons, the warning button's fill |
 
 - **Pairs.** Text pairs, 4.5 to 1: each of the six text colours on `background` and on `surface` (12); `background` as text on each of the four fills (4); 16 in all. Non-text pairs, 3 to 1: `border` on `background` and on `surface` (2). The script checks exactly this list, and a component may use no other pair.
-- **Type.** `type.title` 22 semibold, `type.heading` 18 semibold, `type.body` 16 regular, `type.label` 14 regular or semibold. Line height 1.5 times the size. Two weights only.
+- **Type.** `type.title` 22 semibold, `type.heading` 18 semibold, `type.body` 16 regular, `type.label` 16 regular or semibold, `type.question` 18 regular for questions and answers (PA-39: one step larger than first planned). Line height 1.5 times the size. Two weights only.
 - **Text scale.** `scale.normal` 1.0, `scale.large` 1.15, `scale.extraLarge` 1.3; `scale.maxTotal` 2.0; `scale.maxBars` 1.3.
 - **Space.** `space.xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24, `xxl` 32; `layout.screenEdge` 16; `layout.questionGap` 24.
 - **Size and shape.** `size.touchMin` 48; `size.touchGap` 8; `size.choiceRow` 56; `size.icon` 24; `shape.radius` 8; `shape.border` 1; no shadow token exists.
@@ -110,7 +110,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 
 | Group | Components | Count |
 | --- | --- | --- |
-| Structure | Screen scaffold (safe areas, keyboard, sticky main action, offline-strip slot, practice-banner slot), top bar, tab bar, step header ("Step 2 of 5"), card, list row, bottom sheet, dialog | 8 |
+| Structure | Screen scaffold (safe areas, keyboard, sticky main action, offline-strip slot, practice-banner slot), top bar, tab bar, step header ("Step 2 of 5", with a help "?" button, PA-39), card, list row, bottom sheet, dialog | 8 |
 | Actions | Main button, secondary button, text button, warning button, risky-action sheet (reason from a coded list, what will change, a slot for the step-up proof) | 5 |
 | Choices | Choice row, tick row, short chips, switch, searchable picker with recent picks | 5 |
 | Entry | Text field, multi-line field, number field, date-or-age field (age first; optional day, month, year boxes; no phone date picker), OTP field (one field, six digits, autofill hints), PIN pad | 6 |
@@ -142,7 +142,7 @@ None.
 - **Gallery** (test builds only; not in the screen map). Entry: the button on S01's placeholder screen. Works fully offline. Its five states: loading while fonts and language files load (a shape); empty is shown on the States page; offline shows the strip in the scaffold slot when the network is off; error is the scaffold's error state when a page fails to draw; success is shown on the States page.
 - The placeholder screen of S01 now takes its text from the language files.
 - **Wording keys added:** `common.*` (buttons, required, try again, back), `glossary.*`, `state.*` (the four record-state words, the three answer words, the five screen states), `format.*` (month names, AM and PM), `a11y.*` (spoken names), `gallery.*`. Every Kannada text is marked awaiting review.
-- **Rules every component keeps** (design-system sections 2, 7 and 9): the label sits above a field and stays visible; "required" is said in words; an error sits beside its field with an icon and words and is announced to a screen reader; text wraps and is never cut; nothing is selected in advance; status is an icon and a word, never colour alone; the main button stays above the keyboard; names accept any script with autocorrect off; text is never changed while it is typed.
+- **Rules every component keeps** (design-system sections 2, 7 and 9): the label sits above a field and stays visible; "required" is said in words; an error sits beside its field with an icon and words and is announced to a screen reader; text wraps and is never cut; nothing is selected in advance unless a screen passes a preset, which shows as a normal selection (PA-39); status is an icon and a word, never colour alone; the main button stays above the keyboard; names accept any script with autocorrect off; text is never changed while it is typed.
 - **Platform.** The same on Android and iPhone, except the back gesture, the share sheet, permission prompts and notification settings.
 
 ## Security and privacy
@@ -208,6 +208,7 @@ None.
 - [F] A native reader checks the conjunct card, the glossary and the gallery's Kannada, and the results are recorded with `mark-reviewed`. Gate G1.
 - [F] The gallery is walked with TalkBack on a real Android phone at the largest text size, in both languages. Gate G1.
 - [F] The gallery is walked with VoiceOver on a real iPhone. Gate G3.
+- [A] `tokens.ts` holds questions and answers at 18 and labels at 16, and `tokens.test.ts` finds 0 text tokens below 16 (PA-39).
 
 ## Completion conditions
 
@@ -273,4 +274,6 @@ None.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): larger default text (questions 18, labels 16); help "?" on step header. One criterion appended.

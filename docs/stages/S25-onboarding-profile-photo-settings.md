@@ -8,7 +8,7 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3 and the p
 
 ## Goal and why it is needed
 
-**Goal.** A newly invited member goes from the first open of the app to Home in the order of Part 5: Welcome and language, mobile number, OTP, Profile set-up (name and an optional photo), Set PIN, then why alerts and location are asked. Onboarding resumes at the step where it stopped. The photo is shrunk on the phone to a few tens of KB, stored in the private file store with its metadata stripped on the server, and reached only through links that expire in 5 minutes. Home's profile row shows the member's photo or initials, name, role and assigned area. Settings gains Profile, and Privacy notice and about.
+**Goal.** A newly invited member goes from the first open of the app to Home in the order of Part 5: Welcome with language and text size chosen together (PA-39), mobile number, OTP, Profile set-up (name and an optional photo), Set PIN only where the phone has no screen lock (PA-36), then why alerts and location are asked. Onboarding resumes at the step where it stopped. The photo is shrunk on the phone to a few tens of KB, stored in the private file store with its metadata stripped on the server, and reached only through links that expire in 5 minutes. Home's profile row shows the member's photo or initials, name, role and assigned area. Settings gains Profile, and Privacy notice and about.
 
 **Why.** Nine in ten members must finish their first sign-in without the technical team (Part 18, Stage 3 and pilot acceptance). EN4 asks for onboarding in four steps; EN8 for name, photo, role and area on Home; PE9 for a profile for every member. The file store is the plan's place for profile photos (Part 11).
 
@@ -24,6 +24,7 @@ Requirement codes delivered here: EN4, EN8 (completed: photo, role and area; the
 - Home's profile row completed: photo or initials, name, role and area from `own_profile`.
 - Settings: the Profile screen (name, photo, own number, roles and areas, the leaders directly above with their contact as S23's contact view allows) and the Privacy notice and about screen.
 - Roles fed to S19's `requiredPinLength`; a member whose role now needs 6 digits sets a new PIN at the next unlock.
+- Text size offered beside the language at first start: the Normal, Large and Extra large rows added to S05's Welcome and language screen, written to the device preferences store (PA-39).
 - A member who already exists but has no name (entered by script before S24, or converted from an invitation) is taken through Profile set-up once.
 
 **Out of scope.**
@@ -71,7 +72,7 @@ Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, 
 5. **Profile service on the phone** (`services/profile/`): fetch at sign-in and each check-in; a pending name or photo sent at the next contact; the photo kept locally so Home draws it offline.
 6. **Photo capture.** Camera or gallery through the image picker; square crop; resize to 256 by 256; JPEG at quality 0.6, lowered step by step until the file is 40 KB or less (engineering default for "a few tens of KB"). The camera prompt is the phone's own, asked only when Take photo is tapped.
 7. **Profile set-up screen.**
-8. **Onboarding controller.** `services/onboarding/`: steps `signin`, `profile`, `pin`, `alerts`, `location`, `done`, stored per member in the device preferences store. It fills S05's "onboarding done" gate. For a member with no PIN it runs Profile set-up before Set PIN (Part 5 order). It changes S19's app-lock gate so that, while onboarding is not done, the gate passes the member on to this controller (screen-map, start-up gates; PA-26); once onboarding has run Set PIN, the gate applies as S19 defines it. Alerts and location are skipped when already asked (S15, S19 rules).
+8. **Onboarding controller.** `services/onboarding/`: steps `signin`, `profile`, `pin`, `alerts`, `location`, `done`, stored per member in the device preferences store. It fills S05's "onboarding done" gate. It runs Profile set-up before Set PIN (Part 5 order). No app-lock gate stands before the tabs (PA-36): the `pin` step runs only when S19's check finds no fingerprint, face or screen lock on the phone, and is skipped otherwise; its wording follows S19's (ADR-0043). Alerts and location are skipped when already asked (S15, S19 rules).
 9. **Existing members.** A member with a PIN and no name is shown Profile set-up once at the next start; nothing else is repeated.
 10. **Home profile row.** Photo or initials (S04), name, the role word and area name of the first assignment, and "+{n} more" when there are several.
 11. **Settings rows and screens:** Profile, Privacy notice and about.
@@ -126,7 +127,7 @@ All four are class `member`, own data only (derived row "a route serving only th
 - **Profile.** Photo or initials, name (Change), own mobile number (read only: "Ask your leader to change your number"), each role and area in words, and "Your leaders": name and role of each leader directly above, with a Call button only where a number is returned.
 - **Privacy notice and about.** The member privacy notice (placeholder text), the current family consent notice in both languages (read-only, from the form definition), then About: app name, version, build number, update ID, form version, place list version, and in non-live builds the environment's name.
 - **Home profile row**: as activity 10; tapping it opens Settings as before.
-- **Onboarding order on screen:** Welcome and language, Mobile number, OTP, Profile set-up, Set PIN, Why we ask for alerts, Why we ask for location, Home. Back on Profile set-up does not return to OTP; it leaves the app with the step remembered.
+- **Onboarding order on screen:** Welcome and language (with text size, PA-39), Mobile number, OTP, Profile set-up, Set PIN (only on a phone with no screen lock, PA-36), Why we ask for alerts, Why we ask for location, Home. Back on Profile set-up does not return to OTP; it leaves the app with the step remembered.
 - Wording keys added under `onboarding.*`, `profile.*`, `privacy.*`, `about.*`.
 
 ## Security and privacy
@@ -166,7 +167,7 @@ All four are class `member`, own data only (derived row "a route serving only th
 | The camera is refused | Choose photo still works; the photo is optional |
 | A phone sends a photo with location data | Stripped on the server before storage |
 | The file store is down | `PUT /v1/me/photo` answers 503 `try_later`; the phone keeps the photo pending |
-| The member's role changes to one needing 6 digits | Asked for a new PIN at the next unlock; collection waits only for that step |
+| The member's role changes to one needing 6 digits | On a phone with no screen lock, asked for a new PIN at the next unlock of a saved record, the Team tab or the data team area; collection never waits (PA-36) |
 
 ## Acceptance criteria
 
@@ -185,6 +186,8 @@ All four are class `member`, own data only (derived row "a route serving only th
 - [F] An invited tester with a clean low-cost phone reaches Home through onboarding without help in under 5 minutes, in Kannada.
 - [F] On a real phone, a photo taken with the camera shows on Home and on the Profile screen within one minute of being taken.
 - [X] Photos are stored and linked in the hosted file store in India, by runbook. Proven now on the S03 compose stack.
+- [A] On an emulator with a screen lock set, `onboarding-clean` reaches Home with no Set PIN step and no unlock; with no screen lock, Set PIN is shown once after Profile set-up; in both, Add household then opens with nothing asked (PA-36).
+- [A] The first start shows language and the three text sizes on one screen; the chosen size applies before the Mobile number screen and survives a restart (PA-39).
 
 ## Completion conditions
 
@@ -241,4 +244,6 @@ All four are class `member`, own data only (derived row "a route serving only th
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): language and text size together; Set PIN only without screen lock. Two criteria appended.

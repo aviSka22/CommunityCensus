@@ -23,7 +23,8 @@ Requirement codes delivered here: QL1 in part (the database half: no login the s
 - Append-only enforcement by privileges and by triggers, with refusal tests run as the application login.
 - The ledger service (allocation under the head-row lock, entry hash, epoch column) and the chain verifier.
 - The erasure design decided: the flag, the columns, the trigger's one exception and a placeholder function that refuses.
-- The audit writer with actor types, and the audit checkpoint job every 5 minutes.
+- The audit writer with actor types, and the audit checkpoint job every 5 minutes; the lock order of PA-35 (audit lock before ledger lock).
+- The retention function for by-products and its daily job (PA-35; [data-model](../architecture/data-model.md) section 3).
 - The route registry with classes `public`, `member` and `device-upload`; an undeclared route fails CI and is refused at run time.
 - The repeat-key helper; the typed reader of the `config` table; the worker loop and scheduler.
 - `docs/data-dictionary.md` started, with a CI check against the real schema.
@@ -63,13 +64,13 @@ Requirement codes delivered here: QL1 in part (the database half: no login the s
 ## Implementation activities
 
 1. **Database access.** SQLAlchemy 2 with psycopg 3 in `app/core/db/`: one engine per login, a session per request, a transaction helper. The pool size is a typed setting (default 10; checked against the host's connection limit in S03).
-2. **Bootstrap script** (`server/migrations/bootstrap/`): creates `census_release` (owns the schema, may create objects), `census_app` (may connect and use the schema) and `census_erasure` (no login; will own the erasure function), creates the PostGIS extension, and sets default privileges. It is the only step that needs an admin account. It is safe to run twice.
+2. **Bootstrap script** (`server/migrations/bootstrap/`): creates `census_release` (owns the schema, may create objects), `census_app` (may connect and use the schema) `census_erasure` (no login; will own the erasure function) and `census_retention` (no login; owns the retention function), creates the PostGIS extension, and sets default privileges. It is the only step that needs an admin account. It is safe to run twice.
 3. **Alembic** set up to connect only as `census_release`, with the downgrade of every revision raising an error. A pre-check stops with a plain message when PostGIS or a login is missing.
 4. **Revision 0001:** `member` and `device` shells, `ledger_head` with its one row, `ledger_entry`, `submission`, their grants and triggers. **Revision 0002:** `household`, `person`, indexes. **Revision 0003:** `audit_event`, `audit_checkpoint`, `idempotency_key`, `config`, `job`, `job_schedule`, seed rows. Three revisions, so that the from-data test has an earlier schema to start from.
 5. **Append-only triggers** on `submission`, `ledger_entry`, `audit_event` and `audit_checkpoint`: refuse UPDATE, DELETE and TRUNCATE, with the one exception in activity 8. A trigger on `ledger_head` refuses a second row, a delete, a number that does not rise by exactly one and an epoch that falls.
-6. **Ledger service** in `app/modules/ledger/`: `append(event_type, subject_id, content_hash, actor)` inside the caller's transaction, by the rule under Database changes. An event-type registry in code; this stage registers `audit.checkpoint`, and `submission.received` for S08.
+6. **Ledger service** in `app/modules/ledger/`: `append(event_type, subject_id, content_hash, actor)` inside the caller's transaction, by the rule under Database changes, taking the shared audit lock before the head row (PA-35). An event-type registry in code; this stage registers `audit.checkpoint`, and `submission.received` for S08.
 7. **Chain verifier:** `verify_chain(from_no, to_no)` recomputes every entry hash and link and returns the first bad number or none. `verify_submissions` checks each stored hash against its bytes and its ledger entry. `verify_audit_checkpoints` recomputes each checkpoint. S17 schedules them nightly.
-8. **Erasure design.** The trigger on `submission` allows one change only: `erased` false to true with `payload` replaced, `erased_at` and `erasure_request_id` set, and every other column unchanged, and only when the current user is `census_erasure`. Create `erase_household(request_id uuid)` owned by `census_erasure`, security definer, executable by `census_app`, with a body that raises `erasure_not_available`. S39 writes the body. No other code path may blank bytes.
+8. **Erasure design.** The trigger on `submission` allows one change only: `erased` false to true with `payload` replaced, `erased_at` and `erasure_request_id` set, and every other column unchanged, and only when the current user is `census_erasure`. Create `erase_household(request_id uuid)` owned by `census_erasure`, security definer, executable by `census_app`, with a body that raises `erasure_not_available`. S39 writes the body. No other code path may blank bytes. **Retention** (PA-35, engineering default for the mechanism): `prune_byproducts()` owned by `census_retention`, security definer, executable by `census_app`, deletes only what its fixed body lists, by the windows of data-model section 3: `idempotency_key` rows and `job` rows `done` or `failed` older than 30 days here; `push_send`, the `timing`, `session_health` and `measure` rows of `diagnostic_event`, and `already_counted_check` once those tables exist (a missing table is skipped). It returns counts per table; the job `ops.retention` writes one audit entry `retention.pruned` with them. `census_retention` holds DELETE on `idempotency_key` and `job` only; each later stage that creates a listed table grants it DELETE on that table. No append-only table is listed.
 9. **Audit writer** in `app/core/audit/`: `write(action, subject, outcome, reason_code, detail)`; it takes the actor from the request context (member), the worker (system) or `OPERATOR_ID` (technical). Each action declares its allowed detail keys; an undeclared key raises in tests.
 10. **Audit checkpoint job**, every 300 seconds, by the rule under Database changes.
 11. **Route registry** in `app/core/routes/`: the `declare` call, the gate every route passes, the start-up walk (which also refuses to start on live when a `test_only` route is mounted), the CI test. Declare S01's two health routes as `public`.
@@ -100,9 +101,9 @@ Types in words. Every time is a timestamp with zone, set by the server. Every ha
 | `person` | `id` uuid, primary key, from the phone; `household_id` uuid, references `household`; `position` integer; `status` text; `version` integer; `name` text; `name_key` text, null until S37's derivation step fills it; `relation`, `gender`, `lives_where`, `marital_status`, `education`, `studying`, `study_class`, `work` text (codes); `birth_date` date, null; `age_stated` integer, null; `mobile` text, null; `added_answers` jsonb | As `household` |
 | `audit_event` | `id` big integer, identity, primary key; `at` timestamp; `actor_type` text; `actor_id` uuid, null; `actor_label` text, null (the technical person's account name); `action` text; `subject_type` text, null; `subject_id` uuid, null; `device_id` uuid, null; `request_id` text, null; `outcome` text: `ok`, `refused` or `failed`; `reason_code` text, null; `detail` jsonb, null | Added, never changed. IDs, codes and numbers only. Indexes on (`subject_id`, `at`) and (`actor_id`, `at`). |
 | `audit_checkpoint` | `ledger_no` big integer, primary key, references `ledger_entry`; `first_event_id`, `last_event_id` big integer; `row_count` integer; `rows_hash` text; `previous_content_hash` text; `content_hash` text; `at` timestamp | Added, never changed |
-| `idempotency_key` | `id` big integer, identity; `caller_key` text; `route` text (method and path template); `idem_key` text, 8 to 64 characters; `request_hash` text; `status_code` integer, null; `response` jsonb, null; `created_at`, `completed_at` timestamps | Unique on (`caller_key`, `route`, `idem_key`). No delete. |
+| `idempotency_key` | `id` big integer, identity; `caller_key` text; `route` text (method and path template); `idem_key` text, 8 to 64 characters; `request_hash` text; `status_code` integer, null; `response` jsonb, null; `created_at`, `completed_at` timestamps | Unique on (`caller_key`, `route`, `idem_key`). Rows older than 30 days are pruned by the retention function (PA-35); nothing else deletes. The check-in writes none (PA-33). |
 | `config` | `key` text, primary key; `value` jsonb; `value_type` text: `integer`, `text`, `boolean`; `description` text; `updated_at` timestamp; `updated_by` text | Changed only by `tools/ops/config-set`; each change is an audit entry |
-| `job` | `id` big integer, identity; `kind` text; `payload` jsonb (IDs only); `run_at` timestamp; `state` text: `queued`, `running`, `done`, `failed`; `attempts` integer; `max_attempts` integer, default 5; `unique_key` text, null; `locked_at` timestamp, null; `last_error_code` text, null; `created_at`, `finished_at` timestamps | Index on (`state`, `run_at`). Unique on `unique_key` while queued or running. |
+| `job` | `id` big integer, identity; `kind` text; `payload` jsonb (IDs only); `run_at` timestamp; `state` text: `queued`, `running`, `done`, `failed`; `attempts` integer; `max_attempts` integer, default 5; `unique_key` text, null; `locked_at` timestamp, null; `last_error_code` text, null; `created_at`, `finished_at` timestamps | Index on (`state`, `run_at`). Unique on `unique_key` while queued or running. Rows `done` or `failed` for over 30 days are pruned by the retention function (PA-35). |
 | `job_schedule` | `name` text, primary key; `kind` text; `every_seconds` integer, null; `daily_at` time in Indian time, null; `enabled` boolean; `last_slot` timestamp, null | Exactly one of the two timing columns is set |
 | `member` (shell) | `id` uuid, primary key; `created_at` timestamp | S05 adds the rest |
 | `device` (shell) | `id` uuid, primary key; `member_id` uuid, references `member`; `created_at` timestamp | S05 adds the rest |
@@ -114,7 +115,7 @@ Types in words. Every time is a timestamp with zone, set by the server. Every ha
 **Grants to `census_app`.** SELECT and INSERT on every table. UPDATE only on `ledger_head`, `household`, `person`, `member`, `device`, `idempotency_key`, `config`, `job`, `job_schedule`. DELETE, TRUNCATE, REFERENCES and TRIGGER on nothing; no CREATE on the schema. Default privileges give later tables SELECT and INSERT only, so each later migration must state any UPDATE grant.
 
 **The ledger rule** (data-model section 3; never a sequence). `append` does these steps in the caller's transaction:
-1. `SELECT epoch, last_no, last_entry_hash FROM ledger_head WHERE id = 1 FOR UPDATE`.
+1. Take the shared audit lock of the checkpoint rule below (a no-op if this transaction holds it), then `SELECT epoch, last_no, last_entry_hash FROM ledger_head WHERE id = 1 FOR UPDATE`. Lock order (PA-35): the audit lock always before the ledger lock, so a sync item that appends and then audits, and the checkpoint, which holds the audit lock and then appends, never deadlock.
 2. The new number is `last_no + 1`; the previous hash is `last_entry_hash`; `at` is the database clock, cut to microseconds.
 3. `entry_hash` is the SHA-256 of this fixed text (engineering default): the line `ledger-entry-v1`, then one line each for `ledger_no`, `epoch`, `event_type`, `subject_id`, `content_hash`, `previous_hash`, `actor_type`, `actor_id` and `at`. Numbers are decimal, IDs are lower-case with hyphens or empty when null, and `at` is UTC written as `YYYY-MM-DDTHH:MM:SS.ffffffZ`. Lines are joined by a line feed.
 4. Insert the entry; update the head row to the new number and hash.
@@ -123,7 +124,7 @@ The lock is held until the caller commits, so entries commit in number order and
 
 **The audit checkpoint rule** (security section 9). The audit writer takes a shared, transaction-level advisory lock on one fixed key. The checkpoint job takes the same lock exclusively, so no audit row can commit behind a checkpoint. In one transaction it reads the rows with an ID above the last checkpoint's `last_event_id`, in ID order. `rows_hash` is the SHA-256 over one line per row: every column, with `detail` as sorted-key JSON. `content_hash` is the SHA-256 over the line `audit-checkpoint-v1`, the previous checkpoint's `content_hash` (64 zeros for the first), the first and last ID, the count and `rows_hash`. It then calls `append` with `audit.checkpoint` and inserts the `audit_checkpoint` row. With no new rows it writes nothing.
 
-**Seed rows.** `job_schedule`: `audit.checkpoint`, every 300 seconds, enabled. `config`: `worker.poll_seconds` 5, `worker.stale_lock_minutes` 15, `audit.checkpoint_seconds` 300, `repeat_key.min_length` 8.
+**Seed rows.** `job_schedule`: `audit.checkpoint`, every 300 seconds, enabled; `ops.retention`, daily at 04:00 Indian time (engineering default), enabled. `config`: `worker.poll_seconds` 5, `worker.stale_lock_minutes` 15, `audit.checkpoint_seconds` 300, `repeat_key.min_length` 8.
 
 Phone database: none.
 
@@ -170,6 +171,8 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 | Checkpoint | 5,000 audit rows written by 8 writers while checkpoints run: every row is covered by exactly one checkpoint, and `verify_audit_checkpoints` passes; changing one audit row makes it fail and name the checkpoint |
 | Registry | An undeclared fixture route fails `test_every_route_is_declared` and answers 403; a `member` fixture route answers 401; a write route with no repeat rule fails the build; a `test_only` fixture route is mounted in test, and a start configured as live with it mounted is refused |
 | Repeat key | Same key twice: one effect, the same answer. Different body: 409. Missing: 400. Two at once: one effect. |
+| Retention | Seeded rows on both sides of each window: only `idempotency_key` and finished `job` rows past 30 days go; queued and running jobs, every other table and the append-only tables keep every row; one `retention.pruned` audit entry per run; `census_app` still cannot DELETE |
+| Lock order | Checkpoints every second while 8 writers append ledger entries and then write audit entries, for 10 minutes: 0 deadlocks, chain and checkpoints verify |
 | Settings | A missing declared key fails the `config` readiness check; a change through `config-set` is seen within 60 seconds and writes one audit entry |
 | Worker | A due job runs once; a failing job (default `max_attempts` 5) is retried after 1, 5, 30 and 60 minutes and then marked `failed`; a job left `running` past the stale limit is run again; a restart mid-slot queues no second job for the same slot |
 | Migration from data | Build revision 0001, load `synthetic_submissions(200)`, migrate to head: counts and every hash are unchanged and the chain verifies |
@@ -208,6 +211,8 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - [A] `tools/datadict/check` passes on the real schema and fails when a table or column is missing from `docs/data-dictionary.md`.
 - [A] `GET /v1/health/ready` answers 200 with the five new checks passing, and 503 when the database is at an older revision than the code.
 - [A] The server refuses to start when its database login is a superuser or holds DELETE on `submission`.
+- [A] One retention run prunes 100 percent of the seeded `idempotency_key` rows and finished `job` rows older than 30 days, 0 rows younger, 0 queued or running jobs and 0 rows of any other table, and writes exactly 1 `retention.pruned` audit entry (PA-35).
+- [A] With checkpoints every second and 8 writers appending ledger entries that then write audit entries for 10 minutes, PostgreSQL counts 0 deadlocks and the chain and checkpoints verify (PA-35).
 
 ## Completion conditions
 
@@ -218,7 +223,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 
 ## Documentation updates
 
-- `docs/data-dictionary.md` (new): all 13 tables, the grants, the triggers, the two hash rules.
+- `docs/data-dictionary.md` (new): all 13 tables, the grants, the triggers, the two hash rules, the retention function and its list.
 - `server/openapi/v1.json`: the `Idempotency-Key` header and the new codes.
 - `.claude/rules/database.md`: the commands for bootstrap and migration, the default-privileges rule. `.claude/rules/server-api.md`: how to declare a route and a repeat rule. `.claude/rules/access-audit.md`: how to declare an audit action and its detail keys.
 - `docs/architecture/data-model.md` section 2: confirm that the Operations group lists `audit_checkpoint`.
@@ -271,4 +276,6 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21: updated for PA-33, PA-35 (owner's decisions of 2026-12-21): lock order, retention function and job, check-in uses no repeat key.

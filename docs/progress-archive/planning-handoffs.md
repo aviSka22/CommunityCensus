@@ -2,6 +2,28 @@
 
 Older handoff notes from planning sessions, newest first. Moved here unchanged from PROGRESS.md.
 
+## Handoff note moved from PROGRESS on 2026-12-21, when the pre-build review's changes were applied
+
+**2026-12-21. Planning session that applied the owner's changes (Opus model). No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**
+
+- Completed: the owner's four decisions recorded as PA-29 to PA-32, with [ADR-0039](../decisions/0039-lean-server-load.md) and dated "Changed" lines in ADR-0034, and applied to the stage files, six architecture documents, OPEN-QUESTIONS (OQ-31 resolved; two new defaults for the owner to look at), ROADMAP (X01 and X02 dropped; S28 no longer depends on S17), the after-first-release outline, `build_codes.py`, TRACEABILITY and FIELD-VERIFICATION. An independent read-only review found 27 points (none of severity 1); all are fixed or answered in PA-29. After it, the area total of records waiting on phones was kept, because the owner did not ask to drop it, and a daily check of sync volume replaces the dropped phones rule (S45). Criteria were rewritten in place; S45's dropped [F] at position 21 became an [A], so no cited number moved.
+- Tests run: `check_stages.py`: 57 of 57, 0 problems, criteria 813 [A], 123 [F], 93 [X]. `build_codes.py` and `--ids`: exit 0, equal to TRACEABILITY sections 1 and 8. 952 citations and 1,440 links resolve. No dependency points forward. FIELD-VERIFICATION regenerated: FV-S45-05 removed, FV-S51-07 and FV-S55-02 reworded. `restore_model.py`: 0 of 60,000 random histories trim a record the server lacks. No code exists, so no code tests.
+- Stopping point: done and pushed. Nothing is half-written.
+- New questions: none. OQ-31 resolved (PA-30). Row removed: FV-S45-05. New amendments: PA-29, PA-30, PA-31, PA-32.
+- Load review (assessment only, nothing decided or changed). After PA-32 the owner asked what else loads the server without need; the owner will take these to a later session:
+  1. A background sync run checks in even when nothing waits to be sent; Android may wake the app every 15 minutes (S16 activity 10; S17 activity 9).
+  2. Every save starts a run that repeats the check-in, even a minute after the last (sync-protocol section 6; S16; S17).
+  3. Every check-in stores its whole answer in `idempotency_key`, which is never deleted (S02; S17), so a row per contact remains despite PA-32. The largest item.
+  4. `GET /v1/me/assignments` is fetched at every check-in, though roles rarely change (S24 activity 10).
+  5. Every phone sends a daily `timing` and `session_health` event, kept forever (S30; S45).
+  6. OTP delivery statuses are fetched from the SMS provider every few minutes (S45 activity 4); the fall-back measure needs no fetch.
+  7. The overview figures are worked out every 5 minutes (S34, `overview_refresh_seconds`).
+  8. After a push to many members, every phone fetches the inbox at once; no random wait is planned (S26; S41).
+  Reviewed and kept: the check-in at app open, nightly reconciliation and backups, duplicate scoring, quality checks, map and team figures, the record-read audit, announcements, member photos.
+- Remaining: the load review above, when the owner starts it; the owner's instruction to start building; then S01.
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger. If the owner asks for the load review, start from the list above and record any change as a plan amendment. If the owner's instruction to start building is quoted here, start S01; if not, wait.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that the owner has answered OQ-28 or OQ-29; that any Kannada text has been checked by a native reader.
+
 ## Handoff note moved from PROGRESS on 2026-12-21, when the owner's changes were applied
 
 **2026-12-21. Fourth planning revalidation session (Opus model), continued after a usage limit. No stage. Mode at the end: planning, finished; waiting for the owner.**

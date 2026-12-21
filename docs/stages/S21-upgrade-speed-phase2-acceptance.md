@@ -155,7 +155,7 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 - [A] C11. Headless soak: 2,000 households, the store reopened 20 times, the poor connection: the server holds 2,000 submissions with 2,000 distinct IDs and 0 hash differences, the ledger chain verifies and the reconciliation balances.
 - [A] C12. Emulator soak: after 3 force-stops, all 2,000 seeded records are Sent, the waiting count is 0 and the server holds 2,000.
 - [A] C13. The full sync failure suite passes on this build: tiers 1 and 2 on the Android emulator, tier 1 and the fault flows on the iPhone simulator; the failure-table check finds a named passing test for 13 of 13 rows in scope.
-- [A] C14. `offline-day`: in aeroplane mode from a cold start, PIN unlock, 50 households, 2 drafts, 1 change and 3 force-stops; when network returns, 50 of 50 are Sent and none twice.
+- [A] C14. `offline-day`: in aeroplane mode from a cold start, with no unlock asked before collecting (PA-36), 50 households, 2 drafts, 1 change and 3 force-stops; when network returns, 50 of 50 are Sent and none twice.
 - [A] C15. Off, Try and Required behave as S15 states in 3 of 3 flows with the emulator's location; Required with no reading asks for a reason, saves and flags the record.
 - [A] C16. `practice-full`: after 20 practice families the server holds 0 of them, no reminder is posted at 24 or 48 hours, no duplicate warning in real mode names one, 0 "already counted?" requests were made, and, on a production-variant build, the secure flag is off in practice and on straight after.
 - [A] C17. After a guarded sign-out with 12 waiting records and a new sign-in, 12 of 12 upload with equal hashes; the sign-out screen shows the removal sentence in both languages; a reinstalled app starts empty.
@@ -167,11 +167,12 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 - [F] C23. On the reference phone, an upgrade from the Phase 1 build with 3 drafts and 12 waiting records keeps all 15; the 12 upload and the server's hashes equal the manifest's.
 - [F] C24. The device protocol passes on every Android phone and the Android tablet of the device set, each step recorded with model and system version, with no record lost or doubled; the tablet shows the form in a centred column. The iPhones and the iPad follow in S57. Gate G1 (the plan's Stage 2 is accepted only when the sync failure suite passes on every phone in the device set).
 - [F] C25. On the reference phone, 2,000 households seeded offline across 3 restarts all arrive over a throttled link, none twice.
-- [F] C26. Five to eight older members who rarely use apps, in Kannada, after one demonstration: sign in, enrol a family of five, find unsent records, sync. Times and mistakes are recorded; the median time for the family of five is under 10 minutes.
+- [F] C26. Five to eight older members who rarely use apps, in Kannada, after one demonstration: sign in, enrol a family of five, find unsent records, sync. Times and mistakes are recorded; the median time for the family of five is under 10 minutes. That median is the bar; 5 to 8 minutes is the practised figure, not the bar (PA-39).
 - [F] C27. Every problem found in the trial is listed with a severity and a decision; those rated 1 or 2 are fixed and checked again before gate G1.
 - [F] C28. By ear, TalkBack reads every control of the collection flow in order, with the phone set to Kannada and again set to English; on the iPhone simulator, Accessibility Inspector lists the same controls in the same order with their labels in both languages. VoiceOver, which the simulator does not run, is checked by ear on a real iPhone in S57.
 - [F] C29. In direct sunlight, Light theme, on the reference phone, the consent notice, a choice list, the members list, Review and the Saved reference are read without shading the screen (5 of 5).
 - [F] C30. On a physical phone in the test group a new form version arrives at the next open and a record saved before it is accepted; outdoors under Try a reading and its accuracy are stored; indoors under Required with location off the reason is asked and the record saves.
+- [F] C31. Gate G1, before the form is frozen: ten older volunteers each enter two practice families on the reference phone and are timed; the median per family is under 10 minutes; and for every family the three preset answers (gender from the relation, "lives here", who is answering) are checked against what the family said, with every mismatch recorded (PA-39).
 
 **Where each line of the plan's Stage 2 is proven.** Class F rows are in FIELD-VERIFICATION under gate G1.
 
@@ -203,7 +204,7 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 | Failure: the member signs out; the app is uninstalled or its data cleared | A | S19; C17 |
 | Accepted: the sync failure suite passes on every phone in the device set | F | C24 (emulator and simulator: C13) |
 | Accepted: 2,000 households entered offline all arrive | A, F | C11, C12; C25 |
-| Accepted: an older first-time user enrols a family of five in under 10 minutes | F | C26 |
+| Accepted: an older first-time user enrols a family of five in under 10 minutes | F | C26; C31 |
 | Accepted: a new form version arrives; an old-version record is still accepted | A, F | C4; C30 |
 | Accepted: Off, Try and Required behave as written | A, F | C15; C30 |
 | Accepted: an upgrade from the Stage 1 build keeps drafts and waiting records | A, F | C1, C2; C23 |
@@ -274,4 +275,6 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): 10-minute bar, 5 to 8 practised; timed trial; no unlock. C14 and C26 rewritten in place; C31 appended.

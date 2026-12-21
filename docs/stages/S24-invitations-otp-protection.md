@@ -8,9 +8,9 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3). Templat
 
 ## Goal and why it is needed
 
-**Goal.** A leader invites one mobile number to one role over one area, from the app. The invitation lasts 7 days, can be shared again or revoked, and is used once. The leader shares a link from the phone's own share sheet; the link opens a plain page with the store buttons and carries no secret. A code is sent only to a number that holds a live invitation or a membership, and the first sign-in of an invited number makes it a member with its assignment. The OTP limits of security.md section 10 are all enforced, and the second resend goes out through a second SMS provider. Leaders get the Team tab, with Invite and Pending invitations in it.
+**Goal.** A member invites one mobile number to one role over one area, from the app: any member may add a sanchalaka in their own area from Home's "Add a helper" button, with no passcode, approval or limit, and leaders add the roles below them as before (PA-37, [ADR-0042](../decisions/0042-adding-people-and-taking-access-away.md)). The invitation lasts 7 days, can be shared again or cancelled, and is used once; the adder may undo the addition within 30 days. The member shares a link from the phone's own share sheet; the link opens a plain page with the store buttons and carries no secret. A code is sent only to a number that holds a live invitation or a membership, and the first sign-in of an invited number makes it a member with its assignment. The OTP limits of security.md section 10 are all enforced, and the second resend goes out through a second SMS provider. Leaders get the Team tab, with Invite and Pending invitations in it.
 
-**Why.** An invitation is a record tied to one number, and the link alone opens nothing (Part 2, gap 9; Part 4, "Invitation links"). Each level invites the levels below it inside its own area (PE3). OTP flooding, a guessed code and a swapped SIM are the sign-in threats of Part 9, and one SMS route failing on an onboarding day would leave hundreds of new members outside (Part 11; Part 21, risk 17). Until now members were entered by a script (S05).
+**Why.** An invitation is a record tied to one number, and the link alone opens nothing (Part 2, gap 9; Part 4, "Invitation links"). Each level invites the levels below it inside its own area (PE3), and any member may add a sanchalaka in their own area, because a person a member adds is legitimate in a community organisation (PA-37). OTP flooding, a guessed code and a swapped SIM are the sign-in threats of Part 9, and one SMS route failing on an onboarding day would leave hundreds of new members outside (Part 11; Part 21, risk 17). Until now members were entered by a script (S05).
 
 Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; managing them is in a later stage of this phase).
 
@@ -18,8 +18,8 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 
 **In scope.**
 
-- The `invitation` table and four routes: create, list, share again (resend), revoke.
-- The rules of the five invite rows of the Part 4 matrix, through `action_by` on the invited role. Role `owner` maps to `owner.add` and answers `needs_second_person` until S33.
+- The `invitation` table and five routes: create, list, share again (resend), cancel (revoke), undo.
+- The rules of the five invite rows of the Part 4 matrix, with the sanchalaka's cell amended by PA-37, through `action_by` on the invited role. Role `owner` maps to `owner.add` and answers `needs_second_person` until S33.
 - An invitation for a number that is already an active member adds the assignment at once.
 - Conversion: the first OTP sign-in of an invited number creates the member and grants every live invitation's assignment.
 - OTP eligibility by live invitation or active, unfrozen membership, with the one answer `not_invited`.
@@ -27,7 +27,8 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 - The second OTP provider: automatic on the second resend and when the first provider fails; one configuration value to change the order.
 - The invitation page, `GET /join`.
 - The Team tab shell, the Team landing with its People group, Invite, Pending invitations.
-- Step-up proof on create, share again and revoke. Audit of every invitation event.
+- Step-up proof on creating a taluk leader or higher invitation only; none for sanchalakas, hobli leaders, sharing again, cancel or undo (PA-36). Audit of every invitation event.
+- Home's second button, "Add a helper" ("Add people" for leaders), added by this stage to S18's Home screen, the same way S25 completes the profile row: number typed or picked from the phone's contacts, Add, Share.
 
 **Out of scope.**
 
@@ -46,7 +47,7 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 - [S19](S19-app-lock-step-up-sign-out-nudges.md): `require_step_up` on the server; `prove()` and the risky-action sheet on the phone.
 - [S23](S23-permission-retrofit-generated-tests.md): the generator, oracle, request-builder pattern, response recorder and `contact_view`; an entry in `routes.yaml` for every route of S01 to S22.
 
-Reached through them (each TESTED before this stage starts; not extra dependencies): S05 (OTP request and verify routes, `otp_code`, the provider interface, the stand-in route, the "This number is not invited" screen, the script that enters members); S22 (the five invite actions, `invitation.resend`, `invitation.revoke`, `grant_assignment`, `GET /v1/me/assignments`, the generated action table); S14 (the area picker and `area`); S02 (audit, `config`, repeat key).
+Reached through them (each TESTED before this stage starts; not extra dependencies): S05 (OTP request and verify routes, `otp_code`, the provider interface, the stand-in route, the "This number is not invited" screen, the script that enters members); S22 (the five invite actions, `invitation.resend`, `invitation.revoke`, `invitation.undo`, `grant_assignment`, `end_assignment`, `GET /v1/me/assignments`, the generated action table); S14 (the area picker and `area`); S17 (the check-in answer, which carries the roles hash, PA-33); S02 (audit, `config`, repeat key).
 
 **Inputs and stand-ins.**
 
@@ -57,6 +58,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 | The domain the page is served from (D2, D14) | The local stack's address |
 | Kannada wording of the page, the share text and the screens (OQ-16) | Written in the session, marked awaiting review |
 | Organisation name and logo on the page (D17) | S04's placeholders |
+| A system contact picker, if S01's native list lacks one | Add it here and record it in ADR-0028; typing the number always works |
 
 ## Read first
 
@@ -71,14 +73,14 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 1. **Migration**: `invitation`, `otp_attempt`, `otp_lock`, the `config` rows that S05 has not created (below); data dictionary.
 2. **Eligibility.** One function decides whether a number may get a code: an active, unfrozen member, or a pending invitation not past `expires_at`. Unknown, expired, revoked, switched off and frozen all answer `not_invited`, with the same timing and no SMS, as S05 does.
 3. **Create.** `POST /v1/invitations` with the cases under API changes. Role and area level must agree (S22's rule), and the area must lie inside the caller's scope for the invited role's action.
-4. **List, share again, revoke.** Share again restarts the 7 days and adds one to `resend_count`; it is allowed on a pending or expired invitation. Revoke is final.
+4. **List, share again, cancel, undo.** Share again restarts the 7 days and adds one to `resend_count`; it is allowed on a pending or expired invitation. Cancel (the revoke route) is final and allowed only to the inviter or a leader above the inviter, never a peer (PA-37). Undo: the inviter alone, within 30 days of `created_at`, ends the assignment the invitation granted with S22's `end_assignment` (reason `undone_by_adder`); the helper's households stay counted and the people they added stay (PA-38).
 5. **Conversion.** Inside S05's OTP verify transaction: if the number has no member, create one (active); then for every pending, unexpired invitation of that number call `grant_assignment` (S22) and mark the invitation `used` with the member and assignment IDs. An invitation is used once.
 6. **Limits.** Move every OTP limit to the rows of security.md section 10, read from `config`. Where S05 already enforces a row, keep its code and add only the missing rows and tests. Each send, wrong code and refusal writes an `otp_attempt` row. Fifteen wrong codes in a day write an `otp_lock` for 1 hour and an audit entry `otp.number_locked`.
 7. **Second provider.** Within one sign-in attempt the first send and the first resend use the first provider; the second resend uses the second. A send that the first provider refuses goes to the second at once. `otp_primary_provider` swaps the order without a release.
 8. **The page.** `GET /join`: one static page, Kannada first, then English: the organisation's name, two lines of instructions, two store buttons. No script, no cookie, no form, no query value read, no link into the app.
-9. **Team tab shell.** A `(team)` route group, loaded only when opened. The tab shows when the member's roles hold any Team action in the generated action table. The landing shows the People group with the rows the role has.
-10. **Own assignments on the phone.** Phone table `own_profile` (below), filled from `GET /v1/me/assignments` at sign-in and at each check-in, so the tab and the role choices are right at an offline start.
-11. **Invite screen**, with the confirmation sheet and the share sheet. **Pending invitations screen.**
+9. **Team tab shell.** A `(team)` route group, loaded only when opened. The tab shows for hobli leaders and above: a role holding a Team action other than `invite.sanchalaka`. The landing shows the People group with the rows the role has.
+10. **Own assignments on the phone.** Phone table `own_profile` (below), filled from `GET /v1/me/assignments` at sign-in, and again only when the roles hash in the check-in answer differs from the stored one (PA-33), so the tab and the role choices are right at an offline start.
+11. **Invite screen**, with the confirmation sheet and the share sheet. **Pending invitations screen.** **Add a helper**: the Home button and its screen, with the member's own invitations listed below (Share again, Cancel, Undo).
 12. **Permission entries and tests**: `routes.yaml`, request builders, interface tests, flows, screenshot matrix. Documentation updates.
 
 ## Files and modules
@@ -116,16 +118,17 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 
 **`config` rows** added here: `invitation_valid_days` 7; `otp_wrong_codes_day` 15; `otp_lock_minutes` 60; `otp_primary_provider`; `join_store_link_android`, `join_store_link_ios`. S05's rows, which this stage reads and does not add again: `otp_resend_wait_seconds` 30 then 60; `otp_sends_per_number_15min` 3; `otp_sends_per_number_day` 6; `otp_sends_per_phone_hour` 10; `otp_numbers_per_phone_day` 5; `otp_sends_per_address_hour` 60; `otp_numbers_per_address_hour` 30 (and `otp_answer_floor_ms`). The migration inserts a row only when its key does not exist.
 
-**Phone.** New table `own_profile`, one row: `assignments_json` text, `fetched_at` timestamp. Additive; the phone schema version rises by one through the migration runner of S06.
+**Phone.** New table `own_profile`, one row: `assignments_json` text, `roles_hash` text, `fetched_at` timestamp. Additive; the phone schema version rises by one through the migration runner of S06.
 
 ## API changes
 
 | Route | Class and action | Request | Answer | Errors | Repeat key and audit |
 | --- | --- | --- | --- | --- | --- |
-| `POST /v1/invitations` | `role`; `action_by` `role`: `sanchalaka`, `hobli_leader`, `taluk_leader`, `admin` to their invite actions, `super_admin` and `data_team` to `invite.super_admin_data_team`, `owner` to `owner.add`. Subject: area. Step-up. | `mobile`, `role`, `area_id`, `organisation_id` (optional) | `result`: `invited`, `already_invited` or `assignment_added`; `invitation` (`id`, `mobile_last4`, `role`, `area`, `state`, `expires_at`) or `assignment`; `share_link` | 403 `not_allowed`, `needs_second_person`, step-up codes; 404 `not_found` (area outside scope); 409 `already_has_assignment`, `number_inactive_member`; 422 `bad_mobile`, `role_area_mismatch`, `organisation_not_found` | `Idempotency-Key`. Audit `invitation.created` or `assignment.granted`. |
-| `GET /v1/invitations` | `role`; the five invite actions; subject: list | `state` (default `pending` and expired), `cursor`, `limit` 1 to 50 | `items[]`: `id`, `mobile_last4`, `role`, `area`, `organisation`, `state` (`pending`, `expired`, `used`, `revoked`), `created_at`, `expires_at`, `resend_count`, `invited_by` (name only); `next_cursor`; `fetched_at` | 422 `bad_cursor` | A read. No audit. |
-| `POST /v1/invitations/{id}/resend` | `role`; `invitation.resend`; subject: the invitation's area. Step-up. | none | `invitation`; `share_link` | 404 `not_found`; 409 `invitation_closed` | `Idempotency-Key`. Audit `invitation.resent`. |
-| `POST /v1/invitations/{id}/revoke` | `role`; `invitation.revoke`. Step-up. | `reason_code`: `wrong_number`, `not_needed`, `other` | `invitation` | 404 `not_found`; 409 `invitation_closed`; 422 `bad_reason` | `Idempotency-Key`. Audit `invitation.revoked`. |
+| `POST /v1/invitations` | `role`; `action_by` `role`: `sanchalaka`, `hobli_leader`, `taluk_leader`, `admin` to their invite actions, `super_admin` and `data_team` to `invite.super_admin_data_team`, `owner` to `owner.add`. Subject: area. Step-up for `taluk_leader` and above only (PA-36). | `mobile`, `role`, `area_id`, `organisation_id` (optional) | `result`: `invited`, `already_invited` or `assignment_added`; `invitation` (`id`, `mobile_last4`, `role`, `area`, `state`, `expires_at`) or `assignment`; `share_link` | 403 `not_allowed`, `needs_second_person`, step-up codes; 404 `not_found` (area outside scope); 409 `already_has_assignment`, `number_inactive_member`; 422 `bad_mobile`, `role_area_mismatch`, `organisation_not_found` | `Idempotency-Key`. Audit `invitation.created` or `assignment.granted`. |
+| `GET /v1/invitations` | `role`; the five invite actions; subject: list; a member whose only invite action is `invite.sanchalaka` sees their own invitations (engineering default) | `state` (default `pending` and expired), `cursor`, `limit` 1 to 50 | `items[]`: `id`, `mobile_last4`, `role`, `area`, `organisation`, `state` (`pending`, `expired`, `used`, `revoked`), `created_at`, `expires_at`, `resend_count`, `invited_by` (name only); `next_cursor`; `fetched_at` | 422 `bad_cursor` | A read. No audit. |
+| `POST /v1/invitations/{id}/resend` | `role`; `invitation.resend` (the inviter); no step-up (PA-36). | none | `invitation`; `share_link` | 404 `not_found`; 409 `invitation_closed` | `Idempotency-Key`. Audit `invitation.resent`. |
+| `POST /v1/invitations/{id}/revoke` | `role`; `invitation.revoke` (inviter or a leader above; PA-37). No step-up. | `reason_code`: `wrong_number`, `not_needed`, `other` | `invitation` | 403 `condition_not_met` (a peer); 404 `not_found`; 409 `invitation_closed`; 422 `bad_reason` | `Idempotency-Key`. Audit `invitation.revoked`. |
+| `POST /v1/invitations/{id}/undo` | `role`; `invitation.undo` (the inviter). No step-up. | none | `invitation`, `assignment_ended_at` | 403 `condition_not_met`; 409 `undo_window_passed` (after 30 days), `not_used` | `Idempotency-Key`. Audit `invitation.undone`, `assignment.ended`. |
 | `GET /join` | `public` | none | The page (HTML) | none | A read. No audit. |
 
 - **Create, by case.** New number: a pending invitation. The same number, role and area already pending: `already_invited` with the existing row. An active member: the assignment is granted at once (`assignment_added`); the member's name is returned only if the caller could already see that member (S23's contact view). A switched-off member: `number_inactive_member`.
@@ -139,13 +142,15 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 | --- | --- | --- | --- | --- | --- |
 | Team landing (shell) | Hobli leaders and above; the Team tab | Shape of rows | Not applicable: People always has Invite | Rows show; each says it needs network | "Could not load. Nothing was changed." with Try again |
 | Invite | Team landing, People | None needed | Not applicable | Says it needs network; keeps what was typed | The server's sentence; the form stays filled |
+| Add a helper | Every member; Home's second button | None needed | Own list: "No one added yet" | Says it needs network; keeps what was typed | The server's sentence; the form stays filled |
 | Pending invitations | Team landing, People | Shape of rows | "No invitations are waiting" with Invite | Needs network and says so; shows no old list | As Team landing |
 
 - **Invite.** Three questions in one scroll: mobile number (number keypad; Kannada digits converted); role, as choice rows holding only the roles the member may invite; area, the picker of S14 limited to the member's own areas and the level the role needs. Main button: Invite.
-- **Confirmation** (the risky-action sheet): the number in groups of digits, the role and the area in words, "This person will be able to sign in and collect." Then the PIN or fingerprint.
+- **Confirmation** (the risky-action sheet): the number in groups of digits, the role and the area in words, "This person will be able to sign in and collect." Then, for a taluk leader or higher only, "Confirm it is you" (PA-36).
 - **Success**: a tick, "Invitation ready", and Share. Share opens the phone's share sheet with two lines in Kannada and English and the link. A second button, Invite another, keeps the role and area.
 - **Already a member**: "This person is already a member. The new role has been added." No share step.
-- **Pending invitations.** Each row: last four digits, role, area, "expires in 3 days" or "expired", who invited. Actions: Share again, Revoke (with a reason and the PIN).
+- **Pending invitations.** Each row: last four digits, role, area, "expires in 3 days" or "expired", who invited. Actions: Share again; Cancel, with a reason, for the inviter and leaders above the inviter; Undo for the inviter within 30 days.
+- **Add a helper.** Mobile number (typed, or picked from contacts), Add, then Share. Role is sanchalaka and area is the member's own; a leader's "Add people" opens Invite. No passcode, approval or waiting list (PA-37).
 - The tab bar shows Team between My entries and Announcements, for leaders only. A sanchalaka and the data team see three tabs.
 - Wording keys under `team.*`, `invite.*`, `pending.*`, `join.*` (the share text), and the new OTP limit codes under `otp.*`.
 
@@ -162,13 +167,13 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 
 ## Tests
 
-- **Generated permission cases** for the four `role` routes (33 each), including: a taluk leader cannot invite a taluk leader; a hobli leader invites only sanchalakas in their hobli; an admin cannot invite outside their district; the data team invites nobody.
+- **Generated permission cases** for the four `role` routes (33 each), including: a sanchalaka invites a sanchalaka in their own area only; a peer cannot cancel a peer's invitation; a taluk leader cannot invite a taluk leader; a hobli leader invites only sanchalakas in their hobli; an admin cannot invite outside their district; the data team invites nobody.
 - **Interface (pytest, real PostgreSQL).** Create: each case and each error; repeat with the same key. Expiry: with the clock moved 7 days and 1 second, the number gets `not_invited`. Revoke, then a code request: `not_invited`, 0 messages at the stand-in. S05's eligibility cases (unknown, switched off, frozen) still answer `not_invited` with identical bodies. Used once: after conversion the invitation is `used` and a second member cannot be made from it. Two invitations for one number: both assignments exist after one sign-in. Share again on an expired invitation: the number is admitted again. Role `owner`: `needs_second_person`.
 - **Forwarded link.** A number with no invitation asks for a code: `not_invited`; the stand-in providers hold 0 messages for it.
 - **Limits**, one test per row of security.md section 10 that concerns OTP, with a frozen clock; the hall case: 30 different numbers from one address in an hour pass and the 31st is refused; 15 wrong codes lock the number for 60 minutes.
 - **Providers.** Send 1 and 2 reach `standin_a`, send 3 reaches `standin_b`; with `standin_a` failing, send 1 reaches `standin_b`; the configuration value swaps the order.
 - **The page.** The source holds no script tag, form, cookie header, number or identifier; it is the same bytes for any query string.
-- **Maestro, emulator.** `team-tab-by-role` (7 roles: 3 or 4 tabs); `invite-sanchalaka` (invite, confirm with PIN, the share text captured by a test-build hook, pending row, revoke); `invited-first-sign-in` (a clean install signs in with the invited number and holds the assignment); `not-invited`.
+- **Maestro, emulator.** `team-tab-by-role` (7 roles: 3 or 4 tabs); `invite-sanchalaka` (invite, no passcode, the share text captured by a test-build hook, pending row, cancel); `add-helper-home` (a sanchalaka adds a sanchalaka from Home by a picked contact, shares, undoes); `invited-first-sign-in` (a clean install signs in with the invited number and holds the assignment); `not-invited`.
 - **Load marker.** In a sanchalaka's session no module under `screens/team/` is evaluated.
 - **Screenshot matrix** for the three screens and the two sheets. Fixtures: the permission world; `invitations-mixed` (pending, expired, used, revoked).
 
@@ -177,7 +182,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 | What goes wrong | What the system does |
 | --- | --- |
 | The link is forwarded to someone else | They see the page and the store. Their number gets no code. |
-| The leader typed a wrong number | Revoke it. If that person already signed in, a leader switches them off (S27). |
+| The member typed a wrong number | Cancel it. If that person already signed in, the adder undoes it within 30 days; after that, S27's request. |
 | The first SMS provider is down | The second carries the code; the technical team can swap the order. Members who already have a PIN are not affected. |
 | An invitation is revoked after the link was shared | The number gets `not_invited` |
 | The inviter is moved or switched off before the invitee signs in | The invitation stands: access follows the area, not the inviter (Part 4) |
@@ -188,7 +193,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 
 ## Acceptance criteria
 
-- [A] The generated cases for the four routes pass: 132 cases, 0 differences from the oracle.
+- [A] The generated cases for the five `role` routes pass: 165 cases, 0 differences from the oracle.
 - [A] For each of the 7 roles, the roles offered on Invite equal the roles the matrix lets that role invite, and the server refuses every other role and every area outside the caller's own.
 - [A] An invitation is refused 7 days and 1 second after creation, and admitted again after Share again.
 - [A] After revoke, a code request for that number answers `not_invited` and the providers hold 0 messages.
@@ -200,12 +205,16 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - [A] The page source holds no script, form, cookie, number or identifier, and is byte-identical for any query string.
 - [A] `team-tab-by-role` shows 4 tabs for owner, super admin, admin, taluk leader and hobli leader, and 3 for sanchalaka and data team.
 - [A] In a sanchalaka's session on the emulator's release build, the Team load marker stays unset.
-- [A] Create, share again and revoke are refused without a step-up proof and each writes 1 audit entry holding no number.
-- [A] Screen checklist for Team landing, Invite and Pending invitations: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
-- [A] The five routes are in the route registry, `routes.yaml` and the OpenAPI snapshot; the PE8 scan of S23 still finds 0.
+- [A] Creating a taluk leader or higher invitation is refused without a step-up proof; creating a sanchalaka or hobli leader invitation, sharing again, cancel and undo need none (PA-36); each writes 1 audit entry holding no number.
+- [A] Screen checklist for Team landing, Invite, Pending invitations and Add a helper: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
+- [A] The six routes are in the route registry, `routes.yaml` and the OpenAPI snapshot; the PE8 scan of S23 still finds 0.
 - [F] On two real phones: a leader shares an invitation to WhatsApp, the second phone opens the link, sees the page in Kannada and English, and signs in with the invited number.
 - [X] A real code is delivered through each of the two SMS providers on the test environment (stand-in now: the two stand-in adapters).
 - [X] The page is served at the organisation's address with the real store links (stand-in now: the local stack and placeholder links).
+- [A] In `add-helper-home` a sanchalaka adds a sanchalaka from Home in 3 steps (number, Add, Share) with 0 passcode prompts and 0 approval steps.
+- [A] An unused invitation is cancelled by its inviter and by a leader above the inviter, and a peer's cancel is refused (3 cases).
+- [A] The inviter's undo ends the assignment on day 29 and answers `undo_window_passed` on day 31; anyone else's undo is refused; the helper's households stay counted.
+- [A] Over 10 check-ins with an unchanged roles hash the phone calls `GET /v1/me/assignments` 0 times; after a role change, once.
 
 ## Completion conditions
 
@@ -226,7 +235,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 
 - **S25** starts onboarding where conversion ends, adds name and photo columns to `own_profile`, and completes the profile of a member who has no name yet.
 - **S26** sends the "number locked" notice from the `otp.number_locked` event, and treats a sign-in on a second phone.
-- **S27** uses `replaces_assignment_id` and the invite route when a leader is replaced by a new number. **S28** fills the other groups of the Team landing and adds the organisation choice to Invite.
+- **S27** uses `replaces_assignment_id` and the invite route when a leader is replaced by a new number, and applies its last-role rule after an undo. **S28** fills the other groups of the Team landing and adds the organisation choice to Invite.
 - **S33** replaces `needs_second_person` for role `owner` with an approval request, using state `awaiting_approval`. **S36** opens Invite from the taluk card with the area filled in.
 - Stand-ins left: stand-in SMS adapters (real providers at gate G1); placeholder store links and page address (gate G1); Kannada awaiting review (gate G1).
 
@@ -265,5 +274,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+- 2026-12-21: updated for PA-33, PA-36, PA-37 (owner's decisions of 2026-12-21): any member adds sanchalakas from Home; cancel, undo; fewer step-ups.
 
 Session log (newest first): none yet.

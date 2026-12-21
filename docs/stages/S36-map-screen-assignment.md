@@ -82,7 +82,7 @@ None on the server. Phone database: none. The bundle is a read-only asset; figur
 
 ## API changes
 
-None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_id}/card`, S28's `GET /v1/members`, S27's `POST /v1/members/{id}/assignments` (with `Idempotency-Key` and step-up) and S24's `POST /v1/invitations`. Their contracts are unchanged; their request builders and generated cases come from the stages that built the routes (S24, S27, S28, S35) and S23's generator.
+None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_id}/card`, S28's `GET /v1/members`, S27's `POST /v1/members/{id}/assignments` (with `Idempotency-Key`; step-up only when the role is taluk leader or higher, PA-36) and S24's `POST /v1/invitations`. Their contracts are unchanged; their request builders and generated cases come from the stages that built the routes (S24, S27, S28, S35) and S23's generator.
 
 ## UI and UX
 
@@ -95,14 +95,14 @@ None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_
 - **Breadcrumb**: "Karnataka" or "Karnataka > Mandya"; Back from a district returns to the state view on the same screen. The rule of three steps holds: Team, Map, card.
 - **Views**: two chips, Staffing and Activity. Staffing words: "No admin", "No taluk leader", "No sanchalakas", "Staffed". Activity words: "Entries in the last 7 days", "Quiet 7 to 14 days", "Quiet more than 14 days", "Not started". The legend shows each pattern with its words and the figures' time.
 - **Card**: taluk and district names; admins (with organisation names), organisations with their leads, taluk leaders, each list up to 20 with "and 6 more"; "Sanchalakas: 12 invited, 9 active"; "Households counted"; "Waiting on phones, as last reported" apart from the count; "Last entry on 12 March"; refreshed time. Buttons, only where `can` allows: Assign an admin, Assign a taluk leader, Assign a sanchalaka. No mobile number appears anywhere on the map or card.
-- **Assign**: "Someone already a member" or "Invite a new number". The member picker shows name, role and area; the sheet says "{name} will be taluk leader of {taluk}" and asks for the PIN or fingerprint.
+- **Assign**: "Someone already a member" or "Invite a new number". The member picker shows name, role and area; the sheet says "{name} will be taluk leader of {taluk}" and asks "Confirm it is you" only for taluk leader and above; adding a sanchalaka or hobli leader asks for no passcode (PA-36).
 - Keys under `map.*`, `mapLegend.*`, `talukCard.*`, `assign.*`, `selfCheck.map.*`.
 
 ## Security and privacy
 
 - The server decides scope and every assignment; the screen only hides what S35's answers and `can` flags rule out. A taluk leader's app never requests the state or a district.
 - The map shows areas, never a household. Figures and names fetched here are never written to disk.
-- Assignments need the step-up proof and are audited by S27's route. Nothing new is logged on the phone beyond the timings, which hold no names.
+- Assignments of taluk leader and above need the step-up proof; sanchalaka and hobli leader assignments need none (PA-36). All are audited by S27's route. Nothing new is logged on the phone beyond the timings, which hold no names.
 
 ## Tests
 
@@ -144,6 +144,7 @@ None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_
 - [F] On the reference phone the first draw takes under 1 second, district to taluks under 0.33 seconds, and a taluk card under 1 second.
 - [F] A super admin assigns a taluk leader from the map on the reference phone, and the map responds within those limits.
 - [F] A native reader checks the district and taluk names as they appear on the map and the card (before G2).
+- [A] Assigning or inviting a sanchalaka or hobli leader from the card asks for no step-up (0 prompts, 2 of 2), and assigning a taluk leader without a step-up proof is refused (PA-36).
 
 ## Completion conditions
 
@@ -196,3 +197,4 @@ None. The screen uses S35's `GET /v1/map/figures` and `GET /v1/map/taluks/{area_
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-21: updated for PA-36 (owner's decision of 2026-12-21): no step-up when the map adds a sanchalaka or hobli leader.

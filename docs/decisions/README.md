@@ -59,3 +59,7 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0037](0037-collection-flow-clarifications.md) | Collection flow clarifications | Engineering default |
 | [0038](0038-roadmap-of-57-stages.md) | A roadmap of 57 stages | Engineering default |
 | [0039](0039-lean-server-load.md) | Lean server load: what phones report and what the server keeps | Owner requirement (PA-32); details are engineering defaults |
+| [0040](0040-household-first-sync-and-check-in-reports.md) | A household is sent first; the check-in stores a report, not an answer | Owner decision (PA-33); details are engineering defaults |
+| [0041](0041-sessions-that-never-interrupt-collection.md) | Sessions that never interrupt collection | Owner decision (PA-34); details are engineering defaults |
+| [0042](0042-adding-people-and-taking-access-away.md) | Easy to add, two to stop, a panel for objections | Owner decision (PA-37, PA-38); details are engineering defaults |
+| [0043](0043-the-lock-guards-saved-families-not-collecting.md) | The lock guards saved families and leaders' work, not collecting | Owner decision (PA-36); details are engineering defaults |

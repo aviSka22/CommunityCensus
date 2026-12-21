@@ -19,7 +19,7 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 
 - One versioned interface. Version 1 (`/v1`) stays alive for the whole census. Never break a released route; add instead.
 - The OpenAPI file is committed. CI fails on a removed or changed route or field. The app's types are generated from it.
-- Every write carries a unique key, so a repeat is harmless.
+- Every write carries a unique key, so a repeat is harmless. The check-in carries none: it repeats safely by its file counter and event IDs (`docs/architecture/sync-protocol.md` section 4, PA-33).
 - Lists come in pages. The area limit is applied in the query before anything is returned.
 - Errors carry a code and parameters, which the phone words from its own language files; a fallback sentence in both languages is shown only for a code the phone does not know (PA-26; system-overview, "Errors"). No stack traces or internal names in responses.
 - Phones fetch only what changed since their last contact.
