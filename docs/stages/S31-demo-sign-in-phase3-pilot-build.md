@@ -157,7 +157,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 | The preflight finds a placeholder or a CI key | The upload is refused and the missing input is named |
 | The store rejects the closed test | The reason is recorded in the acceptance record; a fixed build with a higher number follows |
 | The Apple account is not ready | The pilot runs on Android only. This is recorded, and iPhone members join at G3. |
-| The iPhone checks for the pilot have not passed | iPhones are not in the pilot yet; they join once that row passes, or at G3 |
+| The iPhone checks for the pilot have not passed | The pilot starts on Android only. iPhones join later only when the row's iPhone checks pass and are recorded as a further result of that row, or at G3 |
 | A TestFlight build nears its 90 days | The runbook sets a date by which every pilot iPhone has synced and a newer build is on the channel (release-and-operations section 4) |
 | The hosted restore does not verify | Gate G1 does not open. It is treated as an incident. |
 | A Stage 3 item fails | A fix is rated by severity; the item is run again on a new candidate. The test is never weakened. |
@@ -195,12 +195,12 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - [X] A real OTP arrives by SMS on the first route and, on the second resend, by the second route. Stand-in: the stand-in OTP route. Runbook part H.
 - [F] On a real Android phone, a person examines a sanchalaka's app storage with developer tools and finds one encrypted database and no readable name or number.
 - [F] On the reference phone, a person walks the Phase 3 script: invite by the share sheet into WhatsApp, onboarding, 5 households offline, sync, and a lost-phone report by the leader.
-- [F] Only if iPhones join the pilot: before any pilot iPhone holds a real family, S21's device protocol passes on a physical iPhone with the TestFlight build, with 0 records lost or doubled, and on that iPhone a reinstall starts as a first run and the code is offered by autofill; otherwise it is recorded that the pilot runs on Android only (Part 16, test 4: the sync failure tests on real phones at every release). Gate G1.
+- [F] Only if iPhones join the pilot: before any pilot iPhone holds a real family, S21's device protocol passes on a physical iPhone with a preview build of the same commit against hosted test (the protocol needs the self-check screen and fault switches, which the pilot build does not carry; S57 runs S53's protocol the same way), with 0 records lost or doubled; and on that iPhone the pilot build installs from TestFlight, a reinstall starts as a first run, and the code is offered by autofill. Otherwise it is recorded that the pilot runs on Android only (Part 16, test 4: the sync failure tests on real phones at every release). Gate G1.
 
 ## Completion conditions
 
 - `docs/release-records/phase3-acceptance.md` lists every row of the table under Tests with its result, command and CI run.
-- `pilot-build.md` has parts A (inputs present: OQ-22, hosts, keys by secret name), B (closed track; its tester list holds the pilot members' Google account addresses, collected with each member's consent by a named committee person, kept only in the Play console's tester list or a Google Group the committee holds, never in the repository, and removed after G2), C (TestFlight), D (demonstration members on hosted test), E (store links), F (hosted restore: a restore target made by hand inside the live account under PA-13's rules, S03's restore-and-verify run into it, the target destroyed and the destruction logged; the same steps, with the migration run against the target, rehearse any table change released to live before S44 automates both), G (smoke), H (real OTP, both routes), and a last part: seed the first owners on live, flag the pilot group and the form test group, and set the TestFlight date.
+- `pilot-build.md` has parts A (inputs present: OQ-22, hosts, keys by secret name), B (closed track; its tester list holds the pilot members' Google account addresses, collected with each member's consent by a named committee person, kept only in the Play console's tester list or a Google Group the committee holds, never in the repository, and removed after G2), C (TestFlight), D (demonstration members on hosted test), E (store links), F (hosted restore: a restore target made by hand inside the live account under PA-13's rules, S03's restore-and-verify run into it, the target destroyed and the destruction logged; the same steps, with the migration run against the target, rehearse any table change released to live before S44 automates both; and if live itself must be restored before S44 exists: stop the API and the worker, restore, record the restore with S17's `record-restore` from the copy's manifest, run S17's `raise-epoch` first, then `tools/erasure/reapply` once S39 is on live, reconciliation and the smoke test, and only then start the API and the worker), G (smoke), H (real OTP, both routes), and a last part: seed the first owners on live, flag the pilot group and the form test group, and set the TestFlight date.
 - The plan's "Before moving on" steps (the lawyer's review, pilot members invited through the app, Avi and the committee agreeing to start) are inputs and the sign-off of gate G1. They are not conditions of this stage.
 
 ## Documentation updates
@@ -208,7 +208,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - `docs/data-dictionary.md` (`member.is_demo`). The OpenAPI snapshot (no change expected; the contract check confirms it).
 - `docs/architecture/screen-map.md` (Home: the demonstration banner; about: the line). `ops/runbooks/pilot-build.md` (new); `first-deploy.md` (link to part F); `ops/secrets-inventory.md` (the fixed code, with holders and how it is changed).
 - `.claude/rules/access-audit.md`: the demonstration guards. `.claude/rules/ops.md`: the acceptance and preflight commands.
-- `docs/FIELD-VERIFICATION.md`: the seven [X] and two [F] rows. ADR-0029: the two profiles of the production variant.
+- `docs/FIELD-VERIFICATION.md`: the seven [X] and three [F] rows. ADR-0029: the two profiles of the production variant.
 
 ## Handoff
 

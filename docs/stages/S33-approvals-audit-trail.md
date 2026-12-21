@@ -137,7 +137,7 @@ All four are class `role`; the action is taken from the request's kind through t
 
 **Eligibility**, checked in this order inside `decide`: the kind is enabled; the request is waiting and not past `expires_at`; the caller's live assignments give the kind's confirm action over `area_id` (otherwise `not_found`), and for `bulk_switch_off` over each member named; the caller is not the requester and not in `excluded_member_ids`; the caller has not decided this request; the caller's role can still fill a place (`must_include_roles`); the step-up proof is good. A decline by one eligible person closes the request. `waiting_for_me` lists exactly the requests that pass the first five tests, with the area limit inside the query.
 
-**Changed routes.** S24's invite route with role `owner`, and S27's switch-off route when the call would pass the cap (this call's members plus the caller's switch-offs in the window), now answer 202 with `approval_request_id` instead of `needs_second_person` or the cap refusal.
+**Changed routes.** S24's invite route with role `owner`, and S27's switch-off route when the call would pass the cap (this call's members plus the caller's switch-offs in the window), now answer 202 with `approval_request_id` instead of `needs_second_person` or the cap refusal. S27's role-ending and replacement routes keep the `bulk_cap` refusal when ending a last role would pass the cap (engineering default): many members are switched off in bulk through the switch-off route's request first, and their roles are ended after.
 
 ## UI and UX
 
@@ -173,7 +173,7 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 | Several confirmers | Interface | Erasure: super admin then super admin answers `role_needed`; super admin then owner completes. The test kind's core variant: two confirmers of its role answer `role_needed`; one of them and an owner complete. The real `form_change` is proved in S56, which builds `core_questions_only`. |
 | Atomic effect | Interface | An effect that raises leaves no decision row and the request waiting; an effect that reads its request sees it `approved` with its confirmations |
 | Expiry | Interface, injected clock | Reminder once at 48 hours; expired at 7 days and then refused; an erasure request stays waiting with `expiry_count` 1 and a new date |
-| New owner; bulk switch-off | Interface | One owner alone cannot add an owner; a second can. 20 members switch off at once; 21 wait for a second person; 15 and then 6 within the window: the second call waits for a second person; the proposer and the members named cannot confirm. |
+| New owner; bulk switch-off | Interface | One owner alone cannot add an owner; a second can. 20 members switch off at once; 21 wait for a second person; 15 and then 6 within the window: the second call waits for a second person; the proposer and the members named cannot confirm. With 20 switch-offs in the window, ending another member's last role is still refused `bulk_cap`, not turned into a request. |
 | Lists | Interface | `waiting_for_me` equals the set that `decide` would accept, for every member of the fixture |
 | Audit catalogue | Generated | One passing test per catalogued action; 0 routes without an action; 0 risky routes without step-up |
 | Audit at volume | Database | 1,000,000 synthetic audit rows: checkpoints verify; one altered row is found |

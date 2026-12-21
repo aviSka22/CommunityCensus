@@ -134,7 +134,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 | A member enters a real family while in practice | The banner on every step and the Saved screen both say it was not sent or counted, and say to enter it again with Add household |
 | A member in real mode thinks it is practice | No banner; the Saved screen shows the household reference |
 | The app is killed during practice | Practice is over at the next start. The leftover file is not read and is emptied at the next Start practice. Real drafts and records are untouched. |
-| The practice key is missing or the file is unreadable | The file is made again and practice starts. Nothing is set aside and nothing is reported at check-in. |
+| The practice key is missing or the file is unreadable | The file is made again and practice starts. No `key_absent` or `file_unreadable` event is reported at check-in. |
 | The phone is nearly full | The same warning as before a real form. A failed write ends practice with the error state; real data is intact. |
 | Sign-in expired, or no network | Practice works in full |
 | The minimum app version blocks new collection | Practice stays available (engineering default: it collects nothing) |
@@ -154,7 +154,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - [A] After a force-stop at step 3 of a practice form, the app opens on Home with no banner, the session value is off, no practice draft is offered anywhere, and all 5 saved records and 2 drafts of the fixture have identical hashes.
 - [A] After a kill with 3 practice families held, the next Start practice begins with 0 rows.
 - [A] Across 100 start and finish cycles and one forced recreate, the member's database file, its key and every record hash are unchanged, and the fenced functions refuse a member database name (unit).
-- [A] With the practice key removed, and with the file made unreadable, Start practice succeeds, and the check-in reports no set-aside file.
+- [A] With the practice key removed, and with the file made unreadable, Start practice succeeds, and the check-in reports no `key_absent` or `file_unreadable` event.
 - [A] The seeded import violation fails the build, and the type test shows the sync engine and the read models refuse the practice store.
 - [A] With 0 real records waiting and 5 practice families held, the waiting queries return 0 after 24 and 48 hours, and no reminder is scheduled and no Home banner shows.
 - [A] On a production-variant build on the CI emulator, the secure flag is absent on every screen under the practice provider and present on Review in real mode straight after Finish practice.

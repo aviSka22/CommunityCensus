@@ -72,7 +72,7 @@ Reached through them, not direct dependencies: S04 (scaffold, step header, list 
 5. **Members list.** The running list (name, relation, age, a mark when a member has a problem), Add family member, tap to edit, Remove after a dialog that names the member.
 6. **Member form.** The member-scope core questions for one person in one `FormStep`, with the age rules. Save member returns to the list.
 7. **Added questions.** One screen for added questions of the household scope, shown after Household questions; and the same screen for added member questions, shown after the Member form. Skipped when the version has none.
-8. **Who is answering.** The last screen of step 4: the members aged 18 or over, by the age or birth date given, as choice rows (the picker beyond seven). Mandatory. If no member is 18 or over, the screen says that an adult of the family must answer, and the record cannot be saved until one does (master plan Part 9, "the adult who answered").
+8. **Who is answering.** The last screen of step 4: the members aged 18 or over, by the age or birth date given, as choice rows (the picker beyond seven). Mandatory (master plan Part 9, "the adult who answered"). If no member is 18 or over, a household headed by a child, the screen lists every member; Part 7's soft check `head_under_18` already flags such a record, and it is saved as Part 7 allows (engineering default). Whether such a household may be recorded, and who consents for it, is put to the lawyer (D3).
 9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The review-step questions of the definition follow, then the tick row "I am at the family's home", then Save. Save runs `checkAll`, builds `finalAnswers` and calls the record store's `save(draftId, finalAnswers)` (S06), the one Save there is. The bytes carry the passed soft-check codes in `flags` (from `finalAnswers`) and the tick row as `at_home`, which the flow passes to Save with the final answers: `yes` when ticked, `no` when not (byte format 1, S06). S08's projector maps both to the register.
 10. **Saved.** Tick, reference in large text, Add next household (main), Done (to Home).
 11. **`lastPlace()`.** A record-store read: the place IDs of the member's most recent saved household or open draft.
@@ -133,7 +133,7 @@ All six screens work fully offline (W) and use the screen scaffold. Entry is Add
 | Flow | Jest: next, back, go to a question, answer | Every answer reaches the draft before the step changes; back never loses an answer |
 | Head and member 1 | Jest and component tests | Head typed once; member 1 pre-filled; a later edit in either place shows in both; saved bytes hold the same name under both codes |
 | Members | Component tests | Add, edit, remove (with the dialog); member 1 cannot be removed; the list and Review show the final set |
-| Who is answering | Component test | Lists exactly the current members aged 18 or over; blocks Next when empty; with every member under 18, shows the adult-must-answer message and Save stays refused; a removed member, or one whose age is changed below 18, is no longer the answer |
+| Who is answering | Component test | Lists exactly the current members aged 18 or over; with every member under 18, lists every member and the record carries `head_under_18`; blocks Next when nothing is chosen; a removed member, or one whose age is changed below 18 while an adult is listed, is no longer the answer |
 | Review | Component tests | One row per asked question; "Not answered" shown; a change returns to Review; a newly visible question is asked first; the tick row saves `at_home` `yes`, and no tick saves `no` |
 | Checks on screen | Maestro `checks-on-screen`, fixtures `family-of-sixteen` | Each reachable hard check blocks with its text; a prepared draft with no head is refused at Save; each soft check passes with one tap and the saved bytes carry its flag |
 | Whole flow | Maestro `enrol-five` on the Android emulator and the iPhone simulator, aeroplane mode, Kannada then English | A five-member household is saved; the reference shows; Add next household opens with the same place |
@@ -176,7 +176,7 @@ All six screens work fully offline (W) and use the screen scaffold. Entry is Add
 - [F] On the reference phone, release build: Add household opens in under 1 second, a step changes in under a third of a second, and Save completes in under 1 second (self-check screen, median of 10 each).
 - [F] A trained tester enrols `family-of-five` in 6 minutes or less on the reference phone, in Kannada, with the network off.
 - [F] With TalkBack on and Extra large text, a tester completes a five-member household in Kannada and in English; every control and every problem is spoken.
-- [A] "Who is answering" offers only members aged 18 or over; a household whose members are all under 18 cannot be saved, and the screen says that an adult of the family must answer (Part 9).
+- [A] "Who is answering" offers only the members aged 18 or over when the household has one (Part 9); when every member is under 18, it offers every member and the saved record carries the soft-check flag `head_under_18` (Part 7; D3).
 
 ## Completion conditions
 
@@ -204,7 +204,7 @@ All six screens work fully offline (W) and use the screen scaffold. Entry is Add
 | ID | Effect on this stage |
 | --- | --- |
 | D4 | Default adopted: the screens draw form version 1; the three additions are in it. Final content before G1. |
-| D3 | Input with stand-in: "Who is answering" lists the members aged 18 or over (Part 9, "the adult who answered"); the lawyer's view may add a rule before G1, including for an adult respondent who is not a child's parent or guardian |
+| D3 | Input with stand-in: "Who is answering" lists the members aged 18 or over (Part 9, "the adult who answered"), and every member only when none is; the lawyer's view may add a rule before G1, including for a household with no adult and for an adult respondent who is not a child's parent or guardian |
 | OQ-16 | Input with stand-in: Kannada wording awaits a native reader before G1 |
 
 ## Master plan sections implemented

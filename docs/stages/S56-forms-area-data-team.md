@@ -179,7 +179,7 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 - [A] Re-test of S41 (TRB-20): publishing and withdrawing each alert every owner exactly once and appear in the next digest.
 - [A] The ten routes pass good, bad and repeat tests, answer `not_allowed` to every role but the data team (owners only through S33), and are in the registry, `routes.yaml` and the OpenAPI snapshot.
 - [A] Screen checklist for Questions list, Question editor, Preview, Publish and approve and Versions: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says.
-- [F] On the hosted test environment, so the live form stays as the committee froze it, a real data team member adds a question on their own phone, a second approves it, it reaches the test group and then every phone there, a test-group phone collects one synthetic household on it, a record from a phone that was offline is accepted and shown as "not asked", and an owner confirms a core change.
+- [F] On the hosted test environment, so no trial question is asked of real families (PA-28), a real data team member adds a question on their own phone, a second approves it, it reaches the test group and then every phone there, a test-group phone collects one synthetic household on it, a record from a phone that was offline is accepted and shown as "not asked", and an owner confirms a core change.
 
 ## Completion conditions
 

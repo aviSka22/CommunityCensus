@@ -31,7 +31,7 @@ What is proven where:
 
 | Layer (Part 15) | Built here | Proven by a session and CI [A] | Needs the hosted account [X] or a person [F] |
 | --- | --- | --- | --- |
-| 1 Standby database | Runbook step; the server reconnects by itself when the database moves | Connection dropped and restored, no restart | A forced failover on the hosted database |
+| 1 Standby database | Runbook step; the server reconnects by itself when the database moves, because the standby loses no committed transaction (provider checklist); a failover that did lose one is handled as a restore | Connection dropped and restored, no restart | A forced failover on the hosted database |
 | 2 Continuous backup | The procedure and script around a restore to a chosen minute | Against the stand-in's change-log archive | The provider's own restore to a minute |
 | 3 Nightly off-site copy | Lock, expiry, manifest, weekly check, monthly drill | Against the S3-compatible store with object lock | The lock in the real second account; a drill with a key holder |
 | 4 Monthly offline copy | Script, read-back, keep-three rule | Against a folder standing in for the drive | A real drive handed to an owner |
@@ -80,9 +80,9 @@ What is proven where:
 5. **Migration** for `backup_run` (see Database changes).
 6. **Monthly drill**, `ops/drill/run`, in the eleven steps below, run in the order listed: step 11, added later, runs after step 7.
 7. **Weekly restore-and-verify**, `ops/drill/weekly`, run inside S03's nightly copy on the night it falls (engineering default: the night to Sunday). That night the host timer (`ops/timers/`) runs `ops/drill/weekly` at 01:00, which starts the nightly copy itself, because the check needs a restore target and the worker must not control containers; the worker's 01:30 run finds the `nightly_copy` row started that Indian day and makes no second copy (engineering default). After the copy's `backup_run` row is written (S03 step 8) and before its scratch files are removed, the job runs drill steps 4 to 10 on the plain dump in the scratch folder. A failed check never changes the copy's own row. Nothing else keeps a plain dump, and the scratch files are still removed on every exit path; if the job is killed, `sweep` removes what it left in the scratch folder. On CI it runs every night with the CI key.
-8. **Restore to a minute.** A compose profile `pitr` that archives the change log; `ops/restore/pitr --to <time>` restores into a restore target for a rehearsal, or prepares the new primary in an incident.
-9. **Reopen**, `ops/restore/reopen`: refuses to open the API until, for this restore, the chain is verified, the erasure list is applied, the epoch is raised and a signed resend instruction is published with the restored head as its floor (S17's function, which computes the floor), reconciliation has run, and the smoke test passes.
-10. **Full rebuild**, `ops/restore/full-rebuild`: a new empty database from the off-site copy, migrations to head, verification, then reopen. Options: `--copy previous` and `--from-drive <path>`.
+8. **Restore to a minute.** A compose profile `pitr` that archives the change log; `ops/restore/pitr --to <time>` restores into a restore target for a rehearsal, or prepares the new primary in an incident, and then writes its `restore` run.
+9. **Reopen**, `ops/restore/reopen`: the API and the worker stay stopped after a restore until, in this order: the chain is verified; the epoch is raised with the floor from this restore's `restore` run, which records the head the restore left (S17's function: the first ledger write after the restore, never reusing an epoch); the erasure list is applied, so its new ledger entries are of the new epoch; reconciliation has run; and the smoke test passes.
+10. **Full rebuild**, `ops/restore/full-rebuild`: a new empty database from the off-site copy, migrations to head, verification, then reopen. Options: `--copy previous` and `--from-drive <path>`. It writes a `restore` run with the copy's manifest head before reopen.
 11. **Offline copy**, `ops/offline-copy/make` and `retire`.
 12. **Migration rehearsal**, `ops/migration-rehearsal/run`, `ops/restore-point/mark`, and the CI release-gate check.
 13. **Alerts and the card.** A failed run of any kind below raises S41's "failed backup" alert once; the status card query takes the newest finished `drill` row.
@@ -117,7 +117,7 @@ The weekly run (activity 7) is steps 4 to 10, not step 11, on that night's plain
 
 `backup_run` (created in S03; additive changes only):
 
-- `kind` text, allowed values extended to: `nightly_copy`, `restore_verify`, `drill`, `pitr_rehearsal`, `full_rebuild`, `offline_copy`, `offline_copy_retired`, `migration_rehearsal`, `restore_point`, `target_sweep`.
+- `kind` text, allowed values extended to: `nightly_copy`, `restore_verify`, `drill`, `pitr_rehearsal`, `full_rebuild`, `offline_copy`, `offline_copy_retired`, `migration_rehearsal`, `restore_point`, `target_sweep`. S17's kind `restore` (the epoch and last ledger number a restore left) is written by every restore command here, from the manifest or the point-in-time target, before the API or worker starts; S17's `raise-epoch` reads its floor from it.
 - New columns: `phase` text (`started`, `finished`); `run_id` uuid shared by the two rows of one run; `duration_seconds` integer; `copy_object_key` text; `manifest_ledger_no` bigint; `manifest_ledger_hash` text; `locked_until` timestamp; `checks` jsonb (check name to pass or fail and the numbers compared, never row content); `target_id` text; `target_destroyed_at` timestamp; `actor_type` text and `actor_id` (system, or a named technical person); `migration_revision` text; `medium_label` text; `failure_code` text.
 - Rows are only added: one at the start and one at the end, so a run that dies is visible as a start with no end.
 - Index on (`kind`, `phase`, time descending). Data dictionary updated in the same commit.
@@ -150,7 +150,7 @@ None. The status card (S42) shows the drill time and result from `backup_run`.
 | Drill, planted faults (`tools/fault-injection/recovery/`) | Recovery suite | Copy missing; copy older than 26 hours; one byte changed; wrong key; one household row removed after restore; one ledger entry altered; erasure list unreadable; one register answer changed after restore (S43's `damage-register`, caught by step 11): each fails with its own code |
 | Weekly check inside the nightly copy | Recovery suite | Runs after the copy's row is written; with the check made to fail the copy's row stays `verified`; 0 plain dump files remain after a pass and a fail, and after a killed check once `sweep` has run; the worker's run that night makes no second copy |
 | Target life | Recovery suite | No target left after a pass, a fail or a killed run; `sweep` finds a planted leftover |
-| Erasure after restore | Recovery suite | A family erased after the copy was made is blank and Erased again after step 8, with a new ledger entry, and in no count; `reopen` refuses before it |
+| Erasure after restore | Recovery suite | A family erased after the copy was made is blank and Erased again after step 8, with a new ledger entry of the new epoch, and in no count; a record received after the copy is sent again; `reopen` refuses before it |
 | Restore to a minute | Recovery suite, profile `pitr` | Head equals the last entry at or before the chosen time; headless phones resend above the floor |
 | Full rebuild and fall-back | Recovery suite | Rebuild verifies; a corrupted latest copy is refused and the previous night's is used on the operator's flag |
 | Offline copy | Recovery suite | Read-back matches; after four runs three copies remain |

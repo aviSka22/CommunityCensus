@@ -28,7 +28,7 @@ Criteria classes, used in every stage file:
 Rules:
 
 - TESTED lets work move on. It never means field-verified, and no document may say it does.
-- ACCEPTED is reached at the three release gates below. Nothing reaches real members before the gate that covers them is signed.
+- ACCEPTED is reached at the three release gates below. No one is let in before the gate that covers them is signed; later work of TESTED stages reaches people already let in through the release gate ("Release gates" below).
 - A failed [F] or [X] check opens a fix rated by the severity scale in `.claude/rules/tests-ci.md`. Severity 1 and 2 fixes come before any new stage.
 - BLOCKED is not used for accounts, hosting, legal review, credentials or other things people arrange. Those are inputs with stand-ins ([plan-amendments](plan-amendments.md), PA-02).
 - A status change is made in three places in the same commit: the stage file, this file, PROGRESS.
@@ -47,7 +47,7 @@ The only points where engineering waits for people. Each gate's checklist is in 
 
 | Gate | Opens | Needs |
 | --- | --- | --- |
-| G1 Pilot | Real members in two taluks use the pilot build | S01 to S31 TESTED; every row under G1 passed: the inputs for the pilot, test and live provisioned by the runbook, and the checks of S01 to S31 placed there; the owner's sign-off |
+| G1 Pilot | Real members in two taluks use the pilot build | S01 to S31 TESTED; every row under G1 passed: the inputs for the pilot, test and live provisioned by the runbook, and the checks placed there (those of S01 to S31, and S39's record of the lawyer's view); the owner's sign-off |
 | G2 Android opening | First districts on Android | G1 signed; S33 to S54 TESTED; every row under G2 passed, including the pilot's results (S32 ACCEPTED) and the go-live checklist (S54); the owner's sign-off |
 | G3 Complete first release | The whole state, Android and iPhone | G2 signed; S55 to S57 TESTED; every row under G3 passed, including the iPhone checks earlier stages placed there; the owner's sign-off |
 

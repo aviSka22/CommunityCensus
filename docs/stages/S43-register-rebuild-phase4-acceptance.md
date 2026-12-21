@@ -137,7 +137,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 | Tamper, same night | At 14:00 day D, then the 03:00 run: field change without re-chain gives `chain_first_bad` N; field change with re-chain gives `anchors_ok` false; a submission entry's content hash changed and re-chained gives `submissions_ok` false; an audit row changed gives `checkpoints_ok` false naming its checkpoint. Each: one `ledger_check_failed` per owner, card row Needs attention, digest chain flag false; the re-chain shows a mismatch in S42's phone comparison |
 | Anchors after restore | Restore, epoch raised: superseded copies skipped and counted; 0 false alarms over 3 nights |
 | Stage 4 restore drill | S03's restore-and-verify into a restore target; then the rebuild there: 0 differences |
-| Restore, resend, rebuild | Copy at night N, 200 records after it; restore; `tools/erasure/reapply`; `raise-epoch`; headless phones resend; rebuild 0 differences; reconciliation balanced |
+| Restore, resend, rebuild | Copy at night N, 200 records after it; restore; `raise-epoch`; `tools/erasure/reapply`; headless phones resend; rebuild 0 differences; reconciliation balanced |
 | QL1 | As `census_app`, DELETE and TRUNCATE refused on every table; each household and person has versions 1 to n with no gap, n = 1 + its register events |
 | Counts | `GET /v1/overview` for the state, each district, taluk and hobli equals the generator's figures; waiting 500 never inside a count |
 | Timing | Rebuild of `phase4-10k` timed; seconds per 1,000 households recorded for S51 |

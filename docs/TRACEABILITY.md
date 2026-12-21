@@ -395,11 +395,12 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-20 | Erasure: logged by a leader, two approvers, one an owner | S22, S33, S39 | |
 | PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
 | PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; whether collection then continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F) |
-| PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1 | S05, S06, S19, S21, S29, S32, S41, S44, S46, S54, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
+| PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1; a gate lets new people in, and later work reaches people already let in through the release gate; iPhones in the pilot only after S31's G1 row | S05, S06, S19, S21, S29, S31, S32, S39, S41, S44, S46, S54, S55, S56, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
 | PA-24 | 37 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
 | PA-25 | After a restore, receipts at or below the floor stay valid and can be secured; every resend instruction reaches the phone in order; the floor is the restored head; a marker-only submission for an erased record, and erasure applied again after a restore | S17, S39, S44 | sync-protocol sections 3, 4, 5, 10 and 13; ADR-0022 |
 | PA-26 | Architecture clarified to match the stages: practice file, onboarding before app lock, pilot variant and flags, error wording, Kannada sources, held records' word, screen protection by build | S04, S05, S10, S18, S19, S20, S24, S25, S29, S31, S41 | security s5; data-model s8; screen-map; system-overview s2; release-and-operations s2, s5; design-system s6, s10; test-strategy s2; ADR-0029 |
 | PA-27 | Number field without stepper; age first instead of a date picker; stacked comparison instead of side by side | S04, S12, S37 | ADR-0033; design-system sections 4 and 7 |
+| PA-28 | Stage 6's form-change acceptance runs on hosted test; on live only a question the committee decided | S56 | FIELD-VERIFICATION FV-S56-01 |
 
 ## 6. Not in the first release
 
@@ -436,6 +437,9 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | The registered body, D-U-N-S number and website; Google and Apple accounts | D2 | G1 for Google; Apple asked for before the pilot, required at G3 | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 |
 | The permanent application ID; which account publishes first | OQ-22 (owner) | G1, before the first upload | S01, S09, S18, S21, S24, S29, S31, S32, S41, S54, S57 |
 | SMS sender and OTP template registration | None | G1 | S05, S24, S31, S32, S46 |
+| The build and update service account; whether the paid tier for signed updates is taken | OQ-27 (IN-G1-13) | G1 | S01, S18, S21, S29, S53 |
+| What the app does when a member's database file cannot be opened | OQ-28 (owner; IN-G1-14) | Before S06 is TESTED, or by G1 on the placeholder route | S06, S09, S16, S17, S52, S53, S57 |
+| Correcting a synced household's village or people | OQ-29 (owner; IN-G2-11) | Before S38 starts, or by G2 if S38 goes ahead with what every option keeps | S34, S38, S40, S50 |
 | Hosting account and budget; the outside security tester | D14 | G1; outside test G2 | 27 stages, S02 to S54 (section 8) |
 | The frozen form, the 26 names, ration card wording | D4 | G1 | S06, S07, S10, S11, S12, S21, S32, S38, S47, S50, S56 |
 | Hobli, village and ward lists; Kannada place names checked | D5 | G1 | S07, S14, S21, S22, S32, S34 to S37, S40, S43, S48, S51 |

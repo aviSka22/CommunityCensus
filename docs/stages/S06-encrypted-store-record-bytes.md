@@ -32,7 +32,7 @@ Requirement codes delivered here: SY2, SY3 (both at the store level; SY2 is used
 - Form screens, the Save button, the free-space warning before a form: [S07](S07-core-form-save.md).
 - Sending, verifying and storing receipts: [S09](S09-sender-fault-harness-phase1.md). The `receipt` table is created here and first written there.
 - Changing a saved record, the flags, the test of every allowed and refused move: [S16](S16-full-sync-engine.md).
-- Secured, trimming, reporting cipher version and set-aside files at check-in: [S17](S17-checkins-secured-trim-reconciliation.md).
+- Secured, trimming, reporting cipher version and unopenable files (`key_absent`, `file_unreadable`) at check-in: [S17](S17-checkins-secured-trim-reconciliation.md).
 - Draft discard and the declined tally: S13. App lock, guarded sign-out, screenshot blocking: S19.
 - The upgrade proof from an archived build: S21. The same manifest check on release builds: S29.
 

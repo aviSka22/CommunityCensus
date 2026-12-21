@@ -28,7 +28,7 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 - Targets: lose no more than 5 minutes of data; be running again within 4 hours.
 - The nightly copy is dumped from an exported snapshot. Its manifest holds the highest ledger number in that snapshot. The secured marker is published only from the manifest, after the stored copy is read back and its checksum matches.
 - The standby database and the off-site copy are never cost-cutting targets.
-- After any restore, the erasure list is applied again before the system reopens.
+- After any restore of a primary, the API and the worker stay stopped; the restore is recorded (`ops/sync/record-restore`, or S44's restore commands); the ledger epoch is raised first, with the floor from that record (sync-protocol section 10); then the erasure list is applied again, reconciliation runs and the smoke test passes, and only then does the system reopen.
 
 ## The restore drill
 
