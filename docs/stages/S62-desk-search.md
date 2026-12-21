@@ -115,7 +115,7 @@ Phone database: none.
 - Three locks (S58): desk session on a bound computer, role and area with the area limit in the SQL, the `records` grant right. A phone session is refused with `wrong_client`.
 - Terms are never in a URL, the audit trail, a log, a crash report, the computer's disk or the renderer's storage. The audit entry holds the kind and IDs only.
 - Results show mobile numbers by their last four digits; the full number appears only on opening a household, which S61 logs.
-- Opening a result is a named read under S61's `record.read_named` and counts toward the reading alarm (more than 300 named rows in an hour, desktop-access-control section 5); each result page counts its rows toward the same alarm and is audited with its IDs. More than 100 searches in an hour raise the search alarm.
+- Opening a result is a named read under S61's `record.read_named` and counts toward the reading alarm (more than 2,000 named rows in an hour, desktop-access-control section 5); each result page counts its rows toward the same alarm and is audited with its IDs. More than 100 searches in an hour raise the search alarm.
 - No candidate outside the caller's areas is scored or returned; the area condition is in the candidate query, not applied afterwards.
 
 ## Tests

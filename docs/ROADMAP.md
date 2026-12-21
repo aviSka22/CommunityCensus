@@ -2,7 +2,7 @@
 
 One line per stage, in the order the work is done. The order of work lives here and nowhere else. Current position and handoff notes are in [PROGRESS](PROGRESS.md). Detail is in each stage file under [stages/](stages/README.md).
 
-This file holds no dates, hours or history. The master plan's own six stages are called phases here; each is split into stages sized for one focused working session. Why there are 57 stages for the first release, and how the earlier 42 map to them, is in [plan-amendments](plan-amendments.md) (PA-18). Phases 7 to 10 (S58 to S70) are the desktop application, built after the first release (PA-40).
+This file holds no dates, hours or history. The master plan's own six stages are called phases here; each is split into stages sized for one focused working session. Why there are 57 stages for the first release, and how the earlier 42 map to them, is in [plan-amendments](plan-amendments.md) (PA-18). Phases 7 to 10 (S58 to S70) are the desktop application (PA-40): S58 may start once S57 is TESTED, and the desktop reaches live data only when G4 is signed.
 
 ## Status words
 
@@ -28,7 +28,7 @@ Criteria classes, used in every stage file:
 Rules:
 
 - TESTED lets work move on. It never means field-verified, and no document may say it does.
-- ACCEPTED is reached at the three release gates below. No one is let in before the gate that covers them is signed; later work of TESTED stages reaches people already let in through the release gate ("Release gates" below).
+- ACCEPTED is reached at the four release gates below. No one is let in before the gate that covers them is signed; later work of TESTED stages reaches people already let in through the release gate ("Release gates" below).
 - A failed [F] or [X] check opens a fix rated by the severity scale in `.claude/rules/tests-ci.md`. Severity 1 and 2 fixes come before any new stage.
 - BLOCKED is not used for accounts, hosting, legal review, credentials or other things people arrange. Those are inputs with stand-ins ([plan-amendments](plan-amendments.md), PA-02).
 - A status change is made in three places in the same commit: the stage file, this file, PROGRESS.
@@ -162,7 +162,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
 | [S64](stages/S64-export-engine-server.md) | Export engine on the server: series, runs, chunks and checks | PLANNED | S39, S58 |
-| [S65](stages/S65-desk-downloads-local-dataset.md) | Download manager and the encrypted local dataset | PLANNED | S60, S64 |
+| [S65](stages/S65-desk-downloads-local-dataset.md) | Download manager and the encrypted local dataset | PLANNED | S60, S61, S64 |
 | [S66](stages/S66-desk-saved-files-export-register.md) | Saving files, the export register and erasure follow-through | PLANNED | S65 |
 
 ## Phase 10. Maps, charts, owner tools and the desktop release (master plan Part 22; PA-40)
@@ -171,7 +171,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | --- | --- | --- | --- |
 | [S67](stages/S67-desk-maps-constituencies.md) | District and taluk maps, and constituency links | PLANNED | S35, S63 |
 | [S68](stages/S68-desk-charts-trends-collector-reports.md) | Charts, comparisons, trends, collector reports and PDF summaries | PLANNED | S63 |
-| [S69](stages/S69-desk-owner-tools-audit-procedures.md) | Owner tools: export register, audit search and desk procedures | PLANNED | S46, S66 |
+| [S69](stages/S69-desk-owner-tools-audit-procedures.md) | Owner tools: export register, audit search and desk procedures | PLANNED | S46, S61, S62, S66 |
 | [S70](stages/S70-desk-security-load-release.md) | Desktop security test, load with desk traffic, and the desktop release (gate G4) | PLANNED | S62, S66, S67, S68, S69 |
 
 ## After the first release

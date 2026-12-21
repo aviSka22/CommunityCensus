@@ -135,7 +135,7 @@ None. The screens are S65's.
 | Left rows | Interface | A household corrected out of a district admin's scope is served `left` with 0 columns beyond ID, change and as-of number, and 0 persons; in a "counted only" series an erased household is `left` and the check value excludes it |
 | Standby | Interface, compose `standby` with replay paused | `try_later` (`standby_behind`) until replay passes H, then served |
 | Limits | Interface | A fourth chunk stream gives `try_later` |
-| Permissions | Generated (S23 pattern) | Every role, each missing right, an admin assigned to the state asking for statewide named data (`statewide_named_not_allowed`), another holder's series, another computer, a phone session, the five special callers |
+| Permissions | Generated (S23 pattern) | Every role, each missing right, an admin of two districts asking for statewide named data (`statewide_named_not_allowed`), another holder's series, another computer, a phone session, the five special callers |
 | Timings | Command on `analytics-1l` (CI) and `analytics-30l` | Chunk build and run creation times recorded |
 
 ## Failure scenarios

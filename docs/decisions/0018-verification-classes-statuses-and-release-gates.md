@@ -3,6 +3,7 @@
 - **Status:** Owner requirement (final revalidation brief, 2026-12-19)
 - **Source:** PA-01; master plan Part 16 and Part 18 ("A stage that has not passed does not hand over to the next")
 - **Related:** PA-23; ADR-0016; ADR-0019; ADR-0038; [test-strategy.md](../architecture/test-strategy.md); [ROADMAP.md](../ROADMAP.md); `docs/FIELD-VERIFICATION.md`; S01
+- **Changed 2026-12-21 (PA-40):** a fourth gate, G4, opens the desktop application to live data; its rows are those of S58 to S70.
 
 ## Decision
 

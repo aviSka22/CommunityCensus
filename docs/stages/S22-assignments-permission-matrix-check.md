@@ -213,7 +213,7 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 
 - [A] The comparison test shows each of the 238 cells of the Part 4 matrix equal to `actions.yaml`, except cells marked amended, each naming a PA row (PA-37, PA-38).
 - [A] Each of the 13 worked examples has a passing unit test.
-- [A] Every derived row of security.md section 6, five task-bound reads and nine reserved actions (four of the plan and five for the desktop, PA-43) are in the file; every reserved action is refused for all 7 roles and no route names one.
+- [A] Every derived row of security.md section 6, five task-bound reads and nine reserved actions (four of the plan and five for the desktop, PA-43) are in the file; every reserved action is refused for all 7 roles and no route names one except S48's `reserved: true` entries (corrected 2026-12-21 for PA-43: S48 declares its reserved paths with these actions).
 - [A] A household query as taluk leader of one taluk returns that taluk's households and 0 others, and the compiled SQL contains the area predicate.
 - [A] A member with two assignments gets the union of both and nothing more (2 cases).
 - [A] An ended, a future and a switched-off member's assignment each grant nothing (3 cases).

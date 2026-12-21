@@ -3,6 +3,7 @@
 - **Status:** Approved decision
 - **Source:** Master plan Part 11; priority 5 in Part 1 ("fewest moving parts")
 - **Related:** ADR-0003
+- **Changed 2026-12-21 (PA-40, ADR-0048):** the one server image also runs as a desk process for the desktop application, with its own pool and a reading login. Still one program, one database, one worker.
 
 ## Decision
 

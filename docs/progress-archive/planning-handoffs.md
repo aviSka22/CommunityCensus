@@ -2,6 +2,20 @@
 
 Older handoff notes from planning sessions, newest first. Moved here unchanged from PROGRESS.md.
 
+## Handoff note moved from PROGRESS on 2026-12-21, when the desktop application was planned
+
+**2026-12-21. Planning session that applied the owner's decisions after the pre-build review. No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**
+
+- Completed: seven amendments, PA-33 to PA-39, with decision records [0040](../decisions/0040-household-first-sync-and-check-in-reports.md) to [0043](../decisions/0043-the-lock-guards-saved-families-not-collecting.md) and dated "Changed" lines in records 0008, 0010, 0020, 0023, 0027, 0032, 0033, 0037 and 0039. Applied to 36 stage files, seven architecture documents, six rules files, OPEN-QUESTIONS (OQ-29 resolved with option A; OQ-35 new, a default; twelve new defaults for the owner to look at), TRACEABILITY (section 5 rows; sections 1 and 8 unchanged) and FIELD-VERIFICATION. ROADMAP is unchanged: no stage was added, removed, reordered or given a new dependency, and every stage stays PLANNED.
+- In short: a household is sent before any check-in (PA-33); sessions never interrupt collection (PA-34); less server work and no capacity claim without a test (PA-35); no passcode to collect (PA-36); any member adds a helper from Home (PA-37); two people to take access away, an access panel for objections, an emergency suspension (PA-38); a faster household visit, and a sent household is finished (PA-39).
+- Dropped at the owner's instruction to keep it simple: limits and extra checks on helpers, and every verification step he did not ask for. Dropped by this session after a conflict was found: the review's rule never to bind again a phone marked lost (one leader can mark a phone lost, and a forced reinstall destroys unsent records).
+- Tests run: `check_stages.py`: 57 of 57, 0 problems, criteria 873 [A], 124 [F], 105 [X]. `build_codes.py` and `--ids`: exit 0, equal to TRACEABILITY sections 1 and 8. FIELD-VERIFICATION regenerated: 229 rows and 29 inputs; new rows FV-S21-11, FV-S30-07 to FV-S30-10, FV-S51-17 to FV-S51-24; FV-S19-01, FV-S21-06, FV-S41-02 and FV-S45-03 reworded. No dependency points forward. No code exists, so no code tests. Nothing in this amendment is proven by a test: the sync order was checked only on a toy model of the rules.
+- Stopping point: done and pushed. Nothing is half-written.
+- Not done, and why: the pre-pilot load check needs the hosted test environment with a standby (S30, four rows under G1). The timed trial with ten older volunteers is a row under G1 (S21). `sync-protocol.md` is 239 lines, over the 200-line guide it already exceeded.
+- New questions: OQ-35 (a default). Still open: OQ-28. Resolved: OQ-29.
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger. If the owner's instruction to start building is quoted here, start S01; if not, wait.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that the owner has answered OQ-28; that the panel's members are named; that any Kannada text has been checked by a native reader; that any figure in PA-33 to PA-39 has been measured.
+
 ## Handoff note moved from PROGRESS on 2026-12-21, when the pre-build review's changes were applied
 
 **2026-12-21. Planning session that applied the owner's changes (Opus model). No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**

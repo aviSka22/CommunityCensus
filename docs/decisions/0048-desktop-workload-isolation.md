@@ -7,6 +7,7 @@
 ## Decision
 
 - A reading login, `census_reader`: SELECT only, no access to submission bytes, a 20-second statement timeout and a 30-second idle-transaction timeout.
+- A desk login, `census_desk`, for the desk process's writes: grants only on the desk tables, sessions, OTP, approvals and audit; it can never write submissions, the ledger, the register or history.
 - A desk process: the same image in a fourth mode, `desk`, with its own host name and pool. It mounts only routes declared `client: desk`; the phone API mounts none.
 - The desk process reads the readable standby where the host gives one, and writes its own rows to the primary through a tiny pool. A chunk is served only once the standby has replayed to the run's H.
 - Limits: 4 heavy queries and 3 chunk streams at once in total, 2 requests at once per person; over that, `try_later`.

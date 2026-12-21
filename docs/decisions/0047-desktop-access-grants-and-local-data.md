@@ -6,7 +6,7 @@
 
 ## Decision
 
-- Every desk request needs a desk session on a bound computer, the role-and-area rule of the app, and a desk grant. The desktop decides nothing.
+- Every desk request needs a desk session on a bound computer, the role-and-area rule of the app, and a desk grant. The one exception: an owner with no grant may sign in and reach only the grant and computer routes, so the first grants can be given. The desktop decides nothing.
 - Grant rights: `stats`, `records`, `export`, `export_named`, `export_contact`, `audit`. One owner gives `stats` and `records`; the export rights need a second owner once (approval kind `desk_export_grant`). Statewide named data only for owners and super admins. Grants last 180 days.
 - Field groups: area, profile, named, contact (consented households only). Coordinates, device IDs, flags, notes and submission bytes are never on the desktop.
 - Below taluk level, a cell under 5 is hidden for people without `records`.

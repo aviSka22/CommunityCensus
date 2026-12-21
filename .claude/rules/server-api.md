@@ -9,7 +9,7 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 
 ## Shape
 
-- One FastAPI program divided into modules: signin, people, forms, sync, ledger, quality, overview, announcements, reports, and the six later stages add: owners, status, extracts, weekly_sheet, legal, records (ADR-0002). No separate services.
+- One FastAPI program divided into modules: signin, people, forms, sync, ledger, quality, overview, announcements, reports, and the six later stages add: owners, status, extracts, weekly_sheet, legal, records (ADR-0002); the desktop stages add `desk` (S58). No separate services: the desk process is the same image run in a fourth mode, mounting only `client: desk` routes (ADR-0048).
 - The reports module stays empty until the desktop application. Its paths are reserved by the contract written in S48 and are closed to every role.
 - One worker process. Background jobs use the queue kept in PostgreSQL. No message broker, no cache server, no live sockets, no orchestrator.
 - Shared code (configuration, database access, route registry, permission check, audit writer, approvals, areas) lives in `server/app/core/`. Modules call each other's functions; they do not read each other's tables.

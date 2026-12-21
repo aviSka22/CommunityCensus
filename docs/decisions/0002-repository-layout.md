@@ -3,6 +3,7 @@
 - **Status:** Engineering default adopted in the final revalidation, 2026-12-19 (was an assumption; OQ-10 closed)
 - **Source:** Derived from master plan Part 11 (layers of the phone app, modules of the server). The plan names no folders.
 - **Related:** OQ-10; ADR-0017; ADR-0032; S01
+- **Changed 2026-12-21 (PA-40):** the layout gains `apps/desktop/` (S59) and the server module `desk` (S58); the rules files' `paths:` lists change in those stages.
 
 ## Decision
 

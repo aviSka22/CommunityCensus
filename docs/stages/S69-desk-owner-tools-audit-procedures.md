@@ -38,9 +38,11 @@ Requirement codes delivered here: none; supports PA-40, PA-41 and master plan Pa
 **Earlier stages.**
 
 - [S46](S46-procedures-operations-documents.md): the page form (six headings), `tools/docs/check-runbooks` and `walk`, `ops/scripts.yaml`, `ops/routine-calendar.md`, the final `data-breach.md` and `admin-account-taken-over.md`, `roles-and-duties.md`.
+- [S61](S61-desk-records-browsing.md): the desk reading alarm and its config row.
+- [S62](S62-desk-search.md): the desk search alarm and its config row.
 - [S66](S66-desk-saved-files-export-register.md): `desk_file_save`, `desk_file_erasure_notice`, the save audit actions, `saved-files-and-pen-drives.md`.
 
-Reached through them (TESTED before this stage starts): `audit_event` with its indexes and `tools/audit/search` (S02, S33); `owners.digest` and `register_digest_section`, owner alerts and the reading alarm (S41); `export_series`, `desk_export_run`, `desk_export_chunk` (S64); local datasets and their removal (S65); `desk_grant`, `desk_computer`, `GET /v1/desk/grants`, the renew and end routes, the desk actions `audit.search` and `desk.audit` (S58); computer revocation and the desk session (S60); S48's audit queries Q27 to Q30 on `analytics-30l`; the generated permission tests (S23). Earlier in the roadmap but not through these dependencies: the desk reading alarm (S61) and the desk search alarm (S62); the digest counts their alerts by kind when present, as it counts saves.
+Reached through them (TESTED before this stage starts): `audit_event` with its indexes and `tools/audit/search` (S02, S33); `owners.digest` and `register_digest_section`, owner alerts and the reading alarm (S41); `export_series`, `desk_export_run`, `desk_export_chunk` (S64); local datasets and their removal (S65); `desk_grant`, `desk_computer`, `GET /v1/desk/grants`, the renew and end routes, the desk actions `audit.search` and `desk.audit` (S58); computer revocation and the desk session (S60); S48's audit queries Q27 to Q30 on `analytics-30l`; the generated permission tests (S23).
 
 **Inputs and stand-ins.**
 
@@ -190,7 +192,7 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 | OQ-37 | Input with stand-in before G4: breach and erasure duties for desk copies |
 | D15 | Owner decision: the closing date and retention; the closure page waits for it |
 | D6 | Input with stand-in: named owners and super admins |
-| OQ-36 | Default adopted: no analyst role; the access page lists the roles as they stand |
+| OQ-36 | Owner decision, not blocking: until answered, no analyst role; the access page lists the roles as they stand |
 
 ## Master plan sections implemented
 

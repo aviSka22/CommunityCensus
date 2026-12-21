@@ -98,3 +98,7 @@ No screen shows other people's records from storage, because none are stored.
 | Builds, distribution, deployment, backups, monitoring | [release-and-operations.md](release-and-operations.md) |
 | Test levels and field verification | [test-strategy.md](test-strategy.md) |
 | The portable export | [data-export.md](data-export.md) |
+| The desktop application: what it is, its Electron security, local data | [desktop-application.md](desktop-application.md) |
+| The data's journey, reading, counting and load | [desktop-data-access.md](desktop-data-access.md) |
+| Desktop exports | [desktop-exports.md](desktop-exports.md) |
+| Desktop access, privacy and the law | [desktop-access-control.md](desktop-access-control.md) |

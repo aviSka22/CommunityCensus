@@ -17,7 +17,7 @@ Owner requirement: the phone app gains no report, filter, chart, download or pop
 
 ## 2. Who uses it
 
-Expected users (Part 22, owner requirement 2026-12-21): owners, super admins, admins for a district or for the state, the data team, and other senior people an owner names. Signing in proves identity only; every request is decided on the server by role, area and the person's desk grant ([desktop-access-control.md](desktop-access-control.md)). Whether "other senior people" get a read-only analyst role is **OQ-36**, an owner decision needed before S58; until then only the roles above are granted desk access.
+Expected users (Part 22, owner requirement 2026-12-21): owners, super admins, admins for their districts, the data team, and other senior people an owner names. Signing in proves identity only; every request is decided on the server by role, area and the person's desk grant ([desktop-access-control.md](desktop-access-control.md)). Whether "other senior people" get a read-only analyst role is **OQ-36**, an owner decision needed before S58; until then only the roles above are granted desk access.
 
 ## 3. How it is built
 

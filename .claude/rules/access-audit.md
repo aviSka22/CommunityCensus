@@ -31,13 +31,13 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 - Each level manages only the levels below it, inside its own area. Exception: any member may add a sanchalaka in their own area (PA-37). Taking access away needs the person's agreement or a second, higher leader (PA-38); see security.md section 6.
 - Nobody sees the statewide picture except owners, super admins and the data team's totals.
 - The viewing switch governs browsing only. A read that belongs to a review task follows that task's own row and is logged with the task ID.
-- The permissions reserved for the desktop application exist in the model and stay switched off.
+- The permissions reserved for the desktop application exist in the model and stay switched off until S58, which switches them on for desk sessions only.
 - The technical team is not a role in the app.
 
 ## Approvals
 
 - Two-person actions go through the one approvals mechanism: a request, one decision row per confirmer, and a policy per kind.
-- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case (PA-38), full export release, closing the census.
+- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case (PA-38), full export release, desk export grant (from S58; PA-41), closing the census.
 - The confirmer is a different eligible person. Nobody approves an action on their own records or their own request.
 - Every action on the step-up list in security.md section 3 (PA-36) carries a step-up proof: a keyed hash over a single-use server challenge and the request body, made with a secret registered only with a fresh OTP and released by the app only after a local unlock. A flag or a timestamp from the phone is never accepted as proof.
 - Whatever can be undone has an undo (reactivate, release a held record, reverse a duplicate mark). A counted record is never sent back to Held.

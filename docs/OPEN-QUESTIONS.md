@@ -20,9 +20,10 @@ The one place for anything undecided, and for how each earlier question was sett
 | 1 | Approve the roadmap and plan amendments, and give one instruction to start | Any implementation | Nothing is built |
 | 2 | OQ-22: the permanent application ID for Android and iPhone, and which account publishes first | The first store upload (gate G1) | A placeholder ID is used in development and preview builds |
 | 3 | D15: the closing date and how long named data is kept | A provisional closing date at gate G2 (Part 19's go-live checklist; IN-G2-08); the decision at gate G3, and the closure tools | No closure or retention job exists |
-| 4 | Three go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3) | Each gate | Engineering continues past each gate; no one new is let in until it is signed (ROADMAP, "Release gates") |
-| 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. If they are all that is left, S06 is BLOCKED and the 51 stages after it wait, unless the owner takes the placeholder route in Part F. Brief: Part F. |
-| 6 | OQ-36: whether other senior people, beyond owners, super admins, admins and the data team, may use the desktop application through a read-only analyst role (Part 22 leaves this to the owner) | S58 starts (after the first release) | Desk grants are given only to owners, super admins, admins and the data team |
+| 4 | Four go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3), the desktop application on live data (G4) | Each gate | Engineering continues past each gate; no one new is let in until it is signed (ROADMAP, "Release gates") |
+| 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. If they are all that is left, S06 is BLOCKED and every later stage waits, unless the owner takes the placeholder route in Part F. Brief: Part F. |
+| 6 | OQ-36: whether other senior people, beyond owners, super admins, admins and the data team, may use the desktop application through a read-only analyst role (Part 22 leaves this to the owner) | S58 starts (after the first release); S58 is not BLOCKED by it | S58 proceeds with the four roles; desk grants are given only to owners, super admins, admins and the data team; the analyst role row is prepared and switched off |
+| 7 | The five names for the access panel, and two reserves (PA-38) | Real members use S33's access panel; until then objections go to the owners | Selection advice in ADR-0042; nothing is chosen on the owner's behalf |
 
 Defaults the owner may wish to look at, because each is a product choice made on the owner's behalf. No action is needed for work to proceed.
 
@@ -65,6 +66,10 @@ Defaults the owner may wish to look at, because each is a product choice made on
 | Desktop exports: an export right is confirmed once by a second owner, never per run; statewide named data only for owners and super admins; grants last 180 days; coordinates never leave the server; mobile numbers only for households that agreed to contact | PA-41; ADR-0047 |
 | The desktop's local dataset opens only online, so revocation locks it; files saved out are Excel with a password or CSV in an encrypted ZIP unless the person gives a reason | PA-41; ADR-0047; desktop-application section 5 |
 | The desk process reads the standby where the host has one; without one, the primary with limits, and S70 decides whether a standby is needed for G4 | OQ-38; ADR-0048 |
+| "Lives in Bengaluru" counts the Bengaluru Urban district only; Bengaluru's neighbouring districts count as themselves. The group lives in the code lists and can be changed at any time without changing data | PA-42; S10, S63 |
+| Search by mobile number covers every household for holders of the `records` right, and every search is logged; the owner may limit it to households that agreed to be contacted | ADR-0047; S62 |
+| The reading alarm counts every named row read, on list pages too, and fires above 2,000 named rows in an hour; the search alarm fires above 100 searches in an hour | desktop-access-control section 5; S61, S62 |
+| An owner with no desk grant may sign in to the desktop to give and confirm grants; every data route still needs a grant | ADR-0047; S58, S60 |
 
 ## Part B. The master plan's decisions
 
@@ -90,7 +95,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | D16 | The contract between Avi and the committee | A matter between people | Not an engineering gate |
 | D17 | The app's name and store wording | Input, with a placeholder name | Needed at G2 for the store listing |
 
-"For later, not now" in the plan: website or desktop for analytics (A01); a read-only analyst role (A01); each remaining Priority 3 item (X03, X04; X01 voice and X02 per-member delivery lists were dropped by the owner, PA-31 and PA-30); a visual designer for two weeks at the start (would improve S04; not budgeted).
+"For later, not now" in the plan: website or desktop for analytics (answered: an Electron desktop application, PA-40); a read-only analyst role (OQ-36, before S58); each remaining Priority 3 item (X03, X04; X01 voice and X02 per-member delivery lists were dropped by the owner, PA-31 and PA-30); a visual designer for two weeks at the start (would improve S04; not budgeted).
 
 ## Part C. Questions raised by planning
 
@@ -160,7 +165,7 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | A place to sync named in each taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") | Committee | None needed for engineering | G1 for the pilot taluks; G2 for the first wave, then each taluk as it is brought in |
 | Field dates clear of the national census: no field work from 9 to 28 February 2027 (Part 17) | Committee, the owner | None needed for engineering | G1 for the pilot dates; G2 for the order of waves |
 | A second technical person | Avi | The written runbooks | G2 |
-| An outside security tester | Avi | The scripted attacks of S52 | G2 |
+| An outside security tester | Avi | The scripted attacks of S52, and of S70 for the desktop | G2; again at G4 for the desktop (S70) |
 | Boundary files: terms of use, preparer, a yes to 240 taluks (OQ-14) | Avi | The files as supplied | G2 |
 | Trainers and the committee's support people | Committee | None needed for engineering | G2 |
 | The announcement rule signed by senders | Committee | None needed for engineering | G3 |
@@ -203,7 +208,7 @@ Each brief states the decision, what every answer shares, the options and what e
 | Risk | A member can be unable to collect in the field for days; collection time is lost; the member may be tempted to uninstall, which destroys the kept file. | A member may not notice that earlier records are trapped; the message and the check-in report are the guard. One member has two files on one phone. |
 | The plan's order of goals | Equal on "never lose a saved record"; fewer moving parts. | Equal on "never lose a saved record"; keeps collection simple for the person holding the phone. |
 
-**When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and the 51 stages after it wait. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
+**When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and every later stage waits. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
 
 **What changes once it is answered.** S06 activity 4b, its criterion 22, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts, and a file number in the key of `device_report`, which keeps only each file's latest report since PA-32). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
 

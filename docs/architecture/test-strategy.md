@@ -20,6 +20,7 @@ A development session runs in a cloud container with no phone, no emulator and n
 | --- | --- | --- | --- |
 | Unit, server | pytest | S01 | Session and CI, every change |
 | Unit, app | Jest | S01 | Session and CI, every change |
+| Unit and interface, desktop | Vitest; Playwright's Electron driver for screens and the security baseline | S59 | Session and CI, every change to `apps/desktop/` |
 | Interface and database | pytest against a real PostgreSQL with PostGIS, never a mock | S02 | Session and CI, every change |
 | Contract | The committed OpenAPI file; CI fails on a removed or changed route or field; app types are generated from it | S01 | CI, every change |
 | Permission matrix | Tests generated from the matrix files: every route, every role, in and out of area, own and not own, five special callers | S22, S23 | CI, every change |
@@ -68,7 +69,7 @@ A development session runs in a cloud container with no phone, no emulator and n
 
 - Every [F] and [X] criterion of every stage has a row in `docs/FIELD-VERIFICATION.md`, placed under the gate that first needs it: ID, stage, class, the check (what to do, its stand-in and runbook), result, who, date. The gate is the section the row sits in (PA-23).
 - To make field checks quick, test builds carry a self-check screen (from S09) that runs the timings and scripted flows and shows the numbers, so a non-developer can clear a phase's rows in minutes.
-- The three release gates and what each needs are in [ROADMAP](../ROADMAP.md).
+- The four release gates and what each needs are in [ROADMAP](../ROADMAP.md).
 
 ## 6. The release gate
 
@@ -84,8 +85,8 @@ Nothing is released without: all automated tests passing; the upgrade test; any 
 | 5 Soak | S21, S53 |
 | 6 Upgrade | S21, S29, S53 |
 | 7 Device set | S21, S53, S57 |
-| 8 Load | S08 (smoke), S48, S51 |
-| 9 Security | S01, S23, S52 |
+| 8 Load | S08 (smoke), S48, S51 (with the desk loop, PA-43), S70 (desktop) |
+| 9 Security | S01, S23, S52; repeated for the desktop in S59 and S70 |
 | 10 Accessibility | S04, S12, S21, S57 |
 | 11 Usability with real members | S21, S54 |
 | 12 Duplicate matcher | S37 |

@@ -200,7 +200,7 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 | OQ-38 | Default adopted; answered here from the hosted measurement |
 | OQ-37 | Input with stand-in before G4: the lawyer's view of desk exports |
 | D14 | Input with stand-in: the sized stack until the hosted test environment and its standby exist |
-| OQ-36 | Default adopted: grants only to owners, super admins, admins and the data team |
+| OQ-36 | Owner decision, needed before G4 names its users; until answered, grants only to owners, super admins, admins and the data team |
 | D6 | Input with stand-in: named owners and desk users |
 
 ## Master plan sections implemented

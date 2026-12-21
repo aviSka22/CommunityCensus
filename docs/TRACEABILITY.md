@@ -472,7 +472,8 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | The order of opening; waves | D8 | G2 and G3 | S54, S57 |
 | The announcement rule signed by senders | None | G3 | S55, S57 |
 | Retention after closure and a closing date | D15 (owner) | A provisional closing date at G2 (Part 19's go-live checklist; IN-G2-08); the decision at G3, and C01 | S25, S30, S33, S39, S49, S54, S57 |
-| Three go or no-go sign-offs | Part A, 4 | G1, G2, G3 | S32, S54, S57 |
+| Code-signing for the desktop; Windows and Mac test computers; constituency links; named desk users with grants; the lawyer's view of desk exports; the analyst role; the standby | OQ-36, OQ-37, OQ-38; Part D | G4 (the notice's desk purposes at G1) | S59, S67, S58, S60, S69, S70 |
+| Four go or no-go sign-offs | Part A, 4 | G1, G2, G3, G4 | S32, S54, S57, S70 |
 | Defaults adopted, changeable by the owner: Forms area, named data route, quality essentials, district level, three behaviours, location rule | D7, D9 to D13 | None | D7 S10, S56; D9 S47; D10 S15, S37, S40; D11 S22, S23, S24, S28, S36, S55; D12 S16, S17, S19, S27, S28; D13 S15, S21, S56 |
 
 ## 8. Decision and question IDs used in the stage files
@@ -517,7 +518,7 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | OQ-32 | S33, S39 | Yes |
 | OQ-34 | S39 | Yes |
 | OQ-36 | S58, S60, S62, S63, S66, S68, S69, S70 | Yes |
-| OQ-37 | S64, S65, S66, S69, S70 | Yes |
+| OQ-37 | S13, S64, S65, S66, S69, S70 | Yes |
 | OQ-38 | S58, S62, S63, S64, S65, S70 | Yes |
 
 In OPEN-QUESTIONS but cited by no stage's Open decisions table: D1, D16, OQ-01, OQ-02, OQ-03, OQ-04, OQ-05, OQ-06, OQ-07, OQ-10, OQ-13, OQ-17, OQ-20, OQ-33, OQ-35.

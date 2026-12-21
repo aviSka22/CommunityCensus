@@ -37,9 +37,10 @@ Requirement codes delivered here: RP2 in part, as amended by PA-41 (download, lo
 **Earlier stages.**
 
 - [S60](S60-desk-sign-in-computers-grants.md): desk sign-in and session refresh in the main process, the bound computer's ID, `GET /v1/desk/computers/{id}/key-part`, the idle lock (30 minutes) and session end (12 hours) events, `GET /v1/desk/me` with the grant's rights.
+- [S61](S61-desk-records-browsing.md): the area tree and area picker, used on New series.
 - [S64](S64-export-engine-server.md): the seven export routes, the manifest and chunk format (gzip of a tar holding `households.csv` and `persons.csv`; SHA-256 over the uncompressed tar; generation header), the change kinds, the canonical check value and `tools/synthetic/desk/check-vectors.json`, the reference client, the interleaving generator.
 
-Reached through them (TESTED before this stage starts): the desk process, grants and limits (S58); the Electron shell, the main-process API client with pinning, `safeStorage` use, the bridge, i18n, design tokens, Vitest and Playwright's Electron driver, the `desktop-app.md` rules (S59); `analytics-1l` (S48); the erasure function (S39). Earlier in the roadmap but not through these dependencies: S61's area picker, used on New series; if S61 is not TESTED when this stage starts, New series takes area IDs from a plain list of the person's areas from `GET /v1/desk/me` until it is.
+Reached through them (TESTED before this stage starts): the desk process, grants and limits (S58); the Electron shell, the main-process API client with pinning, `safeStorage` use, the bridge, i18n, design tokens, Vitest and Playwright's Electron driver, the `desktop-app.md` rules (S59); `analytics-1l` (S48); the erasure function (S39).
 
 **Inputs and stand-ins.**
 

@@ -58,7 +58,7 @@ There is no way to install an iPhone app outside these routes in India.
 
 ## 6. Deployment (PA-16)
 
-- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator.
+- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator. From S58 a fourth way, the desk process for the desktop application (ADR-0048). The desktop's installers, code signing and signed updates are built in S59 and follow the same two-person publishing rule as phone updates; desktop release steps are added to this file by S59 and S70.
 - **A compose file for local work and CI only:** PostgreSQL with PostGIS, and an S3-compatible store with object lock standing in for the file store and the off-site copy.
 - **Configuration** is typed and read from the environment; the server refuses to start when a required name is missing or when a development-only option is set on live. `ops/env/` holds example files with names only.
 - **Environments:** development, test (mirrors live, synthetic data only), live. Real family data exists only on live.

@@ -12,12 +12,12 @@ The register will hold names, mobile numbers, sub-community (caste), location an
 
 ## In the system
 
-- Real family data exists only on the live environment. Development and test servers never hold it. A restore of live data goes only to a restore target inside the live account, destroyed after the run.
+- Real family data exists only on the live environment and, from gate G4, in the encrypted desk datasets on bound computers and the files saved out of them (ADR-0047). Development and test servers never hold it. A restore of live data goes only to a restore target inside the live account, destroyed after the run.
 - Logs, error reports, diagnostics, audit rows and push alerts never carry names, mobile numbers, answers or record content. Use record IDs. No personal data in any URL. A CI check seeds marked synthetic values and fails the build if one appears in any of these.
 - Reasons are chosen from coded lists. A free-text note is kept only with its workflow row.
 - Collect only the questions in the plan. No Aadhaar, card numbers, health questions, documents, or photographs of families or houses.
-- A phone stores only its own member's records. Nothing exports records to files, messaging apps or another phone.
-- Named data leaves the system only through the two-person request route. A full export leaves backup custody only on two owners' approval.
+- A phone stores only its own member's records. Nothing on a phone exports records to files, messaging apps or another phone.
+- In the first release, named data leaves the system only through the two-person request route. From gate G4 it also leaves by desk export, under a desk export right confirmed by a second owner (PA-41, ADR-0047). A full export leaves backup custody only on two owners' approval.
 - Data, backups and the file store stay in India.
 
 ## If something goes wrong
