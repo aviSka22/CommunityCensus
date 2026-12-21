@@ -529,3 +529,26 @@ Run on 2026-12-20 by five read-only reviewers given only the documents and the o
 
 The verification of these fixes by a third, independent audit is recorded in section 10.
 
+
+## 10. The third independent audit
+
+Run on 2026-12-20 and 2026-12-21 by four read-only reviewers given only the documents, the owner's five criteria and a brief, after the second audit's fixes; then a fifth read-only reviewer checked the fixes. Reports, the fix of each finding with its commit, and the verdict: [docs/audits/2026-12-21-third-audit/](audits/2026-12-21-third-audit/README.md).
+
+| Reviewer | Area | Severity 1 / 2 / 3 / 4 |
+| --- | --- | --- |
+| AUD3-R1 | The second audit's 109 findings, checked in the documents | 0 / 0 / 6 / 7 |
+| AUD3-R2 | The governing documents as one set | 0 / 2 / 12 / 1 |
+| AUD3-R3 | The 57 stages as an executable sequence | 0 / 4 / 14 / 2 |
+| AUD3-R4 | Fidelity to the master plan; the application as one system | 1 / 6 / 6 / 2 |
+| AUD3-V | The fixes of the four reports | 2 / 3 / 4 / 6 |
+
+**How the findings were resolved.**
+
+- **Restores** (PA-25 corrected twice): the check-in sends every resend instruction newer than the phone's epoch, oldest first; the epoch raise is the first ledger write after a restore, with the floor from the restore's own record; no epoch is ever reused; a failover that drops commits is a restore; every member file on a phone checks in; the erasure list is applied again, as a status, after the raise; and no record is trimmed unless the server confirms, in a signed list in the same check-in, that it holds that revision. A model of these rules is kept with the audit ([restore_model.py](audits/2026-12-21-third-audit/tools/restore_model.py)).
+- **Gates** (PA-23 corrected): a gate lets new people in; later work of TESTED stages reaches people already let in through the release gate, as G2's and G3's own rows need; the lawyer's whole review sits under G1; iPhones join the pilot only after an S31 row passes on a real iPhone; Android may open the state alone at G3 by a plan-amendments row.
+- **Owner decisions stated, not taken**: OQ-28 and OQ-29 each name the stage that becomes BLOCKED without an answer and the way around it the owner may choose, with input rows IN-G1-14 and IN-G2-11. The defaults made on the owner's behalf are listed in OPEN-QUESTIONS Part A.
+- **Consent** (Part 9): the respondent is a member aged 18 or over whenever the household has one, recorded as consenting for each child as parent or guardian; a household with no adult is recorded with Part 7's flag `head_under_18` until the lawyer's view (D3).
+- **Stage corrections**: about thirty, each listed with its commit in the audit's README; **PA-28** records that Stage 6's form-change acceptance runs on hosted test.
+- **The register**: 217 rows (124 [F], 93 [X]) and 29 inputs; rows keep their IDs when a criterion is reclassified; a row sits under the gate its criterion names, including "before Gn".
+
+**Checks on the closing head**: the stage checker reports 57 of 57 and 0 problems (criteria 812 [A], 124 [F], 93 [X]); `build_codes.py` and `--ids` exit 0 and equal sections 1 and 8; 950 citations and 1,436 links resolve; no dependency points forward and none reaches S32; FIELD-VERIFICATION regenerates unchanged.
