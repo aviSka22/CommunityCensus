@@ -2,12 +2,13 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
-> **Stopping point, 2026-12-21, fourth session (Opus model), continued after a usage limit.**
+> **Stopping point, 2026-12-21, fourth session (Opus model): the revalidation is finished.**
 >
-> - **Steps 1 to 4: done.** **Step 5: the second audit's fixes are done**: [FIX-TRACKER](../2026-12-20-second-audit/FIX-TRACKER.md) shows 106 of 109 fixed with their commits, 2 waiting for the owner's OQ-29 (AUD-C-02, AUD-B2-09; options in OPEN-QUESTIONS Part F), and AUD-D-06 (this ledger) kept for step 6. OQ-28 is documented, not decided. New rows PA-23 to PA-27; defaults OQ-30 to OQ-34; TRACEABILITY sections 1, 8 and 9 and FIELD-VERIFICATION regenerated.
-> - **Third audit: running.** Four read-only reviewers with the brief in [reviewer-brief.md](../2026-12-21-third-audit/reviewer-brief.md), on head `118075f`. If this session stops, the next one reruns them from that brief, keeps their reports in `docs/audits/2026-12-21-third-audit/`, fixes what they find, and records it in TRACEABILITY section 10.
-> - **Then:** step 6 (PROGRESS rewritten, the old note archived; the PR description) and step 7 (the report to the owner).
-> - **Checks after any change:** `tools/check_stages.py` 0 problems; `tools/build_codes.py` and `--ids` exit 0 with no NOTE; `tools/gen_field_verification.py` when an [F] or [X] criterion changes; new criteria at the end of a stage's list.
+> - **Steps 1 to 6: done.** The second audit's fixes: [FIX-TRACKER](../2026-12-20-second-audit/FIX-TRACKER.md), 106 of 109 fixed with their commits; AUD-B1-04 waits for OQ-28, AUD-B2-09 and AUD-C-02 for OQ-29 (OPEN-QUESTIONS Part F). The third independent audit and the check of its fixes: [README](../2026-12-21-third-audit/README.md), every finding fixed with its commit, and the verdict. TRACEABILITY sections 9 and 10; PROGRESS rewritten, the old note archived; the pull request description updated.
+> - **Step 7: the report to the owner** is given in the session; then stop and wait for the owner.
+> - **If the owner asks for changes:** run the checks after any change: `tools/check_stages.py` 0 problems; `tools/build_codes.py` and `--ids` exit 0 with no NOTE; `tools/gen_field_verification.py` when an [F] or [X] criterion changes; new criteria at the end of a stage's list; `../2026-12-21-third-audit/tools/restore_model.py` after any change to the restore rules.
+>
+> *Superseded stopping point, 2026-12-21, fourth session, before the third audit's fixes:* the third audit running, then step 6 and step 7.
 >
 > *Superseded stopping point, 2026-12-20, fourth session:* fixing the second audit's findings.
 >

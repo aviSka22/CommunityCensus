@@ -10,8 +10,10 @@ Older handoff notes from planning sessions, newest first. Moved here unchanged f
 - Tests run: `check_stages.py`: 57 of 57 present, 0 problems, criteria 817 [A], 120 [F], 72 [X]. `build_codes.py`: 67 of 67 requirement codes have a delivering stage. No code exists, so no code tests.
 - Stopping point: step 5 of RESUME.md, after the audit and before any fix. No file is half-written; everything is pushed.
 - Remaining: fix the audit findings, record them in TRACEABILITY section 9, then steps 6 and 7 of RESUME.md.
-- First action for the next session: read the stopping point at the top of RESUME.md, then [FIX-TRACKER](audits/2026-12-20-second-audit/FIX-TRACKER.md), which lists every finding and its status.
+- First action for the next session: read the stopping point at the top of RESUME.md, then [FIX-TRACKER](../audits/2026-12-20-second-audit/FIX-TRACKER.md), which lists every finding and its status.
 - Do not assume: that any stage has started; that anything is deployed or run on a phone; that any audit finding is fixed; that any Kannada text has been checked by a native reader.
+
+Note added when archived: the one link in this note was made relative to this folder; nothing else changed.
 
 ## Handoff note moved from PROGRESS on 2026-12-20
 
