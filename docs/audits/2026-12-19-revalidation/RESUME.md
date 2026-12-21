@@ -2,12 +2,14 @@
 
 **Read this whole file before doing anything.** It is the exact state of an unfinished planning task and the exact steps to finish it. It was written on 2026-12-20 when the session doing the work hit its model's usage limit. The work is planning documents only: no application code, scaffolds, dependencies or build files, ever, in this task.
 
-> **Stopping point, 2026-12-20, fourth session (Opus model). Fixing the second audit's findings; owner instruction of 2026-12-20: fix all findings without deciding OQ-28 or OQ-29, then run a third comprehensive audit.**
+> **Stopping point, 2026-12-21, fourth session (Opus model), continued after a usage limit.**
 >
-> - **Steps 1 to 4: done.** Step 5's audit: done (reports in `docs/audits/2026-12-20-second-audit/`).
-> - **Step 5's fixes: in progress.** The record of every finding, with the commit of each fix, is **[FIX-TRACKER](../2026-12-20-second-audit/FIX-TRACKER.md)**: read its Status column to see what is left. All 22 severity 2 findings are fixed, apart from the two owner decisions: OQ-28 and OQ-29, documented with their options in OPEN-QUESTIONS Part F and not decided. New amendment rows PA-23 to PA-27; new defaults OQ-30 to OQ-34; TRACEABILITY section 9 written.
-> - **Checks to run after any change:** `tools/check_stages.py` (0 problems); `tools/build_codes.py` and `--ids` (exit 0); `tools/gen_field_verification.py` when an [F] or [X] criterion changes (no result is recorded yet, so regenerating is safe). New criteria go at the end of a stage's list so TRACEABILITY's citations keep their numbers.
-> - **Next:** finish the open tracker rows; regenerate TRACEABILITY sections 1 and 8 from `build_codes.py`; run the **third audit** (independent reviewers: every finding verified in the documents, no new contradictions, gates and dependencies consistent, early release intact) and record it in TRACEABILITY section 10; then step 6 (PROGRESS, PR description) and step 7 (the report).
+> - **Steps 1 to 4: done.** **Step 5: the second audit's fixes are done**: [FIX-TRACKER](../2026-12-20-second-audit/FIX-TRACKER.md) shows 106 of 109 fixed with their commits, 2 waiting for the owner's OQ-29 (AUD-C-02, AUD-B2-09; options in OPEN-QUESTIONS Part F), and AUD-D-06 (this ledger) kept for step 6. OQ-28 is documented, not decided. New rows PA-23 to PA-27; defaults OQ-30 to OQ-34; TRACEABILITY sections 1, 8 and 9 and FIELD-VERIFICATION regenerated.
+> - **Third audit: running.** Four read-only reviewers with the brief in [reviewer-brief.md](../2026-12-21-third-audit/reviewer-brief.md), on head `118075f`. If this session stops, the next one reruns them from that brief, keeps their reports in `docs/audits/2026-12-21-third-audit/`, fixes what they find, and records it in TRACEABILITY section 10.
+> - **Then:** step 6 (PROGRESS rewritten, the old note archived; the PR description) and step 7 (the report to the owner).
+> - **Checks after any change:** `tools/check_stages.py` 0 problems; `tools/build_codes.py` and `--ids` exit 0 with no NOTE; `tools/gen_field_verification.py` when an [F] or [X] criterion changes; new criteria at the end of a stage's list.
+>
+> *Superseded stopping point, 2026-12-20, fourth session:* fixing the second audit's findings.
 >
 > *Superseded stopping point, 2026-12-20 10:30 UTC, third session (Opus model):* step 5's audit run, fixes not started (stopped on the owner's instruction).
 >
