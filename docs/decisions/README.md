@@ -12,11 +12,11 @@ One short file per architecture decision, with its reason. The master plan stays
 
 ## Architecture at a glance
 
-An invited member records a household on a phone with no network. The phone keeps the record, as final bytes with a hash, in an encrypted database, and sends it when it can. The server stores those exact bytes and a ledger entry in one transaction and returns a signed receipt; only then does the phone show the record as sent. The working register is built from the stored submissions and can be rebuilt from them. Access is by role and area, checked on the server on every request. Sensitive actions need two people. One server program, one PostgreSQL database and one worker run everything, in India. A separate analytics application joins the same server later.
+An invited member records a household on a phone with no network. The phone keeps the record, as final bytes with a hash, in an encrypted database, and sends it when it can. The server stores those exact bytes and a ledger entry in one transaction and returns a signed receipt; only then does the phone show the record as sent. The working register is built from the stored submissions and can be rebuilt from them. Access is by role and area, checked on the server on every request. Sensitive actions need two people. One server program, one PostgreSQL database and one worker run everything, in India. A separate, read-only Electron desktop application joins the same server later, for about 50 authorised people (ADR-0044).
 
 ## Index
 
-Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32).
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0009](0009-phone-holds-only-own-records.md) | A phone stores only what its own member entered | Approved |
 | [0010](0010-two-person-approvals-one-mechanism.md) | Sensitive actions need two people, through one approvals mechanism | Approved |
 | [0011](0011-encrypted-phone-storage.md) | Encrypted SQLite with a start-up check; the key is not tied to a fingerprint | Approved |
-| [0012](0012-no-web-console-analytics-later.md) | No web console in the first release; analytics is a separate, later application | Approved |
+| [0012](0012-no-web-console-analytics-later.md) | No web console in the first release; analytics is a separate, later application | Approved; replaced by 0044 |
 | [0013](0013-map-from-bundled-boundaries.md) | The map is drawn from boundary shapes stored in the app | Approved |
 | [0014](0014-versioned-forms-bounded-builder.md) | Versioned forms, every version accepted, a bounded builder | Approved |
 | [0015](0015-data-in-india-push-and-otp.md) | Data stays in India; push carries no family data; two OTP routes | Approved |
@@ -57,9 +57,14 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0035](0035-portable-export.md) | The portable export | Owner requirement; who may release a full export is an engineering default (OQ-23) |
 | [0036](0036-areas-fixed-ids-aliases-place-search-and-map-drawing.md) | Areas: fixed IDs, aliases, place search and map drawing | Engineering default |
 | [0037](0037-collection-flow-clarifications.md) | Collection flow clarifications | Engineering default |
-| [0038](0038-roadmap-of-57-stages.md) | A roadmap of 57 stages | Engineering default |
+| [0038](0038-roadmap-of-57-stages.md) | A roadmap of 57 stages (changed by PA-40: 70 stages and gate G4) | Engineering default |
 | [0039](0039-lean-server-load.md) | Lean server load: what phones report and what the server keeps | Owner requirement (PA-32); details are engineering defaults |
 | [0040](0040-household-first-sync-and-check-in-reports.md) | A household is sent first; the check-in stores a report, not an answer | Owner decision (PA-33); details are engineering defaults |
 | [0041](0041-sessions-that-never-interrupt-collection.md) | Sessions that never interrupt collection | Owner decision (PA-34); details are engineering defaults |
 | [0042](0042-adding-people-and-taking-access-away.md) | Easy to add, two to stop, a panel for objections | Owner decision (PA-37, PA-38); details are engineering defaults |
 | [0043](0043-the-lock-guards-saved-families-not-collecting.md) | The lock guards saved families and leaders' work, not collecting | Owner decision (PA-36); details are engineering defaults |
+| [0044](0044-the-desktop-application.md) | The later application is a read-only Electron desktop application | Owner decision (PA-40); details are engineering defaults |
+| [0045](0045-backend-foundations-for-the-desktop-before-collection.md) | Backend foundations for the desktop, built before collection | Owner requirement (PA-42, PA-43); details are engineering defaults |
+| [0046](0046-desktop-exports-by-ledger-window.md) | Desktop exports by ledger window, pulled in chunks, checked before the watermark moves | Owner requirement (PA-41); mechanism is an engineering default |
+| [0047](0047-desktop-access-grants-and-local-data.md) | Desk access by grant on top of role and area; local data tied to the server | Owner requirement (PA-41); details are engineering defaults |
+| [0048](0048-desktop-workload-isolation.md) | Desktop load kept away from collection | Owner requirement (PA-41); mechanism is an engineering default |

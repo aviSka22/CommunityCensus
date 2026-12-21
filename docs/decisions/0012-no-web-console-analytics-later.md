@@ -1,6 +1,6 @@
 # ADR-0012: No web console in the first release; analytics is a separate, later application
 
-- **Status:** Approved decision
+- **Status:** Approved decision. **Replaced by [ADR-0044](0044-the-desktop-application.md)** (PA-40, 2026-12-21): the later application is a read-only Electron desktop application.
 - **Source:** Master plan "What your clarification changed"; Parts 2, 12, 22; "taken as settled"
 - **Related:** ADR-0006; S47; S48; docs/stages/after-first-release-outline.md. Stage numbers converted 2026-12-20 to the 57-stage roadmap (PA-18): the earlier S35 and S36 are now S47 and S48.
 

@@ -3,6 +3,7 @@
 - **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review
 - **Source:** Master plan Part 17 and Part 18 (six stages and the pilot); PA-03, PA-04, PA-05, PA-06, PA-07, PA-18
 - **Related:** ADR-0017; ADR-0018; ADR-0019; ADR-0029; ADR-0030; ADR-0031; ADR-0034; ADR-0035; [ROADMAP.md](../ROADMAP.md); [plan-amendments.md](../plan-amendments.md) ("Stage numbering"); S29; S30; S49
+- **Changed 2026-12-21 (PA-40):** thirteen stages are added after S57 for the desktop application, S58 to S70 in Phases 7 to 10, with a fourth gate, G4. The first release still ends at S57 and G3; nothing in S01 to S57 waits for the new stages.
 
 ## Decision
 
