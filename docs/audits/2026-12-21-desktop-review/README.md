@@ -63,6 +63,7 @@ New: four architecture documents (`desktop-*.md`); ADR-0044 to 0048; stage files
 - **Differencing across separate queries** can still narrow a hidden small cell; the rule covers one table at a time.
 - **Incremental runs applied in place**: an abandoned incremental run can force a full run; slower, never wrong.
 - **Areas that change parent** without a ledger event would be missed by incremental runs. Areas have fixed IDs (ADR-0036); if a parent ever changes, every series needs a full run. S64 should record that rule when it is built.
+- **Minor points left for the stage sessions** (severity 3, from the revalidation): the server enforces the 30-minute idle lock only through the 15-minute access token (S60); the run manifest should give the expected check value only in the completion answer (S64); the server's key part could be renewed at each grant renewal (S58, S60); the limit of 3 chunk streams lets about one download run at full speed (measure in S70); the Electron fuse that limits `file://` privileges could be added (S59).
 
 ## 7. Can the backend serve both applications without a disruptive redesign?
 
