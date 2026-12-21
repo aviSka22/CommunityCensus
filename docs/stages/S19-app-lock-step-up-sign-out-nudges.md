@@ -54,7 +54,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 | Real phones with fingerprint and face sensors | Emulator fingerprint and the iPhone simulator's enrolled face in CI; [F] rows for real phones |
 | Kannada wording (OQ-16) | Written in the session, marked awaiting review |
 | Roles, for the 6-digit rule | A function that returns 4 until S22 supplies roles; both lengths tested |
-| A native library missing from S01's list (screen capture is the likely one) | Add it here, record it in ADR-0028; it must land before S29 cuts the pilot build |
+| A native library missing from S01's list (S01 already installs `expo-screen-capture`) | Add it here, record it in ADR-0028; it must land before S29 cuts the pilot build |
 
 ## Read first
 

@@ -55,7 +55,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | --- | --- | --- | --- |
 | D1 | Team and money | Owner and committee; a matter between people | Not an engineering gate (PA-02) |
 | D2 | The body that owns the data and the store accounts | Input | Needed at G1 for store uploads. Placeholders until then. |
-| D3 | One adult answering for the family; children's details; the notice wording | Input: the lawyer's written view | Needed at G1, before real family data. The design follows the plan. |
+| D3 | One adult answering for the family; children's details; the notice wording | Input: the lawyer's written view | Needed at G1, before real family data. The design follows the plan: only a member aged 18 or over can be the respondent, and the respondent is recorded as consenting for each child as parent or guardian (Part 9). The lawyer is also asked about an adult respondent who is not a child's parent or guardian. |
 | D4 | The frozen form | Default adopted: the Part 7 questions with the three additions are form version 1, with placeholder sub-community names | Final content needed at G1 |
 | D5 | Source of hobli, village and ward lists, and Kannada names | Partly answered. On 2026-12-19 Avi told the planning session to write the Kannada names of districts and taluks itself; they are in `data/reference/places/`, awaiting a native reader's check. The source for lists below taluk is an input. | Synthetic lists below taluk until supplied; real lists and the native check needed at G1 |
 | D6 | Named owners, super admins and data team, and the rule they sign | Input | Needed at G1 |
@@ -177,7 +177,7 @@ Each brief states the decision, what every answer shares, the options and what e
 
 **When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and the 51 stages after it wait. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
 
-**What changes once it is answered.** S06 activity 4b, its last criterion, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
+**What changes once it is answered.** S06 activity 4b, its criterion 22, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
 
 ### OQ-29. Correcting a synced household's village or its list of people
 

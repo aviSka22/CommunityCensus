@@ -172,6 +172,7 @@ No release screen changes. The self-check screen in test builds gains one line. 
 | Route | Interface tests: good, bad marker, signed out, paging over 7 versions, test group on and off | As the contract above |
 | Old and odd versions | Tier 1 harness against the real server | Version 1 after version 2 has started: `received`. A withdrawn version: `received`. Version 999, and no version field: stored, receipted, `held(unreadable)`. |
 | Phase 1 fixtures | Replay of S09's recorded requests | All `received`, none held |
+| Live guards | pytest with the environment marked live | A placeholder, an unreviewed notice and an unreviewed Kannada label each load only as withdrawn; with all reviewed, the version loads as published |
 | Added answers | pytest on the projector | The answer sits under its code; absent on a version 1 record; present and empty when asked and not answered |
 | Phone store | Jest | A page with a wrong hash is not applied; a kill between pages leaves the earlier set in use; `versionForNewForm` passes its table of 8 cases |
 | On a phone | Maestro on the CI emulator, two signed-in members | The flagged phone holds version 2 after one app open; the other does not until it is published |
@@ -195,11 +196,11 @@ No release screen changes. The self-check screen in test builds gains one line. 
 - [A] Eight never-allowed changes are each refused with their own error code: a question removed; a type changed; a scope changed; an option removed; a retired option's code used again; a label missing in one language; two conditions on one question; a condition on a later question.
 - [A] With the application login, a delete on each of the five tables fails, and so does an update of each fixed column.
 - [A] A start date under 48 hours ahead is refused and one at 48 hours is accepted. A server configured as live with a lead under 48 hours refuses to start.
-- [A] On an environment marked live, a version holding a placeholder or an unreviewed notice can be loaded only as withdrawn.
+- [A] On an environment marked live, a version holding a placeholder, an unreviewed notice or an unreviewed Kannada question, option or sub-community label can be loaded only as withdrawn (3 of 3 cases), and one with all three reviewed loads as published.
 - [A] A `testing` version is returned to a flagged member and to no other member. Once published it is returned to all, with its start date.
 - [A] On the CI emulator the flagged phone holds the new version after one app open, shown on the self-check screen.
 - [A] A record made on version 1 after version 2 has started, and a record on a withdrawn version, are both answered `received` and appear in the register.
-- [A] A submission with a missing or unknown form version is stored, gets a signed receipt, is answered `held(unreadable)` and raises the technical team's alert. None is refused.
+- [A] A submission with a missing or unknown form version is stored, gets a signed receipt, is answered `held(unreadable)` and writes S08's `sync.unreadable` audit entry, on which S30 raises the technical team's alert. None is refused.
 - [A] The recorded requests of the Phase 1 build are all answered `received`.
 - [A] An added question's answer is in the register under its code. A version 1 record has no such key. An asked and unanswered question is present and empty.
 - [A] On the phone, a page that fails its hash is not applied, and a kill between two pages leaves the earlier complete set in use.

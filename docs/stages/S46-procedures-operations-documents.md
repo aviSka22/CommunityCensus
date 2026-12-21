@@ -114,7 +114,7 @@ None. The audit search, the walker and the checkers are commands, not routes. No
 
 ## UI and UX
 
-None. Members reach support through their leader's name and number, which Help shows (S50).
+None. Members reach support through their leaders: Profile's "Your leaders" shows the name and role of each leader directly above, with a Call button where a number is returned (S25).
 
 ## Security and privacy
 

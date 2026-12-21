@@ -204,7 +204,7 @@ None.
 - [A] The production variant contains no gallery route and no probe.
 - [A] Screen checklist for the gallery: its five states exist; both languages with no hard-coded text; both themes; three text sizes and 200 percent scale in the matrix; every control named; every target at least 48 by 48; it works with aeroplane mode on.
 - [A] `tools/i18n report` prints the unreviewed count by prefix, and `export-review` writes a sheet with one row per key.
-- [F] A person looks through the saved matrix images and confirms every component shows correctly in both languages, both themes and three text sizes (plan line 1481). Gate G1.
+- [F] A person looks through the saved matrix images and confirms every component shows correctly in both languages, both themes and three text sizes (Part 18, Stage 1, "Accepted when"). Gate G1.
 - [F] A native reader checks the conjunct card, the glossary and the gallery's Kannada, and the results are recorded with `mark-reviewed`. Gate G1.
 - [F] The gallery is walked with TalkBack on a real Android phone at the largest text size, in both languages. Gate G1.
 - [F] The gallery is walked with VoiceOver on a real iPhone. Gate G3.

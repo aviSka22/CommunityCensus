@@ -221,7 +221,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - `docs/data-dictionary.md` (new): all 13 tables, the grants, the triggers, the two hash rules.
 - `server/openapi/v1.json`: the `Idempotency-Key` header and the new codes.
 - `.claude/rules/database.md`: the commands for bootstrap and migration, the default-privileges rule. `.claude/rules/server-api.md`: how to declare a route and a repeat rule. `.claude/rules/access-audit.md`: how to declare an audit action and its detail keys.
-- `docs/architecture/data-model.md` section 2 does not list `audit_checkpoint`; propose the row to the owner through the amendments register rather than editing it here.
+- `docs/architecture/data-model.md` section 2: confirm that the Operations group lists `audit_checkpoint`.
 - No screen-map change. No [F] or [X] row for `docs/FIELD-VERIFICATION.md`.
 
 ## Handoff

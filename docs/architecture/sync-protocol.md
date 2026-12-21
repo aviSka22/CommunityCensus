@@ -75,7 +75,7 @@ Three flags sit beside the state and change only what the member is told:
 | Secured | Trimmed | Server time, as last heard at a check-in, has passed the trim time | Details removed; summary and receipt kept |
 | Received, Held or Secured | Saved | A signed resend instruction (new epoch, floor M) and the receipt is above M | State; the old receipt is kept as history. The phone applies instructions oldest first, one epoch at a time, and keeps the epoch and floor of each. |
 
-Never allowed: any delete of a saved record; any change to stored bytes; a change while Sending or later; Saved straight to Secured or Trimmed; any move out of Trimmed; any move that touches bytes, sending or trimming on an unsigned statement from the server. The one move made on an unsigned statement, Held to Received, changes only the member's word.
+Never allowed: any delete of a saved record; any change to stored bytes; a change while Sending or later; Saved straight to Secured or Trimmed; any move out of Trimmed; any move that touches bytes, sending or trimming on an unsigned statement from the server. Two things rest on the unsigned check-in answer, and only these: Held to Received, which changes only the member's word; and the server time that ends a Secured record's 7 days, which can only time a trim that a signed marker has already allowed.
 
 ## 4. The protocol
 

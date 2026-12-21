@@ -77,7 +77,7 @@ Reached through S21 (each TESTED before this stage starts; not extra dependencie
 
    The pilot build is the production variant. Pilot members record real families, so their build must talk to live, carry no test screens and keep the permanent ID, and no phone must ever need a second install or an uninstall when the app opens to everyone (release-and-operations section 3). Engineering default, recorded in ADR-0029.
 2. **Version module and build number.** `services/app-version/` is the one source of: visible version (`MAJOR.MINOR.PATCH`), build number, variant, update ID (or `embedded`), platform, system version, phone schema version, byte-format version. `ops/release/builds.json` is the index of released builds: tag, version, build number, runtime version, the two constants, commit. `tools/release/cut` writes the next entry (highest build number plus one) and the tag `v<version>-b<build>`. The same number is Android's version code and the iPhone build number. CI builds between releases use the next number. Nobody writes a build number by hand. Engineering default for the visible version: 0.9.x for the pilot, 1.0.0 for the Android opening, 1.1.0 for the complete first release.
-3. **Headers on every request.** The one network client adds `X-App-Version`, `X-App-Build`, `X-App-Variant`, `X-Update-Id`, `X-Platform`, `X-OS-Version`, all read from the version module. A server middleware checks their shape, puts them in the request context for the logs, and never refuses a request that lacks them.
+3. **Headers on every request.** The one network client adds `X-App-Version`, `X-App-Build`, `X-App-Variant`, `X-Update-Id`, `X-Platform`, `X-OS-Version`, all read from the version module. A server middleware checks their shape, puts them in the request context for the logs, and never refuses a request that lacks them. On an environment marked live it refuses a request whose `X-App-Variant` is `development` or `preview` with `variant_not_allowed`, so a build without screen protection never holds real families (engineering default; PA-26).
 4. **Release job.** `.github/workflows/release.yml` runs on a release tag, on the local path: generate the native projects, build with Gradle on Linux and with Xcode on a macOS runner. It signs with the real keys when their secret names are set and with the run's own key otherwise, and says which in `build-info.json`. It produces exactly:
    - one Android App Bundle (`armeabi-v7a`, `arm64-v8a`, and `x86_64` for the emulator);
    - two signed APKs, one for each ARM target;
@@ -135,7 +135,7 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 ## Tests
 
 - **Unit (Jest).** Version module; header injection; channel choice (own two names accepted, others ignored); newer-build decisions (below, equal, above); store or direct link choice.
-- **Unit and interface (pytest).** Header middleware (present, absent, malformed); check-in answer fields per platform and variant; the operator command (good, minimum above latest, unknown build, audit entry).
+- **Unit and interface (pytest).** Header middleware (present, absent, malformed; on live, `development` and `preview` refused, `production` and an absent header served); check-in answer fields per platform and variant; the operator command (good, minimum above latest, unknown build, audit entry).
 - **Script tests.** `publish-guard`: one good case and eight bad ones (unknown target; runtime, schema or byte-format differs; native file changed; phone migration changed; unsigned; approver equals requester). `assert-build`: the eleven bad fixture builds and the good one. `cut`: a lower or equal build number is refused.
 - **CI release job on a test tag.** Artefact list; checks; sizes; install and smoke on the emulator and the iPhone simulator; upgrade from the Phase 1 and Phase 2 builds with fixture `upgrade-seed` (S21).
 - **Update flows on the emulator, stand-in server.** Fixture `update-seed`: 3 drafts, 20 waiting records, 10 received. Pilot channel only; share 0, 50, 100; roll-back; wrong key; unsigned; wrong runtime version; update ready with a form open. Hashes, drafts and receipts compared at each checkpoint.
@@ -189,6 +189,7 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 - [X] A second copy of the archive is kept in the hosted file store (`release-app.md`, part E). Stand-in: the compose store.
 - [F] Two named people hold each signing key, the update key and each store account from the moment it is created; `ops/secrets-inventory.md` names them.
 - [F] The tagged ARM builds install and pass the self-check on the reference phone and on one 32-bit ARM phone.
+- [A] On an environment marked live, a request with `X-App-Variant` `development` or `preview` is refused `variant_not_allowed` (2 of 2), and one with `production` or no header is served.
 
 ## Completion conditions
 

@@ -161,7 +161,7 @@ Derived actions, entered now so that later stages add only routes: `invitation.r
 4. Scope against the subject. One subject outside the scope answers `not_found`, the same as an ID that does not exist. An action the caller's roles do not have at all answers `not_allowed`. For `kind: list` the handler must call `scope_filter`, and a test guard fails a list handler that did not.
 5. Conditions: a hook that is not built, or returns no, answers `condition_not_met` with the condition's name.
 6. `second_person`: the handler may only create or decide a request. Until S33 exists such routes answer `needs_second_person`.
-7. `step_up: true`: the proof of S19 is checked before the handler runs.
+7. `step_up: true`: first the repeat key is looked up (S02's helper): a repeat of a completed action returns the first answer and checks no proof (S19, "Repeats"); otherwise the proof of S19 is checked before the handler runs, and the challenge is used up inside the action's own transaction.
 
 ## UI and UX
 

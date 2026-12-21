@@ -61,7 +61,7 @@ Reached through S09: S08 (`POST /v1/sync/batch`, its answers, gzip accepted up t
 
 ## Implementation activities
 
-1. **`applyMove`** in `services/record-store/moves.ts`: `applyMove(tx, recordId, to, evidence)`, inside the caller's exclusive transaction, checks the row of section 3 for (current state, `to`) and the evidence kind: `save` (a new revision), `receipt_verified`, `status_verified` (an own-record status from a check-in answer), `marker_verified`, `resend_verified`, `server_time` (for trimming). Evidence types are built only by the receipt, marker and resend checks, so an unsigned statement cannot produce one. Any other pair throws `move_refused` with both states. Replace every direct write of `record.state` (S06, S09) with this call; a lint rule forbids others.
+1. **`applyMove`** in `services/record-store/moves.ts`: `applyMove(tx, recordId, to, evidence)`, inside the caller's exclusive transaction, checks the row of section 3 for (current state, `to`) and the evidence kind: `save` (a new revision), `receipt_verified`, `status_verified` (an own-record status from a check-in answer), `marker_verified`, `resend_verified`, `server_time` (for trimming). Evidence types are built only by the receipt, marker and resend checks, so an unsigned statement cannot produce one, with the two exceptions sync-protocol section 3 names: `status_verified` (Held to Received, the member's word only) and `server_time` (when a record already Secured by a signed marker trims). Any other pair throws `move_refused` with both states. Replace every direct write of `record.state` (S06, S09) with this call; a lint rule forbids others.
 2. **Change of a saved record** in `services/record-store/change.ts`: `openChangeDraft(recordId)` refuses unless the state is Saved, the record is not in flight and no change draft is open; it writes a `draft` row with `base_rev` = `latest_rev`, answers decoded once from the latest revision. Save on it writes revision `n+1` through S06's Save (the reference is kept). `discardChangeDraft` removes only the draft row; the record and every revision stay. S12's flow opens on the draft unchanged.
 3. **In-flight registry**: `engine.isSending(id)` and a `whenSettled(id)` promise, so Change waits for the attempt to end, then re-reads the state.
 4. **Run loop** `services/sync/engine.ts`: `run(trigger)` behind a mutex; (a) the `beforeBatches` port, a no-op here, which S17 fills with the check-in; (b) choose the signed-in member's Saved records, oldest `first_saved_at` first, latest revision each, leaving out records with an open change draft and stuck records before their hourly time; (c) send with S09's sender; (d) apply each answer; (e) go on while records wait and the last request was answered; (f) then other members' records (activity 9); (g) emit events.
@@ -150,7 +150,7 @@ Tier 2 (emulator, nightly; simulator for the kill flows): kills during Save, req
 
 ## Acceptance criteria
 
-- [A] Each of the 14 allowed moves (13 state pairs and the creation of a draft) passes its unit test and each of the 36 other state pairs is refused, as is each server-driven move given unsigned evidence; `move-table` finds 0 differences from sync-protocol section 3.
+- [A] Each of the 14 allowed moves (13 state pairs and the creation of a draft) passes its unit test and each of the 36 other state pairs is refused, as is each server-driven move given unsigned evidence apart from the two exceptions of sync-protocol section 3 (Held to Received; the trim time of a Secured record); `move-table` finds 0 differences from sync-protocol section 3.
 - [A] `edit-after-lost-receipt` ends Received at revision 1 with `change_not_sent` and 2 revisions on the phone, and 0 further sends for that record in 3 runs.
 - [A] `random-faults-edits` passes 500 of 500 seeded runs: 0 revisions lost, 0 records stored twice, 0 hash differences.
 - [A] With the server down, runs fall at 30, 120, 600 and 3,600 seconds, each within plus one fifth; Sync now and a network change each start a run at once (fake clock).
@@ -176,7 +176,7 @@ Tier 2 (emulator, nightly; simulator for the kill flows): kills during Save, req
 ## Documentation updates
 
 - `.claude/rules/offline-sync.md`: `applyMove` as the one state writer; the stuck rule; waits on elapsed time; other members' records go on their credential. `.claude/rules/tests-ci.md`: the tier 2 nightly job, `failure-table`, `move-table`, the generator.
-- [sync-protocol.md](../architecture/sync-protocol.md) section 13: where each test lives (only after the lead agrees; no rule changes). ADR-0028: `fflate`. ADR-0020: the evidence kinds under "What follows from it".
+- [sync-protocol.md](../architecture/sync-protocol.md) section 13: where each test lives (an engineering default, recorded in Progress notes; no rule changes). ADR-0028: `fflate`. ADR-0020: the evidence kinds under "What follows from it".
 - `docs/data-dictionary.md`: the new `phone_status` keys. `docs/FIELD-VERIFICATION.md`: none new (tier 3 rows are S21's).
 
 ## Handoff

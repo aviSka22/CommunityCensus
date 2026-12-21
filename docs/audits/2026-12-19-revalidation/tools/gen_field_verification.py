@@ -21,7 +21,7 @@ def gate(n): return "G1" if n <= 31 else ("G2" if n <= 54 else "G3")
 # after their stage's rows were numbered, the rows numbered first keep their
 # numbers (these criterion ordinals, in row order) and the new rows follow
 # (third audit AUD3-R4-15, AUD3-R3-02).
-PINNED = {"S48": [15, 16], "S49": [], "S51": [16, 17, 18, 19]}
+PINNED = {"S48": [15, 16], "S49": [18, 19, 20], "S51": [16, 17, 18, 19]}
 rows = {"G1": [], "G2": [], "G3": []}; pilot = []; counts = {"F": 0, "X": 0}
 for sid in sorted(names):
     p = os.path.join(root, "docs/stages", names[sid]); s = open(p, encoding="utf-8").read()

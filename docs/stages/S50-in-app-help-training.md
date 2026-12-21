@@ -195,7 +195,7 @@ Success states do not apply: these screens only inform.
 ## Handoff
 
 - S52 scans the new screens and assets with everything else. S53 can use a Help wording fix as the small update of its rehearsal.
-- S54 takes "trainers ready" and the trial's result into the go-live checklist, and uses Help in the second usability round. S46 quotes Help's "Who to ask" line in the support process.
+- S54 takes "trainers ready" and the trial's result into the go-live checklist, and uses Help in the second usability round.
 - S55 and S56 each add their chapter to the administrators' guide (announcements; the Forms area). S57 checks Help with VoiceOver.
 - People receive: scripts to record, files to print, outlines to teach from, the trial protocol, and English chapters to put into Kannada.
 - Stand-ins left: Kannada awaiting review, placeholder name and logo in the stills, videos not recorded, the guide not yet in Kannada (all gate G2).

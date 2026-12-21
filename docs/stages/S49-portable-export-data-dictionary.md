@@ -187,7 +187,7 @@ Confirming is S33's `POST /v1/approvals/{id}/decisions`; the description functio
 - [A] `check-map` reports 0 unmapped columns at migration head and fails on a planted new column.
 - [A] A restore target without the erasure step, and the live primary under the live setting, are refused (2 refusals).
 - [A] The drill's step 12 (export verify, after step 8) and the offline copy's export step pass in the nightly recovery suite when it is started by hand three times in a row, as S03 (the stage does not wait for three nights); the offline copy's package ledger number equals its dump manifest's.
-- [A] On `analytics-30l`, export and verify each finish within 2 hours on S48's recorded hardware, and verify reproduces the counts and head hash.
+- [X] On `analytics-30l`, export and verify each finish within 2 hours on S48's recorded hardware, and verify reproduces the counts and head hash. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment, as S48. Gate G2.
 - [A] With the shipped policy, `POST /v1/export-releases` answers 409 `kind_off` and creates nothing; the CI check fails if the policy enables the kind.
 - [A] With the kind enabled in a test policy: one owner cannot complete a release; a different owner can; S33's 8 generated rule tests pass for this kind.
 - [A] A release run is refused in 4 of 4 bad cases and succeeds once per approval; the package is encrypted to the recipient key.

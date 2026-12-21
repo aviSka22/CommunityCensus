@@ -10,7 +10,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 **Goal.** A minimal sender on the phone sends saved records in batches to S08's route and marks a record Received or Held only after the receipt passes every check of [sync-protocol.md](../architecture/sync-protocol.md) section 5. Sync now sits on the minimal Home. A fault harness runs the real record store and sender headless against the real server with fault switches, and the same failures are forced on the CI emulator. Every request this build makes is recorded as a fixture that CI replays from now on. A self-check screen in test builds lets a person clear the phase's field rows in minutes. The Phase 1 acceptance list is run, each item classed [A], [F] or [X], the receipt design is reviewed line by line, and the Phase 1 build is tagged and kept.
 
-**Why.** "Save, send and verified receipt" is the riskiest path and is proven first (Part 17; Part 18, Stage 1). A record counts as synced only on a verified, signed receipt (SY5), and sending twice must be harmless (SY6). Upgrade tests and old-version replays later need this build and its real requests (test-strategy section 2). Phase 1 is accepted on the list at master plan line 1481 and may move on only after the receipt review (line 1482).
+**Why.** "Save, send and verified receipt" is the riskiest path and is proven first (Part 17; Part 18, Stage 1). A record counts as synced only on a verified, signed receipt (SY5), and sending twice must be harmless (SY6). Upgrade tests and old-version replays later need this build and its real requests (test-strategy section 2). Phase 1 is accepted on the list of master plan Part 18, Stage 1, "Accepted when", and may move on only after the receipt review ("Before moving on").
 
 Requirement codes delivered here: SY4 (first triggers: app opened, a record saved, Sync now), SY5, SY6 (phone side). Completes Phase 1's EN1, EN2, SY1 to SY6, QL1, LA1, LA2 as an acceptance record.
 
@@ -55,7 +55,7 @@ Reached through them: S06 (record store, `readRevision`, `countWaiting`, the `re
 
 - [sync-protocol.md](../architecture/sync-protocol.md) sections 3, 4, 5, 6, 9 and 13. [security.md](../architecture/security.md) sections 4 and 7. [test-strategy.md](../architecture/test-strategy.md) sections 1, 2 and 5.
 - [ADR-0020](../decisions/0020-sync-state-machine-and-protocol.md), [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md), [ADR-0018](../decisions/0018-verification-classes-statuses-and-release-gates.md). `data/reference/receipt/README.md` (S08).
-- `.claude/rules/offline-sync.md`, `tests-ci.md`, `mobile-app.md`, `ui-i18n.md`. Master plan Part 8 (successful sync, sending, failure cases), Part 18 Stage 1 (lines 1476 to 1482).
+- `.claude/rules/offline-sync.md`, `tests-ci.md`, `mobile-app.md`, `ui-i18n.md`. Master plan Part 8 (successful sync, sending, failure cases), Part 18, Stage 1 (its table, from "Implements" to "Before moving on").
 
 ## Implementation activities
 
@@ -143,7 +143,7 @@ Unit (Jest): each receipt check alone; the sender's answer table; one run at a t
 
 ## Acceptance criteria
 
-Phase 1 acceptance list (master plan line 1481), each item classed:
+Phase 1 acceptance list (master plan Part 18, Stage 1, "Accepted when"), each item classed:
 - [A] P1-1. On the CI emulator and the iPhone simulator, `phase1-end-to-end` passes: signed in by OTP (stand-in), 20 households saved offline, restart, reconnect, 20 submissions on the server with verified hashes, 0 stored twice, and 20 records Sent on the phone (2 of 2 platforms).
 - [F] P1-1. A tester does the same on the reference phone against the stand-in server on Wi-Fi, using the self-check screen's counts.
 - [X] P1-1. The same with a real SMS code on the hosted test environment (with S05's [X] row; G1).
@@ -170,9 +170,9 @@ This stage:
 
 ## Completion conditions
 
-- **The receipt design is reviewed line by line** (line 1482): `receipt-review.md` is written by a session that did not write S08's or this stage's code. One line each for the four conditions of Part 8, every receipt field, the signed text, the key-ID rule, key custody, every step of S08's item handling, every check of section 5, every answer, the held mark lying outside the signature, the epoch, the spare: where it is in the code, which test proves it, and a verdict. Every finding is fixed or recorded in OPEN-QUESTIONS.
+- **The receipt design is reviewed line by line** (Part 18, Stage 1, "Before moving on"): `receipt-review.md` is written by a session that did not write S08's or this stage's code. One line each for the four conditions of Part 8, every receipt field, the signed text, the key-ID rule, key custody, every step of S08's item handling, every check of section 5, every answer, the held mark lying outside the signature, the epoch, the spare: where it is in the code, which test proves it, and a verdict. Every finding is fixed or recorded in OPEN-QUESTIONS.
 - **No known way to lose a saved record**: `loss-paths.md` lists every row of Part 8's failure table and sync-protocol section 9 with the test that covers it, the later stage that covers it, or "cannot be designed away" (uninstall, a lost phone) with its safeguards. The missing database key case is written as "as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key)"; S06's tests prove the common ground of both outcomes: no file deleted, no record lost, the event reported. No row is open without a named stage.
-- `acceptance.md` has one result line for every item of lines 1478 to 1482, with command and run, or the FIELD-VERIFICATION row.
+- `acceptance.md` has one result line for every item of Part 18, Stage 1, from "Tests" to "Before moving on", with command and run, or the FIELD-VERIFICATION row.
 
 ## Documentation updates
 
@@ -200,7 +200,7 @@ This stage:
 
 - Part 8: "What counts as a successful sync" (phone half); "How sending works" (batches, partial failure, sent twice, triggers in part); failure cases: network drops during upload, same batch twice, server down, reply lost after commit, phone restarts, switched-off member's uploads.
 - Part 16: tests 4 (first sync failure tests) and 15 (first timings); old-version replay. Part 3: SY4 (part), SY5, SY6.
-- Part 18, Stage 1: "Save, send and verified receipt"; Tests; Failure scenarios; "Accepted when" (line 1481); "Before moving on" (line 1482).
+- Part 18, Stage 1: "Save, send and verified receipt"; Tests; Failure scenarios; "Accepted when"; "Before moving on".
 
 ## Progress notes
 

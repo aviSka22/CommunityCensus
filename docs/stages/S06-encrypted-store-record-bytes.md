@@ -6,7 +6,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 **PLANNED.** Planned in full; no implementation exists.
 
-One branch waits for the owner: what happens when a member's file cannot be opened (OQ-28, OPEN-QUESTIONS Part F). Activity 4b and the last acceptance criterion follow the answer. Everything else, including what both answers share (activity 4a), can be built first, but the stage cannot be TESTED until that criterion has a passing result. If that is all that is left, the stage is BLOCKED (OQ-28 in PROGRESS) and later stages wait, unless the owner takes the placeholder route of Part F.
+One branch waits for the owner: what happens when a member's file cannot be opened (OQ-28, OPEN-QUESTIONS Part F). Activity 4b and acceptance criterion 22 follow the answer. Everything else, including what both answers share (activity 4a), can be built first, but the stage cannot be TESTED until that criterion has a passing result. If that is all that is left, the stage is BLOCKED (OQ-28 in PROGRESS) and later stages wait, unless the owner takes the placeholder route of Part F.
 
 ## Goal and why it is needed
 
@@ -72,7 +72,7 @@ Reached through them: S01 (`expo-sqlite` with SQLCipher, `expo-secure-store`, `e
 6. **Schema version 1 and the migration runner**, as under Database changes.
 7. **Byte format 1.** The schema, the code file, the serialiser and the vectors, as under Database changes. Write the decision record.
 8. **Record store service**: `createDraft`, `putAnswer`, `putPlace`, `addPerson`, `removePerson`, `getDraft`, `listDrafts`, `eraseEmptyDraft`, `save(draftId, finalAnswers)`, `getRecord`, `listRecords`, `countWaiting`, `readRevision`, `verifyAllHashes`, `subscribe`. `moves.ts` holds the whole move table of sync-protocol section 3 as data; this stage performs only "(none) to Draft" and "Draft to Saved" and refuses the rest.
-9. **Device index**: a small file in `census-db/` listing, for each member ID with a database on this phone, the file name, the count of records without a receipt, any file that could not be opened with its kind, and `ref_reserved_to` (below). No names.
+9. **Device index**: a small file in `census-db/` listing, for each member ID with a database on this phone, the file name, the count of records without a receipt, any file that could not be opened with its kind, and `ref_reserved_to` (below). No names. The count is a cache: the record store rewrites it after every commit that moves a record into or out of Saved (Save here; a stored receipt and a resend in S09 and S17 call the same writer), and recomputes it from the member's file each time that file is opened, so a crash between the two leaves it stale only until the next open.
 10. **The gate.** Wire the encryption check as the first start-up gate of S05's skeleton; build the screen in its four messages.
 11. **Tests, rules file, documents.**
 
@@ -101,6 +101,8 @@ Reached through them: S01 (`expo-sqlite` with SQLCipher, `expo-secure-store`, `e
 A Draft is a `draft` row with `base_rev` 0 and no `record` row. Index: `record(state, first_saved_at)`.
 
 **Save**, `save(draftId, finalAnswers)`, one exclusive transaction: read the draft for its IDs, place, persons and form version; build the bytes once from `finalAnswers`, which the caller makes (S07 passes the draft's answers as they are, with the `consent` block and `at_home`; from S12, the form engine's final answer set of S11: text normalised, hidden questions absent, soft-check flags added); hash them; for revision 1 take the next `ref_counter` and form the reference (device code, a hyphen, the counter in four or more digits); insert `record` and `revision`; delete the draft; commit.
+
+**Where each key comes from at Save.** The store and the device: `format`, `record_id`, `rev`, `reference`, `member_id`, `device_id`, `app`, `saved_at`. The draft: `form_version`, `place`, each person's `id` and their order, and from S15 `location` (until then the fixed `{"reason": "rule_off"}` of S07). `finalAnswers`, which the caller builds: `answers`, each person's `answers` by person ID, `consent` (S07's fixed block; from S13 the time of the first answer and the notice version shown), `flags` and `at_home`. A question asked and not answered, which S11 and sync-protocol section 2 call present and empty, is written as `null`.
 
 **The reference never repeats** (OQ-28, shared part). The device code is read from S05's secure-store entry `device.<member id>`, not only from the member's file. Before a Save would use a counter value above the member's `ref_reserved_to` in the device index, the next 10 values are reserved there and the index is flushed. A new file for the same member starts its counter at `ref_reserved_to`. A crash or a lost file can leave a gap in the counter, never a repeat. `save` resolves only after the commit has returned with FULL synchronous. A second `save` for the same ID finds no draft and returns the stored revision.
 
@@ -217,6 +219,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [F] On a physical Android phone, adding and then removing a fingerprint leaves 20 saved records readable.
 - [F] On a physical iPhone, after delete and reinstall the app starts as a first run. Checked with S57's iPhone rows. Gate G3.
 - [A] The branch for a file that cannot be opened behaves as the owner decided in OQ-28: answer A, collection does not open for that member and other members' files are unaffected; answer B, the file is renamed with the same checksum, a fresh file opens and its first reference follows `ref_reserved_to`. Until the owner answers, this criterion has no result.
+- [A] Reference counter: after a crash between the reservation and Save, and again with a new file for the same member, no reference repeats and at most one gap of 10 or fewer appears (OQ-28's shared part).
 
 ## Completion conditions
 
@@ -248,7 +251,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 | --- | --- |
 | D4 | Default adopted: the Part 7 questions with the three additions give the codes; placeholder options until the form is frozen (before G1) |
 | OQ-16 | Input with stand-in: Kannada for the gate messages is written in the session and awaits a native reader |
-| OQ-28 | Owner decision before this stage is TESTED: a member's file that cannot be opened. Activity 4a and its criterion build what both answers share; activity 4b and the last criterion wait for the answer (OPEN-QUESTIONS Part F). |
+| OQ-28 | Owner decision before this stage is TESTED: a member's file that cannot be opened. Activity 4a and its criterion build what both answers share; activity 4b and criterion 22 wait for the answer (OPEN-QUESTIONS Part F). |
 
 ## Master plan sections implemented
 

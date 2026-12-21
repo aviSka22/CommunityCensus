@@ -14,7 +14,7 @@ The register of every check that a development session and CI cannot make: those
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
-Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. [F] rows: 124. [X] rows: 92.
+Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. [F] rows: 124. [X] rows: 93.
 
 ## Gate G1. The pilot: real members in two taluks
 
@@ -46,7 +46,7 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | FV-S03-02 | [S03](stages/S03-deployable-package-backup-scripts.md) | X | On the hosted test environment the nightly copy has run on 2 consecutive nights with `verified` rows, and one copy has been restored and verified there. Proven now on the stack. Gate G1. |  |  |  |
 | FV-S03-03 | [S03](stages/S03-deployable-package-backup-scripts.md) | X | Every line of `ops/access-policy.md` and the custody rows of `ops/secrets-inventory.md` is ticked with a named person. Stand-in: placeholder roles. Gate G1. |  |  |  |
 | FV-S03-04 | [S03](stages/S03-deployable-package-backup-scripts.md) | X | From outside the private network the database port cannot be reached. Stand-in: the checklist line. Gate G1. |  |  |  |
-| FV-S04-01 | [S04](stages/S04-design-system-gallery.md) | F | A person looks through the saved matrix images and confirms every component shows correctly in both languages, both themes and three text sizes (plan line 1481). Gate G1. |  |  |  |
+| FV-S04-01 | [S04](stages/S04-design-system-gallery.md) | F | A person looks through the saved matrix images and confirms every component shows correctly in both languages, both themes and three text sizes (Part 18, Stage 1, "Accepted when"). Gate G1. |  |  |  |
 | FV-S04-02 | [S04](stages/S04-design-system-gallery.md) | F | A native reader checks the conjunct card, the glossary and the gallery's Kannada, and the results are recorded with `mark-reviewed`. Gate G1. |  |  |  |
 | FV-S04-03 | [S04](stages/S04-design-system-gallery.md) | F | The gallery is walked with TalkBack on a real Android phone at the largest text size, in both languages. Gate G1. |  |  |  |
 | FV-S05-01 | [S05](stages/S05-welcome-otp-sessions.md) | X | A real code arrives by SMS through MSG91 on a registered sender and template (stand-in proven now; hosted test environment at G1). |  |  |  |
@@ -233,6 +233,7 @@ Recorded during and after the pilot, which starts only when G1 is signed. G2 nee
 | FV-S49-01 | [S49](stages/S49-portable-export-data-dictionary.md) | X | A custody run on live: the first hosted monthly offline copy carries the encrypted package and verify passes on the restore target. Stand-in: the nightly recovery suite. Runbook: `monthly-offline-copy.md`. Gate G2. |  |  |  |
 | FV-S49-02 | [S49](stages/S49-portable-export-data-dictionary.md) | X | `tools/datadict/check` runs against the hosted live schema (structure only, through the logged route) with 0 differences. Stand-in: the CI schema. Gate G2. |  |  |  |
 | FV-S49-03 | [S49](stages/S49-portable-export-data-dictionary.md) | F | A person not on the technical team opens a synthetic package in a spreadsheet program with only `data-dictionary.md` beside it and answers 5 written questions about it correctly. Gate G2. |  |  |  |
+| FV-S49-04 | [S49](stages/S49-portable-export-data-dictionary.md) | X | On `analytics-30l`, export and verify each finish within 2 hours on S48's recorded hardware, and verify reproduces the counts and head hash. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment, as S48. Gate G2. |  |  |  |
 | FV-S50-01 | [S50](stages/S50-in-app-help-training.md) | F | The training is tried on one group of at least 10 real members in one 90-minute session, led by a taluk leader or trainer and not by the developer; at least 9 in 10 enrol two practice families and open Help unaided; every problem is listed with a severity. |  |  |  |
 | FV-S50-02 | [S50](stages/S50-in-app-help-training.md) | F | A native reader has checked every Help key, the six narrations, the picture guide and the session outlines; `tools/i18n` shows 0 Help keys awaiting review. |  |  |  |
 | FV-S50-03 | [S50](stages/S50-in-app-help-training.md) | F | The six videos are recorded from the scripts, each 2 to 3 minutes long, with the practice banner in every collection shot and no real family on screen. |  |  |  |

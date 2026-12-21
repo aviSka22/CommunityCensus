@@ -18,7 +18,7 @@ Requirement codes delivered here: CO5; CO3 (the consent step, which completes th
 
 **In scope.**
 - The Consent notice screen, drawn from the form version's notice text and version, Kannada first, with the two answers: agrees to be counted; agrees to be contacted about schemes.
-- The consent record in the saved bytes, in byte format 1's shape fixed by S06: time and notice version in the `consent` block; the two answers and the adult who answered as answers under their codes; the collector as `member_id`. A guard that refuses Save without it. The respondent's consent stands for every member under 18 (master plan Part 9, "Children").
+- The consent record in the saved bytes, in byte format 1's shape fixed by S06: time and notice version in the `consent` block; the two answers and the adult who answered as answers under their codes; the collector as `member_id`. A guard that refuses Save without it. The respondent, an adult (S12), is recorded as consenting for each member under 18 as their parent or guardian (master plan Part 9, "Children"); whether an adult who is not a child's parent or guardian may do so is for the lawyer (D3).
 - The decline path: Family declined: confirm the village, with the remembered village and Change; only a village ID and a count are stored (PA-12, OQ-11).
 - The draft write rule: one exclusive transaction per answer; typed text written when the field is left and after a 1-second pause in typing (engineering default).
 - Resume: a draft reopens at its step and question, on its own form version.
@@ -175,7 +175,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 - [A] The Consent notice shows the Kannada text first in both app languages, and the notice version it shows equals the one in the saved bytes.
 - [A] Screen checklist for Consent notice, Family declined: confirm the village and Resume draft: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; all work with the network off.
 - [F] On a physical phone, power is cut (battery removed or a forced power-off) 5 times during a form; each time the draft reopens with every answer but the one being typed.
-- [A] A household with two members under 18 is saved with one consent record given by its respondent, and the data dictionary entry for `consent_count` states that it covers every member under 18 of that household (Part 9, "Children").
+- [A] A household with two members under 18 is saved with one consent record given by its adult respondent, and the data dictionary entry for `consent_count` states that the respondent is recorded as consenting, as parent or guardian, for every member under 18 of that household (Part 9, "Children").
 
 ## Completion conditions
 
@@ -185,7 +185,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: the phone column and `declined_tally`; the two server columns; under `consent_count`, that the respondent's consent covers every member under 18 of the household.
+- `docs/data-dictionary.md`: the phone column and `declined_tally`; the two server columns; under `consent_count`, that the adult respondent is recorded as consenting, as parent or guardian, for every member under 18 of the household.
 - [data-model.md](../architecture/data-model.md) section 8: the added `draft` column. [screen-map.md](../architecture/screen-map.md): confirm the three rows.
 - `.claude/rules/forms-collection.md` and `offline-sync.md`: the three ways a draft row may be deleted; the write rule (every tap, on leaving a field, 1 second after the last key).
 - `docs/FIELD-VERIFICATION.md`: the [F] row; the inputs D3 and OQ-16 under G1. No OpenAPI change.
@@ -226,7 +226,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 - [ ] 8 Seven-day rule
 - [ ] 9 Discard
 - [ ] 10 Storage full
-- [ ] 11 Server check of the consent record
+- [ ] 11 Server columns
 - [ ] 12 Kill and fault flows, wording, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded

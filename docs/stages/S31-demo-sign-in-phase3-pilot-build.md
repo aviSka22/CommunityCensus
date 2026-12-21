@@ -184,7 +184,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - [A] The build checks confirm on the production artefact: the error reporter is present; the two update channels of the variant; the key hashes of both hosts in the Android network configuration and the iPhone setting.
 - [A] `pilot-preflight` refuses each of its 8 bad fixtures (one per refusal of activity 13) and passes the complete one (9 of 9).
 - [A] The invitation page shows the store button for each platform from the configured links (2 of 2), and carries no secret.
-- [A] Each of the 14 codes of Stage 3 (EN3, EN4, EN6, EN7, CO2, PE1 to PE9) has a delivering stage that is TESTED in the roadmap (script check).
+- [A] Each of the 14 codes of Stage 3 (EN3, EN4, EN6, EN7, CO2, PE1 to PE9) has a delivering stage other than S31 that is TESTED in the roadmap, or, where S31 delivers it alone (EN7), its own criteria here have passed (script check).
 - [A] Screen checklist for Home with the demonstration banner and for the about line: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; controls named for screen readers; targets at least 48 by 48; works offline.
 - [X] The pilot build is on a Google Play closed track under the permanent ID, and a named tester installs it from the track. Stand-in: the release job's artefacts on the emulator. Runbook: `pilot-build.md`, part B.
 - [X] The pilot build is on TestFlight, or it is recorded that the Apple account is not ready. Stand-in: the simulator build. Runbook part C.
