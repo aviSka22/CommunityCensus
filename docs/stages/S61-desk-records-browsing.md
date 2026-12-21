@@ -8,7 +8,7 @@ Phase 8: Reading and counting (master plan Part 22; PA-40). Template and rules: 
 
 ## Goal and why it is needed
 
-**Goal.** A desk user with the `records` right opens Records, walks an area tree (state, district, taluk, hobli, village) limited to their own areas, lists the households of a taluk, hobli or village in keyset pages of up to 200, and opens a household to see its people and its version history. Every page is audited with the IDs it returned, every household opened is audited as `record.read_named`, and more than 300 opened in an hour raises the reading alarm. Home shows how fresh the data is: the ledger number and time the reading database has reached, when the summaries were refreshed, and the counts for the person's areas. The words follow desktop-data-access section 1: what is "received by the server" and what is "counted"; records waiting on phones appear only as an area total "as last reported". Everything is read through `census_reader` in the desk process.
+**Goal.** A desk user with the `records` right opens Records, walks an area tree (state, district, taluk, hobli, village) limited to their own areas, lists the households of a taluk, hobli or village in keyset pages of up to 200, and opens a household to see its people and its version history. Every page is audited with the IDs it returned, every household opened is audited as `record.read_named`, and more than 300 named rows read in an hour (each household opened, and each named row on a list page) raises the reading alarm (desktop-access-control section 5). Home shows how fresh the data is: the ledger number and time the reading database has reached, when the summaries were refreshed, and the counts for the person's areas. The words follow desktop-data-access section 1: what is "received by the server" and what is "counted"; records waiting on phones appear only as an area total "as last reported". Everything is read through `census_reader` in the desk process.
 
 **Why.** Part 22 lists record viewing with "named-data rights only. Every record opened is logged", "tables arrive a page at a time", and "figures carry the time they were last refreshed. Nothing is called real time." The owner asked to inspect the collected records without changing them (PA-40). The desktop never sees anything not yet committed (desktop-data-access section 1, PA-29).
 
@@ -61,8 +61,8 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 3. **Household list** query: the area limit inside the query (the shared `scope_filter`); joins `submission` by `record_id` for the received ledger number; keyset on (`submission.ledger_no`) or (`household.id`), `> after`, `limit`. Area level must be taluk, hobli, ward or village.
 4. **Record detail** query: household, its persons, its household and person versions ordered by ledger number; each version reduced to its changed field codes and, for allowed groups, the values.
 5. **Freshness** query: reader head, the time of that ledger entry, the reader kind, replay lag on a standby, `daily_total`'s latest `refreshed_at`, the report summaries' `refreshed_at` where switched on, and `daily_total` figures for each of the person's assignment areas.
-6. **Audit**: `desk.records_listed` per page (subject the area; detail: status filter, order, returned household IDs); `record.read_named` per detail (subject the household; detail `client desk`, computer ID; marked `alarm: desk_reading`). No audit for freshness.
-7. **Reading alarm**: `owners.alarms` gains the rule "more than `desk_reading_alarm_per_hour` entries marked `alarm: desk_reading` by one member in an hour"; the alert is S41's `reading_alarm` with `client desk`. Not repeated within the hour.
+6. **Audit**: `desk.records_listed` per page (subject the area; detail: status filter, order, returned household IDs, and `named_rows`, the count of rows carrying a name; marked `alarm: desk_reading`); `record.read_named` per detail (subject the household; detail `client desk`, computer ID; marked `alarm: desk_reading`). No audit for freshness.
+7. **Reading alarm**: `owners.alarms` gains the rule "more than `desk_reading_alarm_per_hour` named rows by one member in an hour", counting 1 for each `record.read_named` entry marked `alarm: desk_reading` and `named_rows` for each marked list page; the alert is S41's `reading_alarm` with `client desk`. Not repeated within the hour.
 8. **Place list on the desktop**: `tools/load-places build-bundle --format json` writes `apps/desktop/resources/places.json` for the variant; the desktop's place search is S14's `search.ts` logic copied into `renderer/places/` with S14's test cases.
 9. **Screens**, the freshness line component and the area picker; bridge operations `records.list`, `records.get`, `freshness.get`; keys under `desk.records.*`, `desk.household.*`, `desk.freshness.*`, `desk.words.*`.
 10. **Tests, contract, routes and documents.**
@@ -113,7 +113,7 @@ All `client: desk`, desk process, reader pool, `desk_load light`. Errors use S01
 - Only allow-listed fields leave the server, for rows and for every version's values; coordinates, device IDs, flags, notes and name keys never do.
 - Every list page and every opened household is audited with IDs only; search terms do not exist here; no name or number is logged.
 - Rows are held in renderer memory for the screen only, never written to disk; leaving Records or locking clears them.
-- The reading alarm counts opened households; list pages are counted in owners' views (S69).
+- The reading alarm counts every named row read: each opened household and each named row on a list page (desktop-access-control section 5). S62 adds search result pages to the same count.
 
 ## Tests
 
@@ -127,7 +127,7 @@ All `client: desk`, desk process, reader pool, `desk_load light`. Errors use S01
 | Freshness | Integration, compose standby | `ledger_no` equals the standby's head; lag reported; on the primary `reader` is `primary` |
 | Small numbers | Interface | A hobli with 3 households shows `fewer_than_5` to a `stats`-only caller and 3 to a `records` caller |
 | Audit | Interface | 1 `desk.records_listed` per page with exactly the returned IDs; 1 `record.read_named` per detail |
-| Reading alarm | Interface, injected clock | 300 opens in an hour: no alarm; 301: one alarm to owners; not repeated in that hour |
+| Reading alarm | Interface, injected clock | 300 opens in an hour: no alarm; 301: one alarm to owners; not repeated in that hour; one list page of 200 named rows and 101 opens: one alarm; 200 rows and 100 opens: none |
 | Speed | Runner, `analytics-30l` | A page of 200 in the largest taluk and a detail each under 1 s, 5 runs |
 | Screens | Component, screenshot matrix, end to end on the local stack | 3 screens × five states × 2 languages × 2 themes × 3 sizes and 200 percent zoom; keyboard-only browsing from Home to a household and back |
 | i18n | CI | Identical keys in en and kn; 0 hard-coded strings |
@@ -142,7 +142,7 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 | A record arrives while a person pages | In received order it appears on a later page; in ID order it may appear on a page already passed; the freshness line explains the time read |
 | A household is corrected out of the area between pages | It drops out of later pages; its detail answers `not_found` |
 | A query passes 20 seconds | The reader cancels it; the answer is `try_later`; the measurement is recorded and the index added |
-| Someone opens hundreds of households | The alarm reaches owners after 300 in an hour; each open is in the audit trail |
+| Someone opens or pages through hundreds of households | The alarm reaches owners after 300 named rows in an hour; each page and each open is in the audit trail |
 | The grant ends mid-session | The next page answers `grant_required`; the screen shows Access ended and clears rows |
 
 ## Acceptance criteria
@@ -152,7 +152,7 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 - [A] Keyset paging returns every household of a 2,000-household taluk exactly once in both orders, and every household that existed before paging began exactly once while 500 more arrive.
 - [A] Status filters equal brute-force counts for each of 5 statuses and for all together.
 - [A] Each list page writes exactly 1 audit entry holding its returned IDs, and each opened household exactly 1 `record.read_named`.
-- [A] The reading alarm fires at 301 opened households in an hour, not at 300, and once per hour.
+- [A] The reading alarm fires at 301 named rows in an hour, not at 300, and once per hour, counting opened households and named rows on list pages alike (a 200-row page plus 101 opens fires; plus 100 does not).
 - [A] Freshness reports the reader's head and kind, and a hobli figure under 5 is hidden from a `stats`-only caller.
 - [A] No answer holds a waiting-on-phones figure per member or as a row; `waiting_reported` appears only per area.
 - [A] Desktop screen checklist for Home, Records and Household detail: five states, both languages with identical keys and no hard-coded text, both themes, three text sizes and 200 percent zoom, keyboard-only use, screen-reader names, contrast at least 4.5 to 1, targets at least 32 by 32.

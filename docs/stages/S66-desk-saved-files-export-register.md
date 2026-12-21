@@ -98,6 +98,7 @@ Additive; the application login never deletes. Both tables are append-only excep
 | `desk_file_erasure_notice` (new) | `id` uuid; `save_id` uuid; `household_id` uuid; `erased_ledger_no` bigint; `raised_at` timestamptz | Unique (`save_id`, `household_id`). Index (`save_id`). Insert only, by the worker. |
 
 - **`config`**: `desk.save_sheet_rows` 1000000; `desk.save_csv_lines` 1048576; `desk.save_reminder_days` 30 (engineering defaults).
+- **Grants**: `census_desk` SELECT, INSERT and the two named UPDATE columns on `desk_file_save`, SELECT on `desk_file_erasure_notice`; `census_reader` SELECT on both (S69's register).
 - **`job_schedule`**: `desk.erasure_notices` every 10 minutes; its marker, the last ledger number read, in `job_schedule.state`.
 - **Notice rule.** For each `household.erased` event after the marker, a save gets a notice when the household was in it: for `dataset`, in the series' scope as of the save's ledger number and received at or below it; for `run`, a member of that run. A save made after the erasure gets none.
 - **Local dataset**: S65's `saved_file` (`save_id`, `series_id`, `run_id`, `created_at`) gains `file_names`, `path` (read only by the main process), `written` (`written` or `not_written`), `last_reminded_at`, `deleted_reported_at`; local schema version one up.
@@ -108,7 +109,7 @@ All three: declared with `client: desk`, mounted only in the desk process, check
 
 | Route | Action and right | Request | Answer | Errors |
 | --- | --- | --- | --- | --- |
-| `POST /v1/reports/exports/{run_id}/saves` | `export.records`; plus `export.named` when `named` is chosen, `export.contact` when `contact` is | `save_id`, `source`, `field_groups`, `format`, `protection`, `plain_reason`, `purpose`, `language`, `households`, `persons`, `parts`, `app_version` | 201: `save_id`, `recorded_at` | 404 `not_found` (another holder's run); 409 `run_not_verified`; 409 `group_not_in_series`; 422 `purpose_unknown`; 422 `plain_reason_needed`; 422 `counts_differ` (counts unequal to the run's or the dataset's check value); 409 `save_id_taken`; 403 `grant_expired`; 503 `try_later` |
+| `POST /v1/reports/exports/{run_id}/saves` | `export.records`; plus `export.named` when `named` is chosen, `export.contact` when `contact` is | `save_id`, `source`, `field_groups`, `format`, `protection`, `plain_reason`, `purpose`, `language`, `households`, `persons`, `parts`, `app_version` | 201: `save_id`, `recorded_at` | 404 `not_found` (another holder's run); 409 `run_not_verified`, `run_not_latest` (a run save of a run other than the series' latest verified run); 409 `group_not_in_series`; 422 `purpose_unknown`; 422 `plain_reason_needed`; 422 `counts_differ` (counts unequal to the run's or the dataset's check value); 409 `save_id_taken`; S58's lock answers (`grant_required` when the grant has ended or expired); 429 `try_later` |
 | `GET /v1/reports/saves/notices` | `export.records` | `after` (keyset cursor), `limit` up to 100 | `items`: `save_id`, `recorded_at`, `format`, `purpose`, `computer_id`, `erased_households` (a count), `first_raised_at`; `next` | 403 `not_allowed` |
 | `POST /v1/reports/saves/{id}/deleted` | `export.records` | `how`: `deleted_every_copy` or `never_written` | 200: `save_id`, `deleted_reported_at` | 404 `not_found`; 409 `already_reported` with the first answer |
 
@@ -122,7 +123,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | Saved files | Exports, "Saved files" | List shape | "No files saved from this computer yet." | Local list shown; notices and actions say they need the server | "Could not check for notices." with Try again |
 | Home cards | Home (S61) | Shape | No card | Card hidden | Card hidden; Saved files shows the error |
 
-- **Save steps**: What (the whole dataset, or one run with its window and counts); Fields (groups as checkboxes, only those of the series; named and contact say what they add); Format and protection (Excel or CSV; "Protect with a password" on by default; turning it off asks for a reason); Purpose (one choice from the list); Where (the operating system's dialog); Done (the password once, file names, the save ID, "Write the password down or pass it on separately from the file").
+- **Save steps**: What (the whole verified dataset, or the series' latest verified run with its window and counts; an earlier run cannot be saved, because the local dataset holds only the latest state of each household); Fields (groups as checkboxes, only those of the series; named and contact say what they add); Format and protection (Excel or CSV; "Protect with a password" on by default; turning it off asks for a reason); Purpose (one choice from the list); Where (the operating system's dialog); Done (the password once, file names, the save ID, "Write the password down or pass it on separately from the file").
 - **Saved files**: one row per save: date, purpose, format, protection, rows, save ID, state (Saved, Not written, Erased families inside, Reported deleted). Row actions: "I have deleted every copy", "Delete the file for me" (only where the file is still at its place and its hash is unchanged).
 - **Home**: "A family was erased from {n} files you saved. Delete them and tell us." stays until each save is reported deleted. "{n} files saved more than 30 days ago. Delete the ones you no longer need." once each 30 days.
 - Keys under `saveFile.*`, `savedFiles.*`, `homeSaves.*`. Every control works by keyboard; focus order follows the steps.
@@ -160,7 +161,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | The drive is removed or full during the write | The written copy's hash differs or the write fails; the entry reads Not written and asks to report it |
 | A crash after recording, before writing | At the next start, staging removed; the entry reads Not written |
 | The recipient cannot open an AES ZIP | `about.txt` and the procedure name a tool that can; or the person saves Excel instead |
-| The grant expires mid-flow | 403 `grant_expired`; nothing written |
+| The grant expires mid-flow | `grant_required` (S58's lock answer); nothing written |
 | A household is erased after a save | A notice within one job run; Home asks for deletion until reported |
 
 ## Acceptance criteria
@@ -173,7 +174,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 - [A] After one erasure, notices are raised for exactly the saves that held the household (0 missed, 0 extra in the fixture) and Home shows the card until each is reported deleted.
 - [A] The generated permission tests pass for the 3 routes, a phone session is refused on all 3, and a named field group without `export_named` is refused.
 - [A] The privacy canary finds 0 marked values and 0 passwords in audit rows, logs and notices.
-- [A] Screen checklist for Save to a file and Saved files: five states; identical keys in `en` and `kn` with no hard-coded text; every control usable by keyboard and named for screen readers; text contrast at least 4.5 to 1; 200 percent window scaling with nothing clipped.
+- [A] Desktop screen checklist (S59) for Save to a file and Saved files: five states; identical keys in `en` and `kn` with no hard-coded text; both themes; three text sizes; every control usable by keyboard and named for screen readers; text contrast at least 4.5 to 1; 200 percent window scaling with nothing clipped; targets at least 32 by 32.
 - [F] On a Windows and a Mac test computer, Excel opens a password-protected file with its password and shows Kannada correctly, and a CSV ZIP opens with the tool the procedure names. Gate G4.
 - [F] A person follows `saved-files-and-pen-drives.md` with an encrypted pen drive and records each step as done. Gate G4.
 - [X] Saving the statewide dataset of `analytics-30l` (30 lakh people) as protected Excel finishes in under 30 minutes on a stated test computer (engineering default). Stand-in: `analytics-1l` on CI's Windows runner, scaled. Gate G4.

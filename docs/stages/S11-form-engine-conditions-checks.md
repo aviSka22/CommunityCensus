@@ -141,7 +141,7 @@ Wording keys added under `check.hard.*`, `check.soft.*` and `form.*` ("required"
 | --- | --- | --- |
 | Comparison key | Jest and pytest, both reading `comparison-key-v1.json` (at least 30 vectors) | Both give the expected key for every vector: composed and decomposed vowel signs match; ZWNJ and ZWJ variants match; "K.R. Pet" equals "kr pet"; Kannada and Latin text are never made equal |
 | Normalise and digits | Jest | Leading, trailing and doubled spaces removed; a Kannada-digit mobile number becomes ten Latin digits |
-| Conditions | Jest, table of cases on `form-all-types` | `has` and `has_not` each show and hide; a condition on a household answer works for a member question; a condition naming a retired option does not throw |
+| Conditions | Jest, table of cases on `form-all-types` and version 1 | `has` and `has_not` each show and hide; a condition on a household answer works for a member question; a condition naming a retired option does not throw; on version 1, `lives_district` shows only while `lives_where` has `elsewhere_karnataka` and its answer is absent from the final answers once `lives_where` changes (PA-42) |
 | Age rules | Jest, ages 2, 3, 5, 6, 14, 15, 17, 18, 25, 26 | Marital status from 18; education from 6; studying from 3 to 25, and class (`study_class`) only when studying is `yes`; main work from 15; all hidden while the age is unknown |
 | Hard checks | Jest, one passing and one failing case each | The five codes above, each with its question code |
 | Soft checks | Jest, one case each, `mobile_on_phone` with a fake lookup | The four codes; a passed check appears in the flags |
@@ -243,4 +243,5 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-42): the condition test covers `lives_district` on version 1.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): three presets proposed by the engine; optional questions last; sub-community rows. Two criteria appended.

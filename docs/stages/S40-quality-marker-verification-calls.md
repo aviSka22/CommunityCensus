@@ -29,7 +29,7 @@ Requirement codes delivered here: QL7, QL8.
 
 **Out of scope.**
 
-- Desk views of the checks and the verification results: the desktop application (A05). Call-back agreement in the method note and the village re-visit sample: closure tools (C01).
+- Desk views of the checks and the verification results: outline item A05, not part of the read-only desktop application (PA-40). Call-back agreement in the method note and the village re-visit sample: closure tools (C01).
 - Holding a record for a quality reason: never (sync-protocol section 7; quality flags mark, they do not hold).
 - The duplicate matcher itself: [S37](S37-duplicate-finding-review.md). Corrections and withdrawals themselves: [S38](S38-held-records-corrections.md), [S39](S39-withdrawals-erasure-family-requests.md).
 - Alerts to owners about the marker: none in the plan.

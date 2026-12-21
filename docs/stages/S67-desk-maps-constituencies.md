@@ -90,6 +90,7 @@ Additive only. No column of `area` is added or altered: S14 created `assembly_id
 | `constituency` (new) | `id` uuid; `kind` text `assembly` or `lok_sabha`; `number` integer; `parent_id` uuid (the Lok Sabha constituency of an assembly one; null for Lok Sabha); `name_en`, `name_kn` text; `kn_review` text `awaiting` or `reviewed`; `list_id` text; `synthetic` boolean; `status` text `active` or `retired` | Unique (`kind`, `number`, `list_id`). Written only by the loader with the release login; never deleted; a list change retires rows and adds new ones. |
 
 - Indexes (new, additive): `area` (`assembly_id`) and (`lok_sabha_id`) where level is village or ward.
+- Grant: `census_reader` SELECT on `constituency`, in the same migration (S58's grant-list test updated).
 - No foreign key is added to `area` (that would alter it); the loader and a nightly check `tools/constituencies/check` prove every link names an active constituency.
 - `config`: `desk.map_classes` 5 (engineering default). Local dataset: none. Phone database: none.
 
@@ -98,7 +99,7 @@ Additive only. No column of `area` is added or altered: S14 created `assembly_id
 No new route. `GET /v1/reports/totals` (S63) gains, in its contract and OpenAPI snapshot:
 
 - Dimension codes `assembly` and `lok_sabha` in S63's dimension registry, usable in `group` alone or with one other dimension, and as filters `f.assembly`, `f.lok_sabha` (constituency IDs).
-- Each constituency cell carries `partial: true` when the caller's area holds only part of it. Cells follow S63's small-number rule; a constituency is treated as taluk level, so whole constituencies are not hidden (engineering default).
+- Each constituency cell carries `partial: true` when the caller's area holds only part of it. Cells follow S63's small-number rule; a whole constituency is treated as taluk level, so it is not hidden (engineering default); a `partial` cell, being only the part inside the caller's area, follows the below-taluk rule.
 - Same action (`reports.filtered`), right (`stats`), audit (filters as codes) and limits as S63. Error 400 `dimension_not_ready` while no real or synthetic links are loaded.
 
 The map itself calls only `GET /v1/reports/totals` with existing dimensions.
@@ -134,7 +135,7 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 | Per cents and shares | Vitest against brute-force counts on `overview-10k` | 0 differences |
 | Loader | Integration | Synthetic list: 224 and 28 constituencies, every synthetic village linked; a mismatched parent, an unknown village and a duplicate number each stop the run with 0 rows written; a second run changes 0 rows |
 | Live refusal | Interface | `--synthetic` on a live-configured environment refused |
-| Totals by constituency | Interface on `analytics-1l` with synthetic links | Equal to the brute-force count (S48 Q05), under 5 seconds; `partial` correct for a district admin |
+| Totals by constituency | Interface on `analytics-1l` with synthetic links | Equal to the brute-force count (S48 Q05), under 5 seconds; `partial` correct for a district admin; a `partial` cell of 3 is `lt5` for a `stats`-only caller |
 | Permissions | Generated (S23) | The totals route's new dimensions follow S63's cases; a phone session refused |
 | Screens | Playwright's Electron driver (S59) | Map flows and the checklist below |
 | Speed | End-to-end timing on CI runners | First draw and district switch recorded as a trend |
@@ -158,7 +159,7 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 - [A] 0 coordinate fields reach the map module or the totals answer (CI check), and no screen draws a point.
 - [A] A cell the server answers as `lt5` is drawn hatched and listed as "fewer than 5" in the table (3 of 3 planted cases).
 - [A] The synthetic list loads 224 assembly and 28 Lok Sabha constituencies, links every synthetic village, and three planted faults each stop the loader with 0 rows written.
-- [A] Totals by assembly constituency on `analytics-1l` equal the brute-force count and answer in under 5 seconds.
+- [A] Totals by assembly constituency on `analytics-1l` equal the brute-force count and answer in under 5 seconds, and a `partial` cell under 5 is `lt5` for a caller without `records`.
 - [A] The library assessment scores at least 3 candidates against the 5 criteria and is recorded in desktop-application section 3.
 - [A] Screen checklist for Maps and By constituency: five states; identical keys in `en` and `kn` with no hard-coded text; every area and control usable by keyboard and named for screen readers; text contrast at least 4.5 to 1 and every class distinguishable without colour; 200 percent window scaling with nothing clipped.
 - [F] On the lower-specified test computer, the state map draws in under 1 second and a district opens in under 0.5 seconds (engineering defaults). Gate G4.

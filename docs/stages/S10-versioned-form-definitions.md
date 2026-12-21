@@ -50,7 +50,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 | The frozen form (D4) | Part 7 with the three additions is form version 1 |
 | The 26 sub-community names (D4) | 26 rows named "Sub-community 01" to "26" in both languages, marked `placeholder` |
 | Option lists the plan does not spell out (income bands, house types, land bands, relation, gender, marital status, education, class levels for `study_class`, work); for the desktop, the frozen lists also need education with `never_schooled` and ordered levels, fixed income and land bands, and an analysis group for each option (PA-42) | The option codes S06 fixed. Where S06 left a list open, a short placeholder list, each option marked `placeholder`. |
-| Consent notice wording (D3, OQ-16) | Placeholder text covering the six points of Part 9, with "[phone number]" in place of a number, marked awaiting review |
+| Consent notice wording (D3, OQ-16, OQ-37) | Placeholder text covering the six points of Part 9 and the desk purposes of PA-43 (analysis, statistics and exports to the organisation's authorised officials on secured computers), with "[phone number]" in place of a number, marked awaiting review |
 | The Forms area (S56) | Operator commands run by the technical team from reviewed files |
 
 ## Read first
@@ -63,7 +63,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 ## Implementation activities
 
 1. Write the format 1 schema (`data/reference/forms/format-1.schema.json`) and the decision record that marks it stable.
-2. Write `data/reference/forms/form-v0001.json` from Part 7. Codes come from S06's question-code file; a test fails if the two differ. "Studying now, and class" is two member questions: `studying`, a single choice of `yes` or `no` asked from age 3 to 25; and `study_class`, a single choice of class levels (placeholder options), asked from age 3 to 25 with the condition `studying` has `yes`.
+2. Write `data/reference/forms/form-v0001.json` from Part 7. Codes come from S06's question-code file; a test fails if the two differ. "Studying now, and class" is two member questions: `studying`, a single choice of `yes` or `no` asked from age 3 to 25; and `study_class`, a single choice of class levels (placeholder options), asked from age 3 to 25 with the condition `studying` has `yes`. `lives_district` is an optional member single choice with the condition `lives_where` has `elsewhere_karnataka` and S06's 32 options, labelled from `data/reference/places/district-names.csv` (Kannada awaiting review); no option has an analysis group until the frozen lists (D4) give them (PA-42).
 3. Migration: the five tables, their triggers, `member.form_test_group`, the sequence `form_change_seq`, two `config` rows. Update the data dictionary in the same commit.
 4. The validator (`server/app/modules/forms/validate.py`), with one named error code per rule below.
 5. The publish functions and the operator commands: `validate`, `load`, `publish`, `withdraw`, `test-group`, `sheet` (prints a version as a table in both languages for the committee), `load-base` (run by the migration job: loads version 1 when `form_version` is empty). Each change writes one audit entry.
@@ -91,7 +91,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 | --- | --- | --- |
 | `form_version` | `version_no` integer, primary key; `based_on` integer, null only for the first; `status` text: `testing`, `published` or `withdrawn`; `definition_text` text, the file exactly as loaded; `definition_hash` text, SHA-256 of that text in lower-case hex, unique; `consent_notice_version` integer, references `consent_notice`; `changes_core` boolean; `added_question_count` integer; `starts_at` timestamp with zone, required once published; `loaded_at`, `published_at`, `withdrawn_at` timestamps; `loaded_by`, `published_by`, `withdrawn_by` text, as the audit trail names an actor; `created_seq`, `change_seq` bigint from `form_change_seq` | Only the status, its three time and actor pairs, `starts_at` and `change_seq` may change: UPDATE granted on those columns only. Status moves `testing` to `published` to `withdrawn`, or `testing` to `withdrawn`, never back. Index on `change_seq`. |
 | `question` | `code` text, primary key; `scope` text: `household` or `member`; `type` text; `core` boolean; `register_column` text, null for an added question; `first_version` integer; `label_kn`, `label_en` text, as in the newest loaded version; `updated_in_version` integer | `code`, `scope`, `type`, `core` and `first_version` never change. UPDATE granted on `register_column`, `label_kn`, `label_en` and `updated_in_version` only. |
-| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean; `analysis_group` text, null (PA-42: the group the desktop counts the option under, for example `none` or `graduate` for education; may change in a later version without changing data) | Keys and `first_version` never change. `retired_in_version`, once set, is never cleared. UPDATE granted on `label_kn`, `label_en`, `retired_in_version` and `placeholder` only. |
+| `option` | `question_code` text; `code` text; primary key on both; `label_kn`, `label_en` text; `first_version` integer; `retired_in_version` integer, null while in use; `placeholder` boolean; `analysis_group` text, null (PA-42: the group the desktop counts the option under, for example `none` or `graduate` for education; may change in a later version without changing data) | Keys and `first_version` never change. `retired_in_version`, once set, is never cleared. UPDATE granted on `label_kn`, `label_en`, `retired_in_version`, `placeholder` and `analysis_group` only. Each version's own groups stay in its `definition_text`; the row holds the newest published one. |
 | `consent_notice` | `version` integer, primary key; `text_kn`, `text_en` text; `text_hash` text; `kn_reviewed`, `legal_reviewed` boolean, default false; `created_at` timestamp | The texts never change. New wording is a new notice version. UPDATE granted on `kn_reviewed` and `legal_reviewed` only. |
 | `sub_community` | `code` text, primary key; `name_kn`, `name_en` text; `position` integer; `is_other` boolean, true on exactly one row; `placeholder` boolean; `first_version` integer; `retired_in_version` integer, null while in use | Retired, never removed. `code`, `is_other` and `first_version` never change. UPDATE granted on `name_kn`, `name_en`, `position`, `placeholder` and `retired_in_version` only. |
 
@@ -115,7 +115,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
   "questions": [
     { "code": "<core code>", "scope": "household", "step": "household", "type": "single_choice",
       "core": true, "mandatory": true, "label": {"kn": "…", "en": "…"},
-      "options": [ {"code": "apl", "kn": "…", "en": "APL"},
+      "options": [ {"code": "apl", "kn": "…", "en": "APL", "group": "…"},
                    {"code": "old", "kn": "…", "en": "…", "retired": true} ] },
     { "code": "<core code>", "scope": "member", "type": "single_choice", "core": true,
       "mandatory": true, "ask_age": {"min": 18}, "label": {"kn": "…", "en": "…"}, "options": [] },
@@ -136,7 +136,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 | `ask_age` | Core member questions only: `min`, `max` or both, in whole years, inclusive |
 | `condition` | At most one. It names an earlier question of a choice type, in the same scope or the household scope, and one of that question's options. `when` is `has` or `has_not`. |
 | `label` | Kannada and English both present; the Kannada text holds a Kannada letter |
-| `options` | Every option of an earlier version is still listed, in use or `retired`. A retired option stays retired. A label may change in meaning only on an option still marked `placeholder`. |
+| `options` | Every option of an earlier version is still listed, in use or `retired`. A retired option stays retired. A label may change in meaning only on an option still marked `placeholder`. `group`, optional on any option (PA-42): lower-case letters, digits and underscore, 1 to 32 characters; it may differ from the earlier version's group for the same option, because the register keeps option codes and groups are applied only when counting. |
 | `consent` | The notice version exists, or is new with both texts |
 | Size | The file is under 200 KB. More than eight added questions gives a warning, not a refusal. |
 
@@ -167,6 +167,7 @@ No release screen changes. The self-check screen in test builds gains one line. 
 | What | How | Expected |
 | --- | --- | --- |
 | Validator rules | pytest, one test per rule, fixtures in `server/tests/forms/fixtures/` | Each bad file is refused with its own error code; version 1 passes |
+| Analysis groups | pytest: version 1, then a fixture version 2 that gives groups to education options and changes one | A badly formed `group` is refused with its own error code; version 2 loads; the `option` rows show the new groups; the register rows and submissions of version 1 records are byte-for-byte unchanged (PA-42) |
 | Database rules | pytest with the application login | Every delete, and every update of a fixed column, is refused |
 | Publish flow | pytest with an injected clock, as the application login | 47 hours 59 minutes ahead is refused, 48 hours is accepted; a second run of the same command changes nothing; a different file with a used number is refused |
 | Route | Interface tests: good, bad marker, signed out, paging over 7 versions, test group on and off | As the contract above |
@@ -211,6 +212,7 @@ No release screen changes. The self-check screen in test builds gains one line. 
 - [A] Loading a file with nine added questions prints the warning and still loads.
 - [F] On a physical test phone in the test group, a new version arrives at the next app open, and a record saved before it on the old version is accepted (plan Stage 2 acceptance; run again in S21).
 - [X] The same flow on the hosted test environment, by runbook. Proven now on the local production-like stack.
+- [A] `form-v0001.json` asks `lives_district` only under `lives_where` has `elsewhere_karnataka`, with S06's 32 options; an option `group` is accepted, a badly formed one is refused, and a later version that changes a group loads with 0 changed register or submission rows (PA-42).
 
 ## Completion conditions
 
@@ -274,4 +276,6 @@ No release screen changes. The self-check screen in test builds gains one line. 
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-42, PA-43): `lives_district` in version 1; option `group` in the file format and validator; UPDATE on `analysis_group`; the placeholder notice names the desk purposes; one test row and one criterion appended.

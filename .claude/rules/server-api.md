@@ -29,6 +29,7 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 ## Every route
 
 - Is declared in the route registry with its class (`public`, `member`, `device-upload`) or its permission action. An undeclared route fails CI.
+- Declares its `client`: `phone` (the default), `desk` or `both`. The gate refuses a session of the other kind with 403 `wrong_client`; the API process never mounts a `desk` route (PA-43, ADR-0045; S02, S58).
 - Passes the one permission check (see `access-audit.md`).
 - Writes an audit entry if it changes state or reads a named record.
 - Has interface tests for good input, bad input and repeats.

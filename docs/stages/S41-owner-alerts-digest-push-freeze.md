@@ -30,7 +30,7 @@ Requirement codes delivered here: QL9 (alerts and the daily digest; the audit tr
 - Composing, audiences, Important sending, the number each announcement was addressed to, and muting: [S55](S55-announcements.md). S41 leaves a mute check that S55 fills.
 - The ledger checksum and the status card: [S42](S42-status-card-ledger-checksum.md) (it adds a digest section). Monitoring rules beyond the sources named here: [S45](S45-monitoring-alerts.md).
 - Raising the named data request alerts: [S47](S47-named-data-request-weekly-sheet.md); export release alerts: [S49](S49-portable-export-data-dictionary.md); form change alerts from the Forms area: [S56](S56-forms-area-data-team.md); failed drill alerts: [S44](S44-backups-restore-drills-migration-rehearsal.md). This stage registers their kinds and wording.
-- The extract freeze switch: S47. Audit search for owners: the desktop application.
+- The extract freeze switch: S47. Audit search for owners: the desktop application (S69).
 
 ## Dependencies and inputs
 

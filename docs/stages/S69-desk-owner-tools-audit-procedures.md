@@ -40,7 +40,7 @@ Requirement codes delivered here: none; supports PA-40, PA-41 and master plan Pa
 - [S46](S46-procedures-operations-documents.md): the page form (six headings), `tools/docs/check-runbooks` and `walk`, `ops/scripts.yaml`, `ops/routine-calendar.md`, the final `data-breach.md` and `admin-account-taken-over.md`, `roles-and-duties.md`.
 - [S66](S66-desk-saved-files-export-register.md): `desk_file_save`, `desk_file_erasure_notice`, the save audit actions, `saved-files-and-pen-drives.md`.
 
-Reached through them (TESTED before this stage starts): `audit_event` with its indexes and `tools/audit/search` (S02, S33); `owners.digest` and `register_digest_section`, owner alerts and the reading alarm (S41); `export_series`, `desk_export_run`, `desk_export_chunk` (S64); local datasets and their removal (S65); `desk_grant`, `desk_computer`, `GET /v1/desk/grants`, the renew and end routes, the desk actions `audit.search` and `desk.audit` (S58); computer revocation and the desk session (S60); S48's audit queries Q27 to Q30 on `analytics-30l`; the generated permission tests (S23).
+Reached through them (TESTED before this stage starts): `audit_event` with its indexes and `tools/audit/search` (S02, S33); `owners.digest` and `register_digest_section`, owner alerts and the reading alarm (S41); `export_series`, `desk_export_run`, `desk_export_chunk` (S64); local datasets and their removal (S65); `desk_grant`, `desk_computer`, `GET /v1/desk/grants`, the renew and end routes, the desk actions `audit.search` and `desk.audit` (S58); computer revocation and the desk session (S60); S48's audit queries Q27 to Q30 on `analytics-30l`; the generated permission tests (S23). Earlier in the roadmap but not through these dependencies: the desk reading alarm (S61) and the desk search alarm (S62); the digest counts their alerts by kind when present, as it counts saves.
 
 **Inputs and stand-ins.**
 
@@ -71,7 +71,7 @@ Reached through them (TESTED before this stage starts): `audit_event` with its i
 9. **Procedure pages** (below); `check-runbooks` passes; `walk` runs the scripted steps on the stand-in; one line each in `ops/routine-calendar.md` for the monthly register review and the renewal sweep.
 10. Wording, flows, documents.
 
-**The digest section `desk`** (counts and IDs only, previous Indian day): desk sign-ins (people and computers); computers bound or revoked; grants given, renewed, ended, and those expiring within 14 days; export runs created, verified, failed; saves by protection, plain saves with their reason codes and save IDs; saved aggregate tables and PDF summaries (every `reports.*_saved` action in the catalogue, counted by prefix, so S63's and S68's are included when present); reading alarms on desk sessions; saves with an erasure notice open more than 14 days, by holder ID.
+**The digest section `desk`** (counts and IDs only, previous Indian day): desk sign-ins (people and computers); computers bound or revoked; grants given, renewed, ended, and those expiring within 14 days; export runs created, verified, failed; saves by protection, plain saves with their reason codes and save IDs; saved aggregate tables and PDF summaries (every `reports.*_saved` action in the catalogue, counted by prefix, so S63's and S68's are included when present); reading and search alarms on desk sessions; saves with an erasure notice open more than 14 days, by holder ID.
 
 **The four procedures** (in `ops/runbooks/desk/`, S46's six headings, at most 70 lines each):
 
@@ -93,7 +93,7 @@ Reached through them (TESTED before this stage starts): `audit_event` with its i
 
 ## Database changes
 
-No table. Reads `audit_event`, `desk_grant`, `desk_computer`, `export_series`, `desk_export_run`, `desk_file_save`, `desk_file_erasure_notice`. If the timing run needs an index on `audit_event` beyond S33's, it is added here as an additive index, with the measurement. `config`: `desk.review_hours` 24; `desk.audit_page` 100; `desk.audit_max_days` 92 (engineering defaults). Phone database: none.
+No table. Reads through `census_reader` `audit_event`, `desk_grant`, `export_series`, `desk_export_run`, `desk_file_save`, `desk_file_erasure_notice` (grants given by S58, S64 and S66), and `desk_computer` (label, platform, bound and revoked times only) through the writing pool; the renewal check reads `desk.register_read` entries on the primary. If the timing run needs an index on `audit_event` beyond S33's, it is added here as an additive index, with the measurement. `config`: `desk.review_hours` 24; `desk.audit_page` 100; `desk.audit_max_days` 92 (engineering defaults). Phone database: none.
 
 ## API changes
 
@@ -101,7 +101,7 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 
 | Route | Action | Request | Answer | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /v1/reports/audit` | `audit.search` | `actor_id`, `subject_id`, `action` (a code or a prefix such as `desk.`), `from`, `to` (at most 92 days), `after`, `limit` up to 100 | `items`: `id`, `at`, `actor_type`, `actor_id`, `action`, `subject_id`, `device_id`, `codes`; `next` | 422 `range_too_long`; 422 `filter_needed` (no actor, subject or action); 503 `try_later` |
+| `GET /v1/reports/audit` | `audit.search` | `actor_id`, `subject_id`, `action` (a code or a prefix such as `desk.`), `from`, `to` (at most 92 days), `after`, `limit` up to 100 | `items`: `id`, `at`, `actor_type`, `actor_id`, `action`, `subject_id`, `codes`; `next` (no device ID: device IDs are never on the desktop, desktop-access-control section 3) | 422 `range_too_long`; 422 `filter_needed` (no actor, subject or action); 503 `try_later` |
 | `GET /v1/reports/export-register` | `desk.audit` | `kind` `series`, `runs` or `saves`; `holder_id`; `from`, `to`; `open_notices` (true lists saves with a notice and no deletion report); `after`, `limit` up to 100 | Series: `series_id`, `holder_id`, `computer_id`, `areas`, `field_groups`, `created_at`, `closed_at`, `watermark`. Runs: `run_id`, `series_id`, `kind`, `window`, `state`, `households`, `persons`, `created_at`, `verified_at`. Saves: `save_id`, `run_id`, `holder_id`, `purpose`, `format`, `protection`, `plain_reason`, `field_groups`, `households`, `persons`, `recorded_at`, `notices`, `deleted_reported_at`, `deleted_how`. `next` | 422 `bad_kind` |
 
 - Each audit search writes `audit.searched` with its filters as IDs and codes; each register read writes `desk.register_read` with the holder ID when given. Names of holders come from the member list the owner may already read; the answers carry IDs.
@@ -155,7 +155,7 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 
 ## Acceptance criteria
 
-- [A] Audit search returns exactly the brute-force rows for each filter and combination (0 differences), refuses a search with no actor, subject or action, and writes one `audit.searched` entry per search.
+- [A] Audit search returns exactly the brute-force rows for each filter and combination (0 differences), refuses a search with no actor, subject or action, writes one `audit.searched` entry per search, and returns 0 device IDs.
 - [X] On `analytics-30l` (at least 3 crore audit rows) the first page of each of the 4 audit search shapes answers in under 5 seconds on each of 5 runs. Stand-in: `analytics-1l` on the standard CI runner with the same limits. Gate G4.
 - [A] The export register's three tabs equal the tables in the fixture, and `open_notices` lists exactly the 2 saves with an unreported erasure notice.
 - [A] A renewal is refused unless the same owner read that holder's register within 24 hours (3 of 3 cases).

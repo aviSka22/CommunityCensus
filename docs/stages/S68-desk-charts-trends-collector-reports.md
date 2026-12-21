@@ -92,7 +92,7 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 | `GET /v1/reports/trends` | `reports.filtered`; `stats` | `area_id`; `from`, `to` (collection days, at most 366); `measure` `households` or `persons`; `by` `none` or `child` (one series per child area); `f.<dimension>` as S63 where the summary holds it; `save` (`pdf`, optional) | `series[]`: `area_id`, `points[]` (`day`, `value` or `lt5`); `ledger_no`; `refreshed_at`; `source` | 400 `range_too_long`, `bad_measure`, `bad_dimension`; 403 `grant_right_missing` and S58's lock refusals; 404 `area_not_found`; 429 `try_later`; 504 `query_timeout` |
 | `GET /v1/reports/collectors` | `reports.filtered`; `stats`; roles admin and above only | `area_id` (taluk or above); `from`, `to`; `sort` `households` or `name`; `cursor`, `limit` up to 100; `save` (`pdf`, optional) | `items[]`: `member_id`, `name`, `role`, `households`, `persons`, `active_days`, `last_day`; `next_cursor`; `ledger_no`; `refreshed_at` | 400 `area_too_low`; 403 `not_allowed` (the data team and every role below admin, though S58 gives them `reports.filtered`); 404 `area_not_found`; 429 `try_later` |
 
-- **Small numbers in trends.** S63's rule: below taluk level, for callers without `records`, a day from 0 to 4 is `lt5`; in a series with exactly one such day, the next smallest is `lt5` too, so the period total cannot reveal it (desktop-access-control section 4). Cumulative lines are worked out from the served points; an `lt5` point breaks the line.
+- **Small numbers in trends.** S63's rule: below taluk level, for callers without `records`, a day from 0 to 4 is `lt5`; in a series with exactly one such day, the next smallest is `lt5` too, so the period total cannot reveal it (desktop-access-control section 4). With `by` `child`, the answer is a table of days by child areas with the parent's line as its margin, and S63's row-and-column rule runs over it, repeated until no day and no child series has exactly one hidden point, so a child's value cannot be worked out from the parent's line minus its siblings. Cumulative lines are worked out from the served points; an `lt5` point breaks the line.
 - **Collectors.** Names and roles of collectors only, never a mobile number, never a household. Shown to admins and above only (desktop-access-control section 3).
 - **Audit** (codes and IDs only): `reports.trends` and `reports.collectors` with area ID and filter codes; with `save`, `reports.trends_saved` and `reports.collectors_saved` with the same and the format. A PDF of a chart built on totals uses S63's `reports.totals_saved`. No table: the audit rows are the record. Both routes are reads; no repeat key.
 
@@ -124,7 +124,7 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 | Test | Level and tool | Expected |
 | --- | --- | --- |
 | Trends equal the register | Interface on `overview-10k` | Every day's value equals a brute-force count; 0 differences |
-| Trends small numbers | Interface | A hobli day of 3 is `lt5` for `stats` only; one `lt5` point makes the next smallest `lt5`; visible with `records` |
+| Trends small numbers | Interface | A hobli day of 3 is `lt5` for `stats` only; one `lt5` point makes the next smallest `lt5`; visible with `records`; with `by` `child` under a taluk, a solver over the parent line and the shown child points recovers 0 hidden values on 20 random periods |
 | Trends speed | Interface on `analytics-1l` (S48 Q14 shape) | 90 days by district under 5 seconds |
 | Collectors | Interface | Equal to `report_collector_summary`; refused for the data team; no number field in the answer |
 | Save mode | Interface | With `save=pdf`: the same answer and one `_saved` audit row with codes; 0 rows written to any table |
@@ -149,7 +149,7 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 ## Acceptance criteria
 
 - [A] Trends for 90 days on `overview-10k` equal brute-force counts (0 differences), and on `analytics-1l` 90 days by district answers in under 5 seconds.
-- [A] In trends, a hobli day under 5 is `lt5` for a `stats` holder without `records`, the next smallest point is `lt5` too when only one is, and both are visible with `records` (3 of 3 cases).
+- [A] In trends, a hobli day under 5 is `lt5` for a `stats` holder without `records`, the next smallest point is `lt5` too when only one is, and both are visible with `records` (3 of 3 cases); with `by` `child`, 0 hidden values are recoverable from the parent's line on 20 random periods.
 - [A] The collector report equals `report_collector_summary` for 3 areas, is refused to the data team, and carries 0 mobile numbers.
 - [A] Every chart kind (5 of 5) draws `lt5` cells as "fewer than 5", has a table view with identical numbers, and names every mark for screen readers.
 - [A] A PDF summary is written only after every part's save-mode answer (a refusal leaves 0 files), each part writes one `_saved` audit entry with codes only, the ledger number and time are on every page, and it holds 0 row-level values.

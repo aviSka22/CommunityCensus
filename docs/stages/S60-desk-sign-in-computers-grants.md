@@ -76,7 +76,7 @@ Reached through them (TESTED before this stage starts): the OTP service, `otp_co
 
 ## Database changes
 
-**`member_totp`** (new): `id` uuid; `member_id` uuid; `wrapped_secret` bytes; `key_wrap_id` text; `setup_token_hash` text, null; `setup_expires_at` timestamp, null; `created_at`, `confirmed_at` (null until the first good code) timestamps; `last_used_step` big integer, null; `reset_at`, `reset_by`, null. Partial unique index on `member_id` where `reset_at` is null. No row is deleted; a reset closes the row and the next setup adds one. `census_reader` has no grant on it.
+**`member_totp`** (new): `id` uuid; `member_id` uuid; `wrapped_secret` bytes; `key_wrap_id` text; `setup_token_hash` text, null; `setup_expires_at` timestamp, null; `created_at`, `confirmed_at` (null until the first good code) timestamps; `last_used_step` big integer, null; `reset_at`, `reset_by`, null. Partial unique index on `member_id` where `reset_at` is null. No row is deleted; a reset closes the row and the next setup adds one. `census_reader` has no grant on it; `census_desk` (S58) gets SELECT, INSERT and UPDATE on it and on S05's OTP limit rows, in this migration.
 
 **`otp_code`** gains `purpose` (text, not null, default `phone`; `desk`).
 
@@ -90,7 +90,7 @@ All `client: desk`, in the desk process. Sign-in routes are class `public` (desk
 
 | Route | Class or action | Request | Answer | Errors | Audit |
 | --- | --- | --- | --- | --- | --- |
-| `POST /v1/desk/session/otp` | public | `mobile` | 202 `resend_after_seconds`, `expires_in_seconds` | 403 `desk_not_allowed` (no live grant or no desk role; same answer floor); S05's 429 limit codes; 503 `try_later` | `otp.sent`, `otp.refused` |
+| `POST /v1/desk/session/otp` | public | `mobile` | 202 `resend_after_seconds`, `expires_in_seconds` | 403 `desk_not_allowed` (no live grant and not an owner, or no desk role; same answer floor); S05's 429 limit codes; 503 `try_later` | `otp.sent`, `otp.refused` |
 | `POST /v1/desk/session/verify` | public | `mode` `sign_in`: `mobile`, `code`, `totp_code` (when set up), `computer_id` and header `X-Desk-Computer-Secret` (when bound); or `mode` `unlock`: `refresh_token`, `totp_code`, the secret header | `next` (`totp_setup` with `setup_token`; `bind_computer`; `home`), `access_token`, `access_expires_in`, `refresh_token`, `session_expires_at`, `server_time` | 422 S05's code errors; 403 `totp_wrong` with `tries_left`, `totp_locked`, `proof_replayed`, `desk_not_allowed`, `computer_revoked`; 401 `session_expired` | `session.started` (`client_kind desk`), `desk.unlocked`, `desk_totp.failed` |
 | `POST /v1/desk/totp` | public, with `setup_token` | `setup_token`; then `setup_token`, `totp_code` | first: `secret_base32`, `otpauth_uri` (once); then: tokens and `next` as verify | 410 `setup_expired`; 409 `already_set_up`; 403 `totp_wrong` | `desk_totp.created`, `desk_totp.confirmed` |
 | `POST /v1/desk/session/refresh` | public, by refresh token | `refresh_token`; `X-Desk-Computer-Secret` | new token pair, `access_expires_in` | 401 `session_expired`; 403 `desk_idle_locked`, `computer_revoked`, `grant_required`, `member_switched_off`, `frozen` | `session.token_reuse` on reuse |
@@ -139,7 +139,7 @@ All `client: desk`, in the desk process. Sign-in routes are class `public` (desk
 | --- | --- | --- |
 | TOTP algorithm | Unit | the 6 SHA-1 vectors of RFC 6238 Appendix B (8 digits) and their 6-digit forms pass; steps −1, 0, +1 accepted; −2 and +2 refused; a reused step refused |
 | Wrong-code lock | Interface, injected clock | 5 wrong codes lock for 15 minutes; a good code during the lock refused; 1 audit entry per failure |
-| Sign-in flow | Interface | No grant: `desk_not_allowed`; first sign-in: setup, confirm, bind, Home; later sign-in with the bound computer: Home directly |
+| Sign-in flow | Interface | No grant and not an owner: `desk_not_allowed`; an owner with no grant signs in and Home shows no rights and the Desk access screen; first sign-in: setup, confirm, bind, Home; later sign-in with the bound computer: Home directly |
 | Purpose | Interface | A desk code at the phone verify route and a phone code at the desk verify route: refused (2 of 2); the phone's own sign-in tests still pass unchanged |
 | Sessions | Interface, injected clock | Access expires at 15 minutes; refresh with the wrong computer secret refused; a gap over 30 minutes gives `desk_idle_locked`, then unlock works; at 12 hours `session_expired`; a desk sign-in leaves the phone session live |
 | Computers | Interface | A third computer: `computer_limit`; an unbound session reaches only the 3 allowed routes; revoke ends the session |
@@ -167,7 +167,7 @@ Fixtures: `desk-world` (S58); a stand-in SMS outbox; fixed TOTP secrets for test
 ## Acceptance criteria
 
 - [A] The TOTP checker passes the RFC 6238 SHA-1 vectors, accepts steps −1, 0 and +1, refuses −2, +2 and a reused step (3 refusals).
-- [A] A full first sign-in (OTP, setup, confirm, bind) and a later sign-in on the bound computer both reach Home, and a member without a live grant gets `desk_not_allowed`.
+- [A] A full first sign-in (OTP, setup, confirm, bind) and a later sign-in on the bound computer both reach Home, a member who is not an owner and has no live grant gets `desk_not_allowed`, and an owner with no grant signs in and is refused `grant_required` on every route that declares a `desk_right`.
 - [A] Desk and phone OTP codes are not interchangeable (2 refusals), and the phone's sign-in tests pass with 0 changes.
 - [A] With the clock moved: access ends at 15 minutes, a 31-minute gap gives `desk_idle_locked` and unlock with a good code continues the session, and the session ends at 12 hours; a desk sign-in leaves the phone session live.
 - [A] A third computer is refused; an unbound session reaches exactly 3 routes; refresh with another computer's secret is refused.

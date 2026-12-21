@@ -34,7 +34,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 - The one-page procedure for each alert, and the routine calendar: [S46](S46-procedures-operations-documents.md).
 - Alerts for the named data route and for export runs: S47 and S49 raise their own through S41.
 - Load figures that prove the thresholds are sane at full size: S51.
-- System pages for desk users: the desktop application (A09).
+- System pages for desk users: outline item A09, not part of the desktop application (PA-40).
 
 ## Dependencies and inputs
 

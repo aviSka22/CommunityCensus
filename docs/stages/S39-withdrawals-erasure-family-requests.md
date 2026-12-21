@@ -31,7 +31,7 @@ Requirement codes delivered here: QL3, QL4.
 
 - The breach procedure: S30 drafts it, [S46](S46-procedures-operations-documents.md) finishes it. Retention and blanking at closure: closure tools (C01, D15).
 - The restore drill and the `reopen` step that calls this stage's tool: [S44](S44-backups-restore-drills-migration-rehearsal.md). Owner alerts and the digest that read this stage's catalogue marks: [S41](S41-owner-alerts-digest-push-freeze.md).
-- The verification-call source of a withdrawal and the blanking of call results: [S40](S40-quality-marker-verification-calls.md). The requests register with search: the desktop application (Part 12).
+- The verification-call source of a withdrawal and the blanking of call results: [S40](S40-quality-marker-verification-calls.md). The requests register with search: outline item A09, not part of the read-only desktop application (PA-40; Part 12).
 - Undoing a withdrawal: the plan gives none (Part 12 lists reactivate, release and reverse only). OQ-34, default adopted: a household withdrawn by mistake is entered again.
 
 ## Dependencies and inputs

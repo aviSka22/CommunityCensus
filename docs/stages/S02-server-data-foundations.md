@@ -73,7 +73,7 @@ Requirement codes delivered here: QL1 in part (the database half: no login the s
 8. **Erasure design.** The trigger on `submission` allows one change only: `erased` false to true with `payload` replaced, `erased_at` and `erasure_request_id` set, and every other column unchanged, and only when the current user is `census_erasure`. Create `erase_household(request_id uuid)` owned by `census_erasure`, security definer, executable by `census_app`, with a body that raises `erasure_not_available`. S39 writes the body. No other code path may blank bytes. **Retention** (PA-35, engineering default for the mechanism): `prune_byproducts()` owned by `census_retention`, security definer, executable by `census_app`, deletes only what its fixed body lists, by the windows of data-model section 3: `idempotency_key` rows and `job` rows `done` or `failed` older than 30 days here; `push_send`, the `timing`, `session_health` and `measure` rows of `diagnostic_event`, and `already_counted_check` once those tables exist (a missing table is skipped). It returns counts per table; the job `ops.retention` writes one audit entry `retention.pruned` with them. `census_retention` holds DELETE on `idempotency_key` and `job` only; each later stage that creates a listed table grants it DELETE on that table. No append-only table is listed.
 9. **Audit writer** in `app/core/audit/`: `write(action, subject, outcome, reason_code, detail)`; it takes the actor from the request context (member), the worker (system) or `OPERATOR_ID` (technical). Each action declares its allowed detail keys; an undeclared key raises in tests.
 10. **Audit checkpoint job**, every 300 seconds, by the rule under Database changes.
-11. **Route registry** in `app/core/routes/`: the `declare` call, the gate every route passes, the start-up walk (which also refuses to start on live when a `test_only` route is mounted), the CI test. Declare S01's two health routes as `public`.
+11. **Route registry** in `app/core/routes/`: the `declare` call, the gate every route passes (including the `client` comparison: the caller resolver hands the gate the caller's client kind, and the upload credential is always `phone`), the start-up walk (which also refuses to start on live when a `test_only` route is mounted), the CI tests `test_every_route_is_declared` and `test_api_mounts_no_desk_route` (the API process mounts only `phone` and `both` routes; PA-43, kept by S58's start-up walk). Declare S01's two health routes as `public`.
 12. **Repeat-key helper** in `app/core/idempotency/`, and the registry rule that a write route with no repeat rule fails CI.
 13. **Configuration table reader** in `app/core/settings/`: typed getters, a 60-second cache, a code registry of keys with type, default and bounds, and `tools/ops/config-set` for the technical team.
 14. **Worker** in `app/worker/`: the loop, the scheduler tick, retries (waits of 1, 5, 30 and 60 minutes, the last repeated for a job that allows more attempts; after `max_attempts` attempts the job is `failed`), the stale-lock rule. Started as `python -m app.worker`.
@@ -136,7 +136,7 @@ No new route. Changes that apply to every route from now on:
 - **Closed by default.** `public` passes. `member` and `device-upload` ask a caller resolver. This stage ships both resolvers closed: every such route answers 401 `sign_in_required` until S05 supplies the member resolver and S08 wires the upload credential. A route with no declaration answers 403 `not_allowed`, and the test `test_every_route_is_declared` fails the build.
 - **Health routes of S01:** declared `public`, read, no audit. `GET /v1/health/ready` gains the checks of activity 15.
 - **Repeat key.** A write route declared `repeat: key` needs the header `Idempotency-Key` (8 to 64 characters). The helper inserts the key row first and stores the answer in the same transaction as the work. Same key and same body: the first answer is returned and nothing runs twice. Same key, different body: 409 `repeat_key_reused`. No key: 400 `repeat_key_required`. A second request arriving while the first is still running waits for it and then gets its answer. The caller key is the member, the device, or for a `public` route a keyed hash of the network address.
-- **Codes added to the catalogue,** each with a Kannada and an English sentence: `sign_in_required` (401), `not_allowed` (403), `repeat_key_required` (400), `repeat_key_reused` (409), `try_later` (503, with `retry_after_seconds`).
+- **Codes added to the catalogue,** each with a Kannada and an English sentence: `sign_in_required` (401), `not_allowed` (403), `wrong_client` (403; PA-43), `repeat_key_required` (400), `repeat_key_reused` (409), `try_later` (503, with `retry_after_seconds`).
 - The OpenAPI snapshot changes only by the header and the new codes.
 
 ## UI and UX
@@ -170,6 +170,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 | Audit writer | Each actor type writes its row; an undeclared detail key raises; no column is named for a personal field; the four marked values appear in no row |
 | Checkpoint | 5,000 audit rows written by 8 writers while checkpoints run: every row is covered by exactly one checkpoint, and `verify_audit_checkpoints` passes; changing one audit row makes it fail and name the checkpoint |
 | Registry | An undeclared fixture route fails `test_every_route_is_declared` and answers 403; a `member` fixture route answers 401; a write route with no repeat rule fails the build; a `test_only` fixture route is mounted in test, and a start configured as live with it mounted is refused |
+| Client field | pytest, fixture routes and a fixture resolver that returns a caller of a chosen client kind | A route declared without `client` is `phone`; a `phone` route answers 403 `wrong_client` to a `desk` caller; a `desk` route answers 403 `wrong_client` to a `phone` caller and to the upload credential; a `both` route admits both; `test_api_mounts_no_desk_route` fails when a `desk` fixture route is mounted in the API process (PA-43) |
 | Repeat key | Same key twice: one effect, the same answer. Different body: 409. Missing: 400. Two at once: one effect. |
 | Retention | Seeded rows on both sides of each window: only `idempotency_key` and finished `job` rows past 30 days go; queued and running jobs, every other table and the append-only tables keep every row; one `retention.pruned` audit entry per run; `census_app` still cannot DELETE |
 | Lock order | Checkpoints every second while 8 writers append ledger entries and then write audit entries, for 10 minutes: 0 deadlocks, chain and checkpoints verify |
@@ -213,6 +214,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - [A] The server refuses to start when its database login is a superuser or holds DELETE on `submission`.
 - [A] One retention run prunes 100 percent of the seeded `idempotency_key` rows and finished `job` rows older than 30 days, 0 rows younger, 0 queued or running jobs and 0 rows of any other table, and writes exactly 1 `retention.pruned` audit entry (PA-35).
 - [A] With checkpoints every second and 8 writers appending ledger entries that then write audit entries for 10 minutes, PostgreSQL counts 0 deadlocks and the chain and checkpoints verify (PA-35).
+- [A] A route declared without `client` is `phone`; with fixture routes and callers, a `desk` caller on a `phone` route, and a `phone` caller and the upload credential on a `desk` route, are each refused with 403 `wrong_client` (3 of 3); a `both` route admits a caller of each kind (2 of 2); and a `desk` route mounted in the API process fails the build (PA-43).
 
 ## Completion conditions
 
@@ -225,7 +227,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 
 - `docs/data-dictionary.md` (new): all 13 tables, the grants, the triggers, the two hash rules, the retention function and its list.
 - `server/openapi/v1.json`: the `Idempotency-Key` header and the new codes.
-- `.claude/rules/database.md`: the commands for bootstrap and migration, the default-privileges rule. `.claude/rules/server-api.md`: how to declare a route and a repeat rule. `.claude/rules/access-audit.md`: how to declare an audit action and its detail keys.
+- `.claude/rules/database.md`: the commands for bootstrap and migration, the default-privileges rule. `.claude/rules/server-api.md`: how to declare a route, its `client` and a repeat rule. `.claude/rules/access-audit.md`: how to declare an audit action and its detail keys.
 - `docs/architecture/data-model.md` section 2: confirm that the Operations group lists `audit_checkpoint`.
 - No screen-map change. No [F] or [X] row for `docs/FIELD-VERIFICATION.md`.
 
@@ -278,4 +280,5 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-43): `wrong_client` added to the error catalogue; client-field tests and `test_api_mounts_no_desk_route`; one criterion appended.
 - 2026-12-21: updated for PA-33, PA-35 (owner's decisions of 2026-12-21): lock order, retention function and job, check-in uses no repeat key.

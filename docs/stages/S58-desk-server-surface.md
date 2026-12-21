@@ -19,7 +19,7 @@ Requirement codes delivered here: none; supports PA-40, PA-41, PA-43 and master 
 **In scope.**
 
 - Process mode `desk` of the one image (ADR-0048): host name, pools, mounting by the registry's `client` field, the start-up check both ways.
-- The reading login `census_reader` and its grants; the standby connection where configured; the replay check helper.
+- The reading login `census_reader` and its grants; the desk writing login `census_desk` and its grants; the standby connection where configured; the replay check helper.
 - Tables `desk_grant` and `desk_computer` (desktop-application section 8); additive columns on `session` and `approval_decision`.
 - The desk request resolver (the three locks of desktop-access-control section 1) and the grant-right dependency.
 - Approval kind `desk_export_grant` in S33's mechanism, with the desk proof (below) in place of the phone's step-up.
@@ -63,10 +63,10 @@ Reached through them (TESTED before this stage starts): the route registry with 
 
 ## Implementation activities
 
-1. **Migration** (additive): `desk_grant`, `desk_computer`, the `session` and `approval_decision` columns, the login `census_reader` and its grants, the `config` rows; data dictionary in the same commit.
-2. **Process mode `desk`**: `python -m app desk` builds the FastAPI app from registry entries whose `client` is `desk` or `both`. The `api` mode mounts `phone` and `both`. Start-up walk: `api` refuses to start if any `desk` route is mounted; `desk` refuses if any `phone` route is mounted (error `client_mount_mismatch`, exit code 3). Every reserved report path of S48 is re-declared `client: desk`.
-3. **Pools and the standby**: `DESK_READ_DATABASE_URL` (the standby, or the primary when unset) with pool size 10 as `census_reader`; `DESK_WRITE_DATABASE_URL` (primary) with pool size 2 as `census_app`. Helper `reader.replayed_to(h, wait_s=5) -> bool`: true once the reader's `ledger_head` is at or above `h`; on the primary it is true at once.
-4. **Desk resolver** in `server/app/modules/desk/resolver.py`, one indexed read: session by access-token hash with `client_kind = desk`, not ended, not past `absolute_expires_at`; member state (switched off, `frozen`); `desk_computer` named by the session, not revoked; the member's live grant. Answers in this order: `sign_in_required`, `member_switched_off`, `frozen`, `computer_revoked`, `grant_required`. Gives the handler `(member_id, session_id, computer_id, grant)`. A phone session on a desk route is refused by S02's gate (`wrong_client`) before this runs.
+1. **Migration** (additive): `desk_grant`, `desk_computer`, the `session` and `approval_decision` columns, the logins `census_reader` and `census_desk` and their grants, the `config` rows; data dictionary in the same commit.
+2. **Process mode `desk`**: `python -m app desk` builds the FastAPI app from registry entries whose `client` is `desk` or `both`. The `api` mode mounts `phone` and `both`. Start-up walk: `api` refuses to start if any `desk` route is mounted; `desk` refuses if any `phone` route is mounted (error `client_mount_mismatch`, exit code 3). Every reserved report path of S48 is re-declared `client: desk`, and S01's two health routes are re-declared `client: both`, so the desk host answers `GET /v1/health` (S59) and the API host keeps answering it.
+3. **Pools and the standby**: `DESK_READ_DATABASE_URL` (the standby, or the primary when unset) with pool size 10 as `census_reader`; `DESK_WRITE_DATABASE_URL` (primary) with pool size 2 as `census_desk` (never `census_app`, so no desk code can write a record table; S70 proves it). Helper `reader.replayed_to(h, wait_s=5) -> bool`: true once the reader's `ledger_head` is at or above `h`; on the primary it is true at once.
+4. **Desk resolver** in `server/app/modules/desk/resolver.py`, one indexed read on the primary through the writing pool (never the standby, so an ended grant, a suspension or a revoked computer is refused from the moment it commits): session by access-token hash with `client_kind = desk`, not ended, not past `absolute_expires_at`; member state (switched off, `frozen`); `desk_computer` named by the session, not revoked; the member's live grant. An owner (a live owner assignment) with no live grant passes the third lock on routes that declare no `desk_right` (`desk.me` and the grant and computer routes of this stage and S60), so the first owners can sign in and give grants; every route with a `desk_right` still needs a live grant holding it (engineering default). Answers in this order: `sign_in_required`, `member_switched_off`, `frozen`, `computer_revoked`, `grant_required`. Gives the handler `(member_id, session_id, computer_id, grant)`. A phone session on a desk route is refused by S02's gate (`wrong_client`) before this runs.
 5. **Grant-right dependency** `require_right("stats" | "records" | "export" | "export_named" | "export_contact" | "audit")`, declared per route in `routes.yaml` as `desk_right`; the generated tests read it.
 6. **Desk proof** in `server/app/modules/desk/proof.py`: interface `verify(member_id, computer_id, proof) -> DeskProofResult(step)`; `TestDeskProof` for tests; S60 supplies `TotpDeskProof`. Every grant write and every decision carries header `X-Desk-Proof`. S33's `decide` gains a `proof` argument that is either a phone challenge or a desk proof.
 7. **Approval kind** `desk_export_grant` registered with `register_kind` (policy below); effect `start_grant(request)`.
@@ -110,6 +110,8 @@ Partial unique indexes: one live grant per member (`ended_at` null and `starts_a
 
 **`census_reader`**: login role, SELECT only, `statement_timeout` 20 s, `idle_in_transaction_session_timeout` 30 s, `default_transaction_read_only` on. Grants: `household` and `person` (every column except `location`, `location_accuracy`, `device_id`, `flags`), `household_version`, `person_version`, `ledger_entry`, `ledger_head`, `submission` (every column except `payload`), `area`, `area_alias`, `sub_community`, `form_version`, `question`, `option`, `daily_total`, the three report summaries, `member` (`id`, `name`, `state`, `frozen`), `assignment`, `desk_grant`, `audit_event`. Nothing else. `census_app` keeps its grants.
 
+**`census_desk`** (the desk process's writing login): SELECT, INSERT and UPDATE only on `desk_grant`, `desk_computer`, `session`, `otp_code`, `approval_request`, `approval_decision`, the idempotency rows and `audit_event` (INSERT only); SELECT on `member`, `assignment`, `erasure_list`, `ledger_head`, `config`. No grant of any kind on `submission`, `ledger_entry`, `household`, `person`, `household_version`, `person_version` or any history table. Each later desk stage that adds a desk table grants `census_desk` its writes (and `census_reader` its reads, where a route reads it from the standby) in the same migration, and updates the grant-list test.
+
 **`config`** (engineering defaults, desktop-data-access section 5): `desk_heavy_queries_max` 4; `desk_chunk_streams_max` 3; `desk_requests_per_person_max` 2; `desk_try_later_seconds` 5; `desk_grant_days` 180; `desk_export_run_open_days` 7; `desk_replay_wait_seconds` 5.
 
 Phone database: none.
@@ -120,7 +122,7 @@ All routes are `client: desk`, mounted only in the desk process, checked by the 
 
 | Route | Action; right | Request | Answer | Errors | Audit |
 | --- | --- | --- | --- | --- | --- |
-| `GET /v1/desk/me` | `desk.me` (own); any live grant | none | `member` (id, name, roles, areas with names), `grant` (id, rights, starts_at, expires_at), `computer` (id, label), `limits`, `server_time` | session and lock answers | none (no named record) |
+| `GET /v1/desk/me` | `desk.me` (own); any live grant, or an owner without one | none | `member` (id, name, roles, areas with names), `grant` (id, rights, starts_at, expires_at), `computer` (id, label), `limits`, `server_time` | session and lock answers | none (no named record) |
 | `GET /v1/desk/grants` | `desk.grant` (owner) | `state`: `live`, `waiting`, `ended`, `expiring` (within 30 days); `cursor`; `limit` 1 to 50 | `items[]`: id, member (id, name, roles, area names; never a number), rights, given_by, approval state, starts_at, expires_at, ended_at, end_reason, version, `can_decide` (for a waiting grant); `next_cursor` | 422 `bad_state`, `bad_cursor` | none |
 | `GET /v1/desk/grants/candidates` | `desk.grant` (owner) | `cursor`; `limit` 1 to 50 | `items[]`: members with a live owner, super admin, admin or data team assignment: id, name, roles, area names, live or waiting grant ID; never a number | 422 `bad_cursor` | none |
 | `POST /v1/desk/grants` | `desk.grant` | `member_id`, `rights`, `reason_code`; `X-Desk-Proof` | 201 the grant (live) or 202 the grant (waiting) with `approval_request_id` | 403 `own_records`, `proof_required`, `proof_invalid`; 422 `role_not_eligible`, `right_not_allowed`, `export_needed`, `statewide_named_not_allowed`, `bad_reason`; 409 `grant_waiting` | `desk_grant.given` or `desk_grant.asked` |
@@ -160,6 +162,8 @@ All against a real PostgreSQL with fixture `desk-world`.
 | Mount check | Unit | `api` mode with one `desk` route and `desk` mode with one `phone` route each exit with code 3; correct modes start |
 | Client refusal | Generated | Every desk route with a phone session: `wrong_client`; every phone route with a desk session: `wrong_client` |
 | Generated permission tests (S23 pattern) | Generated | Every desk route × 7 roles × in and out of area × own and not own × the five special callers × grant present, missing, expired, ended, lacking the route's right |
+| Desk writing login | Database | As `census_desk`: INSERT, UPDATE and DELETE on `submission`, `ledger_entry`, `household`, `person`, `household_version` and `person_version` each refused; a grant written and read back |
+| Bootstrap owner | Interface | An owner with no grant signs in (fixture), reaches `GET /v1/desk/me` and the grant routes, gives a grant, and is refused `grant_required` on every route that declares a `desk_right` |
 | Reader grants | Database | As `census_reader`: SELECT on `submission.payload`, `household.location`, `desk_computer.wrapped_key_part`, `otp_code`, `session` each refused; INSERT, UPDATE, DELETE on every table refused; `pg_sleep(25)` cancelled at 20 s; an idle open transaction ended at 30 s |
 | Replay helper | Integration, compose `standby` | `replayed_to(head + 1)` false until a new commit is replayed, then true |
 | Grants | Interface | Each grant rule above: 1 accepting and 1 refusing case; two owners renewing at once: one `version_conflict` |
@@ -188,6 +192,8 @@ All against a real PostgreSQL with fixture `desk-world`.
 - [A] Every desk route refuses a phone session, and every phone route refuses a desk session, with `wrong_client` (100 percent of routes in the generated run).
 - [A] The generated permission tests pass for all 7 desk routes and every reserved path, with 0 differences from `actions.yaml`, and a desk session without a live grant, or lacking the route's right, is refused on every route.
 - [A] As `census_reader`, the 5 forbidden reads and every write are refused, a 25-second query is cancelled at 20 seconds, and an idle transaction ends at 30 seconds.
+- [A] As `census_desk`, writes to the 6 record tables are refused (6 of 6), and the desk process's writing pool connects as `census_desk`.
+- [A] An owner with no grant reaches `GET /v1/desk/me` and the grant routes and gives a grant, and is refused `grant_required` on 100 percent of routes that declare a `desk_right`.
 - [A] An export right is live only after a different owner confirms with a desk proof; the holder and the asker are refused as confirmers (2 refusals); a decline or 7 days leaves the grant not live.
 - [A] The 5 grant rules each refuse their bad case with the stated code, and the data team cannot hold `export_named` or `export_contact` (2 refusals).
 - [A] Missing, wrong and reused desk proofs are refused (3 of 3) and each writes 1 audit entry; a server started with live settings and `TestDeskProof` exits.
@@ -202,7 +208,7 @@ All against a real PostgreSQL with fixture `desk-world`.
 
 ## Completion conditions
 
-- The reader's grant list in this file equals the migration (a CI test lists both).
+- The grant lists of `census_reader` and `census_desk` in this file equal the migration (a CI test lists both).
 - `security.md` section 6 holds the desk cells and the grant rules; ADR-0047 links them.
 - `docs/data-dictionary.md` holds both tables, the added columns and the `config` rows.
 

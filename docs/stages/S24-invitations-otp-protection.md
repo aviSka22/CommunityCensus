@@ -37,7 +37,7 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 - Reactivating a switched-off member, replacing a leader: [S27](S27-member-lifecycle-held-list.md).
 - Adding organisations and inviting under one from the screen: [S28](S28-team-tab-organisations-viewing-switch.md). The column and the request field exist here.
 - The second owner's confirmation for a new owner: [S33](S33-approvals-audit-trail.md). Invite from the taluk card: [S36](S36-map-screen-assignment.md).
-- Invitations from an uploaded list: the desktop application (A09).
+- Invitations from an uploaded list: outline item A09; the desktop application is read-only and does not include it (PA-40).
 
 ## Dependencies and inputs
 

@@ -36,7 +36,7 @@ Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master 
 **Earlier stages.**
 
 - [S48](S48-analytics-proof-reports-contract.md): the three summary tables, `reports.refresh` and `reports.rebuild_all`, `report_summaries_enabled`, the age band function, the query set with Q31 to Q34 (PA-43), `tools/analytics-proof/indexes.sql` and the contract's index list, `analytics-1l`, `analytics-30l`, the runner.
-- [S61](S61-desk-records-browsing.md): the desk reports router, the area picker and area tree, the freshness line component, the desktop screen frame and its states, the main-process save dialog helper.
+- [S61](S61-desk-records-browsing.md): the desk reports router, the area picker and area tree, the freshness line component, the desktop screen frame and its states. (The main-process save dialog helper is built here, activity 11.)
 
 Reached through them (TESTED before this stage starts): the desk process, `census_reader` with its 20-second limit, desk grants, the desk limits and `try_later` (S58); the Electron shell and bridge (S59); desk sign-in and the idle lock (S60); the shared counted filter (S27); form versions, options and added answers (S10); `person.lives_district_id` (S08, PA-42); `daily_total` and the collection-day rule (S34); the restore target procedure (S44); S22's reserved action `reports.filtered`; S23's generated permission tests.
 
@@ -63,11 +63,11 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 4. **Analysis groups**: read from the published code lists (`data/reference/forms/`, PA-42) through S10's forms module into a code-to-group map per list; `<list>_group` dimensions become a CASE expression built from that map. `lives_district` is the district where the person lives: the household's district when `lives_where` is here, `lives_district_id` when elsewhere in Karnataka, `outside_karnataka`, or `not_said`. "Lives in Bengaluru" is `lives_district` equal to Bengaluru Urban.
 5. **Answer states.** Every dimension carries the codes `not_asked` (question not in the household's form version or not shown by its condition), `not_said` (the "not said" option) and `unknown` (no value, or age with neither birth date nor stated age).
 6. **Planner** `server/app/modules/reports/totals.py`: parse and validate; if every dimension and filter is in one summary table, and status is not used, read it; else build one register query on `census_reader` with the area condition first, then coded conditions, joining `person` to `household` when both levels are used. Count `households` (distinct) and `persons` (people of those households, or matching people when a person dimension is used). The counted filter (S27) applies unless `status` is a dimension or filter.
-7. **Small numbers** `suppress.py`: for callers without `records`, when the query's area or a place dimension is hobli, village or ward, every cell from 0 to 4 becomes `lt5`; in any row with exactly one hidden cell, the next smallest cell in that row is hidden too; percentages of hidden cells are hidden; margins stay as computed.
+7. **Small numbers** `suppress.py`: for callers without `records`, when the query's area or a place dimension is hobli, village or ward, every cell from 0 to 4 becomes `lt5`; then, repeatedly until nothing changes, in any row or column (margins counted as a row or column total that is shown) with exactly one hidden cell, the next smallest cell of that row or column is hidden too, so no hidden cell can be worked out by subtraction (desktop-access-control section 4); a shown total under 5 is itself hidden; percentages of hidden cells are hidden; margins stay as computed.
 8. **Cache**: in memory in the desk process, 10 minutes, key = (normalised query, caller's area set, `records` or not, ledger head). Saves bypass the cache.
 9. **Route**: registry entry `client: desk`, action `reports.filtered` (S58 switched its cells on), `desk_right: stats`, `desk_load: heavy` (S58's limiter counts it against `desk_heavy_queries_max`); OpenAPI snapshot; contract entry built.
 10. **Measurement**: run Q31 to Q34 and Q01 to Q21 through the route on `analytics-30l` with the indexes. If every one meets its limit, no analysis table. If any misses, stop the stage at IMPLEMENTED, record the timings, and add an open question for the owner proposing a worker-filled analysis table; none is added in this stage.
-11. **Statistics screen** and **save** (UI below); main-process CSV writer and PDF through a hidden window's `printToPDF`.
+11. **Statistics screen** and **save** (UI below); main-process save dialog helper (the operating system's dialog, paths kept in the main process), CSV writer and PDF through a hidden window's `printToPDF`.
 12. Tests, documents, FIELD-VERIFICATION rows.
 
 ## Files and modules
@@ -123,7 +123,7 @@ Phone database: none.
 | Path choice | Interface | Summary-only dimensions use `summary`; village, status, `lives_district`, an added question or mixed summaries use `register` |
 | Analysis groups | Interface | "Educated" equals the sum of its member codes; "lives in Bengaluru" counts the two defined cases and no other |
 | Answer states | Interface | Not asked, not said and unknown are separate cells for a core and an added question |
-| Small numbers | Unit and interface | Below taluk, without `records`: every 0 to 4 cell is `lt5`; a row with one hidden cell hides its next smallest; with `records` nothing hidden; at taluk and above nothing hidden |
+| Small numbers | Unit and interface | Below taluk, without `records`: every 0 to 4 cell is `lt5`; a row with one hidden cell hides its next smallest; a column with one hidden cell hides its next smallest; on 50 random two-dimension crosses, a solver using the shown cells and margins recovers 0 hidden values; with `records` nothing hidden; at taluk and above nothing hidden |
 | Cache | Interface | Same query and head within 10 minutes: one database query; a new ledger head: a new query; another caller's scope: never served |
 | Timeout and limits | Interface | A planted slow query ends at 20 seconds with `query_timeout`; a fifth heavy query gives `try_later` |
 | Permissions | Generated (S23 pattern) | All roles, no `stats` right, a phone session, five special callers |
@@ -146,11 +146,11 @@ Phone database: none.
 - [A] Before `report_summaries_enabled` is set true, the comparison of every summary total with the register shows 0 differences, and two refresh runs later it still shows 0.
 - [A] Each index revision creates exactly one index concurrently and the index is valid; the rehearsal on a restore target is recorded with its time.
 - [A] 200 random queries on `analytics-1l` equal brute-force counts in every cell (0 differences), on both the summary and the register path.
-- [A] Callers without `records` receive 0 values from 0 to 4 in tables below taluk level, and in every row with one hidden cell a second cell is hidden; callers with `records` receive every value.
+- [A] Callers without `records` receive 0 values from 0 to 4 in tables below taluk level, and in every row and every column with one hidden cell a second cell is hidden, so a solver over 50 random crosses recovers 0 hidden values from the shown cells and margins; callers with `records` receive every value.
 - [A] "Not asked", "not said" and "unknown" are distinct cells for a core and an added question; "educated" and "lives in Bengaluru" equal their defined sums.
 - [A] Each query writes 1 `reports.totals` audit entry and each save 1 `reports.totals_saved` entry, with codes only (privacy canary: 0 marked values).
 - [A] Generated permission tests pass for every role, a caller without `stats`, a phone session and the five special callers.
-- [A] Screen checklist for Statistics: five states; English and Kannada with no hard-coded text and identical keys in both files; every control usable by keyboard with a visible focus; contrast at least 4.5 to 1 by script; screen map updated.
+- [A] Desktop screen checklist (S59) for Statistics: five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; every control usable by keyboard with a visible focus; screen-reader names; contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
 - [X] Q31 to Q34 through the route answer in under 5 seconds on each of 5 runs on `analytics-30l`, or the stage stops with an open question and adds no analysis table. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
 - [X] Q01 to Q21 through the route answer in under 5 seconds on each of 5 runs, on the standby. Stand-in: `analytics-1l` and the compose `standby` profile. Gate G4.
 - [F] The data team checks 10 tables against their own expectations on the test server, including one cross with hidden cells, and records the result. Gate G4.

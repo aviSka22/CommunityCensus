@@ -8,7 +8,7 @@ Phase 5: Hardening and launch readiness (master plan Stage 5). Template and rule
 
 ## Goal and why it is needed
 
-**Goal.** On a database of 30 lakh synthetic people, the queries the later desktop application will need answer in a few seconds, mostly from report summary tables, while sync at the smoke-load level is not slowed. The proof covers totals by every dimension of Part 22, any two crossed, trends by day, a filter on an added question, record search, a resumable one-district named list and audit search over tens of millions of rows. The interface for reports and downloads is written as `docs/contracts/reports-v1.md`; its paths are reserved in the route registry and closed to every role. The summary tables exist and their refresh job is built, but the job stays off in production until S63. The reports module answers nothing.
+**Goal.** On a database of 30 lakh synthetic people, the queries the later desktop application will need answer in a few seconds, mostly from report summary tables, while sync at the smoke-load level is not slowed. The proof covers totals by every dimension of Part 22, any two crossed, trends by day, a filter on an added question, record search, a resumable one-district named list and audit search over tens of millions of rows. The interface for reports and desk exports is written as `docs/contracts/reports-v1.md`; its paths are reserved in the route registry and closed to every role. The summary tables exist and their refresh job is built, but the job stays off in production until S63. The reports module answers nothing.
 
 **Why.** The backend is built once for the whole system, and the later application must join it with no reshaping (Part 10, "Built now, so the analytics application needs no restructuring" and "The rule for change"). The plan requires the proof before the opening, and the contract to be written at the same time (Part 10, "Proof before the opening"; Part 11, interface rules; Part 18, Stage 5).
 
@@ -20,9 +20,10 @@ Requirement codes delivered here: none; supports Part 10 "Proof before the openi
 
 - The synthetic data set `analytics-30l`: 30 lakh people in 6 lakh households, 10,000 members, at least 3 crore audit rows, loaded through the server's own receiving code.
 - Three report summary tables beside `daily_total`, filled from the register with the shared "counted" filter; the refresh job and the full rebuild job, switched off in production by configuration.
-- The query set of about 30 queries (below), each tied to a row of Part 22, with timings.
+- The query set of 38 queries (below), Q01 to Q30 each tied to a row of Part 22 and Q31 to Q38 to the desktop's needs (PA-43), with timings.
+- The change-feed check (PA-43, ADR-0045): every register-changing event names its household and writes version rows with its ledger number, and the state as of a ledger number H can be rebuilt from version rows.
 - The sync-interference run: the smoke-load level with and without the query set, against the primary and against a readable standby.
-- `docs/contracts/reports-v1.md`: reserved paths, inputs, outputs, paging, the area limit, the small-number rule, freshness, downloads, record search logging, and the indexes S63 must add.
+- `docs/contracts/reports-v1.md`: reserved paths, inputs, outputs, paging, the area limit, the small-number rule, freshness, desk exports by series, runs and chunks over a ledger window (PA-41, ADR-0046), record search logging, and the indexes S63 must add.
 - The reserved paths in `routes.yaml` and the OpenAPI snapshot, mapped to the reserved actions of S22 (four of the plan and five for the desktop, PA-43), closed to every role, with generated tests.
 - A one-lakh "proof-smoke" profile that runs in CI on every change to the reports module.
 
@@ -41,7 +42,7 @@ Requirement codes delivered here: none; supports Part 10 "Proof before the openi
 - [S34](S34-daily-totals-basic-overview.md): `daily_total`, the collection-day rule (`overview/day.py`), the cell-recompute pattern and its marker in `job_schedule.state`, `GET /v1/overview` (the one path the contract records as built), the fixture pattern `overview-10k`.
 - [S37](S37-duplicate-finding-review.md): the name key and `name_key_version` on `household` and `person`, used for record search; the scoring job and backfill, run on the data set so it has realistic candidates.
 
-Reached through them (TESTED before this stage starts): the register, the ledger, `audit_event` and its indexes, the audit writer and checkpoints, `config`, `job`, `job_schedule` (S02); the receiving service and projector (S08); form versions and added questions (S10); areas with fixed IDs, synthetic hoblis and villages, and the empty `assembly_id` and `lok_sabha_id` columns (S14); the reserved actions `reports.filtered`, `records.search`, `download.named`, `audit.search` (S22) and the generated permission tests (S23); the shared counted filter (S27); `tools/audit/search` and the 1,000,000-row audit volume pattern (S33); the synthetic generator (S01); the compose stack (S03); the Locust smoke level (S08).
+Reached through them (TESTED before this stage starts): the register, the ledger, `audit_event` and its indexes, the audit writer and checkpoints, `config`, `job`, `job_schedule` (S02); the receiving service and projector (S08); form versions and added questions (S10); areas with fixed IDs, synthetic hoblis and villages, and the empty `assembly_id` and `lok_sabha_id` columns (S14); the reserved actions `reports.filtered`, `records.search`, `download.named`, `audit.search` and the five desktop ones `export.records`, `export.named`, `export.contact`, `desk.grant`, `desk.audit` (S22) and the generated permission tests (S23); the shared counted filter (S27); `tools/audit/search` and the 1,000,000-row audit volume pattern (S33); the synthetic generator (S01); the compose stack (S03); the Locust smoke level (S08).
 
 **Inputs and stand-ins.**
 
@@ -58,7 +59,7 @@ Reached through them (TESTED before this stage starts): the register, the ledger
 
 - Master plan Part 10 ("Built now", "The rule for change", "Proof before the opening"), Part 11 (interface rules, last bullet), Part 22 (all), Part 16 test 8.
 - `docs/architecture/data-model.md` sections 2, 3, 5, 9 and 11; `system-overview.md` sections 4 and 5; `security.md` sections 6 (reserved actions) and 9; `test-strategy.md` sections 2 (Load) and 4 (smoke-load level); `release-and-operations.md` section 10.
-- `docs/decisions/0012-no-web-console-analytics-later.md`, `0025`, `0026`.
+- `docs/decisions/0044-the-desktop-application.md` (it replaces `0012`), `0045`, `0046`, `0025`, `0026`. `docs/architecture/desktop-data-access.md` sections 2 and 3, `desktop-exports.md` sections 2 to 5.
 - Rules: `database.md` (additive only; no deletes by the application login), `server-api.md` (reports module empty; no personal data in a URL), `access-audit.md`, `tests-ci.md`, `privacy-and-data.md`.
 
 ## Implementation activities
@@ -72,14 +73,14 @@ Reached through them (TESTED before this stage starts): the register, the ledger
 7. **Query set** `tools/analytics-proof/queries.yaml` and `sql/`: each entry has an ID, the Part 22 row it proves, its source (summary, register or audit), its parameters and its expected-result check against a brute-force count.
 8. **Proof indexes** `tools/analytics-proof/indexes.sql`: candidate indexes the queries need, applied to the proof database only and listed in the contract for S63. None is a migration here.
 9. **Runner** `tools/analytics-proof/run --target primary|standby`: warms once, runs each query 5 times, records milliseconds, row counts and the result check; writes a JSON results file (a CI artefact, never committed) and a Markdown table.
-10. **Sync interference** `tools/analytics-proof/interference`: S08's Locust smoke level for 2 minutes alone, then again with 4 workers looping queries Q01 to Q21; once with the queries on the primary and once on the standby.
+10. **Sync interference** `tools/analytics-proof/interference`: S08's Locust smoke level for 2 minutes alone, then again with 4 workers looping queries Q01 to Q21; once with the queries on the primary and once on the standby. An option `--desk` adds Q31 to Q38 and a loop of Q35 chunks, 3 at once, for S51's desk loop (PA-43).
 11. **Resumable named list** `tools/analytics-proof/named-list`: writes one district's named rows in parts of 10,000 to a scratch folder with a stored cursor; a kill after part 2 and a restart give the same rows and checksum as one clean pass. Scratch files hold synthetic data only and are deleted by the tool.
 12. **Reserved paths**: the reports module mounts the eleven paths of the contract; each is declared in `routes.yaml` with its reserved action and `reserved: true`; the handler body only raises `not_available`. OpenAPI snapshot with `x-reserved: true`.
 13. **Contract** `docs/contracts/reports-v1.md`, and `tools/analytics-proof/check-contract`, which compares the contract's path table with `routes.yaml` and the OpenAPI snapshot.
 14a. **Desktop proof** (PA-43): Q31 to Q38 in the query set, and `tools/analytics-proof/change-feed`, which checks on `analytics-1l` that every register-changing event in the applier registries names the household as subject and has version rows with its ledger number, and that the state as of H rebuilt from version rows equals the register at H (a copy taken at H).
 14. **CI**: `analytics-proof-smoke` on `analytics-1l` on every change to `server/app/modules/reports/` or the proof tools; the full proof is a documented command, run in a session or by a manually started workflow on a large runner.
 
-**The data set `analytics-30l`** (engineering default, from one seed): 6,00,000 households and 30,00,000 people (±1 percent) over 31 districts, 240 taluks and S14's synthetic hoblis and villages; collected over 90 days; statuses Active 93, Held 3, Duplicate 2, Withdrawn 1, Erased 1 percent; 10,000 members with assignments; form version 1 for the first 60 days and version 2 after, adding one household question and one person question; 2 percent of households planted as duplicates; at least 3,00,00,000 audit rows spread over the catalogued actions.
+**The data set `analytics-30l`** (engineering default, from one seed): 6,00,000 households and 30,00,000 people (±1 percent) over 31 districts, 240 taluks and S14's synthetic hoblis and villages; collected over 90 days; statuses Active 93, Held 3, Duplicate 2, Withdrawn 1, Erased 1 percent; 10,000 members with assignments; form version 1 for the first 60 days and version 2 after, adding one household question and one person question; 2 percent of households planted as duplicates; about 8 percent of people living elsewhere in Karnataka, nine in ten of them with a district in `lives_district`; version 2 also gives synthetic analysis groups to the education options and to the three Bengaluru districts (PA-42); at least 3,00,00,000 audit rows spread over the catalogued actions.
 
 **The query set** (IDs used in the criteria):
 
@@ -103,7 +104,7 @@ Reached through them (TESTED before this stage starts): the register, the ledger
 
 - `server/app/modules/reports/` (`age_band.py`, `summaries.py`, `reserved_routes.py`), `server/app/worker/jobs/reports.py`, `server/migrations/`, `server/tests/reports/`.
 - `data/reference/permissions/routes.yaml` (eleven reserved entries).
-- `tools/synthetic/` (profiles `analytics-30l`, `analytics-1l`); `tools/analytics-proof/` (`load`, `queries.yaml`, `sql/`, `indexes.sql`, `run`, `interference`, `named-list`, `check-contract`).
+- `tools/synthetic/` (profiles `analytics-30l`, `analytics-1l`); `tools/analytics-proof/` (`load`, `queries.yaml`, `sql/`, `indexes.sql`, `run`, `interference`, `named-list`, `check-contract`, `change-feed`).
 - `docs/contracts/reports-v1.md` (new). The compose file (profile `standby`). `.github/workflows/analytics-proof.yml`.
 
 ## Database changes
@@ -148,11 +149,11 @@ None. No screen, row or wording key is added.
 
 ## Security and privacy
 
-- The reserved paths are closed for every role and the five special callers; the reserved actions stay `enabled: false`. Switching any on is an analytics stage's work.
+- The reserved paths are closed for every role and the five special callers; the reserved actions stay `enabled: false`. Switching any on is a desktop stage's work (S58).
 - The proof database holds synthetic data only. It is never built on live or from a live backup.
 - Results files hold query IDs, timings and counts, never a name, number or answer; the privacy canary of S30 scans them.
 - The scratch files of the named-list proof are synthetic, kept in a temporary folder, and deleted by the tool.
-- The contract carries the plan's controls for the later application: the small-number rule below taluk level (a cell under 5 hidden for viewers without named-data rights), named-data rights for record search with every record opened logged, the request route's controls for named downloads, no statewide named data by default, and search terms never in a URL.
+- The contract carries the plan's controls for the later application: the small-number rule below taluk level (a cell under 5 hidden for viewers without named-data rights), named-data rights for record search with every record opened logged, the request route's controls for named lists (S47), the desk export controls of PA-41 and ADR-0047 (a confirmed desk export right, field groups by their own rights, a purpose and a watermark), no statewide named data by default, and search terms never in a URL.
 
 ## Tests
 
@@ -166,7 +167,9 @@ None. No screen, row or wording key is added.
 | Reserved paths | Generated (S23) | 11 paths, every role in and out of area, the five special callers: all refused; 0 handler calls |
 | Contract check | Script in CI | Contract, `routes.yaml` and the OpenAPI snapshot list the same 11 reserved paths |
 | Migrations | CI migration lint | No ALTER or DROP of an existing table or column in this stage's revision |
-| Proof-smoke | CI, `analytics-1l` | Every query returns its expected result; timings recorded as a trend |
+| Proof-smoke | CI, `analytics-1l` | Every query, Q31 to Q38 included, returns its expected result; timings recorded as a trend |
+| Change feed | `change-feed` on `analytics-1l` | Every event type in the register-event and projector registries names the household and writes version rows with its ledger number; the state as of H rebuilt from version rows equals a register copy taken at H; a fixture event that changes a person row without a version row is caught (PA-43) |
+| Export chunks as of H | `run` on `analytics-1l` | Q35 to Q37 equal the register copy at H, also when an erasure falls between two runs (PA-41) |
 | Full proof | Command on `analytics-30l` | The criteria below |
 
 Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smoke script (S08).
@@ -254,10 +257,13 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 - [ ] 11 Resumable named list
 - [ ] 12 Reserved paths
 - [ ] 13 Contract and its check
+- [ ] 14a Desktop proof: Q31 to Q38 and the change-feed check
 - [ ] 14 CI workflows
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-43): scope, read-first, files, tests and progress notes brought in line with Q31 to Q38, the change-feed check and the eleven reserved paths; `interference --desk` for S51.

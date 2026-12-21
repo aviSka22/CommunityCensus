@@ -38,7 +38,7 @@ The repository gains `apps/desktop/` in S59 (ADR-0002 layout; the rules files' `
 
 Hiding a button is never security: the server refuses what a person may not do, whatever the desktop sends.
 
-- **Renderer locked down.** `contextIsolation` on, `sandbox` on, `nodeIntegration` off, `webSecurity` on, no `remote`. The renderer loads only the packaged files; navigation away, new windows and `webview` are refused; every permission request (camera, location, notifications, clipboard read) is denied.
+- **Renderer locked down.** `contextIsolation` on, `sandbox` on, `nodeIntegration` off, `webSecurity` on, no `remote`. The renderer loads only the packaged files; navigation away, new windows and `webview` are refused; every permission request (camera, location, notifications, clipboard read) is denied. The `app://` handler serves only packaged files (no path escapes); `shell.openExternal` never takes an address from the renderer; a single-instance lock keeps one main process.
 - **Content Security Policy** `default-src 'self'`; no inline script, no `eval`; `connect-src` none from the renderer.
 - **One narrow bridge.** The preload script exposes a small typed API. The main process checks every message against a schema and the sender frame. The renderer never holds a token, a key or a file path outside the app's own folder.
 - **All network in the main process**, through one client that pins the API host's two public-key hashes (the same pins as the phone, security.md section 7) and talks only to the API host and the update host.
@@ -87,7 +87,7 @@ All additive (data-model section 9). Every route is declared in the route regist
 
 | Stage | Tables | Routes |
 | --- | --- | --- |
-| S58 | `desk_grant` (member, rights, given by, approval, starts, expires, ended, version); `desk_computer` (member, label, platform, app version, secret hash, wrapped key part and wrap key ID, bound, last seen, revoked); `session.desk_computer_id`; desk proof columns on `approval_decision`; the reading login; desk `config` rows; approval kind `desk_export_grant` | `GET /v1/desk/me`; `GET /v1/desk/grants`, `/grants/candidates`; `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end`, `/decisions` |
+| S58 | `desk_grant` (member, rights, given by, approval, starts, expires, ended, version); `desk_computer` (member, label, platform, app version, secret hash, wrapped key part and wrap key ID, bound, last seen, revoked); `session.desk_computer_id`; desk proof columns on `approval_decision`; the reading login `census_reader`; the desk writing login `census_desk` (no grant on record tables); desk `config` rows; approval kind `desk_export_grant` | `GET /v1/desk/me`; the two health routes made `client: both`; `GET /v1/desk/grants`, `/grants/candidates`; `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end`, `/decisions` |
 | S60 | `member_totp` (member, wrapped secret, confirmed, last used step); `otp_code.purpose` (`phone` or `desk`, default `phone`) | `POST /v1/desk/session/otp`, `/verify`, `/refresh`, `/end`; `POST /v1/desk/totp`, `/totp/reset`; `GET`, `POST /v1/desk/computers`; `POST /v1/desk/computers/{id}/revoke`; `GET /v1/desk/computers/{id}/key-part` |
 | S61 | None | `GET /v1/reports/areas/{area_id}/households`; `GET /v1/reports/records/{household_id}`; `GET /v1/reports/freshness` |
 | S62 | The search proof indexes S48 recorded for Q22 to Q25 | `POST /v1/reports/records/search` |

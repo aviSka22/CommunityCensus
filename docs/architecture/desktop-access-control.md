@@ -8,7 +8,7 @@ A desk request is answered only if all three pass, in the one permission check (
 
 1. **A desk session** (`session.client_kind = desk`, reserved since S05) on a bound computer, not idle for 30 minutes, under 12 hours old. A phone session is refused on every desk route and a desk session on every phone route, by the route registry's `client` field (S02, PA-43).
 2. **The role and area rule**, exactly as in the app: the person's assignments decide the areas. A desk session never widens a role. A suspended or stopped member is refused at once (security.md section 2).
-3. **A desk grant** naming the rights below, given by an owner, not expired, not revoked.
+3. **A desk grant** naming the rights below, given by an owner, not expired, not revoked. One exception, so the first owners can start: an owner with no grant may sign in and reach only the routes that need no grant right (their own details, desk grants and computers); every data route needs a grant (engineering default, S58).
 
 ## 2. Desk grants
 
@@ -19,7 +19,7 @@ A desk request is answered only if all three pass, in the one permission check (
 | `export` | Export series with the profile field group only (no names, no numbers) | An owner, confirmed by a different owner (approval kind `desk_export_grant`, ADR-0027) | Their assignment areas |
 | `export_named` | Add the named field group to their series | As `export` | Their assignment areas; the whole state only for owners and super admins (Part 22: nobody reaches statewide named data by default) |
 | `export_contact` | Add the contact field group: mobile numbers of households that consented to contact | As `export` | As `export_named` |
-| `audit` | Audit search (owners and super admins); the export register and desk grant lists (owners only, S58's `desk.audit`) | Owners | State |
+| `audit` | Audit search (owners and super admins); the export register (owners only, S58's `desk.audit`). Desk grant lists need only the owner's `desk.grant` action (S58) | Owners | State |
 
 - **Expected holders** (engineering default): owners, super admins and the data team, state; admins, their district or the state as assigned. Other senior people only if the owner adds the analyst role (OQ-36). Because statewide named data is only for owners and super admins, the data team (which holds the state) never holds `export_named` or `export_contact`. At least two owners must exist before anyone has an export right, since nobody confirms their own request.
 - The desk `records` right takes the place of the phone app's viewing switch (PA-14) for desk reads: the switch governs browsing in the app only (engineering default, for the owner to confirm).

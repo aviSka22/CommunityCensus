@@ -82,7 +82,7 @@ Reached through those (each TESTED before this stage starts; not extra dependenc
 10. **Soak.** Tier 1: 2,000 households made offline, the store closed and reopened every 100, then sent through a shaping wrapper on the network interface (50 kbit/s, 1 second, 5 percent loss). Nightly on the emulator: 2,000 seeded, 3 force-stops, the slowest network profile.
 11. **Phase-gate run.** On one commit: every suite of S09 to S20 on the Android emulator and the iPhone simulator; the failure-table check; the flows `offline-day` and `practice-full`; S10's form-version flow; S15's three location flows; the Phase 1 fixture replay.
 12. **Accessibility pass.** The script checks of design-system section 9 over every collection screen, both languages, both themes, at Extra large.
-13. **Protocols for people**, in `docs/test-records/phase-2/`: `device-protocol.md` (per device: self-check, 20 households offline, kill during Save 5 times and during upload 10 times, network cut and switched, server error after commit, the same batch twice, resend after a restore, clock changed, sign-in expired mid-batch, storage nearly full, restart, upgrade from Phase 1; the tablet adds the layout step), `usability-trial.md`, `accessibility-by-ear.md`, `outdoor-check.md`. Each is a numbered script with a result line per step.
+13. **Protocols for people**, in `docs/test-records/phase-2/`: `device-protocol.md` (per device: self-check, 20 households offline, kill during Save 5 times and during upload 10 times, network cut and switched, server error after commit, the same batch twice, resend after a restore, clock changed, sign-in expired mid-batch, storage nearly full, restart, upgrade from Phase 1; the tablet adds the layout step), `usability-trial.md` (the second of each volunteer's two practice families has a member living elsewhere in Karnataka, so the timed run includes the district pick: PA-42), `accessibility-by-ear.md`, `outdoor-check.md`. Each is a numbered script with a result line per step.
 14. **Phase 2 build and record.** Tag `phase-2`; build the preview variant in release configuration; record its request fixtures and checksums; keep them as a CI release asset until S29's archive takes them. Write `acceptance.md` with one result line per row of the trace table below.
 
 ## Files and modules
@@ -277,4 +277,5 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-42): the timed trial's practice families include a member living elsewhere in Karnataka.
 - 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): 10-minute bar, 5 to 8 practised; timed trial; no unlock. C14 and C26 rewritten in place; C31 appended.

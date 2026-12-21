@@ -23,7 +23,7 @@ Requirement codes delivered here: RP3 (record search part); supports PA-40 and m
 - The route's registry entry under `records.search`, whose cells S58 switched on.
 - The proof indexes S48 recorded for Q22 to Q25, as migrations, if any is not yet present.
 - The desktop Search screen with its states, keyboard use and both languages.
-- Audit `records.search` per page with the kind, never the terms.
+- Audit `records.search` per page with the kind, never the terms; result pages counted by the desk reading alarm; the desk search alarm.
 
 **Out of scope.**
 
@@ -59,7 +59,7 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 
 ## Implementation activities
 
-1. **Indexes.** Compare S48's recorded index list for Q22 to Q25 with the database. For each one missing, one migration: `CREATE INDEX CONCURRENTLY IF NOT EXISTS` under the contract's name, run with the release login, outside a transaction, checked valid afterwards (S63 activity 2 gives the procedure). If none is missing, no migration. Data dictionary in the same commit.
+1. **Indexes.** Compare S48's recorded index list for Q22 to Q25 with the database. For each one missing, one migration: `CREATE INDEX CONCURRENTLY IF NOT EXISTS` under the contract's name, run with the release login, outside a transaction, checked valid afterwards in `pg_index.indisvalid`; if invalid, the migration fails, and its retry drops only that invalid index and runs again; rehearsed on a restore target and timed. If none is missing, no migration. Data dictionary in the same commit.
 2. **Registry entry**: `client: desk`, action `records.search` (S58 switched its cells on), `desk_right: records`, `desk_load: heavy`. No matrix cell changes here.
 3. **Term normalisers** `server/app/modules/reports/search_terms.py`: name to `name_key()` tokens (refused when no token of two or more letters remains); mobile to 10 Latin digits (Kannada digits converted, a leading `+91`, `91` or `0` removed); reference upper-cased and matched against `^[A-Z0-9]{2,6}-[0-9]{1,8}$`; village must be an area of level village or ward.
 4. **Query builders** `server/app/modules/reports/search.py`, all on `census_reader`, the area limit inside the SQL:
@@ -69,7 +69,7 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
    - `village`: households with `village_id` equal, keyset on `household_id`.
 5. **Paging.** Pages of 50. The cursor is opaque and signed by the desk process: (score, household ID) for `name`, household ID for the others. It carries the kind and a hash of the terms, never the terms; a cursor used with other terms is refused.
 6. **Route** `POST /v1/reports/records/search` in the desk reports router; registry entry with `client: desk`; OpenAPI snapshot; the contract's entry changed from reserved to built.
-7. **Audit and logs.** One `records.search` entry per page: kind, area ID if given, result count, the page's household IDs, ledger head. Request bodies are excluded from access logs and error reports by the desk process's log filter (a test proves it).
+7. **Audit, alarms and logs.** One `records.search` entry per page: kind, area ID if given, result count, the page's household IDs, ledger head, and `named_rows` (the page's rows, each carrying a head's name), marked `alarm: desk_reading` so S61's reading alarm counts them. A page after the first is marked `continued`. `owners.alarms` gains the desk search alarm: more than `desk_search_alarm_per_hour` (100) searches by one member in an hour, counting first pages only; S41's alert kind with `client desk`, not repeated within the hour (desktop-access-control section 5). Request bodies are excluded from access logs and error reports by the desk process's log filter (a test proves it).
 8. **Desktop main process** `apps/desktop/main/reports/search.ts`: one bridge call `search(kind, terms, areaId?, cursor?)`; sends the body; never writes terms to disk or logs; drops the last terms on idle lock and session end.
 9. **Search screen** `apps/desktop/renderer/screens/search/`: kind tabs, the field for each kind, the optional area picker, results table, paging, states; wording keys in `en.json` and `kn.json`.
 10. **Tests and timings** (below), the CI job on `analytics-1l`, and the documents.
@@ -83,7 +83,7 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 ## Database changes
 
 - No new table or column. At most the S48 proof indexes for Q22 to Q25 not yet present, one per migration, created concurrently.
-- `config` rows (engineering defaults): `desk_search_page_size` 50, `desk_search_candidates_max` 5000, `desk_search_name_min_similarity` 0.45.
+- `config` rows (engineering defaults): `desk_search_page_size` 50, `desk_search_candidates_max` 5000, `desk_search_name_min_similarity` 0.45, `desk_search_alarm_per_hour` 100.
 
 Phone database: none.
 
@@ -91,7 +91,7 @@ Phone database: none.
 
 | Route | Class, action | Request body | Answer | Errors | Repeat key, audit |
 | --- | --- | --- | --- | --- | --- |
-| `POST /v1/reports/records/search` | `role`, `records.search`, area; `client: desk`; grant right `records` | `kind` (`name`, `mobile`, `reference`, `village`); `terms` (text, 1 to 100 characters; for `village` an area ID); `area_id` (optional, for `name` and `mobile`); `cursor` (optional) | `items[]` (at most 50): `household_id`, `reference`, `head_name`, village, hobli, taluk and district IDs and names, `status`, `people`, `mobile_last4` (or null), `matched` (person ID, position, name, relation code; `name` kind only), `score` (`name` kind only); `next_cursor` or null; `ledger_no`, `read_at` | 400 `bad_kind`, `bad_terms`, `bad_cursor`; 403 `not_allowed`, `wrong_client` and S58's lock refusals, `grant_right_missing`; 404 `area_not_found`; 422 `too_broad`, `not_a_village`; 429 `try_later` with `retry_after_seconds`; 504 `query_timeout` | A read; no repeat key. Audit `records.search` per page: kind, area ID, count, household IDs |
+| `POST /v1/reports/records/search` | `role`, `records.search`, area; `client: desk`; grant right `records` | `kind` (`name`, `mobile`, `reference`, `village`); `terms` (text, 1 to 100 characters; for `village` an area ID); `area_id` (optional, for `name` and `mobile`); `cursor` (optional) | `items[]` (at most 50): `household_id`, `reference`, `head_name`, village, hobli, taluk and district IDs and names, `status`, `people`, `mobile_last4` (only for a household whose contact consent is yes, else null), `matched` (person ID, position, name, relation code; `name` kind only), `score` (`name` kind only); `next_cursor` or null; `ledger_no`, `read_at` | 400 `bad_kind`, `bad_terms`, `bad_cursor`; 403 `not_allowed`, `wrong_client` and S58's lock refusals, `grant_right_missing`; 404 `area_not_found`; 422 `too_broad`, `not_a_village`; 429 `try_later` with `retry_after_seconds`; 504 `query_timeout` | A read; no repeat key. Audit `records.search` per page: kind, area ID, count, household IDs |
 
 - A POST is used so terms never appear in a URL, a proxy log or browser history. The answer never carries a full mobile number, a birth date, coordinates or a name key.
 - A household is listed once even when several of its people match; `matched` names the best match.
@@ -101,7 +101,7 @@ Phone database: none.
 
 | Screen | Entry | Loading | Empty | Offline | Error | Content |
 | --- | --- | --- | --- | --- | --- | --- |
-| Search | Side bar "Search" (only with the `records` right) | Row shapes under the field | Before a search: "Search by name, mobile number, household reference or village". After: "No households found in your areas." | "Search needs a network connection." The field stays; nothing is sent | The server's sentence; `too_broad`: "Too many matches. Pick a district, taluk or village."; `try_later`: "The server is busy. Trying again in 10 seconds." | Results table, paging, freshness line |
+| Search | Side bar "Search" (only with the `records` right) | Row shapes under the field | Before a search: "Search by name, mobile number, household reference or village". After: "No households found in your areas." | "Search needs a network connection." The field stays; nothing is sent | The server's sentence; `too_broad`: "Too many matches. Pick a district, taluk or village."; `try_later`: "The server is busy. Trying again in {n} seconds." with `retry_after_seconds` | Results table, paging, freshness line |
 
 - **Kinds** as four tabs: Name, Mobile number, Household reference, Village. Name and Mobile number show an optional "In" area picker (S61's), defaulting to all of the person's areas.
 - **Results table** columns: Reference, Head of household, Matched person (name kind), Village, Taluk, Status, People, Mobile ("••••••3210"). Rows in score order for names, else household order. "Next 50" and "Previous" buttons; no total count of matches is shown.
@@ -115,7 +115,7 @@ Phone database: none.
 - Three locks (S58): desk session on a bound computer, role and area with the area limit in the SQL, the `records` grant right. A phone session is refused with `wrong_client`.
 - Terms are never in a URL, the audit trail, a log, a crash report, the computer's disk or the renderer's storage. The audit entry holds the kind and IDs only.
 - Results show mobile numbers by their last four digits; the full number appears only on opening a household, which S61 logs.
-- Opening a result is a named read under S61's `record.read_named` and counts toward the reading alarm (more than 300 in an hour, desktop-access-control section 5). Result pages do not count; each is audited with its IDs.
+- Opening a result is a named read under S61's `record.read_named` and counts toward the reading alarm (more than 300 named rows in an hour, desktop-access-control section 5); each result page counts its rows toward the same alarm and is audited with its IDs. More than 100 searches in an hour raise the search alarm.
 - No candidate outside the caller's areas is scored or returned; the area condition is in the candidate query, not applied afterwards.
 
 ## Tests
@@ -132,6 +132,7 @@ Phone database: none.
 | Permissions | Generated (S23 pattern) | Every role in and out of area, without the `records` right, a phone session, the five special callers: only the allowed cells answer |
 | Nothing leaks | Interface and privacy canary (S30) | Marked synthetic terms appear in 0 audit rows, 0 log lines and 0 error reports; access logs show the path only |
 | Erased | Interface | An erased household is returned by 0 kinds |
+| Alarms | Interface, injected clock | 100 searches in an hour: no search alarm; 101: one; next pages not counted as searches; a 50-row result page adds 50 to the reading count; a household without contact consent has `mobile_last4` null |
 | Timings | Command on `analytics-1l` (CI) and `analytics-30l` | Each kind, 5 runs, first page under 2 seconds through the route |
 | Screen | Vitest and Playwright's Electron driver | Five states, keyboard path, both languages, the last-four display, Back returns to the page |
 | Language files | CI localisation check | Identical keys and placeholders in `en.json` and `kn.json`; no hard-coded text |
@@ -155,9 +156,10 @@ Phone database: none.
 - [A] 0 of 500 random searches by area-limited callers return a household outside their areas.
 - [A] Generated permission tests pass for every role, a caller without the `records` right, a phone session (`wrong_client`) and the five special callers, with 0 differences from `actions.yaml`.
 - [A] Marked terms appear in 0 audit rows, logs, error reports or files on the computer; each result page writes exactly 1 `records.search` entry with kind and IDs.
-- [A] Results show at most the last four digits of any mobile number (0 full numbers in 1,000 result rows).
+- [A] Results show at most the last four digits of any mobile number (0 full numbers in 1,000 result rows), and none for a household without contact consent (0 of 200 such rows).
+- [A] The search alarm fires at 101 searches by one person in an hour, not at 100, once per hour; each result page adds its rows to the reading alarm's count.
 - [A] Opening a result writes `record.read_named` and counts toward the reading alarm; 301 openings in an hour by one person raise 1 alarm.
-- [A] Screen checklist for Search: five states; English and Kannada with no hard-coded text and identical keys in both files; every action reachable by keyboard with a visible focus; text contrast at least 4.5 to 1 by script; screen map updated.
+- [A] Desktop screen checklist (S59) for Search: five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; every action reachable by keyboard with a visible focus; screen-reader names; text contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
 - [X] Q22 to Q25 through the route answer their first page in under 2 seconds on each of 5 runs on `analytics-30l`, hardware recorded. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
 - [X] The same timings with the desk process on the hosted environment's standby. Stand-in: the compose `standby` profile. Gate G4.
 - [F] A native Kannada reader searches 20 common names in both scripts on the test server and records whether each finds the other spelling (at least 19 of 20). Gate G4.
@@ -177,7 +179,7 @@ Phone database: none.
 ## Handoff
 
 - **S70** runs the search timings on the hosted environment and includes the route in the desk security test.
-- **S68 and S69** reuse the results table and keyboard pattern.
+- The results table and keyboard pattern are available to later screens; no later stage depends on them.
 - Stand-ins left: synthetic villages (D5); `analytics-1l` timings until the stated hardware or host runs.
 
 ## Open decisions

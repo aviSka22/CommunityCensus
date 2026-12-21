@@ -92,7 +92,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 - Grants to `census_app`: SELECT and INSERT only on the three new tables.
 - `config` rows: `sync_max_items` 20, `sync_max_item_bytes` 262144, `sync_lock_wait_ms` 5000, `sync_busy_retry_seconds` 30.
 
-**Projector version 1 mapping** (format 1 codes from S06 to S02 columns). `household`: `id` record ID; `reference`; `status` `active`, or `held` with `hold_reason`; `version` 1; the four place IDs; `sub_community`, `sub_community_other`, `head_name`, `mobile`; `ration_card` to `ration_card_type`, `income_band`, `house_ownership` to `house_tenure`, `house_type`, `land` to `land_band`; `location` from whole microdegrees to a PostGIS point (SRID 4326) and `location_accuracy`, or null with a reason; `collected_by` and `device_id` from the submission; `collected_at` from `saved_at`; `received_at`; `consent_contact` yes to true; `flags` as received; `at_home` yes to true and no to false; `respondent_person_id`; `form_version`; `added_answers` holds answers under codes that are not core codes; `ledger_no`. `person`: one row per entry of `persons`, `position` from 1 in list order, the member codes to S02's columns of the same name (`name`, `relation`, `gender`, `lives_where`, `lives_district` to `lives_district_id` through `area-ids.csv` (an unknown code is kept in `added_answers`, never refused; PA-42), `marital_status`, `education`, `studying`, `study_class`, `work`), `birth` to `birth_date` or `age_stated`, `own_mobile` to `mobile`. Every written row gets version 1 and a version row with event type `submission.received`. `consent_count` must be `yes`; anything else is unreadable. Values with no column yet (the consent time and notice version, the location reason and time) stay only in the stored bytes; S13 and S15 add those columns and the rebuild fills them.
+**Projector version 1 mapping** (format 1 codes from S06 to S02 columns). `household`: `id` record ID; `reference`; `status` `active`, or `held` with `hold_reason`; `version` 1; the four place IDs; `sub_community`, `sub_community_other`, `head_name`, `mobile`; `ration_card` to `ration_card_type`, `income_band`, `house_ownership` to `house_tenure`, `house_type`, `land` to `land_band`; `location` from whole microdegrees to a PostGIS point (SRID 4326) and `location_accuracy`, or null with a reason; `collected_by` and `device_id` from the submission; `collected_at` from `saved_at`; `received_at`; `consent_contact` yes to true; `flags` as received; `at_home` yes to true and no to false; `respondent_person_id`; `form_version`; `added_answers` holds answers under codes that are not core codes; `ledger_no`. `person`: one row per entry of `persons`, `position` from 1 in list order, the member codes to S02's columns of the same name (`name`, `relation`, `gender`, `lives_where`, `lives_district` to `lives_district_id`: the code's `district_name` in `core-codes-v1.json`, then that district's area ID from a fixed lookup (`projector/districts.py`), which reads a stand-in file of 31 synthetic district IDs until S14 writes `data/reference/places/area-ids.csv` and switches it to that file; `not_said` and an absent key give null; an unknown code is kept in `added_answers`, never refused (PA-42), `marital_status`, `education`, `studying`, `study_class`, `work`), `birth` to `birth_date` or `age_stated`, `own_mobile` to `mobile`. Every written row gets version 1 and a version row with event type `submission.received`. `consent_count` must be `yes`; anything else is unreadable. Values with no column yet (the consent time and notice version, the location reason and time) stay only in the stored bytes; S13 and S15 add those columns and the rebuild fills them.
 
 Phone database: none.
 
@@ -145,7 +145,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 | Identity mismatch | Bytes naming another member: `try_later(sign_in)`, nothing stored |
 | Erasure hook | A fake list holding the ID: `received` with the stored receipt, nothing new |
 | Concurrency | 10 requests with the same record at once: 1 submission, 10 identical receipts; 10 writers of 1,000 records each: the chain verifies with no gap |
-| Projector | All S06 vectors project to the expected rows, `flags`, `at_home`, `studying` and `study_class` included; the same input twice gives equal rows (pure) |
+| Projector | All S06 vectors project to the expected rows, `flags`, `at_home`, `studying` and `study_class` included; the same input twice gives equal rows (pure); `d01` to `d31` each give their district's ID from the lookup, `not_said` and an absent key give null, `d99` lands in `added_answers` and the record is not held (PA-42) |
 | Receipt vectors | `vectors.json` regenerates identically; a receipt signed with the spare verifies by its key ID |
 | Key guard | Live start refused with no key and with a test key |
 | Auth | Anonymous 401; an expired session with no credential 401; the credential on a `member` fixture route refused |
@@ -198,10 +198,10 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 ## Handoff
 
 - **S09** receives the route, the receipt vectors and public keys, and the hook points for its fault switches in `batch.py`.
-- **S10** adds the form-version check to the projector. **S13 and S15** add register columns and mappings (S12 only where its check finds a gap); the rebuild fills them.
+- **S10** adds the form-version check to the projector. **S14** switches the district lookup from its stand-in to `area-ids.csv`. **S13 and S15** add register columns and mappings (S12 only where its check finds a gap); the rebuild fills them.
 - **S16** completes the engine against this route. **S17** receives `sign_text`, `receipt_log` for reconciliation and the resolver for check-in.
 - **S22, S23** receive the route as `device-upload` for `household.enrol`. **S27, S38** receive held households. **S30, S45** turn the audit entries `sync.unreadable` and `sync.already_held_alert` into alerts. **S39** fills the erasure hook. **S43** reruns the projector from zero. **S51** runs the full load.
-- Stand-ins left in place: CI and developer key pairs (G1); the erasure hook answering "not erased" (S39).
+- Stand-ins left in place: CI and developer key pairs (G1); the erasure hook answering "not erased" (S39); the stand-in district IDs of the `lives_district` lookup (S14).
 
 ## Open decisions
 
@@ -238,5 +238,6 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-42): the district lookup for `lives_district` uses a stand-in until S14 writes `area-ids.csv`; projector test cases added.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the upload resolver writes nothing to the device row on a request (PA-29, PA-32).
 - 2026-12-21, planning session, no code: updated for PA-34, PA-35 (owner's decisions of 2026-12-21): suspended and expired-session holds on the credential; lock order. Two criteria appended.

@@ -207,6 +207,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 | OQ-21 | Default adopted: a member may discard their own unfinished draft after a confirmation (PA-11) |
 | OQ-11 | Default adopted: the declined count is kept per village on the phone, sent as a number at check-in, shown on no screen |
 | D3 | Input with stand-in: the notice wording and the one-adult rule await the lawyer's view before G1 |
+| OQ-37 | Input with stand-in: before G1 the notice's wording must name the desk purposes (analysis, statistics and exports to authorised officials) in the lawyer's words (PA-43); the placeholder names them |
 | OQ-16 | Input with stand-in: Kannada notice and wording await a native reader before G1 |
 
 ## Master plan sections implemented
@@ -236,4 +237,5 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: desktop-foundation review (PA-43): OQ-37 added to Open decisions.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): short notice, about 60 Kannada words, no audio; meeting place first. One criterion appended.
