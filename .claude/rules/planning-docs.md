@@ -17,7 +17,7 @@ The one table of homes is in `CLAUDE.md` ("Governing documents"). Link to the ho
 
 - The master plan's text is never edited. A change is a new row in `docs/plan-amendments.md`: what the plan said, what replaces it, why, and its kind.
 - Never change a decision silently. If a decision looks wrong, record it in OPEN-QUESTIONS, tell the owner, and carry on as written.
-- An architecture document changes together with the code and tests it describes, in the same commit. A change of decision also gets a decision record; an old record is marked "Replaced by", never rewritten to mean something else.
+- An architecture document changes together with the code and tests it describes, in the same commit. A change of decision also gets a decision record; an old record is marked "Replaced by", never rewritten to mean something else. The one exception, while a record is open to the owner's review, is a dated "Changed" line citing its plan-amendments row (decisions README).
 
 ## Status changes
 

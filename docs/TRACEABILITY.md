@@ -396,7 +396,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
 | PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; whether collection then continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F) |
 | PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1 | S05, S06, S19, S21, S29, S32, S41, S44, S46, S54, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
-| PA-24 | 38 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
+| PA-24 | 37 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
 | PA-25 | After a restore, receipts at or below the floor stay valid and can be secured; every resend instruction reaches the phone in order; the floor is the restored head; a marker-only submission for an erased record, and erasure applied again after a restore | S17, S39, S44 | sync-protocol sections 3, 4, 5, 10 and 13; ADR-0022 |
 | PA-26 | Architecture clarified to match the stages: practice file, onboarding before app lock, pilot variant and flags, error wording, Kannada sources, held records' word, screen protection by build | S04, S05, S10, S18, S19, S20, S24, S25, S29, S31, S41 | security s5; data-model s8; screen-map; system-overview s2; release-and-operations s2, s5; design-system s6, s10; test-strategy s2; ADR-0029 |
 | PA-27 | Number field without stepper; age first instead of a date picker; stacked comparison instead of side by side | S04, S12, S37 | ADR-0033; design-system sections 4 and 7 |
@@ -516,7 +516,7 @@ Run on 2026-12-20 by five read-only reviewers given only the documents and the o
 **How the findings were resolved.**
 
 - **Gates** (PA-23): a row of FIELD-VERIFICATION sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results are G2's; the device set's Android phones stay at G1, as the plan's Stage 2 requires.
-- **Dependencies** (PA-24): 36 edges added to the roadmap, none forward, none to S32; the order of work is unchanged.
+- **Dependencies** (PA-24): 37 edges added to the roadmap, none forward, none to S32; the order of work is unchanged.
 - **Sync after a restore** (PA-25): receipts at or below a restore's floor stay valid and can be secured.
 - **Architecture texts aligned with their stages** (PA-26) and **three design departures recorded** (PA-27).
 - **Two owner decisions documented, not taken**: OQ-28 (a member's file that cannot be opened) and OQ-29 (correcting a synced household's village or people), with options and consequences in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part F. **Five defaults recorded for review**: OQ-30 to OQ-34.

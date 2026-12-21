@@ -24,7 +24,7 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 
 ## Backups
 
-- Five layers: standby database; continuous backup; a nightly encrypted logical dump in a separate account, write-once for 90 days; a monthly offline encrypted copy whose key is held by someone else; the phones.
+- Five layers: standby database; continuous backup; a nightly encrypted logical dump in a separate account, write-once for 90 days from S44 (before it, verified by read-back each night; release-and-operations section 7); a monthly offline encrypted copy whose key is held by someone else; the phones.
 - Targets: lose no more than 5 minutes of data; be running again within 4 hours.
 - The nightly copy is dumped from an exported snapshot. Its manifest holds the highest ledger number in that snapshot. The secured marker is published only from the manifest, after the stored copy is read back and its checksum matches.
 - The standby database and the off-site copy are never cost-cutting targets.

@@ -6,7 +6,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 **PLANNED.** Planned in full; no implementation exists.
 
-One branch waits for the owner: what happens when a member's file cannot be opened (OQ-28, OPEN-QUESTIONS Part F). Activity 4b and the last acceptance criterion follow the answer. Everything else, including what both answers share (activity 4a), can be built first, but the stage cannot be TESTED until that criterion has a passing result.
+One branch waits for the owner: what happens when a member's file cannot be opened (OQ-28, OPEN-QUESTIONS Part F). Activity 4b and the last acceptance criterion follow the answer. Everything else, including what both answers share (activity 4a), can be built first, but the stage cannot be TESTED until that criterion has a passing result. If that is all that is left, the stage is BLOCKED (OQ-28 in PROGRESS) and later stages wait, unless the owner takes the placeholder route of Part F.
 
 ## Goal and why it is needed
 

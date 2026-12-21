@@ -58,7 +58,7 @@ What is proven where:
 | Input | Stand-in until it arrives | Needed at |
 | --- | --- | --- |
 | A hosting account with managed PostgreSQL, a standby and restore to a minute (D14) | The compose stack, with a change-log archive profile | G1 |
-| A second storage account with a write-once lock | The S3-compatible store with object lock | G1 |
+| A second storage account with a write-once lock | The S3-compatible store with object lock | The account at G1 (S03); its lock is this stage's G2 row, unless the owner brings it forward to before the pilot (OPEN-QUESTIONS Part A) |
 | Two named key holders and the real backup key pair (D6) | A key pair made inside each CI run, never committed | G1 |
 | An owner to hold the offline drive, and an encrypted drive | A folder mounted as the drive | G2 |
 | A second technical person | The runbook steps, run by the CI scripts | G2 |

@@ -21,7 +21,7 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 - The OpenAPI file is committed. CI fails on a removed or changed route or field. The app's types are generated from it.
 - Every write carries a unique key, so a repeat is harmless.
 - Lists come in pages. The area limit is applied in the query before anything is returned.
-- Errors carry a code for the app and a sentence for the person, in Kannada and English. No stack traces or internal names in responses.
+- Errors carry a code and parameters, which the phone words from its own language files; a fallback sentence in both languages is shown only for a code the phone does not know (PA-26; system-overview, "Errors"). No stack traces or internal names in responses.
 - Phones fetch only what changed since their last contact.
 - The server does all counting. A phone receives a few numbers, a page of a list, or one record, never a data set.
 - No personal data in any URL.

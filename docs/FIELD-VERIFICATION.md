@@ -35,6 +35,7 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | IN-G1-11 | Pilot taluks, leaders and trainers named; slips or stickers printed; a place to sync named in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") |  |  |  |
 | IN-G1-12 | The pilot's dates are clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17) |  |  |  |
 | IN-G1-13 | The build and update service account in the organisation's name, with two named holders; whether the paid tier for signed updates is taken is recorded (OQ-27) |  |  |  |
+| IN-G1-14 | OQ-28 answered by the owner (a member's database file that cannot be opened); if S06 took the placeholder route, the answer is built and TESTED (OPEN-QUESTIONS Part F) |  |  |  |
 
 ### Checks from the stage files
 
@@ -153,6 +154,7 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | IN-G2-08 | The order of waves agreed, with no field work from 9 to 28 February 2027 (Part 17); a provisional closing date set (D15) |  |  |  |
 | IN-G2-09 | The go-live checklist of master plan Part 19 signed |  |  |  |
 | IN-G2-10 | A place to sync named for each taluk of the first wave, and for each later taluk as it is brought in (Part 8; Part 19) |  |  |  |
+| IN-G2-11 | OQ-29 answered by the owner (correcting a synced household's village or people), and what the answer needs built is TESTED (OPEN-QUESTIONS Part F) |  |  |  |
 
 ### The pilot's results (S32)
 

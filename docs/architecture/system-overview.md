@@ -76,7 +76,7 @@ No screen shows other people's records from storage, because none are stored.
 - **One inbox model** from the start: `announcement` and `announcement_recipient`, with kinds System, Ordinary and Important, and one route, "inbox since marker". S26 builds it for system notices; S41 adds push; S55 adds composing, audiences, counts and muting. Nothing is built twice.
 - **The inbox is the delivery; push is only the bell.** The app fetches the inbox at every open. Inbox items are kept in the encrypted database; read and acknowledged marks wait offline and are sent later.
 - **Push.** Android through Firebase; iPhone through Apple's service directly. The payload is a title only, in the recipient's language, with no family data. System notices are stored as a kind and parameters and worded on the phone.
-- A push registration is deleted on sign-out, switch-off, freeze, a new phone and a lost-phone report.
+- A push registration is ended on sign-out, switch-off, freeze, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (ADR-0034; S41).
 - **Permission.** The app explains, then asks once (S19). If refused, nothing else changes: Home shows the unread count, and every reminder also appears on Home.
 - **Reminders** to sync at 24 and 48 hours are local notifications set on the phone and need no network. Because some phones drop scheduled alerts, the same reminder shows as a banner on Home.
 - **What a tap opens** is fixed per kind in the screen map. There are no links into the app from outside it in the first release.

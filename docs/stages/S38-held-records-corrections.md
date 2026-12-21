@@ -6,6 +6,8 @@ Phase 4: Map, basic overview and quality essentials (master plan Stage 4). Templ
 
 **PLANNED.** Planned in full; no implementation exists.
 
+One decision waits for the owner before this stage starts: OQ-29, whether a synced household's village and list of people can be corrected (OPEN-QUESTIONS Part F). Without an answer the stage is BLOCKED (OQ-29 in PROGRESS) and the stages after it wait, unless the owner lets it go ahead with answer corrections only, which every option keeps; the new correction kinds, if any, are then added after it is TESTED, before G2.
+
 ## Goal and why it is needed
 
 **Goal.** A leader opens a held record, and releases it into the counts or returns it with a reason. A collector asks for a correction to a record the server already holds; a leader of the area approves it; a data team member applies it; the record gains a new version and the collector is told. A record entered by mistake is reported as "this record should not exist" and passed on toward withdrawal.
@@ -31,7 +33,7 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 
 - The held list itself and the hold rules: [S27](S27-member-lifecycle-held-list.md), S08. Records held as `unreadable` go to the technical team, not to leaders.
 - Withdrawal of a record that should not exist, erasure, and families' requests: [S39](S39-withdrawals-erasure-family-requests.md).
-- Correcting a synced household's village, or adding or removing a person: not in the master plan, which corrects answers only. Whether and how to allow it is OQ-29, an owner decision (OPEN-QUESTIONS Part F). Until it is answered, this stage builds no such correction, and the plan's route is a withdrawal as "this record should not exist" (S39) and a new entry of the household.
+- Correcting a synced household's village, or adding or removing a person: not in the master plan, which corrects answers only. Whether and how to allow it is OQ-29, an owner decision (OPEN-QUESTIONS Part F). If the owner lets this stage go ahead before answering, it builds no such correction, and the plan's route is a withdrawal as "this record should not exist" (S39) and a new entry of the household.
 - Desk tools and bulk corrections: the analytics application (A05).
 
 ## Dependencies and inputs
@@ -233,7 +235,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 | ID | Effect on this stage |
 | --- | --- |
 | OQ-25 | Default adopted: "this record should not exist" is a correction kind passed on to withdrawal |
-| OQ-29 | Owner decision before this stage starts (at the latest G2): whether a synced household's village and list of people can be corrected. Until answered, this stage builds answer corrections only. |
+| OQ-29 | Owner decision before this stage starts: whether a synced household's village and list of people can be corrected. Without it the stage is BLOCKED, unless the owner lets it build answer corrections only (Part F); the answer is needed at the latest before G2 (IN-G2-11). |
 | D6 | Input with stand-in: synthetic data team members |
 | D4 | Input with stand-in: form version 1 with placeholder lists |
 | OQ-16 | Input with stand-in: Kannada wording awaiting a native reader |

@@ -16,7 +16,7 @@
 ## Reason
 
 - The plan generates the permission tests from the matrix, so the matrix is the one reading that can be tested.
-- The matrix has 35 rows and the app needs more routes than that. Without rules, every new route would need the owner.
+- The matrix has 34 action rows (PA-21; changed 2026-12-21 from "35", a miscount) and the app needs more routes than that. Without rules, every new route would need the owner.
 - With viewing off, duplicate review, held records, corrections and verification calls would stall. The plan already treats the data team this way.
 
 ## Rejected

@@ -98,7 +98,7 @@ Reached through S21 (each TESTED before this stage starts; not extra dependencie
 ## Files and modules
 
 - `apps/mobile/src/services/app-version/`, `services/update-status/` (S18), `network/` (headers), app configuration and `eas.json`.
-- `server/app/core/client_info/` (middleware), `server/app/modules/sync/` (check-in answer), `server/app/ops/app_versions.py`, `server/tests/`.
+- `server/app/core/client_info/` (middleware), `server/app/modules/sync/` (check-in answer), `server/app/core/ops/app_versions.py`, `server/tests/`.
 - `tools/release/` (`cut`, `assert-build`, `publish-guard`, `preflight`, `update-standin/`, `symbolicate`), `ops/release/builds.json`.
 - `.github/workflows/release.yml`, `ota-publish.yml`; Maestro flows beside S01's.
 - `docs/release-checklist.md`, `docs/release-records/`, `ops/runbooks/release-app.md`, `ops/runbooks/ota-update.md`, `ops/secrets-inventory.md`.

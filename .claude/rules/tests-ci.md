@@ -3,7 +3,7 @@ paths:
   - "server/tests/**/*"
   - "apps/mobile/**/*.test.{ts,tsx}"
   - "apps/mobile/**/__tests__/**/*"
-  - "apps/mobile/.maestro/**/*"
+  - "apps/mobile/e2e/**/*"
   - "tools/**/*"
   - ".github/**/*"
   - "docs/test-records/**/*"

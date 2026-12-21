@@ -73,7 +73,7 @@ Five layers, as master plan Part 15. In detail:
 
 1. The nightly off-site copy is a logical dump taken from an exported snapshot, so it is independent of the hosting provider. It is encrypted to a public key whose private half is held by the two key holders, off the database host.
 2. The highest ledger number in that snapshot goes into a manifest stored with the copy. The secured marker is published only from the manifest, after the stored object is read back and its checksum matches ([sync-protocol.md](sync-protocol.md), section 10).
-3. The copy is held in write-once storage for 90 days from the first real data.
+3. The copy is held in write-once storage for 90 days. The lock is set from S44, after the pilot (PA-23); during the pilot the copy is in the second storage account and verified by read-back each night (S03), and a live copy has been restored before real data (S31). Bringing the lock forward to before the pilot is the owner's option (OPEN-QUESTIONS Part A).
 4. An automated restore-and-verify runs weekly; the full drill runs monthly: restore to a restore target, compare the household count, the last ledger number and its hash, verify the whole chain, apply the erasure list, record the time and result on the status card.
 5. **Restore target** (PA-13): a short-lived, isolated database inside the live account, unreachable by test builds, destroyed after the run, with the destruction logged.
 6. The monthly offline copy also carries the portable export ([data-export.md](data-export.md)). The last three offline copies are kept.

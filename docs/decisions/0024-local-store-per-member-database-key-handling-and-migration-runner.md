@@ -7,7 +7,7 @@
 ## Decision
 
 - One SQLCipher database file per member ID on a phone, in persistent app storage. Each has its own key: 32 random bytes in the secure key store, readable after the first unlock since boot, on this device only, and not tied to a fingerprint.
-- Nothing ever deletes, overwrites or recreates a database. Sign-out, a PIN reset and another member's sign-in delete no key, file, draft or credential.
+- Nothing ever deletes, overwrites or recreates a database. Changed 2026-12-21 (PA-26): the practice file of S20, which holds only make-believe families and is never sent, is the one exception. Sign-out, a PIN reset and another member's sign-in delete no key, file, draft or credential.
 - A second member on the same phone gets their own file and cannot read the first member's. Home shows only a count of another member's unsent records.
 - If the key store fails with an error, the app retries and asks the member to restart the phone. It does not go on.
 - If the key is definitely absent, the file is set aside under a new name and kept. The member is told, the event is reported at check-in, and a fresh file opens so collection can continue. Set-aside files are tried again at each start. *Open since 2026-12-20: OQ-28, an owner decision, because sync-protocol.md section 9 says the app stops collection instead; see OPEN-QUESTIONS Part F.*

@@ -19,10 +19,10 @@ The one place for anything undecided, and for how each earlier question was sett
 | --- | --- | --- | --- |
 | 1 | Approve the roadmap and plan amendments, and give one instruction to start | Any implementation | Nothing is built |
 | 2 | OQ-22: the permanent application ID for Android and iPhone, and which account publishes first | The first store upload (gate G1) | A placeholder ID is used in development and preview builds |
-| 3 | D15: the closing date and how long named data is kept | Gate G3, and the closure tools | No closure or retention job exists |
+| 3 | D15: the closing date and how long named data is kept | A provisional closing date at gate G2 (Part 19's go-live checklist; IN-G2-08); the decision at gate G3, and the closure tools | No closure or retention job exists |
 | 4 | Three go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3) | Each gate | Engineering continues past each gate; nothing reaches real members |
-| 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. Brief: Part F. |
-| 6 | OQ-29: whether, and how, a synced household's village and its list of people can be corrected | S38 starts; at the latest gate G2 | Nothing new is built. The plan's existing route stays: a two-person withdrawal and a new entry of the household. Brief: Part F. |
+| 5 | OQ-28: what the app does when a member's database file on a phone cannot be opened (its key is missing, or the file is damaged) | S06 is TESTED. S06 may start and build everything both answers share. | S06 builds and tests what both answers share; the one branch and one criterion wait. If they are all that is left, S06 is BLOCKED and the 51 stages after it wait, unless the owner takes the placeholder route in Part F. Brief: Part F. |
+| 6 | OQ-29: whether, and how, a synced household's village and its list of people can be corrected | S38 starts; at the latest gate G2 | Nothing new is built. The plan's existing route stays: a two-person withdrawal and a new entry of the household. If S38 is reached without an answer, S38 is BLOCKED and the 18 stages that depend on it wait, unless the owner lets S38 go ahead with what every option keeps. Brief: Part F. |
 
 Defaults the owner may wish to look at, because each is a product choice made on his behalf. No action is needed for work to proceed.
 
@@ -39,6 +39,13 @@ Defaults the owner may wish to look at, because each is a product choice made on
 | Push shows a fixed title per kind, never the sender's own | OQ-30 |
 | Hobli leaders do not log families' requests | OQ-32 |
 | A confirmed withdrawal cannot be undone | OQ-34 |
+| Following up an important announcement shows counts only, not a list of who has not read it | OQ-31 |
+| Households that reach the server after the census closes are received and held, never refused ("stops taking" read as "stops counting") | OQ-33 |
+| The write-once lock on nightly copies arrives with S44, after the pilot; until then S03's verified nightly copy and S31's restore protect the pilot's data. The owner may bring the lock forward to before the pilot: retention on the second storage account in S03, and one G1 row | PA-23; release-and-operations section 7 |
+| The device set's Android phones and tablet are needed at G1, as the plan's Stage 2 acceptance requires. The owner may accept them at G2 instead, which changes that acceptance | PA-23 |
+| Twenty full-size checks (7 of S48, 1 of S49, 12 of S51) are [X]: they run on hired hardware before G2, because the standard CI runner cannot hold the 30-lakh set. A paid large CI runner would keep them [A] | S48, S49, S51 |
+| iPhones join the pilot only after S31's iPhone row passes on a real iPhone; otherwise the pilot is Android only. The owner may decide on Android only from the start | PA-23; S31 |
+| The form-change acceptance of the plan's Stage 6 runs on the hosted test environment, so the live form stays as the committee froze it | S56 |
 
 ## Part B. The master plan's decisions
 
@@ -60,7 +67,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | D12 | Three behaviours that differ from the draft | Default adopted: all three | S16, S17, S27, S28 |
 | D13 | The default location rule | Default adopted: try everywhere; required only where set; never blocks saving | S15 |
 | D14 | Hosting provider, budget, the outside security test | Input | The local production-like stack stands in. A provider checklist is ready (S03). Hosted environments needed at G1; the outside test at G2. |
-| D15 | Retention after closure, and a closing date | **Owner decision** | Before G3 and C01 |
+| D15 | Retention after closure, and a closing date | **Owner decision** | A provisional closing date at G2 (IN-G2-08); the decision before G3 and C01 |
 | D16 | The contract between Avi and the committee | A matter between people | Not an engineering gate |
 | D17 | The app's name and store wording | Input, with a placeholder name | Needed at G2 for the store listing |
 
@@ -168,7 +175,7 @@ Each brief states the decision, what every answer shares, the options and what e
 | Risk | A member can be unable to collect in the field for days; collection time is lost; the member may be tempted to uninstall, which destroys the kept file. | A member may not notice that earlier records are trapped; the message and the check-in report are the guard. One member has two files on one phone. |
 | The plan's order of goals | Equal on "never lose a saved record"; fewer moving parts. | Equal on "never lose a saved record"; keeps collection simple for the person holding the phone. |
 
-**When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 stays IN PROGRESS and every later stage waits. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, which creates nothing that would need undoing, and the final answer is given before gate G1, when real members first carry the app.
+**When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and the 51 stages after it wait. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
 
 **What changes once it is answered.** S06 activity 4b, its last criterion, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
 
@@ -183,7 +190,7 @@ Each brief states the decision, what every answer shares, the options and what e
 - A household recorded in the wrong village is counted there, and the leader of the right village does not see it.
 - A missed member is missing from the person counts; a person entered by mistake is counted.
 - S40's verification call asks the family how many people they are and which village they live in. When either differs, "Request correction" cannot fix it.
-- On the phone, a change made after a lost reply (sync-protocol section 8, `change_not_sent`) can be offered as a correction only if it changed answers. If it changed the village or the people, it can never reach the server, and that record never trims from the phone.
+- On the phone, a change made after a lost reply (sync-protocol section 8, `change_not_sent`) can be offered as a correction only if it changed answers. If it changed the village or the people, no correction can carry it today. Under every option such a record stays on the phone and never trims (section 8: only a signed statement releases record bytes), unless a rule is added that clears the flag once the server has applied the correction. That rule is a design point for whichever answer is chosen.
 
 **The options.**
 
@@ -194,10 +201,11 @@ Each brief states the decision, what every answer shares, the options and what e
 | The family's household reference | Changes (a new slip) | Stays | Stays for place; changes for people |
 | Counts in the meantime | Drop between the withdrawal and the new entry | Corrected at the next refresh | Mixed |
 | People's time | Two approvers for each withdrawal, and a collector's time | The usual correction route (S38) | Between the two |
-| A record whose unsent change touched the place or the people | Stays on the phone; the member raises "this record should not exist" and enters the household again | Sent as a pre-filled correction; the record trims | Place changes are sent; people changes as in A |
+| A record whose unsent change touched the place or the people | The member raises "this record should not exist" and enters the household again | Sent as a pre-filled correction | Place changes are sent; people changes as in A |
+| Whether that record leaves the phone | Never, under any option, unless the flag-clearing rule above is added | The same | The same |
 | Work to build | None | S38: three kinds, their appliers and screens; S43: the rebuild replays them; S34: counts follow (its refresh already handles a changed place); S40 and S50: wording; a plan-amendments row | About half of B |
-| Risk | Fixes that need a visit may not happen, so counts stay wrong | Moving a household between villages changes leaders' figures, so the usual approval and the audit trail apply | Between the two |
+| Risk | Fixes that need a visit may not happen, so counts stay wrong | Moving a household between villages changes leaders' figures, so the usual approval and the audit trail apply. A correction made after a phone call carries no fresh notice, consent or "at the family's home" tick, so a leader and a data team member could add or move people without a visit; whether a person may be added that way is a question for the lawyer's review (D3) | Between the two: the phone-call point applies to place only |
 
-**When it is needed.** Before S38 starts, so that S38 is built once. At the latest before gate G2, when the first districts open. The pilot runs before S38 and uses the families' request form of S30.
+**When it is needed.** Before S38 starts, so that S38 is built once. If S38 is reached without an answer, S38 is BLOCKED (ROADMAP), and so are the 18 stages that depend on it directly or through others (S39 to S47 and S49 to S57); only S48 can go on. The owner may instead let S38 go ahead with what every option keeps (answer corrections and the withdrawal route, as S38 is written) and answer later: under A nothing is undone; under B or C, S38 gains the new kinds after it is TESTED, and S34, S40, S43 and S50 follow. Either way the answer is needed before gate G2, when the first districts open (IN-G2-11). The pilot runs before S38 and uses the families' request form of S30.
 
 **What changes once it is answered.** Under A: the wording of S38, S40 and S50 says how to use the withdrawal and a new entry, and sync-protocol section 8 says what happens to a record whose unsent change touched the place or the people. Under B or C: a plan-amendments row; S38 gains the kinds and their appliers; S43, S34, S40 and S50 follow; sync-protocol section 8 says the pre-filled correction carries them.
