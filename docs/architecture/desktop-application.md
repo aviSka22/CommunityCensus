@@ -13,7 +13,7 @@ The separate Electron application through which a small number of authorised peo
 | A client of the same server and the same `/v1` interface, under its own paths | A second server, a second database, a copy of the database, or a direct database connection |
 | A holder of encrypted local copies of exported data, for people allowed to export | A replacement for the portable export (S49, ADR-0035), which stays the technical team's custody copy |
 
-Owner requirement: the phone app gains no report, filter, chart, download or population map because of the desktop application (CLAUDE.md rule 5 stands). Nothing in Phases 1 to 6 builds a desktop screen.
+Owner requirement: the phone app gains no report, filter, chart, download or population map because of the desktop application (CLAUDE.md rule 5 stands). Nothing in Phases 1 to 6 builds a desktop screen, table, route or session; section 9 lists the few first-release items made for it.
 
 ## 2. Who uses it
 
@@ -90,16 +90,17 @@ Every figure shows when it was last refreshed; nothing is called real time (Part
 
 ## 8. What Phases 7 to 10 add to the server
 
-All additive (data-model section 9). Every route is declared in the route registry with `client: desk`, mounted only in the desk process, and checked by the one permission check (security.md section 6). The data routes keep the `/v1/reports/` prefix of the reports contract (S48); sign-in and computers use `/v1/desk/`.
+All additive (data-model section 9). Every route is declared in the route registry with `client: desk` (a field S58 adds; every phone route keeps the default `phone`), mounted only in the desk process, and checked by the one permission check (security.md section 6). The data routes keep the `/v1/reports/` prefix of the reports contract (S48); sign-in and computers use `/v1/desk/`.
 
 | Stage | Tables | Routes |
 | --- | --- | --- |
-| S58 | `desk_grant` (member, rights, given by, approval, starts, expires, ended, version); `desk_computer` (member, label, platform, app version, secret hash, wrapped key part and wrap key ID, bound, last seen, revoked); `session.desk_computer_id`; desk proof columns on `approval_decision`; the reading login `census_reader`; the desk writing login `census_desk` (no grant on record tables); desk `config` rows; approval kind `desk_export_grant` | `GET /v1/desk/me`; the two health routes made `client: both`; `GET /v1/desk/grants`, `/grants/candidates`; `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end`, `/decisions` |
-| S60 | `member_totp` (member, wrapped secret, confirmed, last used step); `desk_otp_code` (the desk's own OTP codes, same shape as S05's `otp_code`, which is not changed) | `POST /v1/desk/session/otp`, `/verify`, `/refresh`, `/end`; `POST /v1/desk/totp`, `/totp/reset`; `GET`, `POST /v1/desk/computers`; `POST /v1/desk/computers/{id}/revoke`; `GET /v1/desk/computers/{id}/key-part` |
+| S58 | The route registry's `client` field; `desk_grant` (member, rights, given by, the second owner's confirmation: `confirmed_by`, `confirmed_at`, `confirm_totp_step`; starts, expires, renewed, ended, version); `desk_computer` (member, label, platform, app version, secret hash, wrapped key part and wrap key ID, bound, last seen, revoked); `desk_viewer_area` (member, district, given by, ended); the five desk actions; the reading login `census_reader`; the desk writing login `census_desk` (no grant on record tables or on `session`, `otp_code` and the approvals tables); desk `config` rows | `GET /v1/desk/me`; the two health routes made `client: both`; `POST /v1/desk/viewers`, `POST /v1/desk/viewers/{member_id}/end`; `GET /v1/desk/grants`, `/grants/candidates`; `POST /v1/desk/grants`; `POST /v1/desk/grants/{id}/renew`, `/end`, `/decisions` |
+| S60 | `desk_session` (member, computer, token hashes, rotation, 12-hour end; S05's `session` is not used); `member_totp` (member, wrapped secret, confirmed, last used step); `desk_otp_code` (the desk's own OTP codes, same shape as S05's `otp_code`, which is not changed) | `POST /v1/desk/session/otp`, `/verify`, `/refresh`, `/end`; `POST /v1/desk/totp`, `/totp/reset`; `GET`, `POST /v1/desk/computers`; `POST /v1/desk/computers/{id}/revoke`; `GET /v1/desk/computers/{id}/key-part` |
 | S61 | None | `GET /v1/reports/areas/{area_id}/households`; `GET /v1/reports/records/{household_id}`; `GET /v1/reports/freshness` |
 | S62 | The search proof indexes S48 recorded for Q22 to Q25 | `POST /v1/reports/records/search` |
-| S63 | Report indexes (from S48's list), summaries switched on | `GET /v1/reports/totals` |
+| S63 | Report indexes (from S48's list); summaries switched on and refreshed on demand, with the one-row table `report_demand` | `GET /v1/reports/totals` |
 | S64 | `export_series`, `desk_export_run`, `desk_export_chunk`; the export proof indexes S48 recorded for Q35 to Q38 | `GET`, `POST /v1/reports/export-series`; `POST /v1/reports/export-series/{id}/runs`, `/close`; `GET /v1/reports/exports/{run_id}`; `GET /v1/reports/exports/{run_id}/chunks/{n}`; `POST /v1/reports/exports/{run_id}/complete` |
+| S65 | None | S60's `GET /v1/desk/computers/{id}/key-part` also answers the household IDs erased since the local dataset's erasure mark, blanked before the dataset is shown |
 | S66 | `desk_file_save`; `desk_file_erasure_notice` | `POST /v1/reports/exports/{run_id}/saves`; `GET /v1/reports/saves/notices`; `POST /v1/reports/saves/{id}/deleted` |
 | S67 | `constituency` (assembly and Lok Sabha, number, names); links on villages (`area.assembly_id`, `area.lok_sabha_id`), from an input list | None beyond `totals` with constituency dimensions |
 | S68 | None (saved views are kept on the computer) | `GET /v1/reports/trends`; `GET /v1/reports/collectors`; both take S63's `save` mode for an audited PDF of aggregates |
@@ -112,7 +113,8 @@ The phone app's routes, tables and behaviour do not change in Phases 7 to 10.
 The desktop shares the server and the data, nothing else:
 
 - **Code.** `apps/desktop/` never imports from `apps/mobile/` and the reverse (a CI check); formatters and wording rules are copied, not shared. Desktop CI runs only on changes under `apps/desktop/`, and the phone's workflows ignore that folder.
-- **Server.** Desk routes are `client: desk` and mounted only in the desk process on its own host name (ADR-0048). Desk sign-in uses its own OTP table and counters, `member_totp` and desk sessions (`client_kind desk`); the phone's sign-in module and tables are not changed (S60). Nothing in Phases 7 to 10 changes a phone route, a phone table's columns, the phone's sync answer or a phone screen, with one settled exception: the phone's OTP request treats a number whose only role is `viewer` as not invited (S58), which changes nothing for any existing member. S70's `check-separation` proves it.
+- **Server.** Desk routes are `client: desk` and mounted only in the desk process on its own host name (ADR-0048). Desk sign-in uses its own OTP table and counters (`desk_otp_code`), `member_totp` and its own session table (`desk_session`); export rights are confirmed on `desk_grant` itself. The phone's sign-in module, its `session` and `otp_code` tables and S33's approvals are not changed (S58, S60). Nothing in Phases 7 to 10 changes a phone route, a phone table's columns, the phone's sync answer or a phone screen, with one settled exception: the phone's OTP request treats a number whose only role is `viewer` as not invited (S58), which changes nothing for any existing member. S70's `check-separation` proves it.
+- **First release.** Only four things in Phases 1 to 6 are made for the desktop, because they cannot be added later: the consent notice names the desk purposes (S10, S13); the frozen option lists' content note (S06, S10); the change-feed rule (`.claude/rules/database.md`) with S48's test and its Q35 to Q38; and the standby question on S03's host checklist. Everything else, the route registry's `client` field and the desk actions included, is built in S58 to S70.
 - **Releases.** Its own build pipeline, pin file, update host and version line; a desktop release never needs a phone release, and the reverse.
 
 ## 10. Server traffic (owner requirement: no added server load)
@@ -132,7 +134,7 @@ Retries: a failed request waits 2, 4, 8 up to 60 seconds with random spread, hon
 
 ## 11. Made for people who are not technical
 
-- **Plain words** (the interface never shows the term in brackets): a download (series), an update of a download (run), part n of m (chunk), "up to date as of 3:12 pm, reference 4,51,203" (ledger number H), this computer is linked to your account (bound), protected file (encrypted). English and Kannada throughout, the installer's few words included.
+- **Plain words** (the interface never shows the term in brackets): a download (series), an update of a download (run), part n of m (chunk), "up to date as of 3:12 pm, update number 4,51,203" (ledger number H; never "reference", which names a household), this computer is linked to your account (bound), protected file (encrypted). English and Kannada throughout, the installer's few words included.
 - **Defaults instead of questions.** The safest common choice is preselected; "More choices" holds the rest. A first download covers all the person's areas with the profile fields.
 - **One way back from every problem**, without the technical team for routine cases:
 

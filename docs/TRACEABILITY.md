@@ -413,9 +413,9 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-38 | Two people to take access away, or the person's agreement; "This is a mistake" and the access panel; emergency suspension in place of the freeze; no bulk switch-off kind | S22, S23, S26, S27, S33, S38, S41, S46, S52 | ADR-0042; ADR-0010 and ADR-0027 (changed lines); security.md sections 6 and 8; data-model |
 | PA-39 | The household visit: where the family is met asked first, people counted first, one row per person, three presets, larger text, a timed trial; OQ-29 answered with option A | S04, S06, S07, S11, S12, S13, S15, S18, S21, S25, S34, S38, S40, S50 | design-system sections 2, 6 and 7; screen-map; ADR-0032, ADR-0033 and ADR-0037 (changed lines); OQ-29 |
 | PA-40 | The later application is a read-only Electron desktop application, Phases 7 to 10, gate G4; A01 to A10 become S58 to S70 except A05 and part of A09 | S58 to S70; S48, S57 (pointers) | ADR-0044 (replaces ADR-0012); ADR-0038 (changed line); desktop-application |
-| PA-41 | Desktop exports: full and incremental by ledger window, chunks, local dataset, checks; export rights confirmed once by a second owner | S58, S64, S65, S66, S69, S70; S33 (proof columns) | ADR-0046, ADR-0047; ADR-0027 (changed line); desktop-exports; desktop-access-control |
+| PA-41 | Desktop exports: full and incremental by ledger window, chunks, local dataset, checks; export rights confirmed once by a second owner, on the grant | S58, S64, S65, S66, S69, S70 | ADR-0046, ADR-0047; desktop-exports; desktop-access-control |
 | PA-42 | Nothing added to the phone form for the desktop; frozen lists usable for counting; analysis groups and regions in the desktop's own file | S06, S10 (list content only); S48, S63, S64, S66 | ADR-0045; OPEN-QUESTIONS Part A defaults |
-| PA-43 | Backend foundations before collection: the route registry's client field, the change feed invariant, reserved export paths and desk actions, Q31 to Q38, a desk loop in the full load, the notice's desk purposes | S02, S05, S13, S22, S33, S48, S51 | ADR-0045; `.claude/rules/database.md`; desktop-data-access section 2 |
+| PA-43 | The only desktop foundations in first-release stages: the change-feed rule and its test, Q35 to Q38, six reserved report paths, the notice's desk purposes, the lists' content, the standby question | S03, S06, S10, S13, S48 | ADR-0045; `.claude/rules/database.md`; desktop-data-access section 2 |
 
 ## 6. Not in the first release
 
@@ -438,7 +438,7 @@ No first-release stage builds these. Those planned for the desktop application a
 | Part 16, test 9 | The outside test repeated for the analytics application | Planned: S70 |
 | Part 20 | A platform upgrade during the count | M01 |
 | Part 21, failure 12 | A large export failing half-way | Planned: S64, S65 (resume from the first missing chunk) |
-| Part 22 | Website or desktop; a read-only analyst role | Desktop chosen (PA-40); the analyst role is OQ-36, before S58 |
+| Part 22 | Website or desktop; a read-only analyst role | Desktop chosen (PA-40); the analyst role is settled as a desk-only viewer (OQ-36, S58) |
 | Part 2 | Designed for, not built: scheme eligibility, a members' own app, guidance, a second round | No item; not planned |
 
 ## 7. Inputs people supply, and the gate that needs each
@@ -501,7 +501,7 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | OQ-12 | S31 | Yes |
 | OQ-14 | S14, S35, S36, S43, S67 | Yes |
 | OQ-15 | S10, S15 | Yes |
-| OQ-16 | S01, S04, S05, S06, S07, S09, S10, S11, S12, S13, S14, S15, S18, S19, S20, S21, S24, S25, S26, S27, S28, S31, S32, S33, S34, S36, S37, S38, S39, S40, S41, S42, S43, S47, S49, S50, S54, S55, S56, S59, S61, S66, S67, S68 | Yes |
+| OQ-16 | S01, S04, S05, S06, S07, S09, S10, S11, S12, S13, S14, S15, S18, S19, S20, S21, S24, S25, S26, S27, S28, S31, S32, S33, S34, S36, S37, S38, S39, S40, S41, S42, S43, S47, S49, S50, S54, S55, S56, S59, S61, S66, S67, S68, S70 | Yes |
 | OQ-18 | S08, S16, S27 | Yes |
 | OQ-19 | S10, S17, S18, S29, S53, S56 | Yes |
 | OQ-21 | S13, S20, S50 | Yes |
@@ -584,7 +584,7 @@ Run on 2026-12-20 and 2026-12-21 by four read-only reviewers given only the docu
 | Karnataka, district and taluk maps of population and profiles; no household locations | S67 | desktop-access-control section 3 |
 | Full and incremental exports; chunks; resume; progress; failure handling; verification; no missing or duplicated records; export history; local storage; pen drives; CSV and Excel | S64, S65, S66 | desktop-exports |
 | Records arriving during an export; corrections during an export | S64 | desktop-exports section 5 |
-| Backend that serves both apps without redesign | S02, S05, S13, S22, S33, S48, S51 (first release); S58 onward | ADR-0045; the review's readiness table |
+| Backend that serves both apps without redesign | S03, S06, S10, S13, S48 (first release); S58 onward | ADR-0045; the review's readiness table |
 | The phone app stays fast while desk users work | S48, S51, S58, S70 | desktop-data-access sections 5 and 6; ADR-0048 |
 | Access by role, area, sensitive fields, export rights, audit, revocation, local storage, external drives | S58, S60, S66, S69 | desktop-access-control; ADR-0047 |
 | Indian data-protection law evaluated | S69, S70; OQ-37 | desktop-access-control section 6 |

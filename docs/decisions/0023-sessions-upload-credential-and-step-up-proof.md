@@ -3,7 +3,6 @@
 - **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review
 - **Source:** Master plan Part 9 ("Sessions", "Administrative actions") and Part 8 (failure cases); PA-19; settles part of OQ-09
 - **Related:** ADR-0008; ADR-0010; ADR-0020; ADR-0024; ADR-0026; ADR-0027; [security.md](../architecture/security.md), sections 2, 3 and 4; S05; S19; S26; S27
-- **Changed 2026-12-21 (PA-43):** one live session per member and client kind (`phone` or `desk`), so a desk session never ends the phone's (S05).
 
 ## Decision
 

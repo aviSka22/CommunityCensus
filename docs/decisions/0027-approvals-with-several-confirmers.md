@@ -8,7 +8,6 @@
 
 - One mechanism: an `approval_request`, any number of `approval_decision` rows, and a policy per kind. The policy says who may ask, who may confirm, how many confirmations are needed, whether one must be an owner, and the expiry.
 - Nine kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, bulk switch-off (more than 20 members), release of a full export, and closing the census (reserved for the closure tools).
-- Changed 2026-12-21 (PA-41): a tenth kind, `desk_export_grant`, is added for the desktop application (S58): an owner asks, a different owner confirms, the proof is the authenticator code on a bound computer (ADR-0047).
 - Changed 2026-12-21 (PA-38): the bulk switch-off kind is replaced by the access case (an objection or a suspension, decided by two agreeing panel votes, never closed by time, the owner final); the count stays nine; see ADR-0042.
 - Erasure (PA-20): a taluk leader or above logs the family's request. Two different people then approve it, each an owner or super admin and at least one an owner. Neither is the person who logged it or the collector.
 - A change to a core form question needs a second data team member and an owner.

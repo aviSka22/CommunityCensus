@@ -7,7 +7,7 @@
 ## Decision
 
 - Every desk request needs a desk session on a bound computer, the role-and-area rule of the app, and a desk grant. The one exception: an owner with no grant may sign in and reach only the grant and computer routes, so the first grants can be given. The desktop decides nothing.
-- Grant rights: `stats`, `records`, `export`, `export_named`, `export_contact`, `audit`. One owner gives `stats` and `records`; the export rights need a second owner once (approval kind `desk_export_grant`). Statewide named data only for owners and super admins. Grants last 180 days.
+- Grant rights: `stats`, `records`, `export`, `export_named`, `export_contact`, `audit`. One owner gives `stats` and `records`; the export rights need a second owner once (confirmed once, on the grant itself, with the confirming owner's authenticator code; S58). Statewide named data only for owners and super admins. A desk-only `viewer` role (OQ-36, settled) serves other senior officials: districts only, `stats`, `records` and profile `export`, never named or contact data or audit. Its one effect on a phone route: a number whose only role is `viewer` is answered as not invited by the phone's code request (S58), so phones never see a viewer. Grants last 180 days.
 - Field groups: area, profile, named, contact (consented households only). Coordinates, device IDs, flags, notes and submission bytes are never on the desktop.
 - Below taluk level, a cell under 5 is hidden for people without `records`.
 - Sign-in: OTP plus an authenticator code; lock after 30 idle minutes; session ends after 12 hours (Part 22).

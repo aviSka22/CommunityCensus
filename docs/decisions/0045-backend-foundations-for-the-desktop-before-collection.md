@@ -13,8 +13,10 @@ Built in first-release stages:
 1. **The ledger is the change feed.** Every event that changes the register names the household as its subject and writes version rows carrying its ledger number. "State as of ledger number H" is the version with the highest number at or below H. No new register column is needed. Tested in S48.
 2. **What families are asked.** Nothing new. When the lists are frozen (D4), education includes "never went to school" and runs in order, and income and land are fixed bands: list content only. Analysis groups live in the desktop's own file, never in the form (PA-42).
 3. **What families are told.** The consent notice names analysis, statistics and exports to authorised officials on secured computers (PA-43; S13, D3).
-4. **Which client a route serves.** The route registry's `client` field, and a phone session refused on desk routes and the reverse (S02, S05).
-5. **The contract.** S48 reserves the export paths and the desk actions, and proves the combined filters, export chunks and change feed on 30 lakh synthetic people (Q31 to Q38); S51 adds a desk loop to the full load.
+4. **The proof.** S48 proves export chunks as of H and the change feed on 30 lakh synthetic people (Q35 to Q38), and reserves only the six report paths of the plan without a download path.
+5. **The host.** S03's checklist asks whether the host gives a readable standby.
+
+Everything else, the route registry's `client` field and desk sessions included, is built in S58 and S60, so no phone stage changes for it (owner's message of 18:44).
 
 ## Reason
 
@@ -25,6 +27,7 @@ Built in first-release stages:
 
 - `last_ledger_no` columns on `household` and `person`, a receipt serial, or a change-log table now. The ledger and version rows already answer the same questions.
 - Report indexes, summaries switched on, desk tables or the reading login before the desktop. They add load and nothing uses them.
+- Desk sessions in the phone's `session` table, desk actions in S22, nullable proof columns in S33, a desk loop in S51 and the statewide filter proof in S48, proposed earlier the same day: each is additive later and would have changed phone stages.
 - A flattened analysis table now. Considered in S63 only if measurement needs it.
 - A question on the phone form asking which district a member who lives elsewhere now lives in. Proposed and withdrawn the same evening: the owner's place examples were general, and the desktop must not change the phone app (PA-42).
 - Analysis groups inside the form definitions. They would put desktop concerns into the phone's files; a desktop-side file does the same job.

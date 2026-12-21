@@ -101,7 +101,7 @@ Reached through it: the audit writer, `audit_event`, the 5-minute audit checkpoi
 
 Indexes: `state, kind, area_id`; `requested_by, state`; `subject_kind, subject_id`; `expires_at` where waiting. Unique: one waiting request per `kind`, `subject_id` and `params ->> 'operation'`.
 
-**`approval_decision`** (new, append-only by privileges and trigger): `id` uuid; `request_id` uuid, references the request; `decider_id` uuid; `decider_role` text (the role whose cell allowed it); `decision` text, `confirm` or `decline`; `decline_reason_code` text, null on confirm; `step_up_challenge_id` uuid, unique, null, references `step_up_challenge`; `device_id` uuid, null (both set for every decision in the first release, by a check; S58 adds a desk proof as the other allowed kind, PA-43); `decided_at` timestamp with zone. Unique on `request_id, decider_id`.
+**`approval_decision`** (new, append-only by privileges and trigger): `id` uuid; `request_id` uuid, references the request; `decider_id` uuid; `decider_role` text (the role whose cell allowed it); `decision` text, `confirm` or `decline`; `decline_reason_code` text, null on confirm; `step_up_challenge_id` uuid, unique, references `step_up_challenge`; `device_id` uuid; `decided_at` timestamp with zone. Unique on `request_id, decider_id`.
 
 **`invitation`** gains `approval_request_id` (uuid, null). An invitation whose request is not approved is not live: no OTP is sent for it.
 
@@ -177,7 +177,6 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 | New owner; access case | Interface | One owner alone cannot add an owner; a second can. An objection opens 1 case; one vote decides nothing; two "Reverse it" votes reactivate the member; two "Keep it" votes dismiss; the asker, the confirmer, the person and a member without panel duty are refused; the case is still open after 30 days |
 | Lists | Interface | `waiting_for_me` equals the set that `decide` would accept, for every member of the fixture |
 | Audit catalogue | Generated | One passing test per catalogued action; 0 routes without an action; 0 risky routes without step-up |
-| Proof columns | Database, application login | A decision row with a null `step_up_challenge_id` or a null `device_id` is refused by the check (2 of 2); the columns themselves are nullable, ready for S58's desk proof (PA-43) |
 | Audit at volume | Database | 1,000,000 synthetic audit rows: checkpoints verify; one altered row is found |
 | Screens | Component, screenshot matrix, Maestro `approval-two-phones` | Five states; a request made on one emulator session is confirmed on a second |
 
@@ -213,7 +212,6 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 - [F] On two physical phones, an owner raises a new-owner request and a second owner confirms it with a fingerprint or PIN.
 - [A] `tools/audit/search` by actor, subject, action and time on the 1,000,000-row set prints IDs only, refuses to run without a named personal account, and writes exactly 1 `audit.searched` entry per run.
 - [A] On an access case the asker, the confirmer, the person and a member without panel duty are each refused (4 refusals); a reserve is refused unless one of the five is excluded; a panel member's session reads 0 named household records.
-- [A] The database refuses an `approval_decision` row with no step-up challenge or no device (2 of 2), by its check rather than by not-null columns (PA-43).
 
 ## Completion conditions
 
@@ -276,5 +274,5 @@ All against a real PostgreSQL with fixture `approvals-world`: the permission wor
 
 Session log (newest first):
 
-- 2026-12-21, planning session, no code: desktop-foundation review (PA-43): a database test for the proof-columns check; one criterion appended.
+- 2026-12-21, planning session, no code: the nullable proof columns, their check, test and criterion added earlier today were withdrawn; the desktop records its second-owner confirmation on its own `desk_grant` row (S58), so this stage is again as approved (owner's message of 2026-12-21 18:44). That criterion had no result.
 - 2026-12-21: updated for PA-36, PA-38 (owner's decisions of 2026-12-21): access case replaces bulk switch-off; panel duty; step-up list.

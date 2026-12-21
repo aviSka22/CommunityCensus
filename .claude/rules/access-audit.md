@@ -37,7 +37,7 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 ## Approvals
 
 - Two-person actions go through the one approvals mechanism: a request, one decision row per confirmer, and a policy per kind.
-- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case (PA-38), full export release, desk export grant (from S58; PA-41), closing the census.
+- Kinds: named data request, erasure, duplicate mark, withdrawal, form change, new owner, access case (PA-38), full export release, closing the census.
 - The confirmer is a different eligible person. Nobody approves an action on their own records or their own request.
 - Every action on the step-up list in security.md section 3 (PA-36) carries a step-up proof: a keyed hash over a single-use server challenge and the request body, made with a secret registered only with a fresh OTP and released by the app only after a local unlock. A flag or a timestamp from the phone is never accepted as proof.
 - Whatever can be undone has an undo (reactivate, release a held record, reverse a duplicate mark). A counted record is never sent back to Held.

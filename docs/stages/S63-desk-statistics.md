@@ -22,7 +22,7 @@ Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master 
 - S48's proof indexes as migrations, one per migration, created concurrently, rehearsed on a restore target.
 - `GET /v1/reports/totals`, desk process only, action `reports.filtered`, grant right `stats`; the summary or register path; the 10-minute cache; the small-number rule with the second-smallest-cell rule; the save mode for files.
 - Analysis groups from the desktop's own groups file, `data/reference/reports/analysis-groups.json`, and the dimension `lives_where` (here, elsewhere in Karnataka, outside Karnataka).
-- The measurement of S48's Q31 to Q34 through the route, and the rule for an analysis table.
+- Q31 to Q34, the statewide combined filters (moved here from S48 so the first release carries no desktop query): defined in S48's query-set format, measured directly and through the route, and the rule for an analysis table.
 - The desktop Statistics screen: filter builder, table, crosses, CSV and PDF save of aggregates.
 
 **Out of scope.**
@@ -35,7 +35,7 @@ Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master 
 
 **Earlier stages.**
 
-- [S48](S48-analytics-proof-reports-contract.md): the three summary tables, `reports.refresh` and `reports.rebuild_all`, `report_summaries_enabled`, the age band function, the query set with Q31 to Q34 (PA-43), `tools/analytics-proof/indexes.sql` and the contract's index list, `analytics-1l`, `analytics-30l`, the runner.
+- [S48](S48-analytics-proof-reports-contract.md): the three summary tables, `reports.refresh` and `reports.rebuild_all`, `report_summaries_enabled`, the age band function, the query-set format, runner and brute-force checks (`tools/analytics-proof/`), `tools/analytics-proof/indexes.sql` and the contract's index list, `analytics-1l`, `analytics-30l`, the runner.
 - [S61](S61-desk-records-browsing.md): the desk reports router, the area picker and area tree, the freshness line component, the desktop screen frame and its states. (The main-process save dialog helper is built here, activity 11.)
 
 Reached through them (TESTED before this stage starts): the desk process, `census_reader` with its 20-second limit, desk grants, the desk limits and `try_later` (S58); the Electron shell and bridge (S59); desk sign-in and the idle lock (S60); the shared counted filter (S27); form versions, options and added answers (S10); `daily_total` and the collection-day rule (S34); the restore target procedure (S44); S22's reserved action `reports.filtered`; S23's generated permission tests.
@@ -66,7 +66,7 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 7. **Small numbers** `suppress.py`: for callers without `records`, when the query's area or a place dimension is hobli, village or ward, every cell from 0 to 4 becomes `lt5`; then, repeatedly until nothing changes, in any row or column (margins counted as a row or column total that is shown) with exactly one hidden cell, the next smallest cell of that row or column is hidden too, so no hidden cell can be worked out by subtraction (desktop-access-control section 4); a shown total under 5 is itself hidden; percentages of hidden cells are hidden; margins stay as computed.
 8. **Cache**: in memory in the desk process, 10 minutes, key = (normalised query, caller's area set, `records` or not, groups version, source mark). For a summary answer the mark is the summaries' refresh mark, which moves at most every 10 minutes; a register answer is kept for 10 minutes whatever commits meanwhile, and states the ledger number it read (keying it by the ledger head, which moves every second during collection, would make the cache useless). A save reuses a cached answer, whose ledger number the file states; the save is audited either way.
 9. **Route**: registry entry `client: desk`, action `reports.filtered` (S58 switched its cells on), `desk_right: stats`, `desk_load: heavy` (S58's limiter counts it against `desk_heavy_queries_max`); OpenAPI snapshot; contract entry built.
-10. **Measurement**: run Q31 to Q34 and Q01 to Q21 through the route on `analytics-30l` with the indexes. If every one meets its limit, no analysis table. If any misses, stop the stage at IMPLEMENTED, record the timings, and add an open question for the owner proposing a worker-filled analysis table; none is added in this stage.
+10. **Measurement**: add Q31 to Q34 to `tools/analytics-proof/queries.yaml`, each with its brute-force check: Q31 district by gender for BPL households; Q32 education group by sub-community; Q33 people by region of their household for each `lives_where` answer; Q34 taluk by age band for one income band. They use a synthetic groups file, `tools/analytics-proof/analysis-groups.test.json` (education options grouped; three districts joined into one region), and the generator's seeded option `--desk-shares` (about 8 percent of people living elsewhere in Karnataka), off by default so S48's recipe is unchanged; the database is built with it on and recorded as `analytics-30l-desk`. Run Q31 to Q34 directly, then Q31 to Q34 and Q01 to Q21 through the route, on it with the indexes. If every one meets its limit, no analysis table. If any misses, stop the stage at IMPLEMENTED, record the timings, and add an open question for the owner proposing a worker-filled analysis table; none is added in this stage.
 11. **Statistics screen** and **save** (UI below); main-process save dialog helper (the operating system's dialog, paths kept in the main process), CSV writer and PDF through a hidden window's `printToPDF`.
 12. Tests, documents, FIELD-VERIFICATION rows.
 
@@ -105,7 +105,7 @@ Phone database: none.
 
 - **Filter builder**: Place (S61's area picker), then four groups (Household, Person, Added questions, Analysis groups) listing the dimensions of desktop-data-access section 4 with their options as tick lists. Chosen filters show as removable chips ("Gender: Female"). "Group rows by" and "Group columns by" pickers, each optional.
 - **Table**: rows and columns with labels in the chosen language; each cell shows count and percentage; a toggle between households and people. "Not asked", "Not said" and "Unknown" are separate rows or columns in italics with a note under the table explaining each. Hidden cells read "fewer than 5". Under the table: "Out of N households and M people matching the filters", the source, and the freshness line.
-- **Save**: "Save as CSV" and "Save as PDF" open the operating system's save dialog. The file repeats the filters in words, the denominators, the ledger number, the refresh time and the small-number note. CSV is UTF-8 with a byte-order mark.
+- **Save**: "Save as CSV" and "Save as PDF" open the operating system's save dialog. The file repeats the filters in words, the denominators, the update number (the ledger number H; desktop-application section 11), the refresh time and the small-number note. CSV is UTF-8 with a byte-order mark.
 - Keyboard: every picker, chip and button by Tab; Enter applies; the table is read row by row by screen readers. Keys under `stats.*`.
 
 ## Security and privacy
@@ -132,7 +132,7 @@ Phone database: none.
 | Correction across districts | Interface | A household corrected from one district to another leaves the first district's cells and joins the second's within one refresh run, on both paths |
 | Timeout and limits | Interface | A planted slow query ends at 20 seconds with `query_timeout`; a fifth heavy query gives `try_later` |
 | Permissions | Generated (S23 pattern) | All roles, no `stats` right, a phone session, five special callers |
-| Measurement | Command on `analytics-30l` | Q01 to Q21 and Q31 to Q34 through the route, 5 runs each |
+| Measurement | Command on `analytics-30l-desk` | Q31 to Q34 directly, then Q01 to Q21 and Q31 to Q34 through the route, 5 runs each, each equal to its brute-force result |
 | Screen | Vitest and Playwright's Electron driver | Five states, building a cross by keyboard only, both languages, saved CSV opens with Kannada intact, PDF has the filters and note |
 
 ## Failure scenarios
@@ -158,12 +158,13 @@ Phone database: none.
 - [A] Each query writes 1 `reports.totals` audit entry and each save 1 `reports.totals_saved` entry, with codes only (privacy canary: 0 marked values).
 - [A] Generated permission tests pass for every role, a caller without `stats`, a phone session and the five special callers.
 - [A] Desktop screen checklist (S59) for Statistics: five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; every control usable by keyboard with a visible focus; screen-reader names; contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
-- [X] Q31 to Q34 through the route answer in under 5 seconds on each of 5 runs on `analytics-30l`, or the stage stops with an open question and adds no analysis table. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
+- [X] Q31 to Q34 through the route answer in under 5 seconds on each of 5 runs on `analytics-30l-desk`, or the stage stops with an open question and adds no analysis table. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
 - [X] Q01 to Q21 through the route answer in under 5 seconds on each of 5 runs, on the standby. Stand-in: `analytics-1l` and the compose `standby` profile. Gate G4.
 - [F] The data team checks 10 tables against their own expectations on the test server, including one cross with hidden cells, and records the result. Gate G4.
 - [A] With no desk request for 24 hours the summary refresh does 0 ledger reads and 0 cell writes across 6 runs; one statistics request wakes it, it catches up 12,000 touched cells in at most 3 runs of at most 5,000 cells, and summaries then equal the register (0 differences).
 - [A] A repeated query within 10 minutes costs 1 database query while households keep arriving, a save of a cached answer costs 0 more, and with summaries more than 60 minutes behind a query within one district is answered from the register.
 - [A] A household corrected from one district to another moves between the two districts' cells within one refresh run (both paths).
+- [X] Each of Q31 to Q34, run directly on the database, answers in under 5 seconds on each of 5 runs and returns exactly its brute-force result. Stand-in: `analytics-1l` with `--desk-shares` on the standard CI runner, with the same limit; full size on a machine of the stated hardware or the hosted test environment. Gate G4.
 
 ## Completion conditions
 
@@ -209,7 +210,7 @@ Phone database: none.
 - [ ] 7 Small numbers
 - [ ] 8 Cache, and the refresh on demand
 - [ ] 9 Route, registry, OpenAPI, contract
-- [ ] 10 Measurement and the analysis-table rule
+- [ ] 10 Q31 to Q34, measurement and the analysis-table rule
 - [ ] 11 Statistics screen and saves
 - [ ] 12 Tests, documents, FIELD-VERIFICATION rows
 - [ ] tests written and run; actual results recorded below
@@ -217,4 +218,7 @@ Phone database: none.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): 2026-12-21, planning revalidation (no code): summary refresh on demand (asleep while the desktop is unused, bounded catch-up), one-row table `report_demand`, the stale-summary rule, the cache keyed by the source mark, saves reuse the cache, the switch-on rebuild in the night window with the comparison on the standby, `lives district` removed from the progress line (PA-42 revised); tests and three criteria added.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: Q31 to Q34 moved here from S48 (definitions, the synthetic groups file, the `--desk-shares` generator option and their limits), so the first release carries no desktop query; one [X] criterion appended; the saved file's "ledger number" is shown as "update number".
+- 2026-12-21, planning revalidation (no code): summary refresh on demand (asleep while the desktop is unused, bounded catch-up), one-row table `report_demand`, the stale-summary rule, the cache keyed by the source mark, saves reuse the cache, the switch-on rebuild in the night window with the comparison on the standby, `lives district` removed from the progress line (PA-42 revised); tests and three criteria added.

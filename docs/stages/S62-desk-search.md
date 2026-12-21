@@ -112,7 +112,7 @@ Phone database: none.
 
 ## Security and privacy
 
-- Three locks (S58): desk session on a bound computer, role and area with the area limit in the SQL, the `records` grant right. A phone session is refused with `wrong_client`.
+- Three locks (S58): desk session on a bound computer, role and area with the area limit in the SQL, the `records` grant right. A phone session's token is unknown to the desk resolver and is refused with `sign_in_required`.
 - Terms are never in a URL, the audit trail, a log, a crash report, the computer's disk or the renderer's storage. The audit entry holds the kind and IDs only.
 - Results show mobile numbers by their last four digits; the full number appears only on opening a household, which S61 logs.
 - Opening a result is a named read under S61's `record.read_named` and counts toward the reading alarm (more than 2,000 named rows in an hour, desktop-access-control section 5); each result page counts its rows toward the same alarm and is audited with its IDs. More than 100 searches in an hour raise the search alarm.
@@ -156,7 +156,7 @@ Phone database: none.
 - [A] Each of the 40 Kannada and Latin name pairs is found by either spelling (40 of 40), and no result has a similarity below 0.45.
 - [A] Mobile, reference and village searches return exactly the brute-force rows for 20 terms each (0 differences), and paging to the end repeats and misses 0 households.
 - [A] 0 of 500 random searches by area-limited callers return a household outside their areas.
-- [A] Generated permission tests pass for every role, a caller without the `records` right, a phone session (`wrong_client`) and the five special callers, with 0 differences from `actions.yaml`.
+- [A] Generated permission tests pass for every role, a caller without the `records` right, a phone session's token (`sign_in_required`) and the five special callers, with 0 differences from `actions.yaml`.
 - [A] Marked terms appear in 0 audit rows, logs, error reports or files on the computer; each result page writes exactly 1 `records.search` entry with kind and IDs.
 - [A] Results show at most the last four digits of any mobile number (0 full numbers in 1,000 result rows), and none for a household without contact consent (0 of 200 such rows).
 - [A] The search alarm fires at 101 searches by one person in an hour, not at 100, once per hour; each result page adds its rows to the reading alarm's count.
@@ -216,4 +216,7 @@ Phone database: none.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): 2026-12-21, planning revalidation (no code): the opening-alarm criterion corrected from 301 to 2,001 (an error left from an earlier threshold, not a weakening: the threshold is 2,000 in desktop-access-control section 5); the search alarm moved into the desk process; the settled mobile-search rule written out; viewer row; tests and one criterion added.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: a phone session is now refused as an unknown token (`sign_in_required`), since desk sessions live in their own table (S60) and `wrong_client` no longer exists; criterion wording changed accordingly, nothing weakened.
+- 2026-12-21, planning revalidation (no code): the opening-alarm criterion corrected from 301 to 2,001 (an error left from an earlier threshold, not a weakening: the threshold is 2,000 in desktop-access-control section 5); the search alarm moved into the desk process; the settled mobile-search rule written out; viewer row; tests and one criterion added.

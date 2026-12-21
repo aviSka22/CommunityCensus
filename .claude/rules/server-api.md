@@ -9,7 +9,7 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 
 ## Shape
 
-- One FastAPI program divided into modules: signin, people, forms, sync, ledger, quality, overview, announcements, reports, and the six later stages add: owners, status, extracts, weekly_sheet, legal, records (ADR-0002); the desktop stages add `desk` (S58). No separate services: the desk process is the same image run in a fourth mode, mounting only `client: desk` routes (ADR-0048).
+- One FastAPI program divided into modules: signin, people, forms, sync, ledger, quality, overview, announcements, reports, and the six later stages add: owners, status, extracts, weekly_sheet, legal, records (ADR-0002). No separate services.
 - The reports module stays empty until the desktop application. Its paths are reserved by the contract written in S48 and are closed to every role.
 - One worker process. Background jobs use the queue kept in PostgreSQL. No message broker, no cache server, no live sockets, no orchestrator.
 - Shared code (configuration, database access, route registry, permission check, audit writer, approvals, areas) lives in `server/app/core/`. Modules call each other's functions; they do not read each other's tables.
@@ -29,7 +29,6 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 ## Every route
 
 - Is declared in the route registry with its class (`public`, `member`, `device-upload`) or its permission action. An undeclared route fails CI.
-- Declares its `client`: `phone` (the default), `desk` or `both`. The gate refuses a session of the other kind with 403 `wrong_client`; the API process never mounts a `desk` route (PA-43, ADR-0045; S02, S58).
 - Passes the one permission check (see `access-audit.md`).
 - Writes an audit entry if it changes state or reads a named record.
 - Has interface tests for good input, bad input and repeats.

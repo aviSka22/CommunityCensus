@@ -72,7 +72,7 @@ Reached through them (TESTED before this stage starts): `export_series`, `desk_e
 10. **Procedure page** for saved files and pen drives; `check-runbooks` passes on it.
 11. Wording in both languages, end-to-end flows, documents.
 
-**What a file holds** (engineering defaults). One table per file family: `households` and `persons` as desktop-exports section 2, limited to the field groups chosen (at most the series' groups). Column 1 is `save_id`. In CSV, each coded column is followed by `<column>_label` in the chosen language and, where the desktop's groups file gives one, `<column>_group` (the analysis group, PA-42). In Excel, made for people to read: headers in the chosen language, each coded field shown as its label and its group (no code columns), and a first sheet "About this file" with the save ID, purpose, "up to date as of" time and reference, counts, and every column's plain header beside its machine name and meaning. "Not asked" and "not answered" stay distinct; erased households are empty numbered rows. A run's file keeps the `change` column. Dates are ISO dates; numbers carry no grouping.
+**What a file holds** (engineering defaults). One table per file family: `households` and `persons` as desktop-exports section 2, limited to the field groups chosen (at most the series' groups). Column 1 is `save_id`. In CSV, each coded column is followed by `<column>_label` in the chosen language and, where the desktop's groups file gives one, `<column>_group` (the analysis group, PA-42). In Excel, made for people to read: headers in the chosen language, each coded field shown as its label and its group (no code columns), and a first sheet "About this file" with the save ID, purpose, "up to date as of" time and update number, counts, and every column's plain header beside its machine name and meaning. "Not asked" and "not answered" stay distinct; erased households are empty numbered rows. A run's file keeps the `change` column. Dates are ISO dates; numbers carry no grouping. **Formulas never run** (desktop-exports section 6): a cell whose text begins with `=`, `+`, `-`, `@`, a tab or a carriage return (a name typed on a phone could) is written as text: with a leading apostrophe in CSV, and as a text cell in Excel.
 
 **Splitting.** Excel: one workbook per table; a sheet holds at most 1,000,000 data rows under its header, and a larger table continues on `persons_2`, `persons_3` in the same workbook. When a save holds more than `desk.save_excel_split_rows` person rows (300,000), Excel is written as one workbook per district instead, named with the district's code, because a statewide workbook is too large for ordinary computers and 32-bit Excel to open (the dialog says so). CSV: each part holds at most 1,048,576 lines including the header, so every part opens in Excel; parts are numbered. Limits are configuration, set small in unit tests.
 
@@ -157,6 +157,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | Procedure | `check-runbooks` | The page passes |
 | Dialog defaults | Component | The dialog opens with the whole download, its fields, Excel and a password chosen; Save is enabled once a purpose is picked |
 | Excel for people | Vitest, read back with a reader library | Headers in the chosen language, labels and groups and no code columns, the "About this file" sheet with every column's machine name; CSV holds codes, labels and groups |
+| Formula cells | Vitest in the main process, fixture names beginning `=1+1`, `+91`, `-5`, `@SUM(A1)`, a tab and a carriage return | Read back with a reader library and a CSV parser: every such cell is text (Excel cell type string; CSV value with a leading apostrophe), 0 formulas in any workbook |
 | District split | Vitest with the split set to 1,000 rows, fixture over 3 districts | One workbook per district; per-district totals equal the source; every name carries the save ID |
 | Password | Vitest | 10,000 passwords: 16 characters in four groups, 0 look-alike characters, 0 repeats |
 | Notice traffic | End to end, request log | Notices read only on opening Home or Saved files, at most once in 5 minutes; 0 reads while idle |
@@ -197,6 +198,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 - [A] 10,000 generated passwords are each 16 characters in four groups of four, with 0 look-alike characters and 0 repeats.
 - [A] The desktop reads notices only when Home or Saved files opens, at most once in 5 minutes, and sends 0 notice requests while idle.
 - [F] A person who is not technical saves a protected Excel file to a pen drive, opens it on another computer with Excel 2010 or later or LibreOffice using the password, and sees Kannada correctly, with only the Done screen and the Help page. Gate G4.
+- [A] Cells beginning with `=`, `+`, `-`, `@`, a tab or a carriage return are written as text in every format (6 of 6 cases in Excel and CSV), and the saved workbooks hold 0 formulas.
 
 ## Completion conditions
 
@@ -247,4 +249,5 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 
 Session log (newest first):
 
+- 2026-12-21, planning session, no code: formula cells written as text (desktop-exports section 6), with a test and one criterion appended; the "About this file" sheet says "update number".
 - 2026-12-21, planning revalidation (owner's message of 18:44: simple, no added load). The six save steps became one dialog with defaults and "More choices"; Excel is laid out for people (headers in the chosen language, labels, an "About this file" sheet) while CSV keeps codes; large Excel saves split by district; a 16-character password in groups; where each file opens; notices read without polling and the job made hourly; the `viewer` role applied. No criterion was weakened. No code exists.

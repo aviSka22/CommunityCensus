@@ -85,7 +85,7 @@ Nothing is released without: all automated tests passing; the upgrade test; any 
 | 5 Soak | S21, S53 |
 | 6 Upgrade | S21, S29, S53 |
 | 7 Device set | S21, S53, S57 |
-| 8 Load | S08 (smoke), S48, S51 (with the desk loop, PA-43), S70 (desktop) |
+| 8 Load | S08 (smoke), S48, S51, S70 (desktop, with the desk loop) |
 | 9 Security | S01, S23, S52; repeated for the desktop in S59 and S70 |
 | 10 Accessibility | S04, S12, S21, S57 |
 | 11 Usability with real members | S21, S54 |

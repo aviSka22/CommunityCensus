@@ -26,7 +26,6 @@ Requirement codes delivered here: none; Part 16 test 8 (with S08's smoke level a
 - Full-size timings: S44's full rebuild, S43's register rebuild, the nightly jobs, S47's extract script; S49's export time recorded beside them.
 - Alert behaviour under load for S45's rules.
 - The measures and runs added by PA-35 (activity 12) and their pass marks, which are engineering defaults.
-- The desk loop (PA-43): the busy-hour run repeated with the desktop's queries and one export run beside it (activity 12, profile `desk`).
 - Speed work and fixes found, each re-measured.
 - The sizing record, the hosted runbook, CI jobs, results summaries.
 
@@ -85,12 +84,12 @@ Reached through them (TESTED before this stage starts): the pool setting `DB_POO
 9. **Alert check.** During the passing mixed run, read `alert_event`. Then a planted slow period (S09 switch `delay` of 1,500 ms on 1 request in 10, at 2 requests a second for 20 minutes) and a held-connections period (a tool holding connections above 80 percent of the limit for 7 minutes) to see `requests.slow` and `db.connections` raise and clear.
 10. **Speed work.** Each limit missed becomes a fix: a query rewrite, an additive index, a pool or setting change, a batch commit change. Each is re-measured with before and after numbers in the summary. A fix never weakens a criterion or a durability step (one transaction per record and the receipt after COMMIT stay as S08 built them).
 11. **CI.** `load-smoke` (S08) stays. Its rate, 200 records a second for 2 minutes, is above the full target of 100 a second for 10 minutes on purpose: a short burst at twice the rate checks headroom on a small database, while the long run on the pre-loaded database proves the sustained target. A new job `load-smoke-extra` on every change to `server/app/modules/sync/`, `overview/`, `map/` or `core/db/`, and nightly: 1,000 check-ins in 2 minutes, the readers at the same rate on `overview-10k`, the pool-timeout case. A manually started workflow `load-full.yml` runs the full profiles on a large runner.
-12. **Added runs** (PA-35; engineering defaults; on the sized stack with S48's compose profile `standby`, a synchronous standby): `locks`, the ledger service's held and waited times, recorded on non-live environments only, at 100 households a second; `nightcopy`, `upload` while S03's nightly copy runs; `trimwave`, every phone's check-in after the first marker, with the trim cap; `restorestorm`, a restore then 10,000 phones sending about 100,000 records again (a scaled run in S30 for the pilot, full here); `inboxstorm`, 10,000 inbox fetches in 60 seconds; `aged`, the `mixed` profile on a database aged with six months of by-products as the retention function leaves them, run for 8 hours with the API and worker memory sampled each minute; `deadlocks`, PostgreSQL's deadlock count read after every run; `desk` (PA-43), the `mixed` profile with S48's `tools/analytics-proof/interference --desk` running beside it (Q31 to Q38, and Q35 chunks of one statewide export run in a loop, 3 at once), its queries on the standby where the run has one, else on the primary, compared with the `mixed` run without it.
+12. **Added runs** (PA-35; engineering defaults; on the sized stack with S48's compose profile `standby`, a synchronous standby): `locks`, the ledger service's held and waited times, recorded on non-live environments only, at 100 households a second; `nightcopy`, `upload` while S03's nightly copy runs; `trimwave`, every phone's check-in after the first marker, with the trim cap; `restorestorm`, a restore then 10,000 phones sending about 100,000 records again (a scaled run in S30 for the pilot, full here); `inboxstorm`, 10,000 inbox fetches in 60 seconds; `aged`, the `mixed` profile on a database aged with six months of by-products as the retention function leaves them, run for 8 hours with the API and worker memory sampled each minute; `deadlocks`, PostgreSQL's deadlock count read after every run.
 13. **Documents.** `ops/sizing.md` (the sizing record); `ops/runbooks/load-test-hosted.md`; `docs/test-records/load/` summaries; FIELD-VERIFICATION rows.
 
 ## Files and modules
 
-- `tools/load/` (`preload`, `seed-phones`, `run`, `hardware`, `timings`, `top-statements`, `scenarios/`, `profiles.yaml` with the `desk` profile), `server/app/core/db/` (pool timeout and the 503 answer), `server/app/core/config/` (two settings), `ops/status`, `ops/smoke/run`.
+- `tools/load/` (`preload`, `seed-phones`, `run`, `hardware`, `timings`, `top-statements`, `scenarios/`, `profiles.yaml`), `server/app/core/db/` (pool timeout and the 503 answer), `server/app/core/config/` (two settings), `ops/status`, `ops/smoke/run`.
 - `ops/compose/sized.yaml`, `ops/compose/postgres-sized.conf`, `ops/env/*.example` (two names), `ops/sizing.md`, `ops/runbooks/load-test-hosted.md`, `ops/provider-checklist.md` (one line).
 - `.github/workflows/ci.yml` (`load-smoke-extra`), `.github/workflows/load-full.yml`, `server/tests/load/` (pool timeout, seed refusal), `docs/test-records/load/`.
 - Any module a speed fix touches, named in its commit and in the summary.
@@ -133,7 +132,6 @@ None.
 | Outage return | Profile `return` | All records arrive spread out; none lost or doubled |
 | Step-up | Profile `stepup` | The breaking rate recorded |
 | Added runs (PA-35) | Profiles `locks`, `nightcopy`, `trimwave`, `restorestorm`, `inboxstorm`, `aged`, and the deadlock count | The pass marks below |
-| Desk loop | Profile `desk` against profile `mixed` | Sync p95 within 10 percent of the run without it and under 1 second; 0 errors (the desk-loop criterion) |
 | Full-size timings | `tools/load/timings` | Each limit below |
 | Alerts | Alert check of activity 9 | 0 false raises; two rules raise and clear |
 | Canary | CI | 0 marked values in results, summaries and tool logs |
@@ -182,7 +180,6 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 - [X] Inbox storm: 10,000 fetches in 60 seconds with the 95th percentile under 2 seconds. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
 - [A] PostgreSQL counts 0 deadlocks after every run of this stage, the scaled runs in CI included (PA-35; required before gate G1 through S02's and S08's lock-order tests).
 - [X] The 8-hour run on the aged database meets every limit above, and API and worker memory in the last hour is within 10 percent of the first (flat). Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
-- [X] Desk loop (PA-43): the full load run is repeated with S48's `interference` tool also running Q31 to Q38 and one statewide export run (Q35 chunks in a loop, 3 at once), and sync's 95th percentile stays within 10 percent of the run without it and under 1 second, with 0 errors. Stand-in: the local production-like stack with the compose standby, as the other full-size rows of this stage. Gate G2.
 
 ## Completion conditions
 
@@ -229,6 +226,6 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 
 Session log (newest first):
 
-- 2026-12-21, planning session, no code: desktop-foundation review (PA-43): the desk loop added to scope, activity 12 (profile `desk`) and tests.
+- 2026-12-21, planning session, no code: the desk loop added earlier today (scope, profile `desk`, test and criterion) moved to S70, which runs it on the hosted environment, so this first-release stage is again as approved (owner's message of 2026-12-21 18:44). That criterion had no result.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the check-in hour counts one report row per phone, with one phone in ten checking in twice so that the replacement is tested (PA-32).
 - 2026-12-21, planning session, no code: updated for PA-33, PA-35 (owner's decisions of 2026-12-21): percentiles, lock, copy, trim, restore, inbox, aged, deadlock runs. Nine criteria appended.

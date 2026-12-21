@@ -62,7 +62,7 @@ Location is always the household's own place: district, taluk, hobli, village. "
 5. Percentages are of the filtered total, and every table shows its denominator and what "not said", "not asked" and "unknown" mean. "Not asked" and "not answered" stay distinct (ADR-0021).
 6. **Summaries are refreshed only while the desktop is used** (S63; engineering default). The worker's `reports.refresh` walks the ledger from its marker and recomputes only the touched (hobli or taluk, day) cells, at most 5,000 a run, and only within 24 hours of a statistics, map, chart or freshness request; otherwise each 10-minute run reads one row and stops. When summaries are more than 60 minutes behind, a question within one district is answered from the register; a wider one from the summaries, with their time.
 
-A flattened analysis table, a materialised view or a column store is **not** added now. It is considered in S63 only if the measured statewide crosses of S48 (Q31 to Q34) miss their limit, and only as a table the worker fills from the register, like the summaries.
+A flattened analysis table, a materialised view or a column store is **not** added now. It is considered in S63 only if the measured statewide crosses (Q31 to Q34, defined and measured in S63) miss their limit, and only as a table the worker fills from the register, like the summaries.
 
 ## 5. Keeping collection fast while the desktop works (ADR-0048)
 
@@ -71,7 +71,7 @@ The danger is a desk query or export taking database time, connections or worker
 | Measure | What it does |
 | --- | --- |
 | A reading login, `census_reader` | SELECT only on the tables the desktop reads; column grants leave out `submission.payload`. Column grants cannot hide keys inside the JSON of version rows, so a field allow-list in the reports module decides every field that leaves the server, and tests check that no coordinate, note or flag leaves; a statement timeout of 20 seconds and an idle-transaction timeout of 30 seconds, set on the login |
-| A separate desk process | The same server image run in a fourth mode, `desk`, beside `api`, `worker` and `migrate` (PA-16), on its own host name, with its own small connection pool. Only routes declared `client: desk` are mounted in it; the phone API mounts none of them. A desk surge can exhaust only the desk process. It writes with its own login, `census_desk`, which can write desk tables, sessions, approvals and audit but holds no grant on any record table (S58; proved in S70). |
+| A separate desk process | The same server image run in a fourth mode, `desk`, beside `api`, `worker` and `migrate` (PA-16), on its own host name, with its own small connection pool. Only routes declared `client: desk` are mounted in it; the phone API mounts none of them. A desk surge can exhaust only the desk process. It writes with its own login, `census_desk`, which can write desk tables (its own sessions and grant confirmations included) and audit, but holds no grant on any record table or on the phone's `session`, `otp_code` and approvals tables (S58; proved in S70). |
 | The standby, where the host gives one | The desk process reads the readable standby; it writes (grants, export runs, audit) to the primary through a second, tiny pool. Before serving an export chunk it checks the standby has replayed at least to the run's H. |
 | Limits | At most 4 heavy statistics queries and 3 export chunk streams at once across the desk process, 2 requests at once per person; over the limit, the answer is `try_later` with a wait (configuration, engineering defaults) |
 | No worker time for exports | Export chunks are computed when the desktop asks, in the desk process, not as worker jobs (desktop-exports section 3). The worker only refreshes the summaries, and only while the desktop is being used (section 4, point 6). Alarms are counted by the desk process as it answers, not by a job. |
@@ -85,11 +85,11 @@ Expected scale (Part 10): 4 to 7 lakh households, 18 to 30 lakh people, 10,000 m
 | Question | Where it is measured | Limit (engineering default) |
 | --- | --- | --- |
 | Do Part 22's queries answer fast enough on 30 lakh people? | S48, Q01 to Q30 | Under 5 s; searches under 2 s |
-| Do combined household-and-person filters, statewide, answer? | S48, Q31 to Q34 (added by PA-43) | Under 5 s on the standby or the stated hardware |
+| Do combined household-and-person filters, statewide, answer? | S63, Q31 to Q34 (moved there from S48, so the first release carries no desktop query) | Under 5 s on the standby or the stated hardware |
 | Can an export chunk of 2,000 households be built as of H? | S48, Q35 to Q37 | Under 2 s per chunk |
 | Is the change feed (W, H] for a week found quickly? | S48, Q38 | Under 5 s for 1 lakh changed households |
-| Does sync stay fast while desk queries and exports run? | S48 interference (smoke level); S51 full load with the desk loop; S70 on the hosted environment | Sync 95th percentile within 10 percent of the run without desk load and under 1 s; 0 errors |
-| How far behind is the standby under load? | S51, S70 | Recorded; chunks wait rather than read behind H |
+| Does sync stay fast while desk queries and exports run? | S58 (smoke level, through the desk process); S70, the desk loop under full load on the sized stack and then on the hosted environment | Sync 95th percentile within 10 percent of the run without desk load and under 1 s; 0 errors |
+| How far behind is the standby under load? | S70 | Recorded; chunks wait rather than read behind H |
 | How long does a full statewide export take end to end? | S64, S70 | Under 30 minutes on the hosted environment |
 | What does a desktop nobody uses cost? | S58, S63, S69 (counted); S70 on the host | 0 desk connections; 1 one-row read per 10 minutes; at most 3 digest queries a day |
 

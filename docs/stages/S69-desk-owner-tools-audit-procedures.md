@@ -27,7 +27,7 @@ Requirement codes delivered here: none; supports PA-40, PA-41 and master plan Pa
 
 **Out of scope.**
 
-- Giving, renewing and ending grants (the routes and the approval kind `desk_export_grant`): S58; the grant screens of sign-in: S60. This stage adds the review step only.
+- Giving, renewing and ending grants (the routes, and the second owner's confirmation recorded on `desk_grant`): S58; the grant screens of sign-in: S60. This stage adds the review step only.
 - The audit trail, its catalogue and checkpoints: S02, S33. The command-line audit search on an owner's written request: [S46](S46-procedures-operations-documents.md) (unchanged).
 - Saves, notices and the holder's own list: [S66](S66-desk-saved-files-export-register.md).
 - System pages, families' requests with due dates and invitations from a list: outline items (A09), not planned here.
@@ -57,7 +57,7 @@ Reached through them (TESTED before this stage starts): `audit_event` with its i
 
 - [desktop-access-control.md](../architecture/desktop-access-control.md) sections 2, 5 and 6; [desktop-exports.md](../architecture/desktop-exports.md) sections 6 and 8; [desktop-application.md](../architecture/desktop-application.md) sections 5, 6 and 8.
 - [security.md](../architecture/security.md) sections 6, 8 and 9; [release-and-operations.md](../architecture/release-and-operations.md) section 9.
-- [ADR-0047](../decisions/0047-desktop-access-grants-and-local-data.md), [ADR-0027](../decisions/0027-approvals-with-several-confirmers.md). Master plan Part 9 (breach plan), Part 12, Part 15, Part 22.
+- [ADR-0047](../decisions/0047-desktop-access-grants-and-local-data.md). Master plan Part 9 (breach plan), Part 12, Part 15, Part 22.
 - Rules: `access-audit.md`, `server-api.md`, `ops.md`, `privacy-and-data.md`, `ui-i18n.md`, `tests-ci.md`.
 
 ## Implementation activities
@@ -219,4 +219,7 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): 2026-12-21, planning revalidation (no code): the digest's desk section bounded to at most 3 queries a day and silent when idle; viewers in the access page and the permission tests; tests and two criteria added.
+Session log (newest first):
+
+- 2026-12-21, planning session, no code: pointer updated: the export right's second-owner confirmation is recorded on `desk_grant` (S58), not an approval kind; ADR-0027 dropped from Read first.
+- 2026-12-21, planning revalidation (no code): the digest's desk section bounded to at most 3 queries a day and silent when idle; viewers in the access page and the permission tests; tests and two criteria added.
