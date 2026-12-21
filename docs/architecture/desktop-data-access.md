@@ -37,7 +37,8 @@ A restore raises the ledger epoch (sync-protocol section 10). The desktop treats
 
 - **Lists** are offered at taluk level and below (engineering default, S61); they come a page at a time, by keyset on (area, household ID) or (receipt ledger number), never by offset. A page is at most 200 households. The area limit is inside the query (security.md section 6).
 - **A record opened** shows the household, its people and its versions. Opening a named record is audited (`record.read_named`), as Part 22 requires; a list page is audited once per page with the IDs it returned.
-- **Search** terms travel in a request body, never a URL. Search by name uses the name key of S37; by mobile number, the exact index; by household reference, exact; by village, the area index. Results are pages of 50.
+- **Search** terms travel in a request body, never a URL. Search by name uses the name key of S37; by mobile number, the exact index; by household reference, exact; by village, the area index. Results are pages of 50. Search by mobile number (settled 2026-12-21) needs the `records` right, matches every household in the caller's areas whatever its contact consent, shows only the last four digits and only for households that agreed to contact, and every search is audited.
+- **Times** shown on the desktop are the server's; the computer's clock decides nothing but the idle lock. List cursors carry the ledger epoch, so a restore restarts a list instead of mixing two histories.
 
 ## 4. Counting and statistics
 
@@ -56,9 +57,10 @@ Location is always the household's own place: district, taluk, hobli, village. "
 
 1. If every filter and grouping dimension is in one summary table (S48: household summary; person summary; collector summary), the answer comes from it. These cover most dashboards and maps.
 2. Otherwise the register is queried with the filters as indexed conditions: the area columns first, then the coded columns. Household and person dimensions combined (for example Shivamogga, a taluk, men, BPL households, one education group) are one join of `person` to `household` inside one district or taluk.
-3. Answers carry the ledger number and time they reflect, and are cached in memory on the desk server for 10 minutes against (query, ledger head), engineering default.
-4. Below taluk level, a cell under 5 is hidden for viewers without the records right (Part 22; [desktop-access-control.md](desktop-access-control.md) section 4).
+3. Answers carry the ledger number and time they reflect, and are cached in memory in the desk process for 10 minutes against (query, caller's areas and rights, groups version, source mark), engineering default. A summary answer's mark is the summaries' refresh mark; a register answer is kept for its 10 minutes while collection goes on and states the ledger number it read (a key on the ledger head, which moves every second during collection, would never be reused). Saving a table or a PDF reuses the cached answer.
+4. Below taluk level, a cell under 5 is hidden for people without the records right (Part 22; [desktop-access-control.md](desktop-access-control.md) section 4).
 5. Percentages are of the filtered total, and every table shows its denominator and what "not said", "not asked" and "unknown" mean. "Not asked" and "not answered" stay distinct (ADR-0021).
+6. **Summaries are refreshed only while the desktop is used** (S63; engineering default). The worker's `reports.refresh` walks the ledger from its marker and recomputes only the touched (hobli or taluk, day) cells, at most 5,000 a run, and only within 24 hours of a statistics, map, chart or freshness request; otherwise each 10-minute run reads one row and stops. When summaries are more than 60 minutes behind, a question within one district is answered from the register; a wider one from the summaries, with their time.
 
 A flattened analysis table, a materialised view or a column store is **not** added now. It is considered in S63 only if the measured statewide crosses of S48 (Q31 to Q34) miss their limit, and only as a table the worker fills from the register, like the summaries.
 
@@ -72,7 +74,7 @@ The danger is a desk query or export taking database time, connections or worker
 | A separate desk process | The same server image run in a fourth mode, `desk`, beside `api`, `worker` and `migrate` (PA-16), on its own host name, with its own small connection pool. Only routes declared `client: desk` are mounted in it; the phone API mounts none of them. A desk surge can exhaust only the desk process. It writes with its own login, `census_desk`, which can write desk tables, sessions, approvals and audit but holds no grant on any record table (S58; proved in S70). |
 | The standby, where the host gives one | The desk process reads the readable standby; it writes (grants, export runs, audit) to the primary through a second, tiny pool. Before serving an export chunk it checks the standby has replayed at least to the run's H. |
 | Limits | At most 4 heavy statistics queries and 3 export chunk streams at once across the desk process, 2 requests at once per person; over the limit, the answer is `try_later` with a wait (configuration, engineering defaults) |
-| No worker time for exports | Export chunks are computed when the desktop asks, in the desk process, not as worker jobs (desktop-exports section 3). The worker only refreshes the summaries, as it refreshes `daily_total`. |
+| No worker time for exports | Export chunks are computed when the desktop asks, in the desk process, not as worker jobs (desktop-exports section 3). The worker only refreshes the summaries, and only while the desktop is being used (section 4, point 6). Alarms are counted by the desk process as it answers, not by a job. |
 
 **Without a standby** (the database host is an open input, D14), the desk process reads the primary with the same login and limits, and S70 must show the same interference result on it. If it cannot, a standby becomes a requirement for G4, recorded as an open question then. No other infrastructure is planned.
 
@@ -89,3 +91,19 @@ Expected scale (Part 10): 4 to 7 lakh households, 18 to 30 lakh people, 10,000 m
 | Does sync stay fast while desk queries and exports run? | S48 interference (smoke level); S51 full load with the desk loop; S70 on the hosted environment | Sync 95th percentile within 10 percent of the run without desk load and under 1 s; 0 errors |
 | How far behind is the standby under load? | S51, S70 | Recorded; chunks wait rather than read behind H |
 | How long does a full statewide export take end to end? | S64, S70 | Under 30 minutes on the hosted environment |
+| What does a desktop nobody uses cost? | S58, S63, S69 (counted); S70 on the host | 0 desk connections; 1 one-row read per 10 minutes; at most 3 digest queries a day |
+
+## 7. What runs on the server when nobody uses the desktop
+
+The owner asked (2026-12-21) that the desktop add no server load and stay separate from the phone app. Engineering defaults, each tested in the stage named:
+
+| Mechanism | When nobody uses the desktop | When it is used |
+| --- | --- | --- |
+| Desk process (S58) | Running, 0 database connections, 0 queries | Up to 10 reading and 2 writing connections, behind the limits |
+| Summary refresh (S63) | One one-row read every 10 minutes | Incremental from its marker, at most 5,000 cells a run |
+| Reading and search alarms (S61, S62) | Nothing | Counted in the desk process's memory as it answers |
+| Export runs, chunks, check values (S64) | Nothing: no job, no file, no schedule | Only when a person asks; incremental check values read only the changed households |
+| Owners' digest section (S69) | One check inside the daily digest run | At most 3 queries a day |
+| Constituency check (S67) | Nothing | At each load and release |
+
+Nothing moves onto the phone API or its pool. The worker gains no job; its one extra duty is the summary refresh, which the desktop wakes. The phone app's routes, tables, form and behaviour are unchanged, except that a number whose only role is `viewer` cannot ask for a code on the phone (S58).

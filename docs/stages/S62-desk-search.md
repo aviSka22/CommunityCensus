@@ -23,7 +23,7 @@ Requirement codes delivered here: RP3 (record search part); supports PA-40 and m
 - The route's registry entry under `records.search`, whose cells S58 switched on.
 - The proof indexes S48 recorded for Q22 to Q25, as migrations, if any is not yet present.
 - The desktop Search screen with its states, keyboard use and both languages.
-- Audit `records.search` per page with the kind, never the terms; result pages counted by the desk reading alarm; the desk search alarm.
+- Audit `records.search` per page with the kind, never the terms; result pages counted by the desk reading alarm; the desk search alarm, counted in the desk process like S61's (no job).
 
 **Out of scope.**
 
@@ -64,12 +64,12 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 3. **Term normalisers** `server/app/modules/reports/search_terms.py`: name to `name_key()` tokens (refused when no token of two or more letters remains); mobile to 10 Latin digits (Kannada digits converted, a leading `+91`, `91` or `0` removed); reference upper-cased and matched against `^[A-Z0-9]{2,6}-[0-9]{1,8}$`; village must be an area of level village or ward.
 4. **Query builders** `server/app/modules/reports/search.py`, all on `census_reader`, the area limit inside the SQL:
    - `name`: candidates are people in scope whose name-key tokens share at least one token with the query (the method S48 recorded for Q22; default an array overlap on `string_to_array(name_key, ' ')`); at most `desk_search_candidates_max` (5,000) candidates, else `too_broad`; each scored with S37's `similarity()`; kept at or above `desk_search_name_min_similarity` (0.45, engineering default, tuned on the name-pair set); grouped by household (best score).
-   - `mobile`: `household.mobile` or `person.mobile` equal to the number.
+   - `mobile` (settled 2026-12-21): `household.mobile` or `person.mobile` equal to the number, over every household in the caller's areas, whatever its contact consent; the answer shows the last four digits only for a household that agreed to contact, and every search is audited.
    - `reference`: `household.reference` equal.
    - `village`: households with `village_id` equal, keyset on `household_id`.
 5. **Paging.** Pages of 50. The cursor is opaque and signed by the desk process: (score, household ID) for `name`, household ID for the others. It carries the kind and a hash of the terms, never the terms; a cursor used with other terms is refused.
 6. **Route** `POST /v1/reports/records/search` in the desk reports router; registry entry with `client: desk`; OpenAPI snapshot; the contract's entry changed from reserved to built.
-7. **Audit, alarms and logs.** One `records.search` entry per page: kind, area ID if given, result count, the page's household IDs, ledger head, and `named_rows` (the page's rows, each carrying a head's name), marked `alarm: desk_reading` so S61's reading alarm counts them. A page after the first is marked `continued`. `owners.alarms` gains the desk search alarm: more than `desk_search_alarm_per_hour` (100) searches by one member in an hour, counting first pages only; S41's alert kind with `client desk`, not repeated within the hour (desktop-access-control section 5). Request bodies are excluded from access logs and error reports by the desk process's log filter (a test proves it).
+7. **Audit, alarms and logs.** One `records.search` entry per page: kind, area ID if given, result count, the page's household IDs, ledger head, and `named_rows` (the page's rows, each carrying a head's name), marked `alarm: desk_reading` so S61's reading alarm counts them. A page after the first is marked `continued`. The desk search alarm is counted in the desk process by S61's `alarms.py` (seeded from the last hour's `records.search` first-page entries after a restart; no job, 0 queries while nobody searches): more than `desk_search_alarm_per_hour` (100) searches by one member in an hour, counting first pages only; S41's alert kind with `client desk`, not repeated within the hour (desktop-access-control section 5). Request bodies are excluded from access logs and error reports by the desk process's log filter (a test proves it).
 8. **Desktop main process** `apps/desktop/main/reports/search.ts`: one bridge call `search(kind, terms, areaId?, cursor?)`; sends the body; never writes terms to disk or logs; drops the last terms on idle lock and session end.
 9. **Search screen** `apps/desktop/renderer/screens/search/`: kind tabs, the field for each kind, the optional area picker, results table, paging, states; wording keys in `en.json` and `kn.json`.
 10. **Tests and timings** (below), the CI job on `analytics-1l`, and the documents.
@@ -135,6 +135,8 @@ Phone database: none.
 | Alarms | Interface, injected clock | 100 searches in an hour: no search alarm; 101: one; next pages not counted as searches; a 50-row result page adds 50 to the reading count; a household without contact consent has `mobile_last4` null |
 | Timings | Command on `analytics-1l` (CI) and `analytics-30l` | Each kind, 5 runs, first page under 2 seconds through the route |
 | Screen | Vitest and Playwright's Electron driver | Five states, keyboard path, both languages, the last-four display, Back returns to the page |
+| Mobile over all households | Interface | A number held by a consented and a non-consented household in the caller's area returns both, with last four digits for the first and null for the second; a number held only outside the area returns nothing |
+| Alarm without a job | Interface | The search alarm fires with S41's alarms job stopped, and after a desk process restart the count continues from the audit |
 | Language files | CI localisation check | Identical keys and placeholders in `en.json` and `kn.json`; no hard-coded text |
 
 ## Failure scenarios
@@ -158,11 +160,12 @@ Phone database: none.
 - [A] Marked terms appear in 0 audit rows, logs, error reports or files on the computer; each result page writes exactly 1 `records.search` entry with kind and IDs.
 - [A] Results show at most the last four digits of any mobile number (0 full numbers in 1,000 result rows), and none for a household without contact consent (0 of 200 such rows).
 - [A] The search alarm fires at 101 searches by one person in an hour, not at 100, once per hour; each result page adds its rows to the reading alarm's count.
-- [A] Opening a result writes `record.read_named` and counts toward the reading alarm; 301 openings in an hour by one person raise 1 alarm.
+- [A] Opening a result writes `record.read_named` and counts toward the reading alarm; 2,001 openings in an hour by one person raise 1 alarm (corrected from 301, a leftover of an earlier threshold; desktop-access-control section 5 sets 2,000).
 - [A] Desktop screen checklist (S59) for Search: five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; every action reachable by keyboard with a visible focus; screen-reader names; text contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
 - [X] Q22 to Q25 through the route answer their first page in under 2 seconds on each of 5 runs on `analytics-30l`, hardware recorded. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
 - [X] The same timings with the desk process on the hosted environment's standby. Stand-in: the compose `standby` profile. Gate G4.
 - [F] A native Kannada reader searches 20 common names in both scripts on the test server and records whether each finds the other spelling (at least 19 of 20). Gate G4.
+- [A] A mobile search finds every household in the caller's areas holding the number whatever its consent, shows last four digits only for consented households, and the search alarm fires from the desk process with S41's alarms job stopped.
 
 ## Completion conditions
 
@@ -189,7 +192,7 @@ Phone database: none.
 | D5 | Input with stand-in: synthetic villages for the village kind |
 | D14 | Input with stand-in: the stated hardware for the full timings |
 | OQ-38 | Default adopted: the standby where the host gives one, else the primary with the reading login's limits |
-| OQ-36 | None until decided; an analyst role, if added, would need its own `records.search` cell |
+| OQ-36 | Answered: S58 gives `viewer` the `records.search` cell for their districts; a viewer with `records` searches like an admin of those districts |
 
 ## Master plan sections implemented
 
@@ -213,4 +216,4 @@ Phone database: none.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first): 2026-12-21, planning revalidation (no code): the opening-alarm criterion corrected from 301 to 2,001 (an error left from an earlier threshold, not a weakening: the threshold is 2,000 in desktop-access-control section 5); the search alarm moved into the desk process; the settled mobile-search rule written out; viewer row; tests and one criterion added.

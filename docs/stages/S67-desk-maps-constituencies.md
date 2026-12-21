@@ -65,11 +65,11 @@ Reached through them (TESTED before this stage starts): `area` with fixed IDs an
 1. **Library choice.** Score at least three candidates (plain SVG paths drawn by React from S35's pre-projected files; d3-geo with SVG; Leaflet with a GeoJSON layer and no tiles) against: works with no network and no tile or style server; licence MIT, BSD, ISC or Apache 2.0; added package size under 300 KB minified (engineering default); each area reachable by keyboard and named for screen readers; draws 240 taluks in under 1 second. Record the scores and the choice in desktop-application section 3.
 2. **Desktop map assets.** Run S35's `bundle` with a `--target desktop` output to `apps/desktop/assets/map/` (same settings, same light source files, a manifest with checksums); CI regenerates and fails on a difference. `verify` runs first.
 3. **Map service** in the renderer: load and check the assets, keep the state file and the open district in memory, names by area ID from S61's area tree.
-4. **Figures**: per view, one totals call (by district, or by taluk within a district; with the chosen answer as a second dimension for per cents). Per cents and shares are worked out on the desktop from the answer's cells and their denominators.
+4. **Figures**: per view, one totals call (by district, or by taluk within a district; with the chosen answer as a second dimension for per cents), so switching figures or returning to a view is served by S63's 10-minute cache. Per cents and shares are worked out on the desktop from the answer's cells and their denominators.
 5. **Classes and legend**: five classes by quantiles of the areas on screen, rounded to readable bounds; one sequential palette from the design tokens checked for colour-blind safety; a distinct hatched pattern for "hidden" and for "no households yet"; the legend shows ranges, counts and the figure's time.
 6. **Map screen**: breadcrumb, figure picker, map, legend, table beside it; hover and focus show the area's name, value and denominator; Enter on a district opens it.
 7. **Migration**: table `constituency` and the index below; data dictionary.
-8. **Loader** `tools/constituencies/load --list <dir>`: verifies the list's checksums, matches villages and wards by fixed area ID, checks every assembly constituency has one Lok Sabha parent and every link agrees with it, writes in one transaction with the release login, one audit entry; a second run changes nothing. `--synthetic` is refused when the environment is live.
+8. **Loader** `tools/constituencies/load --list <dir>`: verifies the list's checksums, matches villages and wards by fixed area ID, checks every assembly constituency has one Lok Sabha parent and every link agrees with it, writes in one transaction with the release login, one audit entry; a second run changes nothing. `--synthetic` is refused when the environment is live. It writes only `assembly_id` and `lok_sabha_id`, never `changed_in` or any column the phone's place list carries, so phones fetch nothing new and S14's place answers are unchanged (completely separate from the phone app).
 9. **Totals by constituency**: S63's totals route gains dimensions `assembly` and `lok_sabha` and the filters `assembly_id` and `lok_sabha_id`, joined through the household's village; areas not linked count under `not_linked`.
 10. **Constituency view**: a table in Statistics, "By constituency", with the cells above; a caller whose area holds only part of a constituency sees "part in your area".
 11. Wording, flows, screenshot set, documents.
@@ -91,7 +91,7 @@ Additive only. No column of `area` is added or altered: S14 created `assembly_id
 
 - Indexes (new, additive): `area` (`assembly_id`) and (`lok_sabha_id`) where level is village or ward.
 - Grant: `census_reader` SELECT on `constituency`, in the same migration (S58's grant-list test updated).
-- No foreign key is added to `area` (that would alter it); the loader and a nightly check `tools/constituencies/check` prove every link names an active constituency.
+- No foreign key is added to `area` (that would alter it); `tools/constituencies/check` proves every link names an active constituency. It runs at the end of every load and in each release's checks, never on a schedule: links change only when the loader runs, so a nightly run would cost server time for nothing.
 - `config`: `desk.map_classes` 5 (engineering default). Local dataset: none. Phone database: none.
 
 ## API changes
@@ -135,6 +135,8 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 | Per cents and shares | Vitest against brute-force counts on `overview-10k` | 0 differences |
 | Loader | Integration | Synthetic list: 224 and 28 constituencies, every synthetic village linked; a mismatched parent, an unknown village and a duplicate number each stop the run with 0 rows written; a second run changes 0 rows |
 | Live refusal | Interface | `--synthetic` on a live-configured environment refused |
+| Phone untouched | Interface | S14's place answers for a phone's list version are byte-identical before and after a load, `changed_in` is unchanged on every row, and the phone's place bundle builds to the same checksum |
+| No schedule | CI | `job_schedule` holds no constituency job; the check runs inside the loader and the release checks |
 | Totals by constituency | Interface on `analytics-1l` with synthetic links | Equal to the brute-force count (S48 Q05), under 5 seconds; `partial` correct for a district admin; a `partial` cell of 3 is `lt5` for a `stats`-only caller |
 | Permissions | Generated (S23) | The totals route's new dimensions follow S63's cases; a phone session refused |
 | Screens | Playwright's Electron driver (S59) | Map flows and the checklist below |
@@ -149,6 +151,7 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 | A taluk is too small to point at | The table beside the map does the same |
 | The constituency list names a village not in S14's list | The loader stops before writing and names the row |
 | A constituency list is replaced | Old rows retired, new ones added, links rewritten in one transaction; totals use the current links |
+| A village is retired and added again by S14's loader after the links were loaded | The new village has no link and counts under `not_linked` until the next load; the release check lists it |
 | Every value is equal | One class; the legend says so |
 
 ## Acceptance criteria
@@ -165,6 +168,7 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 - [F] On the lower-specified test computer, the state map draws in under 1 second and a district opens in under 0.5 seconds (engineering defaults). Gate G4.
 - [F] A native reader checks constituency names in Kannada as shown on the desktop. Gate G4.
 - [X] The real constituency list is loaded on live: every village of the real list linked, 224 assembly and 28 Lok Sabha constituencies active, `tools/constituencies/check` 0 problems. Stand-in: the synthetic list on the test environment. Gate G4.
+- [A] A constituency load leaves S14's place answers to phones byte-identical, `changed_in` unchanged on every row and the phone's place bundle checksum unchanged, and no scheduled job is added.
 
 ## Completion conditions
 
@@ -213,4 +217,4 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first): 2026-12-21, planning revalidation (no code): the constituency check runs at load and release time, not nightly; the loader is barred from touching what phones fetch (`changed_in`, place answers, bundle), with a test and a criterion; map figures reuse S63's cache; a retired-and-readded village case added.

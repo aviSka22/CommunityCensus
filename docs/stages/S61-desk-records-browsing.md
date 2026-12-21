@@ -8,7 +8,7 @@ Phase 8: Reading and counting (master plan Part 22; PA-40). Template and rules: 
 
 ## Goal and why it is needed
 
-**Goal.** A desk user with the `records` right opens Records, walks an area tree (state, district, taluk, hobli, village) limited to their own areas, lists the households of a taluk, hobli or village in keyset pages of up to 200, and opens a household to see its people and its version history. Every page is audited with the IDs it returned, every household opened is audited as `record.read_named`, and more than 2,000 named rows read in an hour (each household opened, and each named row on a list page) raises the reading alarm (desktop-access-control section 5). Home shows how fresh the data is: the ledger number and time the reading database has reached, when the summaries were refreshed, and the counts for the person's areas. The words follow desktop-data-access section 1: what is "received by the server" and what is "counted"; records waiting on phones appear only as an area total "as last reported". Everything is read through `census_reader` in the desk process.
+**Goal.** A desk user with the `records` right opens Records, walks an area tree (state, district, taluk, hobli, village) limited to their own areas, lists the households of a taluk, hobli or village in keyset pages of up to 200, and opens a household to see its people and its version history. Every page is audited with the IDs it returned, every household opened is audited as `record.read_named`, and more than 2,000 named rows read in an hour (each household opened, and each named row on a list page) raises the reading alarm (desktop-access-control section 5), counted by the desk process as it answers, so nothing runs while nobody reads. Home shows how fresh the data is: the ledger number and time the reading database has reached, when the summaries were refreshed, and the counts for the person's areas. The words follow desktop-data-access section 1: what is "received by the server" and what is "counted"; records waiting on phones appear only as an area total "as last reported". Everything is read through `census_reader` in the desk process.
 
 **Why.** Part 22 lists record viewing with "named-data rights only. Every record opened is logged", "tables arrive a page at a time", and "figures carry the time they were last refreshed. Nothing is called real time." The owner asked to inspect the collected records without changing them (PA-40). The desktop never sees anything not yet committed (desktop-data-access section 1, PA-29).
 
@@ -21,7 +21,7 @@ Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 - Routes `GET /v1/reports/areas/{area_id}/households`, `GET /v1/reports/records/{household_id}`, `GET /v1/reports/freshness`, replacing S48's reserved handler for the record route.
 - The field-group allow-list `server/app/modules/reports/fields.py`, used for every row and version this stage returns (and later by S62 to S64).
 - The desk reports router, cursor helpers and the per-page audit.
-- The desk reading alarm: one rule added to S41's alarms job.
+- The desk reading alarm, counted in the desk process at read time and raised through S41's owner alert; no job and no change to S41's alarms job.
 - Screens: Home (freshness and area counts), Records (area tree and household list), Household detail (people, versions); the freshness line component; the area picker over the bundled place list.
 
 **Out of scope.**
@@ -37,7 +37,7 @@ Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 
 - [S60](S60-desk-sign-in-computers-grants.md): the signed-in, bound desk session; the lock and Access ended handling; the minimal Home this stage extends; the bridge's pattern for new operations; the desktop screen frame.
 
-Reached through them (TESTED before this stage starts): the desk process, `census_reader`, `replayed_to`, the resolver, `require_right`, the limiter and the contract v1.1 (S58); the Electron shell, components, i18n and the desktop screen checklist (S59); the reserved record path and `analytics-1l`, `analytics-30l` (S48); `daily_total` with "waiting, as last reported" and its refresh time (S34); the place lists and `tools/load-places` (S14); `household_version`, `person_version` and the projector's columns (S08); the alarms job `owners.alarms` and alert kind `reading_alarm` (S41); the audit writer (S02).
+Reached through them (TESTED before this stage starts): the desk process, `census_reader`, `replayed_to`, the resolver, `require_right`, the limiter and the contract v1.1 (S58); the Electron shell, components, i18n and the desktop screen checklist (S59); the reserved record path and `analytics-1l`, `analytics-30l` (S48); `daily_total` with "waiting, as last reported" and its refresh time (S34); the place lists and `tools/load-places` (S14); `household_version`, `person_version` and the projector's columns (S08); S41's owner alert kind `reading_alarm` and the function that raises it (S41's `owners.alarms` job is not changed); the audit writer (S02).
 
 **Inputs and stand-ins.**
 
@@ -57,19 +57,19 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 ## Implementation activities
 
 1. **Field-group allow-list** `fields.py`: for households and persons, the column codes of each group (area, profile, named, contact) as listed in desktop-exports section 2, plus `collector` (owners, super admins, admins only). `filter(row_or_version_data, groups) -> dict` keeps only allowed codes; a code not on any list is dropped. Contact fields pass only where `consent_contact` is true.
-2. **Reports router** `server/app/modules/reports/desk_router.py`: reads through the reader pool; every answer carries `as_of` (`epoch`, `ledger_no`, `read_at`) taken from the reader's `ledger_head` at the start of the request.
-3. **Household list** query: the area limit inside the query (the shared `scope_filter`); joins `submission` by `record_id` for the received ledger number; keyset on (`submission.ledger_no`) or (`household.id`), `> after`, `limit`. Area level must be taluk, hobli, ward or village.
+2. **Reports router** `server/app/modules/reports/desk_router.py`: reads through the reader pool; every answer carries `as_of` (`epoch`, `ledger_no`, `read_at`) taken from the reader's `ledger_head` at the start of the request. Every time shown on the desktop is a server time; the computer's clock is used only for the idle lock. Cursors are opaque, signed by the desk process, and carry the epoch: a cursor from another epoch (after a restore) answers `bad_cursor`, and the list starts again at page 1 with the words "The data was restored; the list starts again".
+3. **Household list** query: the area limit inside the query (the shared `scope_filter`); joins `submission` by `record_id` for the received ledger number; keyset on (`submission.ledger_no`) or (`household.id`), `> after`, `limit`. Area level must be taluk, hobli, ward or village. `total` is counted only for the first page (no `after`) and is null on later pages, where the desktop keeps the first page's figure; so paging a taluk of 30,000 households costs one count, not 150.
 4. **Record detail** query: household, its persons, its household and person versions ordered by ledger number; each version reduced to its changed field codes and, for allowed groups, the values.
 5. **Freshness** query: reader head, the time of that ledger entry, the reader kind, replay lag on a standby, `daily_total`'s latest `refreshed_at`, the report summaries' `refreshed_at` where switched on, and `daily_total` figures for each of the person's assignment areas.
 6. **Audit**: `desk.records_listed` per page (subject the area; detail: status filter, order, returned household IDs, and `named_rows`, the count of rows carrying a name; marked `alarm: desk_reading`); `record.read_named` per detail (subject the household; detail `client desk`, computer ID; marked `alarm: desk_reading`). No audit for freshness.
-7. **Reading alarm**: `owners.alarms` gains the rule "more than `desk_reading_alarm_per_hour` named rows by one member in an hour", counting 1 for each `record.read_named` entry marked `alarm: desk_reading` and `named_rows` for each marked list page; the alert is S41's `reading_alarm` with `client desk`. Not repeated within the hour.
+7. **Reading alarm** `server/app/modules/reports/alarms.py`, in the desk process (which runs as one instance, S58): a per-member count of named rows in a sliding hour of one-minute buckets, adding 1 for each household opened and `named_rows` for each list page as the answer is sent. The first time a member reads after the process starts, the count is seeded by one indexed audit query over that member's entries marked `alarm: desk_reading` in the last hour, so a restart loses nothing. Past `desk_reading_alarm_per_hour` the process raises S41's `reading_alarm` with `client desk`, once per member per hour; `census_desk` gains INSERT on the one table S41's alert function writes, and nothing else (S58's grant-list test updated). No job, no schedule: with no desk reads, 0 queries. The mark `alarm: desk_reading` differs from the phone's `alarm: reading`, so S41's phone rule never counts desk reads.
 8. **Place list on the desktop**: `tools/load-places build-bundle --format json` writes `apps/desktop/resources/places.json` for the variant; the desktop's place search is S14's `search.ts` logic copied into `renderer/places/` with S14's test cases.
 9. **Screens**, the freshness line component and the area picker; bridge operations `records.list`, `records.get`, `freshness.get`; keys under `desk.records.*`, `desk.household.*`, `desk.freshness.*`, `desk.words.*`.
 10. **Tests, contract, routes and documents.**
 
 ## Files and modules
 
-- `server/app/modules/reports/` (`fields.py`, `desk_router.py`, `households.py`, `record.py`, `freshness.py`); `server/app/worker/jobs/owners_alarms.py` (one rule); `server/tests/reports/`.
+- `server/app/modules/reports/` (`fields.py`, `desk_router.py`, `households.py`, `record.py`, `freshness.py`); `alarms.py`; `server/tests/reports/`.
 - `apps/desktop/renderer/screens/` (`home/`, `records/`, `household/`), `renderer/components/freshness-line/`, `area-picker/`, `renderer/places/`, `apps/desktop/resources/places.json`; `main/ipc.ts`; `renderer/i18n/`; `apps/desktop/tests/`.
 - `data/reference/permissions/routes.yaml`; `data/reference/audit/actions.yaml`; `docs/contracts/reports-v1.md`; `tools/load-places/`.
 
@@ -85,7 +85,7 @@ All `client: desk`, desk process, reader pool, `desk_load light`. Errors use S01
 
 | Route | Action; right | Request | Answer | Errors |
 | --- | --- | --- | --- | --- |
-| `GET /v1/reports/areas/{area_id}/households` | `records.search`; `records` | `order` (`received` default, `id`); `status` (any of `active`, `held`, `duplicate`, `withdrawn`, `erased`; default all); `after` (opaque cursor); `limit` 1 to 200 | `area` (id, level, two names); `total` (households in the area with these statuses); `items[]`: `household_id`, `reference`, `head_name`, `village` (id, two names), `status`, `people`, `received_ledger_no`, `received_on`, `collected_on`, `mobile_last4` (consented households only, else null), `form_version`; `next_after`; `as_of` | 404 `not_found` (unknown or outside the caller's areas); 422 `area_too_large`, `bad_cursor`, `bad_status`, `bad_limit` |
+| `GET /v1/reports/areas/{area_id}/households` | `records.search`; `records` | `order` (`received` default, `id`); `status` (any of `active`, `held`, `duplicate`, `withdrawn`, `erased`; default all); `after` (opaque cursor); `limit` 1 to 200 | `area` (id, level, two names); `total` (households in the area with these statuses; first page only, else null); `items[]`: `household_id`, `reference`, `head_name`, `village` (id, two names), `status`, `people`, `received_ledger_no`, `received_on`, `collected_on`, `mobile_last4` (consented households only, else null), `form_version`; `next_after`; `as_of` | 404 `not_found` (unknown or outside the caller's areas); 422 `area_too_large`, `bad_cursor`, `bad_status`, `bad_limit` |
 | `GET /v1/reports/records/{household_id}` | `records.search`; `records` | none | `household` (allowed fields; full `mobile` for consented households; `collector` name for owners, super admins and admins); `persons[]` (allowed fields; own mobile only for consented households); `versions[]`: `subject` (household or person ID), `version`, `event_type`, `ledger_no`, `at`, `changed[]` (field codes), `values` (allowed fields only); `as_of` | 404 `not_found` (also outside the area) |
 | `GET /v1/reports/freshness` | `reports.filtered`; `stats` or `records` | none | `epoch`, `ledger_no`, `committed_at` (that entry's time), `read_at`, `reader` (`standby` or `primary`), `replay_lag_seconds` (null on the primary), `daily_totals_refreshed_at`, `summaries_refreshed_at` (null while off); `areas[]`: id, level, names, `households_counted`, `people_counted`, `waiting_reported`, `phones_reporting`, `refreshed_at` | none beyond the locks |
 
@@ -114,6 +114,7 @@ All `client: desk`, desk process, reader pool, `desk_load light`. Errors use S01
 - Every list page and every opened household is audited with IDs only; search terms do not exist here; no name or number is logged.
 - Rows are held in renderer memory for the screen only, never written to disk; leaving Records or locking clears them.
 - The reading alarm counts every named row read: each opened household and each named row on a list page (desktop-access-control section 5). S62 adds search result pages to the same count.
+- Held, duplicate and withdrawn households are listed with their status words, never as counted; an erased one shows its reference and status only, also in a detail opened from a page read before the erasure.
 
 ## Tests
 
@@ -131,6 +132,11 @@ All `client: desk`, desk process, reader pool, `desk_load light`. Errors use S01
 | Speed | Runner, `analytics-30l` | A page of 200 in the largest taluk and a detail each under 1 s, 5 runs |
 | Screens | Component, screenshot matrix, end to end on the local stack | 3 screens × five states × 2 languages × 2 themes × 3 sizes and 200 percent zoom; keyboard-only browsing from Home to a household and back |
 | i18n | CI | Identical keys in en and kn; 0 hard-coded strings |
+| Alarm without a job | Interface | The alarm fires from the desk process with S41's job stopped; after a desk process restart mid-hour, 1,500 rows before and 501 after raise one alarm; with no desk reads for 30 minutes, 0 audit queries for the alarm |
+| Restore cursor | Recovery suite | A cursor made before an epoch change answers `bad_cursor`; page 1 after it returns the new epoch |
+| Server times | Component | With the computer's clock 3 hours off, every time shown equals the server's `as_of` |
+| One count per list | Interface | Paging 10 pages of a taluk runs the count once; `total` null on pages 2 to 10 |
+| Phone alarm untouched | Interface | 150 desk opens in an hour raise 0 phone reading alarms (S41's 100-an-hour rule) |
 
 Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14's synthetic places.
 
@@ -144,6 +150,9 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 | A query passes 20 seconds | The reader cancels it; the answer is `try_later`; the measurement is recorded and the index added |
 | Someone opens or pages through hundreds of households | The alarm reaches owners after 2,000 named rows in an hour; each page and each open is in the audit trail |
 | The grant ends mid-session | The next page answers `grant_required`; the screen shows Access ended and clears rows |
+| A restore changes the epoch while a person pages | The next page answers `bad_cursor`; the list starts again with a sentence saying why |
+| The desk process restarts | The alarm count is seeded again from the last hour's audit; open pages continue with their signed cursors |
+| The computer's clock is wrong | Nothing changes: every time shown is the server's |
 
 ## Acceptance criteria
 
@@ -160,6 +169,8 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 - [X] On `analytics-30l`, a page of 200 in the largest taluk and a household detail each answer in under 1 second on each of 5 runs on the standby. Stand-in: `analytics-1l` on the standard CI runner with the same limits. Gate G4.
 - [X] On the hosted test environment with its standby, Home's ledger number trails the primary by no more than the recorded replay lag. Stand-in: the compose standby. Gate G4.
 - [F] A desk user with real-size synthetic data walks from Home to a village and opens 5 households by keyboard alone in Kannada, and an owner sees their 5 opens in the audit trail. Gate G4.
+- [A] The reading alarm fires from the desk process with S41's alarms job stopped, survives a desk process restart (1,500 rows before and 501 after raise 1 alarm), costs 0 queries while nobody reads, and 150 desk opens raise 0 phone reading alarms.
+- [A] A cursor from before an epoch change answers `bad_cursor`, paging 10 pages of a taluk counts its total once, and with the computer's clock 3 hours off every time shown equals the server's.
 
 ## Completion conditions
 
@@ -208,4 +219,4 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first): 2026-12-21, planning revalidation (no code): the reading alarm moved from S41's job into the desk process (no job, no queries when unused); cursors carry the epoch; the list total counted once; server times only; tests and two criteria added.

@@ -21,9 +21,10 @@ Requirement codes delivered here: RP2 in part, as amended by PA-41 (download, lo
 - The local dataset: file, key derivation, the SQLite library choice with its criteria, local schema version 1.
 - The download manager in the main process: two chunks at a time, verify, apply, resume, pause on idle lock and session end, retries.
 - The local check value (the canonical form of S64), completion, and the full run after a failure.
-- Screens: Exports (series list), New series, Series history, run status.
+- Screens: Downloads (series list), Set up a download, History, Progress (run status).
 - Scope shrink, series closure and revocation handling on the computer.
 - Fault-injection tests and the end-to-end check on `analytics-1l`.
+- The traffic rules of desktop-application section 10 for downloads (request counts, no timers, nothing while locked), plain words and defaults (section 11), and the office cases: disk full, antivirus, a damaged or missing file, an update or quit during a download, an expired grant, removing a computer's data; the Help page "Downloading".
 
 **Out of scope.**
 
@@ -37,7 +38,7 @@ Requirement codes delivered here: RP2 in part, as amended by PA-41 (download, lo
 **Earlier stages.**
 
 - [S60](S60-desk-sign-in-computers-grants.md): desk sign-in and session refresh in the main process, the bound computer's ID, `GET /v1/desk/computers/{id}/key-part`, the idle lock (30 minutes) and session end (12 hours) events, `GET /v1/desk/me` with the grant's rights.
-- [S61](S61-desk-records-browsing.md): the area tree and area picker, used on New series.
+- [S61](S61-desk-records-browsing.md): the area tree and area picker, used on Set up a download.
 - [S64](S64-export-engine-server.md): the seven export routes, the manifest and chunk format (gzip of a tar holding `households.csv` and `persons.csv`; SHA-256 over the uncompressed tar; generation header), the change kinds, the canonical check value and `tools/synthetic/desk/check-vectors.json`, the reference client, the interleaving generator.
 
 Reached through them (TESTED before this stage starts): the desk process, grants and limits (S58); the Electron shell, the main-process API client with pinning, `safeStorage` use, the bridge, i18n, design tokens, Vitest and Playwright's Electron driver, the `desktop-app.md` rules (S59); `analytics-1l` (S48); the erasure function (S39).
@@ -53,7 +54,7 @@ Reached through them (TESTED before this stage starts): the desk process, grants
 
 ## Read first
 
-- [desktop-exports.md](../architecture/desktop-exports.md) sections 1 to 5 and 7; [desktop-application.md](../architecture/desktop-application.md) sections 4 to 6; [desktop-access-control.md](../architecture/desktop-access-control.md) sections 1 to 3 and 6; [desktop-data-access.md](../architecture/desktop-data-access.md) section 1 (steps 8 and 9).
+- [desktop-exports.md](../architecture/desktop-exports.md) sections 1 to 5 and 7; [desktop-application.md](../architecture/desktop-application.md) sections 4 to 6, 10 and 11; [desktop-access-control.md](../architecture/desktop-access-control.md) sections 1 to 3, 6 and 7; [desktop-data-access.md](../architecture/desktop-data-access.md) section 1 (steps 8 and 9).
 - [design-system.md](../architecture/design-system.md) sections 5, 9 and 10; [system-overview.md](../architecture/system-overview.md) section 3.
 - ADR-0046, ADR-0047. Rules: `desktop-app.md` (S59), `ui-i18n.md`, `tests-ci.md`, `privacy-and-data.md`.
 
@@ -62,15 +63,15 @@ Reached through them (TESTED before this stage starts): the desk process, grants
 1. **Library choice** (engineering default), recorded in `apps/desktop/main/dataset/LIBRARY.md`. Criteria, all required: SQLCipher-compatible encryption (AES-256, a raw 32-byte key, no passphrase step); a release in the last 12 months; builds for the Electron version of S59 on Windows x64 and Mac arm64 and x64 in CI; WAL mode; permissive licence; a test showing a plain SQLite reader and a wrong key both fail to open the file. First candidate: `better-sqlite3-multiple-ciphers` in SQLCipher 4 mode; if it fails a criterion, the next candidate is tried and the result recorded. Runs in a worker thread of the main process.
 2. **Key** `apps/desktop/main/dataset/key.ts`: local secret = 32 random bytes made on first use and kept only through `safeStorage` (name `dataset.<member_id>`); key part from S60's route; key = HKDF-SHA256 (input: local secret then key part; salt: the computer ID; info: `cc-desk-dataset-v1` and the member ID), 32 bytes. Held only in the main process; the buffer is zeroed when the dataset closes. Neither part, and never the key, is written to disk or logs or sent to the renderer.
 3. **File and schema** `apps/desktop/main/dataset/schema.ts`: one file `datasets/<member_id>.ccd` in the app's data folder per member per computer; the tables below; `PRAGMA user_version` 1; migrations additive.
-4. **Open and close**: open after sign-in when the key part arrives; close on idle lock, session end, sign-out and quit. A refused key part (`computer_revoked`, `not_this_computer`, `grant_required`, `grant_right_missing`, `member_switched_off`, `frozen`) leaves the file closed and shows why. When sign-in answers `computer_revoked`, or `GET /v1/desk/me` shows a live grant without `export`, the dataset file is deleted without being opened (it cannot be opened, and holds nothing the server cannot send again), so a removed right leaves no rows on the computer.
-5. **Series sync**: at sign-in and on opening Exports, read `GET /v1/reports/export-series`; store series locally; a series the server shows `closed` with `scope_changed`, `grant_ended` or `computer_revoked` has its rows deleted in one transaction, then the file is vacuumed. A dataset file of an earlier computer ID of the same member is deleted at that sign-in.
-6. **Run start**: "Fetch latest" posts a run (`auto`, or `full` after a failure, a local `chunk_corrupt` or a person's Start full download; S64 abandons any open run for `full`); `run_open` with a run ID resumes that run; the manifest is fetched and stored. Before a full run, free disk space must be at least twice the estimate (400 bytes per row, engineering default), else the run is not started and the status says so.
+4. **Open and close**: the key part is fetched only when the person opens Downloads or saves a file, or a started download resumes, at most once per sign-in or unlock, never on a timer; the dataset opens when it arrives; close on idle lock, session end, sign-out and quit. A refused key part (`computer_revoked`, `not_this_computer`, `grant_required`, `grant_right_missing`, `member_switched_off`, `frozen`) leaves the file closed and shows why. When sign-in answers `computer_revoked`, or `GET /v1/desk/me` shows a live grant without `export`, the dataset file is deleted without being opened (it cannot be opened, and holds nothing the server cannot send again), so a removed right leaves no rows on the computer. An expired grant (`grant_required` while `GET /v1/desk/me` shows the grant expired) keeps the file closed but in place, because a renewal continues the same series (S64). A file that is missing, not a dataset, or fails to open with a key part that the server released (damaged, or moved by antivirus software) is set aside unread and deleted, the series is marked to start with `full`, and the screen offers Download again. "Remove this computer" (S60) and Settings' "Remove downloaded data from this computer" (local only, works signed out) delete every dataset file of this Windows user.
+5. **Series sync**: at sign-in (holders of an export right only) and on opening Downloads when the last read is over 5 minutes old, read `GET /v1/reports/export-series`; store series locally; a series the server shows `closed` with `scope_changed`, `grant_ended` or `computer_revoked` has its rows deleted in one transaction, then the file is vacuumed. A dataset file of an earlier computer ID of the same member is deleted at that sign-in.
+6. **Run start**: "Get what's new" posts a run (`auto`; `full` when the series has no verified local data, after a failure, a local `chunk_corrupt` or a person's Start full download; S64 abandons any open run for `full`); `run_open` with a run ID resumes that run; the manifest is fetched and stored. Before any run, free disk space must be at least twice the estimate from the manifest's row counts (400 bytes per row, engineering default), else the run is not started and the status says how much space to free. After sign-in or unlock, a run the person started continues by itself from its first missing part, with a Pause button; nothing starts a run but the person.
 7. **Download manager** `apps/desktop/main/downloads/manager.ts`: a queue of missing chunk numbers (those not in `chunk_received` for the run), two in flight; each response's body is decompressed in memory, its SHA-256 checked against `X-Chunk-Sha256` and against any hash recorded for the same chunk and generation; row counts checked against the manifest. A mismatch discards the bytes and retries (3 tries, then the run fails `chunk_corrupt`).
 8. **Apply** in one SQLite transaction per chunk: upsert households and persons by ID into the run's target dataset; for each household in the chunk, delete its local persons not in the chunk; `left` deletes the household and its persons; an `erased` row or a row with status `erased` replaces the household with the empty numbered row and blanks its persons as served; record the run members with their change kind; insert the `chunk_received` row last. A higher erasure generation for a chunk already received is applied the same way.
 9. **Targets**: an incremental run applies to the series' dataset in place and marks it `updating` until verified; a full run builds a new dataset generation and switches to it only when verified, so the last verified data stays readable meanwhile; the old generation is then deleted.
-10. **Retries and pauses**: network loss or 5xx: back off 2, 4, 8 up to 60 seconds, status "Waiting for network"; `try_later`: wait `retry_after_seconds`; idle lock or session end: stop taking chunks, drop any chunk in flight unapplied, close the dataset; resume after unlock or sign-in from the first missing chunk. `epoch_changed`: the run fails and a full run is offered. `run_abandoned`: the next run starts from the same watermark.
+10. **Retries and pauses**: through S59's retry helper. Network loss: wait for the operating system to report the network back (no requests meanwhile), status "Waiting for network"; 5xx: back off 2, 4, 8 up to 60 seconds with spread; `try_later`: wait `retry_after_seconds`; 10 failures in a row: pause with "The server is not answering. Try again later." and a Continue button. Disk full or a file the computer will not let the app write (often antivirus): the chunk's transaction rolls back, the run pauses (not fails) with what to do, and Continue resumes at that part; idle lock or session end: stop taking chunks, drop any chunk in flight unapplied, close the dataset; resume after unlock or sign-in from the first missing chunk. `epoch_changed`: the run fails and a full run is offered. `run_abandoned`: the next run starts from the same watermark.
 11. **Check and complete** `apps/desktop/main/dataset/check.ts`: per-district counts and the two hashes over the target dataset, in S64's canonical form, streamed in ID order; sent to `complete`; `verified` stores the watermark and counts; `failed` marks the series to fetch a full run next and starts it after the person confirms.
-12. **Screens** (UI below), bridge calls, wording keys in `en.json` and `kn.json`.
+12. **Screens** (UI below), bridge calls, wording keys in `en.json` and `kn.json`; the line on S60's lock screen "Your download is paused at part n of m. It continues after you unlock."; the Help page "Downloading".
 13. **Fault switches** for test builds only (`CC_DESK_FAULTS`, refused in packaged builds), the fault proxy, tests, documents.
 
 ## Files and modules
@@ -101,16 +102,18 @@ None new. The app calls S64's seven routes and S60's `GET /v1/desk/computers/{id
 
 ## UI and UX
 
+Plain words (desktop-application section 11): the side bar says "Downloads"; a series is "a download", a run "an update", a chunk "a part", H "reference". Keys stay under `exports.*`.
+
 | Screen | Entry | Loading | Empty | Offline | Error | Content |
 | --- | --- | --- | --- | --- | --- | --- |
-| Exports (series list) | Side bar "Exports" (an export right) | Row shapes | "No export series yet." with New series | "Exports need a network connection. Your downloaded data opens when you are online." | Server sentence; locked dataset: "Your access has ended or this computer was removed, so the data on it cannot be opened." | One row per series: scope, field groups, last verified (H, time, households, people), state, Fetch latest |
-| New series | Exports, New series | Area tree shape | Not applicable | As above | `statewide_named_not_allowed` and the other server sentences | Scope (S61's area picker, own areas only), field groups (only those the grant allows), "All statuses" or "Counted only", Create |
-| Series history | A series row | Row shapes | "No runs yet." | As above | As above | Runs: kind, window W to H, chunks, state, started and finished, failure reason; Close series |
-| Run status (panel) | Fetch latest; shown on the series row | Not applicable | Not applicable | "Waiting for network" with the chunk count so far | "Failed: the check did not match. A full download is needed." with Start full download | Waiting; Downloading chunk n of m with a bar; Checking; Verified with H, time, households, people |
+| Downloads (series list) | Side bar "Downloads" (an export right) | Row shapes | "Nothing downloaded yet." with Set up a download | "Downloads need the internet. Your downloaded data opens when you are online." | Server sentence; locked dataset: "Your access has ended or this computer was removed, so the data on it cannot be opened."; damaged or missing file: "The downloaded data on this computer is missing or damaged. Antivirus software sometimes moves such files." with Download again | One row per download: areas, what it holds ("details", "names", "mobile numbers"), "Up to date as of 3:12 pm, 18 Dec (reference 4,51,203)", households and people, Get what's new; a line "Last updated 9 days ago" when over 7 days (worked out on the computer) |
+| Set up a download | Downloads | Area tree shape | Not applicable | As above | `statewide_named_not_allowed` and the other server sentences | Areas: all the person's own areas already chosen (S61's picker to narrow); "Names" and "Mobile numbers" unticked, shown only when the grant allows them, each saying what it adds; "Only counted households" unticked; one button, "Set up and download", which creates the series and starts the first update |
+| History | A download's row | Row shapes | "No updates yet." | As above | As above | Updates: full or "what's new", reference from and to, parts, state, started and finished, the reason if it failed; "Stop this download" (closes the series) |
+| Progress (panel) | Get what's new; shown on the row | Not applicable | Not applicable | "Waiting for the internet" with the parts so far | "The check did not match, so everything must be downloaded again." with Download everything; paused cases each say what to do (free N GB, Continue) | Waiting; "Downloading part n of m" with a bar and Pause; Checking; "Up to date" with the time, reference and counts |
 
-- Status words are the design's: waiting, downloading (chunk n of m), checking, verified (with H, the time and the counts), failed (with the reason and what happens next).
-- Closing the window during a download asks "Stop the download? It will continue from chunk n next time." Quitting is never blocked.
-- Keyboard: every row, button and picker by Tab; Enter opens; focus visible. Progress is announced to screen readers every 10 percent. Keys under `exports.*`.
+- Status words are the design's, in these plain forms: waiting, downloading part n of m, checking, up to date (with the time, reference and counts), failed or paused (with the reason and what happens next).
+- Closing the window during a download asks "Stop the download? It continues from part n when you next open the app." Quitting is never blocked. An update installed by Restart now (S59) continues the download the same way.
+- Keyboard: every row, button and picker by Tab; Enter opens; focus visible. Progress is announced to screen readers every 10 percent.
 
 ## Security and privacy
 
@@ -138,6 +141,10 @@ None new. The app calls S64's seven routes and S60's `GET /v1/desk/computers/{id
 | End to end | Playwright on `analytics-1l`, state scope, owner | Full run verifies with the server's value; then writes by the interleaving generator and an incremental run verify too |
 | Slow network | Fault proxy at 50 kbit/s with 5 percent loss | A 20-chunk run verifies |
 | Screens | Vitest components, Playwright, CI localisation and contrast checks | Five states for each screen, both languages, keyboard path |
+| Traffic | Playwright, request log of the local desk host | Without faults, a full run of m parts uses at most m + 8 requests; a run of 3 parts at most 10; the key part once per sign-in or unlock; 0 requests while locked, offline or closed; with `try_later` no request before `retry_after_seconds`; 10 failures in a row pause the run |
+| Disk full and antivirus | Fault switches `disk_full_after_parts:5`, `file_locked`, `file_missing`, `file_damaged` | Disk full and a locked file pause and Continue finishes without fetching applied parts again; missing and damaged files are detected at open and the next run is full and verifies |
+| Expiry and renewal | Playwright, local server, clock moved | Grant expires mid-run: the file stays and is not opened; after renewal the next run starts at the old watermark and verifies |
+| Defaults | Component | Set up a download opens with all own areas, profile only and all statuses chosen; one press creates the series and starts the first run |
 
 ## Failure scenarios
 
@@ -147,8 +154,11 @@ None new. The app calls S64's seven routes and S60's `GET /v1/desk/computers/{id
 | The network drops for hours | Waits and retries; a run older than 7 days is abandoned by the server; the next run covers its window |
 | A chunk arrives corrupted | Discarded and fetched again; three failures fail the run |
 | The check value differs | Run failed; the person is offered a full download, which builds beside the old data |
-| The disk fills | Checked before a full run; a write failure fails the run, keeps the verified generation and says "Not enough disk space" |
-| The person's access ends mid-download | The next chunk is refused; the dataset closes and stays unopenable |
+| The disk fills | Checked before every run; a write failure rolls the part back, pauses the run, keeps the verified data and says how much to free; Continue resumes at that part |
+| Antivirus moves, locks or damages the dataset | A locked file pauses the run with Continue; a missing or damaged file is set aside, the screen offers Download again, and the next update is full |
+| The grant expires mid-download | The next part is refused; the file stays closed; after renewal the same download continues from its watermark |
+| An update is installed or the app quits mid-download | The run continues from its first missing part after the next start and unlock |
+| The person's access ends mid-download | The next chunk is refused; the dataset closes and stays unopenable; a removed computer or export right deletes the file |
 | A restore on the server | `epoch_changed`; a full run replaces the dataset and the screen says why |
 | `safeStorage` is unavailable | The dataset is not created; the screen says the computer's protected storage is needed |
 
@@ -161,9 +171,15 @@ None new. The app calls S64's seven routes and S60's `GET /v1/desk/computers/{id
 - [A] End to end on `analytics-1l`, the computer's check value equals the server's for a full run and the next incremental run (2 of 2), and the watermark moves only then.
 - [A] A revoked computer cannot open its dataset (key part refused), a narrowed grant leaves 0 rows of the closed series after the next sign-in, and a grant without `export` leaves 0 dataset files on the computer.
 - [A] The idle lock pauses downloading within 1 chunk and closes the dataset; unlocking resumes it.
-- [A] Desktop screen checklist (S59) for Exports, New series, Series history and Run status: five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; keyboard use with visible focus; screen-reader names; contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
+- [A] Desktop screen checklist (S59) for Downloads, Set up a download, History and Progress (the series list, new series, series history and run status): five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; keyboard use with visible focus; screen-reader names; contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
 - [X] A full statewide run on `analytics-30l`, downloaded and verified by the app on a Windows computer of the stated hardware, finishes in under 30 minutes. Stand-in: `analytics-1l` on the CI Windows runner, under 2 minutes. Gate G4.
 - [F] On a signed build, on one Windows and one Mac computer, a member downloads a series, the network is pulled out mid-run and restored, and the run verifies; recorded with the computer and person. Gate G4.
+- [A] Without faults, a full run of m parts uses at most m + 8 requests to the desk host, a 3-part run at most 10, the key part is fetched at most once per sign-in or unlock, and 0 requests are sent while locked, offline or closed.
+- [A] No request is sent before a `try_later` answer's `retry_after_seconds`, and 10 failures in a row pause the run until the person presses Continue.
+- [A] Disk full and a locked file pause the run and keep the verified data, and Continue finishes it with 0 parts fetched twice; a missing and a damaged file are each detected at open and followed by a full run that verifies (2 of 2).
+- [A] When a grant expires mid-run the dataset file stays unopened, and after renewal the next run continues from the old watermark and verifies.
+- [A] Set up a download opens with all the person's areas, the profile group and all statuses chosen, and one press starts the first run.
+- [F] A person who is not technical sets up a download and later gets what's new, using only the screens and the Help page, and says what "Up to date as of" means. Gate G4.
 
 ## Completion conditions
 
@@ -216,4 +232,6 @@ None new. The app calls S64's seven routes and S60's `GET /v1/desk/computers/{id
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning revalidation (owner's message of 18:44: simple, no added load). Plain words and defaults on the screens; the key part fetched only when needed; series read at most once in 5 minutes; waiting for the network without polling; disk full and antivirus pause instead of failing; damaged or missing files; expired grants keep the file for renewal; quit and update mid-download; tests and criteria for each. The failure row "a write failure fails the run" now pauses it; no criterion was weakened. No code exists.

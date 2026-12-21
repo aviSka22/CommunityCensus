@@ -10,7 +10,7 @@ Phase 10: Maps, charts, owner tools and the desktop release (master plan Part 22
 
 **Goal.** A desk user with the `stats` right turns any statistics answer into a chart: bars, stacked bars, a population pyramid of age band by gender, or a comparison of two areas side by side. Trends over time come from a new route that gives counts by collection day for an area, drawn as lines. Admins and above see a collector report for an area: households and people per collector, active days and the last entry. A chart or table can be kept as a saved view on the computer and made into a PDF summary on the computer, holding aggregates only; each PDF is made from answers fetched in S63's save mode, so the server audits it with its filters as codes before the file is written. Every chart obeys the small-number rule, shows its denominator and says when its figures were refreshed.
 
-**Why.** Part 22 lists "Dashboards: progress and totals for the state, a district, a taluk, with trends over time", "Charts and comparisons", counts "by collector", "Totals, collector reports" among downloads, and "PDF for summaries". Below taluk level a cell under 5 is hidden for viewers without named-data rights (Part 22). Collector identities are for admins and above only (desktop-access-control section 3).
+**Why.** Part 22 lists "Dashboards: progress and totals for the state, a district, a taluk, with trends over time", "Charts and comparisons", counts "by collector", "Totals, collector reports" among downloads, and "PDF for summaries". Below taluk level a cell under 5 is hidden for people without named-data rights (Part 22). Collector identities are for admins and above only (desktop-access-control section 3).
 
 Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 
@@ -67,7 +67,7 @@ Reached through them (TESTED before this stage starts): `report_household_summar
 8. **Compare two areas**: two area pickers, the same filters, counts or per cents side by side, the difference in words.
 9. **Collector report screen** for admins and above.
 10. **Saved views**: name, kind, area, filters as codes; stored in `views.enc` in the app's folder, encrypted with a key held in `safeStorage`; at most 200 per person per computer (engineering default).
-11. **PDF summaries**: a printable page (title, filters in words, charts, tables, denominators, notes on "not said" and "not asked", footer with ledger number and time on every page), printed by S63's main-process helper. Before printing, the desktop fetches each part again with `save=pdf`; only when every part answers is the file written, through the operating system's save dialog.
+11. **PDF summaries**: a printable page (title, filters in words, charts, tables, denominators, notes on "not said" and "not asked", footer with ledger number and time on every page), printed by S63's main-process helper. Before printing, the desktop asks each part again with `save=pdf`; the server answers from S63's 10-minute cache where it holds the part (so a PDF of what is on screen costs audit rows, not new counting) and audits each; only when every part answers is the file written, through the operating system's save dialog.
 12. Wording, flows, screenshot set, documents.
 
 ## Files and modules
@@ -90,10 +90,11 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 | Route | Action and right | Request | Answer | Errors |
 | --- | --- | --- | --- | --- |
 | `GET /v1/reports/trends` | `reports.filtered`; `stats` | `area_id`; `from`, `to` (collection days, at most 366); `measure` `households` or `persons`; `by` `none` or `child` (one series per child area); `f.<dimension>` as S63 where the summary holds it; `save` (`pdf`, optional) | `series[]`: `area_id`, `points[]` (`day`, `value` or `lt5`); `ledger_no`; `refreshed_at`; `source` | 400 `range_too_long`, `bad_measure`, `bad_dimension`; 403 `grant_right_missing` and S58's lock refusals; 404 `area_not_found`; 429 `try_later`; 504 `query_timeout` |
-| `GET /v1/reports/collectors` | `reports.filtered`; `stats`; roles admin and above only | `area_id` (taluk or above); `from`, `to`; `sort` `households` or `name`; `cursor`, `limit` up to 100; `save` (`pdf`, optional) | `items[]`: `member_id`, `name`, `role`, `households`, `persons`, `active_days`, `last_day`; `next_cursor`; `ledger_no`; `refreshed_at` | 400 `area_too_low`; 403 `not_allowed` (the data team and every role below admin, though S58 gives them `reports.filtered`); 404 `area_not_found`; 429 `try_later` |
+| `GET /v1/reports/collectors` | `reports.filtered`; `stats`; roles admin and above only | `area_id` (taluk or above); `from`, `to`; `sort` `households` or `name`; `cursor`, `limit` up to 100; `save` (`pdf`, optional) | `items[]`: `member_id`, `name`, `role`, `households`, `persons`, `active_days`, `last_day`; `next_cursor`; `ledger_no`; `refreshed_at` | 400 `area_too_low`; 403 `not_allowed` (the data team, `viewer` and every role below admin, though S58 gives them `reports.filtered`); 404 `area_not_found`; 429 `try_later` |
 
 - **Small numbers in trends.** S63's rule: below taluk level, for callers without `records`, a day from 0 to 4 is `lt5`; in a series with exactly one such day, the next smallest is `lt5` too, so the period total cannot reveal it (desktop-access-control section 4). With `by` `child`, the answer is a table of days by child areas with the parent's line as its margin, and S63's row-and-column rule runs over it, repeated until no day and no child series has exactly one hidden point, so a child's value cannot be worked out from the parent's line minus its siblings. Cumulative lines are worked out from the served points; an `lt5` point breaks the line.
-- **Collectors.** Names and roles of collectors only, never a mobile number, never a household. Shown to admins and above only (desktop-access-control section 3).
+- **Collectors.** Names and roles of collectors only, never a mobile number, never a household. Shown to admins and above only (desktop-access-control section 3); a viewer is refused.
+- **Freshness.** Both routes read summaries woken on demand (S63): when the summaries are behind, the answer says the ledger number and time they reached, and a trend's last days are marked "still being brought up to date" rather than drawn as a fall.
 - **Audit** (codes and IDs only): `reports.trends` and `reports.collectors` with area ID and filter codes; with `save`, `reports.trends_saved` and `reports.collectors_saved` with the same and the format. A PDF of a chart built on totals uses S63's `reports.totals_saved`. No table: the audit rows are the record. Both routes are reads; no repeat key.
 
 ## UI and UX
@@ -127,7 +128,9 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 | Trends small numbers | Interface | A hobli day of 3 is `lt5` for `stats` only; one `lt5` point makes the next smallest `lt5`; visible with `records`; with `by` `child` under a taluk, a solver over the parent line and the shown child points recovers 0 hidden values on 20 random periods |
 | Trends speed | Interface on `analytics-1l` (S48 Q14 shape) | 90 days by district under 5 seconds |
 | Collectors | Interface | Equal to `report_collector_summary`; refused for the data team; no number field in the answer |
-| Save mode | Interface | With `save=pdf`: the same answer and one `_saved` audit row with codes; 0 rows written to any table |
+| Save mode | Interface | With `save=pdf`: the same answer and one `_saved` audit row with codes; 0 rows written to any table; a part already in the cache costs 0 database queries |
+| Viewer | Interface | A viewer with `stats` gets trends for their districts and is refused the collector report |
+| Behind summaries | Interface | Summaries 2 hours behind: the trend's answer names their mark, and its last days are marked as catching up |
 | Permissions | Generated (S23) | 2 routes × every role and the five special callers; a phone session refused on both |
 | Chart components | Vitest | Each kind renders `lt5` cells hatched, has a table view with the same numbers, and names every mark |
 | Pyramid | Vitest | Bands and genders from a fixture equal the served cells |
@@ -159,6 +162,7 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 - [A] Screen checklist for the five screens: five states; identical keys in `en` and `kn` with no hard-coded text; every control and mark usable by keyboard and named for screen readers; text and marks with contrast at least 4.5 to 1 and patterns as well as colours; 200 percent window scaling with nothing clipped.
 - [F] On a Windows and a Mac test computer, a PDF summary in Kannada and one in English print and display correctly, and a reader checks one of each against the screen. Gate G4.
 - [X] On live data, the collector report for the largest district and 90-day trends by district answer in under 5 seconds. Stand-in: `analytics-1l` on the test environment. Gate G4.
+- [A] A viewer is refused the collector report, a PDF of parts already on screen costs 0 database queries beyond its audit rows, and a trend over summaries 2 hours behind marks its last days as catching up.
 
 ## Completion conditions
 
@@ -179,7 +183,7 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 
 | ID | Effect on this stage |
 | --- | --- |
-| OQ-36 | Default adopted: no analyst role; collector reports for admins and above only |
+| OQ-36 | Answered: the role `viewer` (S58) reaches trends and charts for its districts; collector reports stay admins and above |
 | OQ-16 | Input with stand-in: Kannada wording awaiting review |
 
 ## Master plan sections implemented
@@ -206,4 +210,4 @@ Each route: `client: desk`, mounted only in the desk process, the one permission
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first): 2026-12-21, planning revalidation (no code): PDF parts reuse S63's cache; viewer refused the collector report; trends say when summaries are catching up (S63's refresh on demand); tests and one criterion added.

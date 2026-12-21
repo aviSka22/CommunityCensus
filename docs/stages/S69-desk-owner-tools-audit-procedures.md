@@ -73,13 +73,13 @@ Reached through them (TESTED before this stage starts): `audit_event` with its i
 9. **Procedure pages** (below); `check-runbooks` passes; `walk` runs the scripted steps on the stand-in; one line each in `ops/routine-calendar.md` for the monthly register review and the renewal sweep.
 10. Wording, flows, documents.
 
-**The digest section `desk`** (counts and IDs only, previous Indian day): desk sign-ins (people and computers); computers bound or revoked; grants given, renewed, ended, and those expiring within 14 days; export runs created, verified, failed; saves by protection, plain saves with their reason codes and save IDs; saved aggregate tables and PDF summaries (every `reports.*_saved` action in the catalogue, counted by prefix, so S63's and S68's are included when present); reading and search alarms on desk sessions; saves with an erasure notice open more than 14 days, by holder ID.
+**The digest section `desk`** (counts and IDs only, previous Indian day): desk sign-ins (people and computers); computers bound or revoked; grants given, renewed, ended, and those expiring within 14 days; export runs created, verified, failed; saves by protection, plain saves with their reason codes and save IDs; saved aggregate tables and PDF summaries (every `reports.*_saved` action in the catalogue, counted by prefix, so S63's and S68's are included when present); reading and search alarms on desk sessions; saves with an erasure notice open more than 14 days, by holder ID. Cost (engineering default, no added server load): it runs inside S41's daily digest run, never on its own schedule; while no `desk_grant` row exists it returns after that one check; otherwise it makes one grouped count over the previous day's audit entries of the desk actions (the audit index on action and time) and two small counts on `desk_grant` and `desk_file_erasure_notice`, and prints nothing when all are 0.
 
 **The four procedures** (in `ops/runbooks/desk/`, S46's six headings, at most 70 lines each):
 
 | Page | Holds |
 | --- | --- |
-| `give-and-end-desk-access.md` | Who may have access (OQ-36); giving `stats` or `records` (one owner) and an export right (a second owner through `desk_export_grant`); binding the first computer; ending: end the grant with a reason, revoke every computer, close series; what the person is told |
+| `give-and-end-desk-access.md` | Who may have access: owners, super admins, admins, the data team, and viewers (OQ-36 answered: other senior officials, added by an owner with their number, name and districts, never the state; `stats`, `records` and profile-only `export` at most; the phone app refuses them); ending a viewer's districts; giving `stats` or `records` (one owner) and an export right (a second owner through `desk_export_grant`); binding the first computer; ending: end the grant with a reason, revoke every computer, close series; what the person is told |
 | `lost-computer-or-drive.md` | First fifteen minutes: end the grant, revoke the computer (its datasets become unopenable), note save IDs believed on a lost drive. Then: `affected-households` for each; the breach page's steps: affected people told without delay, a detailed report to the Data Protection Board within 72 hours (desktop-access-control section 6); the lawyer confirms the duty and the wording (OQ-37). An encrypted drive and a protected file are recorded as such; a plain file is treated as read |
 | `grant-renewal-review.md` | Monthly sweep of grants expiring within 30 days; read the holder's register (runs, saves, purposes, plain saves, open notices); renew, narrow or end; ask for deletion of unneeded saves |
 | `close-desk-access.md` | At the census closing date (C01, D15): stop new series; end every grant on the date set by the retention decision; ask every holder to delete saves and report them; revocation leaves datasets unopenable; keep the register and audit as the retention decision says |
@@ -139,6 +139,7 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 | Register | Interface, fixture with 3 holders, 5 series, 12 runs, 9 saves, 2 erasures | Each tab equals the tables; `open_notices` lists exactly the 2 unreported saves |
 | Renewal check | Interface | Renew without a register read: 409; after a read by another owner: 409; after the same owner's read: renewed |
 | Digest | Interface | A day with one of each desk action: one line each in the section; 0 names |
+| Digest cost | Interface, statement count | With no `desk_grant` row: 1 query and no section; with grants and a day without desk activity: at most 3 queries and no section |
 | Affected households | Integration | For a save of a dataset and of a run, the IDs equal the brute-force membership; refused without an operator |
 | Permissions | Generated (S23) | 2 routes × every role and the five special callers; a phone session refused |
 | Procedures | `check-runbooks`; `walk` | 4 pages pass; scripted steps run on the stand-in (end grant, revoke computer, list affected households) |
@@ -168,6 +169,8 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 - [A] Screen checklist for Audit search, Export register and Grant review: five states; identical keys in `en` and `kn` with no hard-coded text; every control usable by keyboard and named for screen readers; text contrast at least 4.5 to 1; 200 percent window scaling with nothing clipped.
 - [F] An owner and the second technical person walk `lost-computer-or-drive.md` on the test environment with a synthetic holder, and record each step done within its time. Gate G4.
 - [F] The lawyer's view confirms or corrects the breach and erasure steps for desk copies, and the pages are updated to it (OQ-37). Gate G4.
+- [A] The digest's desk section costs 1 query while no grant exists and at most 3 on a day without desk activity, printing nothing in both cases, and has no schedule of its own.
+- [A] The generated permission tests refuse both routes to a viewer, and `give-and-end-desk-access.md` covers adding and ending a viewer.
 
 ## Completion conditions
 
@@ -192,7 +195,7 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 | OQ-37 | Input with stand-in before G4: breach and erasure duties for desk copies |
 | D15 | Owner decision: the closing date and retention; the closure page waits for it |
 | D6 | Input with stand-in: named owners and super admins |
-| OQ-36 | Owner decision, not blocking: until answered, no analyst role; the access page lists the roles as they stand |
+| OQ-36 | Answered: the role `viewer` (S58); the access page covers adding and ending viewers; viewers never hold `audit` |
 
 ## Master plan sections implemented
 
@@ -216,4 +219,4 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first): 2026-12-21, planning revalidation (no code): the digest's desk section bounded to at most 3 queries a day and silent when idle; viewers in the access page and the permission tests; tests and two criteria added.

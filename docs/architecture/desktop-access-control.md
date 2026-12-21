@@ -1,6 +1,6 @@
 # Desktop access control, privacy and the law
 
-Who may use the desktop application, what each person may see and export, how it is logged and taken away, and what Indian data-protection law asks of it. The server decides every request; the desktop decides nothing. Decisions: ADR-0047; extends [security.md](security.md) (sections 2, 6, 8, 9) and ADR-0026. Built in S58, S60 and S69; checked in S70.
+Who may use the desktop application, what each person may see and export, how it is logged and taken away, and what Indian data-protection law asks of it. The server decides every request; the desktop decides nothing. Decisions: ADR-0047; extends [security.md](security.md) (sections 2, 6, 8, 9) and ADR-0026. Built in S58, S60 and S69; checked in S70. Sections: 1 locks, 2 grants and the `viewer` role, 3 field groups, 4 small numbers, 5 audit, 6 law, 7 computers, phones and recovery.
 
 ## 1. Three locks on every desk request
 
@@ -17,13 +17,14 @@ A desk request is answered only if all three pass, in the one permission check (
 | `stats` | Totals, percentages, crosses, trends, maps, summaries; below taluk level a cell under 5 is hidden (Part 22) | One owner | Their assignment areas |
 | `records` | Browse and search named records; open a household; see small cells | One owner | Their assignment areas |
 | `export` | Export series with the profile field group only (no names, no numbers) | An owner, confirmed by a different owner (approval kind `desk_export_grant`, ADR-0027) | Their assignment areas |
-| `export_named` | Add the named field group to their series | As `export` | Their assignment areas; the whole state only for owners and super admins (Part 22: nobody reaches statewide named data by default) |
-| `export_contact` | Add the contact field group: mobile numbers of households that consented to contact | As `export` | As `export_named` |
-| `audit` | Audit search (owners and super admins); the export register (owners only, S58's `desk.audit`). Desk grant lists need only the owner's `desk.grant` action (S58) | Owners | State |
+| `export_named` | Add the named field group to their series | As `export` | Their assignment areas; the whole state only for owners and super admins (Part 22: nobody reaches statewide named data by default). Never a `viewer` |
+| `export_contact` | Add the contact field group: mobile numbers of households that consented to contact | As `export` | As `export_named`. Never a `viewer` |
+| `audit` | Audit search (owners and super admins); the export register (owners only, S58's `desk.audit`). Desk grant lists need only the owner's `desk.grant` action (S58) | Owners | State. Never a `viewer` |
 
-- **Expected holders** (engineering default): owners, super admins and the data team, state; admins, their assigned districts (an admin is never assigned the state: Part 4). Other senior people only if the owner adds the analyst role (OQ-36). Because statewide named data is only for owners and super admins, the data team (which holds the state) never holds `export_named` or `export_contact`. At least two owners must exist before anyone has an export right, since nobody confirms their own request.
-- The desk `records` right takes the place of the phone app's viewing switch (PA-14) for desk reads: the switch governs browsing in the app only (engineering default, for the owner to confirm).
-- A grant lasts 180 days and is renewed by an owner after looking at the holder's export register; an expired grant stops every series (engineering default).
+- **Expected holders** (engineering default): owners, super admins and the data team, state; admins, their assigned districts (an admin is never assigned the state: Part 4); other senior officials, as `viewer`, their assigned districts. Because statewide named data is only for owners and super admins, the data team (which holds the state) never holds `export_named` or `export_contact`. At least two owners must exist before anyone has an export right, since nobody confirms their own request.
+- **The `viewer` role** (OQ-36, resolved 2026-12-21): desk-only. An owner assigns it to one or more districts, never the state. It holds no action in the phone app, and the phone's OTP request treats a number whose only role is `viewer` as not invited, with the usual identical answer (S58; existing members are unaffected). A viewer may hold `stats`, `records` and `export` (profile group only, with the usual second-owner confirmation); the server refuses `export_named`, `export_contact` and `audit` for a viewer whoever asks, and never shows a viewer collector identities. A person who also holds another role gets the named, contact and audit rights only in that role's areas, never in areas held only as a viewer (S58's resolver).
+- The desk `records` right takes the place of the phone app's viewing switch (PA-14) for desk reads: the switch governs browsing in the app only (settled 2026-12-21).
+- A grant lasts 180 days (settled 2026-12-21) and is renewed by an owner after looking at the holder's export register. From 30 days before the end, the holder's Home says when access ends and to ask an owner (read from `GET /v1/desk/me` at sign-in; no extra request). An expired grant refuses every data route and the key part, so the computer's dataset cannot be opened; the series keep their watermarks, and a renewal lets them continue where they stopped (S64). Only an ended grant, a narrowed scope or a removed computer closes a series (engineering default).
 - A grant is ended by any owner at once, with a reason; ending a grant, a suspension, or the end of the member's role stops every desk request and makes their local datasets unopenable (desktop-application section 5).
 - **Keep it simple** (owner instruction, 2026-12-21): no extra approval for each export run, each view or each saved file. The second owner is asked once, when the export right is given. Every run and every save is still logged and shown to owners.
 
@@ -34,7 +35,7 @@ A desk request is answered only if all three pass, in the one permission check (
 | Area | Counts only, no rows | `stats` |
 | Profile | Area IDs to village, status, household and person coded answers, age band, analysis groups, collection day, form version, added answers | `export`; viewing needs `records` |
 | Named | Household reference, head's name, people's names, birth date or stated age | `records` to view; `export_named` to export |
-| Contact | Mobile numbers, only for households whose contact consent is yes | `records` to view the last four digits; full number on opening a household, logged; `export_contact` to export |
+| Contact | Mobile numbers, only for households whose contact consent is yes | `records` to view the last four digits; full number on opening a household, logged; `export_contact` to export. A household without contact consent shows no digit anywhere on the desktop. Search by mobile number (`records` only) matches every household in the caller's areas, consented or not, shows the last four digits only for consented ones, and is logged by kind (S62) |
 | Not available on the desktop | Coordinates and accuracy, device IDs, flags, notes, submission bytes, name keys | Nobody. Owners may propose a coordinates rule later; it needs its own amendment (Part 22: "a map of single households would need its own decision") |
 
 Collector identities are shown to admins and above only, in the collector report (Part 22). The data team's desk use is limited to what its role reads in the app (engineering default).
@@ -46,7 +47,7 @@ Collector identities are shown to admins and above only, in the collector report
 
 ## 5. Audit and the owners' view
 
-Every desk action writes an audit entry with IDs and codes only (security.md section 9): sign-in and computer binding; each list page and each named record opened (`record.read_named`); each search (its kind, never its terms); each statistics query's filters as codes; each export run created, chunk served, run verified or failed; each file saved with its purpose and save ID; each grant given, renewed, ended. A reading alarm like the app's (security.md section 10) fires for more than 2,000 named rows read in an hour, counting every named row on a list page as well as each record opened, and a search alarm fires for more than 100 searches in an hour (engineering defaults). Owners see in the daily digest: desk sign-ins, runs, saves and alarms. Audit is kept at least one year (master plan Part 10; the Rules' one-year minimum, section 6).
+Every desk action writes an audit entry with IDs and codes only (security.md section 9): sign-in and computer binding; each list page and each named record opened (`record.read_named`); each search (its kind, never its terms); each statistics query's filters as codes; each export run created, chunk served, run verified or failed; each file saved with its purpose and save ID; each grant given, renewed, ended. A reading alarm like the app's (security.md section 10) fires for more than 2,000 named rows read in an hour, counting every named row on a list page as well as each record opened, and a search alarm fires for more than 100 searches in an hour (settled 2026-12-21). Owners see in the daily digest: desk sign-ins, runs, saves, alarms, authenticator resets and computers removed. Audit is kept at least one year (master plan Part 10; the Rules' one-year minimum, section 6).
 
 ## 6. Indian law: what is known, and what a lawyer must confirm
 
@@ -66,3 +67,12 @@ Researched 2026-12-21 for planning. Not legal advice. The lawyer's review (D3) i
 | CERT-In directions (2022) | 6-hour incident reports, logs kept 180 days in India, for bodies they cover | Whether a society is covered: lawyer |
 
 Sources are listed in the review report (docs/audits/2026-12-21-desktop-review/README.md). **What the design does about it**: the consent notice names the desk purposes (PA-43, S13); exports default to the least data; every export right needs two owners; every run and save is logged with its purpose; local copies are encrypted and unopenable after revocation; erasure follows into local datasets and flags saved files; audit and logs are kept at least one year in India; breach steps for a lost computer or drive are written (S69). Nothing in this file claims the system is compliant; the lawyer's view is a G4 row.
+
+## 7. Computers, phones and recovery
+
+- **Sign-in** is the mobile number, an OTP by SMS, then a 6-digit code from an authenticator app on the person's phone (Part 22). The phone that receives the SMS and the phone with the authenticator are usually the same phone; that is accepted (assumption: the people are known to the owners, and a lost phone is reported).
+- **A lost or changed phone.** Any owner other than the person resets the authenticator after speaking to the person on a known number (procedure, S69). The reset is audited, reported in the owners' digest, and opens a 24-hour window in which the person's next sign-in sets up a new authenticator; after that the window closes and the owner resets again (engineering default). The technical team is needed only when no other owner can act.
+- **A lost or stolen computer.** The person removes it from their other linked computer, or any owner removes it; its session ends and its key part is never released again, so its dataset cannot be opened. Saved files on it follow the lost-drive procedure (S69).
+- **Two computers** at most per person, each with its own downloads. Signing in on one ends the desk session on the other.
+- **Reinstalling** removes the app's data on Windows; the computer then links again, replacing the old link in one step (S60).
+- **Shared computers and shared Windows accounts.** Every opening of the app asks for the authenticator code; one member's session can never obtain another member's key part (desktop-application section 5).

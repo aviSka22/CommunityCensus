@@ -24,6 +24,7 @@ Requirement codes delivered here: none; supports PA-41 and master plan Part 22.
 - The desktop's file writer: Excel (sheets of at most 1,000,000 data rows; password-protected by default), CSV parts of at most 1,048,576 lines with a byte-order mark inside an AES-256 ZIP, or plain with a reason; labels from the code lists in the chosen language; analysis-group columns; the watermark in three places.
 - The screens "Save to a file" and "Saved files" (the export register on this computer); the Home cards for erasure notices and the 30-day reminder.
 - The procedure page `ops/runbooks/desk/saved-files-and-pen-drives.md` in S46's page form.
+- Simple use (desktop-application section 11): one Save dialog with defaults, Excel laid out for people, one workbook per district for large saves, a password that can be typed, where each file opens, the Help page "Saving and opening protected files"; notices read without polling (section 10).
 
 **Out of scope.**
 
@@ -71,13 +72,13 @@ Reached through them (TESTED before this stage starts): `export_series`, `desk_e
 10. **Procedure page** for saved files and pen drives; `check-runbooks` passes on it.
 11. Wording in both languages, end-to-end flows, documents.
 
-**What a file holds** (engineering defaults). One table per file family: `households` and `persons` as desktop-exports section 2, limited to the field groups chosen (at most the series' groups). Column 1 is `save_id`. Each coded column is followed by `<column>_label` in the chosen language and, where the desktop's groups file gives one, `<column>_group` (the analysis group, PA-42). "Not asked" and "not answered" stay distinct; erased households are empty numbered rows. A run's file keeps the `change` column. Dates are ISO dates; numbers carry no grouping.
+**What a file holds** (engineering defaults). One table per file family: `households` and `persons` as desktop-exports section 2, limited to the field groups chosen (at most the series' groups). Column 1 is `save_id`. In CSV, each coded column is followed by `<column>_label` in the chosen language and, where the desktop's groups file gives one, `<column>_group` (the analysis group, PA-42). In Excel, made for people to read: headers in the chosen language, each coded field shown as its label and its group (no code columns), and a first sheet "About this file" with the save ID, purpose, "up to date as of" time and reference, counts, and every column's plain header beside its machine name and meaning. "Not asked" and "not answered" stay distinct; erased households are empty numbered rows. A run's file keeps the `change` column. Dates are ISO dates; numbers carry no grouping.
 
-**Splitting.** Excel: one workbook per table; a sheet holds at most 1,000,000 data rows under its header, and a larger table continues on `persons_2`, `persons_3` in the same workbook. CSV: each part holds at most 1,048,576 lines including the header, so every part opens in Excel; parts are numbered. Limits are configuration, set small in unit tests.
+**Splitting.** Excel: one workbook per table; a sheet holds at most 1,000,000 data rows under its header, and a larger table continues on `persons_2`, `persons_3` in the same workbook. When a save holds more than `desk.save_excel_split_rows` person rows (300,000), Excel is written as one workbook per district instead, named with the district's code, because a statewide workbook is too large for ordinary computers and 32-bit Excel to open (the dialog says so). CSV: each part holds at most 1,048,576 lines including the header, so every part opens in Excel; parts are numbered. Limits are configuration, set small in unit tests.
 
 **Watermark.** File and part names `cc-<save_id>-<table>[-<part>].<ext>`; the `save_id` column in every row; in Excel, the core title and a custom property `cc_save_id`. A CSV ZIP also holds `about.txt`: save ID, purpose code, field groups, row counts, as-of epoch and ledger number, time. Nothing else identifies the holder.
 
-**Protection.** Default: Excel's agile encryption (AES-256), or every CSV part as an AES-256 entry of one ZIP. The password is 20 characters from an alphabet without look-alike characters, made on the computer, shown once with a Copy button; the clipboard is cleared after 120 seconds if it still holds it. It is never stored, logged or sent. A plain file needs a reason code; the dialog says plainly that anyone holding the file can read it.
+**Protection.** Default: Excel's agile encryption (AES-256), or every CSV part as an AES-256 entry of one ZIP. The password is 16 characters in four groups of four (for example `K7MP-R2XQ-9HTD-W4NB`), from capital letters and digits without look-alike characters (about 80 bits), made on the computer, shown once in large type with a Copy button and "If you lose this password, save the file again; this one cannot be opened."; the clipboard is cleared after 120 seconds if it still holds it. It is never stored, logged or sent. A plain file needs a reason code; the dialog says plainly that anyone holding the file can read it.
 
 **Record before write.** The save ID (UUID version 7) is made on the computer. The writer streams the file through SHA-256 into a staging file in the app's own folder, encrypted with a key held only in memory. The desktop then calls the save route; only after the server answers does the main process write to the chosen place, hash the written copy, compare it with the recorded hash and delete the staging file. Any refusal deletes the staging file and writes nothing. The renderer never receives a path outside the app's folder.
 
@@ -97,9 +98,9 @@ Additive; the application login never deletes. Both tables are append-only excep
 | `desk_file_save` (new) | `id` uuid (the save ID, made on the computer); `member_id`, `computer_id`, `series_id`, `run_id` uuid; `source` text `dataset` or `run`; `as_of_epoch` integer; `as_of_ledger_no` bigint; `field_groups` text[]; `format` text `xlsx` or `csv_zip`; `protection` text `password` or `none`; `plain_reason` text, null unless `none`; `purpose` text code; `language` text `en` or `kn`; `households`, `persons` integer; `parts` jsonb (name, table, rows, bytes, sha256 each); `app_version` text; `recorded_at` timestamptz; `deleted_reported_at` timestamptz; `deleted_how` text `deleted_every_copy` or `never_written` | Primary key `id`. Index (`member_id`, `recorded_at`); (`series_id`). UPDATE granted only on `deleted_reported_at` and `deleted_how`, from null only, enforced by a trigger. |
 | `desk_file_erasure_notice` (new) | `id` uuid; `save_id` uuid; `household_id` uuid; `erased_ledger_no` bigint; `raised_at` timestamptz | Unique (`save_id`, `household_id`). Index (`save_id`). Insert only, by the worker. |
 
-- **`config`**: `desk.save_sheet_rows` 1000000; `desk.save_csv_lines` 1048576; `desk.save_reminder_days` 30 (engineering defaults).
+- **`config`**: `desk.save_sheet_rows` 1000000; `desk.save_csv_lines` 1048576; `desk.save_excel_split_rows` 300000; `desk.save_reminder_days` 30 (engineering defaults).
 - **Grants**: `census_desk` SELECT, INSERT and the two named UPDATE columns on `desk_file_save`, SELECT on `desk_file_erasure_notice`; `census_reader` SELECT on both (S69's register).
-- **`job_schedule`**: `desk.erasure_notices` every 10 minutes; its marker, the last ledger number read, in `job_schedule.state`.
+- **`job_schedule`**: `desk.erasure_notices` every 60 minutes (erasures are rare and notices are not urgent; it reads only ledger entries after its marker, by primary key); its marker, the last ledger number read, in `job_schedule.state`.
 - **Notice rule.** For each `household.erased` event after the marker, a save gets a notice when the household was in it: for `dataset`, in the series' scope as of the save's ledger number and received at or below it; for `run`, a member of that run. A save made after the erasure gets none.
 - **Local dataset**: S65's `saved_file` (`save_id`, `series_id`, `run_id`, `created_at`) gains `file_names`, `path` (read only by the main process), `written` (`written` or `not_written`), `last_reminded_at`, `deleted_reported_at`; local schema version one up.
 
@@ -123,7 +124,10 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | Saved files | Exports, "Saved files" | List shape | "No files saved from this computer yet." | Local list shown; notices and actions say they need the server | "Could not check for notices." with Try again |
 | Home cards | Home (S61) | Shape | No card | Card hidden | Card hidden; Saved files shows the error |
 
-- **Save steps**: What (the whole verified dataset, or the series' latest verified run with its window and counts; an earlier run cannot be saved, because the local dataset holds only the latest state of each household); Fields (groups as checkboxes, only those of the series; named and contact say what they add); Format and protection (Excel or CSV; "Protect with a password" on by default; turning it off asks for a reason); Purpose (one choice from the list); Where (the operating system's dialog); Done (the password once, file names, the save ID, "Write the password down or pass it on separately from the file").
+- **Save dialog**, one screen with the common choice already made: the whole download, all its fields, Excel, protected with a password. It shows in words what will be saved ("Shivamogga district: 12,345 households and 54,321 people, with names") and asks only the purpose (one choice from the list) and, on Save, the place (the operating system's dialog, opening at Documents; a pen drive appears there too). "More choices" opens the rest: only the latest update (the series' latest verified run with its window and counts; an earlier run cannot be saved, because the local dataset holds only the latest state of each household); fewer fields (only those of the series; named and contact say what they add); CSV; no password (asks for a reason).
+- **Done**: the password once, the file names, the save ID, "Write the password down or pass it on separately from the file", and where it opens: protected Excel in Excel 2010 or later, Excel for Mac 2011 or later, or LibreOffice, not in Google Sheets, Excel on the web or Excel 2007 or older; a CSV ZIP with 7-Zip (free), not Windows' own Extract.
+- **Help** page "Saving and opening protected files": opening on another computer, the password, pen drives, Kannada in LibreOffice (choose UTF-8), what to do if a file is lost.
+- **Notices** are read from the server when Home or Saved files opens, at most once in 5 minutes; never on a timer.
 - **Saved files**: one row per save: date, purpose, format, protection, rows, save ID, state (Saved, Not written, Erased families inside, Reported deleted). Row actions: "I have deleted every copy", "Delete the file for me" (only where the file is still at its place and its hash is unchanged).
 - **Home**: "A family was erased from {n} files you saved. Delete them and tell us." stays until each save is reported deleted. "{n} files saved more than 30 days ago. Delete the ones you no longer need." once each 30 days.
 - Keys under `saveFile.*`, `savedFiles.*`, `homeSaves.*`. Every control works by keyboard; focus order follows the steps.
@@ -140,7 +144,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 
 | Test | Level and tool | Expected |
 | --- | --- | --- |
-| Round trip, each format | Vitest in the main process, fixture `desk-series-kn` (2,000 households, Kannada and English names) | Excel with password, Excel plain, CSV ZIP, CSV plain: read back gives 0 differing cells, Kannada intact, codes, labels as the code lists and groups as the groups file |
+| Round trip, each format | Vitest in the main process, fixture `desk-series-kn` (2,000 households, Kannada and English names) | Excel with password, Excel plain, CSV ZIP, CSV plain: read back gives 0 differing cells, Kannada intact, codes (CSV), labels as the code lists and groups as the groups file |
 | Row limits | Vitest with limits set to 1,000 and 1,048; nightly at the real limits with 1,048,577 synthetic person rows | Sheets never over the limit; CSV parts never over it; total rows equal the source (0 lost, 0 repeated) |
 | Protection detectable | Vitest and a Python check (`msoffcrypto-tool`, `pyzipper`) in CI | The Excel file is an encrypted container and fails to open without the password; every ZIP entry is AES-256; both open with it |
 | Watermark | Vitest | The save ID in every name, in every row and in the Excel properties |
@@ -151,6 +155,11 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | Permissions | Generated (S23) | 3 routes × every role and the five special callers; a phone session refused on all 3 |
 | Canary | CI | 0 marked values in audit, logs and notices; no password in any log |
 | Procedure | `check-runbooks` | The page passes |
+| Dialog defaults | Component | The dialog opens with the whole download, its fields, Excel and a password chosen; Save is enabled once a purpose is picked |
+| Excel for people | Vitest, read back with a reader library | Headers in the chosen language, labels and groups and no code columns, the "About this file" sheet with every column's machine name; CSV holds codes, labels and groups |
+| District split | Vitest with the split set to 1,000 rows, fixture over 3 districts | One workbook per district; per-district totals equal the source; every name carries the save ID |
+| Password | Vitest | 10,000 passwords: 16 characters in four groups, 0 look-alike characters, 0 repeats |
+| Notice traffic | End to end, request log | Notices read only on opening Home or Saved files, at most once in 5 minutes; 0 reads while idle |
 
 ## Failure scenarios
 
@@ -163,6 +172,10 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | The recipient cannot open an AES ZIP | `about.txt` and the procedure name a tool that can; or the person saves Excel instead |
 | The grant expires mid-flow | `grant_required` (S58's lock answer); nothing written |
 | A household is erased after a save | A notice within one job run; Home asks for deletion until reported |
+| The password is lost | The file stays unreadable; the person saves again (a new save ID); Saved files offers to report the old one deleted |
+| The other computer has Excel 2007, Google Sheets or Excel on the web | It cannot open a protected file; the Done screen and Help name what can (Excel 2010 or later, LibreOffice) |
+| Antivirus or mail removes an encrypted ZIP | Help suggests protected Excel instead; the register still holds the save |
+| A statewide Excel save | Written one workbook per district so each opens on an ordinary computer |
 
 ## Acceptance criteria
 
@@ -178,6 +191,12 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 - [F] On a Windows and a Mac test computer, Excel opens a password-protected file with its password and shows Kannada correctly, and a CSV ZIP opens with the tool the procedure names. Gate G4.
 - [F] A person follows `saved-files-and-pen-drives.md` with an encrypted pen drive and records each step as done. Gate G4.
 - [X] Saving the statewide dataset of `analytics-30l` (30 lakh people) as protected Excel finishes in under 30 minutes on a stated test computer (engineering default). Stand-in: `analytics-1l` on CI's Windows runner, scaled. Gate G4.
+- [A] The Save dialog opens with the whole download, its fields, Excel and a password already chosen, so a save needs only a purpose and a place.
+- [A] Excel files show headers in the chosen language, labels and groups without code columns, and an "About this file" sheet listing every column's machine name; CSV files hold codes, labels and groups.
+- [A] Above the split threshold, Excel is written one workbook per district, with per-district totals equal to the source (0 lost, 0 repeated) and the save ID in every name.
+- [A] 10,000 generated passwords are each 16 characters in four groups of four, with 0 look-alike characters and 0 repeats.
+- [A] The desktop reads notices only when Home or Saved files opens, at most once in 5 minutes, and sends 0 notice requests while idle.
+- [F] A person who is not technical saves a protected Excel file to a pen drive, opens it on another computer with Excel 2010 or later or LibreOffice using the password, and sees Kannada correctly, with only the Done screen and the Help page. Gate G4.
 
 ## Completion conditions
 
@@ -200,7 +219,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 | ID | Effect on this stage |
 | --- | --- |
 | OQ-37 | Input with stand-in before G4: how erasure applies to saved files, and the purposes' wording; notices and the holder's statement until then |
-| OQ-36 | Default adopted: only owners, super admins, admins and the data team hold export rights |
+| OQ-36 | Resolved 2026-12-21: a `viewer` may hold `export` for the profile group only; the server refuses it named and contact groups |
 | OQ-16 | Input with stand-in: Kannada wording awaiting review |
 
 ## Master plan sections implemented
@@ -226,4 +245,6 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning revalidation (owner's message of 18:44: simple, no added load). The six save steps became one dialog with defaults and "More choices"; Excel is laid out for people (headers in the chosen language, labels, an "About this file" sheet) while CSV keeps codes; large Excel saves split by district; a 16-character password in groups; where each file opens; notices read without polling and the job made hourly; the `viewer` role applied. No criterion was weakened. No code exists.

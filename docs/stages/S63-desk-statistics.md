@@ -8,7 +8,7 @@ Phase 8: Reading and counting (master plan Part 22; PA-40). Template and rules: 
 
 ## Goal and why it is needed
 
-**Goal.** A desk user with the `stats` right builds a table on the Statistics screen: any number of filters over place, household, person and added-question dimensions, grouped by up to two of them, with counts of households and people, percentages of the filtered total, the denominators, and "not asked", "not said" and "unknown" shown apart. The server answers from S48's summary tables when it can and from the register otherwise, within 20 seconds, with the ledger number and refresh time. Below taluk level, small cells are hidden from people without the `records` right. A table is saved to CSV or PDF, and each save is audited. The summary refresh runs in production and the proof indexes exist as migrations. Whether an analysis table is needed is decided by measurement, not added by default.
+**Goal.** A desk user with the `stats` right builds a table on the Statistics screen: any number of filters over place, household, person and added-question dimensions, grouped by up to two of them, with counts of households and people, percentages of the filtered total, the denominators, and "not asked", "not said" and "unknown" shown apart. The server answers from S48's summary tables when it can and from the register otherwise, within 20 seconds, with the ledger number and refresh time. Below taluk level, small cells are hidden from people without the `records` right. A table is saved to CSV or PDF, and each save is audited. The summary refresh runs in production only while the desktop is being used, from its ledger marker and a bounded amount per run, so a desktop nobody uses costs one one-row read every 10 minutes; the proof indexes exist as migrations. Whether an analysis table is needed is decided by measurement, not added by default.
 
 **Why.** Part 22: "Counts by district, taluk, hobli, village, constituency, sub-community, ration card type, age, gender, education, occupation, economic status, collector, date. Any two crossed into a table", with the small-number control, "Counting is done on the server" and "Figures carry the time they were last refreshed". PA-42: analysis groups (for example "educated", or several districts counted as one region) are kept with the desktop, in its own groups file, and never touch the phone app or the form. Design: [desktop-data-access.md](../architecture/desktop-data-access.md) section 4.
 
@@ -18,7 +18,7 @@ Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master 
 
 **In scope.**
 
-- Switching on `reports.refresh` in production (`report_summaries_enabled` true), only after `reports.rebuild_all` has filled the summaries and a comparison shows 0 differences.
+- Switching on `reports.refresh` in production (`report_summaries_enabled` true), only after `reports.rebuild_all` has filled the summaries and a comparison shows 0 differences; the refresh works only while the desktop is in use (refresh on demand, below).
 - S48's proof indexes as migrations, one per migration, created concurrently, rehearsed on a restore target.
 - `GET /v1/reports/totals`, desk process only, action `reports.filtered`, grant right `stats`; the summary or register path; the 10-minute cache; the small-number rule with the second-smallest-cell rule; the save mode for files.
 - Analysis groups from the desktop's own groups file, `data/reference/reports/analysis-groups.json`, and the dimension `lives_where` (here, elsewhere in Karnataka, outside Karnataka).
@@ -57,30 +57,32 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 
 ## Implementation activities
 
-1. **Switch-on runbook** `ops/runbooks/report-summaries-on.md` (S46's page form) and its script: run `reports.rebuild_all` on production with the job enabled for that run only; run `tools/analytics-proof/compare-summaries` (every summary total against a brute-force register count); only at 0 differences set `report_summaries_enabled` true by a release (config change with audit), and watch two refresh cycles. Rehearsed first on a restore target.
+1. **Switch-on runbook** `ops/runbooks/report-summaries-on.md` (S46's page form) and its script: run `reports.rebuild_all` on production once, in the night window the runbook names (after 00:30 Indian time, when phones rarely send), with the job enabled for that run only and S48's measured time (under 30 minutes for 30 lakh people) as its budget; run `tools/analytics-proof/compare-summaries` (every summary total against a brute-force register count) as `census_reader` on the standby where there is one; only at 0 differences set `report_summaries_enabled` true by a release (config change with audit), and, with `report_demand` set awake for the day, watch two refresh cycles. Rehearsed first on a restore target.
 2. **Index migrations.** One Alembic revision per index of S48's list not yet present: `op.execute` inside `autocommit_block()`, `CREATE INDEX CONCURRENTLY IF NOT EXISTS` with the contract's name, run by the release login; after it, a check of `pg_index.indisvalid`. If invalid, the migration fails and the runbook's retry drops only that invalid index (the one drop allowed, of an index the failed revision made) and runs again. Each rehearsed on a restore target with last night's backup, timed (PA-13).
 3. **Dimensions** `server/app/modules/reports/dimensions.py`: one entry per dimension code with its level (place, household, person, added), column or expression, code list, the summary tables that hold it, and whether it may group. Place: `district`, `taluk`, `hobli`, `village`. Household: `sub_community`, `ration_card_type`, `income_band`, `land_band`, `house_tenure`, `house_type`, `consent_contact`, `status`, `collection_day`, `collector` (admins and above), `form_version`, `at_home`. Person: `gender`, `age_band`, `relation`, `marital_status`, `education`, `education_group`, `studying`, `study_class`, `work`, `lives_where`. Added: `aq.<question_code>`.
 4. **Analysis groups**: read from `data/reference/reports/analysis-groups.json` (a reviewed file with a version number, published by the technical team like the form files; PA-42) into a code-to-group map per code list, and a district-to-region map; `<list>_group` dimensions become a CASE expression built from that map, and `region` a CASE over the household's district. A code with no group counts under "no group", never hidden. Changing the file changes no stored data; every answer names the groups version it used. Location is always the household's own area: there is no question about where a member lives beyond `lives_where`.
 5. **Answer states.** Every dimension carries the codes `not_asked` (question not in the household's form version or not shown by its condition), `not_said` (the "not said" option) and `unknown` (no value, or age with neither birth date nor stated age).
-6. **Planner** `server/app/modules/reports/totals.py`: parse and validate; if every dimension and filter is in one summary table, and status is not used, read it; else build one register query on `census_reader` with the area condition first, then coded conditions, joining `person` to `household` when both levels are used. Count `households` (distinct) and `persons` (people of those households, or matching people when a person dimension is used). The counted filter (S27) applies unless `status` is a dimension or filter.
+6. **Planner** `server/app/modules/reports/totals.py`: parse and validate; if every dimension and filter is in one summary table, and status is not used, read it, unless the summaries' mark is more than `report_summary_stale_minutes` (60) behind the reader's head and the query lies within one district, when the register answers instead (bounded to one district); a wider query answers from the summaries with their time and the words "Summaries are being brought up to date"; else build one register query on `census_reader` with the area condition first, then coded conditions, joining `person` to `household` when both levels are used. Count `households` (distinct) and `persons` (people of those households, or matching people when a person dimension is used). The counted filter (S27) applies unless `status` is a dimension or filter.
 7. **Small numbers** `suppress.py`: for callers without `records`, when the query's area or a place dimension is hobli, village or ward, every cell from 0 to 4 becomes `lt5`; then, repeatedly until nothing changes, in any row or column (margins counted as a row or column total that is shown) with exactly one hidden cell, the next smallest cell of that row or column is hidden too, so no hidden cell can be worked out by subtraction (desktop-access-control section 4); a shown total under 5 is itself hidden; percentages of hidden cells are hidden; margins stay as computed.
-8. **Cache**: in memory in the desk process, 10 minutes, key = (normalised query, caller's area set, `records` or not, ledger head). Saves bypass the cache.
+8. **Cache**: in memory in the desk process, 10 minutes, key = (normalised query, caller's area set, `records` or not, groups version, source mark). For a summary answer the mark is the summaries' refresh mark, which moves at most every 10 minutes; a register answer is kept for 10 minutes whatever commits meanwhile, and states the ledger number it read (keying it by the ledger head, which moves every second during collection, would make the cache useless). A save reuses a cached answer, whose ledger number the file states; the save is audited either way.
 9. **Route**: registry entry `client: desk`, action `reports.filtered` (S58 switched its cells on), `desk_right: stats`, `desk_load: heavy` (S58's limiter counts it against `desk_heavy_queries_max`); OpenAPI snapshot; contract entry built.
 10. **Measurement**: run Q31 to Q34 and Q01 to Q21 through the route on `analytics-30l` with the indexes. If every one meets its limit, no analysis table. If any misses, stop the stage at IMPLEMENTED, record the timings, and add an open question for the owner proposing a worker-filled analysis table; none is added in this stage.
 11. **Statistics screen** and **save** (UI below); main-process save dialog helper (the operating system's dialog, paths kept in the main process), CSV writer and PDF through a hidden window's `printToPDF`.
 12. Tests, documents, FIELD-VERIFICATION rows.
 
+**Refresh on demand** (engineering default; the owner asked on 2026-12-21 that the desktop add no server load). S48's `reports.refresh` gains a second condition: it works only while `report_demand.wanted_until` is in the future. The desk process sets `wanted_until` to now plus `report_refresh_wake_hours` (24) when it answers a statistics, map, chart or freshness request, at most once every 10 minutes (an in-memory throttle: at most 144 one-row writes a day while in use, 0 when unused). Otherwise each run reads that one row and returns, with no ledger walk and no recompute. When it works, it walks the ledger from its marker as S48 built it, recomputing only the (hobli or taluk, day) cells touched, at most `report_refresh_max_cells` (5,000) a run; while cells remain it runs again after 1 minute, else every 10 minutes. After a quiet month of collection (about 10 lakh ledger entries touching about 70,000 cells, an estimate to measure) it catches up in about 14 runs; meanwhile answers show how far the summaries have reached, and the planner reads the register within a district (activity 6).
+
 ## Files and modules
 
-- `server/app/modules/reports/` (`dimensions.py`, `groups.py`, `totals.py`, `suppress.py`, `cache.py`, `routes_totals.py`); `server/migrations/` (index revisions); `server/tests/reports/test_totals*.py`, `test_suppress.py`.
+- `server/app/modules/reports/` (`dimensions.py`, `groups.py`, `totals.py`, `suppress.py`, `cache.py`, `demand.py`, `routes_totals.py`); `server/app/worker/jobs/reports_refresh.py` (the demand condition and the cell bound); `server/migrations/` (index revisions); `server/tests/reports/test_totals*.py`, `test_suppress.py`.
 - `tools/analytics-proof/compare-summaries`; `ops/runbooks/report-summaries-on.md`, `ops/runbooks/report-indexes.md`.
 - `data/reference/permissions/routes.yaml`; the OpenAPI snapshot; `docs/contracts/reports-v1.md`.
 - `apps/desktop/main/reports/totals.ts`, `save-aggregate.ts`; `apps/desktop/renderer/screens/statistics/` (`StatisticsScreen.tsx`, `FilterBuilder.tsx`, `TotalsTable.tsx`, `PrintTable.tsx`); `apps/desktop/renderer/i18n/en.json`, `kn.json`; `apps/desktop/tests/statistics/`.
 
 ## Database changes
 
-- No new table or column. Indexes: every entry of S48's recorded list not yet present, one revision each, concurrent. The list itself is in the contract; this stage does not invent indexes.
-- `config`: `report_summaries_enabled` true on production after activity 1; `desk_totals_cache_seconds` 600; `desk_small_cell_limit` 5 (engineering defaults).
+- One new table, `report_demand` (one row: `id` 1, `wanted_until` timestamp with zone, `updated_at`); `census_desk` UPDATE on it, the worker's login SELECT; no other new table or column. Indexes: every entry of S48's recorded list not yet present, one revision each, concurrent. The list itself is in the contract; this stage does not invent indexes.
+- `config`: `report_summaries_enabled` true on production after activity 1; `desk_totals_cache_seconds` 600; `desk_small_cell_limit` 5; `report_refresh_wake_hours` 24; `report_refresh_max_cells` 5000; `report_summary_stale_minutes` 60 (engineering defaults).
 - No analysis table, materialised view or column store unless an amendment follows the measurement.
 
 Phone database: none.
@@ -124,7 +126,10 @@ Phone database: none.
 | Analysis groups | Interface | "Educated" equals the sum of its member codes; a region equals the sum of its districts; a code with no group counts under "no group" |
 | Answer states | Interface | Not asked, not said and unknown are separate cells for a core and an added question |
 | Small numbers | Unit and interface | Below taluk, without `records`: every 0 to 4 cell is `lt5`; a row with one hidden cell hides its next smallest; a column with one hidden cell hides its next smallest; on 50 random two-dimension crosses, a solver using the shown cells and margins recovers 0 hidden values; with `records` nothing hidden; at taluk and above nothing hidden |
-| Cache | Interface | Same query and head within 10 minutes: one database query; a new ledger head: a new query; another caller's scope: never served |
+| Cache | Interface | Same query within 10 minutes: one database query, also while 500 households arrive; a new summary mark: a new query; another caller's scope or right: never served; a save of a cached answer: 0 extra queries and 1 audit entry |
+| Refresh on demand | Integration, injected clock | With no desk request for 24 hours, 6 refresh runs read only `report_demand` (0 ledger reads, 0 cell writes); one statistics request wakes it; 12,000 touched cells are caught up in 3 runs, 1 minute apart; summaries then equal the register (0 differences) |
+| Stale summaries | Interface | Summaries 2 hours behind: a taluk query answers from the register with the newest counts; a statewide query answers from the summaries with their time and the catching-up words |
+| Correction across districts | Interface | A household corrected from one district to another leaves the first district's cells and joins the second's within one refresh run, on both paths |
 | Timeout and limits | Interface | A planted slow query ends at 20 seconds with `query_timeout`; a fifth heavy query gives `try_later` |
 | Permissions | Generated (S23 pattern) | All roles, no `stats` right, a phone session, five special callers |
 | Measurement | Command on `analytics-30l` | Q01 to Q21 and Q31 to Q34 through the route, 5 runs each |
@@ -137,7 +142,9 @@ Phone database: none.
 | The comparison before switch-on shows differences | The switch stays off; `reports.rebuild_all` repairs and the comparison runs again; differences that remain are a severity 2 problem |
 | An index build fails or is left invalid | The revision fails; the runbook retry removes only that invalid index; collection is unaffected |
 | Q31 to Q34 miss their limit | The stage stops at IMPLEMENTED with timings; an open question is raised; no table is added silently |
-| A summary lags the register | The answer says its refresh time; the person may add `status` or a village to read the register |
+| A summary lags the register | The answer says its refresh time; within one district the register answers once the lag passes 60 minutes |
+| Nobody used the desktop for weeks | The refresh slept; the first statistics request wakes it and it catches up a bounded number of cells a minute; collection is untouched |
+| The desk process cannot write `report_demand` | The answer is still given; the refresh stays asleep and summaries say their time; the error is logged once |
 | A code list changes its groups | The next query uses the new map; past saved files keep their old figures and say so by their date |
 | The heavy-query limit is reached | `try_later`; sync is unaffected because the desk process has its own pool |
 
@@ -154,6 +161,9 @@ Phone database: none.
 - [X] Q31 to Q34 through the route answer in under 5 seconds on each of 5 runs on `analytics-30l`, or the stage stops with an open question and adds no analysis table. Stand-in: `analytics-1l` on the standard CI runner with the same limit. Gate G4.
 - [X] Q01 to Q21 through the route answer in under 5 seconds on each of 5 runs, on the standby. Stand-in: `analytics-1l` and the compose `standby` profile. Gate G4.
 - [F] The data team checks 10 tables against their own expectations on the test server, including one cross with hidden cells, and records the result. Gate G4.
+- [A] With no desk request for 24 hours the summary refresh does 0 ledger reads and 0 cell writes across 6 runs; one statistics request wakes it, it catches up 12,000 touched cells in at most 3 runs of at most 5,000 cells, and summaries then equal the register (0 differences).
+- [A] A repeated query within 10 minutes costs 1 database query while households keep arriving, a save of a cached answer costs 0 more, and with summaries more than 60 minutes behind a query within one district is answered from the register.
+- [A] A household corrected from one district to another moves between the two districts' cells within one refresh run (both paths).
 
 ## Completion conditions
 
@@ -164,7 +174,7 @@ Phone database: none.
 ## Documentation updates
 
 - `docs/contracts/reports-v1.md`; OpenAPI snapshot; `routes.yaml`.
-- `docs/data-dictionary.md` (indexes, config). `docs/architecture/data-model.md` section 2 (summaries switched on) and section 11.
+- `docs/data-dictionary.md` (indexes, config, `report_demand`). `docs/architecture/data-model.md` section 2 (summaries switched on) and section 11.
 - `docs/architecture/screen-map.md` (desktop Statistics); `ops/runbooks/`; `docs/FIELD-VERIFICATION.md`.
 
 ## Handoff
@@ -181,7 +191,7 @@ Phone database: none.
 | D5 | Input with stand-in: synthetic villages for village tables |
 | D14 | Input with stand-in: stated hardware for the full timings |
 | OQ-38 | Default adopted: the standby where the host gives one |
-| OQ-36 | None until decided; an analyst role would need a `reports.filtered` cell |
+| OQ-36 | Answered: S58 gives `viewer` the `reports.filtered` cell for their districts; the collector dimension stays admins and above |
 
 ## Master plan sections implemented
 
@@ -193,11 +203,11 @@ Phone database: none.
 - [ ] 1 Summary switch-on runbook and rehearsal
 - [ ] 2 Index migrations
 - [ ] 3 Dimensions
-- [ ] 4 Analysis groups and lives district
+- [ ] 4 Analysis groups and lives where
 - [ ] 5 Answer states
 - [ ] 6 Planner
 - [ ] 7 Small numbers
-- [ ] 8 Cache
+- [ ] 8 Cache, and the refresh on demand
 - [ ] 9 Route, registry, OpenAPI, contract
 - [ ] 10 Measurement and the analysis-table rule
 - [ ] 11 Statistics screen and saves
@@ -207,4 +217,4 @@ Phone database: none.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first): 2026-12-21, planning revalidation (no code): summary refresh on demand (asleep while the desktop is unused, bounded catch-up), one-row table `report_demand`, the stale-summary rule, the cache keyed by the source mark, saves reuse the cache, the switch-on rebuild in the night window with the comparison on the standby, `lives district` removed from the progress line (PA-42 revised); tests and three criteria added.

@@ -24,6 +24,7 @@ Requirement codes delivered here: none; supports PA-40, PA-41 and master plan Pa
 - The outside firm's brief for the desktop, the findings and their fixes.
 - The hosted load run with the desk loop, with and without the standby; the statewide export timing; OQ-38's answer.
 - The desktop release candidate, the release runbook for named users, the desktop acceptance record, the G4 lines in FIELD-VERIFICATION.
+- Proof of the owner's three conditions of 2026-12-21 18:44: separation from the phone app (`check-separation`), no added server load (measured requests from idle windows and downloads), and simple use (a walkthrough by people who are not technical, and the native Kannada review).
 
 **Out of scope.**
 
@@ -57,7 +58,7 @@ Reached through them (TESTED before this stage starts): `desk_grant`, `desk_comp
 
 ## Read first
 
-- [desktop-application.md](../architecture/desktop-application.md) sections 4, 5, 7 and 8; [desktop-access-control.md](../architecture/desktop-access-control.md) (all); [desktop-data-access.md](../architecture/desktop-data-access.md) sections 5 and 6; [desktop-exports.md](../architecture/desktop-exports.md) sections 3 to 5.
+- [desktop-application.md](../architecture/desktop-application.md) sections 4, 5, 7, 8, 9, 10 and 11; [desktop-access-control.md](../architecture/desktop-access-control.md) (all); [desktop-data-access.md](../architecture/desktop-data-access.md) sections 5 and 6; [desktop-exports.md](../architecture/desktop-exports.md) sections 3 to 5.
 - [test-strategy.md](../architecture/test-strategy.md) sections 2, 4, 5 and 6; [release-and-operations.md](../architecture/release-and-operations.md) sections 3, 5 and 10; [security.md](../architecture/security.md) sections 6, 7 and 9.
 - [ADR-0029](../decisions/0029-builds-signing-distribution-and-over-the-air-updates.md), [ADR-0028](../decisions/0028-toolchain-versions-and-the-upgrade-rule.md), ADR-0044 to [ADR-0048](../decisions/0048-desktop-workload-isolation.md), [ADR-0018](../decisions/0018-verification-classes-statuses-and-release-gates.md).
 - Master plan Part 16 (test 9, the severity table), Part 22 (all). ROADMAP, release gates (G4).
@@ -71,13 +72,15 @@ Reached through them (TESTED before this stage starts): `desk_grant`, `desk_comp
 4. **Secrets probes**: canary access and refresh tokens and a canary key part; searched in renderer storage, a renderer heap snapshot, the app's logs, crash dumps and the clipboard after each flow.
 5. **Local data probes**: open a dataset with the local secret alone; after the computer is revoked; after the grant ends; after a 12-hour session ends.
 6. **Pinning probe**: an intercepting proxy with another key, and one with the spare key; the update host's own checks.
-7. **Desk attack suites** in `tools/security/attack`: suite 14 `desk-routes` (every desk route generated from `routes.yaml` × the seven roles in and out of area, own and not own, the five special callers, a phone session, a desk session on a revoked computer, an expired grant); suite 15 `desk-data` (profile-only holders asking for named or contact columns by every route; cells below taluk for `stats` only; contact numbers of households without consent; search terms looked for in access logs, audit, URLs and the proxy's log; saving, completing or pulling another person's series and run).
+7. **Desk attack suites** in `tools/security/attack`: suite 14 `desk-routes` (every desk route generated from `routes.yaml` × the seven roles and `viewer` in and out of area, own and not own, the five special callers, a phone session, a desk session on a revoked computer, an expired grant); suite 15 `desk-data` (profile-only holders asking for named or contact columns by every route; cells below taluk for `stats` only; contact numbers of households without consent; a `viewer` asking for named or contact exports or the audit by every route; a number whose only role is `viewer` at the phone's OTP route (answered as not invited); search terms looked for in access logs, audit, URLs and the proxy's log; saving, completing or pulling another person's series and run).
 8. **Read-only proof** `tools/desk/check-read-only`: every route with `client: desk` is mapped to the tables it may write (desk tables and audit only); a database check that the desk process's logins (`census_reader`, `census_desk`; S58) hold no INSERT, UPDATE or DELETE on submission, ledger, register, version and history tables.
 9. **Outside test brief** `docs/test-records/security/outside-test-brief-desktop.md`: scope (the packaged desktop on Windows and Mac, the desk routes on the hosted test environment, the update host), rules as S52's brief, one synthetic account per role with desk grants, the latest suite run as a starting map. Findings into S52's register; fixes with a test that fails first.
-10. **Hosted load run** `tools/load/run --profile mixed-desk`, then `--profile mixed` for the baseline, each with and without the standby. The desk loop (PA-43; engineering default, about 10 desk users at once): 4 users running totals with two dimensions and trends, one call each 10 seconds; 2 users searching, one each 20 seconds; 2 users each pulling a full statewide export, then incremental runs every 10 minutes; 2 users browsing pages and opening records. Recorded: sync's 50th, 95th and 99th percentiles and errors, the desk routes' percentiles, `try_later` counts, the standby's lag, the reader's timeouts.
+10. **Hosted load run** `tools/load/run --profile mixed-desk`, then `--profile mixed` for the baseline, each with and without the standby where the host gives one (OQ-38; without one, the primary only). The desk loop (PA-43; engineering default, about 10 desk users at once): 4 users running totals with two dimensions and trends, one call each 10 seconds; 2 users searching, one each 20 seconds; 2 users each pulling a full statewide export, then incremental runs every 10 minutes; 2 users browsing pages and opening records. Beside the loop, 40 desktop clients left open, signed in and untouched, and 5 locked. Recorded: sync's 50th, 95th and 99th percentiles and errors, the desk routes' percentiles, `try_later` counts, the standby's lag, the reader's timeouts, and the requests per hour from the idle and locked clients and per full and incremental download (desktop-application section 10).
 11. **Statewide export timing** `tools/load/desk-export-timing`: a headless client using S65's download code creates a full series for the state, pulls about 300 chunks, applies them, sends the check value and waits for verified; measured from create to verified.
 12. **OQ-38** written in OPEN-QUESTIONS from the measured result: no standby needed, or a standby is a G4 requirement.
-13. **Release candidate and runbook**: S59's pipeline and publish guard make the desktop 1.0.0 installers; S59's `ops/runbooks/release-desktop.md` gains a part for G4: publish installers and the update feed only from CI after a second person's review; hand the download link only to named users with a grant; confirm each user's first sign-in on a bound computer.
+12a. **Separation proof** `tools/desk/check-separation`, on the release candidate against the first-release tag of S57: 0 changed files under `apps/mobile/` and `server/app/modules/signin/`; 0 changed `routes.yaml` entries with `client: phone`; 0 migrations that alter a column of a table the phone's routes write; the phone's full test suite and S51's phone scenarios pass on the release candidate; the desk process stopped, the phone suite still passes. Any exception must name its plan-amendments row.
+12b. **Walkthrough** by two senior administrators who are not technical, on real Windows computers, with only the app and its Help pages: install, first sign-in with the authenticator, a download, a protected Excel save to a pen drive, opening it on another computer, the idle lock, an update. Every point where a person stops for more than a minute is fixed in its owning stage or recorded with the reason. Then a native Kannada reader reviews every desktop string and Help page (OQ-16).
+13. **Release candidate and runbook**: S59's pipeline and publish guard make the desktop 1.0.0 installers; S59's `ops/runbooks/release-desktop.md` gains a part for G4: publish installers and the update feed only from CI after a second person's review; hand the download link only to named users with a grant, with a one-page start guide in English and Kannada and the name of the owner who resets authenticators; confirm each user's first sign-in on a bound computer.
 14. **Desktop acceptance record** `docs/release-records/desktop-acceptance.md` with the table below, and `tools/checks/desk-acceptance` (fails a row whose stage is not TESTED or whose named [A] criterion lacks a recorded passing result; lists [F] and [X] rows with their FIELD-VERIFICATION state). The G4 lines in FIELD-VERIFICATION.
 
 **Desktop acceptance.** One row per promise; each criterion is in the stage file named.
@@ -92,11 +95,15 @@ Reached through them (TESTED before this stage starts): `desk_grant`, `desk_comp
 | Records, search, every record opened logged; terms never in URLs | S61, [S62](S62-desk-search.md) | [A] `record.read_named` per opening; suite 15 finds 0 terms |
 | Statistics with the small-number rule | S63, [S67](S67-desk-maps-constituencies.md), [S68](S68-desk-charts-trends-collector-reports.md) | [A] 0 cells under 5 below taluk for `stats` only |
 | Exports: no record skipped or repeated; checked before the watermark moves | S64, S65 | [A] check value equality; resume after failure |
-| Local data unopenable after revocation | S65, S60 | [A] activity 5, 3 of 3 |
+| Local data unopenable after revocation | S65, S60 | [A] activity 5, 4 of 4 |
 | Saved files: purpose, watermark, server record first, erasure notices | [S66](S66-desk-saved-files-export-register.md) | [A] record before write; notices |
 | Maps of areas only; constituency links | S67 | [A] 0 coordinates; [X] real links |
 | Owners see runs, saves and alarms; audit search | S69 | [A] digest lines; audit timing [X] |
 | Collection not slowed (ADR-0048) | This stage | [X] hosted load run |
+| No added load from the desktop (owner, 18:44) | S59, S60, S65, S66 | [A] request counts in those stages; [X] idle and download traffic on the hosted run |
+| Completely separate from the phone app (owner, 18:44) | S59, S60, this stage | [A] `app-boundary`; `check-separation` |
+| Simple to use, in English and Kannada (owner, 18:44) | S59 to S69 | [F] walkthrough; native review |
+| The `viewer` role (OQ-36) | S58, S60 | [A] suites 14 and 15 |
 | Outside security test (Part 16 test 9) | This stage | [X] no serious finding open |
 | The lawyer's view; named users; the owner's sign-off | This stage | [F] G4 rows |
 
@@ -143,6 +150,8 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 | Load | `tools/load/run` | The criteria below |
 | Export timing | `desk-export-timing` | Under 30 minutes from create to verified |
 | Acceptance | `desk-acceptance` | Every row's stage TESTED and its [A] results recorded |
+| Separation | `check-separation` in CI | 0 changes outside the allow-list; phone suites pass with and without the desk process |
+| Idle traffic | `tools/load/run`, request counts per client | Idle open client at most 1 request an hour, locked client 0, a full download at most its parts + 8 |
 
 ## Failure scenarios
 
@@ -167,7 +176,7 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 - [A] `check-read-only` finds 0 desk routes and 0 desk logins able to write submission, ledger, register, version or history tables.
 - [A] `desk-acceptance` finds every row's delivering stage TESTED and every named [A] criterion with a recorded passing result.
 - [X] The outside firm's test of the desktop and the desk routes ends with no serious finding open (severity 1 or 2, or high or critical). Stand-in: suites 14 and 15 and activities 1 to 6. Gate G4.
-- [X] On the hosted test environment, S51's full load with the desk loop has 0 errors and sync's 95th percentile within 10 percent of the run without desk load and under 1 second, both with and without the standby. Stand-in: S51's sized stack with compose `standby`, recorded as provisional. Gate G4.
+- [X] On the hosted test environment, S51's full load with the desk loop has 0 errors and sync's 95th percentile within 10 percent of the run without desk load and under 1 second, both with and without the standby (with it only where the host gives one, OQ-38). Stand-in: S51's sized stack with compose `standby`, recorded as provisional. Gate G4.
 - [X] A full statewide export of 30 lakh people finishes from create to verified in under 30 minutes on the hosted test environment. Stand-in: `analytics-1l` on the sized stack, scaled and recorded as provisional. Gate G4.
 - [X] OQ-38 is answered in OPEN-QUESTIONS from the hosted measurement, and if a standby is required it is a G4 row that has passed. Stand-in: a provisional answer from the sized-stack run. Gate G4.
 - [X] The Windows installer's signature and the Mac build's Developer ID signature and notarisation verify on the release candidate. Stand-in: unsigned builds on test computers only. Gate G4.
@@ -176,6 +185,11 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 - [F] On one real Windows and one real Mac computer, a named user installs the signed build, signs in, and walks every desktop area once; the results are recorded. Gate G4.
 - [F] The release runbook's steps are recorded as done: installers and the update feed published only from CI after a second person's review, and links given only to named users. Gate G4.
 - [F] The owner signs the G4 checklist with the date. Gate G4.
+- [A] `check-separation` finds 0 changed phone files, phone routes or phone-written table columns since the first-release tag outside named plan-amendments rows, and the phone's suites pass with the desk process running and stopped.
+- [A] Suites 14 and 15 refuse a `viewer` every named or contact export and the audit on every route (0 successes), and the phone's OTP route answers a viewer-only number exactly as a number that is not invited.
+- [X] On the hosted run, each idle open desktop client sends at most 1 request an hour, each locked client 0, and each full download without faults at most its number of parts plus 8. Stand-in: the sized stack, recorded as provisional. Gate G4.
+- [F] Two senior administrators who are not technical complete the walkthrough of activity 12b on real Windows computers with only the Help pages, and every stop longer than a minute is fixed or recorded. Gate G4.
+- [F] A native Kannada reader approves every desktop string and Help page, and the corrections are made (OQ-16). Gate G4.
 
 ## Completion conditions
 
@@ -200,7 +214,8 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 | OQ-38 | Default adopted; answered here from the hosted measurement |
 | OQ-37 | Input with stand-in before G4: the lawyer's view of desk exports |
 | D14 | Input with stand-in: the sized stack until the hosted test environment and its standby exist |
-| OQ-36 | Owner decision, needed before G4 names its users; until answered, grants only to owners, super admins, admins and the data team |
+| OQ-36 | Resolved 2026-12-21: the desk-only `viewer` role; suites 14 and 15 attack it |
+| OQ-16 | Input with stand-in: desktop Kannada wording until the native reader's review |
 | D6 | Input with stand-in: named owners and desk users |
 
 ## Master plan sections implemented
@@ -222,6 +237,8 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 - [ ] 10 Hosted load run
 - [ ] 11 Statewide export timing
 - [ ] 12 OQ-38 recorded
+- [ ] 12a Separation proof
+- [ ] 12b Walkthrough and Kannada review
 - [ ] 13 Release candidate and runbook
 - [ ] 14 Desktop acceptance record and G4 lines
 - [ ] tests written and run; actual results recorded below
@@ -229,4 +246,6 @@ None new. Fixes to desktop screens keep their stage's screen checklist.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-21, planning revalidation (owner's message of 18:44). Added the separation proof, the idle and download traffic measures, the walkthrough by people who are not technical, the native Kannada review, the `viewer` attacks and the start guide, with tests and criteria. Corrected the acceptance table's local-data row to 4 of 4, matching its criterion. The load criterion's "with and without the standby" now adds "with it only where the host gives one": whether a standby exists is reserved to the owner (OQ-38), and a run on a standby that does not exist cannot be made. No code exists.
