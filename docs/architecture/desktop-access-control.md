@@ -1,0 +1,67 @@
+# Desktop access control, privacy and the law
+
+Who may use the desktop application, what each person may see and export, how it is logged and taken away, and what Indian data-protection law asks of it. The server decides every request; the desktop decides nothing. Decisions: ADR-0047; extends [security.md](security.md) (sections 2, 6, 8, 9) and ADR-0026. Built in S58, S60 and S69; checked in S70.
+
+## 1. Three locks on every desk request
+
+A desk request is answered only if all three pass, in the one permission check (ADR-0026), with the area limit inside the query:
+
+1. **A desk session** (`session.client_kind = desk`, reserved since S05) on a bound computer, not idle for 30 minutes, under 12 hours old. A phone session is refused on every desk route and a desk session on every phone route, by the route registry's `client` field (S02, PA-43).
+2. **The role and area rule**, exactly as in the app: the person's assignments decide the areas. A desk session never widens a role. A suspended or stopped member is refused at once (security.md section 2).
+3. **A desk grant** naming the rights below, given by an owner, not expired, not revoked.
+
+## 2. Desk grants
+
+| Right | Lets the person | Given by | Area |
+| --- | --- | --- | --- |
+| `stats` | Totals, percentages, crosses, trends, maps, summaries; below taluk level a cell under 5 is hidden (Part 22) | One owner | Their assignment areas |
+| `records` | Browse and search named records; open a household; see small cells | One owner | Their assignment areas |
+| `export` | Export series with the profile field group only (no names, no numbers) | An owner, confirmed by a different owner (approval kind `desk_export_grant`, ADR-0027) | Their assignment areas |
+| `export_named` | Add the named field group to their series | As `export` | Their assignment areas; the whole state only for owners and super admins (Part 22: nobody reaches statewide named data by default) |
+| `export_contact` | Add the contact field group: mobile numbers of households that consented to contact | As `export` | As `export_named` |
+| `audit` | Audit search, the export register, desk grant lists | Owners for owners and super admins only | State |
+
+- **Expected holders** (engineering default): owners, super admins and the data team, state; admins, their district or the state as assigned. Other senior people only if the owner adds the analyst role (OQ-36).
+- A grant lasts 180 days and is renewed by an owner after looking at the holder's export register; an expired grant stops every series (engineering default).
+- A grant is ended by any owner at once, with a reason; ending a grant, a suspension, or the end of the member's role stops every desk request and makes their local datasets unopenable (desktop-application section 5).
+- **Keep it simple** (owner instruction, 2026-12-21): no extra approval for each export run, each view or each saved file. The second owner is asked once, when the export right is given. Every run and every save is still logged and shown to owners.
+
+## 3. Field groups
+
+| Group | Holds | Who |
+| --- | --- | --- |
+| Area | Counts only, no rows | `stats` |
+| Profile | Area IDs to village, status, household and person coded answers, age band, analysis groups, collection day, form version, added answers | `export`; viewing needs `records` |
+| Named | Household reference, head's name, people's names, birth date or stated age | `records` to view; `export_named` to export |
+| Contact | Mobile numbers, only for households whose contact consent is yes | `records` to view the last four digits; full number on opening a household, logged; `export_contact` to export |
+| Not available on the desktop | Coordinates and accuracy, device IDs, flags, notes, submission bytes, name keys | Nobody. Owners may propose a coordinates rule later; it needs its own amendment (Part 22: "a map of single households would need its own decision") |
+
+Collector identities are shown to admins and above only, in the collector report (Part 22). The data team's desk use is limited to what its role reads in the app (engineering default).
+
+## 4. Small numbers and aggregation
+
+- Below taluk level, a cell under 5 is shown as "fewer than 5" to anyone without `records` (Part 22). Totals are computed after suppression so the hidden cell cannot be worked out from one table (engineering default: the second-smallest cell in the row is also hidden when only one is suppressed).
+- Maps colour districts and taluks only; hobli and village maps wait for their boundaries (D5) and follow the same rule.
+
+## 5. Audit and the owners' view
+
+Every desk action writes an audit entry with IDs and codes only (security.md section 9): sign-in and computer binding; each list page and each named record opened (`record.read_named`); each search (its kind, never its terms); each statistics query's filters as codes; each export run created, chunk served, run verified or failed; each file saved with its purpose and save ID; each grant given, renewed, ended. A reading alarm like the app's (security.md section 10) fires for more than 300 named records opened in an hour. Owners see in the daily digest: desk sign-ins, runs, saves and alarms. Audit is kept at least one year (master plan Part 10; the Rules' one-year minimum, section 6).
+
+## 6. Indian law: what is known, and what a lawyer must confirm
+
+Researched 2026-12-21 for planning. Not legal advice. The lawyer's review (D3) is widened to cover the desktop (OQ-37).
+
+| Point | What the sources say | Status |
+| --- | --- | --- |
+| The Digital Personal Data Protection Act, 2023 and Rules, 2025 | Rules notified November 2025; Board provisions in force; most duties of a data fiduciary (notice, security, breach reporting, retention, rights) start about 13 May 2027, during the count. A proposal to bring that forward was not found notified. | Verified from the Act and Rules text and government releases; the exact date: lawyer |
+| Who is responsible | The committee or the registered body that decides why and how data is processed is the data fiduciary, also for copies on its officials' computers | Lawyer to confirm (D2, D3) |
+| Notice and purpose | Consent covers only the purposes in the notice. Analysis, reports and exports to authorised officials must be named in the notice families hear **before** collection (PA-43) | Verified as a duty; wording: lawyer |
+| Security safeguards (Rule 6) | Encryption or masking, access control, logs and monitoring, backups, logs kept at least one year, processor contracts | Verified; this design follows it |
+| Breach | Tell affected people without delay; a detailed report to the Board within 72 hours. A lost unencrypted pen drive is a breach. | Verified; procedure in S46 and S69 |
+| Erasure | Erase when consent is withdrawn or the purpose is served; ensure processors erase too. Copies the organisation controls are in scope. | Verified as a duty; how it applies to saved files: lawyer |
+| Children | Under 18 is a child; data needs a parent's or guardian's verifiable consent | Verified; the plan records the respondent as consenting as parent or guardian (Part 9); lawyer (D3) |
+| Caste or community data | No special category in the Act; sensitivity is one factor in being named a significant data fiduciary | Verified; risk of designation: lawyer |
+| The older IT Act rules (2011) | Stay in force until the Act's later provisions start | Reported by law firms; lawyer |
+| CERT-In directions (2022) | 6-hour incident reports, logs kept 180 days in India, for bodies they cover | Whether a society is covered: lawyer |
+
+Sources are listed in the review report (docs/audits/2026-12-21-desktop-review/README.md). **What the design does about it**: the consent notice names the desk purposes (PA-43, S13); exports default to the least data; every export right needs two owners; every run and save is logged with its purpose; local copies are encrypted and unopenable after revocation; erasure follows into local datasets and flags saved files; audit and logs are kept at least one year in India; breach steps for a lost computer or drive are written (S69). Nothing in this file claims the system is compliant; the lawyer's view is a G4 row.
