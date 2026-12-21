@@ -45,7 +45,7 @@ Reached through them (TESTED before this stage starts): the ledger and `ledger_h
 | Input | Stand-in until it arrives |
 | --- | --- |
 | Hosted environment with a readable standby (D14, OQ-38) | S48's stated hardware and the compose `standby` profile; `analytics-1l` on the standard runner for the [X] rows |
-| Frozen code lists with analysis groups (D4) | Form version 1 codes with synthetic groups in test files |
+| The desktop's groups file, written after the lists are frozen (D4, PA-42) | Form version 1 codes with synthetic groups in test files |
 | The lawyer's view of exports to computers (OQ-37) | The design as written; the G4 row waits |
 
 ## Read first
@@ -101,7 +101,7 @@ All `client: desk`, desk process only, holder's own series only. Writes take `Id
 | `POST /v1/reports/export-series` | `export.records` (+ `export.named`, `export.contact` by group) | `scope_area_ids`, `field_groups`, `status_filter`, `computer_id` (the session's) | The series | 403 `not_allowed`, S58's lock refusals, `grant_right_missing`, `statewide_named_not_allowed`, `wrong_computer`; 422 `bad_scope`, `bad_groups`, `too_many_series` | `export.series_created` |
 | `POST /v1/reports/export-series/{id}/runs` | as the series | `kind_wanted` (`auto` or `full`) | Run: `id`, kind, `full_reason`, epoch, `w`, `h`, `chunk_count`, counts | 409 `run_open` (with `run_id`; not for `full`, which abandons the open run first), `series_closed`; 403 as above; 429 `try_later` | `export.run_created` |
 | `POST /v1/reports/export-series/{id}/close` | as the series | `reason` | The series | 409 `already_closed` | `export.series_closed` |
-| `GET /v1/reports/exports/{run_id}` | as the series | none | The manifest: series, run, window, filter, groups, chunks (`n`, counts, `sha256` and generation once served), `expected_check`, schema version, code lists with both labels and analysis groups, time, holder | 404; 410 `run_abandoned` | None |
+| `GET /v1/reports/exports/{run_id}` | as the series | none | The manifest: series, run, window, filter, groups, chunks (`n`, counts, `sha256` and generation once served), `expected_check`, schema version, code lists with both labels, the groups file and its version, time, holder | 404; 410 `run_abandoned` | None |
 | `GET /v1/reports/exports/{run_id}/chunks/{n}` | as the series | none | gzip body; headers `X-Chunk-Sha256`, `X-Chunk-Erasure-Generation`, `X-Chunk-Households`, `X-Chunk-Persons` | 404; 409 `epoch_changed`, `run_not_open`; 410 `run_abandoned`; 403 `grant_changed`; 429 `try_later` (limit or `standby_behind`) with `retry_after_seconds`; 500 `chunk_mismatch` | `export.chunk_served` (run, n, generation) |
 | `POST /v1/reports/exports/{run_id}/complete` | as the series | `client_check` (districts, two hashes) | `state` (`verified` or `failed`), `watermark`, differing districts | 409 `chunks_missing`, `run_not_open` | `export.run_verified` or `export.run_failed` |
 

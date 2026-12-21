@@ -54,7 +54,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | + Family declined: confirm the village | All | Consent notice | W | S13 |
 | Place | All | Consent | W | S07 fixed; S14 |
 | Household questions (sub-community as one list of large rows, optional questions last) | All | Place | W | S07 fixed; S12 |
-| Members list ("How many people in the family?", then one compact row per person, questions under each row, presets visible, PA-39; a district pick under a member who lives elsewhere in Karnataka, PA-42) | All | Household questions | W | S12 |
+| Members list ("How many people in the family?", then one compact row per person, questions under each row, presets visible, PA-39) | All | Household questions | W | S12 |
 | Added questions | All | Household step | W | S12 |
 | Location status (no reading when met somewhere else) | All | Any step | W | S15 |
 | Review | All | Members step | W | S07 fixed; S12 |

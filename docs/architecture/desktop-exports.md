@@ -15,13 +15,13 @@ Files in the run follow the portable export's conventions (data-export.md sectio
 | File | Rows | Columns (by field group, desktop-access-control section 3) |
 | --- | --- | --- |
 | `households` | One per in-scope household | Always: `household_id`, `version`, `change` (incremental only: `new`, `changed`, `entered`, `left`, `erased`), `status`, area IDs to village, `received_ledger_no`, `as_of_ledger_no`. Profile group: sub-community, ration card, income band, land band, house ownership and type, contact consent, met at home, collection day, form version, added answers. Named group: `reference`, `head_name`. Contact group: `mobile`, only where contact consent is yes. |
-| `persons` | One per person of those households | Always: `person_id`, `household_id`, `position`, `version`. Profile: relation, gender, age band, marital status, education, studying and class, work, lives where and its district. Named: `name`, birth date or stated age. Contact: own mobile, only where the household's contact consent is yes. |
+| `persons` | One per person of those households | Always: `person_id`, `household_id`, `position`, `version`. Profile: relation, gender, age band, marital status, education, studying and class, work, lives where. Named: `name`, birth date or stated age. Contact: own mobile, only where the household's contact consent is yes. |
 | `manifest.json` | One | Series, run, window (epoch and numbers), filters, field groups, chunk list with row counts (each chunk's SHA-256 is added once it has first been served), the expected dataset check value, schema version, time, holder |
 | Code lists | As the portable export | Labels in Kannada and English, analysis groups |
 
 Never exported from the desktop: coordinates and their accuracy, `name_key`, device IDs, collector identities below admin level, flags, free-text notes, submission bytes (desktop-access-control section 3).
 
-Analysis groups (engineering default, PA-42, ADR-0045): every code list may give each option an analysis group (for example education: none, primary, secondary, higher secondary, diploma, graduate, postgraduate). "Educated" means any group except none. "Lives in Bengaluru" means lives here in a household of Bengaluru Urban district, or lives elsewhere in Karnataka with that district. Groups live in the code-list files, so they can be refined without changing data.
+Analysis groups (engineering default, PA-42, ADR-0045): the desktop's own file, `data/reference/reports/analysis-groups.json`, gives code-list options a group (for example education: none, primary, secondary, higher secondary, graduate and above) and may join districts into regions. "Educated" means any education group except none. Groups are applied only when counting or writing a file, so the file can be refined at any time without changing data or the phone app; every answer and every run names the groups version it used.
 
 ## 3. Building a run on the server (S64)
 

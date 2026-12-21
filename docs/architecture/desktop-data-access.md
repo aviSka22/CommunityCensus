@@ -41,16 +41,16 @@ A restore raises the ledger epoch (sync-protocol section 10). The desktop treats
 
 ## 4. Counting and statistics
 
-The filter dimensions the data supports (data-model; S06 code lists; PA-42 adds the district of a person living elsewhere in Karnataka):
+The filter dimensions the data already supports (data-model; S06 code lists). Nothing is added to the phone form for the desktop (PA-42):
 
 | Level | Dimensions |
 | --- | --- |
 | Place | District, taluk, hobli, village or ward; assembly and Lok Sabha constituency once linked (A08 work in S67) |
 | Household | Sub-community, ration card type (Antyodaya, BPL, APL, none, not said), income band, land band, house ownership, house type, contact consent, status, collection date, collector, form version, met at home or elsewhere |
-| Person | Gender, age band (five-year bands from birth date or stated age, S48), relation, marital status, education (and its analysis group), studying and class, main work, where they live now (here, elsewhere in Karnataka with the district, outside Karnataka) |
+| Person | Gender, age band (five-year bands from birth date or stated age, S48), relation, marital status, education (and its analysis group), studying and class, main work, where they live now (here, elsewhere in Karnataka, outside Karnataka) |
 | Added questions | Any question the data team added, by its code, from `added_answers` with no new column (S48, Q21) |
 
-"Educated or not" and "living in Bengaluru" are analysis groups over these codes, defined in the code lists, not new columns ([desktop-exports.md](desktop-exports.md) section 2 lists the fields; PA-42; ADR-0045).
+Location is always the household's own place: district, taluk, hobli, village. "Educated or not", income groups and regions (several districts counted together) are analysis groups over these codes, kept in the desktop's own file `data/reference/reports/analysis-groups.json`, never in the phone form and never as new columns ([desktop-exports.md](desktop-exports.md) section 2; PA-42; ADR-0045).
 
 **How a question is answered** (engineering default, proven in S48 and S63):
 

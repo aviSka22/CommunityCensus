@@ -111,7 +111,7 @@ The map itself calls only `GET /v1/reports/totals` with existing dimensions.
 | Maps | Side menu, Maps | Shapes at once; areas in a neutral pattern until figures arrive | "No households counted in this area yet." with shapes drawn | Shapes draw; "Figures need the server." | "Could not fetch the figures. The map still draws." with Try again |
 | By constituency | Statistics | Table shape | "Constituency links are not loaded yet." | "Figures need the server." | As S63 |
 
-- **Figure picker**: Households; People; Share of people (of the state, or of the district in district view); Per cent with an answer (a dimension, then one code or analysis group, for example education group "none" or lives in Bengaluru).
+- **Figure picker**: Households; People; Share of people (of the state, or of the district in district view); Per cent with an answer (a dimension, then one code or analysis group, for example education group "none", or people who live elsewhere in Karnataka).
 - **Legend**: five ranges with colours, the hatched "fewer than 5" and "no households yet" entries, the denominator, and "Figures as of ledger number {n}, {time}".
 - **Table beside the map**: every area on screen, name, value, denominator, class in words; sortable; the same Enter action as the map. Rows never show anything below the level drawn.
 - **Breadcrumb**: "Karnataka" or "Karnataka > Mandya". A district outside the caller's area is drawn in the neutral "not your area" pattern and does not respond.

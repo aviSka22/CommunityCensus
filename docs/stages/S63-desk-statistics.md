@@ -10,7 +10,7 @@ Phase 8: Reading and counting (master plan Part 22; PA-40). Template and rules: 
 
 **Goal.** A desk user with the `stats` right builds a table on the Statistics screen: any number of filters over place, household, person and added-question dimensions, grouped by up to two of them, with counts of households and people, percentages of the filtered total, the denominators, and "not asked", "not said" and "unknown" shown apart. The server answers from S48's summary tables when it can and from the register otherwise, within 20 seconds, with the ledger number and refresh time. Below taluk level, small cells are hidden from people without the `records` right. A table is saved to CSV or PDF, and each save is audited. The summary refresh runs in production and the proof indexes exist as migrations. Whether an analysis table is needed is decided by measurement, not added by default.
 
-**Why.** Part 22: "Counts by district, taluk, hobli, village, constituency, sub-community, ration card type, age, gender, education, occupation, economic status, collector, date. Any two crossed into a table", with the small-number control, "Counting is done on the server" and "Figures carry the time they were last refreshed". PA-42 adds the analysis groups and the district where a member lives. Design: [desktop-data-access.md](../architecture/desktop-data-access.md) section 4.
+**Why.** Part 22: "Counts by district, taluk, hobli, village, constituency, sub-community, ration card type, age, gender, education, occupation, economic status, collector, date. Any two crossed into a table", with the small-number control, "Counting is done on the server" and "Figures carry the time they were last refreshed". PA-42: analysis groups (for example "educated", or several districts counted as one region) are kept with the desktop, in its own groups file, and never touch the phone app or the form. Design: [desktop-data-access.md](../architecture/desktop-data-access.md) section 4.
 
 Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master plan Part 22.
 
@@ -21,7 +21,7 @@ Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master 
 - Switching on `reports.refresh` in production (`report_summaries_enabled` true), only after `reports.rebuild_all` has filled the summaries and a comparison shows 0 differences.
 - S48's proof indexes as migrations, one per migration, created concurrently, rehearsed on a restore target.
 - `GET /v1/reports/totals`, desk process only, action `reports.filtered`, grant right `stats`; the summary or register path; the 10-minute cache; the small-number rule with the second-smallest-cell rule; the save mode for files.
-- Analysis groups from the code-list files, and the dimensions `lives_where` and `lives_district`.
+- Analysis groups from the desktop's own groups file, `data/reference/reports/analysis-groups.json`, and the dimension `lives_where` (here, elsewhere in Karnataka, outside Karnataka).
 - The measurement of S48's Q31 to Q34 through the route, and the rule for an analysis table.
 - The desktop Statistics screen: filter builder, table, crosses, CSV and PDF save of aggregates.
 
@@ -38,13 +38,13 @@ Requirement codes delivered here: RP1 and RP6; supports PA-40, PA-42 and master 
 - [S48](S48-analytics-proof-reports-contract.md): the three summary tables, `reports.refresh` and `reports.rebuild_all`, `report_summaries_enabled`, the age band function, the query set with Q31 to Q34 (PA-43), `tools/analytics-proof/indexes.sql` and the contract's index list, `analytics-1l`, `analytics-30l`, the runner.
 - [S61](S61-desk-records-browsing.md): the desk reports router, the area picker and area tree, the freshness line component, the desktop screen frame and its states. (The main-process save dialog helper is built here, activity 11.)
 
-Reached through them (TESTED before this stage starts): the desk process, `census_reader` with its 20-second limit, desk grants, the desk limits and `try_later` (S58); the Electron shell and bridge (S59); desk sign-in and the idle lock (S60); the shared counted filter (S27); form versions, options and added answers (S10); `person.lives_district_id` (S08, PA-42); `daily_total` and the collection-day rule (S34); the restore target procedure (S44); S22's reserved action `reports.filtered`; S23's generated permission tests.
+Reached through them (TESTED before this stage starts): the desk process, `census_reader` with its 20-second limit, desk grants, the desk limits and `try_later` (S58); the Electron shell and bridge (S59); desk sign-in and the idle lock (S60); the shared counted filter (S27); form versions, options and added answers (S10); `daily_total` and the collection-day rule (S34); the restore target procedure (S44); S22's reserved action `reports.filtered`; S23's generated permission tests.
 
 **Inputs and stand-ins.**
 
 | Input | Stand-in until it arrives |
 | --- | --- |
-| The frozen code lists with analysis groups (D4, PA-42) | Form version 1's option codes with a synthetic `analysis_group` on each option, marked synthetic in the test files only |
+| The groups file's real content, written by the data team once the lists are frozen (D4, PA-42) | A synthetic groups file over form version 1's option codes and the 31 districts, marked synthetic |
 | The hosted environment and standby (D14, OQ-38) | S48's stated hardware and the compose `standby` profile; `analytics-1l` for the [X] rows |
 | Real hobli and village lists (D5) | S14's synthetic lists |
 | Kannada wording | Written in the session, marked awaiting a native reader |
@@ -59,8 +59,8 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 
 1. **Switch-on runbook** `ops/runbooks/report-summaries-on.md` (S46's page form) and its script: run `reports.rebuild_all` on production with the job enabled for that run only; run `tools/analytics-proof/compare-summaries` (every summary total against a brute-force register count); only at 0 differences set `report_summaries_enabled` true by a release (config change with audit), and watch two refresh cycles. Rehearsed first on a restore target.
 2. **Index migrations.** One Alembic revision per index of S48's list not yet present: `op.execute` inside `autocommit_block()`, `CREATE INDEX CONCURRENTLY IF NOT EXISTS` with the contract's name, run by the release login; after it, a check of `pg_index.indisvalid`. If invalid, the migration fails and the runbook's retry drops only that invalid index (the one drop allowed, of an index the failed revision made) and runs again. Each rehearsed on a restore target with last night's backup, timed (PA-13).
-3. **Dimensions** `server/app/modules/reports/dimensions.py`: one entry per dimension code with its level (place, household, person, added), column or expression, code list, the summary tables that hold it, and whether it may group. Place: `district`, `taluk`, `hobli`, `village`. Household: `sub_community`, `ration_card_type`, `income_band`, `land_band`, `house_tenure`, `house_type`, `consent_contact`, `status`, `collection_day`, `collector` (admins and above), `form_version`, `at_home`. Person: `gender`, `age_band`, `relation`, `marital_status`, `education`, `education_group`, `studying`, `study_class`, `work`, `lives_where`, `lives_district`. Added: `aq.<question_code>`.
-4. **Analysis groups**: read from the published code lists (`data/reference/forms/`, PA-42) through S10's forms module into a code-to-group map per list; `<list>_group` dimensions become a CASE expression built from that map. `lives_district` is the district where the person lives: the household's district when `lives_where` is here, `lives_district_id` when elsewhere in Karnataka, `outside_karnataka`, or `not_said` (from `added_answers.lives_district`, S08). "Lives in Bengaluru" is `lives_district` equal to Bengaluru Urban.
+3. **Dimensions** `server/app/modules/reports/dimensions.py`: one entry per dimension code with its level (place, household, person, added), column or expression, code list, the summary tables that hold it, and whether it may group. Place: `district`, `taluk`, `hobli`, `village`. Household: `sub_community`, `ration_card_type`, `income_band`, `land_band`, `house_tenure`, `house_type`, `consent_contact`, `status`, `collection_day`, `collector` (admins and above), `form_version`, `at_home`. Person: `gender`, `age_band`, `relation`, `marital_status`, `education`, `education_group`, `studying`, `study_class`, `work`, `lives_where`. Added: `aq.<question_code>`.
+4. **Analysis groups**: read from `data/reference/reports/analysis-groups.json` (a reviewed file with a version number, published by the technical team like the form files; PA-42) into a code-to-group map per code list, and a district-to-region map; `<list>_group` dimensions become a CASE expression built from that map, and `region` a CASE over the household's district. A code with no group counts under "no group", never hidden. Changing the file changes no stored data; every answer names the groups version it used. Location is always the household's own area: there is no question about where a member lives beyond `lives_where`.
 5. **Answer states.** Every dimension carries the codes `not_asked` (question not in the household's form version or not shown by its condition), `not_said` (the "not said" option) and `unknown` (no value, or age with neither birth date nor stated age).
 6. **Planner** `server/app/modules/reports/totals.py`: parse and validate; if every dimension and filter is in one summary table, and status is not used, read it; else build one register query on `census_reader` with the area condition first, then coded conditions, joining `person` to `household` when both levels are used. Count `households` (distinct) and `persons` (people of those households, or matching people when a person dimension is used). The counted filter (S27) applies unless `status` is a dimension or filter.
 7. **Small numbers** `suppress.py`: for callers without `records`, when the query's area or a place dimension is hobli, village or ward, every cell from 0 to 4 becomes `lt5`; then, repeatedly until nothing changes, in any row or column (margins counted as a row or column total that is shown) with exactly one hidden cell, the next smallest cell of that row or column is hidden too, so no hidden cell can be worked out by subtraction (desktop-access-control section 4); a shown total under 5 is itself hidden; percentages of hidden cells are hidden; margins stay as computed.
@@ -120,8 +120,8 @@ Phone database: none.
 | Summaries switched on | Integration on a restore target fixture | Rebuild then compare: 0 differences; then two refresh runs keep 0 differences |
 | Index revisions | CI migration lint and a restore-target rehearsal | One index per revision, concurrent, valid afterwards; 0 ALTER or DROP of an existing table or column |
 | Totals equal brute force | Interface on `analytics-1l` | 200 random queries (0 to 2 groups, 0 to 5 filters, both levels): every cell equals a brute-force count (0 differences), on both paths |
-| Path choice | Interface | Summary-only dimensions use `summary`; village, status, `lives_district`, an added question or mixed summaries use `register` |
-| Analysis groups | Interface | "Educated" equals the sum of its member codes; "lives in Bengaluru" counts the two defined cases and no other |
+| Path choice | Interface | Summary-only dimensions use `summary`; village, status, an added question or mixed summaries use `register` |
+| Analysis groups | Interface | "Educated" equals the sum of its member codes; a region equals the sum of its districts; a code with no group counts under "no group" |
 | Answer states | Interface | Not asked, not said and unknown are separate cells for a core and an added question |
 | Small numbers | Unit and interface | Below taluk, without `records`: every 0 to 4 cell is `lt5`; a row with one hidden cell hides its next smallest; a column with one hidden cell hides its next smallest; on 50 random two-dimension crosses, a solver using the shown cells and margins recovers 0 hidden values; with `records` nothing hidden; at taluk and above nothing hidden |
 | Cache | Interface | Same query and head within 10 minutes: one database query; a new ledger head: a new query; another caller's scope: never served |
@@ -147,7 +147,7 @@ Phone database: none.
 - [A] Each index revision creates exactly one index concurrently and the index is valid; the rehearsal on a restore target is recorded with its time.
 - [A] 200 random queries on `analytics-1l` equal brute-force counts in every cell (0 differences), on both the summary and the register path.
 - [A] Callers without `records` receive 0 values from 0 to 4 in tables below taluk level, and in every row and every column with one hidden cell a second cell is hidden, so a solver over 50 random crosses recovers 0 hidden values from the shown cells and margins; callers with `records` receive every value.
-- [A] "Not asked", "not said" and "unknown" are distinct cells for a core and an added question; "educated" and "lives in Bengaluru" equal their defined sums.
+- [A] "Not asked", "not said" and "unknown" are distinct cells for a core and an added question; "educated" and a region equal their defined sums, and a code with no group is counted under "no group".
 - [A] Each query writes 1 `reports.totals` audit entry and each save 1 `reports.totals_saved` entry, with codes only (privacy canary: 0 marked values).
 - [A] Generated permission tests pass for every role, a caller without `stats`, a phone session and the five special callers.
 - [A] Desktop screen checklist (S59) for Statistics: five states; English and Kannada with no hard-coded text and identical keys in both files; both themes; three text sizes and 200 percent zoom with nothing clipped; every control usable by keyboard with a visible focus; screen-reader names; contrast at least 4.5 to 1 by script; targets at least 32 by 32; screen map updated.
@@ -186,7 +186,7 @@ Phone database: none.
 ## Master plan sections implemented
 
 - Part 22: Reports and filters, the small-number control, "Counting is done on the server", "Figures carry the time they were last refreshed".
-- Part 10: summaries and added answers by code. PA-40; PA-42 (analysis groups, lives district); PA-43 (Q31 to Q34).
+- Part 10: summaries and added answers by code. PA-40; PA-42 (analysis groups kept with the desktop); PA-43 (Q31 to Q34).
 
 ## Progress notes
 

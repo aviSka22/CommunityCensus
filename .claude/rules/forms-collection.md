@@ -17,7 +17,6 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 
 - The form is a versioned definition. Every record keeps the version it was made on. The server accepts every version for the whole census.
 - Never allowed: deleting a question, changing its type, reusing its code for a new meaning. Options are retired, not removed; a retired option stays in old records.
-- An option may carry an analysis group (PA-42). A later version may change the group without changing any stored answer: the register keeps option codes, and groups are applied only when counting (S10).
 - A version can be withdrawn from new use. It is never deleted.
 - Mandatory applies only to households started after the change takes effect.
 - One simple condition per question: show only when one earlier question has, or does not have, a chosen answer.

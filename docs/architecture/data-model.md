@@ -104,6 +104,6 @@ One `job` table read with `FOR UPDATE SKIP LOCKED` by the one worker, with run-a
 
 ## 11. Built now for the desktop application
 
-The desktop application (PA-40, ADR-0044) reads through the change feed of section 3 and the version rows, so it needs no new register column (ADR-0045). `person.lives_district_id` (PA-42) and the route registry's `client` field (PA-43) are added in the first release.
+The desktop application (PA-40, ADR-0044) reads through the change feed of section 3 and the version rows, so it needs no new register column (ADR-0045). The route registry's `client` field and one live session per member and client kind (PA-43) are added in the first release; nothing is added to what families are asked (PA-42).
 
 As master plan Part 10: coded columns for every profile answer, added answers searchable by question code, daily totals per area, the name key and mobile index, the job queue, the approvals mechanism, the audit trail and the file store. The permissions reserved for analytics exist in the model, switched off. `session.client_kind` is reserved so the later application can sign in beside the phone app.

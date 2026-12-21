@@ -128,7 +128,7 @@ A Draft is a `draft` row with `base_rev` 0 and no `record` row. Index: `record(s
 - Values by type: a choice is its option code; several choices are a sorted list; a number is whole; a date is `YYYY-MM-DD`; date of birth or age is `{"birth_date": date}` or `{"age": whole number}`; yes or no is `yes` or `no`; a mobile number is ten digits as text.
 - Not asked: the key is absent. Asked and not answered: the key is present with `null`. "Not said" is an option code, `not_said`.
 
-**Question codes, version 1** (`core-codes-v1.json`; codes are never reused). Household: `consent_count`, `consent_contact` (yes or no); `sub_community`; `sub_community_other` (text, asked with Other); `head_name`; `mobile`; `ration_card` (`antyodaya`, `bpl`, `apl`, `none`, `not_said`); `income_band`; `house_ownership` (`own`, `rented`); `house_type`; `land`; `respondent` (a person ID). Member: `name`; `relation`; `gender`; `birth`; `lives_where` (`here`, `elsewhere_karnataka`, `outside_karnataka`); `lives_district` (asked only when `lives_where` is `elsewhere_karnataka`, optional; options `d01` to `d31`, one per district in the row order of `data/reference/places/district-names.csv` (`d01` Bagalkote to `d31` Yadgir), each entry naming its `district_name` so that S08 and S14 can find the district's area ID, and `not_said`; fixed now and never renumbered; PA-42); `marital_status`; `education`; `studying` (`yes`, `no`); `study_class` (the class levels; asked only when `studying` is `yes`; Part 7, "Studying now, and class"); `work`; `own_mobile`. The file gives each code its scope and type, and every option code Phase 1 uses. Options for income, house type, land, relation, gender, marital status, education, class (`study_class`) and work are short lists marked `placeholder` until the form is frozen (D4); when frozen, education must include `never_schooled` and be ordered levels, and income and land must be fixed, non-overlapping bands (PA-42); sub-communities are `sc01` to `sc26` and `other`.
+**Question codes, version 1** (`core-codes-v1.json`; codes are never reused). Household: `consent_count`, `consent_contact` (yes or no); `sub_community`; `sub_community_other` (text, asked with Other); `head_name`; `mobile`; `ration_card` (`antyodaya`, `bpl`, `apl`, `none`, `not_said`); `income_band`; `house_ownership` (`own`, `rented`); `house_type`; `land`; `respondent` (a person ID). Member: `name`; `relation`; `gender`; `birth`; `lives_where` (`here`, `elsewhere_karnataka`, `outside_karnataka`); `marital_status`; `education`; `studying` (`yes`, `no`); `study_class` (the class levels; asked only when `studying` is `yes`; Part 7, "Studying now, and class"); `work`; `own_mobile`. The file gives each code its scope and type, and every option code Phase 1 uses. Options for income, house type, land, relation, gender, marital status, education, class (`study_class`) and work are short lists marked `placeholder` until the form is frozen (D4); when frozen, education should include "never went to school" and run in order, and income and land should be fixed, non-overlapping bands, so the counts the desktop shows mean something (PA-42; a matter of list content for D4, no change to the form's mechanics); sub-communities are `sc01` to `sc26` and `other`.
 
 **Migration runner.** Reads `user_version`; if it is above the build's constant, opens nothing for writing and reports "newer". Otherwise, for each step: check free space (twice the file size plus 10 MB); checkpoint; copy the file to `member-<id>.db.pre-v<n>`; migrate in one exclusive transaction; run `verifyAllHashes`; on any failure close, put the copy back and report; remove the copy only after verification. Steps add tables and columns only. The structure version and the byte-format version are build constants.
 
@@ -162,8 +162,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 
 | What | How | Expected |
 | --- | --- | --- |
-| Serialiser | Jest; 40 vectors in `vectors/` (Kannada conjuncts, NFC and NFD input, joiners, `null` and absent, negative microdegrees; at least one member living elsewhere in Karnataka with `lives_district`, PA-42) | Bytes and hashes equal the vectors exactly |
-| District codes | Jest over `core-codes-v1.json` and `district-names.csv` | `lives_district` has `d01` to `d31` whose `district_name` values equal the 31 rows of the file in order, and `not_said` (PA-42) |
+| Serialiser | Jest; 40 vectors in `vectors/` (Kannada conjuncts, NFC and NFD input, joiners, `null` and absent, negative microdegrees) | Bytes and hashes equal the vectors exactly |
 | Order independence | Jest property test, 1,000 runs | The same answers entered in any order give the same bytes |
 | Save is atomic | Node adapter; a fault after each statement of Save | Either the record and revision exist and the draft is gone, or only the draft exists |
 | Killed during Save | A Node child process saving in a loop on a real file, killed 200 times at random moments | After reopening, every record has its revision, every hash verifies, no half record |
@@ -221,7 +220,6 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [F] On a physical iPhone, after delete and reinstall the app starts as a first run. Checked with S57's iPhone rows. Gate G3.
 - [A] The branch for a file that cannot be opened behaves as the owner decided in OQ-28: answer A, collection does not open for that member and other members' files are unaffected; answer B, the file is renamed with the same checksum, a fresh file opens and its first reference follows `ref_reserved_to`. Until the owner answers, this criterion has no result.
 - [A] Reference counter: after a crash between the reservation and Save, and again with a new file for the same member, no reference repeats and at most one gap of 10 or fewer appears (OQ-28's shared part).
-- [A] `core-codes-v1.json` gives `lives_district` 32 options: `d01` to `d31`, whose `district_name` values equal the 31 rows of `district-names.csv` in order (31 of 31), and `not_said` (PA-42).
 
 ## Completion conditions
 
@@ -279,7 +277,5 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first):
-
-- 2026-12-21, planning session, no code: desktop-foundation review (PA-42): `lives_district` options fixed as `d01` to `d31` and `not_said`; a vector and a test for them; one criterion appended.
+Session log (newest first): none yet.
 - 2026-12-21: updated for PA-39 (owner's decisions of 2026-12-21): `at_home` comes from the first question; location reason `met_elsewhere`.

@@ -24,7 +24,6 @@ Requirement codes delivered here: CO3 (steps 3 to 5 and the step frame; consent 
 - "How many people in the family?" before the members; the rows on one screen: add, edit and remove before Save (CO4, PA-39).
 - Exactly three preset answers, visible and changeable with one tap: gender where the relation implies it, "lives here", and "Who is answering" set to the head when the head is 18 or over. Everything else is unselected (PA-39).
 - "Who is answering", at the end of the members step, picked from the members (PA-12).
-- Under a member row, when "elsewhere in Karnataka" is chosen, one optional pick: "Which district?" from the 31 districts, skippable (PA-42). Nothing is asked for "here" or "outside Karnataka".
 - Review: every answer on one screen, a tap on any line changes it and returns to Review, Save. No tick row: the meeting-place question replaces it (PA-39).
 - Saved: a tick, a thank-you, the member's own count of households, the household reference, Add next household with the place kept (CO10, PA-39).
 - Hard and soft checks of Part 7 on these screens, through S11's components.
@@ -72,7 +71,7 @@ Reached through them, not direct dependencies: S04 (scaffold, step header, list 
 3. **Household questions.** The household-scope questions of step `household`, mandatory first and optional last (S11), in one `FormStep`. Sub-community is one list of large rows, the last used first: the sub-community of the member's most recent saved household, read like `lastPlace()` (engineering default) (PA-39). "Other" shows a name field, and an empty name counts as no answer.
 4. **Head as member 1.** On the first Next of step 3 the flow creates person 1 with the head's name and the relation Head. The draft holds the head's name once, on that person; the step 3 field reads and writes it; at Save it is written under both question codes.
 5. **Members list (PA-39).** First "How many people in the family?" (a number, 1 or more), then that many compact rows on one screen, row 1 the head. Each row holds name, relation, gender and age; the age-dependent questions open under the row once the age is given. Add one more person adds a row; Remove after a dialog that names the member. The number only sets the rows; it is not saved as an answer (engineering default).
-6. **Member questions under each row.** The remaining member-scope core questions for that person, with the age rules, mandatory first and optional last. The presets of S11's `presets` are written to the draft as ordinary answers, each marked as preset in the draft (engineering default); a tap by the collector clears the mark, and a change of relation re-sets gender only while its mark stands. Saved bytes do not record which answers were preset. `lives_district` is one of these questions: S11's condition shows it only after "elsewhere in Karnataka", drawn as S11's picker over the 31 district names and Not said; like any optional question it may be left unanswered (PA-42).
+6. **Member questions under each row.** The remaining member-scope core questions for that person, with the age rules, mandatory first and optional last. The presets of S11's `presets` are written to the draft as ordinary answers, each marked as preset in the draft (engineering default); a tap by the collector clears the mark, and a change of relation re-sets gender only while its mark stands. Saved bytes do not record which answers were preset.
 7. **Added questions.** One screen for added questions of the household scope, shown after Household questions. Added member questions show under each member's row, after the core ones. Skipped when the version has none.
 8. **Who is answering.** The last screen of step 4, preset to the head when the head is 18 or over, one tap to change (PA-39): the members aged 18 or over, by the age or birth date given, as choice rows (the picker beyond seven). Mandatory (master plan Part 9, "the adult who answered"). If no member is 18 or over, a household headed by a child, the screen lists every member; Part 7's soft check `head_under_18` already flags such a record, and it is saved as Part 7 allows (engineering default). Whether such a household may be recorded, and who consents for it, is put to the lawyer (D3).
 9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The meeting place shows as a row like any answer. The review-step questions of the definition follow, then Save; there is no tick row (PA-39). Save runs `checkAll`, builds `finalAnswers` and calls the record store's `save(draftId, finalAnswers)` (S06), the one Save there is. The bytes carry the passed soft-check codes in `flags` (from `finalAnswers`) and the meeting-place answer as `at_home`, which the flow passes to Save with the final answers: `yes` at their home, `no` somewhere else (byte format 1, S06; PA-39). S08's projector maps both to the register.
@@ -88,7 +87,7 @@ Reached through them, not direct dependencies: S04 (scaffold, step header, list 
 - `apps/mobile/src/screens/collection/`: `frame`, `household`, `members-list`, `added-questions`, `who-is-answering`, `review`, `saved`; the collection route files.
 - `apps/mobile/src/i18n/en.json`, `kn.json`. Maestro flows and screenshot flows beside S04's.
 - `server/app/modules/sync/` (projector mapping, only if activity 13 finds a gap), `server/migrations/`, `server/tests/sync/`.
-- `tools/synthetic/`: fixtures `family-of-five`, `family-of-sixteen`, `family-of-twelve`, `family-elsewhere-karnataka` (PA-42).
+- `tools/synthetic/`: fixtures `family-of-five`, `family-of-sixteen`, `family-of-twelve`.
 
 ## Database changes
 
@@ -113,13 +112,12 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 | Saved | Review | None | Not applicable | Works; says the family will be sent when there is network | Not applicable | Tick, thank-you, own count, reference, Add next household |
 
 - **Members list.** The number question sits at the top. The main button is Next, to Who is answering; Add one more person is a secondary button. Presets show as selected answers like any other. Member 1 is the head: its relation is fixed and it cannot be removed; Head is not offered for another member (engineering default, so step 3 and the list cannot disagree).
-- **District pick** (PA-42). Opens under the member's row only after "elsewhere in Karnataka"; the 31 district names from the definition, Kannada first, plus Not said; left unanswered, it never blocks Next; changing the answer back to here or outside Karnataka hides it and drops its answer. Review shows it as a row under that member.
 - **Changing from Review.** A tap on a row opens that question's screen with one button, Back to review. A change that makes new questions visible shows them before returning.
 - **Problems.** Hard problems sit beside their question in words with an icon. Soft problems come as one sheet on Next. At Save a problem on an earlier step takes the collector to it.
 - **Review** shows the mobile number in full: it is the collector's own entry, not yet sent.
 - **Saved** never offers Change or Delete. Add next household opens step 1 of a new form with the place of this one.
 - Each step's header carries the help "?" that opens its S50 topic (PA-39); until S50, it opens a placeholder line.
-- Wording keys added under `collection.*`, `household.*`, `members.*`, `review.*`, `saved.*` (the district question's label and the district names come from the definition, not from wording keys). Kannada text is written by a native writer, as for all keys (OQ-16). "Family" and "household" follow S04's glossary.
+- Wording keys added under `collection.*`, `household.*`, `members.*`, `review.*`, `saved.*`. Kannada text is written by a native writer, as for all keys (OQ-16). "Family" and "household" follow S04's glossary.
 
 ## Security and privacy
 
@@ -136,7 +134,6 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 | Flow | Jest: next, back, go to a question, answer | Every answer reaches the draft before the step changes; back never loses an answer |
 | Head and member 1 | Jest and component tests | Head typed once; member 1 pre-filled; a later edit in either place shows in both; saved bytes hold the same name under both codes |
 | Members | Component tests | The number question makes that many rows; add, edit, remove (with the dialog); member 1 cannot be removed; age-dependent questions open under the row; the list and Review show the final set |
-| District pick | Component tests over the three `lives_where` answers | Shown only for "elsewhere in Karnataka"; a chosen district saves `d01` to `d31`, Not said saves `not_said`, leaving it unanswered saves no key; switching to here or outside Karnataka hides it and the saved bytes hold no `lives_district` (PA-42) |
 | Presets | Component tests | Gender follows a relation that implies it and stays unselected for one that does not; "lives here" is selected; each changes with one tap and a changed gender is not reset by a later relation change; the respondent is the head when 18 or over; no other answer is selected |
 | Who is answering | Component test | Lists exactly the current members aged 18 or over; with every member under 18, lists every member and the record carries `head_under_18`; blocks Next when nothing is chosen; a removed member, or one whose age is changed below 18 while an adult is listed, is no longer the answer |
 | Review | Component tests | One row per asked question and the meeting place; "Not answered" shown; a change returns to Review; a newly visible question is asked first; no tick row; At their home saves `at_home` `yes`, Somewhere else saves `no` |
@@ -145,7 +142,6 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 | Version kept | Maestro `version-kept` | A form opened on version 1, finished after version 2 starts, is saved with version 1; the next form uses version 2 |
 | Double tap | Maestro | Two fast taps on Save make one record |
 | Register | Tier 1 harness against the real server | `family-of-five` gives 1 household row and 5 person rows whose columns equal the answers; `flags` and `at_home` equal the bytes; the respondent is one of the 5 |
-| District in the register | Tier 1 harness, fixture `family-elsewhere-karnataka` (synthetic: one member with a district, one with Not said) | The first person row's `lives_district_id` is that district's ID; the second's is null (PA-42) |
 | Accessibility by script | Component tests and the accessibility lint on all five screens | Every control named in both languages; reading order top to bottom; contrast and target size pass |
 | Screenshot matrix | Emulator | Five screens in 2 languages, 2 themes, 3 sizes and 200 percent |
 | Timings | Self-check screen script on the emulator | Add household, step change and Save recorded as trend figures |
@@ -187,7 +183,6 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 - [A] Sub-community shows as one list of large rows with the last used first, and in every step no optional question comes before a mandatory one (PA-39).
 - [A] Of 2 test households, At their home saves `at_home` `yes` and Somewhere else saves `no`, and Review has no tick row (PA-39).
 - [A] The saved count on Saved rises by one after each of 5 saves (PA-39).
-- [A] The district pick shows under a member row only when "elsewhere in Karnataka" is chosen, is skippable, and the saved bytes carry `lives_district` with a district code or `not_said`, or no key when skipped; for "here" and "outside Karnataka" it is never shown (PA-42; component tests over the three answers).
 
 ## Completion conditions
 
@@ -247,5 +242,4 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 
 Session log (newest first):
 
-- 2026-12-21, planning session, no code: desktop-foundation review (PA-42): the district pick described in activities and UI; a test row and a register fixture added.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): meeting place first, people count, rows, three presets, thanks and count. Criteria 3, 8 and 13 rewritten in place; four appended.

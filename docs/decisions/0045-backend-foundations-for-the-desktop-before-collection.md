@@ -11,7 +11,7 @@ The test: build now only what cannot be added later without asking families agai
 Built in first-release stages:
 
 1. **The ledger is the change feed.** Every event that changes the register names the household as its subject and writes version rows carrying its ledger number. "State as of ledger number H" is the version with the highest number at or below H. No new register column is needed. Tested in S48.
-2. **What families are asked.** The optional district for a member living elsewhere in Karnataka (`lives_district`); education with "never went to school" and ordered levels; fixed income and land bands; analysis groups in the code lists (PA-42; S06, S08, S10, S12, D4).
+2. **What families are asked.** Nothing new. When the lists are frozen (D4), education includes "never went to school" and runs in order, and income and land are fixed bands: list content only. Analysis groups live in the desktop's own file, never in the form (PA-42).
 3. **What families are told.** The consent notice names analysis, statistics and exports to authorised officials on secured computers (PA-43; S13, D3).
 4. **Which client a route serves.** The route registry's `client` field, and a phone session refused on desk routes and the reverse (S02, S05).
 5. **The contract.** S48 reserves the export paths and the desk actions, and proves the combined filters, export chunks and change feed on 30 lakh synthetic people (Q31 to Q38); S51 adds a desk loop to the full load.
@@ -26,3 +26,5 @@ Built in first-release stages:
 - `last_ledger_no` columns on `household` and `person`, a receipt serial, or a change-log table now. The ledger and version rows already answer the same questions.
 - Report indexes, summaries switched on, desk tables or the reading login before the desktop. They add load and nothing uses them.
 - A flattened analysis table now. Considered in S63 only if measurement needs it.
+- A question on the phone form asking which district a member who lives elsewhere now lives in. Proposed and withdrawn the same evening: the owner's place examples were general, and the desktop must not change the phone app (PA-42).
+- Analysis groups inside the form definitions. They would put desktop concerns into the phone's files; a desktop-side file does the same job.

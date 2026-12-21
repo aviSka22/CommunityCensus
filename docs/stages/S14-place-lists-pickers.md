@@ -41,7 +41,7 @@ Requirement codes delivered here: CO3 (the place step). It also supplies the are
 - [S12](S12-household-member-entry-review.md): the collection flow and step frame, `lastPlace()`, and S07's fixed place screen mounted as step 2, which this stage replaces.
 - [S13](S13-drafts-consent-resume.md): the decline screen, where the place picker built here shows the remembered village with a Change button (PA-12).
 
-Reached through them, not direct dependencies: S08 (projector version 1 and its district lookup for `lives_district`, whose stand-in this stage replaces: PA-42), S02 (`config`, audit writer, route registry, data dictionary check), S04 (searchable picker with recent picks, list row), S06 (the migration runner), S07 (the fixed place list), S11 (`comparisonKey`, in TypeScript and Python).
+Reached through them, not direct dependencies: S02 (`config`, audit writer, route registry, data dictionary check), S04 (searchable picker with recent picks, list row), S06 (the migration runner), S07 (the fixed place list), S11 (`comparisonKey`, in TypeScript and Python).
 
 **Inputs and stand-ins.**
 
@@ -63,7 +63,7 @@ Reached through them, not direct dependencies: S08 (projector version 1 and its 
 
 ## Implementation activities
 
-1. **Fixed IDs.** `tools/load-places make-ids` reads the 240 name pairs of `data/boundaries/karnataka_taluks_list.csv` and writes `area-ids.csv` (columns: `level`, `district_name`, `taluk_name`, `area_id`, `changed_in`) with 272 rows and new random UUIDs. It is run once and committed. A CI check fails if a committed ID differs from the same row on the main branch. The register projector's district lookup for `lives_district` (S08) then reads the 31 district rows of `area-ids.csv` by `district_name`, its stand-in file is removed, and development and test registers are rebuilt (PA-42).
+1. **Fixed IDs.** `tools/load-places make-ids` reads the 240 name pairs of `data/boundaries/karnataka_taluks_list.csv` and writes `area-ids.csv` (columns: `level`, `district_name`, `taluk_name`, `area_id`, `changed_in`) with 272 rows and new random UUIDs. It is run once and committed. A CI check fails if a committed ID differs from the same row on the main branch.
 2. **Aliases file.** `data/reference/places/aliases.csv` (`level`, `district_name`, `taluk_name`, `alias`, `kind`, `source`, `changed_in`): the two former district names in both scripts; the Kannada spellings listed in `other_spellings_or_note` (values in Kannada letters only; notes are skipped); the older KGIS spellings read from the boundary files where they differ; short forms and older English names written in the session and marked awaiting review.
 3. **Lower list format and the synthetic list.** One CSV per list in `data/reference/places/lower/`: `level` (hobli, village or ward), `district_name`, `taluk_name`, `hobli_name`, `name_en`, `name_kn`, `source_code`, `area_id`, `status`, `changed_in`. `tools/synthetic/places` writes `synthetic-1` from a fixed seed: about 30,000 rows under the real taluks, names in both scripts, IDs derived from the seed.
 4. **Migration:** `area`, `area_alias`, their triggers and indexes, two `config` rows; the data dictionary in the same commit.
@@ -148,7 +148,6 @@ The loader is an operator command, not a route.
 | --- | --- | --- |
 | Files | `tools/load-places check` in CI | 1 state, 31 districts, 240 taluks; every name pair equals the boundary list; every Kannada name present and in NFC; Shorapur is ಸುರಪುರ; no duplicate ID |
 | Fixed IDs | CI comparison with the main branch | No committed ID changes |
-| District lookup | pytest on S08's projector | `d01` to `d31` each give the area ID of the district of the same `district_name` in `area-ids.csv`; no stand-in file remains (PA-42) |
 | Tables | pytest with the application login | Deletes refused; `id`, `level`, `parent_id` cannot change |
 | Loader | pytest on a real PostgreSQL, as the application login: load, then add, rename and retire one village and load again | 3 rows carry the new `changed_in`; nothing is deleted; a second identical load changes nothing; one audit entry per load |
 | Live guard | pytest | `synthetic-1` is refused when the environment is live |
@@ -192,7 +191,6 @@ The loader is an operator command, not a route.
 - [A] Screen checklist for Place and the place picker: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; both work with the network off.
 - [F] On the reference phone with 30,000 places, a village search shows results in under 1 second, and memory after 100 searches is within 10 MB of the start (self-check screen).
 - [X] The real lists (D5) are checked, stamped, loaded on the hosted environments and bundled, by runbook. Proven now with `synthetic-1` on the local production-like stack.
-- [A] Projector version 1 maps each of `lives_district` `d01` to `d31` to the ID that `area-ids.csv` gives that district (31 of 31), and the S08 stand-in district file no longer exists (PA-42).
 
 ## Completion conditions
 
@@ -254,6 +252,4 @@ The loader is an operator command, not a route.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first):
-
-- 2026-12-21, planning session, no code: desktop-foundation review (PA-42): this stage switches S08's district lookup to `area-ids.csv`; one test row and one criterion appended.
+Session log (newest first): none yet.

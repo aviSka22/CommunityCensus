@@ -71,7 +71,7 @@ Reached through them (TESTED before this stage starts): `export_series`, `desk_e
 10. **Procedure page** for saved files and pen drives; `check-runbooks` passes on it.
 11. Wording in both languages, end-to-end flows, documents.
 
-**What a file holds** (engineering defaults). One table per file family: `households` and `persons` as desktop-exports section 2, limited to the field groups chosen (at most the series' groups). Column 1 is `save_id`. Each coded column is followed by `<column>_label` in the chosen language and, where its code list gives one, `<column>_group` (the analysis group, PA-42). "Not asked" and "not answered" stay distinct; erased households are empty numbered rows. A run's file keeps the `change` column. Dates are ISO dates; numbers carry no grouping.
+**What a file holds** (engineering defaults). One table per file family: `households` and `persons` as desktop-exports section 2, limited to the field groups chosen (at most the series' groups). Column 1 is `save_id`. Each coded column is followed by `<column>_label` in the chosen language and, where the desktop's groups file gives one, `<column>_group` (the analysis group, PA-42). "Not asked" and "not answered" stay distinct; erased households are empty numbered rows. A run's file keeps the `change` column. Dates are ISO dates; numbers carry no grouping.
 
 **Splitting.** Excel: one workbook per table; a sheet holds at most 1,000,000 data rows under its header, and a larger table continues on `persons_2`, `persons_3` in the same workbook. CSV: each part holds at most 1,048,576 lines including the header, so every part opens in Excel; parts are numbered. Limits are configuration, set small in unit tests.
 
@@ -140,7 +140,7 @@ Audit (IDs and codes only): `export.file_saved` (purpose, format, protection, fi
 
 | Test | Level and tool | Expected |
 | --- | --- | --- |
-| Round trip, each format | Vitest in the main process, fixture `desk-series-kn` (2,000 households, Kannada and English names) | Excel with password, Excel plain, CSV ZIP, CSV plain: read back gives 0 differing cells, Kannada intact, codes, labels and groups as the code lists |
+| Round trip, each format | Vitest in the main process, fixture `desk-series-kn` (2,000 households, Kannada and English names) | Excel with password, Excel plain, CSV ZIP, CSV plain: read back gives 0 differing cells, Kannada intact, codes, labels as the code lists and groups as the groups file |
 | Row limits | Vitest with limits set to 1,000 and 1,048; nightly at the real limits with 1,048,577 synthetic person rows | Sheets never over the limit; CSV parts never over it; total rows equal the source (0 lost, 0 repeated) |
 | Protection detectable | Vitest and a Python check (`msoffcrypto-tool`, `pyzipper`) in CI | The Excel file is an encrypted container and fails to open without the password; every ZIP entry is AES-256; both open with it |
 | Watermark | Vitest | The save ID in every name, in every row and in the Excel properties |

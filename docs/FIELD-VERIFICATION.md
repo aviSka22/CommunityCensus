@@ -24,7 +24,7 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | --- | --- | --- | --- | --- |
 | IN-G1-01 | The registered body confirmed; its Google Play developer account exists (D2). The Apple account is asked for too (Part 17), but the pilot needs it only for iPhones, through TestFlight |  |  |  |
 | IN-G1-02 | The lawyer's written view on the notice, consent and one adult answering for the family, children, erasure by blanking and who may ask for a family, retention, and the hosting contract (D3; Part 9, Part 17 and the plan's Stage 3); the notice names analysis, statistics and exports to authorised officials (PA-43, OQ-37) |  |  |  |
-| IN-G1-03 | The final form content, the 26 names and the ration card wording (D4), with education including never went to school as ordered levels, fixed income and land bands, an analysis group for each option, and the district asked of a member living elsewhere in Karnataka (PA-42) |  |  |  |
+| IN-G1-03 | The final form content, the 26 names and the ration card wording (D4), with education including never went to school, in order, and fixed income and land bands (PA-42) |  |  |  |
 | IN-G1-04 | Official hobli, village and ward lists loaded (D5) |  |  |  |
 | IN-G1-05 | A native reader has checked the Kannada wording of the collection flow and the place names (OQ-16, D5) |  |  |  |
 | IN-G1-06 | Named owners, super admins and data team; the no-misuse rule signed (D6) |  |  |  |

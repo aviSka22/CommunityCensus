@@ -37,7 +37,7 @@ Last updated: 2026-12-21, by the planning session that planned the desktop appli
 | OQ-28: what the app does when a member's database file cannot be opened | S06 is TESTED | S06 builds what every answer shares, then is BLOCKED, unless the owner takes the placeholder route | OPEN-QUESTIONS Part F |
 | The five names for the access panel, and two reserves | S33 is used by real members; objections go to the owners until then | The selection criteria are in ADR-0042 | PA-38 |
 | OQ-36: a read-only analyst role for the desktop application | S58 (after the first release); not blocking | Desk grants only for owners, super admins, admins and the data team | OPEN-QUESTIONS Part A |
-| The notice's desk purposes and the district question and code lists (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
+| The notice's desk purposes and the frozen list content (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
 | OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | OPEN-QUESTIONS Part A |
 | D15: the closing date and how long named data is kept | A provisional date at G2; the decision at G3 | No closure job | OPEN-QUESTIONS Part A |
 | The defaults made on the owner's behalf, to look at | No date | Work follows them | OPEN-QUESTIONS Part A, second table |

@@ -414,7 +414,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-39 | The household visit: where the family is met asked first, people counted first, one row per person, three presets, larger text, a timed trial; OQ-29 answered with option A | S04, S06, S07, S11, S12, S13, S15, S18, S21, S25, S34, S38, S40, S50 | design-system sections 2, 6 and 7; screen-map; ADR-0032, ADR-0033 and ADR-0037 (changed lines); OQ-29 |
 | PA-40 | The later application is a read-only Electron desktop application, Phases 7 to 10, gate G4; A01 to A10 become S58 to S70 except A05 and part of A09 | S58 to S70; S48, S57 (pointers) | ADR-0044 (replaces ADR-0012); ADR-0038 (changed line); desktop-application |
 | PA-41 | Desktop exports: full and incremental by ledger window, chunks, local dataset, checks; export rights confirmed once by a second owner | S58, S64, S65, S66, S69, S70; S33 (proof columns) | ADR-0046, ADR-0047; ADR-0027 (changed line); desktop-exports; desktop-access-control |
-| PA-42 | The district of a member living elsewhere in Karnataka; code lists frozen for analysis with groups | S02, S06, S08, S10, S12; S63 | ADR-0045; OPEN-QUESTIONS Part A defaults |
+| PA-42 | Nothing added to the phone form for the desktop; frozen lists usable for counting; analysis groups and regions in the desktop's own file | S06, S10 (list content only); S48, S63, S64, S66 | ADR-0045; OPEN-QUESTIONS Part A defaults |
 | PA-43 | Backend foundations before collection: the route registry's client field, the change feed invariant, reserved export paths and desk actions, Q31 to Q38, a desk loop in the full load, the notice's desk purposes | S02, S05, S13, S22, S33, S48, S51 | ADR-0045; `.claude/rules/database.md`; desktop-data-access section 2 |
 
 ## 6. Not in the first release
@@ -579,7 +579,7 @@ Run on 2026-12-20 and 2026-12-21 by four read-only reviewers given only the docu
 | A separate, primarily read-only desktop application for a small group; no edits to collected records | S58 to S70; PA-40 | desktop-application sections 1 and 7 |
 | View people and households; by village, taluk, district, state; without downloading everything | S61 | desktop-data-access section 3 |
 | Search for a person or household | S62 | desktop-data-access section 3 |
-| Combinable filters; totals, percentages, distributions; men and women, APL and BPL, education, income, Bengaluru and other districts | S63; PA-42 (the district and the code lists, before G1) | desktop-data-access section 4 |
+| Combinable filters; totals, percentages, distributions; men and women, APL and BPL, education, income, place (district, taluk, region) | S63; PA-42 (frozen list content before G1; groups in the desktop's file) | desktop-data-access section 4 |
 | Graphical charts; age and gender; comparisons | S68 | desktop-application section 6 |
 | Karnataka, district and taluk maps of population and profiles; no household locations | S67 | desktop-access-control section 3 |
 | Full and incremental exports; chunks; resume; progress; failure handling; verification; no missing or duplicated records; export history; local storage; pen drives; CSV and Excel | S64, S65, S66 | desktop-exports |
