@@ -17,7 +17,7 @@ The most important code in the project. The specification is `docs/architecture/
 ## Never
 
 - Never delete, overwrite, convert or re-encode the stored bytes of a record, in any app version. Bytes are written once at Save.
-- Never remove record bytes anywhere except the one trim step, after a signed secured marker and 7 days of server time.
+- Never remove record bytes anywhere except the one trim step, after a signed secured marker, 7 days of server time, and the server's signed confirmation, in the same check-in, that it holds that revision.
 - Never delete, overwrite or recreate a phone database, a key, a draft or the upload credential (the one exception is the practice file of S20, which holds only make-believe families and is never sent; PA-26): not at sign-out, not at a PIN reset, not when another member signs in, not when a key is missing. An unreadable database is kept, byte for byte. Whether collection then stops or continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F).
 - Never mark a record sent on a network reply alone, or act on any unsigned statement from the server.
 - Never refuse a record for its content. The server stores every authentic submission and flags it.
