@@ -2,56 +2,60 @@
 
 The first place to look for the current state. It is short on purpose: it holds the current position and the newest handoff note only. Older notes are in [progress-archive/](progress-archive/README.md). Status words are defined in [ROADMAP](ROADMAP.md).
 
-Last updated: 2026-12-20 10:30 UTC, by the third planning revalidation session.
+Last updated: 2026-12-21, by the fourth planning revalidation session.
 
 ## Where the project is
 
 | Question | Answer |
 | --- | --- |
-| Mode | **Planning, and the planning revalidation is unfinished.** Not implementation. |
+| Mode | **Planning. The final planning revalidation is finished and waits for the owner's review.** Not implementation. |
 | The owner's instruction to start building | **Not yet given.** Nothing is built before it is quoted here. |
-| Current phase and stage | None started. The next is Phase 1, [S01](stages/S01-repo-toolchain-ci.md), after the revalidation is finished and the owner approves. |
-| Stages written to the new template | 57 of 57. All PLANNED. The stage checker reports 0 problems. |
+| Current phase and stage | None started. The first is Phase 1, [S01](stages/S01-repo-toolchain-ci.md), once the owner approves and gives the instruction. |
+| Stages | 57 of 57 written to the template, all PLANNED. The stage checker reports 0 problems. |
 | Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | None. |
 | Application code in the repository | None. No scaffold, no build files, no dependencies. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
 
-## The unfinished revalidation
+## What the revalidation produced
 
-The owner asked for a final, independent revalidation of the whole planning set before any code. It is part done. Its exact state and the steps to finish it are in **[RESUME.md](audits/2026-12-19-revalidation/RESUME.md)**. In short:
-
-| Done | Still to do |
+| Part | Where |
 | --- | --- |
-| Six independent audits, then 22 plan amendments ([plan-amendments](plan-amendments.md)) | Fix the second audit's findings (22 severity 2, none severity 1), with new amendment rows where a decision changes |
-| Nine architecture documents; the 57-stage roadmap; decision records 0017 to 0038 | Record the second audit in [TRACEABILITY](TRACEABILITY.md) section 9 |
-| All 57 stage files | This ledger's final version and the pull request description |
-| [FIELD-VERIFICATION](FIELD-VERIFICATION.md) generated; [TRACEABILITY](TRACEABILITY.md) rebuilt (sections 1 to 8) | The final report to the owner |
-| The second independent audit, five reviewers ([reports](audits/2026-12-20-second-audit/README.md)) | |
+| Six audits of the first plans; then the second and third independent audits of the revised set, and a check of the third audit's fixes. Every finding is fixed or waits for an owner decision | [audits/](audits/2026-12-21-third-audit/README.md); TRACEABILITY sections 9 and 10 |
+| 28 recorded changes to the master plan, each with its reason; the plan's own text unchanged | [plan-amendments](plan-amendments.md) |
+| Nine architecture documents; decision records 0017 to 0038 | [architecture/](architecture/system-overview.md), [decisions/](decisions/README.md) |
+| 57 stages in roadmap order; three release gates | [ROADMAP](ROADMAP.md), [stages/](stages/README.md) |
+| 217 checks that need people, phones or real accounts, and 29 inputs, each under the gate that needs it | [FIELD-VERIFICATION](FIELD-VERIFICATION.md) |
+| Every requirement traced to the stages and criteria that deliver it | [TRACEABILITY](TRACEABILITY.md) |
 
-## What stops work now
+## What waits for the owner
 
-| What | Who can clear it |
-| --- | --- |
-| The revalidation must be finished | The next planning session, following RESUME.md, once the owner says to continue |
-| OQ-28: what the app does when a phone's database key is missing ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)) | The owner, before S06 is finished |
-| The owner has not yet approved the result or given the instruction to start | The owner |
+| Decision | Needed before | Until then | Where |
+| --- | --- | --- | --- |
+| Approve the roadmap and plan amendments, and give one instruction to start | Any implementation | Nothing is built | OPEN-QUESTIONS Part A, row 1 |
+| OQ-28: what the app does when a member's database file cannot be opened | S06 is TESTED | S06 builds what every answer shares, then is BLOCKED, unless the owner takes the placeholder route | OPEN-QUESTIONS Part F |
+| OQ-29: whether a synced household's village and list of people can be corrected | S38 starts; at the latest G2 | S38 is BLOCKED, unless the owner lets it build what every option keeps | OPEN-QUESTIONS Part F |
+| OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | OPEN-QUESTIONS Part A |
+| D15: the closing date and how long named data is kept | A provisional date at G2; the decision at G3 | No closure job | OPEN-QUESTIONS Part A |
+| The defaults made on the owner's behalf, to look at | No date | Work follows them | OPEN-QUESTIONS Part A, second table |
+| The gate sign-offs G1, G2 and G3 | Each gate | Engineering continues; no one new is let in | ROADMAP, "Release gates" |
 
 ## Precise next action
 
-Avin said to go on with the fixes. Follow [RESUME.md](audits/2026-12-19-revalidation/RESUME.md): read its stopping point at the top and fix the second audit's findings (step 5) in the order of [FIX-TRACKER](audits/2026-12-20-second-audit/FIX-TRACKER.md), severity 2 first, then steps 6 and 7. Do not write application code.
+The owner reviews the result (pull request #1 and the final report) and either asks for changes or gives the instruction to start, which is then quoted here. After that, take S01 as its stage file says, and the stages after it in roadmap order. Do not write application code before the instruction.
 
 ## What the next session reads first
 
-After this ledger: [RESUME.md](audits/2026-12-19-revalidation/RESUME.md).
+CLAUDE.md, then ROADMAP, then this ledger, then the stage to work on (CLAUDE.md, "Before starting work").
 
 ## Newest handoff note
 
-**2026-12-20, 10:30 UTC. Third planning revalidation session (Opus model). No stage. Mode at the end: planning, unfinished. Stopped on the owner's instruction.**
+**2026-12-21. Fourth planning revalidation session (Opus model), continued after a usage limit. No stage. Mode at the end: planning, finished; waiting for the owner.**
 
-- Completed: the last 25 stage files (57 of 57); `docs/FIELD-VERIFICATION.md` generated; `docs/TRACEABILITY.md` rebuilt (sections 1 to 8); the missing-database-key conflict recorded as OQ-28 for the owner; the second independent audit run by five reviewers, its reports kept in `docs/audits/2026-12-20-second-audit/`.
-- Tests run: `check_stages.py`: 57 of 57 present, 0 problems, criteria 817 [A], 120 [F], 72 [X]. `build_codes.py`: 67 of 67 requirement codes have a delivering stage. No code exists, so no code tests.
-- Stopping point: step 5 of RESUME.md, after the audit and before any fix. No file is half-written; everything is pushed.
-- Remaining: fix the audit findings, record them in TRACEABILITY section 9, then steps 6 and 7 of RESUME.md.
-- First action for the next session: read the stopping point at the top of RESUME.md, then [FIX-TRACKER](audits/2026-12-20-second-audit/FIX-TRACKER.md), which lists every finding and its status.
-- Do not assume: that any stage has started; that anything is deployed or run on a phone; that any audit finding is fixed; that any Kannada text has been checked by a native reader.
+- Completed: the second audit's fixes (106 of 109 fixed; 3 wait for OQ-28 and OQ-29); the third independent audit (four reviewers, 63 findings, one of severity 1) and every fix; a check of those fixes (15 points, two of severity 1) and every fix; a model of the restore rules, kept with the audit; TRACEABILITY sections 9 and 10; this ledger. Commits are listed in the two audits' trackers.
+- Tests run: `check_stages.py`: 57 of 57, 0 problems, criteria 812 [A], 124 [F], 93 [X]. `build_codes.py` and `--ids`: exit 0, equal to TRACEABILITY sections 1 and 8. 950 citations and 1,436 links resolve. No dependency points forward. FIELD-VERIFICATION regenerates unchanged. `restore_model.py`: 0 of 60,000 random histories trim a record the server lacks. No code exists, so no code tests.
+- Stopping point: the revalidation is done and pushed. Nothing is half-written.
+- New questions: none; OQ-28 and OQ-29 still wait for the owner. New rows: FV-S31-10, FV-S49-04, IN-G1-13, IN-G1-14, IN-G2-11. New amendment: PA-28; PA-23 and PA-25 corrected.
+- Remaining: the owner's review and the instruction to start; then S01.
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger; if the owner's instruction is quoted here, start S01; if not, wait.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that the owner has answered OQ-28 or OQ-29; that any Kannada text has been checked by a native reader.
