@@ -1,4 +1,5 @@
 import { listsOptions, optionsOf } from './answer-types';
+import { versionForNewForm } from './definitions/select';
 import { QUESTION_TYPES, STEPS, type FormDefinition, type Question } from './types';
 import { inScreenOrder } from './view';
 
@@ -121,17 +122,11 @@ const isUnderstood = (version: StoredVersion): version is UsableVersion =>
   understands(version.definition);
 
 /**
- * The version for a form that is begun now: the newest one that has started and that this build
- * understands. Where there is none, as on a phone whose clock is years behind, it is the oldest
- * one understood, for version 1 comes with the app: a form never keeps anyone from collecting.
+ * The version for a form that is begun now, among those that this build understands. There always
+ * is one: version 1 comes with the app.
  */
 export function usableVersion(store: DefinitionStore, now: Date): UsableVersion {
-  const oldestFirst = [...store.versions()].sort((a, b) => a.versionNo - b.versionNo);
-  const hasStarted = ({ status, startsAt }: StoredVersion) =>
-    status === 'testing' ||
-    (status === 'published' && startsAt !== null && Date.parse(startsAt) <= now.getTime());
-  const version =
-    oldestFirst.filter(hasStarted).reverse().find(isUnderstood) ?? oldestFirst.find(isUnderstood);
+  const version = versionForNewForm(store, now, isUnderstood);
   if (version === undefined) throw new Error('No version of the form is understood.');
   return version;
 }

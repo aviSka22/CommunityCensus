@@ -7,6 +7,7 @@ const SRC = join(__dirname, '../..');
 const MAY = [
   'services/form-engine/types.ts', // names them
   'services/form-engine/answer-types.ts', // knows what each makes of an answer
+  'services/form-engine/definitions/bundled.ts', // the form file itself, as text
   'design-system/form/QuestionField.tsx', // draws each
   // The fixed form of S07, until S12 takes its screens away.
   'services/collection/fixed-form.ts',
