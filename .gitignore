@@ -11,6 +11,10 @@
 *.mobileprovision
 google-services.json
 GoogleService-Info.plist
+# But for the published keys of the kept test builds, which are no secret (PA-49)
+!/data/reference/test-only-keys/authority-key.pem
+!/data/reference/test-only-keys/authority.pem
+!/data/reference/test-only-keys/receipt.key
 
 # Node and Expo
 node_modules/

@@ -13,5 +13,10 @@
     "key_id": "dac073e0123bdea5",
     "public_key": "/FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU=",
     "from": "RFC 8032, section 7.1, TEST 3"
+  },
+  {
+    "key_id": "ad370b70afa70e8f",
+    "public_key": "Bl8Z8A5b9SXFxORGSS5lckmhuH8sT00jhteCMwpvUBQ=",
+    "from": "data/reference/test-only-keys/receipt.key"
   }
 ]

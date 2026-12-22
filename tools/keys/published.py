@@ -5,6 +5,7 @@ make up ``test-public-keys.json`` there: live refuses to start with one of them.
 """
 
 import base64
+from pathlib import Path
 from typing import NamedTuple
 
 from pydantic import SecretStr
@@ -34,5 +35,11 @@ CURRENT, SPARE, UNKNOWN = (
         "c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7",
     ),
 )
+# The one that every kept test build trusts (PA-49), as tools/keys/receipt-keypair wrote it.
+_KEPT_BUILDS = "data/reference/test-only-keys/receipt.key"
+KEPT_BUILDS = PublishedKey(
+    _KEPT_BUILDS,
+    base64.b64decode((Path(__file__).resolve().parents[2] / _KEPT_BUILDS).read_text("ascii")).hex(),
+)
 # Every one that this repository uses. A fixed key for tests is added here.
-PUBLISHED_KEYS = (CURRENT, SPARE, UNKNOWN)
+PUBLISHED_KEYS = (CURRENT, SPARE, UNKNOWN, KEPT_BUILDS)

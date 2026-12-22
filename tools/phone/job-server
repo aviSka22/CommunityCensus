@@ -4,6 +4,8 @@
 #
 #   tools/phone/job-server authority out/server   its test authority and its receipt key, before
 #                                                 the app is built
+#   tools/phone/job-server authority out/server kept   the same with the published keys, which
+#                                                 every build that is kept trusts (PA-49)
 #   tools/phone/job-server start out/server       a new database, three members, the API over TLS
 #   tools/phone/job-server code out/server 2      the newest code of the second member
 #   tools/phone/job-server stop out/server
@@ -11,7 +13,7 @@
 # The app is built with API_BASE_URL=https://localhost:8443 and
 # TEST_AUTHORITY=<folder>/authority.pem. <folder>/receipt-public.json is the public half of the
 # receipt key. <folder>/members holds the three numbers, one a line.
-# Everything in the folder is made anew for the job and is worth nothing after it.
+# Everything else in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
 command="${1:?usage: tools/phone/job-server authority|start|code|stop <folder>}"
 folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
@@ -20,7 +22,7 @@ readonly command folder root port=8443
 
 fail() { echo "job-server: $*" >&2; exit 1; }
 
-# One authority, and a certificate of it for this machine's own name.
+# One authority, new or the published one, and a certificate of it for this machine's own name.
 make_authority() {
   umask 077
   cat >"$folder/openssl.cnf" <<'CNF'
@@ -42,18 +44,23 @@ subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid
 CNF
   "$root/ops/tls/make-keys" "$folder/keys" >/dev/null
-  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$folder/authority-key.pem" \
-    2>/dev/null
-  openssl req -x509 -new -sha256 -key "$folder/authority-key.pem" -days 30 \
-    -config "$folder/openssl.cnf" -extensions authority -out "$folder/authority.pem"
+  if [[ "$1" == kept ]]; then
+    cp "$root"/data/reference/test-only-keys/{authority.pem,authority-key.pem} "$folder/"
+    cp "$root"/data/reference/test-only-keys/{receipt.key,receipt-public.json} "$folder/"
+  else
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
+      -out "$folder/authority-key.pem" 2>/dev/null
+    openssl req -x509 -new -sha256 -key "$folder/authority-key.pem" -days 30 \
+      -config "$folder/openssl.cnf" -extensions authority -out "$folder/authority.pem"
+    "$root/tools/keys/receipt-keypair" "$folder/receipt.key" >"$folder/receipt-public.json"
+  fi
   openssl req -new -sha256 -key "$folder/keys/key.pem" -subj /CN=localhost \
     -config "$folder/openssl.cnf" -out "$folder/request.pem"
   openssl x509 -req -sha256 -in "$folder/request.pem" -days 30 -CA "$folder/authority.pem" \
     -CAkey "$folder/authority-key.pem" -set_serial 1 -extfile "$folder/openssl.cnf" \
     -extensions server -out "$folder/certificate.pem" 2>/dev/null
-  # Nobody can make another certificate that the app would trust.
+  # Nobody can make another certificate that the app would trust, but for a build that is kept.
   rm "$folder/authority-key.pem" "$folder/request.pem"
-  "$root/tools/keys/receipt-keypair" "$folder/receipt.key" >"$folder/receipt-public.json"
 }
 
 # The settings as this shell's own, for the program that takes its place.
@@ -116,7 +123,7 @@ stop() {
 }
 
 case "$command" in
-  authority) make_authority ;;
+  authority) make_authority "${3:-new}" ;;
   start) stop; start ;;
   code) code_of "${3:-}" ;;
   stop) stop ;;
