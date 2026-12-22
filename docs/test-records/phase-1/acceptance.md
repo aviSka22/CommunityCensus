@@ -1,0 +1,58 @@
+# Acceptance of Phase 1
+
+One line for every item of [master plan](../../master-plan.md) Part 18, Stage 1, from "Tests" to "Before moving on", as S09's completion conditions ask. The classes [A], [F] and [X] are those of [S09](../../stages/S09-sender-fault-harness-phase1.md), whose results hold the numbers.
+
+- **State: open.** The acceptance run is one run of everything on the commit that gets the tag `phase-1`. It has not taken place. Until then a line says what is shown so far and on which commit; the run writes its own commit and run into every line.
+- **pass** means that the command named here did it, in a session and in CI. It never means that a person saw it on a real phone: such lines have a row in [FIELD-VERIFICATION](../../FIELD-VERIFICATION.md), and they stay open there.
+- CI so far: `ci.yml` on 53f4021, run 51189281580, all nine jobs. `phone.yml` on e3c62d4, run 51168090953: the iPhone job, without the flows of sending, which came later.
+- All data is synthetic, and the code of a sign-in comes from the stand-in for the SMS service.
+
+## Accepted when
+
+| Item | Class | Result | Evidence |
+| --- | --- | --- | --- |
+| P1-1. Signed in by a code, 20 households with the network off, a restart, the network back: all 20 on the server with matching hashes, none twice | [A] | open, 0 of 2 platforms | `tools/phone/sync-flows … phase1-end-to-end`, on the emulator (jobs `android-emulator`) and, with `--iphone`, on the simulator (`ios-simulator`). Not run there yet |
+| | [F] | open | FV-S09-01, on the reference phone |
+| | [X] | open | FV-S09-02, with a real SMS code. Gate G1 |
+| P1-2. Killing the app during upload loses nothing | [A] | open | Without a phone: 100 of 100 kills, 0 lost, 0 doubled; `run kill-during-upload`, job `sync-faults`. On the emulator, 100 kills while the app sends: `tools/phone/sync-flows … kill-during-upload`, not run there yet |
+| | [F] | open | FV-S09-03, 10 kills on the reference phone |
+| P1-3. The app refuses to collect when encryption is absent | [A] | open | `tools/phone/no-cipher`, job `no-cipher`: not run yet. In Jest such a phone shows the first message at every link and collects nothing: `npx jest src/navigation src/services/local-store` |
+| P1-4. Every component shows correctly in both languages, both themes and three text sizes | [A] | open | `tools/phone/screens small` and `phone,tablet,look`, jobs `android-emulator`: not green yet. On the simulator the five pages of the gallery count 0 cut texts, 0 small targets and 0 broken words: `e2e/ios/gallery.yaml`, run 51149152528 |
+| | [F] | open | FV-S04-01: a person looks through the pictures. FV-S04-02: a native reader |
+| P1-5. One backup has been restored | [A] | open | At the end of `tools/fault-injection/run` the nightly copy of the register that the app's own sender filled is restored and compared: every table, the last ledger number, its hash, the chain. RESTORED |
+| | [X] | open | FV-S09-04, on the hosted test environment. Gate G1 |
+
+## Tests
+
+| Item | Class | Result | Evidence |
+| --- | --- | --- | --- |
+| Unit and interface tests | [A] | pass | `npm test` (job `mobile`), `uv run pytest` (job `server`), `tools/openapi/self-test` and `check-breaking` (job `contract`) |
+| The first sync failure tests | [A] | pass | `tools/fault-injection/run`, every case that S09 names, job `sync-faults`; `tools/fixtures/replay`, job `fixture-replay` |
+| An accessibility check of the gallery | [A] | pass | Every control named, every target 48 by 48 or more, in Jest: `npx jest src/dev src/design-system`. On the simulator the probe counted 0 small targets (run 51149152528) |
+| | [F] | open | FV-S04-03 with TalkBack, gate G1; FV-S04-04 with VoiceOver, gate G3 |
+| First timings on the reference phone | [F] | open | FV-S07-01 to FV-S07-03 and FV-S09-05, measured on the self-check screen |
+
+## Failure scenarios
+
+| Item | Class | Result | Evidence |
+| --- | --- | --- | --- |
+| The app is killed during Save | [A] | open | In Jest, a process killed 203 times: 0 half records; `npx jest src/services/record-store/kill`. On the emulator: `tools/phone/form-flows … kill-during-save`, not green yet |
+| The app is killed during upload | [A] | open | As P1-2 |
+| The network is lost | [A] | open | Without a phone: `run network-drop-during-upload`, `run reply-lost-after-commit`, job `sync-faults`. On the emulator: `tools/phone/sync-flows … network-lost-during-upload`, not run there yet |
+| The same record is sent twice | [A] | pass | `run same-batch-twice`, job `sync-faults`; `uv run pytest tests/sync -k very_same_receipts`, job `server`: one submission, and the same receipt again |
+| A build without encryption | [A] | open | As P1-3 |
+
+## Before moving on
+
+| Item | Class | Result | Evidence |
+| --- | --- | --- | --- |
+| The receipt design is reviewed line by line | [A] | pass | [receipt-review.md](receipt-review.md), by a session that wrote none of the code, on e3c62d4 |
+| | [F] | open | FV-S09-06: the technical lead reads it and signs. Before gate G1 |
+| No known way to lose a saved record | [A] | pass | [loss-paths.md](loss-paths.md): every row has its test, its later stage, or the words "cannot be designed away" |
+
+## The kept build
+
+| Item | Class | Result | Evidence |
+| --- | --- | --- | --- |
+| The tag carries the app for Android, the one for the simulator, `SHA256SUMS`, `build-info.json` and the requests, and the checksums verify | [A] | open | `tools/phone/phase-build`, jobs `phase-android`, `phase-ios`, `phase-keep` of `ci.yml` on the tag |
+| The kept build works with a test server of a later run, and trusts the published keys alone | [A] | open | `phase-build finish` reads out of the two apps whom they trust. `tools/phone/kept-build phase-1`, in the job `android-emulator (oldest)` of every phone run after the tag |
