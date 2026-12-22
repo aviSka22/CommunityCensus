@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22 on the owner's instruction (PROGRESS). Progress notes show what is done.
+**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): activities 7 and 17, and criteria A1, A2, A7, A9 to A13, A18, A19 and A22.
 
 ## Goal and why it is needed
 
@@ -279,13 +279,47 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [x] 16 CI workflows
 - [ ] 17 CI proven alive; phone jobs proven or reclassified
 - [x] 18 Set-up note and commands written
-- [ ] tests written and run; actual results recorded below
+- [x] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. `open` waits for CI; its line gives what a session could show without it.
+
+- A1 | open | In a session, not CI: lint, format, types clean on both sides; 103 server and tool tests, 32 app tests passed | `docs/dev-setup.md` and the job's commands in a clean clone | 15247c3 | none | 2026-12-22
+- A2 | open | In a session, not CI: 103 passed against PostgreSQL 18 with PostGIS 3.6.4 from the pinned image | `tools/dev/db-up`; `uv run pytest` | 15247c3 | none | 2026-12-22
+- A3 | pass | 2 of 2 required settings, 3 wrong values, 1 development-only setting on live: all refused; 0 values in a message | `uv run pytest tests/core/test_configuration.py` | 15247c3 | none | 2026-12-22
+- A4 | pass | 200; 200; 503 when a check fails and when a check raises | `uv run pytest tests/core/test_health.py` | 15247c3 | none | 2026-12-22
+- A5 | pass | 4 of 4 in the standard shape, both sentences filled, 0 traces | `uv run pytest tests/core/test_errors.py` | 15247c3 | none | 2026-12-22
+- A6 | pass | 0 of 4 marked values in the log | `uv run pytest tests/core/test_logs.py` | 15247c3 | none | 2026-12-22
+- A7 | open | In a session, not CI: 15 of 15 cases as they should be, stale snapshot, stale types and the three named fixtures among them | `tools/openapi/self-test` | 15247c3 | none | 2026-12-22
+- A8 | pass | 3 of 3 variants; 3 application IDs, 3 bundle IDs; 0 update settings | `npm test`, `config/app-config.test.ts` | 15247c3 | none | 2026-12-22
+- A9 | open | Every library is in the lockfile; `expo-doctor` 18 of 20 passed, the other two and the version check could not reach Expo's servers | `npm run doctor` | 15247c3 | none | 2026-12-22
+- A10 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A11 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A12 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A13 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A14 | pass | In neither; the fixture that adds it fails the check | `npm test`, `config/checks/update-client.test.ts` | 15247c3 | none | 2026-12-22
+- A15 | pass | 2 of 2 rejected | `npm test`, `eslint/boundaries.test.ts` | 15247c3 | none | 2026-12-22
+- A16 | pass | Identical bytes for one seed; 10,000 of 10,000 numbers synthetic | `uv run pytest ../tools/synthetic` | 15247c3 | none | 2026-12-22
+- A17 | pass | 0 secrets in the files and in the whole history; 0 high or critical advisories (9 medium noted, 2 lockfiles, database of the day); 0 high findings by 180 rules; dummy key found | `tools/scan/secret-scan`; `dependency-scan --offline`; `code-scan` | 15247c3 | none | 2026-12-22
+- A18 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A19 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A20 | pass | 4 of 4 | `uv run pytest -c pyproject.toml ../tools/checks` | 15247c3 | none | 2026-12-22
+- A21 | pass | 2 of 2 | `uv run pytest -c pyproject.toml ../tools/checks` | 15247c3 | none | 2026-12-22
+- A22 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" (billing and the default branch) | 15247c3 | none | 2026-12-22
+
+Engineering choices made here, each open to change:
+
+- A push that changes only documents runs `repo-checks` and `security-scans`; the other jobs of `ci.yml` run when anything else changed since the last green commit. They would only repeat a known result, and minutes are short (PA-48).
+- The phone jobs have a workflow of their own, so that a push of server code does not cancel a phone run half way. A line in `docs/test-records/stage-close.md` starts them at stage close.
+- The secret, dependency and code scans need no account: gitleaks, osv-scanner, semgrep. Ruff's security rules cover the server's Python as well.
+- `tools/dev/db-up` serves sessions and CI alike, so one file pins the database image.
+- Activity 17 names a throwaway branch. The owner allows work on the build branch only, so the failing test will be one commit there, taken back by the next.
 
 Session log (newest first):
 
+- 2026-12-22: all code activities done. CI refused every job for billing reasons (runs 51010941892 and after); all checks that need no CI were run from a clean clone of c0de5cd, and the code scan again on the commit named above. The Android and iPhone builds have never been compiled: no Android SDK or Mac here.
 - 2026-12-22: the owner's instruction quoted in PROGRESS; stage begun.
 - 2026-12-22: sign-off review (PA-48, PA-51): CI triggers and minutes, test guard, results checker, pinned images, contacts picker.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): update client, channel, certificate and header removed; two criteria rewritten.
