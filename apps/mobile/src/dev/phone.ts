@@ -1,7 +1,8 @@
-import type { Client } from '@/network/client';
+import { createClient, type Client } from '@/network/client';
 import { ServerError } from '@/network/errors';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
+import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
 import { nodeFiles, nodeRandom } from '@/storage/node';
 import { PhoneFolder } from '@/storage/node/phone';
@@ -21,6 +22,10 @@ export class Phone {
   silent: RegExp | null = null;
   readonly sent: Sent[] = [];
   replies: Reply[] = [];
+  /** What the households go to. Without one they find no network. */
+  census: Pick<FakeServer, 'fetch'> | null = null;
+  /** Of the app that was started last. */
+  server = {} as Client;
   #ids = 0;
 
   #keyStore(): KeyStore {
@@ -37,8 +42,20 @@ export class Phone {
   start() {
     const files = nodeFiles(this.disk.folder);
     files.prepare();
-    const server: Client = {
-      send: (_method, route, request) => {
+    const batches = createClient({
+      ...{ baseUrl: 'https://census.example', appVersion: '0.1.0', appBuild: '1' },
+      ...{ platform: 'ios', osVersion: '18', newKey: () => 'key' },
+      credentials: {
+        installId: () => auth.installId(),
+        accessToken: (memberId) => auth.accessToken(memberId),
+        renew: (refused) => auth.renew(refused),
+      },
+      fetch: ((...request: Parameters<FakeServer['fetch']>) =>
+        this.census?.fetch(...request) ?? Promise.reject(new TypeError())) as typeof fetch,
+    });
+    this.server = {
+      send: (method, route, request) => {
+        if (route === '/v1/sync/batch') return batches.send(method, route, request);
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };
         this.sent.push({ route, repeatKey, body: { ...body } });
         const reply = this.replies.shift();
@@ -46,8 +63,8 @@ export class Phone {
         return reply instanceof Error ? Promise.reject(reply) : (Promise.resolve(reply) as never);
       },
     };
-    return createAuth({
-      server,
+    const auth = createAuth({
+      server: this.server,
       keys: this.#keyStore(),
       firstRun: createFirstRun(files),
       newId: () => `id-${++this.#ids}`,
@@ -55,6 +72,7 @@ export class Phone {
       language: () => 'kn',
       phone: { platform: 'ios', osVersion: '18', model: 'Synthetic One' },
     });
+    return auth;
   }
 
   async open() {

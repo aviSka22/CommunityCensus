@@ -6,19 +6,10 @@ import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 import { MoveRefused } from './moves';
 import type { Outgoing, Taken } from './sending';
 import { RecordStoreError, type Changed, type RecordStore } from './store';
-import {
-  ANNA,
-  openStoreOn,
-  rowsOf,
-  saveChange,
-  saveOne,
-  syntheticHouseholds,
-  type SyntheticHousehold,
-} from './testing';
+import { ANNA, openStoreOn, rowsOf, saveChange, saveOne, syntheticHouseholds } from './testing';
 import type { VerifiedReceipt } from './types';
 
 const households = syntheticHouseholds(4);
-const [household] = households as [SyntheticHousehold];
 
 /** As the checks of the sender would let it through. */
 const receiptFor = ({ recordId, rev, hash }: Outgoing, ledgerNo = 1042) =>

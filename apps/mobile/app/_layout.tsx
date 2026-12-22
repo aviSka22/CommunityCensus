@@ -9,6 +9,7 @@ import { EncryptionGateScreen } from '@/screens/entry/EncryptionGate';
 import { readAppInfo } from '@/services/app-info';
 import { useAuth } from '@/services/auth';
 import { localStore, useLocalStore } from '@/services/local-store';
+import { sending } from '@/services/sending';
 
 if (readAppInfo().variant !== 'production') markMissingText();
 
@@ -41,7 +42,10 @@ function Start() {
 
 export default function RootLayout() {
   useEffect(() => {
+    // Before the gate looks, so that a file which opens finds the sender ready.
+    const stop = sending.start();
     void localStore.check();
+    return stop;
   }, []);
   return (
     <AppearanceProvider>

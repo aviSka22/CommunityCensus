@@ -10,6 +10,11 @@ import { createCollection, type Collection } from '@/services/collection/flow';
 import { isGiven } from '@/services/collection/hard-checks';
 import { createTiming, MARKS, median } from '@/services/collection/timing';
 import type { LocalStore } from '@/services/local-store/local-store';
+import { progressOf } from '@/services/sending/progress';
+import type { TrustedKeys } from '@/services/sync/keys';
+import { createSender, type Sender } from '@/services/sync/sender';
+import { createTransport } from '@/services/sync/transport';
+import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
 
@@ -18,6 +23,8 @@ export interface Running {
   auth: Auth;
   store: LocalStore;
   collection: Collection;
+  sender: Sender;
+  sending: Triggers;
 }
 export const running = {} as Running;
 
@@ -53,6 +60,12 @@ export const collection = Object.assign(
   fixedForm,
   { isGiven, MARKS, median },
 );
+export const sending = {
+  get sending() {
+    return running.sending;
+  },
+  useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
+};
 type Hear = (state: { readonly isConnected: boolean }) => void;
 const hearing = new Set<Hear>();
 let hasNetwork = true;
@@ -71,6 +84,10 @@ export const connect = (isConnected: boolean) =>
     hearing.forEach((hear) => hear({ isConnected }));
   });
 
+const front = new Set<() => void>();
+/** The app was behind another one. */
+export const bringToFront = () => act(() => front.forEach((listener) => listener()));
+
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
 let step: Promise<unknown> = Promise.resolve();
@@ -86,7 +103,7 @@ function take<Done>(act: () => Promise<Done>): Promise<Done> {
 }
 
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
-export function assemble(phone: Phone): Running {
+export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   test = expect.getState().currentTestName;
   hasNetwork = true;
   running.auth = phone.start();
@@ -98,13 +115,27 @@ export function assemble(phone: Phone): Running {
     timing: createTiming(() => performance.now()),
   });
   running.store.subscribe(running.collection.followMember);
+  const { server } = phone;
+  running.sender = createSender({
+    recordsOf: recordsIn(running.store),
+    transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
+    keys,
+  });
+  running.sending = createTriggers({
+    sender: running.sender,
+    open: running.store,
+    onFront(listener) {
+      front.add(listener);
+      return () => void front.delete(listener);
+    },
+  });
   return running;
 }
 
 /** The whole app, opened at an address on this phone. */
-export async function openApp(phone: Phone, initialUrl = '/') {
+export async function openApp(phone: Phone, initialUrl = '/', keys?: TrustedKeys) {
   await step;
-  const { store } = assemble(phone);
+  const { store } = assemble(phone, keys);
   const app = await renderRouter('./app', { initialUrl });
   // The files are real ones, so the first gate takes as long as they do.
   await act(() => store.check());

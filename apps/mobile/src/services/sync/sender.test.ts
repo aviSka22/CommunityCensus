@@ -368,6 +368,20 @@ describe('in whose name it is sent', () => {
     expect(ways(other)).toEqual([SESSION]);
   });
 
+  it('is no second time the credential where that is refused in the same words', async () => {
+    const { server, sender, states } = await phoneWith(21);
+    server.refused.set(ANNA, [403, 'phone_lost']);
+    server.arriving = () => {
+      if (server.requests.length < 3) return;
+      server.status = 403;
+      const message = { kn: 'ಇಲ್ಲ.', en: 'No.' };
+      server.reply = () => ({ error: { code: 'phone_lost', message } });
+    };
+    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'failed', held: 20 });
+    expect(ways(server)).toEqual([SESSION, CREDENTIAL, CREDENTIAL]);
+    expect((await states()).filter((state) => state === 'saved')).toHaveLength(1);
+  });
+
   it('is the credential too when the renewal of the session is what says so', async () => {
     const { server, who, sender } = await phoneWith(1);
     tokenIsOver(server);
