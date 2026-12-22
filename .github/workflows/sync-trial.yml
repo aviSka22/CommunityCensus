@@ -1,0 +1,54 @@
+# For a few hours only: takes the server of the sync tests away and brings it back, many times, to
+# see why it once stayed away for a minute (run 51183926263).
+name: sync-trial
+
+on:
+  push:
+    paths: [".github/workflows/sync-trial.yml"]
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  server-down:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: server/.python-version
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps/mobile
+      - run: uv sync --locked
+        working-directory: server
+      - run: FAULT_SWITCHES_ENABLED=true ops/compose/stack up
+      - name: Take it away and bring it back
+        run: |
+          docker version --format '{{.Server.Version}}'; docker compose version
+          for round in $(seq 1 60); do
+            tools/fault-injection/run --here tools/fault-injection/suite/server.test.ts > out.txt 2>&1 && continue
+            echo "== round $round"; cat out.txt
+            sudo journalctl -u docker --since "-3 min" --no-pager | tail -60
+            sudo ss -tanp | grep -E ':55444\b' | head -20 || true
+            exit 1
+          done
+          echo "60 rounds, and it came back each time"

@@ -78,5 +78,17 @@ export async function bringBack(): Promise<void> {
     if (answer?.status === 200) return;
     await wait(500);
   }
+  tellWhereItStands();
   throw new Error('The server did not come back within a minute.');
+}
+
+/** For the log of the run, which is all that is left when the stack is gone. */
+function tellWhereItStands(): void {
+  compose('ps', '--all');
+  const id = execFileSync('docker', ['compose', 'ps', '--all', '--quiet', 'api'], {
+    encoding: 'utf8',
+  }).trim();
+  const facts = '{{json .State}} restarts {{.RestartCount}} {{json .NetworkSettings.Ports}}';
+  execFileSync('docker', ['inspect', '--format', facts, id], { stdio: 'inherit' });
+  compose('logs', '--no-color', '--timestamps', '--tail', '30', 'api');
 }
