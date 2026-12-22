@@ -16,4 +16,4 @@ appId: ${APP_ID}
 - assertNotVisible:
     id: 'home'
 - assertNotVisible:
-    id: 'toolchain'
+    id: 'self-check'

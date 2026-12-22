@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bundle the production variant and fail when a part of the test builds is in it: the gallery,
-# the capture route, the layout probe, the toolchain check or the synthetic households. The preview
+# the capture route, the layout probe, the self-check screen or the synthetic households. The preview
 # variant, bundled the same way, must hold every one of them; otherwise this looks for the wrong
 # words.
 #
@@ -11,7 +11,7 @@ out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 a_household="$(grep -om1 '"0[0-9]\{9\}"' ../../tools/synthetic/phase1-households-20.json | tr -d '"')"
 readonly out a_household
-readonly test_only=(astray no-such-capture conjunct-card example- toolchain-check "$a_household")
+readonly test_only=(astray no-such-capture conjunct-card example- self-check toolchain-check "$a_household")
 export NODE_ENV=production EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
 
 for variant in production preview; do

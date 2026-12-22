@@ -24,5 +24,5 @@ appId: ${APP_ID}
 - runFlow:
     file: ../parts/open.yaml
     env:
-      PAGE: 'toolchain'
+      PAGE: 'self-check'
 - runFlow: ../parts/closed-gate.yaml

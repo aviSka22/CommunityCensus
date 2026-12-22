@@ -1,13 +1,13 @@
 /** What the phone says to the driver of the form's flows: lines of its log, and its screen. */
 import type { Held } from './kills.ts';
 
-/** `store 20 20 none`, from the toolchain page. */
+/** `store 20 20 none`, from the self-check screen. */
 export function heldIn([mark, records, verified, drafts]: readonly string[]): Held | null {
   if (mark !== 'store' || drafts === undefined) return null;
   return { records: Number(records), verified: Number(verified), drafts };
 }
 
-/** `timing save 20 63`, from the toolchain page. No time was taken where the last word is `-`. */
+/** `timing save 20 63`, from the self-check screen. No time was taken where the last word is `-`. */
 export interface Timing {
   readonly mark: string;
   readonly taken: number;

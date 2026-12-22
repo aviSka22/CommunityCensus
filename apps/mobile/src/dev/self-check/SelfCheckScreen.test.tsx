@@ -1,0 +1,330 @@
+import { screen, userEvent } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+
+import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import { size } from '@/design-system/tokens';
+import { matrix, renderIn } from '@/dev/render';
+import { translate, type Language } from '@/i18n';
+import type { AppInfo } from '@/services/app-info';
+import type { Mark } from '@/services/collection/timing';
+import type { SavedRecord } from '@/services/record-store/types';
+import type { Run } from '@/services/sending';
+
+import { SelfCheckScreen } from './SelfCheckScreen';
+
+import testKeys from '../../../../../data/reference/receipt/test-public-keys.json';
+
+/** What the services answer. Nothing on the screen may come from anywhere else. */
+interface World {
+  readonly info: AppInfo;
+  readonly keys: readonly string[];
+  readonly open: readonly number[];
+  readonly taken: Readonly<Record<Mark, readonly number[]>>;
+  readonly byState: Readonly<Record<SavedRecord['state'], number>>;
+  readonly looked: number;
+  readonly wrong: number;
+  readonly drafts: readonly string[];
+  readonly run: Omit<Run, 'memberId'>;
+}
+
+const apiBaseUrl = 'https://api.test.example.org';
+const KEY_ID = testKeys[0]?.key_id ?? 'no key';
+const ONE: World = {
+  info: { variant: 'preview', version: '0.1.0', buildNumber: '7', apiBaseUrl },
+  keys: [KEY_ID],
+  // The first of the eleven is too old to count, so the middle is 2050 and not 2000.
+  open: [100, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500],
+  taken: { add_household: [310], step: [90, 70], save: [60, 40, 50] },
+  byState: { saved: 1, received: 13, held: 2, secured: 3, trimmed: 4 },
+  looked: 24,
+  wrong: 0,
+  drafts: ['review'],
+  run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
+};
+const ANOTHER: World = {
+  info: { variant: 'development', version: '0.2.0', buildNumber: '8', apiBaseUrl },
+  keys: [],
+  open: [],
+  taken: { add_household: [], step: [120], save: [80, 90] },
+  byState: { saved: 5, received: 6, held: 7, secured: 8, trimmed: 9 },
+  looked: 35,
+  wrong: 1,
+  drafts: [],
+  run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
+};
+
+let mockWorld = ONE;
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useFocusEffect(effect: () => () => void) {
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
+}));
+jest.mock('@/services/app-info', () => ({
+  readAppInfo: () => mockWorld.info,
+  readReceiptKeys: () => mockWorld.keys.map((key_id) => ({ key_id })),
+}));
+jest.mock('@/services/app-open', () => ({ appOpen: { taken: () => mockWorld.open } }));
+jest.mock('@/services/auth', () => ({
+  auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
+}));
+jest.mock('@/services/collection', () => ({
+  ...jest.requireActual<object>('@/services/collection/timing'),
+  collection: {
+    state: () => ({ stage: 'closed' }),
+    timing: { taken: () => mockWorld.taken, forget: () => undefined },
+  },
+}));
+jest.mock('@/services/local-store', () => ({
+  localStore: {
+    records: () => ({
+      memberId: 'anna',
+      verifyAllHashes: () =>
+        Promise.resolve({
+          looked: mockWorld.looked,
+          wrong: Array.from({ length: mockWorld.wrong }),
+        }),
+      countByState: () => Promise.resolve(mockWorld.byState),
+      listDrafts: () =>
+        Promise.resolve([{ step: 'place' }, ...mockWorld.drafts.map((step) => ({ step }))]),
+    }),
+  },
+}));
+jest.mock('@/services/sending', () => ({
+  sending: { syncNow: () => Promise.resolve({ memberId: 'anna', ...mockWorld.run }) },
+  lastRun: () => null,
+}));
+jest.mock('@/dev/self-check/toolchain/phone-parts', () => {
+  const { PhoneFolder } =
+    jest.requireActual<typeof import('@/storage/node/phone')>('@/storage/node/phone');
+  const phone = new PhoneFolder();
+  phone.hasCipher = false;
+  return {
+    phoneParts: {
+      ...phone.parts(),
+      isOutOfBackup: () => true,
+      keyStore: { set: () => Promise.resolve(), get: () => Promise.resolve(null) },
+      fonts: () => [],
+    },
+  };
+});
+jest.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove: () => undefined }),
+  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+}));
+
+interface Host {
+  readonly props: Readonly<Record<string, unknown>>;
+}
+const hosts = (is: (props: Host['props']) => boolean) =>
+  screen.container.queryAll(({ props }: Host) => is(props)) as unknown as Host[];
+
+/** By its test ID, what each line of the sections says after its label. */
+const SECTIONS = /^check-(build|timings|records|sending|receipts)-/;
+const said = () =>
+  Object.fromEntries(
+    hosts(({ testID }) => SECTIONS.test(String(testID))).map(({ props }) => {
+      const id = String(props['testID']);
+      const { children } = screen.getByTestId(id).props as { children: string };
+      return [id.replace('check-', ''), children.replace(/^[^:]+: /, '')];
+    }),
+  );
+/** The verdicts that stand beside the lines. */
+const verdicts = (kind: 'ok' | 'failed') =>
+  hosts(({ testID }) => String(testID).startsWith(`${kind}-`)).map(({ props }) =>
+    String(props['testID']).replace(`${kind}-`, ''),
+  );
+
+async function openIn(world: World, cell: Parameters<typeof renderIn>[0] = { language: 'en' }) {
+  mockWorld = world;
+  const drawn = await renderIn(cell, <SelfCheckScreen />);
+  await screen.findByTestId('check-receipts-verify', undefined, { timeout: 20_000 });
+  return drawn;
+}
+/** Later than the second tap of a double tap, which a button does not take. */
+async function pressed(testID: string) {
+  await new Promise((goOn) => setTimeout(goOn, SECOND_TAP_MS));
+  await userEvent.press(screen.getByTestId(testID));
+}
+
+describe('the self-check screen', () => {
+  const told = jest.fn();
+  beforeEach(() => {
+    told.mockClear();
+    jest.spyOn(console, 'info').mockImplementation(told);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('begins with the lines of the toolchain, the same in both languages', async () => {
+    await openIn(ONE, { language: 'kn' });
+    const lines = hosts(({ testID }) => /^(check|held)-[a-z]+$/.test(String(testID)));
+    expect(lines.map(({ props }) => props['testID'])).toEqual([
+      ...['check-cipher', 'check-writer', 'check-backup', 'check-hash', 'check-record'],
+      ...['check-signature', 'check-keystore', 'check-font', 'check-network'],
+      ...['held-session', 'held-device', 'held-upload'],
+    ]);
+    expect(screen.getByText('Database cipher: no cipher: failed')).toBeOnTheScreen();
+    expect(screen.getByText('Network: on: ok')).toBeOnTheScreen();
+    expect(screen.getByText('Session: held')).toBeOnTheScreen();
+    expect(screen.getByText('Device code: held')).toBeOnTheScreen();
+    expect(screen.getByText('Upload credential: none')).toBeOnTheScreen();
+  });
+
+  it('says what the services measured', async () => {
+    await openIn(ONE);
+    await pressed('do-send');
+    await screen.findByTestId('check-sending-ending');
+    expect(said()).toEqual({
+      'build-variant': 'preview',
+      'build-version': '0.1.0',
+      'build-number': '7',
+      'build-receipt-keys': KEY_ID,
+      'timings-open': '2050 ms (10)',
+      'timings-add_household': '310 ms (1)',
+      'timings-step': '80 ms (2)',
+      'timings-save': '50 ms (3)',
+      'records-all': '23',
+      'records-saved': '1',
+      'records-received': '13',
+      'records-held': '2',
+      'records-secured': '3',
+      'records-trimmed': '4',
+      'records-verified': '24 of 24',
+      'records-drafts': 'place, review',
+      'sending-received': '11',
+      'sending-held': '5',
+      'sending-failed-checks': '0',
+      'sending-ending': 'all_sent',
+      'receipts-passed': '18 of 18',
+      'receipts-verify': expect.stringMatching(/^\d+(\.\d)? ms \(100\)$/) as string,
+    });
+    expect(verdicts('ok')).toEqual([
+      ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
+      'receipts-passed',
+    ]);
+    expect(verdicts('failed')).toEqual([]);
+  });
+
+  it('writes down no number of its own: another phone says something else in every line', async () => {
+    const { unmount } = await openIn(ONE);
+    await pressed('do-send');
+    await screen.findByTestId('check-sending-ending');
+    const first = said();
+    await unmount();
+    await openIn({ ...ANOTHER, drafts: ['household'] });
+    await pressed('do-send');
+    await screen.findByTestId('check-sending-ending');
+    const second = said();
+    expect(Object.keys(second)).toEqual(Object.keys(first));
+    // The vectors and their time are measured in receipts.test.ts.
+    const same = Object.keys(first).filter((id) => first[id] === second[id]);
+    expect(same.filter((id) => !id.startsWith('receipts-'))).toEqual([]);
+    expect(verdicts('failed')).toEqual([
+      ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
+    ]);
+  });
+
+  it('tells the phone’s log the same, with the times before the records', async () => {
+    await openIn(ONE);
+    const lines = told.mock.calls.flat().map(String);
+    expect(lines.filter((line) => /^(timing|store) /.test(line))).toEqual([
+      'timing add_household 1 310',
+      'timing step 2 80',
+      'timing save 3 50',
+      'store 23 24 place,review',
+    ]);
+    const checks = lines.filter((line) => line.startsWith('check '));
+    expect(checks).toEqual(Object.entries(said()).map(([id, value]) => `check ${id} ${value}`));
+  });
+
+  it('forgets the last report as soon as the button is pressed again', async () => {
+    await openIn(ONE);
+    await pressed('do-send');
+    expect(await screen.findByTestId('check-sending-received')).toHaveTextContent('Received: 11');
+    let answer = (): void => undefined;
+    const { sending } = jest.requireMock<{ sending: { syncNow: () => Promise<unknown> } }>(
+      '@/services/sending',
+    );
+    jest.spyOn(sending, 'syncNow').mockReturnValueOnce(
+      new Promise((over) => {
+        answer = () => over({ memberId: 'anna', ...ANOTHER.run });
+      }),
+    );
+    await pressed('do-send');
+    expect(screen.queryByTestId('check-sending-received')).toBeNull();
+    expect(screen.getByTestId('do-send')).toBeBusy();
+    expect(screen.getByTestId('do-enter-households')).toBeDisabled();
+    answer();
+    expect(await screen.findByTestId('check-sending-received')).toHaveTextContent('Received: 1');
+  });
+
+  it('says so where a part could not be read, and goes on with the next', async () => {
+    const { localStore } = jest.requireMock<{ localStore: { records: () => unknown } }>(
+      '@/services/local-store',
+    );
+    jest.spyOn(localStore, 'records').mockReturnValue({
+      verifyAllHashes: () => Promise.reject(new Error('head_name: Synthetika')),
+    });
+    await openIn(ONE);
+    expect(screen.getByTestId('check-records-unread')).toHaveTextContent(/: error$/);
+    expect(verdicts('failed')).toEqual(['records-unread']);
+    expect(told.mock.calls.flat().join('\n')).not.toContain('Synthetika');
+  });
+
+  it('leads to the gallery', async () => {
+    await openIn(ONE, { language: 'kn' });
+    expect(screen.getByRole('button', { name: 'ಗ್ಯಾಲರಿ ತೆರೆಯಿರಿ' })).toBeEnabled();
+    await pressed('open-gallery');
+    expect(mockPush).toHaveBeenCalledWith('/gallery');
+  });
+
+  it.each(matrix)(
+    'is worded, named and large enough to press in $language, $theme, $textSize, phone at $phoneScale',
+    async (cell) => {
+      await openIn(ANOTHER, cell);
+      await pressed('do-send');
+      await screen.findByTestId('check-sending-ending');
+      expect(translate.missing.size).toBe(0);
+      const headings = screen
+        .getAllByRole('header')
+        .map(({ props }) => props['children'] as string);
+      expect(headings).toEqual(
+        (['title', 'build', 'timings', 'records', 'sending', 'receipts'] as const).map((key) =>
+          translate(cell.language, `self_check.${key}`),
+        ),
+      );
+      const controls = hosts((props) => typeof props['onClick'] === 'function');
+      expect(controls.map(({ props }) => props['testID'])).toEqual([
+        ...['open-gallery', 'do-enter-households', 'do-send'],
+      ]);
+      for (const { props } of controls) {
+        expect(props['accessibilityLabel']).toMatch(/\S/);
+        expect(props['accessibilityRole']).toBe('button');
+        const style = StyleSheet.flatten(props['style'] as StyleProp<ViewStyle>);
+        expect(style?.minHeight).toBeGreaterThanOrEqual(size.touchMin);
+        expect(style?.minWidth).toBeGreaterThanOrEqual(size.touchMin);
+      }
+      // A verdict is a word and an icon, never a colour alone.
+      for (const id of verdicts('failed')) {
+        expect(screen.getByTestId(`failed-${id}`)).toHaveTextContent(
+          translate(cell.language, 'self_check.wrong'),
+        );
+      }
+    },
+  );
+
+  it('speaks the language of the member in every label', async () => {
+    const labelsIn = async (language: Language) => {
+      const { unmount } = await openIn(ONE, { language });
+      const labels = hosts(({ testID }) => SECTIONS.test(String(testID))).map(
+        ({ props }) => String(props['children']).split(': ')[0],
+      );
+      await unmount();
+      return labels;
+    };
+    const [kannada, english] = [await labelsIn('kn'), await labelsIn('en')];
+    expect(kannada).toHaveLength(english.length);
+    expect(kannada.filter((label, at) => label === english[at])).toEqual([]);
+  });
+});

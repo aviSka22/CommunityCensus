@@ -1,6 +1,6 @@
 /** Kills while a record is being saved: what each one left, and when the next one falls. */
 
-/** What the toolchain page says of the member's store. */
+/** What the self-check screen says of the member's store. */
 export interface Held {
   readonly records: number;
   /** Of the records, those whose bytes still have their hash. */

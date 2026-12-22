@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 import { expoFiles, expoKeyStore, expoSha256, expoStorage } from '@/storage/expo';
 
-import { isExcludedFromBackup } from '../../../modules/backup-exclusion';
+import { isExcludedFromBackup } from '../../../../modules/backup-exclusion';
 
 import type { ToolchainParts } from './checks';
 

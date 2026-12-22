@@ -5,7 +5,7 @@
  *
  * They run in aeroplane mode. Maestro goes through the real screens with twenty households. What
  * has to fall within milliseconds goes over adb, on a form that a page of the test builds has
- * filled in; what the store then holds is read from the toolchain page. The folder keeps what
+ * filled in; what the store then holds is read from the self-check screen. The folder keeps what
  * Maestro ran and wrote, and the last screen of a flow that failed.
  */
 import { execFileSync } from 'node:child_process';

@@ -17,7 +17,7 @@ const BASE_PIECES = [
   'src/design-system/components/entry/TextField.tsx',
 ];
 /** Diagnostic lines of the test builds: technical text, the same in both languages. */
-const TECHNICAL = ['src/dev/toolchain-check/**'];
+const TECHNICAL = ['src/dev/self-check/toolchain/**'];
 
 const LETTER = String.raw`/\p{L}/u`;
 const SPOKEN = 'JSXAttribute[name.name=/^(accessibilityLabel|accessibilityHint|placeholder|alt)$/]';

@@ -9,7 +9,7 @@ import { toHex } from '@/storage/hex';
 import { isUnreadable, type FileSystem, type Sha256, type Storage } from '@/storage/ports';
 import { removeWhole } from '@/storage/whole-file';
 
-import vectors from '../../../../../data/reference/record-format/vectors/format-1.json';
+import vectors from '../../../../../../data/reference/record-format/vectors/format-1.json';
 
 /**
  * The toolchain check (S01): proves inside a real build that the parts every later stage rests on
