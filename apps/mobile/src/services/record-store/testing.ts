@@ -152,3 +152,39 @@ export async function rowsOf({ database, structure }: OpenMember) {
     status: Object.fromEntries((await all('phone_status')).map(({ key, value }) => [key, value])),
   };
 }
+
+/** Every row of a table, as it stands on the storage. */
+export const rowsIn = ({ database }: OpenMember, table: string) =>
+  database.all<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY rowid`);
+
+/**
+ * Ends the app at one step of `act` after another, each time on a phone in the same state, and
+ * then lets it come to its end. `afterwards` is given each phone as it was left, with the steps that
+ * were done. Says how often the app was ended.
+ */
+export async function killedAtEachStep<Opened>(
+  prepared: PhoneFolder,
+  open: (phone: PhoneFolder) => Promise<Opened>,
+  act: (opened: Opened) => Promise<unknown>,
+  afterwards: (phone: PhoneFolder, done: readonly string[]) => Promise<void>,
+  fault: (step: string) => void = () => undefined,
+): Promise<number> {
+  for (let at = 0; ; at += 1) {
+    const phone = prepared.twin();
+    const opened = await open(phone);
+    const done: string[] = [];
+    let isKilled = false;
+    phone.fault = (step) => {
+      if (done.length === at) {
+        isKilled = true;
+        phone.kill();
+      }
+      done.push(step);
+      fault(step);
+    };
+    await act(opened).catch(() => undefined);
+    phone.fault = () => undefined;
+    await afterwards(phone, done);
+    if (!isKilled) return at;
+  }
+}

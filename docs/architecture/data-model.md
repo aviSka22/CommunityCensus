@@ -83,12 +83,12 @@ The columns of every table that stands are in the [data dictionary](../data-dict
 
 | Table | Holds |
 | --- | --- |
-| `draft` | One row per unfinished form: IDs, form version, step, answers |
+| `draft` | One row per unfinished form: IDs, form version, answers, and where it stands, down to the question (S13) |
 | `record` | One row per household: ID, reference, state, flags, hold reason, server status, trim time |
 | `revision` | One row per Save: record ID, revision number, bytes, hash, saved time. Never updated. |
 | `receipt` | Verified receipts, with ledger number and epoch |
 | `sync_attempt` (S09) | Attempt counts, next attempt time, last answer code |
-| `declined_tally` (S13) | Village ID and a count |
+| `declined_tally` (S13) | By village, how many families did not agree to be counted. It only rises |
 | `inbox_item` (S26) | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
 | `phone_status` | Secured marker, epoch, last contact, versions |
 | `form_definition` (S10) | The versions of the form that this phone holds, each with its exact text, its hash, its status and its start |

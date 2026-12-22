@@ -49,7 +49,7 @@ describe('a draft', () => {
         recordId,
         baseRev: 0,
         formVersion: 1,
-        position: { page: 'consent', person: null, code: null },
+        position: { page: 'consent', person: second, code: 'birth' },
         step: 'consent',
         atHome: 'yes',
         consentAt: '2027-03-08T05:40:12Z',

@@ -2,12 +2,15 @@ import type { Transaction } from '@/storage/database';
 
 import type { Draft, DraftContent, Place, Position, YesOrNo } from './types';
 
+/** The first structure that has a place for the position, and for the count of who declined. */
+export const WITH_POSITION = 4;
+
 /** The answers column of a draft. */
-export interface Given extends DraftContent {
+interface Given extends DraftContent {
   readonly atHome: YesOrNo | null;
 }
 
-/** Every column that this file's structure has. One before 4 has no position. */
+/** Every column that the file has. One that could not be changed yet has no position. */
 interface DraftRow {
   readonly record_id: string;
   readonly base_rev: number;
@@ -51,6 +54,54 @@ export async function draftIn(from: Reading, draftId: string): Promise<Draft | n
 export async function draftsIn(from: Reading): Promise<readonly Draft[]> {
   const rows = await from.all<DraftRow>('SELECT * FROM draft ORDER BY created_at DESC, rowid DESC');
   return rows.map(asDraft);
+}
+
+/** What changes in a draft while the form is filled in. */
+const contentOf = (structure: number, draft: Draft) => {
+  const { position, answers, persons, presets, atHome, place, consentAt, updatedAt } = draft;
+  const given: Given = { answers, persons, presets, atHome };
+  return {
+    step: position.page,
+    answers: JSON.stringify(given),
+    place: place && JSON.stringify(place),
+    consent_at: consentAt,
+    updated_at: updatedAt,
+    ...(structure < WITH_POSITION ? {} : { position: JSON.stringify(position) }),
+  };
+};
+
+export async function addDraft(
+  transaction: Transaction,
+  structure: number,
+  draft: Draft,
+): Promise<void> {
+  const columns = {
+    record_id: draft.recordId,
+    base_rev: draft.baseRev,
+    form_version: draft.formVersion,
+    created_at: draft.createdAt,
+    ...contentOf(structure, draft),
+  };
+  const names = Object.keys(columns);
+  await transaction.run(
+    `INSERT INTO draft (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
+    ...Object.values(columns),
+  );
+}
+
+/** The one statement that changes a draft. Whose it is, and its version, never change. */
+export async function writeDraft(
+  transaction: Transaction,
+  structure: number,
+  draft: Draft,
+): Promise<void> {
+  const columns = contentOf(structure, draft);
+  const set = Object.keys(columns).map((name) => `${name} = ?`);
+  await transaction.run(
+    `UPDATE draft SET ${set.join(', ')} WHERE record_id = ?`,
+    ...Object.values(columns),
+    draft.recordId,
+  );
 }
 
 /**
