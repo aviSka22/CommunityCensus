@@ -21,6 +21,8 @@ interface MeasuredText {
 export interface Findings {
   /** How each text that is cut stands against what cuts it. */
   readonly cuts: readonly string[];
+  /** How long each text with a broken word is, and each line that the phone made of it. */
+  readonly breaks: readonly string[];
   readonly clipped: number;
   readonly small: number;
   readonly broken: number;
@@ -88,11 +90,16 @@ class Reports implements Measure {
     const cuts = texts
       .map(({ element, needed }) => clippedBy(element, needed))
       .filter((cut) => cut !== null);
+    const words = texts.map(({ shown, lines }) => ({
+      broken: brokenWords(shown, lines),
+      lengths: `${shown.length} ${lines.map((line) => line.length).join(',')}`,
+    }));
     return {
       cuts,
+      breaks: words.filter(({ broken }) => broken > 0).map(({ lengths }) => lengths),
       clipped: cuts.length,
       small: [...this.pressables.values()].filter((one) => isSmall(one, size.touchMin)).length,
-      broken: texts.reduce((sum, { shown, lines }) => sum + brokenWords(shown, lines), 0),
+      broken: words.reduce((sum, { broken }) => sum + broken, 0),
       missing: translate.missing.size,
       astray: [...this.columns.values()].filter((one) => isAstray(one, layout.columnMax)).length,
     };
@@ -116,7 +123,11 @@ export function LayoutProbe({ page, children }: { page: string; children: ReactN
         // The harness waits for the last of these lines in the phone's log. They hold no text of
         // the page.
         const counted = ['probe', page, ...COUNTS.map((count) => found[count])].join(' ');
-        const lines = [...found.cuts.map((cut) => `cut ${page} ${cut}`), counted];
+        const lines = [
+          ...found.cuts.map((cut) => `cut ${page} ${cut}`),
+          ...found.breaks.map((lengths) => `broken ${page} ${lengths}`),
+          counted,
+        ];
         // eslint-disable-next-line no-console
         for (const line of lines) console.info(line);
       }),

@@ -52,8 +52,12 @@ describe('the line of counts', () => {
     expect(screen.queryByTestId('probe-broken')).toBeNull();
     await act(() => jest.advanceTimersByTime(1000));
     expect(screen.getByTestId('probe-broken')).toHaveTextContent('0');
-    expect(log).toHaveBeenLastCalledWith('probe planted 0 0 0 0 0');
-    expect(log).toHaveBeenCalledTimes(2);
+    // The first words are 16 letters long and stood in lines of 10 and 6.
+    expect(log.mock.calls).toEqual([
+      ['broken planted 16 10,6'],
+      ['probe planted 0 0 1 0 0'],
+      ['probe planted 0 0 0 0 0'],
+    ]);
   });
 
   it('says of every cut text where it stands, before the counts and without the text', async () => {
