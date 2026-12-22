@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22. S01 is IMPLEMENTED and lacks only CI capacity, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 12 of 22 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A10 to A13, A15 and A18 to A22, which need the emulator, the simulator or a workflow run. No page has been drawn on Android or iPhone yet.
 
 ## Goal and why it is needed
 
@@ -274,13 +274,51 @@ None.
 - [x] 18 Screenshot harness
 - [x] 19 Small and wide profiles
 - [x] 20 Documents
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded (12 pass; 10 wait for CI)
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone: 520 tests of the app and 39 of `tools/`, 0 failed, 0 skipped. `open` waits for CI.
+
+- A1 | pass | 0 differences: colours, type, scales, space, sizes, motion | `npx jest src/design-system/tokens.test.ts` | 8cd217f | none | 2026-12-22
+- A2 | pass | 36 pairs, 0 too low: lowest text 6.27 (light) and 8.56 (dark), lowest line 3.90 and 5.14; CI saves the table | `tools/design/contrast` | 8cd217f | none | 2026-12-22
+- A3 | pass | 38 components and 5 state pieces on 17 pages, each drawn in 16 cells: the 12, and 4 at a phone scale of 200 percent | `npx jest src/dev/gallery src/design-system/components` | 8cd217f | none | 2026-12-22
+- A4 | pass | 0 controls without a name in either language, 0 under 48 by 48 | `npx jest src/dev/gallery` | 8cd217f | none | 2026-12-22
+- A5 | pass | 4 statuses, each with its own icon and word; a pill given a colour does not pass the type check | `npx jest src/design-system/components` | 8cd217f | none | 2026-12-22
+- A6 | pass | 203 texts, nothing wrong; the 3 fixtures and 6 more kinds of fault are found | `tools/i18n/check`; `uv run pytest ../tools/i18n` | 8cd217f | none | 2026-12-22
+- A7 | pass | 0 raw keys: a missing, an empty and an unknown key each show English or "?" | `npx jest src/i18n/translate.test.ts` | 8cd217f | none | 2026-12-22
+- A8 | pass | 47 of 47, also with the machine set to New York and to Tokyo | `npx jest src/i18n/format` | 8cd217f | none | 2026-12-22
+- A9 | pass | The 6 kinds are refused by 7 fixtures, on the expected lines, and a right component passes | `npx jest eslint` | 8cd217f | none | 2026-12-22
+- A10 | open | Not run on an emulator. The harness passes against a played `adb`: 294 pictures planned, faults and silence found | `tools/phone/screens phone` | 8cd217f | none | 2026-12-22
+- A11 | open | Not run on an emulator | `tools/phone/screens small,tablet` | 8cd217f | none | 2026-12-22
+- A12 | open | In Jest, not on a phone: all three change at once and are read back after a restart. The flow is written | `npx jest src/design-system/theme src/storage`; `e2e/android/gallery.yaml` | 8cd217f | none | 2026-12-22
+- A13 | open | Not run on a simulator. The flow is written; Maestro accepts its syntax | `e2e/ios/gallery.yaml` | 8cd217f | none | 2026-12-22
+- A14 | pass | Routes in production: 1 of 5, the start screen. The production bundle holds 0 of 4 marks of the gallery, the route and the probe; the preview bundle 4 | `npx jest config`; `tools/phone/production-bundle` | 8cd217f | none | 2026-12-22
+- A15 | open | The states, languages, themes, names and targets pass in Jest; the matrix and aeroplane mode wait for the emulator | `npx jest src/dev`; `e2e/android/gallery.yaml` | 8cd217f | none | 2026-12-22
+- A16 | pass | 203 of 203 await review, by 19 prefixes; 203 rows, 135 naming a picture, 68 "not pictured" | `tools/i18n/report`; `tools/phone/screen-keys`; `tools/i18n/export-review` | 8cd217f | none | 2026-12-22
+- A17 | pass | 18, 16 and 0 below 16 | `npx jest src/design-system/tokens.test.ts` | 8cd217f | none | 2026-12-22
+- A18 | open | In Jest the route opens the sample screen in each state, and production lacks the route; the pictures wait for the emulator | `npx jest src/dev/capture config`; `tools/phone/screens phone` | 8cd217f | none | 2026-12-22
+- A19 | open | The planted word is found, 1 of 1, in Jest; the tab words wait for the emulator | `npx jest src/design-system/probe`; `tools/phone/screens small` | 8cd217f | none | 2026-12-22
+- A20 | open | Written into `phone.yml`; not run | `.github/workflows/phone.yml` | 8cd217f | none | 2026-12-22
+- A21 | open | Both paths match the trigger of `phone.yml` in a test, 2 of 2; GitHub has started no run | `uv run pytest ../tools/checks` | 8cd217f | none | 2026-12-22
+- A22 | open | Looked at in a browser only, see below; the emulator's pictures wait | `tools/phone/screens look` | 8cd217f | none | 2026-12-22
+
+What the session saw in a browser. It drew the pages with `react-native-web`, in a copy outside the repository, in Kannada, Light, at Normal and at 200 percent on 320 points. That is not a phone and counts for no criterion. It showed faults that no test had: Latin letters with no weight in the semibold font; "ತಿಂಗಳು" broken in the date field; a full stop alone on a line of the banner; cards that touched; an offline icon pressed together; the text-size switch beyond the edge. All are mended, and the pages were drawn again.
+
+Engineering choices made here, each open to change:
+
+- The matrix is driven over `adb`, not by the shared Maestro flow of activity 18, and waits for the probe's line in the phone's log (ADR-0033). The live switch and the iPhone gallery are Maestro flows. The iPhone opens 5 pages, because its minute costs ten.
+- A fourth profile, `look`, is 360 by 2560 points, so that the session sees each page to its end. The probe also counts columns out of place, which criterion 11 needs, and texts with no Kannada.
+- The gallery's examples are the component tests: one definition, drawn in the 16 cells of the matrix.
+- Record states and answer words are keys of the glossary (`glossary.*`), not a second list under `state.*`.
+- The top bar puts Back above the title, so that a long Kannada title has the full width. The loading shapes do not shimmer. The short notice has no timer of its own.
+- The accessibility lint is our own selectors: `eslint-plugin-react-native-a11y` does not run on ESLint 9, and it would not know our pieces.
+- `font` is a sixth line of S01's toolchain check, so that a build without its fonts is seen.
 
 Session log (newest first):
 
+- 2026-12-22: built, activities 1 to 20. IMPLEMENTED; the ten open criteria need an emulator, a simulator or a CI run.
 - 2026-12-22: sign-off review (PA-52): member card, forced states, broken-word count, small profile, session's look. Criteria 3, 10, 11, 13 and 16 rewritten in place, five appended.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): interface wording reaches phones only in a store build.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): larger default text (questions 18, labels 16); help "?" on step header. One criterion appended.
