@@ -10,7 +10,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 **Goal.** Collecting never asks for a passcode: opening the app, Add household, the form, drafts and Add a helper need no unlock (PA-36, [ADR-0043](../decisions/0043-the-lock-guards-saved-families-not-collecting.md)). A record opened from My entries, the Team tab and the data team area ask for an unlock, with no network, by the phone's own fingerprint, face or screen lock, or by an app PIN only where the phone has no screen lock, and then stay open 15 minutes. The server can demand fresh proof of that unlock for a risky action. Sign-out warns about records still on the phone. The phone reminds the member at 24 hours and warns at 48 hours when families are not yet sent, by a local alert and on Home. Screens that show a named record block screenshots where the phone allows.
 
-**Why.** The offline PIN removes the daily need for an OTP (EN5, Part 3; Part 8, "App lock"); PA-36 limits the lock to what shows saved families and leaders' work, because many volunteers are elderly and a forgotten code must never stop collection. A record that exists only on one phone dies with that phone, so the plan reduces how long records wait (SY9; Part 8, safeguards). The actions on the step-up list of PA-36 ask for the unlock again (Part 9, administrative actions; Part 12, guard rails, as changed by PA-36), and the server cannot see a local PIN entry (security.md section 3).
+**Why.** The offline PIN removes the daily need for an OTP (EN5, Part 3; Part 8, "App lock"); PA-36 limits the lock to what shows saved families and leaders' work, because many volunteers are elderly and a forgotten code must never stop collection. A record that exists only on one phone dies with that phone, so the plan reduces how long records wait (SY9; Part 8, safeguards). The actions on the step-up list of security.md section 3 ask for the unlock again (Part 9, administrative actions; Part 12, guard rails, as changed by PA-36, PA-44 and PA-45), and the server cannot see a local PIN entry (security.md section 3).
 
 Requirement codes delivered here: EN5, SY9; EN4 in part (the PIN step; onboarding is composed in S25).
 
@@ -32,7 +32,7 @@ Requirement codes delivered here: EN5, SY9; EN4 in part (the PIN step; onboardin
 **Out of scope.**
 
 - Onboarding as one flow, profile, and the 6-digit PIN for the four senior roles in use: S25 (roles arrive in S22).
-- The first real guarded action (inviting a taluk leader or higher): S24. Proof on approvals and panel decisions: S33. Which actions ask for step-up: the list of PA-36 in security.md section 3, entered in S22's matrix.
+- The first real guarded action (inviting a taluk leader or higher): S24. Proof on approvals: S33. Which actions ask for step-up: the list in security.md section 3 (PA-36, as changed by PA-44 and PA-45), entered in S22's matrix.
 - Push registration and its removal at sign-out: S41. Muting: S55.
 - New-phone notices, the session answers `phone_replaced` and `phone_lost` in use, connection pinning: S26.
 - Practice mode's own exemptions: S20. Help: S50.
@@ -221,7 +221,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 ## Master plan sections implemented
 
 - Part 8: App lock, as changed by PA-36; safeguards (nudges); failure cases "the member signs out" and "the app is uninstalled or its data cleared" (the sign-out wording).
-- Part 9: phone storage layer (app lock, screenshots blocked on record screens); administrative actions (the unlock asked again, for the PA-36 list). Part 12: guard rails (a risky action asks again).
+- Part 9: phone storage layer (app lock, screenshots blocked on record screens); administrative actions (the unlock asked again, for the list in security.md section 3). Part 12: guard rails (a risky action asks again).
 - Part 14: permissions and battery (alert permission asked once after an explanation; reminders set on the phone).
 - Part 5: Entry screens set PIN, permissions explained (alerts), unlock; Settings app lock, alert preferences, sign out; "Sign out is guarded".
 - Part 3: EN5, SY9, EN4 (PIN step). Part 18, Stage 2: "App lock", "Nudges".
@@ -249,5 +249,6 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 - 2026-12-21: updated for PA-34, PA-36 (owner's decisions of 2026-12-21): lock only on saved records and leaders' areas; step-up list; OTP-only secret.
+- 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the step-up list has no panel decision; it includes the owner lock.
 
 Session log (newest first): none yet.

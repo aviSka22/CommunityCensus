@@ -30,7 +30,7 @@ Requirement codes delivered here: OP4 (the monitoring and alerts part; productio
 **Out of scope.**
 
 - Logs, the diagnostics route, the privacy canary, the outside uptime check and heartbeats as first built: S30 (used and extended here).
-- The owner alert kinds, the digest, push and freeze: S41. The status card screen: S42.
+- The owner alert kinds, the digest, push and the owner lock: S41. The status card screen: S42.
 - The one-page procedure for each alert, and the routine calendar: [S46](S46-procedures-operations-documents.md).
 - Alerts for the named data route and for export runs: S47 and S49 raise their own through S41.
 - Load figures that prove the thresholds are sane at full size: S51.
@@ -127,7 +127,7 @@ One new route (PA-35).
 | Change | Detail |
 | --- | --- |
 | `POST /v1/signin/otp/delivery` | Class `public`, authenticated by the provider's shared secret in a header, compared in constant time (engineering default; the provider's signature where it offers one). Body: `request_id`, `status`; no mobile number is read or stored, and other fields are ignored. Repeat rule `natural`: a status only moves from `unknown`. Answer 204, also for an unknown request ID; 401 with a wrong secret, nothing written. Not audited; never logged with a number. In the registry and the OpenAPI snapshot. |
-| `POST /v1/diagnostics` (S30), one more allow-listed kind | `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors` (whole numbers, 0 to 10,000); the build comes from the six headers of S29. Any other key is dropped as before. Additive; older builds are unaffected. |
+| `POST /v1/diagnostics` (S30), one more allow-listed kind | `session_health`, with `detail` keys `starts`, `unclean_exits`, `fatal_errors` (whole numbers, 0 to 10,000); the build comes from the five headers of S29. Any other key is dropped as before. Additive; older builds are unaffected. |
 | `ops/daily-check`, `ops/monitor/test-fire` | Commands in the server image, not routes. |
 
 ## UI and UX
@@ -247,5 +247,6 @@ Fixtures: the permission world of S22; the 10,000-household set of S43; for each
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-45 (owner's decisions of 2026-12-22): the freeze is now the owner lock.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the phones rule, its notice and its field check are dropped; 15 automatic rules; `sync.success` gains a daily check of volume, so a fault that stops phones reaching the server still raises (PA-29). Criteria 1, 7 and 15 rewritten in place; the [F] at position 21 (FV-S45-05) is replaced by the [A] for the daily volume check, so no criterion moves.
 - 2026-12-21, planning session, no code: updated for PA-35 (owner's decisions of 2026-12-21): OTP delivery by webhook, three measures, diagnostics retention. One [X] rewritten, one [A] appended.

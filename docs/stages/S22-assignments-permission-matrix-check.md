@@ -19,7 +19,7 @@ Requirement codes delivered here: PE1, PE2, PE7 (the check itself; it is proved 
 **In scope.**
 
 - The seven roles of Part 4 and the `assignment` table. The `organisation` table as a shell.
-- `data/reference/permissions/actions.yaml` and `routes.yaml`: every row of the Part 4 matrix; the readings and derived rows of security.md section 6; the task-bound read actions (PA-14); the cells changed by PA-37 and PA-38, each marked with its PA; the actions reserved for the desktop application, switched off.
+- `data/reference/permissions/actions.yaml` and `routes.yaml`: every row of the Part 4 matrix; the readings and derived rows of security.md section 6; the task-bound read actions (PA-14); the cell changed by PA-37, marked with its PA; the actions reserved for the desktop application, switched off.
 - The one check in `server/app/core/permissions/`: who is calling, what scope the action gives them, the conditions, the query filter, refusals with an audit entry.
 - A fourth route class, `role`, in the route registry of S02. A `role` route names an action.
 - `GET /v1/me/assignments`.
@@ -32,7 +32,7 @@ Requirement codes delivered here: PE1, PE2, PE7 (the check itself; it is proved 
 - Mapping the routes that already exist, the generated route tests and the response scan: [S23](S23-permission-retrofit-generated-tests.md).
 - Invitations: [S24](S24-invitations-otp-protection.md). Lifecycle actions: [S27](S27-member-lifecycle-held-list.md).
 - Managing organisations and the viewing switch's storage and routes: [S28](S28-team-tab-organisations-viewing-switch.md).
-- The approvals mechanism (who asks, who confirms, expiry): [S33](S33-approvals-audit-trail.md). Emergency suspension, which replaces the freeze (PA-38): [S41](S41-owner-alerts-digest-push-freeze.md).
+- The approvals mechanism (who asks, who confirms, expiry): [S33](S33-approvals-audit-trail.md). The owner lock (PA-45): [S41](S41-owner-alerts-digest-push-freeze.md).
 
 ## Dependencies and inputs
 
@@ -56,7 +56,7 @@ Reached through them: the route registry, audit writer, `config` table and repea
 
 - `docs/architecture/security.md`: section 6 in full; sections 2, 4, 8, 9 and 10.
 - `docs/architecture/data-model.md` sections 1, 2, 3 and 6; `system-overview.md` section 4.
-- `docs/plan-amendments.md`: PA-14, PA-19, PA-20, PA-21, PA-36, PA-37, PA-38. ADR-0008, ADR-0026, [ADR-0042](../decisions/0042-adding-people-and-taking-access-away.md).
+- `docs/plan-amendments.md`: PA-14, PA-19, PA-20, PA-21, PA-36, PA-37, PA-44, PA-45. ADR-0008, ADR-0026, [ADR-0042](../decisions/0042-adding-people-and-taking-access-away.md) (adding and undo), [ADR-0049](../decisions/0049-one-administrator-manages-access-below-them.md), [ADR-0050](../decisions/0050-the-owner-lock-and-owner-changes-on-the-server.md).
 - Master plan Part 4 in full.
 - Rules: `access-audit.md`, `server-api.md`, `database.md`, `tests-ci.md`.
 
@@ -69,7 +69,7 @@ Reached through them: the route registry, audit writer, `config` table and repea
 5. `routes.yaml`: the schema and the loader. The registry gains class `role`. At start and in CI, every route in the program must be in the file and every file entry must be a route. This stage enters its own route; S23 enters the rest.
 6. Caller resolution, one function used by every request: anonymous; upload credential alone (phone and member, no session); or a member session with state, phone binding and live assignments.
 7. The check: `authorize(caller, action, subject)` and `scope_filter(caller, action, columns)`, in the order given under "The check".
-8. Condition hooks, each closed until its stage builds the data: `viewing_on`, `task_bound`, `with_owner`, `core_questions_only`, `named_status_viewer`, `not_own_entries`, `inviter_or_above`, `higher_than_asker`, `below_caller`, `not_suspender`, `panel_duty`. The helper `assert_not_own(actor, request)` for "nobody approves their own request or an action on their own records".
+8. Condition hooks, each closed until its stage builds the data: `viewing_on`, `task_bound`, `with_owner`, `core_questions_only`, `named_status_viewer`, `not_own_entries`, `inviter_or_above`, `other_owner`. The helper `assert_not_own(actor, request)` for "nobody approves their own request or an action on their own records".
 9. Refusals: the answer codes and one `access.refused` audit entry each.
 10. `grant_assignment` and `end_assignment` in `server/app/modules/people/`: the only code that writes the table. Each writes its audit entry.
 11. `GET /v1/me/assignments`, with interface tests and the OpenAPI snapshot.
@@ -141,9 +141,9 @@ One worked example for each kind of cell the matrix uses: twelve, and No.
 | Core questions only, with the data team | Publish a form change, owner | `{scope: state, second_person: true, condition: core_questions_only}` | The owner may only confirm, and only a change to a core question (S56) |
 | One named person | See the status card, super admin | `{scope: state, condition: named_status_viewer}` | Only the one super admin an owner has named (S42). Nobody until then. |
 
-Derived actions, entered now so that later stages add only routes: `invitation.resend` (the inviter, own, no step-up); `invitation.revoke` (the inviter, or a leader above the inviter by `inviter_or_above`, never a peer, PA-37); `invitation.undo` (the inviter, own, within 30 days, PA-37); `member.reactivate`, `member.mark_phone_lost` (`same_as: member.manage`); `member.manage_confirm` (the person, own; or a leader over the area at a higher level than the asker, by `higher_than_asker`); `member.leave`, `member.change_own_number` (every role, own); `expected_households.set` and `family_request.log` (taluk leaders and above, area); `duplicate.reverse_propose`, `duplicate.reverse_confirm`; `account.freeze` and `account.unfreeze` (suspend and lift: owners and super admins, state, `below_caller`; lift also `not_suspender`, PA-38); `access_case.decide` (task-bound, `panel_duty`, PA-38); `status_card.name_viewer`, `extract.freeze` (owner); `location_rule.set`, `form_version.withdraw` (data team); `announcement.send_important` (admins and above); `weekly_sheet.read` (owners, super admins); `leaders_above.read` (every role, own). Task-bound reads, each with the cells of its task's row plus `condition: task_bound`: `task.read.held`, `task.read.duplicate`, `task.read.correction`, `task.read.verification`, `task.read.correction_apply`. Reserved, `enabled: false`, all cells `none`, the plan's defaults kept under `planned_cells`: `reports.filtered`, `records.search`, `download.named`, `audit.search`.
+Derived actions, entered now so that later stages add only routes: `invitation.resend` (the inviter, own, no step-up); `invitation.revoke` (the inviter, or a leader above the inviter by `inviter_or_above`, never a peer, PA-37); `invitation.undo` (the inviter, own, within 30 days, PA-37); `member.reactivate`, `member.mark_phone_lost` (`same_as: member.manage`); `member.leave`, `member.change_own_number` (every role, own); `expected_households.set` and `family_request.log` (taluk leaders and above, area); `duplicate.reverse_propose`, `duplicate.reverse_confirm`; `account.freeze` and `account.unfreeze` (the owner lock and its unlock: owner, state, with the condition `other_owner`: the subject is an owner and is not the caller; the condition's name is an engineering default, PA-45); `status_card.name_viewer`, `extract.freeze` (owner); `location_rule.set`, `form_version.withdraw` (data team); `announcement.send_important` (admins and above); `weekly_sheet.read` (owners, super admins); `leaders_above.read` (every role, own). Task-bound reads, each with the cells of its task's row plus `condition: task_bound`: `task.read.held`, `task.read.duplicate`, `task.read.correction`, `task.read.verification`, `task.read.correction_apply`. Reserved, `enabled: false`, all cells `none`, the plan's defaults kept under `planned_cells`: `reports.filtered`, `records.search`, `download.named`, `audit.search`.
 
-**Amended cells.** `invite.sanchalaka` for the sanchalaka role: `area` where Part 4 says No (PA-37). `member.manage` (stop, move, end a role, change a number) keeps Part 4's scopes but is now only the ask: it takes effect on `member.manage_confirm` (PA-38). Route flags: invitations of sanchalakas and hobli leaders, and sharing again, carry `step_up: false`; taluk leader and above, `member.manage`, `member.manage_confirm`, suspension and `access_case.decide` carry `step_up: true` (PA-36).
+**Amended cell.** `invite.sanchalaka` for the sanchalaka role: `area` where Part 4 says No (PA-37). `member.manage` (stop, move, end a role, replace, change a number) keeps Part 4's cells and needs no second person: one leader acts alone (PA-44); S27 adds the rule that the member's roles are all below the caller's own level. Route flags: invitations of sanchalakas and hobli leaders, and sharing again, carry `step_up: false`; taluk leader and above, `member.manage`, `account.freeze` and `account.unfreeze` carry `step_up: true` (PA-36, PA-45).
 
 `routes.yaml` holds one entry per route: `method`, `path`, `class`, and for class `role`: `action` or `action_by` (a request field and a map from its values to actions), `subject` (`kind`: `none`, `area`, `member`, `household`, `task` or `list`; `from`: the path, query or body field that holds the ID), `step_up` (true or false), `audit` (the entry written on success, or `none`), `repeat_key` (`required` for writes).
 
@@ -211,7 +211,7 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 
 ## Acceptance criteria
 
-- [A] The comparison test shows each of the 238 cells of the Part 4 matrix equal to `actions.yaml`, except cells marked amended, each naming a PA row (PA-37, PA-38).
+- [A] The comparison test shows each of the 238 cells of the Part 4 matrix equal to `actions.yaml`, except cells marked amended, each naming a PA row (PA-37).
 - [A] Each of the 13 worked examples has a passing unit test.
 - [A] Every derived row of security.md section 6, five task-bound reads and four reserved actions are in the file; every reserved action is refused for all 7 roles and no route names one except S48's `reserved: true` entries (corrected 2026-12-21: S48 declares its reserved paths with these actions).
 - [A] A household query as taluk leader of one taluk returns that taluk's households and 0 others, and the compiled SQL contains the area predicate.
@@ -226,8 +226,8 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 - [A] `authorize` adds no more than 10 milliseconds at the 95th percentile over 1,000 calls, with 10,000 members and 12,000 assignments loaded.
 - [X] The first-owners runbook is run on live with the committee's written list (stand-in now: the local stack with synthetic owners).
 - [A] A sanchalaka is allowed `invite.sanchalaka` in their own area and gets `not_found` outside it; a peer's `invitation.revoke` is refused and the inviter's and a higher leader's are allowed (4 cases).
-- [A] `member.manage_confirm` is allowed for the person and for a higher leader over the area, and refused for the asker and for a leader at the asker's level (4 cases).
-- [A] `account.freeze` by an owner or super admin on someone below is allowed and on a peer is refused; `access_case.decide` without the panel duty is refused (3 cases).
+- [A] `member.manage` is allowed to one leader inside their own area with no second person, answers `not_found` outside it, and is refused `not_allowed` to a sanchalaka and to the data team (4 cases); `actions.yaml` holds no `member.manage_confirm` action and no `higher_than_asker` condition (PA-44).
+- [A] `account.freeze` and `account.unfreeze` are allowed to an owner on a different owner, and refused to an owner on themselves, to an owner on a member who is not an owner, and to a super admin (5 cases); `actions.yaml` holds no `access_case.decide` action (PA-44, PA-45).
 
 ## Completion conditions
 
@@ -247,8 +247,8 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 ## Handoff
 
 - **S23** receives the files, the check, the caller resolution and the permission world, and enters every existing route.
-- **S24** uses the five invite actions and `grant_assignment`; **S24** also uses `invitation.revoke` and `invitation.undo`; **S27** uses `member.manage`, `member.manage_confirm`, `member.leave`, `member.change_own_number`, the two `same_as` rows and `end_assignment`; **S28** builds the `viewing_on` and `task_bound` hooks and manages `organisation`.
-- **S33** uses `second_person`, `with_owner` and `assert_not_own`; **S34** uses `counts.read` with `own_count`; **S36** uses `map.use` and `map.assign` with `unit`; **S41** uses the suspension actions; **S33** builds `panel_duty` and uses `access_case.decide`; **S42** builds `named_status_viewer`; **S56** builds `core_questions_only`.
+- **S24** uses the five invite actions and `grant_assignment`; **S24** also uses `invitation.revoke` and `invitation.undo`; **S27** uses `member.manage`, `member.leave`, `member.change_own_number`, the two `same_as` rows and `end_assignment`; **S28** builds the `viewing_on` and `task_bound` hooks and manages `organisation`.
+- **S33** uses `second_person`, `with_owner` and `assert_not_own`; **S34** uses `counts.read` with `own_count`; **S36** uses `map.use` and `map.assign` with `unit`; **S41** uses `account.freeze` and `account.unfreeze` for the owner lock; **S42** builds `named_status_viewer`; **S56** builds `core_questions_only`.
 - Stand-ins left: synthetic owners (replaced at G1 by the runbook); hooks that answer "not met" (each replaced by the stage named above).
 
 ## Open decisions
@@ -291,4 +291,5 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): one leader manages alone; confirm and panel actions removed; freeze is owner-only.
 - 2026-12-21, planning session, no code: the five desk actions added earlier today were withdrawn (S58 adds them, so this stage keeps the plan's four reserved actions; owner's message of 2026-12-21 18:44). Kept: the loader exception for S48's `reserved: true` entries and the matching correction of the reserved-actions criterion, since S48 declares its reserved paths with these four actions.

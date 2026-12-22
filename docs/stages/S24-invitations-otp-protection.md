@@ -73,7 +73,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 1. **Migration**: `invitation`, `otp_attempt`, `otp_lock`, the `config` rows that S05 has not created (below); data dictionary.
 2. **Eligibility.** One function decides whether a number may get a code: an active, unfrozen member, or a pending invitation not past `expires_at`. Unknown, expired, revoked, switched off and frozen all answer `not_invited`, with the same timing and no SMS, as S05 does.
 3. **Create.** `POST /v1/invitations` with the cases under API changes. Role and area level must agree (S22's rule), and the area must lie inside the caller's scope for the invited role's action.
-4. **List, share again, cancel, undo.** Share again restarts the 7 days and adds one to `resend_count`; it is allowed on a pending or expired invitation. Cancel (the revoke route) is final and allowed only to the inviter or a leader above the inviter, never a peer (PA-37). Undo: the inviter alone, within 30 days of `created_at`, ends the assignment the invitation granted with S22's `end_assignment` (reason `undone_by_adder`); the helper's households stay counted and the people they added stay (PA-38).
+4. **List, share again, cancel, undo.** Share again restarts the 7 days and adds one to `resend_count`; it is allowed on a pending or expired invitation. Cancel (the revoke route) is final and allowed only to the inviter or a leader above the inviter, never a peer (PA-37). Undo: the inviter alone, within 30 days of `created_at`, ends the assignment the invitation granted with S22's `end_assignment` (reason `undone_by_adder`); from S27 on, ending the helper's only role also switches them off through S27's one function, so nobody stays signed in with no role; the helper's households stay counted and the people they added stay (PA-44).
 5. **Conversion.** Inside S05's OTP verify transaction: if the number has no member, create one (active); then for every pending, unexpired invitation of that number call `grant_assignment` (S22) and mark the invitation `used` with the member and assignment IDs. An invitation is used once.
 6. **Limits.** Move every OTP limit to the rows of security.md section 10, read from `config`. Where S05 already enforces a row, keep its code and add only the missing rows and tests. Each send, wrong code and refusal writes an `otp_attempt` row. Fifteen wrong codes in a day write an `otp_lock` for 1 hour and an audit entry `otp.number_locked`.
 7. **Second provider.** Within one sign-in attempt the first send and the first resend use the first provider; the second resend uses the second. A send that the first provider refuses goes to the second at once. `otp_primary_provider` swaps the order without a release.
@@ -182,7 +182,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 | What goes wrong | What the system does |
 | --- | --- |
 | The link is forwarded to someone else | They see the page and the store. Their number gets no code. |
-| The member typed a wrong number | Cancel it. If that person already signed in, the adder undoes it within 30 days; after that, S27's request. |
+| The member typed a wrong number | Cancel it. If that person already signed in, the adder undoes it within 30 days; after that, one leader above ends the role or stops them (S27, PA-44). |
 | The first SMS provider is down | The second carries the code; the technical team can swap the order. Members who already have a PIN are not affected. |
 | An invitation is revoked after the link was shared | The number gets `not_invited` |
 | The inviter is moved or switched off before the invitee signs in | The invitation stands: access follows the area, not the inviter (Part 4) |
@@ -276,5 +276,8 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 - 2026-12-21: updated for PA-33, PA-36, PA-37 (owner's decisions of 2026-12-21): any member adds sanchalakas from Home; cancel, undo; fewer step-ups.
+- 2026-12-22: updated for PA-44 (owner's decisions of 2026-12-22): after the undo window one leader acts, with no request.
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: final review fix for PA-44: an undone helper with no other role is switched off from S27 on.

@@ -18,7 +18,7 @@ The most important code in the project. The specification is `docs/architecture/
 
 - Never delete, overwrite, convert or re-encode the stored bytes of a record, in any app version. Bytes are written once at Save.
 - Never remove record bytes anywhere except the one trim step, after a signed secured marker, 7 days of server time, and the server's signed confirmation, in the same check-in, that it holds that revision.
-- Never delete, overwrite or recreate a phone database, a key, a draft or the upload credential (the one exception is the practice file of S20, which holds only make-believe families and is never sent; PA-26): not at sign-out, not at a PIN reset, not when another member signs in, not when a key is missing. An unreadable database is kept, byte for byte. Whether collection then stops or continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F).
+- Never delete, overwrite or recreate a phone database, a key, a draft or the upload credential (the one exception is the practice file of S20, which holds only make-believe families and is never sent; PA-26): not at sign-out, not at a PIN reset, not when another member signs in, not when a key is missing. An unreadable database is kept, byte for byte. It is set aside, collection carries on at once in a fresh file, and the kept file is tried again at every start; the same for a missing key and a damaged file (PA-47).
 - Never mark a record sent on a network reply alone, or act on any unsigned statement from the server.
 - Never refuse a record for its content. The server stores every authentic submission and flags it.
 - Never make collection wait for the network, a live sign-in or the server.
@@ -49,7 +49,6 @@ All of: the receipt's record ID is the record's own; its hash equals the stored 
 ## Compatibility
 
 - Every released app version and form version uploads for the whole census. A minimum version may stop new collection, never upload.
-- An over-the-air update never changes the phone database's structure or the byte format.
 
 ## Tests
 

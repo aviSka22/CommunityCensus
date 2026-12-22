@@ -108,7 +108,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 6 | Named values: colour by job, contrast, Noto type shipped in the app, spacing, targets, themes; status never by colour alone | S04 [A]1, [A]2, [A]4, [A]5; design-system sections 1 to 3 |
 | 6 | About 25 components, each in both languages, both themes, three sizes | S04 [A]3; the number field has no stepper (PA-27) |
 | 6 | Form rules: label above, seven choices as rows, number keypad, "required" in words, no cut text | S11 [A]12, [A]13; [forms-collection](../.claude/rules/forms-collection.md) |
-| 6 | Language rules: no text in screens; corrected without a store release; dates and lakh grouping | S04 [A]6 to [A]8; S29 [A]10; OQ-27 |
+| 6 | Language rules: no text in screens; dates and lakh grouping. "Corrected without a store release" is replaced by PA-46: wording is corrected in a store build; questions, options and place names are still corrected from the server | S04 [A]6 to [A]8; S29 [A]10; PA-46 |
 | 6 | Kannada written first by a native speaker, not machine translated | [ui-i18n](../.claude/rules/ui-i18n.md); input OQ-16; S50 [F]18 |
 | 6 | WCAG 2.1 AA on the collection flow; spoken names; reading order | S21 [A]18, [F]28; S57 [A]7, [F]18 |
 | 6 | Older members try the flow before the freeze; the gallery; a visual designer (not budgeted) | S21 [F]26, [F]27; S54 [F]18; S04 [A]10, [A]13; OPEN-QUESTIONS Part B |
@@ -136,17 +136,17 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 9 | Sessions tied to the phone, ended on switch-off and lost phone; upload credential (PA-19); the server's key and a spare | S05 [A]5; S26 [A]3, [A]8, [X]11; S27 [A]3, [A]4 |
 | 9 | Server rules: one check, closed by default, the area inside the query | S22 [A]4, [A]8; S23 [A]1 |
 | 9 | Database: no delete login, append-only tables, a release login, private network, encrypted disks | S02 [A]2, [A]3, [A]17; S03 [X]19; S46 [X]13 |
-| 9 | Administrative actions: proof again, freeze; the nine alerts to owners | S19 [A]8; S33 [A]11; S41 [A]1, [A]2 |
+| 9 | Administrative actions: proof again, freeze (now the owner lock, PA-45); the nine alerts to owners | S19 [A]8; S33 [A]11; S41 [A]1, [A]2 |
 | 9 | Data leaving the system: the request route only; the export as a script (PA-09) | S47 [A]1 to [A]4; S49 [A]10 |
 | 9 | Backups: encrypted, key apart, write-once, two key holders, monthly drill | S03 [A]8; S44 [A]1, [A]3; S46 [A]7 |
 | 9 | Insiders: read log, reading alarm, owners in each other's digest, daily checksum, signed no-misuse rule | S28 [A]2; S41 [A]4, [A]5; S42 [A]4; input D6 |
-| 9 | Two-person actions through one mechanism: nine kinds (PA-17) | S33 [A]1, [A]2; S37, S39, S47, S49, S56 |
+| 9 | Two-person actions through one mechanism: eight kinds, all about data (PA-17, as changed by PA-44) | S33 [A]1, [A]2; S37, S39, S47, S49, S56 |
 | 9 | Audit trail: contents, IDs only, append-only, chained, copied nightly, kept a year | S02 [A]9, [A]10; S33 [A]10, [A]13; [data-model](architecture/data-model.md) section 2 |
 | 9 | Notice read aloud; consent record; purpose and least data | S13 [A]4, [A]13; S10 [A]1; [privacy-and-data](../.claude/rules/privacy-and-data.md) |
 | 9 | One adult answering for the family; children; erasure by blanking (lawyer) | Input D3 (G1); S39 [F]15 |
 | 9 | Families' requests logged with due dates, 15 and 90 days | S39 [A]8; interim route S30 [F]27 |
 | 9 | Retention date after which names are blanked | C01; owner decision D15 |
-| 9 | Breach plan: 6 and 72 hours, freeze switch for extracts and accounts | S30 [F]26; S46 [F]17; S41 [A]2; S47 [A]5 |
+| 9 | Breach plan: 6 and 72 hours, freeze switch for extracts and accounts (an owner's account is locked, PA-45; anyone else is stopped, PA-44) | S30 [F]26; S46 [F]17; S41 [A]2; S47 [A]5 |
 | 9 | Data in India; OTP by an Indian provider; push carries no family data | S03 [X]16; S05 [X]12; S41 [A]6; S55 [A]9; S54 [X]17 |
 | 10 | Submissions and ledger never altered; the register built from them | S02 [A]2 to [A]7; S08 [A]1; S43 [A]1 |
 | 10 | What is stored, and the rule for each kind | [data-model](architecture/data-model.md) section 2; S02 |
@@ -160,7 +160,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 11 | One server program in modules; a job queue in PostgreSQL; PostGIS | S02 [A]13; S01 [A]2; [server-api](../.claude/rules/server-api.md) |
 | 11 | Caching: daily totals refreshed every few minutes; versioned reference lists | S34 [A]8; S14 [A]12 |
 | 11 | File store in India with expiring links; push by Firebase and Apple (PA-10); OTP by MSG91 and a second route | S03 [A]10; S25 [A]5, [X]15; S41 [X]12; S57 [X]15; S24 [A]9, [X]17 |
-| 11 | Over-the-air updates: pilot group first, roll-back, never a phone schema change | S29 [A]10 to [A]12; S53 [A]9, [A]11 |
+| 11 | Over-the-air updates: replaced by PA-46. No over-the-air updates; every app change is a store build; the way back from a bad build is a fixed build with a higher number | S29 [A]10 to [A]12 (checks of absence); S53 [A]9, [A]11 |
 | 11 | Hosting: managed PostgreSQL with standby and a test copy, in India (D14) | S03 [X]16; S44 [X]19 |
 | 11 | The sync engine as one written state machine | S16 [A]1; [system-overview](architecture/system-overview.md) section 2 |
 | 11 | Low-cost phones: four speed limits, under 40 MB, 200 households in a sitting, lists draw visible rows, small photos, one district on the map, no idle work | S21 [F]21, [A]7 to [A]9; S14 [A]13; S18 [A]15; S25 [A]3; S36 [A]2 |
@@ -169,7 +169,7 @@ Obligations stated in the plan's text without a code. "Rules" means a standing r
 | 12 | The 13 jobs, each in the app by role | S50 [A]16 (the guide maps all 13): people S24, S27, S36; organisations S28; counts S34; reviews S37, S38 (two records compared stacked, not side by side: PA-27); corrections S38; withdrawals and erasure S39; forms S56; announcements S55; status card S42; weekly sheet and extracts S47; audit S33, S41, S46 |
 | 12 | The request route for named data, no exceptions for rank | S47 [A]1 to [A]6 |
 | 12 | What needs the technical team; audit search on an owner's written request | S46 [A]1, [A]10; [ops](../.claude/rules/ops.md) |
-| 12 | Guard rails: reason, what will change, proof again; bulk cap of 20; undo where possible; nothing deletes | S33 [A]8, [A]11; S27 [A]6; S37 [A]6; S38 [A]1; S23 [A]14 |
+| 12 | Guard rails: reason, what will change, proof again; bulk cap of 20 (dropped by PA-44: nothing is blocked and the owners are told, S41 [A]4); undo where possible; nothing deletes | S33 [A]8, [A]11; S27 [A]6; S37 [A]6; S38 [A]1; S23 [A]14 |
 | 13 | The map: card, assign, two views, a list, who sees what, areas only, offline shapes; the boundary files' facts | S36 [A]1 to [A]6; S35 [A]2, [A]4, [A]6, [A]9, [F]15 |
 | 13 | Overview figures; waiting never in the count; activity from households, no phones not seen (PA-29); refresh time on every figure | S34 [A]1 to [A]6, [A]13, [A]15 |
 | 13 | Team list without ranking; the marker's seven checks; verification calls | S34 [A]13; S40 [A]1 to [A]4 |
@@ -287,7 +287,7 @@ Each phase-end stage carries the plan's list for its phase, every item classed: 
 | Accepted: a duplicate mark needs two people and can be reversed | S37 [A]4, [A]6 |
 | Accepted: a changed ledger row is caught the same night | S43 [A]7 |
 | Accepted: the rebuilt register equals the live one | S43 [A]1, [X]18 |
-| Accepted: an owner freezes a test account; its sessions end within a minute | S41 [A]2, [F]13 |
+| Accepted: an owner freezes a test account (another owner's: the owner lock, PA-45); its sessions end within a minute | S41 [A]2, [F]13 |
 | Accepted: every sensitive action in the audit trail and the owners' digest | S33 [A]10; S41 [A]5 |
 | Before moving on: the committee's own people review the pilot data | S43 [F]21 |
 
@@ -305,7 +305,7 @@ Each phase-end stage carries the plan's list for its phase, every item classed: 
 | Accepted: no serious finding from the outside test is open | S52 [A]18, [F]20 |
 | Accepted: a full rebuild from the off-site copy within 4 hours | S51 [X]10, [X]17 |
 | Accepted: the second technical person completes a restore alone | S44 [F]21 |
-| Accepted: a staged update reaches the pilot group, is rolled back, nothing lost | S53 [A]9, [F]22 |
+| Accepted: a staged update reaches the pilot group, is rolled back, nothing lost. Replaced by PA-46: a fixed build with a higher number installs over a bad one with nothing lost, and an ordinary store update reaches pilot phones | S53 [A]9, [F]22 |
 | Accepted: report queries answer in a few seconds without slowing sync | S48 [X]2, [X]7 |
 | Accepted: the request-route rehearsal gives a watermarked, logged file and refuses a second district | S47 [A]1, [A]2 |
 | Accepted: the training tried on one group of real members | S50 [F]17 |
@@ -379,7 +379,7 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-04 | Backup scripts in Phase 1, OP1 completed in Phase 5 | S03, S44 | [release-and-operations](architecture/release-and-operations.md) section 7 |
 | PA-05 | Practice mode in Phase 2 | S20; S46, S50 | |
 | PA-06 | Reconciliation in Phase 2; error reports, uptime, alerts, breach page before the pilot | S17, S30, S45 | |
-| PA-07 | One release-pipeline stage before the pilot build | S01 (update client), S29 | release-and-operations sections 2 to 5 |
+| PA-07 | One release-pipeline stage before the pilot build (its update client and update channel are dropped by PA-46) | S01, S29 | release-and-operations sections 2 to 5 |
 | PA-08 | Stores plus a direct APK and unlisted iPhone distribution | S29, S54, S57 | release-and-operations section 4 |
 | PA-09 | The portable export, a script; release needs two owners | S49; S33, S41 | [data-export](architecture/data-export.md) |
 | PA-10 | Firebase for Android, Apple's service for iPhone | S41, S55, S57 | system-overview section 6 |
@@ -389,12 +389,12 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-14 | The viewing switch governs browsing; review tasks read their own records | S22, S28, S33, S37, S38, S40 | [security](architecture/security.md) section 6 |
 | PA-15 | Engineering checks use synthetic pilot-shaped data | S31, S32, S37, S40, S43 | |
 | PA-16 | One container image, no orchestrator | S03, S29 | release-and-operations section 6 |
-| PA-17 | Nine kinds of two-person action; several confirmers | S27, S33, S37, S39, S49 | security section 8 |
+| PA-17 | Kinds of two-person action (nine, now eight: PA-44); several confirmers | S27, S33, S37, S39, S49 | security section 8 |
 | PA-18 | 57 stages | All; [ROADMAP](ROADMAP.md) | |
 | PA-19 | The upload credential survives sign-out, switch-off, new phone, lost phone | S05, S08, S16, S22, S23, S26, S27 | security section 4 |
 | PA-20 | Erasure: logged by a leader, two approvers, one an owner | S22, S33, S39 | |
 | PA-21 | The matrix wins; derived rows for unlisted routes | S22, S23 | security section 6 |
-| PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; whether collection then continues in a fresh file is OQ-28, an owner decision (OPEN-QUESTIONS Part F) |
+| PA-22 | A database per member; an unreadable one is kept, never deleted | S06, S13, S16, S52, S53, S57 | security section 5; collection continues in a fresh file (PA-47, the owner's answer to OQ-28) |
 | PA-23 | Gates: a row sits under the gate that first needs it; a gate opens when every row under it has passed; the pilot's results under G2; device set's Android phones at G1; a gate lets new people in, and later work reaches people already let in through the release gate; iPhones in the pilot only after S31's G1 row | S05, S06, S19, S21, S29, S31, S32, S39, S41, S44, S46, S54, S55, S56, S57 | [ROADMAP](ROADMAP.md) release gates; FIELD-VERIFICATION; OPEN-QUESTIONS Part D; ADR-0018 |
 | PA-24 | 37 dependency edges added to the roadmap; no change to the order of work | S08, S14, S16, S17, S20, S22, S23, S25, S29, S30, S33, S34, S38 to S41, S45, S47, S49 to S51, S55, S56 | [ROADMAP](ROADMAP.md) Depends on |
 | PA-25 | After a restore, receipts at or below the floor stay valid and can be secured; every resend instruction reaches the phone in order; the floor is the head the restore left and no epoch is reused; no record is trimmed without the server's signed confirmation that it holds it; a marker-only submission for an erased record, and erasure applied again after a restore | S17, S39, S44 | sync-protocol sections 3, 4, 5, 10 and 13; ADR-0022 |
@@ -410,12 +410,16 @@ After the first release, the closure tools' acceptance (a full closing rehearsal
 | PA-35 | OTP delivery by webhook; push in chunks; one retention function for by-products; lock order; first commit wins; load evidence, with a pre-pilot check | S02, S08, S15, S27, S30, S41, S45, S51 | data-model section 3; system-overview; release-and-operations; rules files server-api and database |
 | PA-36 | No passcode to collect; the phone's own lock for saved families and leaders' work; a shorter step-up list | S18, S19, S20, S21, S22, S24, S25, S36 | ADR-0043; ADR-0023 (changed line); security.md section 3; screen-map |
 | PA-37 | Any member adds a sanchalaka from Home, with no passcode, approval or limit; the adder may undo for 30 days | S22, S23, S24, S28, S36, S52 | ADR-0042; ADR-0008 (changed line); security.md section 6; screen-map |
-| PA-38 | Two people to take access away, or the person's agreement; "This is a mistake" and the access panel; emergency suspension in place of the freeze; no bulk switch-off kind | S22, S23, S26, S27, S33, S38, S41, S46, S52 | ADR-0042; ADR-0010 and ADR-0027 (changed lines); security.md sections 6 and 8; data-model |
+| PA-38 | Replaced by PA-44 and PA-45, except stepping down, the member's own number change and "ending a leader role leaves a sanchalaka". It said: two people to take access away, or the person's agreement; "This is a mistake" and the access panel; emergency suspension in place of the freeze; no bulk switch-off kind | S22, S23, S26, S27, S33, S38, S41, S46, S52 | ADR-0042; ADR-0010 and ADR-0027 (changed lines); security.md sections 6 and 8; data-model |
 | PA-39 | The household visit: where the family is met asked first, people counted first, one row per person, three presets, larger text, a timed trial; OQ-29 answered with option A | S04, S06, S07, S11, S12, S13, S15, S18, S21, S25, S34, S38, S40, S50 | design-system sections 2, 6 and 7; screen-map; ADR-0032, ADR-0033 and ADR-0037 (changed lines); OQ-29 |
 | PA-40 | The later application is a read-only Electron desktop application, Phases 7 to 10, gate G4; A01 to A10 become S58 to S70 except A05 and part of A09 | S58 to S70; S48, S57 (pointers) | ADR-0044 (replaces ADR-0012); ADR-0038 (changed line); desktop-application |
 | PA-41 | Desktop exports: full and incremental by ledger window, chunks, local dataset, checks; export rights confirmed once by a second owner, on the grant | S58, S64, S65, S66, S69, S70 | ADR-0046, ADR-0047; desktop-exports; desktop-access-control |
 | PA-42 | Nothing added to the phone form for the desktop; frozen lists usable for counting; analysis groups and regions in the desktop's own file | S06, S10 (list content only); S48, S63, S64, S66 | ADR-0045; OPEN-QUESTIONS Part A defaults |
 | PA-43 | The only desktop foundations in first-release stages: the change-feed rule and its test, Q35 to Q38, six reserved report paths, the notice's desk purposes, the lists' content, the standby question | S03, S06, S10, S13, S48 | ADR-0045; `.claude/rules/database.md`; desktop-data-access section 2 |
+| PA-44 | One administrator stops, changes and restores anyone below them in their own area, alone; no request, second leader, objection, panel or suspension; a stop loses nothing; restoring releases the held households together; eight approval kinds, all about data | S05, S08, S16, S19, S22, S23, S24, S26, S27, S28, S30, S33, S38, S41, S43, S46, S52, S57, S58, S60, S65 | ADR-0049; ADR-0042 (partly replaced); ADR-0010, ADR-0027, ADR-0041, ADR-0043 (changed lines); security.md sections 3, 6 and 8; data-model; screen-map; `.claude/rules/access-audit.md` |
+| PA-45 | The owner lock: any owner locks another owner's account, another owner unlocks it; ending or replacing an owner is an operator command on the server | S05, S08, S16, S22, S26, S41, S46, S52, S60 | ADR-0050; ADR-0023 (changed line); security.md section 6; desktop-access-control |
+| PA-46 | Every change to the phone app goes through the stores; no over-the-air updates, update client, channel, certificate, publish guard or rehearsal; forms and place lists still come from the server | S01, S03, S04, S17, S18, S20, S21, S25, S29, S30, S31, S32, S46, S50, S52, S53, S54, S56 | ADR-0051; ADR-0029 (over-the-air parts replaced); ADR-0021, ADR-0022, ADR-0028, ADR-0038, ADR-0039 (changed lines); release-and-operations section 5; `.claude/rules/mobile-app.md`, `offline-sync.md`, `ops.md`; OQ-27 closed |
+| PA-47 | A member's file that cannot be opened is set aside and collection carries on in a fresh file; a kept file that opens again is sent; the leader above is told | S06, S07, S09, S16, S17, S27, S34, S52, S53, S57 | ADR-0052; ADR-0011, ADR-0024 (changed lines); security.md section 5; sync-protocol section 9; data-model; OQ-28 closed |
 
 ## 6. Not in the first release
 
@@ -452,8 +456,8 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | The registered body, D-U-N-S number and website; Google and Apple accounts | D2 | G1 for Google; Apple asked for before the pilot, required at G3 | S03, S05, S24, S29, S31, S32, S41, S46, S53, S54, S55, S57 |
 | The permanent application ID; which account publishes first | OQ-22 (owner) | G1, before the first upload | S01, S09, S18, S21, S24, S29, S31, S32, S41, S54, S57 |
 | SMS sender and OTP template registration | None | G1 | S05, S24, S31, S32, S46 |
-| The build and update service account; whether the paid tier for signed updates is taken | OQ-27 (IN-G1-13) | G1 | S01, S18, S21, S29, S53 |
-| What the app does when a member's database file cannot be opened | OQ-28 (owner; IN-G1-14) | Before S06 is TESTED, or by G1 on the placeholder route | S06, S09, S16, S17, S52, S53, S57 |
+| The build service account, with two named holders (no update service is taken: PA-46) | IN-G1-13 | G1 | S01, S29 |
+| What the owner's answer to OQ-28 needs built is TESTED (PA-47) | IN-G1-14 | G1 | S06, S16, S17 |
 | Correcting a synced household's village or people | OQ-29 (answered by the owner on 2026-12-21 with option A, PA-39; IN-G2-11) | Answered; nothing new is built | S34, S38, S40, S50 |
 | Hosting account and budget; the outside security tester | D14 | G1; outside test G2 | 27 stages, S02 to S54 (section 8) |
 | The frozen form, the 26 names, ration card wording | D4 | G1 | S06, S07, S10, S11, S12, S21, S32, S38, S47, S50, S56 |
@@ -503,7 +507,7 @@ The stand-in for each input is in [OPEN-QUESTIONS](OPEN-QUESTIONS.md) Part D, an
 | OQ-15 | S10, S15 | Yes |
 | OQ-16 | S01, S04, S05, S06, S07, S09, S10, S11, S12, S13, S14, S15, S18, S19, S20, S21, S24, S25, S26, S27, S28, S31, S32, S33, S34, S36, S37, S38, S39, S40, S41, S42, S43, S47, S49, S50, S54, S55, S56, S59, S61, S66, S67, S68, S70 | Yes |
 | OQ-18 | S08, S16, S27 | Yes |
-| OQ-19 | S10, S17, S18, S29, S53, S56 | Yes |
+| OQ-19 | S10, S17, S56 | Yes |
 | OQ-21 | S13, S20, S50 | Yes |
 | OQ-22 | S01, S09, S18, S21, S24, S29, S31, S32, S41, S54, S57 | Yes |
 | OQ-23 | S33, S49 | Yes |

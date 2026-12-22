@@ -2,6 +2,20 @@
 
 Older handoff notes from planning sessions, newest first. Moved here unchanged from PROGRESS.md.
 
+## Handoff note moved from PROGRESS on 2026-12-22, when the owner's final decisions were applied
+
+**2026-12-21. Planning session that planned the desktop application, then revised it at the owner's request of 18:44 (Opus model). No stage. Mode at the end: planning, finished; waiting for the owner's review and his instruction to start building.**
+
+- Started from `claude/project-thread-aszziu` at e655593, as the owner asked; worked and pushed only there.
+- Completed: PA-40 to PA-43; decision records 0044 to 0048 (0012 replaced; dated changed lines in 0002, 0004, 0018, 0038); four architecture documents (`desktop-*.md`); 13 stage files S58 to S70 in Phases 7 to 10 with gate G4; OPEN-QUESTIONS (OQ-36 settled as a desk-only viewer role, OQ-37 input, OQ-38 default); TRACEABILITY sections 5 to 8 and 11; ROADMAP; FIELD-VERIFICATION regenerated; planning tools updated for 70 stages and G4; the review in `docs/audits/2026-12-21-desktop-review/`.
+- Second pass (owner, 18:44): no new question on the phone form; desktop work moved out of the phone stages, which now change only for the notice's desk purposes (S10, S13), the frozen lists' content (S06, S10), the change-feed test and six reserved paths (S48) and the standby question (S03); no desktop work runs while nobody uses it; simpler flows. Seven independent Opus reviews in all.
+- Tests run: `check_stages.py` 70 of 70, 0 problems, criteria 1049 [A], 149 [F], 136 [X]. `build_codes.py` and `--ids` equal TRACEABILITY sections 1 and 8. FIELD-VERIFICATION: G1 95, G2 102, G3 20, G4 55 rows, pilot 13; existing rows unchanged. No code exists; nothing is measured.
+- Stopping point: done and pushed. Nothing is half-written.
+- Not done, and why: nothing measured (S48, S63, S70 do that); the lawyer's view (OQ-37).
+- Still the owner's, untouched: OQ-28, the panel names, paid over-the-air updates (OQ-27) and the database host (D14).
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger, then the review's README. If the owner's instruction to build is quoted here, start S01; if not, wait.
+- Do not assume: that any figure in the desktop design is measured; that the lawyer has seen the desk purposes; that a readable standby exists.
+
 ## Handoff note moved from PROGRESS on 2026-12-21, when the desktop application was planned
 
 **2026-12-21. Planning session that applied the owner's decisions after the pre-build review. No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**

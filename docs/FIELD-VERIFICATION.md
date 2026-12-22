@@ -14,7 +14,7 @@ The register of every check that a development session and CI cannot make: those
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
-Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. [F] rows: 149. [X] rows: 136.
+Rows were first drawn from the stage files on 2026-12-20 and placed again by the rule above after the second and third audits, before any result existed. Rows FV-S29-04, FV-S29-05 and FV-S53-01 were retired on 2026-12-22, when their criteria became checks a session can run (PA-46); their numbers are not reused. [F] rows: 149. [X] rows: 133.
 
 ## Gate G1. The pilot: real members in two taluks
 
@@ -34,8 +34,8 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | IN-G1-10 | A reference phone in hand, and the Android phones and Android tablet of the device set (master plan Part 16, test 7; the plan's Stage 2) |  |  |  |
 | IN-G1-11 | Pilot taluks, leaders and trainers named; slips or stickers printed; a place to sync named in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") |  |  |  |
 | IN-G1-12 | The pilot's dates are clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17) |  |  |  |
-| IN-G1-13 | The build and update service account in the organisation's name, with two named holders; whether the paid tier for signed updates is taken is recorded (OQ-27) |  |  |  |
-| IN-G1-14 | OQ-28 answered by the owner (a member's database file that cannot be opened); if S06 took the placeholder route, the answer is built and TESTED (OPEN-QUESTIONS Part F) |  |  |  |
+| IN-G1-13 | The build service account in the organisation's name, with two named holders; no update service is taken (PA-46) |  |  |  |
+| IN-G1-14 | OQ-28 was answered by the owner on 2026-12-22 (PA-47: a file that cannot be opened is set aside and collection carries on); what the answer needs built in S06, S16 and S17 is TESTED |  |  |  |
 
 ### Checks from the stage files
 
@@ -109,11 +109,9 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | FV-S28-01 | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | F | A list of 500 members scrolls smoothly on the reference phone. |  |  |  |
 | FV-S29-01 | [S29](stages/S29-release-build-pipeline.md) | X | The Android build is signed with the organisation's upload key and the app is enrolled in Play App Signing (`release-app.md`, part A). Stand-in: the run's key. |  |  |  |
 | FV-S29-03 | [S29](stages/S29-release-build-pipeline.md) | X | The same tag builds on the build service (`release-app.md`, part C). Stand-in: the local path. |  |  |  |
-| FV-S29-04 | [S29](stages/S29-release-build-pipeline.md) | X | Publish, share, halt and roll-back work on the hosted update service with the real signing key (`ota-update.md`), or it is recorded that the plan tier is not taken and code updates are switched off (OQ-27). Stand-in: the stand-in server. |  |  |  |
-| FV-S29-05 | [S29](stages/S29-release-build-pipeline.md) | X | The production update channel is a protected CI environment whose reviewer is not the requester (`ota-update.md`, step 1), or it is recorded that code updates are switched off (OQ-27). Stand-in: the guard's check. |  |  |  |
 | FV-S29-06 | [S29](stages/S29-release-build-pipeline.md) | X | The Play-signed universal APK can be downloaded, and installs over a Play install with no uninstall (`release-app.md`, part D). Not verified until the first upload; if Play does not offer it, the direct route is recorded as unavailable. |  |  |  |
 | FV-S29-07 | [S29](stages/S29-release-build-pipeline.md) | X | A second copy of the archive is kept in the hosted file store (`release-app.md`, part E). Stand-in: the compose store. |  |  |  |
-| FV-S29-08 | [S29](stages/S29-release-build-pipeline.md) | F | Two named people hold each signing key, the update key and each store account from the moment it is created; `ops/secrets-inventory.md` names them. |  |  |  |
+| FV-S29-08 | [S29](stages/S29-release-build-pipeline.md) | F | Two named people hold each signing key and each store account from the moment it is created; `ops/secrets-inventory.md` names them. |  |  |  |
 | FV-S29-09 | [S29](stages/S29-release-build-pipeline.md) | F | The tagged ARM builds install and pass the self-check on the reference phone and on one 32-bit ARM phone. |  |  |  |
 | FV-S30-01 | [S30](stages/S30-observability-pilot-readiness.md) | X | The outside uptime check watches the hosted test and live hosts, and stopping the test API raises a phone call to two people within 5 minutes. Stand-in: the receiver. Runbook: `monitoring-setup.md`, part A. |  |  |  |
 | FV-S30-02 | [S30](stages/S30-observability-pilot-readiness.md) | X | Each nightly job on the hosted hosts has a heartbeat monitor, and a job skipped on test raises an alert. Stand-in: the receiver. Runbook part B. |  |  |  |
@@ -159,7 +157,7 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | IN-G2-08 | The order of waves agreed, with no field work from 9 to 28 February 2027 (Part 17); a provisional closing date set (D15) |  |  |  |
 | IN-G2-09 | The go-live checklist of master plan Part 19 signed |  |  |  |
 | IN-G2-10 | A place to sync named for each taluk of the first wave, and for each later taluk as it is brought in (Part 8; Part 19) |  |  |  |
-| IN-G2-11 | OQ-29 answered by the owner (correcting a synced household's village or people), and what the answer needs built is TESTED (OPEN-QUESTIONS Part F) |  |  |  |
+| IN-G2-11 | OQ-29 was answered by the owner on 2026-12-21 (PA-39: a household that has been sent is finished); the build in use offers no way to change a sent household's village or people from the phone |  |  |  |
 
 ### The pilot's results (S32)
 
@@ -199,7 +197,7 @@ Recorded during and after the pilot, which starts only when G1 is signed. G2 nee
 | FV-S40-01 | [S40](stages/S40-quality-marker-verification-calls.md) | F | On live, a taluk leader makes one real verification call from a physical phone and records the result (gate G2). |  |  |  |
 | FV-S40-02 | [S40](stages/S40-quality-marker-verification-calls.md) | F | After the pilot, the owner confirms or raises each threshold and the agreement target (Part 1: "set after the pilot"). |  |  |  |
 | FV-S41-01 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | X | A push sent through the real Firebase project reaches a real Android phone, title only, in the phone's language. Stand-in: the push stand-in. Runbook: `ops/runbooks/push-setup.md`. Gate G2. |  |  |  |
-| FV-S41-02 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | F | On two physical phones, an owner suspends a super admin's test account and the second phone is signed out at its next action yet still saves a household; the third owner's phone shows the alert. |  |  |  |
+| FV-S41-02 | [S41](stages/S41-owner-alerts-digest-push-freeze.md) | F | On two physical phones, an owner locks another owner's test account and the second phone is signed out at its next action yet still saves a household; the third owner's phone shows the alert. |  |  |  |
 | FV-S42-01 | [S42](stages/S42-status-card-ledger-checksum.md) | X | On the hosted live environment the card shows the real nightly copy, restore check and drill times. Stand-in: compose stack rows. Runbook: `ops/runbooks/restore-drill.md` (S44). Gate G2. |  |  |  |
 | FV-S42-02 | [S42](stages/S42-status-card-ledger-checksum.md) | F | The named super admin opens the card on their own phone on five days in a row and reads each item correctly to an owner. |  |  |  |
 | FV-S43-01 | [S43](stages/S43-register-rebuild-phase4-acceptance.md) | X | On live, the monthly rebuild compare on a restore target gives 0 differences. Stand-in: nightly CI. Runbook: `register-rebuild.md`. Gate G2. |  |  |  |
@@ -273,9 +271,8 @@ Recorded during and after the pilot, which starts only when G1 is signed. G2 nee
 | FV-S52-01 | [S52](stages/S52-security-testing-hardening.md) | X | The thirteen suites pass against the hosted test environment by `tools/security/attack --target hosted-test`. Stand-in: the compose stack. Gate G2. |  |  |  |
 | FV-S52-02 | [S52](stages/S52-security-testing-hardening.md) | F | The outside firm tests the hosted test environment and the release-candidate APK under the brief; every finding is in the register; 0 serious findings are open, and the firm has re-tested each serious one that was fixed. Gate G2. |  |  |  |
 | FV-S52-03 | [S52](stages/S52-security-testing-hardening.md) | F | The owner accepts in writing, in the register, each severity 3 finding left unfixed, with its reason. Gate G2. |  |  |  |
-| FV-S53-01 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | X | The rehearsal passes on the hosted update service with the real signing key, on the preview pilot channel, with publish, share, halt and roll-back; or, if the plan tier is not taken (OQ-27), the same rehearsal passes for wording served from the census server. Stand-in: the stand-in server. Runbook: `ota-update.md`. |  |  |  |
 | FV-S53-02 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | X | The candidate, uploaded to a Play internal track, updates a phone that holds the pilot build from the closed track, with its waiting records and drafts intact. Stand-in: the upgrade job with one signing key. Runbook: `release-app.md`, part A. |  |  |  |
-| FV-S53-03 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | F | A staged update reaches at least 5 real phones of the pilot group, is rolled back, and the report shows equal state counts before and after for every one of them. |  |  |  |
+| FV-S53-03 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | F | The candidate reaches at least 5 real phones of pilot members as an ordinary update on the store's testing track, and on every one the four counts in My entries are the same before and after (PA-46). |  |  |  |
 | FV-S53-04 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | F | The device protocol passes on every Android phone and the Android tablet of the device set, each step recorded with model and system version, with no record lost or doubled. The iPhones and the iPad follow in S57. |  |  |  |
 | FV-S53-05 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | F | On the reference phone, the soak script enters 2,000 households offline across restarts and all 2,000 arrive over a poor connection; with 2,000 records stored the four timings of Part 11 are within their limits. |  |  |  |
 | FV-S53-06 | [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | F | On a real phone holding the pilot build with at least 10 waiting records and 2 drafts, the candidate installs over it; all are present and the 10 are sent. |  |  |  |

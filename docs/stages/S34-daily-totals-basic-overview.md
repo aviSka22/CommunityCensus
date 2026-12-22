@@ -108,7 +108,7 @@ Reached through them (TESTED before this stage starts; not extra dependencies): 
 - **The day.** The Indian-time date of the phone's saved time; if that time is later than the server's received time (a phone clock set ahead), the Indian-time date of the received time (engineering default). Both times are household columns from S02 (`collected_at`, `received_at`).
 - **Counted** means the shared filter of S27, and nothing else: Active only. Held, Duplicate, Withdrawn and Erased households are in no figure.
 - **Active collectors**: members who collected at least one counted household in the area in the last 7 days (today and the 6 days before). **Inactive collectors**: members who are not switched off, hold a live assignment in or under the area, and are not among its active collectors.
-- **Waiting, as last reported**: the sum, over members with a live assignment in or under the area, of the unsent-record count in the latest report of each member's bound phone (`device_report`, S17). `phones_reporting` is how many phones that sum covers. It is never added to `households`, and it is an area total only: no answer gives it per member (PA-29).
+- **Waiting, as last reported**: the sum, over members with a live assignment in or under the area, of the unsent-record counts in the latest reports of each member's bound phone (`device_report`, S17: one row per member file, a kept file included; PA-47). `phones_reporting` is how many phones that sum covers. It is never added to `households`, and it is an area total only: no answer gives it per member (PA-29).
 - **Not active** (per member, members list): a member who is not switched off and collected no counted household in the last 7 days; the same window as active collectors. Nothing a phone reports enters a member's activity (PA-29).
 - If the recompute query needs it at the measured sizes, add an expression index on `household` over the taluk and the collection day (additive).
 
@@ -269,5 +269,6 @@ All server tests run against a real PostgreSQL with the permission world of S22 
 
 Session log (newest first):
 
+- 2026-12-22, planning session, no code: updated for PA-47 (owner's decisions of 2026-12-22): the waiting figure sums a member's kept file too.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): OQ-29 answered with option A; no place correction is built.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: activity per member from households only ("Not active"); no phones-not-seen figure and no phones list route; the area total of records waiting on phones stays, read from `device_report` (PA-29, PA-32). Criteria 6, 10, 11, 13, 14 and 17 rewritten in place.

@@ -148,7 +148,7 @@ Success states do not apply: these screens only inform.
 | --- | --- |
 | A still is missing or cannot draw | Its description shows in its place; the steps still read in order |
 | A pictured screen changes later | The stills are made again by one command; the rule is in `.claude/rules/ui-i18n.md` |
-| A Kannada sentence is wrong or unclear | The words are keys, so the fix goes out as a wording update without a store release |
+| A Kannada sentence is wrong or unclear | The words are keys, so the fix is one line in the language file; it goes out with the next store build (PA-46) |
 | A member opens Help on the first day with no network | Everything is bundled; nothing is fetched |
 | A trainer has no screen or no power | The picture guide and the session outline need neither |
 | Text at the largest size pushes a still off the screen | The topic scrolls; nothing is clipped or cut with dots |
@@ -197,7 +197,7 @@ Success states do not apply: these screens only inform.
 
 ## Handoff
 
-- S52 scans the new screens and assets with everything else. S53 can use a Help wording fix as the small update of its rehearsal.
+- S52 scans the new screens and assets with everything else.
 - S54 takes "trainers ready" and the trial's result into the go-live checklist, and uses Help in the second usability round.
 - S55 and S56 each add their chapter to the administrators' guide (announcements; the Forms area). S57 checks Help with VoiceOver.
 - People receive: scripts to record, files to print, outlines to teach from, the trial protocol, and English chapters to put into Kannada.
@@ -244,5 +244,6 @@ Success states do not apply: these screens only inform.
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): a Help wording fix goes out with the next store build.
 - 2026-12-21, planning session, no code: updated for PA-34, PA-36, PA-39 (owner's decisions of 2026-12-21): help "?" on each form step; new flow in topic 2; OQ-29 option A. One criterion appended.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: no audio in the app in this release; voice announcements dropped altogether (PA-31).

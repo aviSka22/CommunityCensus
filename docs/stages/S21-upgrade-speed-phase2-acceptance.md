@@ -19,7 +19,7 @@ Requirement codes delivered here: LA3, LA4, SY8.
 **In scope.**
 
 - The upgrade proof from the archived Phase 1 build, with drafts, waiting records and sent records, every hash compared; a failed structure change; a kill during the change.
-- The phone schema version and the byte-format version as two build constants with a lock, and the written rules of the publish guard.
+- The phone schema version and the byte-format version as two build constants with a lock, and a command that compares them with a released build's.
 - Measuring tools on the self-check screen and a nightly emulator job: four timings, memory over a long sitting, download size, idle work, battery.
 - The speed work that the measurements call for.
 - The adaptive layout checked at three window sizes.
@@ -31,8 +31,8 @@ Requirement codes delivered here: LA3, LA4, SY8.
 **Out of scope.**
 
 - The migration runner itself: S06. The sync engine and its tier 1 and tier 2 tests: S16, S17.
-- The release job, signing, the build archive, the wired publish guard, the size gate on release builds: S29.
-- Upgrades from every archived build, the update rehearsal, the soak and device protocol repeated: S53.
+- The release job, signing, the build archive, the size gate on release builds: S29.
+- Upgrades from every archived build, the soak and device protocol repeated: S53.
 - The second usability round: S54. Real iPhones, the iPad and VoiceOver on a device: S57.
 - Server load: S51. The lost-phone and switched-off rows of the failure table: S26, S27.
 - The committee's form freeze: a people's input for gate G1 (D4), not part of this stage.
@@ -71,7 +71,7 @@ Reached through those (each TESTED before this stage starts; not extra dependenc
 ## Implementation activities
 
 1. **Version constants and the lock.** `apps/mobile/src/storage/versions.ts` holds `PHONE_SCHEMA_VERSION` and `RECORD_BYTE_FORMAT_VERSION`, the only place either number is written; the migration runner and the serialiser read them. `schema.lock.json` beside it records both numbers, a hash of the ordered migration list and a hash of the byte-format test vectors. `tools/phone-schema/check-lock` fails CI when a migration or a vector changes without its number rising and the lock renewed. Each build writes both numbers into its build information file.
-2. **Publish guard, specified.** An over-the-air update is refused when: either constant differs from the target build's; the change touches a phone migration, the serialiser or a native file; or the lock check fails. `check-lock --compare <build information file>` is the command for the first rule. S29 wires all three into its publish job.
+2. **Compare with a released build.** `check-lock --compare <build information file>` fails when either constant differs from that build's. It answers the release checklist's line "phone-schema or byte-format change (yes or no)" (S29). Every app change ships as a store build (PA-46).
 3. **Store manifest.** The self-check screen of test builds prints, for every record, its ID, revision numbers and hashes, for every draft its ID and a hash of its answers, and the counts per state. IDs and hashes only.
 4. **Upgrade test.** `tools/upgrade-test/` on the emulator: install the archived Phase 1 build; seed fixture `upgrade-seed` (3 drafts, 12 waiting records, 5 sent); take the proof; install this build over it; compare. The Phase 1 build prints no manifest, so its proof comes from outside it: the harness server answers one batch with `try_later(busy)` and the recorder keeps the 12 record IDs and hashes; the 5 sent records are on the server; the drafts hold the answers the flow typed.
 5. **Failed and interrupted change.** The same upgrade with the runner's fault switch failing half-way, and again with the app killed during the change. A leftover practice file is present in both.
@@ -133,7 +133,7 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 | A structure change fails half-way | The copy is restored, every hash is verified, waiting records still upload, the next start tries again |
 | The app is killed during the change | The next start finds the copy and completes or restores; the manifest is unchanged |
 | Too little free space to copy the file | The change does not start; the app keeps uploading and asks for space (S06) |
-| An update carries a schema or byte-format change over the air | The lock check and the guard refuse it; it ships as a store build with the upgrade test |
+| A new build changes the schema or the byte format | The lock check fails until the number rises; the build ships only with the upgrade test passed |
 | Emulator timings are noisy | The trend only warns; the reference phone decides |
 | A limit is missed on the reference phone | The [F] row fails and opens a fix: severity 2 if missed by a wide margin (more than double), otherwise 3 |
 | The poor link drops in the middle of a batch | Records stay Saved, the batch halves, nothing is doubled |
@@ -221,14 +221,14 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 
 ## Documentation updates
 
-- `docs/decisions/0029`: the guard's three rules and the lock. `docs/decisions/0016`: the measuring method and the baseline.
+- `docs/decisions/0029`: the lock. `docs/decisions/0016`: the measuring method and the baseline.
 - `docs/architecture/test-strategy.md`: the nightly jobs added here. `docs/data-dictionary.md`: the two constants in the phone section.
 - `.claude/rules/tests-ci.md`: the real upgrade, soak and performance commands. `.claude/rules/offline-sync.md`: a phone migration renews the lock.
 - `docs/FIELD-VERIFICATION.md`: the ten [F] rows. OpenAPI snapshot and screen map: no change.
 
 ## Handoff
 
-- S29 receives the upgrade test, the two constants in the build information file, `check-lock --compare`, the guard's rules, the Phase 2 build with fixtures, and the size and speed definitions.
+- S29 receives the upgrade test, the two constants in the build information file, `check-lock --compare`, the Phase 2 build with fixtures, and the size and speed definitions.
 - S53 receives the soak tools, the device protocol and the upgrade test, and repeats them over every archived build and the full device set. S57 runs the protocol on iPhones and the iPad.
 - S31 takes the acceptance record into the pilot's readiness list. S32 records the phone models and slowest timings of pilot members with the same self-check items.
 - S54 runs the second usability round with `usability-trial.md`. S50 uses the trial's findings for Help.
@@ -244,7 +244,7 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 | D14 | Input with stand-in: the compose stack on a laptop serves the device tests until a hosted test environment exists |
 | OQ-16 | Input with stand-in: collection wording awaiting a native reader before G1; the trial records wording problems |
 | OQ-22 | Owner decision before gate G1: the permanent ID; until then both builds are re-signed with the run's key |
-| OQ-27 | Default adopted: signed updates; the guard's rules hold under the fallback too |
+| OQ-27 | Closed by the owner (PA-46): no over-the-air updates, so no publish guard |
 
 ## Master plan sections implemented
 
@@ -257,7 +257,7 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 ## Progress notes
 
 - [ ] 1 Version constants and the lock
-- [ ] 2 Publish guard, specified
+- [ ] 2 Compare with a released build
 - [ ] 3 Store manifest
 - [ ] 4 Upgrade test
 - [ ] 5 Failed and interrupted change
@@ -277,4 +277,5 @@ Layout rules checked here (design-system section 3): the form stays in a centred
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): the publish-guard specification removed; the lock compares a build with a released one.
 - 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): 10-minute bar, 5 to 8 practised; timed trial; no unlock. C14 and C26 rewritten in place; C31 appended.

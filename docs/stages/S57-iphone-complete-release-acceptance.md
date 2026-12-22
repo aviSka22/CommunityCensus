@@ -19,7 +19,7 @@ Requirement codes delivered here: none new; completes the first release and prov
 **In scope.**
 
 - The complete release candidate `v1.1.0-b<N>`, its gate record (S54's tool), the upgrade matrix again from every archived build including 1.0.0 (S53), and S52's candidate checks.
-- The sync failure suite on the iPhone simulator; the missing-key case on its common ground only.
+- The sync failure suite on the iPhone simulator; the case of a file that cannot be opened (PA-47).
 - iPhone store checks: backup exclusion from iCloud, the key store's accessibility, reinstall; push in Apple's format through the stand-in.
 - Phase 4 to 6 screens on the iPhone simulator: the screenshot matrix, the accessibility script, the iPad profile in portrait and full screen.
 - App Store material in `store/ios/`, `check-listing --platform ios`, and `ops/runbooks/store-release-iphone.md` with unlisted distribution (OQ-24).
@@ -64,7 +64,7 @@ Reached through those (TESTED before this stage starts): S53 (the matrix, `devic
 
 1. **Candidate.** `tools/release/cut` makes `v1.1.0-b<N>`; S29's release job, S53's matrix and chain from every archived build (1.0.0 included), S52's candidate checks, then `gate-record` writes `docs/release-records/v1.1.0.md`.
 2. **Sync failure suite on the simulator.** Run S16's and S21's tier 2 fault flows on the macOS runner: kills during Save and upload, network cut, server error after commit, the same batch twice, clock changes, storage full (test-only adapter switch), a newer schema, a failed migration. `failure-table` reports each Part 8 row as simulator-tested or real-iPhone-only.
-3. **Missing database key**, as decided by the owner on the open point recorded in OPEN-QUESTIONS as OQ-28 (missing database key). The simulator test asserts only the common ground: the file is never deleted or overwritten, the event reaches the server at the next check-in, and every record reads when the key returns.
+3. **Missing database key** (PA-47, [ADR-0052](../decisions/0052-a-file-that-will-not-open-is-set-aside.md)). The simulator test asserts: the file is set aside, never deleted or overwritten; a fresh file opens and collection carries on; the event reaches the server at the next check-in; when the key returns, every record reads and the unsent ones are sent.
 4. **Store checks.** A simulator test reads the file attributes of the database folder, migration copies and any file kept because it could not be opened: each is excluded from iCloud backup (security.md section 5). The key adapter call is asserted ("after first unlock, this device only"); `reinstall-ios` runs on the candidate.
 5. **Push and announcements on the simulator.** S41's stand-in receives Apple-format payloads; `announce-taluk-push-off`, `announce-mute` and `announce-important-open` run on the simulator, and `announce-important-open` on the emulator too.
 6. **Forms and screens.** `form-change-two-phones` with a flagged simulator; every screen of Phases 3 to 6 in the simulator's screenshot matrix and S21's accessibility script; the iPad profile in portrait and full screen.
@@ -160,7 +160,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | SY9 | [S19](S19-app-lock-step-up-sign-out-nudges.md) | [A] alerts at 24 and 48 hours, cancelled after a sync |
 | PE1 | [S22](S22-assignments-permission-matrix-check.md) | [A] 238 of 238 matrix cells equal `actions.yaml` |
 | PE2 | [S22](S22-assignments-permission-matrix-check.md) | [A] two assignments give the union and nothing more |
-| PE3 | [S24](S24-invitations-otp-protection.md), S27 | [A] roles offered equal the matrix for 7 roles; S27 [A] 12 routes, 0 differences |
+| PE3 | [S24](S24-invitations-otp-protection.md), S27 | [A] roles offered equal the matrix for 7 roles; S27 [A] 14 routes, 0 differences |
 | PE4 | [S28](S28-team-tab-organisations-viewing-switch.md) | [A] an organisation under its own name, its lead one of its admins |
 | PE5 | [S27](S27-member-lifecycle-held-list.md) | [A] lost phone refused but uploads held; number change ends old number |
 | PE6 | [S28](S28-team-tab-organisations-viewing-switch.md) | [A] viewing off: 0 of 20 reads; on: 20 with 20 audit entries |
@@ -212,7 +212,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 ## Acceptance criteria
 
 - [A] The sync failure suite on the iPhone simulator: 100 of 100 kills during Save and during upload, and every other fault flow, with 0 records lost and 0 doubled; every row of the Part 8 failure table is simulator-tested or listed real-iPhone-only (0 unassigned).
-- [A] Missing database key on the simulator, common ground: the file checksum is unchanged, the event reaches the server at the next check-in, and 0 records are lost when the key returns.
+- [A] Missing database key on the simulator: the file checksum is unchanged, a household is saved in the fresh file, the event reaches the server at the next check-in, and 0 records are lost when the key returns (PA-47).
 - [A] Every database file, copy and kept unopenable file is excluded from iCloud backup (0 without the flag); the key is stored "after first unlock, this device only"; `reinstall-ios` asks for an OTP.
 - [A] On the simulator, Apple-format pushes carry the title only in the registration's language; with alerts refused an announcement to one taluk appears at the next open; with ordinary alerts muted only Important and security alert (3 of 3 flows).
 - [A] On the emulator and the simulator, an Important item stays in Home's Important slot across 2 restarts until it is opened, and then leaves (2 of 2; PA-30).
@@ -261,7 +261,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | D15 | Owner decision before gate G3: the closing date and retention |
 | D17 | Input with stand-in: name and store wording; placeholders until G3 |
 | OQ-22 | Owner decision before gate G1: the bundle ID, used for TestFlight from the pilot build of S31 on |
-| OQ-28 | Owner decision before S06 is TESTED: a member's file that cannot be opened. The simulator test covers only what both answers share |
+| OQ-28 | Answered with option B (PA-47): the simulator test covers the kept file, the fresh file and the return of the key |
 
 ## Master plan sections implemented
 
@@ -279,4 +279,5 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 
 Session log (newest first):
 
+- 2026-12-22, planning session, no code: updated for PA-44, PA-47 (owner's decisions of 2026-12-22): the missing-key test follows the set-aside rule; S27's route count. Criterion 2 rewritten in place.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: MA4 and AN3 rows follow PA-29 and PA-30; Important stays until opened. Criterion 5 rewritten in place.

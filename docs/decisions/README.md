@@ -6,7 +6,7 @@ One short file per architecture decision, with its reason. The master plan stays
 - **Owner requirement** means the owner's final revalidation brief asked for it.
 - **Engineering default** means planning chose it where the plan is silent; it stands until the owner overrules it.
 - **Assumption** means planning proposed it and the owner has not yet confirmed it.
-- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0039, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
+- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0048, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
 - Keep each file under about 40 lines.
 - The detailed designs live in [`docs/architecture/`](../architecture/system-overview.md). The records here say why each choice was made and what was rejected.
 
@@ -16,7 +16,7 @@ An invited member records a household on a phone with no network. The phone keep
 
 ## Index
 
-Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review.
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47).
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0026](0026-permission-matrix-as-data-derived-rows-and-task-bound-reads.md) | The permission matrix as data, derived rows and task-bound reads | Engineering default |
 | [0027](0027-approvals-with-several-confirmers.md) | Approvals with several confirmers | Engineering default |
 | [0028](0028-toolchain-versions-and-the-upgrade-rule.md) | Toolchain versions and the upgrade rule | Engineering default |
-| [0029](0029-builds-signing-distribution-and-over-the-air-updates.md) | Builds, signing, distribution and over-the-air updates | Engineering default; its distribution rule is an owner requirement (PA-08) |
+| [0029](0029-builds-signing-distribution-and-over-the-air-updates.md) | Builds, signing, distribution and over-the-air updates | Engineering default; its distribution rule is an owner requirement (PA-08); over-the-air parts replaced by 0051 |
 | [0030](0030-deployment-packaging-backups-format-and-the-restore-target.md) | Deployment packaging, the backup format and the restore target | Engineering default |
 | [0031](0031-observability-without-personal-data.md) | Observability without personal data | Engineering default |
 | [0032](0032-phone-app-structure-navigation-state-and-language-mechanics.md) | Phone app structure, navigation, state and language mechanics | Engineering default |
@@ -61,10 +61,14 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0039](0039-lean-server-load.md) | Lean server load: what phones report and what the server keeps | Owner requirement (PA-32); details are engineering defaults |
 | [0040](0040-household-first-sync-and-check-in-reports.md) | A household is sent first; the check-in stores a report, not an answer | Owner decision (PA-33); details are engineering defaults |
 | [0041](0041-sessions-that-never-interrupt-collection.md) | Sessions that never interrupt collection | Owner decision (PA-34); details are engineering defaults |
-| [0042](0042-adding-people-and-taking-access-away.md) | Easy to add, two to stop, a panel for objections | Owner decision (PA-37, PA-38); details are engineering defaults |
+| [0042](0042-adding-people-and-taking-access-away.md) | Easy to add, two to stop, a panel for objections | Owner decision (PA-37, PA-38); only adding and undo stand; the rest replaced by 0049 and 0050 |
 | [0043](0043-the-lock-guards-saved-families-not-collecting.md) | The lock guards saved families and leaders' work, not collecting | Owner decision (PA-36); details are engineering defaults |
 | [0044](0044-the-desktop-application.md) | The later application is a read-only Electron desktop application | Owner decision (PA-40); details are engineering defaults |
 | [0045](0045-backend-foundations-for-the-desktop-before-collection.md) | Backend foundations for the desktop, built before collection | Owner requirement (PA-42, PA-43); details are engineering defaults |
 | [0046](0046-desktop-exports-by-ledger-window.md) | Desktop exports by ledger window, pulled in chunks, checked before the watermark moves | Owner requirement (PA-41); mechanism is an engineering default |
 | [0047](0047-desktop-access-grants-and-local-data.md) | Desk access by grant on top of role and area; local data tied to the server | Owner requirement (PA-41); details are engineering defaults |
 | [0048](0048-desktop-workload-isolation.md) | Desktop load kept away from collection | Owner requirement (PA-41); mechanism is an engineering default |
+| [0049](0049-one-administrator-manages-access-below-them.md) | One administrator manages access below them, alone | Owner decision (PA-44); details are engineering defaults |
+| [0050](0050-the-owner-lock-and-owner-changes-on-the-server.md) | The owner lock, and owner changes on the server | Owner decision (PA-45); mechanism is an engineering default |
+| [0051](0051-app-changes-go-through-the-stores.md) | Every change to the phone app goes through the stores | Owner decision (PA-46) |
+| [0052](0052-a-file-that-will-not-open-is-set-aside.md) | A member's file that cannot be opened is set aside, and collection carries on | Owner decision (PA-47) |

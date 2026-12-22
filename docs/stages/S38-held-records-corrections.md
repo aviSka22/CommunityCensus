@@ -27,7 +27,7 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 - Approval by a taluk leader or above in the area, never the requester or the collector.
 - The data team's "Corrections to apply" list and view; applying one correction at a time, naming the version it was made against; a decision when the record changed in between.
 - Register events `household.returned` and `household.corrected`; `household.released` comes from S17 (PA-34).
-- Release of one member's held households together, by one job on S02's job table, when a stop or suspension is reversed (PA-38): S27's reactivation with reason `stop_reversed`, an upheld access case (S33), and later S41's lift of a mistaken suspension.
+- Release of one member's held households together, by one job on S02's job table, on every reactivation (S27), whatever its reason code (PA-44, [ADR-0049](../decisions/0049-one-administrator-manages-access-below-them.md)), and later on S41's unlock of an owner. Households held for a lost or replaced phone still wait for a leader.
 - A system notice to the collector with the result.
 
 **Out of scope.**
@@ -67,7 +67,7 @@ Reached through them: the projector, the version tables and the register (S02, S
 
 1. Migration: `held_review`, `correction_request`, `correction_item`, `household.returned_reason_code`; append-only trigger on `held_review`; data dictionary.
 2. Register the three event appliers. `household.corrected` validates each new value against the record's own form version (type, option exists, the hard checks of Part 7), writes the values, recomputes derived columns with the projector's own derivation step, and adds version rows for the household and each person changed.
-3. Held review: `GET /v1/held/{household_id}`, release, return; coded reasons; the notice to the collector. `release_member_holds(member_id, cause_id)` enqueues one `held.release_member` job, which releases, through the `household.released` applier with reason `stop_reversed` and the reversal's actor, every household of that member held `member_inactive` or `no_live_sign_in` and received since the stop or suspension began; a repeat of the same cause releases nothing more (engineering default).
+3. Held review: `GET /v1/held/{household_id}`, release, return; coded reasons; the notice to the collector. `release_member_holds(member_id, cause_id, since)` enqueues one `held.release_member` job, which releases, through the `household.released` applier with reason `member_restored` and the restoring leader as actor, every household of that member held `member_inactive` or `no_live_sign_in` and received since the stop began; households held `not_bound_phone` are left for a leader, and so are households a leader has returned (`returned_reason_code` set) and any from a phone now marked lost or replaced; a repeat of the same cause releases nothing more (engineering default). This stage calls it from S27's `reactivate`, in the same transaction, for every reason code, with the reactivation's audit entry as `cause_id` and `member.switched_off_at`, read before it is cleared, as `since` (PA-44).
 4. Correction routes for the requester: the correction form, raise, list, view.
 5. Approval route with the rules below; forwarding of `should_not_exist`.
 6. Data team routes: to-apply list, apply view, apply. A row lock on the household serialises applications.
@@ -170,6 +170,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 | Test | Level | Expected |
 | --- | --- | --- |
 | Release and return | Interface, database | Release: Active, version +1, one ledger entry, in the counts at the next refresh. Return: still Held, reason stored. A counted record cannot be held by any route. |
+| Restore | Interface, database | Each reactivation reason code: 1 job, the households held since the stop released together; `not_bound_phone` ones stay Held |
 | Held view | Interface | Opens with viewing off; 1 read entry with the task; `unreadable` records are absent from leaders' lists and refuse release |
 | Raise | Interface | Own record accepted; another collector's record `not_found`; data team `not_allowed`; unknown question and bad value refused per item |
 | Approve | Interface | Requester and collector refused; a hobli leader refused; a taluk leader of the area accepted; out of area `not_found` |
@@ -185,6 +186,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 | What goes wrong | What the system does |
 | --- | --- |
 | Two corrections for the same answer arrive together | Applied one at a time under the row lock; the second meets a changed record and needs a decision |
+| The release job fails part-way after a restore | The households not yet released stay Held; the job's retry releases them; none is released twice |
 | A held record's collector has left | The leader still decides; the notice waits in the inbox |
 | The record is erased or withdrawn while a correction waits | The request closes; applying answers `record_not_open` |
 | The form has a newer version than the record | The request uses the record's own version; a question added later is "Not asked" and cannot be corrected |
@@ -209,7 +211,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 - [A] The eleven routes are in the registry, `routes.yaml` and the OpenAPI snapshot with good, bad and repeat tests; every audit action is in the catalogue with a test.
 - [A] Screen checklist for Held records, Corrections and requests, Correction request, Held or returned record and Corrections to apply: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [F] A trained tester raises a correction on a physical phone for a record older than 8 days, and a second and third person approve and apply it.
-- [A] After a stop is reversed, one `held.release_member` job releases all 5 of that member's households held since the stop (5 of 5 Active, 5 ledger entries), leaves their households held before the stop as they were, and a second run for the same reversal releases 0 (PA-38).
+- [A] After a reactivation with each reason code, one `held.release_member` job releases all 5 of that member's households held since the stop (5 of 5 Active, 5 ledger entries), leaves their 2 households held `not_bound_phone`, 1 a leader had returned and those held before the stop as they were, and a second run for the same reactivation releases 0 (PA-44).
 - [A] No route or phone path adds a person to, or changes the village of, a sent household; a person found later is saved as a new entry (PA-39).
 
 ## Completion conditions
@@ -268,5 +270,8 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: final review fix for PA-44: the release job leaves returned households and lost-phone households held.
+- 2026-12-22: updated for PA-44 (owner's decisions of 2026-12-22): every restore releases that member's held households together, by one job.
 - 2026-12-21: updated for PA-38, PA-39 (owner's decisions of 2026-12-21): OQ-29 answered option A; release held households together on reversal.

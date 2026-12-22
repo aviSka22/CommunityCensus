@@ -8,7 +8,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Goal and why it is needed
 
-**Goal.** `POST /v1/sync/batch` takes up to 20 records from a phone and handles each in its own transaction: it hashes the bytes it received, stores the submission and its ledger entry, runs projector version 1 inside a savepoint to write the register and history rows, commits, and only then returns an Ed25519-signed receipt. A repeat returns the same receipt. A record that arrives on the upload credential alone (after an expired session, for example), from a switched-off or suspended member or from a phone that is no longer bound is stored, receipted and held (PA-34). Nothing is refused for its content.
+**Goal.** `POST /v1/sync/batch` takes up to 20 records from a phone and handles each in its own transaction: it hashes the bytes it received, stores the submission and its ledger entry, runs projector version 1 inside a savepoint to write the register and history rows, commits, and only then returns an Ed25519-signed receipt. A repeat returns the same receipt. A record that arrives on the upload credential alone (after an expired session, for example), from a switched-off member or a locked owner or from a phone that is no longer bound is stored, receipted and held (PA-34). Nothing is refused for its content.
 
 **Why.** "What counts as a successful sync" (Part 8): the server hashes the exact bytes, commits submission and ledger entry in one transaction, and only then issues a signed receipt. The register is built from stored submissions and must be rebuildable by the same function (Part 10; [ADR-0020](../decisions/0020-sync-state-machine-and-protocol.md)). Sending twice must be harmless (SY6). The plan's promise that a switched-off phone can still upload needs the credential's route (PA-19).
 
@@ -67,7 +67,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 5. **Key settings**: `RECEIPT_SIGNING_KEY` (secret, base64 of the 32-byte seed). Start is refused when it is missing, and on live when its public key is the published RFC 8032 test key or one listed in `data/reference/receipt/test-public-keys.json`.
 6. **Device-upload resolver**: a valid access token whose session is live, member active and unfrozen and device bound gives mode `session`; otherwise a valid `X-Upload-Credential` gives mode `credential` with that device's member; otherwise the session's state answer, or 401 `sign_in_required`. It writes nothing to the device row on a request (PA-29, PA-32): the versions are set at sign-in (S05) and reported at each check-in (S17).
 7. **Batch handler** in `server/app/modules/sync/batch.py`, by the order under API changes.
-8. **Hold rules** `server/app/modules/sync/holds.py`: a function of the caller and its state at arrival, returning a reason or none, in this order: `member_inactive` (switched off, or suspended, which is S05's `member.frozen`: PA-34), `not_bound_phone`, `no_live_sign_in` (the credential alone, as after an expired session). `unreadable` comes from the projector; `after_close` is reserved and never returned.
+8. **Hold rules** `server/app/modules/sync/holds.py`: a function of the caller and its state at arrival, returning a reason or none, in this order: `not_bound_phone` (first, so a lost or replaced phone's households always wait for a leader, even when the member is also off: PA-44), `member_inactive` (switched off, or a locked owner, which is S05's `member.frozen`: PA-34, PA-45), `no_live_sign_in` (the credential alone, as after an expired session). `unreadable` comes from the projector; `after_close` is reserved and never returned.
 9. **Erasure hook** `server/app/modules/sync/erasure_hook.py`: `erased_receipt(record_id)` returns none until S39 provides the list.
 10. **Vectors**: `data/reference/receipt/` with `README.md` (the signed text), `vectors.json` (receipts signed with the RFC 8032 test key: good ones, and ones with a wrong hash, ID, key and signature), `test-public-keys.json`. S09 checks them in TypeScript.
 11. **Smoke load** `tools/load/` (Locust, using `tools/synthetic/format1.py` to make records) and a CI job `load-smoke`.
@@ -140,7 +140,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 | Hash mismatch, too large | `try_later` with the reason; nothing stored |
 | Atomic items | 20 items, item 7 with a bad hash: 19 stored, 1 `try_later`, answers in order |
 | Projector failure | Bytes that parse but break the mapping, and bytes that do not parse: stored, receipted, `held(unreadable)`, audited |
-| Holds | Session: `received`. Credential alone: `held(no_live_sign_in)`. Switched-off member on credential: `held(member_inactive)`. Replaced device on credential: `held(not_bound_phone)`. Suspended (frozen) member's session refused, credential accepted, `held(member_inactive)`. Expired session, credential: `held(no_live_sign_in)` |
+| Holds | Session: `received`. Credential alone: `held(no_live_sign_in)`. Switched-off member on credential: `held(member_inactive)`. Replaced device on credential: `held(not_bound_phone)`. A locked owner's (`frozen`) session refused, credential accepted, `held(member_inactive)`. Expired session, credential: `held(no_live_sign_in)` |
 | Lock order | 10 writers with audited items (hash mismatch, unreadable) while the audit checkpoint runs every second, 5 minutes: 0 deadlocks |
 | Identity mismatch | Bytes naming another member: `try_later(sign_in)`, nothing stored |
 | Erasure hook | A fake list holding the ID: `received` with the stored receipt, nothing new |
@@ -161,7 +161,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 | One item of 20 is bad | That item gets its own answer; the other 19 are stored |
 | The same ID arrives from another phone | The first copy stands; `already_held`; an alert entry |
 | The ledger lock is slow | `try_later(busy)` for that item; the rest go on |
-| The session has expired, or the member is switched off or suspended | The phone sends on the credential; stored, receipted, held (PA-34) |
+| The session has expired, or the member is switched off or is a locked owner | The phone sends on the credential; stored, receipted, held (PA-34) |
 | The receipt key is missing | The server does not start |
 
 ## Acceptance criteria
@@ -179,7 +179,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 - [A] Smoke load in CI: 200 records a second for 2 minutes, 0 errors, 95 in 100 answers under 1 second.
 - [A] The route is in the registry as `device-upload` and in the OpenAPI snapshot; its interface tests cover good, bad and repeat input.
 - [X] The live receipt key pair is made, its private half is in the host's secret store, and the spare's private half is held offline by two named people (CI keys stand in now; G1).
-- [A] On the credential, a suspended member's 20 records answer `held(member_inactive)` and an expired session's 20 records answer `held(no_live_sign_in)` (40 of 40), each with a signed receipt (PA-34).
+- [A] On the credential, a locked owner's (`frozen`) 20 records answer `held(member_inactive)` and an expired session's 20 records answer `held(no_live_sign_in)` (40 of 40), each with a signed receipt (PA-34, PA-45).
 - [A] 10 writers sending audited items while the audit checkpoint runs every second for 5 minutes cause 0 deadlocks, and the chain verifies (PA-35).
 
 ## Completion conditions
@@ -237,5 +237,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-44 (final review): a lost or replaced phone's hold reason is checked first.
+- 2026-12-22: updated for PA-45 (owner's decisions of 2026-12-22): `frozen` now means a locked owner; holds are unchanged.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the upload resolver writes nothing to the device row on a request (PA-29, PA-32).
 - 2026-12-21, planning session, no code: updated for PA-34, PA-35 (owner's decisions of 2026-12-21): suspended and expired-session holds on the credential; lock order. Two criteria appended.

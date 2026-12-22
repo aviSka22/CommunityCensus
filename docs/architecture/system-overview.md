@@ -18,7 +18,7 @@ flowchart TD
 
 ## 1. What is deliberately left out
 
-Microservices, an orchestrator, a message broker, a cache server, a second database, live sockets and a ready-made sync framework (master plan Part 11). The audits re-checked each choice against its strongest alternative and kept it. Flutter was the strongest alternative to React Native with Expo; it was not better here, because it has no first-party over-the-air channel for wording fixes and would discard the owner's existing React Native code.
+Microservices, an orchestrator, a message broker, a cache server, a second database, live sockets and a ready-made sync framework (master plan Part 11). The audits re-checked each choice against its strongest alternative and kept it. Flutter was the strongest alternative to React Native with Expo; it was not better here, because it would discard the owner's existing React Native code.
 
 ## 2. The phone app
 
@@ -31,7 +31,7 @@ Microservices, an orchestrator, a message broker, a cache server, a second datab
 | Services | Form engine, record store, sync engine, sign-in, inbox, places | Plain TypeScript. The record store and sync engine import nothing from React Native. |
 | Storage and network | The encrypted database, the secure key store, one network client | One writer; one client |
 
-**Navigation** (ADR-0032). Expo Router, with typed routes and a route group per role, so a role's screens load only when that role opens them. Start-up passes these gates in order: encryption check, signed in, app lock, onboarding done, update notice, then the tabs. While onboarding is not done, the app-lock gate defers to the onboarding controller, which runs Set PIN at its own step (PA-26). Every screen, its entry and its back target are in [screen-map.md](screen-map.md).
+**Navigation** (ADR-0032). Expo Router, with typed routes and a route group per role, so a role's screens load only when that role opens them. Start-up passes these gates in order: encryption check, signed in, onboarding done, update notice, then the tabs. No app lock stands before the tabs or during collection (PA-36). Every screen, its entry and its back target are in [screen-map.md](screen-map.md).
 
 **State.** Three kinds, kept apart:
 
@@ -50,7 +50,7 @@ No screen shows other people's records from storage, because none are stored.
 ## 3. Language and text (ADR-0032)
 
 - Two language files, `en.json` and `kn.json`, with identical keys. i18next loads them, with a bundled plural rule, because the JavaScript engine's own plural support is not documented.
-- No text is written inside a screen. CI fails on hard-coded text, on a key missing from either file, and on mismatched placeholders. A missing Kannada text falls back to English, never to a raw key.
+- No text is written inside a screen. CI fails on hard-coded text, on a key missing from either file, and on mismatched placeholders. A missing Kannada text falls back to English, never to a raw key. Both files ship inside the app build; a wording change waits for a store release (PA-46).
 - The language is chosen first, on the welcome screen, can be changed at any time in Settings, and is remembered on the phone and on the server (for push).
 - Dates, times and numbers use the app's own formatters, not the phone's: "19 Dec 2026" and "19 ಡಿಸೆಂ 2026", 12-hour time, always Indian time, lakh and crore grouping. Latin digits in both languages.
 - Text is never transformed while it is typed, because that breaks Kannada keyboards. It is normalised at Save ([data-model.md](data-model.md), section 7).
@@ -80,7 +80,7 @@ No screen shows other people's records from storage, because none are stored.
 - **One inbox model** from the start: `announcement` and `announcement_recipient`, with kinds System, Ordinary and Important, and one route, "inbox since marker". S26 builds it for system notices; S41 adds push; S55 adds composing, audiences and muting. Nothing is built twice.
 - **The inbox is the delivery; push is only the bell.** The app fetches the inbox when the check-in at opening, or a push, shows something newer (PA-32). Inbox items are kept in the encrypted database. Read state stays on the phone: opening an item clears its unread mark, an Important item stays at the top of Home until opened, and nothing about reading is sent (PA-30).
 - **Push.** Android through Firebase; iPhone through Apple's service directly. The payload is a title only, in the recipient's language, with no family data. System notices are stored as a kind and parameters and worded on the phone.
-- A phone registers for push when its token or language changes and once a month (PA-35). A push registration is ended on sign-out, switch-off, suspension, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (ADR-0034; S41).
+- A phone registers for push when its token or language changes and once a month (PA-35). A push registration is ended on sign-out, switch-off, an owner lock, a new phone and a lost-phone report: its token is blanked and the row is kept, because nothing is deleted (ADR-0034; S41).
 - **Permission.** The app explains, then asks once (S19). If refused, nothing else changes: Home shows the unread count, and every reminder also appears on Home.
 - **Reminders** to sync at 24 and 48 hours are local notifications set on the phone and need no network. Because some phones drop scheduled alerts, the same reminder shows as a banner on Home.
 - **What a tap opens** is fixed per kind in the screen map. There are no links into the app from outside it in the first release.

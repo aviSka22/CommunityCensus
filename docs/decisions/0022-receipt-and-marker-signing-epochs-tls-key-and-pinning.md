@@ -12,6 +12,7 @@
 - The secured marker is signed with the receipt key. Its number is the highest ledger number inside the same snapshot as the nightly off-site copy, read from the manifest stored with that copy. It is published only after the stored object is read back and its checksum matches.
 - TLS ends on a key the team holds. Renewals reuse that key. A spare key pair is made at the start and held offline by the two key holders.
 - The app pins two public-key hashes, the live key and the spare, for the API host only. They are set by a build plugin in the Android network security configuration and the iPhone pinned-domains setting. The file store, the push services and the update service are not pinned.
+- Changed 2026-12-22 (PA-46): there is no update service to pin or leave unpinned; see [ADR-0051](0051-app-changes-go-through-the-stores.md).
 
 ## Reason
 

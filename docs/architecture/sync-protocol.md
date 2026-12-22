@@ -15,7 +15,7 @@ Conventions for code are in `.claude/rules/offline-sync.md`. Tables are in [data
 
 ## 2. What is stored on the phone
 
-One encrypted database file, with its own key, per member per phone ([security.md](security.md), section 5).
+One encrypted database file, with its own key, per member per phone ([security.md](security.md), section 5). A file that would not open is kept beside the fresh one (section 9; PA-47).
 
 | Thing | Changes? | Notes |
 | --- | --- | --- |
@@ -102,14 +102,14 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 
 **Receipt.** `record_id`, `rev`, `payload_hash`, `ledger_no`, `ledger_epoch`, `server_time`, `key_id`, and an Ed25519 signature over those fields joined in a fixed order. Receipts never expire and old keys stay trusted.
 
-**Sending never waits for a session** (PA-34, [ADR-0041](../decisions/0041-sessions-that-never-interrupt-collection.md)). The phone renews its access token before it sends, by elapsed time, one renewal at a time; a refusal, one renewal and one retry stay as the fallback. When the session has expired, or the member is switched off or suspended, the phone sends on the upload credential, and the server stores, receipts and holds (section 7).
+**Sending never waits for a session** (PA-34, [ADR-0041](../decisions/0041-sessions-that-never-interrupt-collection.md)). The phone renews its access token before it sends, by elapsed time, one renewal at a time; a refusal, one renewal and one retry stay as the fallback. When the session has expired, or the member is switched off or is a locked owner, the phone sends on the upload credential, and the server stores, receipts and holds (section 7).
 
 **`POST /v1/sync/checkin`** follows the batches and never comes before them (PA-33, [ADR-0040](../decisions/0040-household-first-sync-and-check-in-reports.md)). It runs only: when the app is opened or returns after 5 minutes away; on Sync now; when a receipt carries a ledger epoch newer than the phone's (the phone checks in, retries that batch once, and counts a second such answer as a failed receipt); when a push arrives; and once a day from the background task when nothing is waiting. It runs once for every member file on the phone (the signed-in member's session; other members' upload credentials), so every file gets its resend instructions and markers.
 
-- The phone reports: app version, update ID, platform and system version, phone model, database schema version, form version in use, counts of records in each state and with each flag, the highest ledger number it holds a receipt for, declined tallies by village, free space, the file's ID and its report counter, and its unacknowledged events.
+- The phone reports: app version and build, platform and system version, phone model, database schema version, form version in use, counts of records in each state and with each flag, the highest ledger number it holds a receipt for, declined tallies by village, free space, the file's ID, its file number (`file_no`, 1 for a member's first file on that phone) and its report counter, each kept file's number and unsent count (section 9; PA-47; S17), and its unacknowledged events.
 - **Events.** What the server must hear about travels as an event with an ID made on the phone: a database file with no key or that cannot be opened, failed receipts, records trimmed above a floor. The failed-receipt count and the trimmed-above-floor list move into an event when a report is built and are reset in the same local transaction. The server inserts each event ID once and acknowledges it; the phone sends an event until it is acknowledged, keeps it 8 days after that, and sends it again on a verified resend instruction.
-- **The report.** The server keeps only the latest report of each member file, replaced in one statement only when the incoming counter is higher, so a late or repeated request never overwrites a newer report. It answers every request, and the answer carries the stored counter. Nothing in a report is shown as anyone's activity, and records waiting appear only as area totals (PA-29, PA-32; ADR-0039).
-- **The answer** has no stored copy and no repeat key; it is worked out afresh each time, each part only as changes since the markers the phone sends: server time; the signed secured marker (`secured_up_to`, epoch); every signed resend instruction newer than the phone's epoch, oldest first; a signed `held` list of the records the phone says are due to trim that the server holds at that revision, at most `checkin.trim_cap` of them (engineering default 500); later statuses of the phone's own records; the minimum app version for new collection; the update channel; versions of forms and reference lists; the inbox marker, so the phone fetches the inbox only when something is new (PA-32); the member's roles and a hash of them, so the roles route is called only when the hash changes; the acknowledged event IDs. The phone applies only the parts that move forward: a higher marker, a newer status, the next epoch.
+- **The report.** The server keeps only the latest report of each member file, keyed by file ID and file number (PA-47), replaced in one statement only when the incoming counter is higher, so a late or repeated request never overwrites a newer report. It answers every request, and the answer carries the stored counter. Nothing in a report is shown as anyone's activity, and records waiting appear only as area totals (PA-29, PA-32; ADR-0039).
+- **The answer** has no stored copy and no repeat key; it is worked out afresh each time, each part only as changes since the markers the phone sends: server time; the signed secured marker (`secured_up_to`, epoch); every signed resend instruction newer than the phone's epoch, oldest first; a signed `held` list of the records the phone says are due to trim that the server holds at that revision, at most `checkin.trim_cap` of them (engineering default 500); later statuses of the phone's own records; the minimum build for new collection, the latest build and the store links (S29; PA-46); versions of forms and reference lists; the inbox marker, so the phone fetches the inbox only when something is new (PA-32); the member's roles and a hash of them, so the roles route is called only when the hash changes; the acknowledged event IDs. The phone applies only the parts that move forward: a higher marker, a newer status, the next epoch.
 - **After a sign-in** the phone lists, at its next check-in, its households held after an expired session, by ID and hash; the server releases them (section 7; engineering default, OQ-35).
 - The `markers_paused` flag (section 10) writes its audit entry only when it changes. Reconciliation reads the latest reports and the events since its last run.
 
@@ -140,13 +140,13 @@ All must hold: the receipt's `record_id` is the record's own; the receipt's hash
 
 | Reason | When |
 | --- | --- |
-| `member_inactive` | The collecting member was switched off or suspended when the record arrived (PA-34) |
+| `member_inactive` | The collecting member was switched off, or was a locked owner, when the record arrived (PA-34, PA-45) |
 | `not_bound_phone` | The phone is no longer that member's bound phone (a new phone, or reported lost) |
 | `no_live_sign_in` | The record arrived on the phone's upload credential alone, for example after the session expired |
 | `unreadable` | The projector could not read the bytes (goes to the technical team, not the leader) |
 | `after_close` | Reserved for the closure tools |
 
-**Release.** A `no_live_sign_in` household is released when the same member signs in again on the same phone, never one marked lost or replaced, and that phone lists it by ID and hash (engineering default, OQ-35). `member_inactive` households wait for the access decision; a reversed stop or suspension releases that member's held households together, by one job (PA-38). The others are released by a leader.
+**Release.** A `no_live_sign_in` household is released when the same member signs in again on the same phone, never one marked lost or replaced, and that phone lists it by ID and hash (engineering default, OQ-35). Restoring a member, whatever the reason, releases together that member's households held `member_inactive` or `no_live_sign_in` and received since the stop, by the one job `held.release_member` (PA-44; S38). Until S38 is built, they stay held until a leader releases them. Households held `not_bound_phone` (checked first), households a leader has returned, and households sent while an owner's account was locked always wait for a leader.
 
 Quality flags (soft checks, location, speed, an entry outside the collector's area) never hold a record. They mark it for review and it counts. This settles OQ-18 as an engineering default.
 
@@ -162,7 +162,7 @@ Quality flags (soft checks, location, speed, an entry outside the collector's ar
 | Remove a saved record entered by mistake | Saved or later | Not possible. It is sent like any other. The member raises a correction request of the kind "this record should not exist"; a leader takes it to the two-person withdrawal path. |
 | Family declines at the consent step | Draft with no answers | Nothing about the family is stored. The declined tally for the village goes up by one and travels in the check-in as a number. |
 
-**An edit after a lost receipt.** The server commits revision 1 but the reply is lost, so the phone still shows Saved. The member changes an answer and revision 2 is sent. The server answers `already_held` with the receipt for revision 1. That receipt's hash matches a retained revision, so the record becomes Received at revision 1 and gets the flag `change_not_sent`. Revision 2 stays on the phone, and the member is offered a correction request filled in from the difference. The edit is never lost and nothing is sent for ever. A record with `change_not_sent` is never trimmed, even after the correction is raised: its later revision stays on the phone, because only a signed statement may release record bytes (engineering default). This keeps the plan's rule that nobody edits a record from a phone after the server holds it. *Open: OQ-29. If revision 2 changed the village or the list of people, no answer correction can carry it; whether such corrections exist is an owner decision (OPEN-QUESTIONS Part F).*
+**An edit after a lost receipt.** The server commits revision 1 but the reply is lost, so the phone still shows Saved. The member changes an answer and revision 2 is sent. The server answers `already_held` with the receipt for revision 1. That receipt's hash matches a retained revision, so the record becomes Received at revision 1 and gets the flag `change_not_sent`. Revision 2 stays on the phone, and the member is offered a correction request filled in from the difference. The edit is never lost and nothing is sent for ever. A record with `change_not_sent` is never trimmed, even after the correction is raised: its later revision stays on the phone, because only a signed statement may release record bytes (engineering default). This keeps the plan's rule that nobody edits a record from a phone after the server holds it. If revision 2 changed the village or the list of people, no correction carries it, because a sent household is finished (PA-39): a person found later is entered as a new entry, and a household sent with the wrong village goes through the withdrawal route and is entered again.
 
 ## 9. The ten cases the owner asked about
 
@@ -182,11 +182,11 @@ Quality flags (soft checks, location, speed, an entry outside the collector's ar
 Also defined:
 
 - **Sign-in expires while offline.** Collection carries on, and so does sending, on the upload credential; the households are held until the same member signs in again on that phone (PA-34). Only online screens wait for the OTP sign-in.
-- **Member switched off or suspended, or a new phone.** The old phone can still upload with its upload credential; the records are held (section 7).
+- **Member switched off, an owner locked, or a new phone.** The old phone can still upload with its upload credential; the records are held (section 7).
 - **A second member signs in on the same phone.** They get their own empty database. The first member's file is untouched and unreadable to them; Home shows only a count of another member's unsent records. Those go when the first member signs in there again, or as held records on the upload credential.
 - **App update with records waiting.** Bytes are never converted. Before a change to the phone database's structure the file is copied; after it, every record hash is verified; on failure the copy is restored.
 - **A newer database than the app understands.** The app writes nothing and asks for an update.
-- **Key missing or file unreadable.** The app never replaces the database with a new one. It stops collection and reports. *Open: OQ-28, an owner decision. security.md section 5 and ADR-0024 say instead that the file is kept aside and collection continues in a fresh file; see OPEN-QUESTIONS Part F. What both share is built in S06.*
+- **A file that cannot be opened: its key is missing, or it is damaged** (PA-47, [ADR-0052](../decisions/0052-a-file-that-will-not-open-is-set-aside.md)). The app sets the file aside, never deleted, overwritten or re-created, opens a fresh file, and collection carries on at once. The member is told that earlier work has been kept and that they can carry on. The event goes in the next check-in, which also carries each kept file's number and unsent count (S17). At every start the app tries the kept file again; if it opens, every record hash is verified and its unsent records are sent by the sender for re-opened files (S16). The steps before a file is set aside are in [security.md](security.md), section 5.
 - **Phone full.** Warning before a form opens; a failed write leaves the draft intact and says so.
 - **Wrong phone clock.** The server stamps its own time and keeps both. Trim timing uses server time only.
 
@@ -209,7 +209,7 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 - Every released app version and form version can upload until the census closes. A minimum app version may stop new collection, never upload.
 - The server keeps a projector for every byte-format version and form version ever released, with tests, because the register is rebuilt from stored submissions.
 - Each release records its real requests as fixtures; CI replays the fixtures of every released version against the current server.
-- The phone database changes by adding tables and columns only. An over-the-air update never carries a schema or byte-format change; the publish job refuses one.
+- The phone database changes by adding tables and columns only. Only a new store build can carry a schema or byte-format change (PA-46).
 
 ## 13. Tests that must exist
 
@@ -220,7 +220,7 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 | Idempotency | The same batch twice; a batch repeated after a lost reply | Tier 1 |
 | Household first | No request before a batch; the check-in only at its five moments; a newer-epoch receipt retried once; a background run with nothing waiting makes no request | Tier 1 |
 | Check-in report | A lower counter replaces nothing and is still answered; an event sent 5 times is stored once; the trim cap holds | Tier 1 |
-| Sessions | One renewal for many sends; expired, switched-off and suspended members send on the credential and are held; release after a sign-in on the same phone only | Tier 1 |
+| Sessions | One renewal for many sends; an expired session, a switched-off member and a locked owner send on the credential and are held; release after a sign-in on the same phone only; a restore releases that member's held households together, except `not_bound_phone` | Tier 1 |
 | Lock order | Checkpoints and sync items at once: 0 deadlocks | Interface |
 | Edit after a lost receipt | Section 8's case ends Received with `change_not_sent`, with both revisions on the phone | Tier 1 |
 | Atomic items | One bad item in 20; connection cut after 7 answers | Tier 1 |
@@ -233,6 +233,7 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 | Secured and resend | Marker from the manifest only; an unsigned or old-epoch marker is ignored; resend returns what the phone still holds | Tier 1 |
 | Shared phone | Second member sees none of the first member's records; the first member's unsent records still arrive | Tier 2 |
 | Storage | Phone full; clock set back and forward; schema newer than the app; migration failure restores the copy | Tier 2 |
+| A file that cannot be opened | Key missing, and file damaged: the kept file's checksum is unchanged, a fresh file opens, no reference repeats; when the kept file opens again its unsent records are sent once | Unit and tier 1 |
 | Old versions | Fixtures of every released version replayed against the current server | CI, every change |
 | Volume | 2,000 households offline across restarts, then synced at 50 kbit/s with 1 second delay and 5 percent loss | Tier 1, and on a real phone |
 

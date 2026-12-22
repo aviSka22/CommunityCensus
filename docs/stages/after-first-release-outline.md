@@ -32,7 +32,7 @@ The analytics application of Part 22 is now a read-only Electron desktop applica
 
 - **X01 and X02 are dropped** by the owner on 2026-12-21 ([plan-amendments](../plan-amendments.md), PA-31 and PA-30): announcements stay text only, and nothing records who read what. Their IDs are not reused.
 - **X03. Tablet-specific layouts.**
-- **X04. A wording editor** for the data team.
+- **X04. A wording editor** for the data team. Edited wording would reach phones only inside a store build (PA-46).
 
 ## Designed for, not built
 

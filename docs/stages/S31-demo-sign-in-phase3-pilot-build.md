@@ -28,7 +28,7 @@ Requirement codes delivered here: EN7.
 **Out of scope.**
 
 - Running the pilot, training, inviting real members, daily triage: [S32](S32-pilot-two-taluks.md).
-- The pipeline, variants, signing, archive and update channels: S29 (used, not changed). Error reports and the canary: S30.
+- The pipeline, variants, signing and archive: S29 (used, not changed). Error reports and the canary: S30.
 - The public store listing, its wording and the privacy-policy page: [S54](S54-android-release-readiness-go-live.md). The App Store submission and Apple's review of the demonstration sign-in: [S57](S57-iphone-complete-release-acceptance.md).
 - Backups in full and the restore target tooling: S44. Here the S03 script is run on the Phase 3 data.
 - The lawyer's review, the pilot taluks and the decision to start: inputs for gate G1, not conditions of this stage.
@@ -51,7 +51,7 @@ Reached through those (not extra dependencies): S03 (restore-and-verify script, 
 | The permanent application ID and bundle ID (OQ-22) | S01's placeholder; the preflight refuses it | G1, before the first upload |
 | Hosted test and live hosts, their TLS key hashes and receipt public keys (D14) | Two compose stacks in CI, called `live-standin` and `demo-standin`, each with its own keys | G1 |
 | Google developer account and a closed track; Apple account for TestFlight (D2) | The release job's artefacts on the emulator and the simulator | G1 |
-| Upload key, update signing key | The run's key and the CI test key (S29) | G1 |
+| Upload key | The run's key (S29) | G1 |
 | The fixed demonstration code | A value made per CI run. The real value lives in the test host's secret store and in the store review notes, never in the repository. | G1 |
 | SMS sender registration and the second OTP route | The stand-in OTP route on test | G1 |
 | A native reader's check of the collection flow (OQ-16) | Kannada marked awaiting review; the preflight counts unreviewed keys | G1 |
@@ -79,7 +79,7 @@ Reached through those (not extra dependencies): S03 (restore-and-verify script, 
 10. **Acceptance run**, workflow `phase3-acceptance`, on the candidate: the suites and flows in the table under Tests, the pilot rehearsal, and the canary over all of it.
 11. **Phone examined.** `tools/inspect-phone` pulls the app's storage from the emulator, opens each database with the test key, lists the member IDs it holds, and scans every file for marked values.
 12. **Restore drill.** S03's restore-and-verify on the stack as the rehearsal left it.
-13. **Pilot preflight**, `tools/release/pilot-preflight`: refuses a placeholder application ID or host, a CI signing key or CI update certificate, an empty demonstration list, a stand-in OTP route configured for live, a build not in the archive, and (with `--gate g1`) any unreviewed Kannada in the collection flow, from every source in `tools/i18n/sources.yaml`: the app's keys, the live form version's labels and the SMS text (PA-26).
+13. **Pilot preflight**, `tools/release/pilot-preflight`: refuses a placeholder application ID or host, a CI signing key, an empty demonstration list, a stand-in OTP route configured for live, a build not in the archive, and (with `--gate g1`) any unreviewed Kannada in the collection flow, from every source in `tools/i18n/sources.yaml`: the app's keys, the live form version's labels and the SMS text (PA-26).
 14. **Store links.** `ops/release/app-versions set` takes the closed-track and TestFlight links; the invitation page (S24) shows the button for the visitor's platform from those values.
 15. **Runbook and record.** `ops/runbooks/pilot-build.md` (parts A to H under Completion conditions) and `docs/release-records/phase3-acceptance.md`.
 
@@ -181,8 +181,8 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - [A] Pilot rehearsal: 600 of 600 households are in the register, 0 twice; reconciliation balances on 3 of 3 nights; `ops/daily-check` exits clean each day.
 - [A] The canary of S30 finds 0 marked values over the whole acceptance run.
 - [A] The candidate passes the S29 release job: every artefact, the build checks, both download sizes at most 40 MB, install and smoke on the emulator and the simulator, and upgrade from the Phase 1 and Phase 2 builds with 0 differences.
-- [A] The build checks confirm on the production artefact: the error reporter is present; the two update channels of the variant; the key hashes of both hosts in the Android network configuration and the iPhone setting.
-- [A] `pilot-preflight` refuses each of its 8 bad fixtures (one per refusal of activity 13) and passes the complete one (9 of 9).
+- [A] The build checks confirm on the production artefact: the error reporter is present; no update client, update address or channel is present (PA-46); the key hashes of both hosts in the Android network configuration and the iPhone setting.
+- [A] `pilot-preflight` refuses each of its 7 bad fixtures (one per refusal of activity 13) and passes the complete one (8 of 8).
 - [A] The invitation page shows the store button for each platform from the configured links (2 of 2), and carries no secret.
 - [A] Each of the 14 codes of Stage 3 (EN3, EN4, EN6, EN7, CO2, PE1 to PE9) has a delivering stage other than S31 that is TESTED in the roadmap, or, where S31 delivers it alone (EN7), its own criteria here have passed (script check).
 - [A] Screen checklist for Home with the demonstration banner and for the about line: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; controls named for screen readers; targets at least 48 by 48; works offline.
@@ -200,7 +200,7 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 ## Completion conditions
 
 - `docs/release-records/phase3-acceptance.md` lists every row of the table under Tests with its result, command and CI run.
-- `pilot-build.md` has parts A (inputs present: OQ-22, hosts, keys by secret name), B (closed track; its tester list holds the pilot members' Google account addresses, collected with each member's consent by a named committee person, kept only in the Play console's tester list or a Google Group the committee holds, never in the repository, and removed after G2), C (TestFlight), D (demonstration members on hosted test), E (store links), F (hosted restore: a restore target made by hand inside the live account under PA-13's rules, S03's restore-and-verify run into it, the target destroyed and the destruction logged; the same steps, with the migration run against the target, rehearse any table change released to live before S44 automates both; and if live itself must be restored before S44 exists: stop the API and the worker, restore, record the restore with S17's `record-restore` from the copy's manifest, run S17's `raise-epoch` first, then `tools/erasure/reapply` once S39 is on live, reconciliation and the smoke test, and only then start the API and the worker), G (smoke), H (real OTP, both routes), and a last part: seed the first owners on live, flag the pilot group and the form test group, and set the TestFlight date.
+- `pilot-build.md` has parts A (inputs present: OQ-22, hosts, keys by secret name), B (closed track; its tester list holds the pilot members' Google account addresses, collected with each member's consent by a named committee person, kept only in the Play console's tester list or a Google Group the committee holds, never in the repository, and removed after G2), C (TestFlight), D (demonstration members on hosted test), E (store links), F (hosted restore: a restore target made by hand inside the live account under PA-13's rules, S03's restore-and-verify run into it, the target destroyed and the destruction logged; the same steps, with the migration run against the target, rehearse any table change released to live before S44 automates both; and if live itself must be restored before S44 exists: stop the API and the worker, restore, record the restore with S17's `record-restore` from the copy's manifest, run S17's `raise-epoch` first, then `tools/erasure/reapply` once S39 is on live, reconciliation and the smoke test, and only then start the API and the worker), G (smoke), H (real OTP, both routes), and a last part: seed the first owners on live, flag the form test group, and set the TestFlight date.
 - The plan's "Before moving on" steps (the lawyer's review, pilot members invited through the app, Avi and the committee agreeing to start) are inputs and the sign-off of gate G1. They are not conditions of this stage.
 
 ## Documentation updates
@@ -244,4 +244,6 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): update channels, update key and pilot flag removed; two criteria rewritten.

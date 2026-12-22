@@ -31,7 +31,7 @@ Requirement codes delivered here: EN1, EN2.
 **Out of scope.**
 - Invitations, conversion of an invited number, the lock after 15 wrong codes, `otp_attempt`, the second SMS provider: [S24](S24-invitations-otp-protection.md).
 - Profile set-up and onboarding: [S25](S25-onboarding-profile-photo-settings.md). Set PIN, unlock, guarded sign-out screen, step-up secret: [S19](S19-app-lock-step-up-sign-out-nudges.md).
-- Notices to leaders for a new-phone sign-in, a lost-phone report, the 30-day absolute limit by role, pinning: [S26](S26-phone-binding-sessions-pinning-inbox.md). Setting switch-off and number change: [S27](S27-member-lifecycle-held-list.md). Freeze: [S41](S41-owner-alerts-digest-push-freeze.md).
+- Notices to leaders for a new-phone sign-in, a lost-phone report, the 30-day absolute limit by role, pinning: [S26](S26-phone-binding-sessions-pinning-inbox.md). Setting switch-off and number change: [S27](S27-member-lifecycle-held-list.md). The owner lock: [S41](S41-owner-alerts-digest-push-freeze.md).
 - Using the upload credential on the sync route: [S08](S08-sync-route-receipts-projector.md) (server), [S09](S09-sender-fault-harness-phase1.md) (phone).
 - The encrypted database and its key, made at the first sign-in: [S06](S06-encrypted-store-record-bytes.md). Home: S07 (minimal), [S18](S18-home-my-entries-settings-shell.md).
 - The demonstration sign-in (EN7): [S31](S31-demo-sign-in-phase3-pilot-build.md). OTP delivery status: [S45](S45-monitoring-alerts.md).
@@ -90,7 +90,7 @@ Reached through them: S01 (Expo Router and `expo-secure-store`, `expo-crypto`, `
 
 | Table | Columns | Rules |
 | --- | --- | --- |
-| `member` (adds) | `mobile` text, ten digits, unique; `name` text (set by the script; S25 lets the member set it); `language` text `kn` or `en`, default `kn`; `state` text `active` or `switched_off`, default `active`; `frozen` boolean, default false; `updated_at` timestamp | UPDATE on `member` comes from S02's grants (the whole table); here only `state`, `frozen`, `language` and `updated_at` are written, and later stages add their own columns. Index on `mobile`. |
+| `member` (adds) | `mobile` text, ten digits, unique; `name` text (set by the script; S25 lets the member set it); `language` text `kn` or `en`, default `kn`; `state` text `active` or `switched_off`, default `active`; `frozen` boolean, default false (true only for a locked owner, PA-45; set by S41); `updated_at` timestamp | UPDATE on `member` comes from S02's grants (the whole table); here only `state`, `frozen`, `language` and `updated_at` are written, and later stages add their own columns. Index on `mobile`. |
 | `device` (adds) | `install_id` uuid; `device_code` text, unique; `upload_credential_hash` text, unique, null; `credential_issued_at` timestamp; `binding_state` text `bound`, `replaced` or `lost`, default `bound`; `platform`, `os_version`, `model`, `app_version` text, as at sign-in (no time a phone was last seen is kept: PA-29) | Unique on (`member_id`, `install_id`). Partial unique index: one `bound` device per member. |
 | `otp_code` (new) | `id` uuid; `member_id` uuid, references `member`; `mobile_key` text; `code_hash` text (HMAC of the code and the row ID with `OTP_HASH_KEY`); `created_at`, `expires_at` timestamps; `tries_used` integer, default 0; `state` text `live`, `used`, `cancelled`, `exhausted`; `provider` text; `install_id` uuid, null; `address_key` text (keyed hash of the network address) | Added; only `state` and `tries_used` change. Indexes on (`mobile_key`, `created_at`), (`install_id`, `created_at`), (`address_key`, `created_at`). |
 | `session` (new) | `id` uuid; `member_id`, `device_id` uuid; `client_kind` text, default `phone` (reserved for analytics); `access_hash` text, unique; `access_expires_at` timestamp; `refresh_used_hash` text, unique, null (the phone's last-used refresh token); `refresh_pending` text array (hashes issued in exchange for it and not yet used, at most `refresh_pending_max`); `refresh_retired` text array (the last 20 retired hashes, for the reuse rule); GIN indexes on both arrays; `refresh_last_used_at` timestamp; `absolute_expires_at` timestamp, null (set by role from S26); `created_at`, `ended_at` timestamps; `end_reason` text, null | Partial unique index: one live (`ended_at` null) session per member. |
@@ -113,7 +113,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 | `POST /v1/signin/end` | `member`; natural: ending an ended session succeeds | none | 204 | 401 `sign_in_required` |
 
 - **Rotation** (security section 2; PA-34): sign-in puts its refresh token in `refresh_pending`. A refresh is accepted with the last-used token or a pending one. A pending token becomes the last-used one, and the other pending tokens and the earlier last-used token are retired. Every accepted refresh issues a new pair whose refresh token joins `refresh_pending`. So a phone whose replies are lost repeats its last-used token, and every token issued for it stays valid until one of them is first used: lost replies never end a session. A retired token ends the session (`end_reason` `token_reuse`), answers `session_expired`, and writes audit `session.token_reuse`; the notice to the member is S26's.
-- **State answers**, on every `member` route and on refresh: `member_switched_off` (member state), `frozen`, `phone_replaced` or `phone_lost` (binding state), else `session_expired` (ended, idle 30 days, or past `absolute_expires_at`). An expired access token answers 401 `sign_in_required`, and the client refreshes (the phone renews before that, by elapsed time: S16).
+- **State answers**, on every `member` route and on refresh: `member_switched_off` (member state), `frozen` (a locked owner, PA-45), `phone_replaced` or `phone_lost` (binding state), else `session_expired` (ended, idle 30 days, or past `absolute_expires_at`). An expired access token answers 401 `sign_in_required`, and the client refreshes (the phone renews before that, by elapsed time: S16).
 - **A sign-in on another phone** ends the earlier session and marks the earlier device `replaced`; its upload credential still works (S08). The leaders' notice is S26's.
 - **Audit**: `otp.sent`, `otp.refused` (reason code; number as keyed hash), `otp.failed`, `session.started`, `session.ended`, `session.token_reuse`, `device.bound`, `device.replaced`, `device.credential_issued`. IDs only.
 - Codes added to the catalogue with Kannada and English sentences: those above.
@@ -142,7 +142,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 
 | What | How | Expected |
 | --- | --- | --- |
-| Eligibility | pytest, real PostgreSQL | Unknown, switched-off and frozen numbers: 403 `not_invited`, no provider call, no `otp_code` row; identical body; answer times within 50 ms of each other over 50 runs |
+| Eligibility | pytest, real PostgreSQL | Unknown, switched-off and locked (`frozen`) numbers: 403 `not_invited`, no provider call, no `otp_code` row; identical body; answer times within 50 ms of each other over 50 runs |
 | Code rules | pytest with a fake clock | Good code signs in; wrong code counts down; sixth try `code_exhausted`; after 300 s `code_expired`; reuse `code_used`; a new code cancels the old |
 | Limits | pytest, table of every row | Each limit trips at its number with its code and `retry_after_seconds`; 30 different numbers from one address in an hour all succeed |
 | Repeat keys | pytest | Same request key: one SMS. Verify repeated after a lost reply: new secrets, the first ones refused |
@@ -173,7 +173,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 ## Acceptance criteria
 
 - [A] An active synthetic member signs in on the CI emulator and simulator with a stand-in code; the phone holds a session, a device code and an upload credential (flow `sign-in`, 2 of 2 platforms).
-- [A] An unknown, a switched-off and a frozen number each get 403 `not_invited`, cause 0 provider calls, and the three answers are identical in body.
+- [A] An unknown number, a switched-off member's and a locked owner's (`frozen`, PA-45) each get 403 `not_invited`, cause 0 provider calls, and the three answers are identical in body.
 - [A] The sixth wrong try, a code older than 5 minutes and a reused code are each refused with their own code; a new code cancels the old one.
 - [A] Every OTP limit of security section 10 that this stage owns trips at its configured number (7 of 7), and 30 numbers from one address in an hour are not refused.
 - [A] Token rotation: after 2 and after 3 lost refresh replies in a row the session survives, each token issued for the last-used one working until one of them is first used; a retired token ends the session and writes 1 audit entry (PA-34).
@@ -246,6 +246,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-45 (owner's decisions of 2026-12-22): `frozen` now means a locked owner; the behaviour is unchanged.
 - 2026-12-21, planning session, no code: the desk-session changes added earlier today (client kinds, a nullable `device_id`, the per-client-kind index, the refresh and verify filters, their test and criterion) were withdrawn: desk sessions live in the desktop's own table `desk_session` (S60), so this stage is again as the owner approved it (owner's message of 2026-12-21 18:44). That criterion had no result.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the `device` table keeps no time a phone was last seen (PA-29).
 - 2026-12-21, planning session, no code: updated for PA-34 (owner's decisions of 2026-12-21): access lifetime by role; rotation survives lost refresh replies. Criterion 5 rewritten in place; one criterion appended.

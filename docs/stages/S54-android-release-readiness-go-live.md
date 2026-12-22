@@ -31,7 +31,7 @@ Requirement codes delivered here: OP4 (production deployment readiness; monitori
 **Out of scope.**
 
 - Uploading to Play, the production track and its staged roll-out, signing the checklist, opening wave 1: people at G2 ([X] and [F] rows here).
-- The pipeline, signing, archive and publish guard: S29. The demonstration sign-in itself: S31. The upgrade matrix and the update rehearsal: S53. Load: S51. Security tests: S52. Procedures and the support process: S46. Training material: S50.
+- The pipeline, signing and archive: S29. The demonstration sign-in itself: S31. The upgrade matrix and the way back from a bad build: S53. Load: S51. Security tests: S52. Procedures and the support process: S46. Training material: S50.
 - The App Store listing and submission, iPhone verification, and the complete release holding S55 and S56: [S57](S57-iphone-complete-release-acceptance.md).
 - A closing date and retention: D15 and C01. Any server switch that opens an area: not in the plan; a wave opens through invitations made by leaders.
 
@@ -41,9 +41,9 @@ Requirement codes delivered here: OP4 (production deployment readiness; monitori
 
 - [S51](S51-load-performance-testing.md): the load results, `ops/sizing.md` and `load-test-hosted.md`; the go-live lines "load targets met" and "a full rebuild within 4 hours".
 - [S52](S52-security-testing-hardening.md): the findings register and the outside firm's row; the APK scan on the candidate; the go-live line "no serious security finding open".
-- [S53](S53-update-rehearsal-upgrade-device-protocol.md): the candidate that passed the upgrade matrix (the matrix as a gate step), the update rehearsal record, the device results, and `docs/test-records/phase-5/acceptance.md` begun.
+- [S53](S53-update-rehearsal-upgrade-device-protocol.md): the candidate that passed the upgrade matrix (the matrix as a gate step), the record of the way back from a bad build, the device results, and `docs/test-records/phase-5/acceptance.md` begun.
 
-Reached through those (TESTED before this stage starts): S29 (`cut`, the release job, `assert-build`, the archive, `preflight`, `app-versions`, `docs/release-checklist.md`, `release-app.md`, the Update screen's store mode); S31 (demonstration members, `ops/smoke`, `pilot-preflight`, `pilot-build.md`); S46 (the procedures, the support process, roles and duties, `docs/handover.md`, `check-runbooks`); S50 (training material and the trial protocol); S44 (`migration_rehearsal`, `restore_point`, the drills); S45 (monitoring); S47 (the request-route rehearsal); S49 (the export in the offline copy); S43 (the Phase 4 record, `tools/checks/phase-codes`); S30 (`check-field-verification`); S25 (the privacy notice text); S24 (the pattern of `GET /join`); S21 (`usability-trial.md`, the screenshot matrix at three window sizes); S17 and S18 (the minimum build in the check-in; Update required).
+Reached through those (TESTED before this stage starts): S29 (`cut`, the release job, `assert-build`, the archive, `preflight`, `app-versions`, `docs/release-checklist.md`, `release-app.md`, the Update screen's available mode); S31 (demonstration members, `ops/smoke`, `pilot-preflight`, `pilot-build.md`); S46 (the procedures, the support process, roles and duties, `docs/handover.md`, `check-runbooks`); S50 (training material and the trial protocol); S44 (`migration_rehearsal`, `restore_point`, the drills); S45 (monitoring); S47 (the request-route rehearsal); S49 (the export in the offline copy); S43 (the Phase 4 record, `tools/checks/phase-codes`); S30 (`check-field-verification`); S25 (the privacy notice text); S24 (the pattern of `GET /join`); S21 (`usability-trial.md`, the screenshot matrix at three window sizes); S17 and S18 (the minimum build in the check-in; Update required).
 
 **Inputs and stand-ins.**
 
@@ -105,7 +105,7 @@ In the route registry, `routes.yaml` and the OpenAPI snapshot; the generated per
 
 ## UI and UX
 
-No app screen is added or changed. Update required (S18) and the Update screen's store mode (S29) are used on the candidate, not changed. Store pictures come from the screenshot matrix. A fix that touches a screen runs that screen's checklist of design-system section 10 again.
+No app screen is added or changed. Update required (S18) and the Update screen's available mode (S29) are used on the candidate, not changed. Store pictures come from the screenshot matrix. A fix that touches a screen runs that screen's checklist of design-system section 10 again.
 
 ## Security and privacy
 
@@ -134,7 +134,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 | 9 | Load targets met; a full rebuild within 4 hours; live sized from the pilot's peak | [A], [X], [F] | S51 |
 | 10 | Monitoring and alerts on for live | [A], [X] | S45 |
 | 11 | The request route rehearsed | [A] | S47 |
-| 12 | A staged update rolled back with nothing lost; upgrades from every build | [A], [F] | S53 |
+| 12 | A fixed build with a higher number installed over a bad one with nothing lost (PA-46 replaces the staged update rolled back); upgrades from every build | [A], [F] | S53 |
 | 13 | Phase 4 accepted, and the committee's own people reviewed the pilot data | [A], [F] | S43 |
 | 14 | The candidate's release-gate record complete | [A] | Activity 2 |
 | 15 | The second usability round done; its severity 1 and 2 problems fixed | [F] | This stage |
@@ -243,4 +243,5 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): no update rehearsal or publish guard; fixed build is the way back.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: `wave-check` no longer reads a phones-not-seen count, which PA-29 drops; Part 19's wave rule never needed it.

@@ -152,7 +152,7 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 | The phone is full at Save | The write fails cleanly; the draft is intact; the member is told |
 | The family does not agree | Nothing is stored; the member is told so |
 | A call or another app interrupts | Returning shows the same step with the same answers |
-| The store cannot be opened | Home shows its error state; the encryption gate of S06 has already stopped a phone with no cipher |
+| The store cannot be opened | Home shows its error state; the encryption gate of S06 has already stopped a phone with no cipher, and has set aside a file that will not open and opened a fresh one (PA-47) |
 
 ## Acceptance criteria
 
@@ -236,4 +236,5 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-47 (owner's decisions of 2026-12-22): the row for a store that cannot be opened follows S06.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): meeting-place question asked first; it replaces the Review tick. One criterion appended; the screen checklist criterion names the new screen.

@@ -10,7 +10,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 **Goal.** An empty but working project. The Expo and TypeScript app builds in three variants with every native library of the first release already inside it. The FastAPI server starts, answers two health routes and returns errors in one standard shape. Every change runs lint, type checks, unit tests, the contract check, an Android emulator smoke flow, an iPhone simulator smoke flow and three security scans.
 
-**Why.** Part 18 Stage 1 begins with "project set-up with automatic builds and tests for Android and iPhone". The encrypted database does not work in Expo Go, so the team needs its own builds from the first day (Part 11). A development session has no phone and no emulator, so CI must prove both phone jobs now; every later [A] criterion about a screen rests on them ([test-strategy](../architecture/test-strategy.md), section 1). The update client, its channel and its certificate are compiled into each build, so they go in now (PA-07).
+**Why.** Part 18 Stage 1 begins with "project set-up with automatic builds and tests for Android and iPhone". The encrypted database does not work in Expo Go, so the team needs its own builds from the first day (Part 11). A development session has no phone and no emulator, so CI must prove both phone jobs now; every later [A] criterion about a screen rests on them ([test-strategy](../architecture/test-strategy.md), section 1).
 
 Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2 and 9).
 
@@ -21,7 +21,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 - The toolchain, chosen on the day and recorded with exact versions in ADR-0028 (toolchain).
 - The app shell: Expo, TypeScript in strict mode, Expo Router, three variants (development, preview, production) with placeholder application IDs.
 - The full list of native libraries for the first release, installed now, so the binary does not change before the pilot.
-- The update client wired: runtime-version policy, one channel per variant, an embedded code-signing certificate. Nothing is published here.
+- No update client: every change to the app reaches a phone in a store build (PA-46, [ADR-0051](../decisions/0051-app-changes-go-through-the-stores.md)).
 - One placeholder screen with a toolchain check (cipher version, hash, signature check, key store, network state) shown in development and preview builds.
 - The server skeleton: module folders, `/v1`, typed configuration that refuses to start on a missing name, liveness and readiness routes, the standard error shape, structured logs with the redaction rule.
 - The committed OpenAPI snapshot, TypeScript types generated from it, and a CI check that fails on a breaking change.
@@ -37,7 +37,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 - The root navigator with its start-up gates, the one network client, any real screen: [S05](S05-welcome-otp-sessions.md).
 - Opening an encrypted database and refusing to collect without a cipher: [S06](S06-encrypted-store-record-bytes.md).
 - Archiving the Phase 1 build: [S09](S09-sender-fault-harness-phase1.md).
-- Real signing keys, release builds, the build archive, publishing an update, store uploads: [S29](S29-release-build-pipeline.md).
+- Real signing keys, release builds, the build archive, store uploads: [S29](S29-release-build-pipeline.md).
 - Error reports and the privacy canary: [S30](S30-observability-pilot-readiness.md).
 
 ## Dependencies and inputs
@@ -50,8 +50,6 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 | --- | --- |
 | Permanent application ID and bundle ID (OQ-22) | `org.example.communitycensus.dev`, `.preview` and `org.example.communitycensus`. Read from one configuration file, so the change is one line. |
 | App name and logo (D17, EN1) | The placeholder name "Community Census" and a plain placeholder icon |
-| Update signing key (OQ-27) | A throwaway certificate made inside the CI job. The real certificate is named by secret (`UPDATES_CODE_SIGNING_CERT`) from S29. |
-| Update server address | A configuration placeholder on the reserved `example.org` domain. The app must start when it cannot be reached. |
 | App signing keys | A throwaway key made inside the CI job. Real keys by secret name from S29. |
 | Apple developer account | Not needed. Simulator builds need no account. |
 | Firebase configuration file for Android push | None. Push registration is S41 and arrives with a store release. |
@@ -60,7 +58,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 ## Read first
 
 - [ADR-0002](../decisions/0002-repository-layout.md) (layout), [ADR-0003](../decisions/0003-technology-stack.md), [ADR-0004](../decisions/0004-one-server-one-database-one-worker.md); ADR-0028 (toolchain) and ADR-0018 (test levels) in `docs/decisions/`.
-- [release-and-operations](../architecture/release-and-operations.md), sections 1 (toolchain facts and the rule), 2 (variants) and 5 (the update client is compiled in).
+- [release-and-operations](../architecture/release-and-operations.md), sections 1 (toolchain facts and the rule), 2 (variants) and 5 (updates go through the stores).
 - [test-strategy](../architecture/test-strategy.md), sections 1 to 3.
 - [system-overview](../architecture/system-overview.md), sections 2 (app layers) and 4 (interface rules).
 - [security](../architecture/security.md), sections 7 (secrets) and 9 (no personal data in a URL or a log).
@@ -70,10 +68,10 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 
 1. **Check the facts on the day.** Confirm the latest stable Expo SDK and its React Native, React and Node versions, a supported Python, and a PostgreSQL and PostGIS pair that managed hosts in India offer. Write the exact versions in ADR-0028. Pin Node and Python in version files.
 2. **Layout.** Create `apps/mobile`, `server`, `tools`, `ops`, `data` (already present) with a one-line README in each new top folder. Add `.gitignore`, `.editorconfig` and `.gitattributes`.
-3. **App shell.** Expo with TypeScript strict. `app.config.ts` reads `APP_VARIANT` and sets name, application ID, bundle ID, update channel and API base address per variant. Android 7 (API 24) and iOS 16.4 as floors. Portrait only. New Architecture on. Android backup off and clear-text traffic off. One Expo Router route showing the placeholder screen.
+3. **App shell.** Expo with TypeScript strict. `app.config.ts` reads `APP_VARIANT` and sets name, application ID, bundle ID and API base address per variant. Android 7 (API 24) and iOS 16.4 as floors. Portrait only. New Architecture on. Android backup off and clear-text traffic off. One Expo Router route showing the placeholder screen.
 4. **Native libraries.** Install the list below with the SDK's own installer so versions match. Add each config plugin. Add permission purpose texts in both languages as placeholders awaiting review (OQ-16). Record the list in ADR-0028.
-5. **Update client.** Runtime version by the `fingerprint` policy. Channels `preview` and `production`; updates off in the development variant. Code signing on, with the certificate read from a path given at build time. On launch the app tries for an update with a short time limit and falls back to the embedded bundle.
-6. **Placeholder screen and toolchain check.** In development and preview only, show: variant, version, build number, runtime version, the SQLCipher version (`PRAGMA cipher_version` on an in-memory database), a SHA-256 test vector, an Ed25519 verification of a published test vector in plain TypeScript, a key-store write and read, and the current network state. Each line reads "ok" or "failed".
+5. **No update client.** `expo-updates` is not installed, and the app configuration holds no update address, channel or certificate. A test over the lockfile and the resolved configuration of each variant fails if one appears (PA-46). The app always runs the code of its own build.
+6. **Placeholder screen and toolchain check.** In development and preview only, show: variant, version, build number, the SQLCipher version (`PRAGMA cipher_version` on an in-memory database), a SHA-256 test vector, an Ed25519 verification of a published test vector in plain TypeScript, a key-store write and read, and the current network state. Each line reads "ok" or "failed".
 7. **Network state.** Prove on the emulator that the chosen library reports off then on within 5 seconds when aeroplane mode is toggled. If it does not, install the alternative now and record why.
 8. **App quality tools.** ESLint, Prettier, `tsc --noEmit`, Jest with one real test. Two lint rules from the start: `src/services/record-store/**` and `src/services/sync/**` may not import React Native or Expo UI modules; `src/screens/**` may not import from `src/storage/**` or `src/network/**`. Scripts for `expo-doctor` and the SDK version check.
 9. **Server skeleton.** A Python project in `server/` with a lockfile. A FastAPI application factory, a `/v1` router, and empty packages `signin`, `people`, `forms`, `sync`, `ledger`, `quality`, `overview`, `announcements`, `reports` under `app/modules/`.
@@ -87,7 +85,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 17. **Prove CI is alive.** Push a deliberately failing test on a throwaway branch, record the red run, drop the branch. Record whether each phone job ran. If CI cannot run an emulator or a simulator, record it, move the affected criteria to [F], and update ADR-0018; nothing is skipped silently.
 18. **Write it down.** `docs/dev-setup.md` (from a clean clone to a running app and server) and the real commands in `.claude/rules/tests-ci.md`.
 
-**Native libraries installed now.** The first eleven are the list of [release-and-operations](../architecture/release-and-operations.md), section 1. The rest are engineering defaults added so that no later stage changes the binary; each serves something the plan already requires.
+**Native libraries installed now.** The first ten are the list of [release-and-operations](../architecture/release-and-operations.md), section 1. The rest are engineering defaults added so that no later stage changes the binary; each serves something the plan already requires.
 
 | Library | Needed for | First used |
 | --- | --- | --- |
@@ -98,7 +96,6 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 | `expo-background-task` with its task manager | The background sync slot (Part 8) | S16 |
 | `expo-location` | The location reading (CO8) | S15 |
 | `expo-image-picker`, `expo-image-manipulator` | The profile photo, shrunk on the phone | S25 |
-| `expo-updates` | Over-the-air updates | S29 |
 | `expo-localization` | The phone's language and text settings | S04 |
 | `react-native-svg` | Icons, the map | S04, S36 |
 | `expo-router` and its navigation libraries | Navigation (ADR-0032) | S05 |
@@ -144,7 +141,7 @@ None. CI starts PostgreSQL with PostGIS and one test proves it can be reached. T
 - `GET /v1/health/ready`. Class public. Answers 200 `{"status": "ok", "checks": [{"name", "ok"}]}` when every registered check passes, and 503 with code `not_ready` otherwise. Check names only; never an address or a credential. S01 registers one check, `config`. S02 and S03 add theirs.
 - **The standard error shape**, used by every route for the whole census: `{"error": {"code", "message": {"kn", "en"}, "request_id", "retry_after_seconds"?, "fields"?}}`. `fields` lists the path and a reason code for each bad field and never repeats a submitted value. No stack trace and no internal name is ever returned.
 - Codes added here: `not_found` (404), `method_not_allowed` (405), `invalid_request` (422), `too_large` (413), `not_ready` (503), `internal_error` (500).
-- **Headers.** `X-Request-Id` is returned on every answer. Five optional request headers are declared for every route and logged: `X-App-Version`, `X-App-Build`, `X-Update-Id`, `X-Platform`, `X-OS-Version` (engineering default names; the app sends them from S05 and S29 fills the build number).
+- **Headers.** `X-Request-Id` is returned on every answer. Four optional request headers are declared for every route and logged: `X-App-Version`, `X-App-Build`, `X-Platform`, `X-OS-Version` (engineering default names; the app sends them from S05 and S29 fills the build number).
 - No write route exists yet. The repeat-key rule arrives with S02.
 
 ## UI and UX
@@ -155,7 +152,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 - **Enforce.** No secret, key or certificate in the repository: example files hold names only; throwaway keys are made inside the CI job and never stored. A missing CI secret fails the run with a message that names the secret and prints no value.
 - **Enforce.** Android backup off and clear-text traffic off in the app configuration from the first build.
-- **Log.** Request ID, route template, method, status, milliseconds, the five client headers.
+- **Log.** Request ID, route template, method, status, milliseconds, the four client headers.
 - **Never log.** Bodies, query strings, `Authorization`, any key on the deny list (name, mobile, code, token, payload, answers and their variants).
 - **Never return.** A stack trace, a file path, a library name.
 - **Never store.** Real names or allocated mobile numbers in any fixture: the generator is the only source of test people.
@@ -170,7 +167,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 | Redaction | pytest unit, fixture `marked_values` (a synthetic name, a synthetic number, a six-digit code, a token-shaped string) | None of the four appears in the captured log output |
 | Database reachable | pytest | The PostGIS version is returned |
 | Contract | CI `contract` job; fixtures `removed-field`, `removed-route`, `added-optional-field` | Stale snapshot fails; stale types fail; the first two fixtures fail; the third passes |
-| App configuration | Jest over the resolved configuration of each variant | Three distinct application IDs and bundle IDs; floors, portrait, New Architecture, SQLCipher option, backup off, clear-text off; update settings as activity 5 |
+| App configuration | Jest over the resolved configuration of each variant | Three distinct application IDs and bundle IDs; floors, portrait, New Architecture, SQLCipher option, backup off, clear-text off; no update setting and no `expo-updates` (activity 5) |
 | Import rules | Jest running ESLint on two fixture files | Both fixtures are rejected |
 | Smoke flow | Maestro, `e2e/smoke.yaml` | The app starts; the placeholder name shows; all five toolchain lines read "ok"; the cipher version is not empty |
 | Generator | pytest | Same seed gives byte-identical output; 10,000 households hold names in both scripts and only synthetic numbers |
@@ -183,7 +180,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 | A required setting is missing at start | The server exits at once and names the setting |
 | A request reaches an unknown route, or code raises an unexpected error | The standard error shape; the detail goes to the log under the request ID |
 | The build option for SQLCipher is lost | The smoke flow fails on an empty cipher version, so the build never passes CI |
-| The update server cannot be reached | The app starts from its embedded bundle within the time limit |
+| A library brings an update client in | The check of activity 5 fails; the library is replaced or its client left out |
 | A native library does not support the New Architecture | The build or `expo-doctor` fails; an alternative is chosen and recorded in ADR-0028 |
 | CI cannot run an emulator or a simulator | Recorded; the affected criteria become [F]; ADR-0018 updated |
 | Someone tests in Expo Go | Not valid evidence. The project declares the development client and no criterion can be met in Expo Go. |
@@ -198,13 +195,13 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [A] Four failures (unknown route, wrong method, malformed body, unhandled exception) return the standard error shape with non-empty Kannada and English sentences and no stack trace.
 - [A] The redaction test finds 0 of the 4 marked values in the log output.
 - [A] The `contract` job fails on a stale snapshot, on stale generated types and on the two breaking fixtures, and passes on the added optional field.
-- [A] The app configuration test passes for all three variants: 3 distinct application IDs, 3 distinct bundle IDs, floors API 24 and iOS 16.4, backup off, clear-text off, SQLCipher option on, and for preview and production a channel equal to the variant, the `fingerprint` policy and a code-signing certificate.
+- [A] The app configuration test passes for all three variants: 3 distinct application IDs, 3 distinct bundle IDs, floors API 24 and iOS 16.4, backup off, clear-text off, SQLCipher option on, and 0 update addresses, channels or certificates (PA-46).
 - [A] Every library in the table above is in the lockfile, and `expo-doctor` and the SDK version check report 0 problems.
 - [A] The `android-emulator` job installs the CI-built preview variant and the smoke flow passes on the newest stable image and on API 24, with all five toolchain lines "ok".
 - [A] The `ios-simulator` job builds on a macOS runner and the same smoke flow passes.
 - [A] The development and preview variants are installed together on one emulator and both package names are listed.
 - [A] With aeroplane mode toggled on the emulator, the network line changes to off and back to on within 5 seconds each way.
-- [A] The preview build with the placeholder update address starts and passes the smoke flow.
+- [A] `expo-updates` is in neither the app's dependency list nor its lockfile, and the check of activity 5 fails on a fixture that adds it (PA-46).
 - [A] The two import-rule fixtures are rejected by lint.
 - [A] The generator test passes: identical output for one seed, and 10,000 of 10,000 households carry only synthetic mobile numbers.
 - [A] The scans report 0 secrets, 0 high or critical advisories with a fix available and 0 high-severity code findings; the scanner self-test finds its dummy key.
@@ -236,22 +233,22 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - **S04** receives the app shell, Jest, ESLint to extend, Maestro and both phone jobs, on which the screenshot harness is built.
 - **S05** receives Expo Router, the generated types, the error shape and the header names.
 - **S06** and **S09** receive a binary that already contains SQLCipher, the key store and a working signature check, and the two import rules. S09 may grow the toolchain check into its self-check screen.
-- **S29** receives the variants and the update wiring.
-- **Stand-ins left in place:** placeholder application IDs (OQ-22, before the first store upload, gate G1); placeholder name and icon (D17, before G2); throwaway signing key and update certificate (S29, real keys before G1); placeholder update address (S29); no Firebase file (S41).
+- **S29** receives the variants.
+- **Stand-ins left in place:** placeholder application IDs (OQ-22, before the first store upload, gate G1); placeholder name and icon (D17, before G2); throwaway signing key (S29, real key before G1); no Firebase file (S41).
 
 ## Open decisions
 
 | ID | Effect on this stage |
 | --- | --- |
 | OQ-22 | Owner decision before gate G1. Placeholder IDs until then. |
-| OQ-27 | Default adopted: signed updates, certificate embedded. |
+| OQ-27 | Closed by the owner (PA-46): no over-the-air updates, so no update client here. |
 | D17 | Owner decision before gate G2. Placeholder name until then. |
 | OQ-16 | Default adopted: Kannada error sentences are written here and marked as awaiting review. |
 
 ## Master plan sections implemented
 
 - Part 18, Stage 1: project set-up with automatic builds and tests for Android and iPhone; "delivers test builds for Android and iPhone, the server".
-- Part 11: the stack; development builds, not Expo Go; the server's modules; the interface rules on one versioned interface and on errors; app updates.
+- Part 11: the stack; development builds, not Expo Go; the server's modules; the interface rules on one versioned interface and on errors; app updates as PA-46 leaves them (store builds only).
 - Part 16: tests 1, 2 and 9 (scans); the generator of Kannada and English names; synthetic data only.
 - Part 9: no secrets in the repository; logs without personal details.
 
@@ -261,7 +258,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [ ] 2 Layout
 - [ ] 3 App shell with three variants
 - [ ] 4 Native libraries
-- [ ] 5 Update client
+- [ ] 5 No update client: the check
 - [ ] 6 Placeholder screen and toolchain check
 - [ ] 7 Network state proven
 - [ ] 8 App quality tools
@@ -280,4 +277,6 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): update client, channel, certificate and header removed; two criteria rewritten.

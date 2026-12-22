@@ -10,7 +10,7 @@ Phase 7: Desktop foundation (master plan Part 22; PA-40). Template and rules: [R
 
 **Goal.** `apps/desktop/` exists as an Electron application for Windows and Mac that opens a "Not signed in" window, asks the test environment's desk host for `GET /v1/health` through a main-process client that pins the desk host's two keys from the desktop's own pin file and follows the computer's proxy settings, and shows the answer. It installs for one Windows user with one click and no administrator rights, quits when its window closes, and leaves nothing running. Every point of the security baseline in desktop-application section 4 is set and checked by an automated CI test. CI builds Windows and Mac installers on every change, unsigned for now; a release tag produces archived builds, and signed updates are published from CI only after a second person's review. English and Kannada, desktop design tokens and the first desktop components follow the phone's mechanics. There is no sign-in yet.
 
-**Why.** Part 22 lists installers, signing certificates and updates as the price of a desktop application. The owner chose Electron (PA-40); ADR-0044 makes its security baseline part of this stage, tested again in S70. A renderer that can reach the network, Node or a token would undo the server's controls. Updates follow the phone's two-person rule (ADR-0029, S29), and the Electron version follows ADR-0028's upgrade rule.
+**Why.** Part 22 lists installers, signing certificates and updates as the price of a desktop application. The owner chose Electron (PA-40); ADR-0044 makes its security baseline part of this stage, tested again in S70. A renderer that can reach the network, Node or a token would undo the server's controls. The desktop's updates are published under its own two-person rule, built in this stage (engineering default; the phone app has no updates outside the stores, PA-46), and the Electron version follows ADR-0028's upgrade rule.
 
 Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 
@@ -41,7 +41,7 @@ Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 
 **Earlier stages.**
 
-- [S29](S29-release-build-pipeline.md): the release-tag pattern, `SHA256SUMS`, `build-info.json`, the build archive and index, the publish guard's check that approver and requester differ, the protected CI environment, the release checklist and the secrets inventory entries.
+- [S29](S29-release-build-pipeline.md): the release-tag pattern, `SHA256SUMS`, `build-info.json`, the build archive and index, the release checklist and the secrets inventory entries. The desktop's publish job, its guard and its protected CI environment are its own and are built here (activity 15; PA-46).
 - [S58](S58-desk-server-surface.md): the desk process and its host name; `GET /v1/health` mounted there as `client: both`; the contract v1.1 (header names, error shape, `try_later`).
 
 Reached through them (TESTED before this stage starts): the API pin list and its two hashes (S26); the error shape and the client header names (S01); the language glossary and `tools/i18n` (S04); the design system values (S04); the privacy canary (S30).
@@ -211,8 +211,8 @@ Fixtures: the local stack of S03 with the desk process (S58); `make-keys` TLS pa
 ## Master plan sections implemented
 
 - Part 22: "Installers for Windows and Mac, signing certificates, updates"; the Electron choice (PA-40).
-- Part 11: app updates (signed, staged, able to be halted); Part 19: releases and the way back; Part 16: the release gate.
-- ADR-0028 (toolchain and upgrade rule), ADR-0029 (signing and two-person publishing), ADR-0044.
+- Part 11: app updates (signed, staged, able to be halted), for the desktop only (PA-46); Part 19: releases and the way back; Part 16: the release gate.
+- ADR-0028 (toolchain and upgrade rule), ADR-0029 (signing and the build archive), ADR-0044.
 
 ## Progress notes
 
@@ -241,4 +241,5 @@ Fixtures: the local stack of S03 with the desk process (S58); `make-keys` TLS pa
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decision of 2026-12-22): the publish job, guard and two-person rule are the desktop's own, not S29's.
 - 2026-12-21, planning revalidation (owner's message of 18:44: simple, no added load, completely separate from the phone app). Added proxy and clock handling, the retry helper and no-timer rule, quit on close, per-user installer and clean uninstall, no printing, capture protection, the Help frame, the separation checks, and tests and criteria for halt, variants and the Electron policy (which had none). The pin criterion's "the desktop's production pins equal the phone's" now reads "its own pin file holds 2 distinct pins": that coupling is removed by the owner's instruction that the desktop share nothing with the phone app but the server and the data. No code exists.

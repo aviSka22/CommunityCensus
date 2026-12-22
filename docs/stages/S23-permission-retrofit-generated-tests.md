@@ -22,7 +22,7 @@ Requirement codes delivered here: PE7, PE8, CO1.
 - One derived action, `own_data.use`, for the rule "a route serving only the caller's own data" (security.md section 6).
 - The generator: cases built from `routes.yaml` and `actions.yaml`; an oracle written apart from the check; one request builder per route; assertions on result sets.
 - Probe routes, in the test application only, that exercise each of the 13 cell kinds and a list.
-- The five special callers: anonymous, switched off, suspended (the `frozen` mark, PA-38), a replaced phone, the upload credential.
+- The five special callers: anonymous, switched off, a locked owner (the `frozen` mark, PA-45), a replaced phone, the upload credential.
 - The contact view: the one piece of code through which a member's mobile number leaves the server.
 - The response recorder and the PE8 scan, run over the whole server test suite from now on.
 - CO1: a member of each of the seven roles enrols a household, and it is accepted.
@@ -73,7 +73,7 @@ Reached through S22 (TESTED before this stage starts): every route of S01, S05, 
 7. **Oracle.** `server/tests/permissions/oracle.py` reads the two files with its own small parser and works out, from the permission world in plain Python, the expected outcome of each case: allowed with a set of IDs, `not_found`, `not_allowed`, `condition_not_met`, `needs_second_person`, or a session answer. It imports nothing from `server/app/core/permissions`.
 8. **Request builders.** `server/tests/permissions/requests/`: one function per route that makes a valid request for a given caller and subject. A route in `routes.yaml` with no builder fails the suite.
 9. **Generator.** For a `member` or `device-upload` route: 7 roles and 5 special callers (12 cases). For a `role` route: 7 roles, each inside and outside the area, each on an own and a not-own subject (28), plus the 5 special callers (33). Each case sends the builder's request and compares status, code and the IDs in the body with the oracle. A list case compares the whole set of returned IDs.
-10. **Special callers.** Fixtures set the state directly in the database: no session; a member with `state` switched off; a member with the frozen mark (a suspension, PA-38); a session on a device whose binding is `replaced`; the upload credential with no session.
+10. **Special callers.** Fixtures set the state directly in the database: no session; a member with `state` switched off; an owner with the frozen mark (the owner lock, PA-45); a session on a device whose binding is `replaced`; the upload credential with no session.
 11. **Recorder and PE8 scan.** A test-only middleware writes, for every answer in the whole server suite, the caller's kind, the route, the status and the body. A final step searches the bodies sent to any caller who is not an owner or super admin for every protected number (below). The leaky probe must be caught.
 12. **CO1.** Server: a member of each role uploads one household in their own area and one outside it; all 14 are stored, receipted and Active. App: a component test renders Home with the generated action table for each role and finds Add household enabled.
 13. **API pages off on live.** The interactive documentation pages and the schema route are mounted only when the environment is not live.
@@ -125,7 +125,7 @@ Reference routes rest on `household.enrol` because every role holds that row for
 | --- | --- | --- |
 | Anonymous | 401 `sign_in_required` (S02) | 401 `sign_in_required` |
 | Switched off | `member_switched_off` | The session is refused; the upload credential is accepted and the record is held |
-| Suspended (`frozen`) | `frozen` | The session is refused with `frozen`; the upload credential is accepted and the record is held. The phone sends on the credential after `frozen` as after `session_expired` (PA-34, security.md section 4), so a suspended member's phone keeps collecting and its households wait on the server for the decision (S41) |
+| A locked owner (`frozen`) | `frozen` | The session is refused with `frozen`; the upload credential is accepted and the record is held. The phone sends on the credential after `frozen` as after `session_expired` (PA-34, security.md section 4), so a locked owner's phone keeps collecting and its households wait on the server (S41) |
 | Replaced phone | `phone_replaced` | The session is refused; the upload credential is accepted and the record is held |
 | Upload credential alone | `credential_not_allowed` | Accepted; the record is held |
 
@@ -196,7 +196,7 @@ Fixtures: the permission world; `special-callers`; `protected-numbers`; the Phas
 - [A] No entry names `record.delete` or `record.change_own_unsent`; the guard test fails when one is added.
 - [A] The `permissions` job finishes in under 5 minutes (engineering default).
 - [X] On the hosted live environment the documentation pages answer "not found" (stand-in now: the local stack with the live configuration).
-- [A] The oracle reads cells marked amended (PA-37, PA-38) exactly as other cells: for `invite.sanchalaka` it expects a sanchalaka inside the area allowed and outside `not_found`, and a planted reversal of that cell to No makes at least 1 case fail.
+- [A] The oracle reads cells marked amended (PA-37) exactly as other cells: for `invite.sanchalaka` it expects a sanchalaka inside the area allowed and outside `not_found`, and a planted reversal of that cell to No makes at least 1 case fail.
 
 ## Completion conditions
 
@@ -258,5 +258,6 @@ Fixtures: the permission world; `special-callers`; `protected-numbers`; the Phas
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 - 2026-12-21: updated for PA-34, PA-37, PA-38 (owner's decisions of 2026-12-21): suspended caller uploads held; oracle follows amended cells.
+- 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the suspended test caller becomes a locked owner; one amended cell.
 
 Session log (newest first): none yet.

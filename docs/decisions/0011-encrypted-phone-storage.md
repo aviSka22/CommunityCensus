@@ -10,6 +10,7 @@
 - At every start the app asks the database for its cipher version and refuses to open collection without one.
 - The key is random, made on the phone at first sign-in, held in the secure key store, and not tied to biometrics. The app lock (PIN or fingerprint) is separate.
 - Changed 2026-12-19: PA-22, ADR-0024. There is one database file and one key for each member on a phone, not one for the phone. Nothing ever deletes or recreates a database; one that cannot be read is kept, never deleted. Changed 2026-12-21 (PA-22, PA-26): the practice file of S20, which holds only make-believe families, is the one database emptied and recreated; whether collection continues in a fresh file after an unreadable one is OQ-28, an owner decision (OPEN-QUESTIONS Part F).
+- Changed 2026-12-22 (PA-47): OQ-28 is answered: a file that cannot be opened is kept aside and collection carries on in a fresh file; see [ADR-0052](0052-a-file-that-will-not-open-is-set-aside.md).
 - On Save the record is turned once into final bytes with a SHA-256 hash, written in one flushed transaction, and never changed again. App data is kept out of the phone's cloud backup.
 
 ## Reason

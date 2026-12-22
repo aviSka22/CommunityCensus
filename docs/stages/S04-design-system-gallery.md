@@ -36,7 +36,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 - The comparison key and its test vectors: S11.
 - Real district and taluk shapes: [S35](S35-map-data-area-figures.md), [S36](S36-map-screen-assignment.md). The step-up proof behind the risky-action sheet: [S19](S19-app-lock-step-up-sign-out-nudges.md).
 - The outdoor check, TalkBack with the phone set to English, and LA3 on the device set: [S21](S21-upgrade-speed-phase2-acceptance.md).
-- Delivering wording fixes without a store release: [S29](S29-release-build-pipeline.md).
+- Getting a wording fix to phones: it goes out in a store build ([S29](S29-release-build-pipeline.md); PA-46). A wrong question, option or place name is corrected from the server as data (S10, S14).
 - Final brand colours and logo: placeholders until D17. Tablet-specific layouts and a wording editor: after the first release (X03, X04).
 
 ## Dependencies and inputs
@@ -276,4 +276,5 @@ None.
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): interface wording reaches phones only in a store build.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): larger default text (questions 18, labels 16); help "?" on step header. One criterion appended.

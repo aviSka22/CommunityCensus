@@ -49,7 +49,7 @@ Requirement codes delivered here: none; verifies in the field the codes of Phase
 
 - [S31](S31-demo-sign-in-phase3-pilot-build.md): the archived pilot build, `ops/runbooks/pilot-build.md`, the Phase 3 acceptance record, the rehearsal tool.
 
-Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostics/report`, the breach page draft and the families' request page (S30); the publish job, the pilot update channel and the release gate (S29); practice mode (S20); the read-only held list and the lifecycle actions (S27); reconciliation and check-ins (S17); the upgrade test (S21).
+Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostics/report`, the breach page draft and the families' request page (S30); the release job and the release gate (S29); practice mode (S20); the read-only held list and the lifecycle actions (S27); reconciliation and check-ins (S17); the upgrade test (S21).
 
 **Inputs and stand-ins.** Every input here is people's work. None has an engineering stand-in, because the pilot is the real thing; the rehearsal on synthetic data in S31 is what engineering can prove beforehand. All are input rows under gate G1 in `docs/FIELD-VERIFICATION.md`; this stage's own criteria are rows under G2.
 
@@ -74,17 +74,17 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 - Master plan Part 18 (the pilot), Part 16 (test 14, test 15, severity), Part 19 (training, support, wave 0), Part 9 (notice, consent, breach plan).
 - [test-strategy.md](../architecture/test-strategy.md) sections 4 and 5. [release-and-operations.md](../architecture/release-and-operations.md) sections 4, 5 and 8.
 - [sync-protocol.md](../architecture/sync-protocol.md) sections 9 to 11. PA-01, PA-13, PA-15.
-- `ops/runbooks/pilot-build.md`, `data-breach.md`, `pilot-family-requests.md`, `ota-update.md`. Rules: `.claude/rules/tests-ci.md` (severity), `privacy-and-data.md`, `ops.md`.
+- `ops/runbooks/pilot-build.md`, `data-breach.md`, `pilot-family-requests.md`, `release-app.md`. Rules: `.claude/rules/tests-ci.md` (severity), `privacy-and-data.md`, `ops.md`.
 
 ## Implementation activities
 
 Engineering's part, in order. Each numbered item leaves a dated entry in `docs/pilot/`, with IDs and numbers only.
 
-1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the update pilot group and the form test group, and the TestFlight date is set if iPhones take part. While pilot iPhones use TestFlight, a fresh build is uploaded to it no more than 80 days after the previous one, until S57's store build replaces it (a TestFlight build stops after 90 days; release-and-operations section 4). Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
+1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the form test group, and the TestFlight date is set if iPhones take part. While pilot iPhones use TestFlight, a fresh build is uploaded to it no more than 80 days after the previous one, until S57's store build replaces it (a TestFlight build stops after 90 days; release-and-operations section 4). Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
 2. **Every morning.** Run `ops/daily-check` and write its eight numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
 3. **Every debrief.** Take the trainers' problems, give each a line in `docs/pilot/problems.md` with a severity (1, 2 or 3), an owner and a state. A family, a member or a village is never named there; a record is given by its ID or household reference.
-4. **Severity 1** (a record lost, or data seen by someone who should not see it): stop the release or fix it the same day; tell the owners the same day; start `data-breach.md` if data was seen. **Severity 2** (collection or sync blocked for many members): fix within a day. **Severity 3**: the next weekly release.
-5. **Each fix.** Wording, or code that touches neither native code nor the phone database: a signed update through the publish job to the pilot channel, then onward (S29). Anything else: a store build with a higher number through the full release gate, with the upgrade test from the pilot build. After every fix the full automated suite, the fixture replay and the canary run, and the result is recorded against the problem.
+4. **Severity 1** (a record lost, or data seen by someone who should not see it): stop the release or fix it the same day; tell the owners the same day; start `data-breach.md` if data was seen. **Severity 2** (collection or sync blocked for many members): fix and submit a build within a day; the store's own checking time comes on top. **Severity 3**: the next weekly release.
+5. **Each fix.** Every fix to the app, wording included, is a new build with a higher number, through the full release gate with the upgrade test from the pilot build, onto the store's testing track (PA-46, [ADR-0051](../decisions/0051-app-changes-go-through-the-stores.md)). Members are told by the app's own notice and at the debrief. A wrong question, option or place name is corrected from the server as data, with no new build. A server fix goes out by the server's release. After every fix the full automated suite, the fixture replay and the canary run, and the result is recorded against the problem.
 6. **A reconciliation that does not balance** is investigated the same day by the technical team (Part 12). The cause, the records concerned (by ID) and the outcome are written down. It is severity 1 until shown otherwise.
 7. **Measures.** Take each number under Tests at the end of the first week and at the end of the pilot.
 8. **Form wording.** Changes the committee agrees are written into a reviewed file in `data/reference/forms/` and published by the technical team as a new form version (S10), to the test group first. They are the last changes before the freeze is final.
@@ -107,7 +107,7 @@ None planned. A fix may add to a route and never breaks one; the contract check 
 
 ## UI and UX
 
-None planned. Wording fixes reach the pilot group as a signed update. A screen changed by a fix passes the screen checklist of design-system section 10 again before it is released.
+None planned. Wording fixes in the app reach the pilot group in a new build on the testing track (PA-46). A screen changed by a fix passes the screen checklist of design-system section 10 again before it is released.
 
 ## Security and privacy
 
@@ -140,8 +140,8 @@ What is measured, and how. Every measure is a number.
 | Reconciliation does not balance on a night | Investigated the same day. The check "every night" has failed and is recorded as failed; the pilot's verdict is the owner's. |
 | Many members cannot sign in on the first day | The second OTP route; the support lines of Part 19; counted against the nine-in-ten check |
 | A member's phone is far too slow or below Android 7 | Recorded by model. The member uses another phone or does not collect. The list feeds S53's device set. |
-| A bad update reaches the pilot group | Halt and roll back (S29). Records, drafts and receipts are untouched. |
-| A fix needs a store build | Released through the full gate; pilot phones update over the existing install. No member is ever asked to uninstall. |
+| A bad build reaches the pilot group | Halt the roll-out and release a fixed build with a higher number (S29). Records, drafts and receipts are untouched. |
+| A fix to the app is needed | Released through the full gate; pilot phones update over the existing install. No member is ever asked to uninstall. |
 | A member's phone is lost with unsent records | Marked lost; the tally's houses are visited again; the count of such houses is in the report |
 | A family asks for correction or erasure | Written on the interim form with its due date and handled as S30's families' request page says, inside the 90-day limit |
 | The pilot shows the form is wrong | The committee agrees the change; a new form version is published; older records stay valid (FM3) |
@@ -218,4 +218,5 @@ What is measured, and how. Every measure is a number.
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): every pilot fix is a new build on the store's testing track.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the morning record holds the daily check's eight numbers, without phones not seen; the "nothing lost" check reads the still-on-phone count from each member's own phone (PA-29).

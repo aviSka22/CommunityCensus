@@ -26,7 +26,7 @@ Requirement codes delivered here: FM1, FM2, FM4 (the data team's control; storag
 - The location rule control (FM4) over S15's `location_rule`.
 
 **Out of scope.**
-- Changing a core question's type, loading place lists, the test-group and update-pilot flags: technical team commands (S10, S17; Part 12).
+- Changing a core question's type, loading place lists, the test-group flag: technical team commands (S10, S17; Part 12).
 - A wording editor for existing text: X04 (Priority 3). Reports that show "not asked": the desktop application (S63).
 - iPhone verification of these screens and VoiceOver: [S57](S57-iphone-complete-release-acceptance.md).
 
@@ -197,7 +197,7 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 ## Handoff
 
 - **S57** verifies these screens on iPhone with VoiceOver and includes the Forms area in the complete Android release.
-- The operator commands stay for break-glass use only; the test-group and update-pilot flags remain operator commands (OQ-19).
+- The operator commands stay for break-glass use only; the test-group flag remains an operator command (OQ-19).
 - Stand-ins left: synthetic data team and owners (D6); the frozen form's content (D4); Kannada awaiting review (OQ-16).
 
 ## Open decisions
@@ -239,4 +239,5 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): the update-pilot flag is gone; form changes from the server stay.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: phones per form version from the latest reports; "Tried first" reads a small insert-once table, `form_try`, because the latest report alone would forget a version tried before another (PA-32).

@@ -119,7 +119,7 @@ Plain words (desktop-application section 11): the side bar says "Downloads"; a s
 ## Security and privacy
 
 - The dataset is unreadable without both key parts; the key never leaves the main process; the renderer receives counts and states, never rows, in this stage.
-- Revocation, suspension or the end of the grant stops the key part, so the file cannot be opened; nothing on the computer can override the server's answer.
+- Revocation, a switch-off, an owner lock (PA-45) or the end of the grant stops the key part, so the file cannot be opened; nothing on the computer can override the server's answer.
 - No row content, term, name or number is written to logs, crash reports or the status panel. Fault switches exist only in test builds.
 - Only what a run delivered is stored (desktop-application section 5); coordinates never arrive (S64).
 - A closed series' rows are deleted and the file vacuumed, so a shrunk scope leaves no old rows.
@@ -239,5 +239,6 @@ Plain words (desktop-application section 11): the side bar says "Downloads"; a s
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): suspension replaced by switch-off and the owner lock for the key part.
 - 2026-12-21, planning session, no code: the local check value uses S64's order-free sum; runs with 0 chunks ("Nothing new"); a column added for each question a later form version adds; erased household IDs since the dataset's mark arrive with the key-part answer and are blanked at opening (one server change to S60's route); H shown as "update number". Two criteria appended.
 - 2026-12-21, planning revalidation (owner's message of 18:44: simple, no added load). Plain words and defaults on the screens; the key part fetched only when needed; series read at most once in 5 minutes; waiting for the network without polling; disk full and antivirus pause instead of failing; damaged or missing files; expired grants keep the file for renewal; quit and update mid-download; tests and criteria for each. The failure row "a write failure fails the run" now pauses it; no criterion was weakened. No code exists.

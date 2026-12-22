@@ -40,7 +40,7 @@ Requirement codes delivered here: QL1 (the proof over the whole Phase 4 set: no 
 - [S38](S38-held-records-corrections.md): events `household.released`, `household.returned`, `household.corrected`, and their workflow rows (`held_review`, `correction_request`, `correction_item`).
 - [S39](S39-withdrawals-erasure-family-requests.md): events `household.withdrawn`, `household.erased`, the marker `erasure-marker-1`, the projector's erased stub, `erasure_list`, `columns.yaml`, `tools/erasure/reapply` and `tools/erasure/scan`.
 - [S40](S40-quality-marker-verification-calls.md): `form_seconds` in the projector's derivation step; the marker and call suites for the acceptance list.
-- [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` and the `on_reconciliation_result` hook raising `ledger_check_failed`; the freeze suite; the digest checklist over the catalogue.
+- [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` and the `on_reconciliation_result` hook raising `ledger_check_failed`; the owner lock suite; the digest checklist over the catalogue.
 - [S42](S42-status-card-ledger-checksum.md): `reconciliation_run.head_hash`, the checksum digest section, the card's states and `tools/ledger/compare-checksums`.
 
 Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_audit_checkpoints` and the refusal suite (S02); the restore-and-verify script, the manifest with `highest_entry_hash`, `backup_run` and the compose stack (S03); projector version 1, the arrival columns and `receipt_log` (S08); form versions held `unreadable` (S10); `sync.reconcile`, `ops/sync/raise-epoch` and the headless resend (S17); the release job and build archive (S29); the canary (S30); the Phase 3 build and code check (S31); approvals and the audit catalogue (S33); `overview-10k`, `daily_total` and `totals.recompute_all` (S34); `tools/boundaries/check` (S35).
@@ -152,11 +152,11 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 | A duplicate mark needs two people and can be reversed | [A] | S37 interface cases and `duplicate-mark-two-phones` |
 | A changed ledger row is caught the same night | [A] | Tamper test above |
 | The rebuilt register equals the live one | [A], [X] | Rebuild test above; monthly on a hosted restore target |
-| An owner freezes a test account; sessions end within a minute | [A], [F] | S41 suite; S41's two-phone row |
+| An owner freezes a test account; sessions end within a minute (now the lock on another owner's account, PA-45) | [A], [F] | S41 suite; S41's two-phone row |
 | Every sensitive action is in the audit trail and the owners' digest | [A] | S33 coverage check and S41 digest checklist over the catalogue as it stands after this stage |
-| Tests: matcher on the name set; approval rules; the map against 240 taluks | [A], [F] | S37 `pairs-v1.csv`; S33's 72 rule tests; `tools/boundaries/check` and S36's 240 of 240; S36 reference phone |
+| Tests: matcher on the name set; approval rules; the map against 240 taluks | [A], [F] | S37 `pairs-v1.csv`; S33's 64 rule tests; `tools/boundaries/check` and S36's 240 of 240; S36 reference phone |
 | Implements: map, counts, duplicates, held, quality, calls, corrections, approvals, withdrawals, erasure, requests, audit, alerts, digest, card, reconciliation, rebuild | [A] | The suites and flows of S33 to S42 and this stage on the candidate |
-| Failure scenarios: two members enter one household; a leader's account is taken over; a ledger row is altered; the register is damaged | [A] | S37 flow; S41 freeze and reading alarm; tamper and damaged-register tests |
+| Failure scenarios: two members enter one household; a leader's account is taken over; a ledger row is altered; the register is damaged | [A] | S37 flow; S27 stop, S41 owner lock and reading alarm; tamper and damaged-register tests |
 | Delivers: the build leaders use | [A], [X] | S29 release job on the candidate; closed track by runbook |
 | Depends on: Kannada names; boundary terms of use | [F], input | S36 native-reader row; OQ-14 before G2 |
 | Before moving on: the committee's own people review the pilot data in the app | [F] | Row below, gate G2 |
@@ -255,3 +255,4 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the freeze suite is now the owner lock suite; trace rows reworded.

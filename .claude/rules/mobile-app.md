@@ -43,7 +43,7 @@ The design is `docs/architecture/system-overview.md` sections 2 and 3, with `scr
 
 ## Updates
 
-- Store releases for anything native or touching the phone database. Over-the-air updates only for wording and small fixes, signed, staged and able to be rolled back.
+- Every change to the app, interface wording included, is a store release or the Play-signed APK by direct link. No over-the-air updates (PA-46). Form definitions and place lists are data and still come from the census server.
 - A phone must never need an uninstall to move between ways of getting the app.
 
 ## Not in the app, ever

@@ -11,6 +11,7 @@
 - Unlocking uses the phone's own fingerprint, face or screen lock. Only where the phone has no screen lock does the app keep its own PIN for those places: 4 digits, or 6 for admins, super admins, owners and the data team.
 - The wrong-PIN waits and the OTP after ten wrong tries stay. A forgotten PIN never stops collection.
 - Step-up proof is asked only for: asking for or confirming a stop, a move, the end of a role or a number change; giving the taluk leader role or higher; approvals and panel decisions; named data requests and export release; publishing a form; the viewing switch; changes to organisations; suspension.
+- Changed 2026-12-22 (PA-44, PA-45): a stop, a move, the end of a role or a number change is one leader's step with nothing to confirm; there are no panel decisions; locking or unlocking an owner takes the place of suspension; see [ADR-0049](0049-one-administrator-manages-access-below-them.md) and [ADR-0050](0050-the-owner-lock-and-owner-changes-on-the-server.md).
 - It is not asked for adding sanchalakas or hobli leaders, or for sharing an invitation again.
 - Sign-in stays one OTP. No second factor.
 

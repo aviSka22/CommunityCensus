@@ -1,6 +1,6 @@
 # ADR-0042: Easy to add, two to stop, a panel for objections
 
-- **Status:** Owner decision (PA-37, PA-38); the details are engineering defaults, open to the owner's review, 2026-12-21
+- **Status:** Owner decision (PA-37, PA-38); the details are engineering defaults, open to the owner's review, 2026-12-21. **Partly replaced by [ADR-0049](0049-one-administrator-manages-access-below-them.md) and [ADR-0050](0050-the-owner-lock-and-owner-changes-on-the-server.md)** (PA-44, PA-45, 2026-12-22): only "Adding" and "Undo" still stand; taking away, the objection, the panel, the selection criteria, the emergency suspension and the reversal are replaced.
 - **Source:** The owner's decisions of 2026-12-21 (14:08, 15:49, 16:18); master plan Part 4 (roles table), Part 9, Part 12
 - **Related:** ADR-0008 (unchanged: access follows role and area); ADR-0010; ADR-0027; PA-17; [security.md](../architecture/security.md), section 6; S22; S24; S27; S33; S41
 

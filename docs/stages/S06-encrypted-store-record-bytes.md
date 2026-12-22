@@ -6,8 +6,6 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 **PLANNED.** Planned in full; no implementation exists.
 
-One branch waits for the owner: what happens when a member's file cannot be opened (OQ-28, OPEN-QUESTIONS Part F). Activity 4b and acceptance criterion 22 follow the answer. Everything else, including what both answers share (activity 4a), can be built first, but the stage cannot be TESTED until that criterion has a passing result. If that is all that is left, the stage is BLOCKED (OQ-28 in PROGRESS) and later stages wait, unless the owner takes the placeholder route of Part F.
-
 ## Goal and why it is needed
 
 **Goal.** Each member has their own encrypted database on a phone, with its own key. A record store service keeps drafts, turns a draft once into final bytes with a SHA-256 hash at Save, writes both in one flushed transaction, and can never change or delete them. The app checks the cipher at every start and refuses to collect without one. A migration runner exists before any second structure does.
@@ -19,7 +17,7 @@ Requirement codes delivered here: SY2, SY3 (both at the store level; SY2 is used
 ## Scope
 
 **In scope.**
-- The storage layer of [security.md](../architecture/security.md) section 5, in full: one SQLCipher file and key per member; the cipher check; full synchronous writes; one serialised writer; the key rules; what is done when a file cannot be opened (the shared part now, the branch per OQ-28); the first-run marker; backup exclusion.
+- The storage layer of [security.md](../architecture/security.md) section 5, in full: one SQLCipher file and key per member; the cipher check; full synchronous writes; one serialised writer; the key rules; setting aside a file that cannot be opened and carrying on in a fresh one (PA-47, [ADR-0052](../decisions/0052-a-file-that-will-not-open-is-set-aside.md)); the first-run marker; backup exclusion.
 - Phone schema version 1: `draft`, `record`, `revision`, `receipt`, `phone_status`, with triggers that refuse changes to saved bytes.
 - The migration runner, and the refusal to write to a newer structure.
 - Record byte format 1, the question codes of the core form, the serialiser, the hash, shared test vectors.
@@ -32,6 +30,7 @@ Requirement codes delivered here: SY2, SY3 (both at the store level; SY2 is used
 - Form screens, the Save button, the free-space warning before a form: [S07](S07-core-form-save.md).
 - Sending, verifying and storing receipts: [S09](S09-sender-fault-harness-phase1.md). The `receipt` table is created here and first written there.
 - Changing a saved record, the flags, the test of every allowed and refused move: [S16](S16-full-sync-engine.md).
+- Sending the unsent records of a kept file that opens again: S16 (PA-47).
 - Secured, trimming, reporting cipher version and unopenable files (`key_absent`, `file_unreadable`) at check-in: [S17](S17-checkins-secured-trim-reconciliation.md).
 - Draft discard and the declined tally: S13. App lock, guarded sign-out, screenshot blocking: S19.
 - The upgrade proof from an archived build: S21. The same manifest check on release builds: S29.
@@ -64,15 +63,16 @@ Reached through them: S01 (`expo-sqlite` with SQLCipher, `expo-secure-store`, `e
 
 1. **Prove the platform facts first**, on the CI emulator and simulator, through the toolchain check screen of S01: the key applies on the connection that exclusive transactions use; `PRAGMA cipher_version` answers; `synchronous` reads FULL on the writer; where the database folder is and that it can be excluded from backup; the secure-store option "after first unlock, this device only" works with the screen locked. Record each result in ADR-0024. If the key does not apply on a second connection, the writer keeps one keyed connection and issues `BEGIN EXCLUSIVE` itself; that then becomes the rule.
 2. **Ports and adapters.** `Storage`, `KeyStore`, `FileSystem`, `Clock` and `Random` interfaces; Expo adapters; a Node adapter over a real SQLite file for headless tests (a test-only dependency, recorded in ADR-0028).
-3. **Key and file manager.** Folder `census-db/` in persistent app storage. File `member-<member id>.db`. Key: 32 bytes from the secure random source, stored as `dbkey.<member id>`, not tied to a fingerprint. Open order: read key, open file, set key, ask cipher version, assert FULL synchronous, read structure version.
-4. **Failure rules.**
-   - **4a, what every answer to OQ-28 shares.** Key store error: three tries, then the "restart the phone" message; nothing is created, renamed or deleted. A file that cannot be opened, because its key is definitely absent or because it will not open with its key: its bytes are never changed and it is never deleted or re-created; the member is told that earlier work could not be opened and has been kept; the event (member ID, `key_absent` or `file_unreadable`, structure version) goes into the device index for S17's check-in report; at each start the app tries the file again with the keys it holds, and if it opens, verifies every hash and carries on.
-   - **4b, the branch: waits for the owner's answer to OQ-28.** One function, `onUnopenableFile(memberId, kind)`, called by 4a. Answer A: collection does not open for that member on this phone; the gate's third message says so. Answer B: the file is renamed to `member-<id>.set-aside-<n>.db` and kept, and a fresh file opens. The two behaviours and their tests are written in OPEN-QUESTIONS Part F; only the one chosen is built.
+3. **Key and file manager.** Folder `census-db/` in persistent app storage. File `member-<member id>.db`. A member's files on this phone are numbered from 1 (`file_no`); there is a second only when an earlier one would not open (activity 4). Key: 32 bytes from the secure random source, stored as `dbkey.<member id>` for file 1 and `dbkey.<member id>.<file_no>` for a later file, so a fresh file never overwrites an earlier key (engineering default); not tied to a fingerprint. Open order: read key, open file, set key, ask cipher version, assert FULL synchronous, read structure version.
+4. **Failure rules** (PA-47).
+   - **4a, before a file is set aside.** Key store error: three tries, then the "restart the phone" message; nothing is created, renamed or deleted, and the device index notes that a restart was asked. If the key store still answers with an error at a later start of the app, 4b applies, with the kind `key_absent` (engineering default). A key that is definitely absent, or a file that will not open with its key, goes to 4b at once. If the key store cannot keep a new key, no fresh file is made and the restart message stays.
+   - **4b, set aside and carry on.** One function, `onUnopenableFile(memberId, kind)`, the same for a missing key and a damaged file. The file, with its SQLite side files, is renamed to `member-<id>.set-aside-<file_no>.db`; its bytes are never changed and it is never deleted, overwritten or re-created. A fresh file with the next `file_no` and its own key opens, and collection carries on at once. The member sees the gate's third message once for each kept file (engineering default). The event (member ID, `file_no`, `key_absent` or `file_unreadable`, structure version) goes into the device index for S17's check-in. It runs only at the gate, for the member who is signed in, never in the background (engineering default). If the app stops half-way, the next start finds the kept file by its name in the folder and opens the fresh one.
+   - **4c, try again.** At every start the app tries each kept file again with the keys it holds. If one opens, it stays under its kept name, goes through the migration runner and has every record hash verified; the member goes on collecting in the current file, and S16 sends the kept file's unsent records. Until then nothing is written to it. Drafts in it stay in it (engineering default).
 5. **First-run marker and backup exclusion.** A marker file in `census-db/`. Android: backup off and both extraction rules excluding everything; iPhone: the exclude-from-backup attribute on the folder. `tools/checks/backup-exclusion` reads the built Android manifest in CI.
 6. **Schema version 1 and the migration runner**, as under Database changes.
 7. **Byte format 1.** The schema, the code file, the serialiser and the vectors, as under Database changes. Write the decision record.
 8. **Record store service**: `createDraft`, `putAnswer`, `putPlace`, `addPerson`, `removePerson`, `getDraft`, `listDrafts`, `eraseEmptyDraft`, `save(draftId, finalAnswers)`, `getRecord`, `listRecords`, `countWaiting`, `readRevision`, `verifyAllHashes`, `subscribe`. `moves.ts` holds the whole move table of sync-protocol section 3 as data; this stage performs only "(none) to Draft" and "Draft to Saved" and refuses the rest.
-9. **Device index**: a small file in `census-db/` listing, for each member ID with a database on this phone, the file name, the count of records without a receipt, any file that could not be opened with its kind, and `ref_reserved_to` (below). No names. The count is a cache: the record store rewrites it after every commit that moves a record into or out of Saved (Save here; a stored receipt and a resend in S09 and S17 call the same writer), and recomputes it from the member's file each time that file is opened, so a crash between the two leaves it stale only until the next open.
+9. **Device index**: a small file in `census-db/` listing, for each member ID with a database on this phone, each of their files (`file_no`, file name, the count of records without a receipt, whether it is kept aside and with which kind) and `ref_reserved_to` (below). A kept file's count stays as last known (PA-47). No names. The count is a cache: the record store rewrites it after every commit that moves a record into or out of Saved (Save here; a stored receipt and a resend in S09 and S17 call the same writer), and recomputes it from the member's file each time that file is opened, so a crash between the two leaves it stale only until the next open.
 10. **The gate.** Wire the encryption check as the first start-up gate of S05's skeleton; build the screen in its four messages.
 11. **Tests, rules file, documents.**
 
@@ -104,7 +104,7 @@ A Draft is a `draft` row with `base_rev` 0 and no `record` row. Index: `record(s
 
 **Where each key comes from at Save.** The store and the device: `format`, `record_id`, `rev`, `reference`, `member_id`, `device_id`, `app`, `saved_at`. The draft: `form_version`, `place`, each person's `id` and their order, and from S15 `location` (until then the fixed `{"reason": "rule_off"}` of S07). `finalAnswers`, which the caller builds: `answers`, each person's `answers` by person ID, `consent` (S07's fixed block; from S13 the time of the first answer and the notice version shown), `flags` and `at_home`. A question asked and not answered, which S11 and sync-protocol section 2 call present and empty, is written as `null`.
 
-**The reference never repeats** (OQ-28, shared part). The device code is read from S05's secure-store entry `device.<member id>`, not only from the member's file. Before a Save would use a counter value above the member's `ref_reserved_to` in the device index, the next 10 values are reserved there and the index is flushed. A new file for the same member starts its counter at `ref_reserved_to`. A crash or a lost file can leave a gap in the counter, never a repeat. `save` resolves only after the commit has returned with FULL synchronous. A second `save` for the same ID finds no draft and returns the stored revision.
+**The reference never repeats** (PA-47). The device code is read from S05's secure-store entry `device.<member id>`, not only from the member's file. Before a Save would use a counter value above the member's `ref_reserved_to` in the device index, the next 10 values are reserved there and the index is flushed. A new file for the same member starts its counter at `ref_reserved_to`. A crash or a lost file can leave a gap in the counter, never a repeat. `save` resolves only after the commit has returned with FULL synchronous. A second `save` for the same ID finds no draft and returns the stored revision.
 
 **Byte format 1** (the document a later reader needs; exact rules in the decision record).
 
@@ -144,7 +144,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 | --- | --- | --- |
 | This app cannot protect records on this phone, so it will not collect | No cipher version | Try again |
 | The phone's key store did not answer. Restart the phone. Nothing was changed. | Key store error after three tries | Try again |
-| Earlier work on this phone could not be opened. It has been kept, and your leader will be told. Then, by the owner's answer to OQ-28: "You can carry on." (B) or "This phone cannot collect for you until this is solved." (A) | A member's file could not be opened | Continue (B) or Try again (A) |
+| Earlier work on this phone could not be opened. It has been kept. You can carry on. Your leader will be told. (PA-47) | A member's file could not be opened and a fresh one is ready | Continue |
 | This app is older than the records on this phone. Update the app. Nothing was changed. | Newer structure than the build knows | Try again |
 
 - States: loading is the scaffold with the logo while the check runs, never a blank screen; error is the messages above, each saying what was kept safe; success passes to the next gate with no screen; empty does not apply; offline needs no strip, because nothing here uses the network.
@@ -152,7 +152,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 
 ## Security and privacy
 
-- Enforce: no collection without a cipher version; one file and key per member; nothing deletes, overwrites or recreates a database, a key, a draft or the upload credential; no remote wipe; no key sent anywhere.
+- Enforce: no collection without a cipher version; one file and key per member; nothing deletes, overwrites or recreates a database, a key, a draft or the upload credential; a file that will not open is only renamed and kept (PA-47); no remote wipe; no key sent anywhere.
 - The device index and the first-run marker hold member IDs, file names and counts only.
 - The database, its migration copies and any file kept because it could not be opened are outside Android backup, device transfer and iCloud backup.
 - Never log or report: a key, record bytes, an answer, a name, a number. Errors carry a code, the member ID and the structure version.
@@ -169,8 +169,8 @@ One screen, named in the screen map "Encryption not available", reached only fro
 | Bytes cannot change | Raw SQL through the adapter | Update and delete on `revision` and `receipt`, and delete on `record`, are refused by triggers |
 | Double Save | Two `save` calls at once | One record, one revision, the same answer twice |
 | Storage full | Adapter returns "disk full" on the insert | Typed error `storage_full`; the draft is unchanged |
-| Key rules, shared part | Jest with a fake key store | Error: nothing created, renamed or deleted; message two. Key absent, and key present with a damaged file: the file's checksum is unchanged, the device index records the event, message three is shown; key returns: the file opens and every hash verifies. |
-| Key rules, the branch | Jest, written for the owner's answer to OQ-28 | Answer A: collection does not open for that member. Answer B: the file is renamed and kept, a fresh file opens, and its counter starts at `ref_reserved_to`. |
+| Key rules, before a file is set aside | Jest with a fake key store | Error: three tries, nothing created, renamed or deleted; message two. Still an error at a later start: the file is set aside. |
+| Key rules, set aside and carry on (PA-47) | Jest with a fake key store, for a missing key and for a damaged file; killed after each step | The file is renamed with the same checksum, its key entry is unchanged, a fresh file with its own key opens, a Save works, its counter starts at `ref_reserved_to`, the device index records the event, message three is shown once. After a kill the next start ends in the same state. Key returns: the kept file opens and every hash verifies; the current file is unchanged. |
 | Reference counter | Node adapter; a crash after the reservation and before Save; a new file for the same member | No reference repeats; at most one gap of 10 or fewer |
 | Second member | Node adapter, then Maestro on the emulator | Member B's store is empty; member A's file and key are byte-identical before and after; the index shows A's count |
 | Migration runner | A test-only step to version 2, with 500 records | Success: all hashes verify and the copy is removed. Failure half-way: the file equals its earlier checksum. Low space: not started. Newer file: checksum unchanged and message four. |
@@ -188,8 +188,8 @@ One screen, named in the screen map "Encryption not available", reached only fro
 | The app is killed during Save | The transaction completed or it did not; the member sees the saved record or the draft |
 | The phone is full | The write fails cleanly; the draft is intact; the caller gets `storage_full` |
 | The build has no SQLCipher | Collection never opens; message one |
-| The key store errors | Retry, then ask for a restart; no file is created or renamed |
-| The key is gone, or the file will not open with its key | The file is kept byte for byte and the event waits for the check-in (S17); then the branch the owner chose (OQ-28): collection stops for that member, or the file is set aside and a fresh one opens. The file is never replaced or deleted. |
+| The key store errors | Three tries, then ask for a restart; no file is created or renamed. Still an error at a later start: as the next row |
+| The key is gone, or the file will not open with its key | The file is set aside byte for byte, a fresh one opens and collection carries on; the member is told; the event waits for the check-in (S17); the kept file is tried again at every start (PA-47). It is never replaced or deleted. |
 | A fingerprint is added or removed | Nothing changes; the key is not tied to it |
 | A structure change fails | The copy is put back; the app reports and collects on the old structure if it can |
 | The file is newer than the app | Nothing is written; message four |
@@ -206,8 +206,8 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [A] A "disk full" error during Save returns `storage_full` and the draft's answers are unchanged.
 - [A] On the CI emulator the database file pulled from the phone cannot be opened without the key.
 - [A] On the CI-only build without SQLCipher the app shows the "Encryption not available" screen and Add household cannot be reached.
-- [A] With the key store returning an error, no file is created, renamed or deleted (folder listing equal before and after).
-- [A] With the key absent and a file present, and again with the key present and the file damaged: the file still exists with the same checksum, the device index records the event, and message three is shown; when the key is supplied again the file opens and every hash verifies (OQ-28's shared part).
+- [A] With the key store returning an error, before a restart was asked, no file is created, renamed or deleted (folder listing equal before and after).
+- [A] With the key absent and a file present, and again with the key present and the file damaged: the file still exists with the same checksum, the device index records the event, and message three is shown; when the key is supplied again the file opens and every hash verifies (PA-47).
 - [A] After a second member signs in, the first member's file and key are byte-identical and the second member's store lists 0 records.
 - [A] The runner: a failed step restores a file whose checksum equals the one before; a successful step verifies every hash before removing the copy; a newer file is not written to.
 - [A] The built Android manifest has backup off and excludes the database folder from cloud backup and device transfer.
@@ -218,8 +218,8 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [F] On a physical Android phone, a database file copied off the phone cannot be opened without the key.
 - [F] On a physical Android phone, adding and then removing a fingerprint leaves 20 saved records readable.
 - [F] On a physical iPhone, after delete and reinstall the app starts as a first run. Checked with S57's iPhone rows. Gate G3.
-- [A] The branch for a file that cannot be opened behaves as the owner decided in OQ-28: answer A, collection does not open for that member and other members' files are unaffected; answer B, the file is renamed with the same checksum, a fresh file opens and its first reference follows `ref_reserved_to`. Until the owner answers, this criterion has no result.
-- [A] Reference counter: after a crash between the reservation and Save, and again with a new file for the same member, no reference repeats and at most one gap of 10 or fewer appears (OQ-28's shared part).
+- [A] A file that cannot be opened is set aside and collection carries on, for a missing key and for a damaged file (2 of 2): the file is renamed with the same checksum, no key entry is overwritten, a fresh file opens, a household is saved in it, its first reference follows `ref_reserved_to`, and other members' files are unaffected (PA-47).
+- [A] Reference counter: after a crash between the reservation and Save, and again with a new file for the same member, no reference repeats and at most one gap of 10 or fewer appears (PA-47).
 
 ## Completion conditions
 
@@ -241,7 +241,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - **S08** receives the byte format document, the schema and the vectors, from which projector version 1 is written and tested.
 - **S09** receives `readRevision`, `countWaiting`, the `receipt` table, the Node adapter and the move table; it adds `sync_attempt` through the runner.
 - **S10** receives the runner, the code file and the format document. **S13** adds discard and `declined_tally`.
-- **S16** completes and tests every move in `moves.ts`. **S17** adds the one guarded trim path and reports cipher version, files that could not be opened and structure version at check-in.
+- **S16** completes and tests every move in `moves.ts`, and sends from a kept file that opened again (PA-47). **S17** adds the one guarded trim path and reports cipher version, files that could not be opened and structure version at check-in.
 - **S18** shows the other member's count from the device index and moves message four. **S19** relies on the first-run marker and on nothing being deleted at sign-out. **S21** proves the runner from the archived Phase 1 build. **S29** reuses the manifest check.
 - Stand-ins left in place: placeholder option lists and sub-community names (D4, replaced by form versions from S10; final content before G1); Kannada awaiting review (G1).
 
@@ -251,7 +251,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 | --- | --- |
 | D4 | Default adopted: the Part 7 questions with the three additions give the codes; placeholder options until the form is frozen (before G1) |
 | OQ-16 | Input with stand-in: Kannada for the gate messages is written in the session and awaits a native reader |
-| OQ-28 | Owner decision before this stage is TESTED: a member's file that cannot be opened. Activity 4a and its criterion build what both answers share; activity 4b and criterion 22 wait for the answer (OPEN-QUESTIONS Part F). |
+| OQ-28 | Answered with option B (PA-47): a file that cannot be opened is set aside and collection carries on in a fresh file |
 
 ## Master plan sections implemented
 
@@ -278,4 +278,5 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
 Session log (newest first): none yet.
+- 2026-12-22: updated for PA-47 (owner's decisions of 2026-12-22): a file that will not open is set aside; collection carries on in a fresh one.
 - 2026-12-21: updated for PA-39 (owner's decisions of 2026-12-21): `at_home` comes from the first question; location reason `met_elsewhere`.

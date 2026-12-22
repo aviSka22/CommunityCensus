@@ -1,6 +1,6 @@
 # ADR-0029: Builds, signing, distribution and over-the-air updates
 
-- **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review. The third bullet under Decision is an owner requirement (PA-08).
+- **Status:** Engineering default adopted in the final revalidation, 2026-12-19; open to the owner's review. The third bullet under Decision is an owner requirement (PA-08). **Over-the-air parts replaced by [ADR-0051](0051-app-changes-go-through-the-stores.md)** (PA-46, 2026-12-22): variants, signing, distribution and the archive still stand.
 - **Source:** Master plan Part 11 ("App updates"), Part 19 ("Releases") and Part 15 (what two named people hold); PA-07, PA-08
 - **Related:** ADR-0015; ADR-0021; ADR-0022; ADR-0028; ADR-0031; [release-and-operations.md](../architecture/release-and-operations.md), sections 2 to 5; [security.md](../architecture/security.md), section 7; S01; S29
 

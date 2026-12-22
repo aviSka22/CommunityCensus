@@ -19,6 +19,8 @@
 | PA-06 | Reconciliation and the ledger check; error reports, uptime check, alerts and the breach page | S17; S30 |
 | PA-07 | Build variants, signing, the build archive and the update channel; the update client | S29; S01 |
 
+- Changed 2026-12-22 (PA-46): the update channel and the update client are dropped; variants, signing and the build archive stay in S29; see [ADR-0051](0051-app-changes-go-through-the-stores.md).
+
 - No dependency points forward. No stage depends on the pilot (S32), so Phase 4 proceeds while the pilot runs. The order of work lives only in [ROADMAP.md](../ROADMAP.md), and the map from earlier to present stage numbers only in the amendments register.
 
 ## Reason

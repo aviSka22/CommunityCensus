@@ -24,6 +24,7 @@ Requirement codes delivered here: OP4 (the documents part; monitoring is S45, pr
 - `ops/secrets-inventory.md` completed, with a rotation step for every secret and a rehearsal of each on the stand-in.
 - `ops/access-policy.md`: how the technical team reaches live, and what it may run.
 - The audit search on an owner's written request (Part 12): one standard script and its page.
+- One short page for the two owner commands of S41: the break-glass unlock and ending or replacing an owner (PA-45).
 - `docs/support-process.md` (Part 19) and `ops/roles-and-duties.md` (Part 15, "Who is responsible").
 - The breach page made final. `docs/handover.md`, the index of documents handed over.
 - A review of `docs/architecture/` against what was built, since that folder is the architecture note.
@@ -44,7 +45,7 @@ Requirement codes delivered here: OP4 (the documents part; monitoring is S45, pr
 - [S44](S44-backups-restore-drills-migration-rehearsal.md): the Steps and "How recovery is confirmed" parts of five pages (`restore-drill.md`, `restore-point-in-time.md`, `full-rebuild-from-off-site-copy.md`, `monthly-offline-copy.md`, `migration-rehearsal.md`); the restore, reopen, fall-back and offline-copy commands; the recovery suite; `ops/timers/`.
 - [S45](S45-monitoring-alerts.md): the rule registry, where each rule names a runbook page; `ops/monitor/test-fire`; the spend check; the list of rules still waiting for a page.
 
-Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/secrets-inventory.md`, `ops/provider-checklist.md`, `ops/smoke` (S03); the receipt key and its spare (S08); `tools/load-places` and the place bundle (S14); the second OTP route (S24); pinning with a spare key (S26); `release-app.md`, `ota-update.md`, the stand-in update server and `ops/release/app-versions` (S29); `data-breach.md` in draft, `monitoring-setup.md`, `ops/daily-check`, `tools/monitoring-standin/` (S30); `pilot-build.md` part C, TestFlight (S31); the audit catalogue (S33); account freeze (S41); the register rebuild (S43).
+Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/secrets-inventory.md`, `ops/provider-checklist.md`, `ops/smoke` (S03); the receipt key and its spare (S08); `tools/load-places` and the place bundle (S14); the second OTP route (S24); pinning with a spare key (S26); `release-app.md` and `ops/release/app-versions` (S29); `data-breach.md` in draft, `monitoring-setup.md`, `ops/daily-check`, `tools/monitoring-standin/` (S30); `pilot-build.md` part C, TestFlight (S31); the audit catalogue (S33); the owner lock, `ops/people/unfreeze` and `ops/people/owner-change` (S41); the register rebuild (S43).
 
 **Inputs and stand-ins.**
 
@@ -74,10 +75,10 @@ Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/
 6. **Renewals.** The expiry check of S30 reads a list of dated renewals from `config` (`ops.renewal.<name>.expires_on`) and alerts at 30, 14 and 7 days, as it does for the domain. Names: domain, TLS certificate, Apple membership, SMS sender registration, build service plan, monitoring service.
 7. **Secrets inventory and rotation.** For every secret: what it is, the two holders (roles), where the value lives, how often it is rotated, the rotation steps, and what stops if it is lost. `tools/docs/check-secrets` compares the names with `ops/env/` and the CI workflow files. Rotation is rehearsed on the stand-in (Tests).
 8. **Access policy.** Named personal accounts; two-step sign-in on every provider; the database reached only through the logged route; every operator command names its operator and writes an audit entry; no live data on a laptop; a restore only into a restore target; the provider's own access log read monthly; joining and leaving steps. `ops/scripts.yaml` lists every operator command with: changes state, reads named data, audited.
-9. **Audit search.** Extend S33's `tools/audit/search`, the one audit search tool: it now requires the reference of the owner's written request and pages its output, 500 rows a page; it still prints IDs, action codes, times and devices only and writes S33's one `audit.searched` entry. No second tool. Page: `audit-search-on-request.md`.
+9. **Audit search.** Extend S33's `tools/audit/search`, the one audit search tool: it now requires the reference of the owner's written request and pages its output, 500 rows a page; it still prints IDs, action codes, times and devices only and writes S33's one `audit.searched` entry. No second tool. Page: `audit-search-on-request.md`. **Owner commands** (PA-45, [ADR-0050](../decisions/0050-the-owner-lock-and-owner-changes-on-the-server.md)). Page `owner-commands.md` (engineering default) covers `ops/people/unfreeze`, for when no other owner can unlock, and `ops/people/owner-change`, which ends or replaces an owner. Each is run only on the committee's written request, by a named technical person, with its reference; both are in `ops/scripts.yaml`.
 10. **Support process.** The three lines of Part 19, what each handles, when a case moves up, what a helper may never ask for (an OTP, a PIN), the fault note a second-line person sends the technical team (device code, app version, time, screen, what happened; a record's reference only), the severity scale, and how the support backlog is counted for the wave rule of Part 19.
 11. **Roles and duties.** Owners, the named super admin, the technical lead, the second technical person: duties, and which pages each must have read.
-12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; suspending accounts (S41; the suspension that replaced the freeze, PA-38); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
+12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; stopping a member (S27, PA-44) and locking an owner (S41, PA-45); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
 13. **Architecture review and hand-over index.** Read each file in `docs/architecture/` against the code, correct drift, and list in `docs/handover.md` each document of Part 20 with its path and the stage that completes it.
 14. **Walk-through suite** in `server/tests/runbooks/` and a weekly CI workflow; FIELD-VERIFICATION rows.
 
@@ -90,17 +91,17 @@ Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/
 | 3 | Restore to a point in time | `restore-point-in-time.md` | S44's profile `pitr`, then reopen |
 | 4 | Full rebuild from the off-site copy | `full-rebuild-from-off-site-copy.md` | S44's full rebuild |
 | 5 | Both primary and latest backup unusable | `primary-and-latest-backup-unusable.md` | Latest copy corrupted; previous copy used; phones resend above the floor |
-| 6 | Admin account taken over | `admin-account-taken-over.md` | Suspend (S41, PA-38); sessions end; the account's actions listed by the audit search |
-| 7 | Data breach | `data-breach.md` | The freeze commands run; reports and telling families are steps for people |
-| 8 | Lost signing key or store account | `lost-signing-key-or-store-account.md` | Code updates switched off by S29's switch; the publish guard refuses an unknown key; store steps are console steps |
+| 6 | Admin account taken over | `admin-account-taken-over.md` | An admin: stopped by one leader above (PA-44). An owner: locked by another owner (S41, PA-45). Sessions end; the account's actions listed by the audit search |
+| 7 | Data breach | `data-breach.md` | A member stopped and an owner locked; reports and telling families are steps for people |
+| 8 | Lost signing key or store account | `lost-signing-key-or-store-account.md` | S31's `pilot-preflight` refuses a build signed with a key that is not the real one; store steps are console steps |
 | 9 | OTP provider down | `otp-provider-down.md` | First route failing; second route switched on; a sign-in completes |
-| 10 | A bad app release | `bad-app-release.md` | Roll-out halted and update rolled back on S29's stand-in; latest and minimum build set |
+| 10 | A bad app release | `bad-app-release.md` | A fixed build with a higher number installed over the bad one on the emulator (S29); latest and minimum build set; halting the roll-out is a console step |
 | 11 | Changing a key or certificate | `change-key-or-certificate.md` | Receipts signed with the spare verify on every archived build; a renewed certificate on the same key passes the pin |
 | 12 | Updating place lists | `update-place-lists.md` | A changed synthetic list loaded: one rename, one new village; IDs unchanged; a phone fetches only the changes |
 
 ## Files and modules
 
-- `ops/runbooks/` (the pages above, `TEMPLATE.md`, `alerts-index.md`, three alert pages, `audit-search-on-request.md`), `ops/routine-calendar.md`, `ops/secrets-inventory.md`, `ops/access-policy.md`, `ops/roles-and-duties.md`, `ops/scripts.yaml`; `tools/audit/search` (extended).
+- `ops/runbooks/` (the pages above, `TEMPLATE.md`, `alerts-index.md`, three alert pages, `audit-search-on-request.md`, `owner-commands.md`), `ops/routine-calendar.md`, `ops/secrets-inventory.md`, `ops/access-policy.md`, `ops/roles-and-duties.md`, `ops/scripts.yaml`; `tools/audit/search` (extended).
 - `docs/support-process.md`, `docs/handover.md`, `docs/architecture/` (corrections only).
 - `tools/docs/` (`check-runbooks`, `check-secrets`, `walk`), `server/tests/runbooks/`, `server/app/worker/jobs/` (the expiry check's renewals list), `server/migrations/` (config rows), `.github/workflows/runbooks-weekly.yml`.
 
@@ -122,7 +123,7 @@ None. Members reach support through their leaders: Profile's "Your leaders" show
 - The audit search prints IDs only. It refuses to run without a request reference, and its own run is audited with actor type "named technical person". It is never run for anyone but an owner (Part 12).
 - Every operator command that changes state or reads named data is audited. `ops/scripts.yaml` and a test keep the list complete.
 - The support process forbids asking for an OTP or a PIN, and forbids sending a family's details in a fault note.
-- The breach page says what is frozen first and what is kept as evidence; it never says to delete anything.
+- The breach page says what is stopped first and what is kept as evidence; it never says to delete anything.
 - This is detection and contract, not prevention: a person with server access can read the data (Part 9). The policy says so plainly.
 
 ## Tests
@@ -174,6 +175,7 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 - [F] The owners confirm "Who decides" and "Who is told" on every page and fill their private copy with names. The breach page's draft was confirmed before the pilot (S30). Gate G2.
 - [F] The lawyer has read the final breach page (D3). The draft was read before the pilot (S30). Gate G2.
 - [F] The committee's support people are named and have read the support process in Kannada. Gate G2.
+- [A] `owner-commands.md` passes `check-runbooks`, and its walk-through on the compose stack ends one synthetic owner with a reference, is refused where fewer than two owners would remain, and writes 1 audit entry (PA-45).
 
 ## Completion conditions
 
@@ -190,7 +192,7 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 ## Handoff
 
 - **S47** adds its page for producing a named extract and fills the extract-freeze line of the breach page. **S49** adds the export-release page and completes the data dictionary named in the hand-over index.
-- **S50** links the support process from Help and the administrators' guide. **S52** adds the dependency update routine to the calendar and attacks the operator surface. **S53** rehearses page 10 with the pilot group. **S54** takes the go-live lines "the second technical person proven" and "support lines staffed".
+- **S50** links the support process from Help and the administrators' guide. **S52** adds the dependency update routine to the calendar and attacks the operator surface. **S53** proves page 10's way back, a fixed build over a bad one. **S54** takes the go-live lines "the second technical person proven" and "support lines staffed".
 - **C01** adds the closing procedure. **M01** uses the calendar's upgrade line.
 - Stand-ins left in place: role words for names, placeholder renewal dates and the placeholder support number, replaced by the owners at G1 and G2.
 
@@ -224,7 +226,7 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 | Tests: timed full rebuild from the off-site copy; report queries on 30 lakh people | S44 and S51; S48 |
 | Failure scenarios: server unavailable | S45 (noticed), this stage (page 1), S51 (the return under load) |
 | Failure scenarios: database corrupted; backup unusable; database change goes wrong; bad release | S44; S44; S44; S29, S53 and page 10 |
-| Accepted when (eight conditions) | Load targets S51; no serious finding S52; rebuild within 4 hours S51; restore alone S44; update rolled back S53; report queries S48; request route rehearsal S47; training tried S50 |
+| Accepted when (eight conditions) | Load targets S51; no serious finding S52; rebuild within 4 hours S51; restore alone S44; the staged-update line, replaced by PA-46: a fixed build over a bad one, S53; report queries S48; request route rehearsal S47; training tried S50 |
 | Delivers; before moving on | The Android release and the signed go-live checklist, and the committee's decision and order of taluks: S54 |
 
 ## Progress notes
@@ -239,5 +241,6 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-44, PA-45, PA-46 (owner's decisions of 2026-12-22): stop and owner lock, owner commands page, no update runbook.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the weekly routine has no chasing of phones not seen (PA-29); the calendar criterion says so in place.
 - 2026-12-21: updated for PA-38 (owner's decisions of 2026-12-21): the breach and takeover pages say suspension, not freeze.

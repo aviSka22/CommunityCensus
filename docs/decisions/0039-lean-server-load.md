@@ -28,4 +28,5 @@
 
 - Load tests (S51) count report rows per phone, not per contact, and the check-in hour stays inside its limits.
 - A phone's earlier reports are not kept. A check that compares reports over time takes its own snapshots (S53's update rehearsal).
+- Changed 2026-12-22 (PA-46): there is no update rehearsal, because there are no over-the-air updates; see [ADR-0051](0051-app-changes-go-through-the-stores.md).
 - A later feature that wants phones to report more must say what record it protects or what census work it serves, and is recorded in plan-amendments.

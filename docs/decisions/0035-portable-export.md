@@ -33,6 +33,7 @@
 
 - Until the owner confirms who may authorise a release (OQ-23), no release exists. Only custody runs do.
 - Release of a full export is the ninth kind in the approvals mechanism (PA-17, ADR-0027).
+- Changed 2026-12-22 (PA-44): it is now one of eight kinds, all about data; its rule is unchanged; see [ADR-0049](0049-one-administrator-manages-access-below-them.md).
 - `ops/export/verify` loads a package into an empty SQLite database with no application code. It must reproduce the household and person counts by district and the ledger head hash. It runs in CI on the synthetic set, in the monthly restore drill and on the 30 lakh synthetic people of S48.
 - The export of a restored backup must equal the export of the live system at the same ledger number.
 - Erased households appear as empty numbered rows. "Not asked" and "not answered" stay distinct (ADR-0021).

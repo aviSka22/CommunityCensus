@@ -12,6 +12,7 @@
 - At least two owners. Approval is never tied to one fixed individual.
 - Every approval and every change to people or forms asks for the PIN or fingerprint again.
 - Changed 2026-12-21 (PA-36, PA-38): step-up proof is asked only for the actions listed in security.md section 3, not for adding sanchalakas or hobli leaders; the bulk switch-off kind is dropped and replaced by the access case, because every stop now needs two people; see ADR-0042 and ADR-0043.
+- Changed 2026-12-22 (PA-44): the access case is dropped and the bulk switch-off kind does not come back, because one leader stops or restores a member alone; eight kinds remain, all about data; see [ADR-0049](0049-one-administrator-manages-access-below-them.md).
 
 ## Reason
 

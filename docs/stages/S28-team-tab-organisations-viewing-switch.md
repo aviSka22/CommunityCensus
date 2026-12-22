@@ -27,7 +27,7 @@ Requirement codes delivered here: PE4, PE6, PE9 (the leader's view of a profile)
 
 **Out of scope.**
 - Basic counts and the Area overview (where the switch's entry row later sits): S34. Figures per member and the quality marker on these lists: S34, S40. The map and the taluk card: S36.
-- Reviews and their task reads: S37, S38, S40. The record actions themselves: S38, S39. Approvals and its row: S33. The status card: S42. Emergency suspension: S41. The reading alarm: S41.
+- Reviews and their task reads: S37, S38, S40. The record actions themselves: S38, S39. Approvals and its row: S33. The status card: S42. The owner lock (PA-45): S41. The reading alarm: S41.
 - Lifecycle actions: [S27](S27-member-lifecycle-held-list.md). Searching records by name or field: the desktop application (S62; `records.search`, reserved).
 
 ## Dependencies and inputs
@@ -129,7 +129,7 @@ All Team screens fetch on open and keep answers in memory with their time. N unl
 
 - **Landing.** Rows only for the actions the member holds (generated action table). "Waiting for you": Held records (S27), Entries from outside the area, then rows added by S33 to S40. "Your area": Viewing switch here; overview rows from S34, the map from S36. "People": Members, Invite, Pending invitations, Organisations. Owners and the named super admin get the status row slot (S42).
 - **Members list.** Sections by area, names in order; never ordered by any figure. Row: photo or initials, name, role and area, "Asked to leave" where so (S34 adds households counted and "Not active"). Tabs: Active, Switched off. Windowed rendering.
-- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37), Call (only where a number is returned), Actions (S27's Member actions, which ask and confirm as PA-38 says), "Records collected" only when `can_read_records`, and the activity list in words.
+- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37), Call (only where a number is returned), Actions (S27's Member actions, each done by one leader in one step, PA-44), "Records collected" only when `can_read_records`, and the activity list in words.
 - **Viewing switch.** For each area the member may set: the current switch, who set it and when, what lower levels see, and an On or Off choice through the risky-action sheet with a reason.
 - **A record in my area.** Review rows of S04; a top line "Read online. Not kept on this phone. This read is logged."; the action buttons the `can` map allows. Protected from screenshots. **Organisations**: add or rename in a sheet; lead chosen from the organisation's admins. **Invite**: an Organisation choice appears for role admin.
 - Keys under `team.landing.*`, `members.*`, `member.*`, `organisations.*`, `viewing.*`, `records.*`, `outOfArea.*`.
@@ -235,5 +235,6 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): profile actions done by one leader; the owner lock named as S41's.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the members list and profile carry no last seen, waiting, not-seen or quiet fields; S17 is no longer a dependency (PA-29). Criterion 5 rewritten in place.
 - 2026-12-21: updated for PA-37, PA-38 (owner's decisions of 2026-12-21): profile shows who added the member; actions follow requests.

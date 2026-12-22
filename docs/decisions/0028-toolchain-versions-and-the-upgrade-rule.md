@@ -24,6 +24,7 @@
 ## Rejected
 
 - Flutter, the strongest alternative to React Native with Expo. It is not better here: it has no first-party over-the-air channel for wording fixes, and it would discard the owner's existing React Native code.
+- Changed 2026-12-22 (PA-46): the over-the-air reason no longer counts, because no such updates are used; the other reason (the owner's existing React Native code) still stands; see [ADR-0051](0051-app-changes-go-through-the-stores.md).
 - Pinning SDK 58 in planning. S01 may start after a newer stable release.
 - Upgrading whenever a release appears. Each upgrade puts the store on every phone at risk; the plan budgets one planned upgrade, away from the peak.
 - Raising the minimum Android version to drop old phones. Most members are expected to carry low-cost phones (ADR-0016).

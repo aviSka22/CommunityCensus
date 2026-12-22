@@ -12,6 +12,7 @@
 - Rotation tolerates lost replies: every token issued in exchange for the phone's last-used token stays valid until one of them is first used. Reuse of an older token still ends the session.
 - Households never wait for a sign-in. With an expired session, a switched-off member or a suspended one, the phone sends on the upload credential; the server stores, receipts and holds.
 - Release (engineering default, OQ-35): held households of an expired session are released when the same member signs in again on the same phone and that phone lists them by ID and hash at its next check-in. Households held for a stop or a suspension wait for that decision (ADR-0042).
+- Changed 2026-12-22 (PA-44, PA-45): only an owner can be locked, and nobody else is suspended; restoring a stopped member releases together the households held because the member was off; see [ADR-0049](0049-one-administrator-manages-access-below-them.md) and [ADR-0050](0050-the-owner-lock-and-owner-changes-on-the-server.md).
 - A held household reads "Sent", with "with your leader". "Needs attention" is for what the collector must do.
 - The minimum-version guard gives a dated notice and a grace period before it disables Add household, except for a build that damages data.
 - A step-up secret is registered only with a fresh OTP, never with a token alone.

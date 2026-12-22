@@ -1,6 +1,6 @@
 # Release and operations
 
-How the app is built, signed, distributed and updated, and how the server is deployed, backed up and watched. Source: master plan Parts 11, 15, 19 and 20, with PA-07, PA-08, PA-13 and PA-16. Conventions are in `.claude/rules/ops.md`. Decisions: ADR-0028 (toolchain), ADR-0029 (build and distribution), ADR-0030 (deployment), ADR-0031 (observability).
+How the app is built, signed, distributed and updated, and how the server is deployed, backed up and watched. Source: master plan Parts 11, 15, 19 and 20, with PA-07, PA-08, PA-13, PA-16 and PA-46. Conventions are in `.claude/rules/ops.md`. Decisions: ADR-0028 (toolchain), ADR-0029 (build and distribution), ADR-0051 (updates through the stores), ADR-0030 (deployment), ADR-0031 (observability).
 
 Nothing here claims a deployment has happened. Everything is built and proven against stand-ins, and the real step is a written runbook run when the account or credential exists. Each such step is an [X] row in `docs/FIELD-VERIFICATION.md`.
 
@@ -21,17 +21,17 @@ Nothing here claims a deployment has happened. Everything is built and proven ag
 ## 2. Builds
 
 - **Three variants** with different application IDs, so they install side by side: development, preview (testers, on the test environment), production. The pilot build is the production variant: it talks to live, carries no test screens and keeps the permanent ID, so pilot members update in place to the store release (S29; PA-26). The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before the first store upload (gate G1; OQ-22). Until then a placeholder is used.
-- **Version.** A version members can see, plus a build number that only ever rises, set by CI. Every request carries version, build number, update ID, platform and system version; the check-in keeps the latest of them for each phone (PA-32).
+- **Version.** A version members can see, plus a build number that only ever rises, set by CI. Every request carries version, build number, platform and system version; the check-in keeps the latest of them for each phone (PA-32).
 - **What CI produces on every release tag:** a signed Android App Bundle for Google Play; signed APKs for 32-bit and 64-bit ARM phones; an iPhone simulator build on every change; and a signed iPhone archive (IPA) once Apple credentials exist. CI uses a throwaway signing key; real keys are referenced by secret name only.
 - **CI checks on the release build:** not debuggable; operating-system backup off; no clear-text traffic; SQLCipher present; download size reported for both ARM targets (limit about 40 MB).
 - **Archive.** Every released build, its source maps and checksum are kept. Upgrade tests install them.
-- **Build service.** Expo's build and update service by default, which the plan budgets, with a local path kept working in CI (native project generation, then Gradle, and Xcode on a macOS runner) so there is no lock-in. These services carry code, never family data.
+- **Build service.** Expo's build service by default, which the plan budgets, with a local path kept working in CI (native project generation, then Gradle, and Xcode on a macOS runner) so there is no lock-in. The service carries code, never family data. The phone app uses no update service and no update plan is paid for (PA-46).
 
 ## 3. Signing and key custody
 
 - A phone must never need an uninstall to change how it gets the app, because an uninstall destroys unsent records. So one signing identity per platform, for the whole census.
 - Android: Play App Signing, with a separate upload key. Any APK handed out directly is the Play-signed universal APK, never an upload-key build.
-- The app signing keys, the update signing key, the receipt keys, the TLS key and its spare, the backup key, both store accounts, the domain, the SMS account and the hosting account's recovery details are each held by two named people from the moment they are created. The list is `ops/secrets-inventory.md`.
+- The app signing keys, the receipt keys, the TLS key and its spare, the backup key, both store accounts, the domain, the SMS account and the hosting account's recovery details are each held by two named people from the moment they are created. The list is `ops/secrets-inventory.md`.
 
 ## 4. Distribution: what really works
 
@@ -48,17 +48,19 @@ Nothing here claims a deployment has happened. Everything is built and proven ag
 
 There is no way to install an iPhone app outside these routes in India.
 
-## 5. Updates
+## 5. App updates through the stores (PA-46, [ADR-0051](../decisions/0051-app-changes-go-through-the-stores.md))
 
-- **Store release** for anything that changes native code or the phone database.
-- **Over-the-air update** for wording and small fixes: staged to a pilot group, then a share of members, then everyone, and able to be rolled back. The client, its channel and its signing certificate are compiled into each build from S01. The publish job refuses an update whose database version or byte-format version differs from the build it targets.
-- **Pilot group and form test group** (OQ-19): members flagged on the server by the technical team with operator commands (`tools/people/update-pilot` of S17; S10's `test-group`), each run audited; the check-in tells the phone its update channel and test group. The Forms area of S56 does not change who sets them (PA-26).
-- **Way back.** A store build cannot be replaced by an older one. The way back is: halt the roll-out, roll back the over-the-air update, or release a fixed build with a higher number. Stored records are never part of what is rolled back.
-- **Old versions** keep uploading for the whole census. A minimum version applies to new collection only. CI replays the recorded requests of every released version against the current server.
+- **One way.** Code and interface wording reach a phone only inside a new build from the Play Store or the App Store, or the Play-signed APK by direct link (PA-08). There are no over-the-air updates.
+- **What changes without a new build is data only:** form definitions and place lists, fetched from the census server in the sync run. So a wrong question, option or place name is corrected from the server, as a new form version or list. A wording mistake or a small fix in the app waits for a store release and for each member to update; during the pilot every fix is a new build.
+- **How a member learns of a new version.** The check-in answer carries the minimum build, the latest build and the store links, set by the technical team with an audited command (S17, S29). When the latest build is higher than the phone's, the app shows a plain notice whose button opens the store, or the direct link on a phone without one (S18).
+- **Staged.** A new build goes to a small share of members first, then to everyone.
+- **Form test group** (OQ-19): members flagged on the server by the technical team with an audited operator command (`test-group`, S10); the check-in tells the phone. The Forms area of S56 does not change who sets it (PA-26).
+- **Way back from a bad build.** A store build cannot be replaced by an older one. Halt the roll-out, or release a fixed build with a higher number. Stored records are never part of what is rolled back.
+- **Old versions** keep uploading for the whole census. A minimum version applies to new collection only and never stops a saved household from being sent (PA-34). CI replays the recorded requests of every released version against the current server.
 
 ## 6. Deployment (PA-16)
 
-- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator. From S58 a fourth way, the desk process for the desktop application (ADR-0048). The desktop's installers, code signing and signed updates are built in S59 and follow the same two-person publishing rule as phone updates; desktop release steps are added to this file by S59 and S70.
+- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator. From S58 a fourth way, the desk process for the desktop application (ADR-0048). The desktop's installers, code signing and signed updates are built in S59 and are published from CI only after a second person's review; desktop release steps are added to this file by S59 and S70.
 - **A compose file for local work and CI only:** PostgreSQL with PostGIS, and an S3-compatible store with object lock standing in for the file store and the off-site copy.
 - **Configuration** is typed and read from the environment; the server refuses to start when a required name is missing or when a development-only option is set on live. `ops/env/` holds example files with names only.
 - **Environments:** development, test (mirrors live, synthetic data only), live. Real family data exists only on live.

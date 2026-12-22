@@ -31,7 +31,7 @@ Requirement codes delivered here: EN4, EN8 (completed: photo, role and area; the
 - "Ask to leave": S27. Help: S50. Practice: S20. Alert muting: S55.
 - Activity history and the member profile seen by a leader, and who may see another member's photo: S27, S28. S28 uses this stage's photo-link helper.
 - Phone binding rules, one live session, new-phone notices: S26. The first sign-in's tie to the phone is S05's and stays as it is.
-- Push registration after the alerts permission: S41. Changing one's own mobile number (a leader's action): S27.
+- Push registration after the alerts permission: S41. Changing a mobile number (the member's own with a code to the new number, or by one leader above; PA-44): S27.
 - The privacy-policy web page for the store listing: S54.
 
 ## Dependencies and inputs
@@ -102,7 +102,7 @@ Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, 
 
 ## API changes
 
-All four are class `member`, own data only (derived row "a route serving only the caller's own data", action `own_data.use`; `leaders_above.read` for the leaders part). Refused to the upload credential, anonymous callers, switched-off and frozen members. No personal data in any path.
+All four are class `member`, own data only (derived row "a route serving only the caller's own data", action `own_data.use`; `leaders_above.read` for the leaders part). Refused to the upload credential, anonymous callers, switched-off members and a locked owner (`frozen`). No personal data in any path.
 
 | Route | Request | Answer | Errors | Repeat key and audit |
 | --- | --- | --- | --- | --- |
@@ -124,8 +124,8 @@ All four are class `member`, own data only (derived row "a route serving only th
 | Privacy notice and about | Settings | None needed | Not applicable | Works | Not applicable | Not applicable |
 
 - **Profile set-up.** "Your name" (required, any script, autocorrect off). "Add a photo of yourself (optional)" with Take photo and Choose photo; after choosing, the square photo with Change and Remove. One line: "Only your leaders see your photo." Main button Next. Skip for the photo is the default: nothing is selected for it.
-- **Profile.** Photo or initials, name (Change), own mobile number (read only: "Ask your leader to change your number"), each role and area in words, and "Your leaders": name and role of each leader directly above, with a Call button only where a number is returned.
-- **Privacy notice and about.** The member privacy notice (placeholder text), the current family consent notice in both languages (read-only, from the form definition), then About: app name, version, build number, update ID, form version, place list version, and in non-live builds the environment's name.
+- **Profile.** Photo or initials, name (Change), own mobile number (read only here; changing it is S27's), each role and area in words, and "Your leaders": name and role of each leader directly above, with a Call button only where a number is returned.
+- **Privacy notice and about.** The member privacy notice (placeholder text), the current family consent notice in both languages (read-only, from the form definition), then About: app name, version, build number, form version, place list version, and in non-live builds the environment's name.
 - **Home profile row**: as activity 10; tapping it opens Settings as before.
 - **Onboarding order on screen:** Welcome and language (with text size, PA-39), Mobile number, OTP, Profile set-up, Set PIN (only on a phone with no screen lock, PA-36), Why we ask for alerts, Why we ask for location, Home. Back on Profile set-up does not return to OTP; it leaves the app with the step remembered.
 - Wording keys added under `onboarding.*`, `profile.*`, `privacy.*`, `about.*`.
@@ -181,7 +181,7 @@ All four are class `member`, own data only (derived row "a route serving only th
 - [A] With the network cut after the OTP, onboarding completes, and the name and photo reach the server at the next contact.
 - [A] A member with a PIN and no name sees Profile set-up once and is not asked for a PIN again.
 - [A] A member whose role now needs 6 digits is asked for a new 6-digit PIN at the next unlock, and a 4-digit PIN is refused for that member.
-- [A] Settings shows Profile, and Privacy notice and about; the About part shows version, build, update ID, form version and place list version equal to the build and the phone's data.
+- [A] Settings shows Profile, and Privacy notice and about; the About part shows version, build, form version and place list version equal to the build and the phone's data.
 - [A] Screen checklist for Profile set-up, Profile, Privacy notice and about, and the Home profile row: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [F] An invited tester with a clean low-cost phone reaches Home through onboarding without help in under 5 minutes, in Kannada.
 - [F] On a real phone, a photo taken with the camera shows on Home and on the Profile screen within one minute of being taken.
@@ -246,4 +246,5 @@ All four are class `member`, own data only (derived row "a route serving only th
 
 Session log (newest first):
 
+- 2026-12-22, planning session, no code: updated for PA-44, PA-45, PA-46 (owner's decisions of 2026-12-22): update ID removed from About; number change and locked owner worded. Criterion 11 rewritten in place.
 - 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): language and text size together; Set PIN only without screen lock. Two criteria appended.

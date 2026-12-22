@@ -40,9 +40,9 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 
 - Order: internal testers, the pilot group, a share of members, everyone. One planned release a week at most, never on the busiest collection day.
 - One signing identity per platform for the whole census. A directly handed-out APK is the Play-signed one.
-- The way back is: halt the roll-out, roll back the over-the-air update, or release a fixed build with a higher number. A phone's stored records are never part of what is rolled back.
+- The way back is: halt the roll-out, or release a fixed build with a higher number. A phone's stored records are never part of what is rolled back.
 - Old app versions keep uploading for the whole census. A minimum version applies to new collection only.
-- Over-the-air updates are signed, published only from CI after a second person's review, go to the pilot group first, and never change the phone database's structure or the byte format.
+- No over-the-air updates. App code and wording change only through a new build (PA-46).
 - Every released build is archived with its source maps and checksum.
 
 ## Named data and exports

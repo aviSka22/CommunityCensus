@@ -32,7 +32,7 @@ Requirement codes delivered here: OP4 in part (the baseline before the pilot; mo
 **Out of scope.**
 
 - The rest of the Part 20 table (backups older than 26 hours, database limits, OTP delivery, crash rate, spend; its Phones row is dropped by PA-29) and routing to owners: [S45](S45-monitoring-alerts.md).
-- Alerts to owners, the daily digest and account freeze: S41. The status card: S42 (it reads the measure built here).
+- Alerts to owners, the daily digest and the owner lock: S41. The status card: S42 (it reads the measure built here).
 - The breach page in final form and the other procedures: [S46](S46-procedures-operations-documents.md).
 - Logging a family's request in the app, corrections and erasure: S38, S39.
 - Reconciliation and the chain check themselves: S17. Backups and drills: S03, S44.
@@ -44,7 +44,7 @@ Requirement codes delivered here: OP4 in part (the baseline before the pilot; mo
 
 - [S03](S03-deployable-package-backup-scripts.md): the container image and compose stack; typed configuration with its live guards; `ops/smoke`; `ops/runbooks/first-deploy.md`; `ops/secrets-inventory.md`; the written access policy (named accounts, two-step sign-in, logged database access); the nightly off-site copy job and `backup_run`.
 - [S17](S17-checkins-secured-trim-reconciliation.md): the `device_report` rows (app and system version, phone model, form and schema version, records waiting) and `phone_event` rows (failed receipts, store events); the nightly reconciliation and chain check with `reconciliation_run` and its report hook; the list of nightly jobs.
-- [S29](S29-release-build-pipeline.md): the six request headers in the request context; the build archive with source maps; `tools/release/symbolicate`; `ops/release/builds.json`.
+- [S29](S29-release-build-pipeline.md): the five request headers in the request context; the build archive with source maps; `tools/release/symbolicate`; `ops/release/builds.json`.
 - [S22](S22-assignments-permission-matrix-check.md): the matrix files `actions.yaml` and `routes.yaml`, where the one new route is declared.
 - [S23](S23-permission-retrofit-generated-tests.md): the generated tests and response scans, run over the new route.
 
@@ -70,10 +70,10 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 
 ## Implementation activities
 
-1. **Log line.** One line per request, as JSON, with exactly these keys: `ts`, `level`, `request_id`, `member_id`, `device_id`, `method`, `route` (the route template, never the address as sent), `status`, `ms`, `error_code`, and the six client values of S29. A worker line has `job`, `run_id`, `status`, `ms`. A schema test fails on any other key. Request and response bodies, query strings and header values other than the six are never logged.
+1. **Log line.** One line per request, as JSON, with exactly these keys: `ts`, `level`, `request_id`, `member_id`, `device_id`, `method`, `route` (the route template, never the address as sent), `status`, `ms`, `error_code`, and the five client values of S29. A worker line has `job`, `run_id`, `status`, `ms`. A schema test fails on any other key. Request and response bodies, query strings and header values other than the five are never logged.
 2. **Server errors.** One handler for unhandled errors in the API and the worker. It records the error class, the database error code if any, and up to 30 stack frames (file, line, function). It never records the error message or local values, because database messages quote the offending value. It writes one `diagnostic_event` row with source `server` or `worker` and answers with the standard error shape.
 3. **Table and route.** Migration for `diagnostic_event`; `POST /v1/diagnostics` (see API changes); route registry, OpenAPI snapshot and its `routes.yaml` entry on `own_data.use`.
-4. **App reporter**, `services/diagnostics/`, plain TypeScript. It takes an error or a measure and builds an event from the allow-list only: it copies named keys and drops everything else, so a new field is never sent until someone adds it. It is called by the global error handler, by the screen error state (S04), by the sync engine and the record store through an interface, and by the update client.
+4. **App reporter**, `services/diagnostics/`, plain TypeScript. It takes an error or a measure and builds an event from the allow-list only: it copies named keys and drops everything else, so a new field is never sent until someone adds it. It is called by the global error handler, by the screen error state (S04), and by the sync engine and the record store through an interface.
 5. **Waiting file.** Events wait in `diagnostics-queue.json` in app storage: at most 50, oldest dropped, repeats of the same kind and code folded into one event with a count. It holds allow-listed fields only, so it holds no personal data. It is not a record under rule 1 and may be dropped. Events are posted after a successful check-in when a session is live. Nothing in collection, Save or sync waits for it or fails because of it.
 6. **Timings and sync failures.** The reporter keeps, for each day, the slowest and the median of four timings (cold start, Add household opens, a step changes, Save completes) and posts them as one `timing` event a day. A sync run that fails on the phone adds to a `sync_run_failed` event with the engine's result code.
 7. **Sync-success measure.** Each API process counts sync batch requests that ended well and those that ended in a server error or `try_later(busy)`, and writes one `measure` row a minute (only when the count is above zero) with code `sync.batch`. A worker job sums the last 15 minutes every minute.
@@ -102,14 +102,14 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 | --- | --- | --- |
 | `id` | uuid, primary key | The app's `event_id`, or made by the server |
 | `source` | text | `app`, `server` or `worker` (check) |
-| `kind` | text | `js_error`, `screen_error`, `store_error`, `migration_error`, `receipt_check_failed`, `cipher_missing`, `key_store_error`, `update_error`, `sync_run_failed`, `timing`, `server_error`, `measure` (check) |
+| `kind` | text | `js_error`, `screen_error`, `store_error`, `migration_error`, `receipt_check_failed`, `cipher_missing`, `key_store_error`, `sync_run_failed`, `timing`, `server_error`, `measure` (check) |
 | `code` | text, 64 at most | From a fixed list in code; letters, digits, dot, underscore |
 | `count` | integer, default 1 | Folded repeats |
 | `occurred_at`, `received_at` | timestamp with zone | Source clock; server clock |
 | `member_id`, `device_id`, `record_id` | uuid, nullable | IDs only |
 | `request_id`, `route`, `screen`, `error_name` | text, nullable | `screen` is a screen-map name, never a path with values |
 | `frames` | jsonb, nullable | Up to 30 of file, line, column, function |
-| `app_version`, `app_build`, `variant`, `update_id`, `platform`, `os_version`, `phone_model`, `schema_version`, `form_version` | text or integer, nullable | As the check-in holds them |
+| `app_version`, `app_build`, `variant`, `platform`, `os_version`, `phone_model`, `schema_version`, `form_version` | text or integer, nullable | As the check-in holds them |
 | `detail` | jsonb, nullable | Numbers only, keys fixed per kind (`slowest_ms`, `median_ms`, `ok`, `failed`) |
 
 Indexes: (`received_at`); (`kind`, `code`, `received_at`); (`app_build`, `received_at`); (`device_id`, `received_at`). The server login cannot delete (Part 9). The per-phone daily `timing` rows stay; `timing` and `measure` rows (and S45's `session_health`) are pruned after 90 days by S02's retention function, which this migration grants DELETE on the table; no other kind is pruned (PA-35).
@@ -124,7 +124,7 @@ New `config` rows: `diag.events_per_device_hour` (60), `alert.sync_success_floor
 | --- | --- |
 | Route | `POST /v1/diagnostics` |
 | Class | `member`; action `own_data.use`, S23's derived row "a route serving only the caller's own data" (every role, scope own). No new action. The upload credential is not accepted (security.md section 4). |
-| Request | `events`: 1 to 20 items, body 16 KB at most. Each: `event_id` (uuid v4), `kind`, `code`, `count`, `occurred_at`, and any of `screen`, `error_name`, `frames`, `record_id`, `detail`, `phone_model`, `schema_version`, `form_version`. Build and platform come from the six headers. |
+| Request | `events`: 1 to 20 items, body 16 KB at most. Each: `event_id` (uuid v4), `kind`, `code`, `count`, `occurred_at`, and any of `screen`, `error_name`, `frames`, `record_id`, `detail`, `phone_model`, `schema_version`, `form_version`. Build and platform come from the five headers. |
 | Handling | Unknown keys are dropped and counted, never stored. Items past 20 are dropped. A key named `message` is always dropped. `member_id` and `device_id` come from the session, never from the body. |
 | Answer | `accepted`, `duplicate`, `dropped_fields` (numbers) |
 | Errors | `too_large` (413), `rate_limited` (429, above 60 events per phone an hour), `invalid` (422, not JSON or no `events`), the session answers of S05 |
@@ -181,7 +181,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 
 - [A] Every request of the interface suite produces exactly 1 log line with the fixed keys, and the schema test fails on an added key (1 planted case).
 - [A] `POST /v1/diagnostics`: 20 valid events are stored; an unknown key and a `message` key are dropped and counted; a repeated `event_id` gives 1 row; a 17 KB body gives `too_large`; the 61st event in an hour gives `rate_limited`.
-- [A] The five special callers (anonymous, switched off, frozen, replaced phone, upload credential) are refused, 5 of 5, and no row is written.
+- [A] The five special callers (anonymous, switched off, a locked owner (`frozen`), replaced phone, upload credential) are refused, 5 of 5, and no row is written.
 - [A] A forced server error writes 1 row with the class and frames and no message; a unique-key failure on a marked mobile number leaves 0 marked values in the row and the log.
 - [A] The reporter's output keys are a subset of the allow-list in 1,000 of 1,000 property cases, with 0 marked values.
 - [A] With 60 errors raised offline the waiting file holds 50; after the next check-in the server holds them and the file is empty.
@@ -214,7 +214,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 
 ## Completion conditions
 
-- The breach page draft names: the trigger; the first fifteen minutes; who decides (owners); the report to CERT-In within 6 hours and to the Data Protection Board without delay, with details within 72 hours; how families are told; what can be stopped at this point of the build (switch a member off, end sessions, stop the API); and that the freeze switches arrive in S41 and S47. It is marked a draft; S46 finishes it.
+- The breach page draft names: the trigger; the first fifteen minutes; who decides (owners); the report to CERT-In within 6 hours and to the Data Protection Board without delay, with details within 72 hours; how families are told; what can be stopped at this point of the build (switch a member off, end sessions, stop the API); and that the owner lock arrives in S41 and the extract freeze in S47. It is marked a draft; S46 finishes it.
 - The families' request page says: the family phones the named person; the request is written on the form with the household reference, the kind (correct or erase), the date it is logged and its due date, 90 days after that date (the limit of master plan Part 9; target 15 days); the technical team is told by reference only; a correction is applied and an erasure carried out with the tools of S38 and S39 as soon as they are on live, and always inside the limit; at 60 days, if S38 and S39 are not yet on live, the technical team tells the owners (S39's Handoff says how they reach live); nobody edits the database by hand; each request is logged in the app once S39 is live.
 - The G1 checklist in FIELD-VERIFICATION holds the lines "technical-team accounts are named, with two-step sign-in", "database access only by the logged route", "the breach page is drafted", "error reports carry no personal data (canary)", and "the off-site copy is encrypted to a key whose private half is off the database host".
 
@@ -259,6 +259,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-45, PA-46 (owner's decisions of 2026-12-22): no update values or update error in reports, five headers; the owner lock named.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the daily check prints eight numbers, without phones not seen; it reads `device_report` and `phone_event` (PA-29, PA-32).
 - 2026-12-21, planning session, no code: updated for PA-35 (owner's decisions of 2026-12-21): timing and measure rows pruned after 90 days; one criterion appended.
 - 2026-12-21: updated for PA-35 (owner's decisions of 2026-12-21): the pre-pilot load check and its four G1 rows; S51 repeats them at full size.

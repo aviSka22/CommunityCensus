@@ -14,6 +14,7 @@
 - The step-up proof: when the PIN is set, the phone registers a secret that the app releases only after a local PIN or fingerprint success. Each approval and each change to people or forms sends a keyed hash over a single-use server challenge and the request body. The server refuses the action without it.
 - No server-side session state ever stops PIN unlock or collection. Only sending and online screens wait for a sign-in.
 - Changed 2026-12-21 (PA-34, PA-36): the access token lasts 12 hours for sanchalakas and hobli leaders and 1 hour for other roles; every token issued for the last-used refresh token stays valid until one is first used; the phone also sends on the credential after `session_expired` and a suspension, so households never wait for a sign-in; the step-up secret is registered only with a fresh OTP and is asked for only by the list in security.md section 3; see ADR-0041 and ADR-0043.
+- Changed 2026-12-22 (PA-45): the suspension is replaced by the owner lock (`frozen`), for owners only; a locked owner's phone still sends on the credential; see [ADR-0050](0050-the-owner-lock-and-owner-changes-on-the-server.md).
 
 ## Reason
 

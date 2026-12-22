@@ -96,7 +96,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S26](stages/S26-phone-binding-sessions-pinning-inbox.md) | Phone binding, sessions, the pinned connection and the inbox | PLANNED | S16, S17, S19, S23, S25 |
 | [S27](stages/S27-member-lifecycle-held-list.md) | Member lifecycle and the held list | PLANNED | S23, S26 |
 | [S28](stages/S28-team-tab-organisations-viewing-switch.md) | Team tab, organisations and the viewing switch | PLANNED | S24, S25, S27 |
-| [S29](stages/S29-release-build-pipeline.md) | Release build pipeline, signing and over-the-air updates | PLANNED | S21, S26 |
+| [S29](stages/S29-release-build-pipeline.md) | Release build pipeline and signing | PLANNED | S21, S26 |
 | [S30](stages/S30-observability-pilot-readiness.md) | Observability baseline and pilot readiness | PLANNED | S03, S17, S22, S23, S29 |
 | [S31](stages/S31-demo-sign-in-phase3-pilot-build.md) | Demonstration sign-in, Phase 3 acceptance and the pilot build | PLANNED | S21, S28, S29, S30 |
 | [S32](stages/S32-pilot-two-taluks.md) | Pilot in two taluks, and its fixes (field stage, gate G1) | PLANNED | S31 |
@@ -113,7 +113,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S38](stages/S38-held-records-corrections.md) | Held records and corrections | PLANNED | S27, S33, S34, S37 |
 | [S39](stages/S39-withdrawals-erasure-family-requests.md) | Withdrawals, erasure and families' requests | PLANNED | S33, S34, S37, S38 |
 | [S40](stages/S40-quality-marker-verification-calls.md) | Quality marker and verification calls | PLANNED | S34, S35, S37, S38, S39 |
-| [S41](stages/S41-owner-alerts-digest-push-freeze.md) | Owner alerts, the daily digest, push and account freeze | PLANNED | S26, S33, S40 |
+| [S41](stages/S41-owner-alerts-digest-push-freeze.md) | Owner alerts, the daily digest, push and the owner lock | PLANNED | S26, S33, S40 |
 | [S42](stages/S42-status-card-ledger-checksum.md) | The status card and the ledger checksum to owners | PLANNED | S17, S33, S34, S41 |
 | [S43](stages/S43-register-rebuild-phase4-acceptance.md) | Register rebuild, recovery tests and Phase 4 acceptance | PLANNED | S36, S37, S38, S39, S40, S41, S42 |
 
@@ -130,7 +130,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S50](stages/S50-in-app-help-training.md) | In-app help and training material | PLANNED | S20, S21, S28, S39 |
 | [S51](stages/S51-load-performance-testing.md) | Load and performance testing | PLANNED | S44, S45, S47, S48, S49 |
 | [S52](stages/S52-security-testing-hardening.md) | Security testing and hardening | PLANNED | S46, S47, S49, S50 |
-| [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | Update rehearsal, upgrade tests and the device protocol | PLANNED | S29, S50, S51 |
+| [S53](stages/S53-update-rehearsal-upgrade-device-protocol.md) | Upgrade tests and the device protocol | PLANNED | S29, S50, S51 |
 | [S54](stages/S54-android-release-readiness-go-live.md) | Android release readiness and the go-live checklist | PLANNED | S51, S52, S53 |
 
 ## Phase 6. Announcements, form management and iPhone (master plan Stage 6)

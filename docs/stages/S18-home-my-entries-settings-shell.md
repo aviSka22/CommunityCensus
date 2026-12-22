@@ -24,7 +24,7 @@ Requirement codes delivered here: SY7; LA1 and LA2 (the in-app controls; the mec
 - My entries: one list with four fixed state chips and their counts; drafts with S13's 7-day highlight; Record view; Held or returned record; Change on a record that is On this phone; the summary view of a trimmed record; an online section of own entries that are not on this phone.
 - `GET /v1/me/entries`, the member's own entries from the server.
 - Settings shell (a list built from a row registry), Language, Theme and text size; `PUT /v1/me/language`.
-- Update available or required: the screen, the start-up gate, the Home notice with its date, and the guard on Add household after a grace period (PA-34).
+- Update available or required: the screen, the start-up gate, the notice that a newer version is in the store (driven only by the check-in's latest build, PA-46), the Home notice with its date, and the guard on Add household after a grace period (PA-34).
 
 **Out of scope.**
 
@@ -33,7 +33,7 @@ Requirement codes delivered here: SY7; LA1 and LA2 (the in-app controls; the mec
 - Inbox, unread count, important announcement: S26. Composing and muting: S55.
 - Correction request, returned reasons, the pre-filled request for `change_not_sent`: S38. Blanking an erased stub: S39.
 - An online read of a named record (matrix row "Own, if switched on"): S28.
-- Store links, the newer-build signal for directly installed APKs, staged roll-out: S29.
+- The latest-build and store-link fields in the check-in answer, and the direct link for APKs: S29.
 
 ## Dependencies and inputs
 
@@ -41,9 +41,9 @@ Requirement codes delivered here: SY7; LA1 and LA2 (the in-app controls; the mec
 
 - [S13](S13-drafts-consent-resume.md): drafts in the record store, the Resume draft screen, the 7-day highlight rule, draft discard, the Resume-or-Start-new rule on Add household.
 - [S16](S16-full-sync-engine.md): the sync engine: run-status events, Sync now, per-record state, the flags `stuck` and `change_not_sent`, `sync_attempt` rows, the `sign_in` pause, the Saved-to-Saved change move.
-- [S17](S17-checkins-secured-trim-reconciliation.md): check-in results in `phone_status` (last contact, server time, minimum app version, update channel), `server_status` of own records, the Secured and Trimmed states and what a trimmed stub keeps.
+- [S17](S17-checkins-secured-trim-reconciliation.md): check-in results in `phone_status` (last contact, server time, minimum app version), `server_status` of own records, the Secured and Trimmed states and what a trimmed stub keeps.
 
-Reached through those stages (each TESTED before this stage starts; not extra dependencies): S01 (update client, OpenAPI snapshot, emulator jobs), S02 (route registry, repeat-key helper, audit), S04 (components, theme and text-scale provider, screenshot harness), S05 (session, member name, language store, root navigator and gates, sign-in flow), S06 (record store, per-member database, count of other members' unsent records, the newer-structure refusal), S07 (the minimal Home this stage replaces), S08 (`household` rows).
+Reached through those stages (each TESTED before this stage starts; not extra dependencies): S01 (OpenAPI snapshot, emulator jobs), S02 (route registry, repeat-key helper, audit), S04 (components, theme and text-scale provider, screenshot harness), S05 (session, member name, language store, root navigator and gates, sign-in flow), S06 (record store, per-member database, count of other members' unsent records, the newer-structure refusal), S07 (the minimal Home this stage replaces), S08 (`household` rows).
 
 **Inputs and stand-ins.**
 
@@ -51,6 +51,7 @@ Reached through those stages (each TESTED before this stage starts; not extra de
 | --- | --- |
 | Kannada wording by a native writer (OQ-16) | Written in the session, marked awaiting review in `tools/i18n` |
 | Permanent store links (OQ-22, S29) | A placeholder link read from build configuration |
+| The check-in's latest build (S29) | A fixture sets `latest_build`, `latest_version` and `store_url` in `phone_status`; with none there, no available notice shows |
 | The reference phone, for timings | Emulator trend as a warning; the [F] rows wait for a person |
 | Logo and app name (D17) | S04's placeholders |
 
@@ -73,7 +74,7 @@ Reached through those stages (each TESTED before this stage starts; not extra de
 6. **Record view, and Held or returned record.** Read-only review rows from the stored revision. Change opens the record store's change draft (S16) and is disabled with "Sending now" while the record is in a request. A trimmed record shows the kept summary and the fixed line that its full details are stored safely. A held record shows Sent, "with your leader", and nothing to do (PA-34). A record with another flag shows the reason and what to do. Opening a record from My entries asks for an unlock, which S19 adds (PA-36); until then it opens directly.
 7. **Own entries from the server.** Build `GET /v1/me/entries` with its registry entry, snapshot and tests. In My entries, show rows that are not in the phone database under their own heading, with the fetch time.
 8. **Settings shell, Language, Theme and text size.** Rows come from a registry so later stages add a row without touching the layout; a row is never shown before its screen exists. Changes apply at once, with no restart. Build `PUT /v1/me/language`; an offline change is sent at the next contact.
-9. **Update status.** A service that reads the minimum app version from `phone_status` (S17) and the update client's "ready" state (S01). Build the screen in its two modes, the gate, the Home notice and the Add household guard. When the minimum rises above the build, the notice gives the date on which Add household will stop, and the guard waits until then: 14 days from when the phone first heard the higher minimum, kept in `phone_status` (engineering default). A minimum marked as protecting against a build that damages data has no grace period (PA-34).
+9. **Update status.** A service that reads from `phone_status` the minimum app version (S17) and the latest build, latest version and store link (filled by S29). It has no other input: the app is changed only by the store (PA-46, [ADR-0051](../decisions/0051-app-changes-go-through-the-stores.md)). Build the screen in its two modes, the gate, the Home notice and the Add household guard. When the minimum rises above the build, the notice gives the date on which Add household will stop, and the guard waits until then: 14 days from when the phone first heard the higher minimum, kept in `phone_status` (engineering default). A minimum marked as protecting against a build that damages data has no grace period (PA-34).
 10. **Wording, checks and documents.** Keys in both language files; screenshot and Maestro flows; the self-check screen of S09 gains "seed 500 records" and timings for Home, My entries and Record view; the documents under Documentation updates.
 
 ## Files and modules
@@ -117,7 +118,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 - **Home never shows a family's name.** It shows the member's own name and counts.
 - **Needs attention** on Home reads "2 families need attention" and opens My entries narrowed to that chip. A held household is not counted there: it reads "Sent, with your leader" (PA-34).
 - **Own count** reads as thanks, for example "Thank you. You have added 42 families." (engineering default wording key `home.thanks`; Kannada by a native writer).
-- **Update required** (the build is below the minimum for new collection): first a dated notice, "Please update by {date}", with Add household still working; after the grace period, or at once for a build that damages data, Add household is disabled with the reason (PA-34); Sync now, My entries and resuming an existing draft keep working; the screen has Update now and Continue. It is also where S06's "newer database than this app" refusal lands. **Update available** can be dismissed once per version; a downloaded update is applied only when no form is open.
+- **Update required** (the build is below the minimum for new collection): first a dated notice, "Please update by {date}", with Add household still working; after the grace period, or at once for a build that damages data, Add household is disabled with the reason (PA-34); Sync now, My entries and resuming an existing draft keep working; the screen has Update now and Continue. It is also where S06's "newer database than this app" refusal lands. **Update available** (a newer version is in the store) opens the store with one button and can be dismissed once per version; it never blocks anything.
 - **Language**: two choice rows. **Theme**: Light, Dark, Same as phone; default Light. **Text size**: Normal, Large, Extra large, with a sample sentence in Kannada.
 - Wording keys added under `home.*`, `syncDetails.*`, `entries.*`, `record.*`, `settings.*`, `update.*`, `tabs.*`. The four state words and the three answer words come from S04's glossary and are not redefined.
 - For `server_status` the app ships a label key for each of the six values with placeholder wording; S38 and S39 own the final wording and what the member is asked to do.
@@ -134,7 +135,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 
 ## Tests
 
-- **Unit (Jest).** `memberWord` for each of the seven engine states and each flag; counts; chip counts sum to the total; update-status decisions (below, at and above the minimum; update ready with a form open); preferences persist across restarts; last sync time shown in Indian time.
+- **Unit (Jest).** `memberWord` for each of the seven engine states and each flag; counts; chip counts sum to the total; update-status decisions (below, at and above the minimum; latest build above, equal and absent; dismissed version); preferences persist across restarts; last sync time shown in Indian time.
 - **Component (React Native Testing Library).** Five states of each screen; spoken names; every pressable at least 48 by 48; the list mounts only visible rows with fixture `entries-2000`.
 - **Screenshot matrix.** Home, Sync details, My entries, Record view (On this phone, Sent, trimmed), Held record, Settings, Language, Theme and text size, Update (both modes), Announcements placeholder: 2 languages, 2 themes, 3 sizes and 200 percent.
 - **Maestro, emulator.** `home-count`: save 3 offline, restart, change one, then sync; the Home count is compared with the database at each of the 4 points. `entries-states`: fixture `entries-mixed` (2 drafts, one 8 days old; 3 saved; 4 received; 1 held; 1 secured after a held answer with no release; 1 stuck; 1 change-not-sent; 2 trimmed) shows the right chip counts and views. `settings-switch`: language, theme and size change mid-form and the draft keeps every answer. `update-required`: minimum version raised by the server fixture.
@@ -152,7 +153,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 | Network drops while own entries load | The local list is untouched; the section says it needs network |
 | Reinstall or new phone | My entries starts empty; the own-entries section and the own count come from the server when online |
 | The minimum version rises while a form is open | The form finishes and saves; new households are blocked afterwards; upload is never blocked |
-| An update is ready while a form is open | It is not applied until no form is open or the next cold start |
+| A newer version is in the store while a form is open | Nothing interrupts the form; the notice shows on Home afterwards |
 | Language changed offline | Applied at once on the phone; sent to the server at the next contact |
 | Phone clock wrong | Last sync shows the server time heard at the last check-in |
 | A second member signs in on the phone | Home shows their own counts, and one line with the count of the other member's unsent records |
@@ -179,6 +180,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 - [F] On the reference phone with 500 records stored, the release build opens to Home in under 3 seconds (median of 10 cold starts).
 - [F] On the reference phone with 500 records stored, the self-check screen times the opening of My entries and of a Record view at under 1 second each (engineering default, matching the plan's limit for Add household).
 - [A] Home shows the own count as a thank-you line, and the slot for the second button is present and empty until S24 fills it; Home still shows no family's name (PA-37, PA-39).
+- [A] With `latest_build` above the build the available notice shows and its button opens the store link; with it equal or absent nothing shows; a dismissed version is not shown again (4 of 4; PA-46).
 
 ## Completion conditions
 
@@ -198,7 +200,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 - S19 receives: the Settings registry (App lock, Alert preferences, Sign out rows), the Home reminder slot, the waiting queries its reminders use, and the list of screens that show a named record (My entries list, Record view, Held or returned record).
 - S20 receives: the Settings registry (Practice row) and the read models that must never see a practice row.
 - S24 adds the Team tab to the tab shell. S25 completes the profile row and adds Profile and Privacy rows. S26 fills the Announcements tab, the unread count and the important-announcement slot, and may reuse the Update screen for its "update the app" case.
-- S23 maps both routes to matrix rows. S29 replaces the placeholder store link and adds the newer-build signal. S38 adds the correction request to the Record view and the final returned wording.
+- S23 maps both routes to matrix rows. S29 replaces the placeholder store link and fills the latest-build values from the check-in. S38 adds the correction request to the Record view and the final returned wording.
 - Stand-ins left: placeholder store link (S29, gate G1); Kannada awaiting review (gate G1); placeholder wording for `server_status` labels (S38, S39).
 
 ## Open decisions
@@ -207,8 +209,7 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 | --- | --- |
 | OQ-16 | Input with stand-in: Kannada written in the session, awaiting a native reader before G1 |
 | OQ-22 | Input with stand-in: placeholder store link until the permanent application ID is chosen (before G1) |
-| OQ-27 | Default adopted: signed over-the-air updates; the "available" mode reads the update client |
-| OQ-19 | Default adopted: the update channel arrives in the check-in answer |
+| OQ-27 | Closed by the owner (PA-46): store builds only; the "available" mode reads the check-in's latest build |
 
 ## Master plan sections implemented
 
@@ -235,4 +236,5 @@ All screens use the screen scaffold and components of S04. Offline: every screen
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): the available notice reads only the check-in's latest build; one criterion appended.
 - 2026-12-21, planning session, no code: updated for PA-34, PA-36, PA-37, PA-39 (owner's decisions of 2026-12-21): held reads Sent, dated update grace, helper slot, thanks, record unlock. Criteria 4, 8 and 13 rewritten in place; one appended.

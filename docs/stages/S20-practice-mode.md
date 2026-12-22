@@ -185,7 +185,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 
 - S21 receives the exclusion tests and runs them in the soak and upgrade tests (a leftover practice file must change nothing), and proves the S15 warnings, the S19 reminders and screenshot blocking together with practice.
 - S15's online duplicate helper reaches the collection flow through the collection context; the practice provider replaces it with a no-op, so no practice entry is checked against the server.
-- S29: the practice file is outside the publish guard, because it is recreated, never migrated.
+- S29: the practice file is outside the release checks on the phone database, because it is recreated, never migrated (no publish guard exists, PA-46).
 - S31 and S32: the pilot build contains practice, and pilot training uses it.
 - S50 adds the Help link to the Practice screen, shows the three rules after Finish practice, and makes its stills and video shot lists from practice screens.
 - Stand-ins left: Kannada awaiting review (gate G1).
@@ -225,4 +225,5 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): no publish guard; practice file outside release checks.
 - 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): no lock during a practice form; practice follows the new flow.

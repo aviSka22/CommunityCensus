@@ -4,7 +4,7 @@ Every screen in the first release: who sees it, how it is reached, how it behave
 
 **Offline column.** W: works fully offline. L: shows the last-fetched figures with their time. N: needs network and says so.
 
-**Roles column.** All: every member. L: hobli leaders and above. T: taluk leaders and above. A: admins and above. S: super admins and owners. O: owners. D: data team. P: members of the access panel (a duty, not a level; ADR-0042).
+**Roles column.** All: every member. L: hobli leaders and above. T: taluk leaders and above. A: admins and above. S: super admins and owners. O: owners. D: data team.
 
 ## Start-up gates
 
@@ -43,7 +43,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Home (profile row, Add household, second button "Add a helper" or "Add people" for leaders, own count as thanks, waiting count, needs-attention line, important announcement, reminders) | All | Tab | W | S18; profile row completed in S25; second button in S24 |
 | + Add a helper (number typed or from contacts, Add, Share; own invitations below it; no passcode, approval or limit, PA-37) | All | Home second button | N | S24 |
 | Sync details | All | Home waiting count | W | S18 |
-| Update available or required (a dated notice, then a grace period before Add household stops, PA-34) | All | Start-up gate; Home | W | S18 |
+| Update available or required (driven by the latest and minimum build in the check-in; its button opens the store, PA-46; when required, a dated notice, then a grace period before Add household stops, PA-34) | All | Start-up gate; Home | W | S18 |
 
 ## Collection
 
@@ -107,7 +107,7 @@ Opening the tab asks for an unlock (PA-36; S19). The landing has three fixed gro
 | + Expected households | T and above | Area overview | N | S34 |
 | Members list | L and above | Landing | N | S28 |
 | Member profile and activity | L and above | Members list | N | S28 |
-| + Member actions (ask to stop, move, end a role or change a number; confirm or refuse another leader's request; lost phone; undo your own addition within 30 days). Taking something away is asked by one and confirmed by the person or a higher leader (PA-38) | L and above | Member profile | N | S27 |
+| + Member actions (stop, restore, give or end a role, move, replace a leader, change a number, lost phone; undo your own addition within 30 days). One leader above the member does it alone, in one step (PA-44) | L and above | Member profile | N | S27 |
 | Invite | L and above | Home second button "Add people"; Landing; taluk card | N | S24 |
 | Pending invitations | L and above | Landing | N | S24 |
 | Organisations | S | Landing | N | S28 |
@@ -119,11 +119,10 @@ Opening the tab asks for an unlock (PA-36; S19). The landing has three fixed gro
 | Held records | T and above | Waiting for you | N | S27 list; S38 review |
 | Corrections and requests | T and above | Waiting for you | N | S38; families' requests in S39 |
 | Approvals, with "Asked by me" | Per kind | Waiting for you | N | S33 |
-| + Access panel cases (objections to a stop or a suspension; two agreeing votes decide) | P | Waiting for you | N | S33 |
 | + Verification calls | T and above | Waiting for you | N | S40 |
 | + Named data request | S | Landing | N | S47 |
 | + Weekly totals sheet | S | Landing; inbox | L | S47 |
-| + Emergency suspension (72 hours, reason and note; replaces the freeze, PA-38) | S | Member profile | N | S41 |
+| + Lock this owner's account, and Unlock (a note is needed to lock; PA-45) | O | Another owner's Member profile | N | S41 |
 
 ## Data team area, reached from the profile row on Home
 
@@ -146,13 +145,6 @@ Opening it asks for an unlock (PA-36; S19).
 | --- | --- | --- | --- | --- |
 | Status card | O, and one named super admin | Team landing status row | L | S42 |
 
-## For a person asked about or stopped
-
-| Screen | Roles | Reached from | Offline | Stage |
-| --- | --- | --- | --- | --- |
-| + A request about me (agree, or "This is a mistake") | All | Its notice in the inbox | N | S27 |
-| + "This is a mistake" (objection to a stop or a suspension, sent to the access panel; to the owners until S33) | All | The notice of the stop or suspension | N | S27 |
-
 ## What a notice opens
 
 | Kind | Opens |
@@ -163,9 +155,7 @@ Opening it asks for an unlock (PA-36; S19).
 | New form version | Inbox item |
 | New phone or security alert | Inbox item |
 | Approval waiting | Approvals |
-| A request about you (PA-38) | A request about me |
-| You were stopped or suspended (PA-38) | "This is a mistake" |
-| Access panel case waiting | Access panel cases |
+| Your access is paused (PA-44) | Inbox item, with no button: access is paused, your saved families are safe, please speak to your leader |
 | Announcement | Inbox item |
 
 There are no links into the app from outside it in the first release. The invitation link opens a web page with the store buttons, not the app.

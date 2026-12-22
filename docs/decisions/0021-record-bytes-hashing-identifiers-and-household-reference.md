@@ -31,5 +31,6 @@
 ## What follows from it
 
 - The byte-format version and the phone's schema version are constants of a build. An over-the-air update may not change either (ADR-0029).
+- Changed 2026-12-22 (PA-46): there are no over-the-air updates; both versions change only in a new store build; see [ADR-0051](0051-app-changes-go-through-the-stores.md).
 - The server keeps a projector, with tests, for every byte-format version ever released.
 - "Not asked" and "not answered" stay distinct from the phone through to the export.
