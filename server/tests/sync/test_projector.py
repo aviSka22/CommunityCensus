@@ -7,7 +7,7 @@ import struct
 import subprocess
 import traceback
 from dataclasses import fields, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
 
@@ -337,6 +337,15 @@ def test_the_submission_says_who_collected() -> None:
     payload = bytes_of("plain")
     rows = rows_of(payload, replace(arrival_of(payload), member_id=SOMEONE))
     assert as_data(rows.household) == {**PLAIN, "collected_by": str(SOMEONE)}
+
+
+def test_a_version_keeps_every_time_in_utc() -> None:
+    """A database may give it in another zone. A rebuild must write the same version again."""
+    payload = bytes_of("plain")
+    arrival = arrival_of(payload)
+    in_india = arrival.received_at.astimezone(timezone(timedelta(hours=5, minutes=30)))
+    rows = rows_of(payload, replace(arrival, received_at=in_india))
+    assert as_data(rows.household) == PLAIN
 
 
 def test_a_held_household_differs_in_nothing_else() -> None:
