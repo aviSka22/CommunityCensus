@@ -128,7 +128,7 @@ Every stage that adds or changes a screen must show, as [A] criteria: all five s
 
 **The matrix** (PA-52). A page entry is a screen, a state and a fixture, opened through a test-build route that forces the state.
 
-- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large.
+- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent.
 - The probe's three counts are 0 on every page: texts clipped, targets under 48 by 48, and words broken across lines.
 - Leaders' screens are also captured at 320 by 568, Extra large, Kannada. The small profile is an Android 7 (API 24) image with 2 GB of memory.
 - A change to `kn.json`, or to any file in `data/reference/forms/`, runs the matrix (S11's Form preview for a form file).

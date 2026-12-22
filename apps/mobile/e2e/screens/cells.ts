@@ -72,6 +72,16 @@ function edges(pages: readonly Page[]): Shot[] {
   ];
 }
 
+/**
+ * Every page that can be without a network, at 200 percent. On the small phone the strip that says
+ * so is as high as the page.
+ */
+function offlineLargest(pages: readonly Page[]): Shot[] {
+  return pages
+    .filter((page) => page.states.includes('offline'))
+    .map((page) => ({ page, state: 'offline', ...KANNADA_LARGEST, phoneScale: 2 }));
+}
+
 /** Kannada, Light, at Normal and at 200 percent: what the session opens and looks at. */
 function look(pages: readonly Page[]): Shot[] {
   return pages
@@ -86,7 +96,10 @@ export const PROFILES = {
   /** 411 by 914 points. */
   phone: { display: { width: 1080, height: 2400, density: 420 }, shots: matrix },
   /** 320 by 568 points: the smallest phone that the app supports. */
-  small: { display: { width: 640, height: 1136, density: 320 }, shots: edges },
+  small: {
+    display: { width: 640, height: 1136, density: 320 },
+    shots: (pages) => [...edges(pages), ...offlineLargest(pages)],
+  },
   /** 800 by 1280 points. */
   tablet: { display: { width: 1200, height: 1920, density: 240 }, shots: edges },
   /** 360 by 2560 points, so that a page is seen to its end. */
