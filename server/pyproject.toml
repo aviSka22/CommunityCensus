@@ -74,8 +74,8 @@ follow_untyped_imports = true
 [tool.pytest.ini_options]
 # What needs only a database. The others need ops/compose/stack, and have a job of their own.
 testpaths = [
-    "tests/core", "tests/db", "tests/forms", "tests/people", "tests/signin", "tests/sync",
-    "tests/load", "../tools",
+    "tests/areas", "tests/core", "tests/db", "tests/forms", "tests/people", "tests/signin",
+    "tests/sync", "tests/load", "../tools",
 ]
 pythonpath = [".", ".."]
 norecursedirs = ["fixtures", ".venv"]
