@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# The smoke load: 50 synthetic phones send households to one server process on a new database.
+#
+#   tools/load/smoke
+#
+# 20 records a second for two minutes must hold: no error, and 95 in 100 answers within a second.
+# Then the rate doubles until a step does not hold; how far it came is printed and is no gate
+# (PA-49). The table goes to standard output, the rest to standard error. About five minutes.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+folder="$(mktemp -d)"
+server=
+finish() {
+  local result=$?
+  if [[ -n "$server" ]]; then kill "$server" 2>/dev/null || true; wait "$server" || true; fi
+  if ((result)); then grep --max-count=20 -v '"level": "INFO"' "$folder/api.log" >&2 || true; fi
+  rm -r "$folder"
+}
+trap finish EXIT
+cd "$root/server"
+
+TMPDIR="$folder" "$root/tools/dev/db-prepare" --fresh communitycensus_load >"$folder/settings"
+port="$(python3 -c '
+import socket
+with socket.socket() as free:
+    free.bind(("127.0.0.1", 0))
+    print(free.getsockname()[1])')"
+set -a
+# shellcheck source=/dev/null
+. "$folder/settings"
+set +a
+export API_PORT="$port" OPERATOR_ID=load-smoke
+
+uv run --locked --quiet python -m app >"$folder/api.log" 2>&1 &
+server=$!
+ready() {
+  curl --silent --fail --noproxy '*' --output /dev/null "http://127.0.0.1:$port/v1/health/ready"
+}
+for _ in $(seq 60); do
+  if ready; then break; fi
+  kill -0 "$server" # it has given up: no use in waiting
+  sleep 1
+done
+ready
+"$root/tools/load/seed-phones" --count 50 "$folder/phones"
+
+# Locust has an environment of its own, so that the server and its tests never run beside it.
+LOAD_PHONES="$folder/phones" PYTHONPATH="$root" uv run --isolated --locked --only-group load \
+  locust --locustfile "$root/tools/load/locustfile.py" --headless --only-summary \
+  --users 50 --spawn-rate 50 --host "http://127.0.0.1:$port"

@@ -18,7 +18,8 @@ fi
 
 uv run --locked ruff check "${python[@]}"
 uv run --locked ruff format --check "${python[@]}"
-uv run --locked mypy --scripts-are-modules "${python[@]}"
+# With Locust's types. An environment of its own, so that Locust stays out of the project's.
+uv run --isolated --locked --group load mypy --scripts-are-modules "${python[@]}"
 if command -v shellcheck >/dev/null; then
   shellcheck "${shell_commands[@]}"
 elif [[ -n "${CI:-}" ]]; then

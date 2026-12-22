@@ -27,6 +27,8 @@ dev = [
     "types-boto3[s3]>=1.43,<2",
     "types-pyyaml>=6,<7",
 ]
+# Only for tools/load, which gives it an environment of its own.
+load = ["locust>=2.48,<3"]
 
 [tool.uv]
 package = false
@@ -62,7 +64,7 @@ files = ["app", "migrations", "tests"]
 mypy_path = "$MYPY_CONFIG_FILE_DIR/.."  # the tests use the synthetic data of tools/
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
-untyped_calls_exclude = ["fontTools"]
+untyped_calls_exclude = ["fontTools", "locust"]
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 
 [[tool.mypy.overrides]]
@@ -71,7 +73,7 @@ follow_untyped_imports = true
 
 [tool.pytest.ini_options]
 # What needs only a database. The others need ops/compose/stack, and have a job of their own.
-testpaths = ["tests/core", "tests/db", "tests/people", "tests/signin", "tests/sync", "../tools"]
+testpaths = ["tests/core", "tests/db", "tests/people", "tests/signin", "tests/sync", "tests/load", "../tools"]
 pythonpath = [".", ".."]
 norecursedirs = ["fixtures", ".venv"]
 addopts = "-ra --strict-markers --strict-config --numprocesses auto"

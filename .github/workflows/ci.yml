@@ -139,6 +139,30 @@ jobs:
         with:
           started: ${{ env.STARTED }}
 
+  # Synthetic phones send households to a server of the job's own. 20 records a second must hold.
+  # How far the rate goes above that is recorded and stops nothing (PA-49).
+  load-smoke:
+    needs: repo-checks
+    if: needs.repo-checks.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+        working-directory: server
+      - run: tools/load/smoke | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
   # The package as it is deployed: one image, the deploy script, the nightly copy and its restore.
   stack:
     needs: repo-checks

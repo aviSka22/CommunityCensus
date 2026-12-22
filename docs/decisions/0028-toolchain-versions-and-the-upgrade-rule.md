@@ -34,6 +34,7 @@
 | Signature check | `@noble/curves` 2.5.2, plain TypeScript | `package.json` |
 | Signing on the server (S08) | `cryptography` 51, for Ed25519, which the standard library of Python does not have. OpenSSL comes inside its wheel, so the image needs nothing more | `server/uv.lock` |
 | CI machines | GitHub Actions; `ubuntu-24.04`, and `macos-26` for the iPhone job; emulator images `google_apis` x86_64 of API 24 and API 37.2 (the newest stable one on 2026-12-22). Written on the day, **not yet proven**: no CI run could start (PROGRESS, "Waiting for the owner") | `.github/workflows/` |
+| Load on the server (S08) | Locust 2.48.0, in the dependency group `load` and an environment of its own. The image, the server and its tests never have it | `server/uv.lock` |
 | Contract | oasdiff 1.46.0, with the rules it is mild about raised to errors; types by openapi-typescript 7.13.0 | `tools/dev/tools.lock`; `tools/openapi/severity-levels.txt`; `package-lock.json` |
 | Scans | gitleaks 8.30.1 (secrets); osv-scanner 2.8.1 (both lockfiles); semgrep 1.190.0 with its public rules at one commit (our code) | `tools/dev/tools.lock`; `tools/scan/` |
 | Phone tools | Maestro 2.14.0; bundletool 1.18.3 | `tools/dev/tools.lock` |

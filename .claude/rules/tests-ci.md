@@ -81,6 +81,8 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | `apps/mobile/` | `npm ci`; `npm run lint`; `npm run format:check`; `npm run typecheck`; `npm test`; `npm run types:check`. `npm run doctor` and `npm run sdk-check` need Expo's servers |
 | Contract | `tools/openapi/write-snapshot --check`; `tools/openapi/self-test`; `tools/openapi/check-breaking` |
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
+| Receipts | `tools/keys/receipt-vectors` writes `data/reference/receipt/` again; `tools/keys/receipt-keypair <new file>` |
+| Load | `tools/load/smoke`: about five minutes, on a database of its own (CI job `load-smoke`); its phones come from `tools/load/seed-phones` |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
 | Design and language | `tools/design/contrast`; `tools/i18n/check`, `report`, `export-review`, `mark-reviewed`; `tools/phone/production-bundle` |
 | Phone | `tools/phone/android-build`, `android-size`, `android-smoke`, `member-files` with `tools/checks/locked-files`; `no-cipher`; `tools/checks/backup-exclusion <apk>`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, the sign-in flows `entry-flows`, and those of the form `form-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
@@ -97,7 +99,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 - `tools/phone/form-flows` goes through the form on an emulator. Its driver, `e2e/form/run.ts`, puts small flows together and gives them their values with `env`; what must fall within milliseconds goes over `adb`, and the test pages say what the store then holds. The driver is tested on a phone that is played, with a planted fault for each thing it must find (`form.test.ts`). A flow that is new or changed is read by `maestro check-syntax`.
 - Maestro types Kannada on Android by itself. Its `hideKeyboard` is the phone's Back there, so no flow uses it: `pressKey: Enter` closes the keyboard of a field of one line. CI's emulator shows 320 by 640 points unless it is given a profile, so a flow scrolls to what it taps, and closes the keyboard first: Maestro swipes from the middle of the screen, which is on the main button while the keyboard is open (S07).
 - Node 24 is needed, as `.nvmrc` says: it runs the drivers' TypeScript as it stands, and with Node 22 Jest does not end.
-- Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`.
+- Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`; a household as a phone sends it from `format1_records.py` there (S08).
 - A test that needs the database fails when there is none; it is never skipped (`server/tests/db/conftest.py`).
 - `marked_values` and `log_capture` (`server/tests/conftest.py`) prove that a route logs no content; `standard_error` checks the error shape.
 - A folder of server tests runs by default (`testpaths` in `server/pyproject.toml`) or in the `stack` job (`tools/checks/stack-tests`); a test fails when one runs in neither (S03). Tests of the `stack` job read the stack through `server/tests/stack_settings.py`.

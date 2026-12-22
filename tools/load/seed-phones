@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Enter synthetic members who are signed in, each on a phone of their own, and write what the
+# phones keep into a new file, one phone a line. The file holds their tokens: delete it after use.
+#
+#   tools/load/seed-phones --count 50 /tmp/phones
+#
+# Needs the settings of the server and OPERATOR_ID (named in ops/env/). On live it refuses.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export PYTHONPATH="$root/server:$root"
+exec uv run --project "$root/server" --locked --quiet python -m tools.load.seed_phones "$@"
