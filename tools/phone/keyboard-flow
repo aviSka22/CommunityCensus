@@ -3,7 +3,7 @@
 # stands whole above the open keyboard, on a question for text and on one for digits (S11, PA-52).
 #
 #   tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard
-set -euo pipefail
+set -Eeuo pipefail
 app_id="$1"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,10 +22,11 @@ must_be_open() {
   input="$(adb shell dumpsys input_method)"
   if [[ "$input" != *mInputShown=true* ]]; then
     echo "no keyboard is open on the question $1" >&2
-    exit 1
+    return 1
   fi
 }
 
+trap '"$root/tools/phone/explain-failure" "$app_id"' ERR
 trap 'adb shell wm size reset; adb shell wm density reset' EXIT
 # The profile "small" of apps/mobile/e2e/screens/cells.ts.
 adb shell wm size 640x1136
