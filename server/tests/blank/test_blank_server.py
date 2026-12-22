@@ -94,6 +94,24 @@ def test_a_missing_name_stops_it_before_the_migration(
     smoke(authority)
 
 
+def test_a_missing_file_is_made_from_the_example_and_its_names_are_asked_for(
+    server: Server, authority: Path
+) -> None:
+    server.shell("mv /etc/communitycensus/host.env /root/kept")
+    try:
+        said = server.run(*PROVISION, fails=True)
+        for name in ("PUBLIC_NAME", "ACME_DIRECTORY", "ACME_CONTACT"):
+            assert f"{name} is missing in host.env" in said
+        made = server.shell("cd /etc/communitycensus && stat -c '%a %U' host.env && cat host.env")
+        assert made.startswith("600 root\n")
+        assert [line for line in made.splitlines()[1:] if line and not line.startswith("#")] == [
+            "PUBLIC_NAME=", "ACME_DIRECTORY=", "ACME_CONTACT=",
+        ]  # fmt: skip
+    finally:
+        server.shell("mv /root/kept /etc/communitycensus/host.env")
+    smoke(authority)
+
+
 class Caller(threading.Thread):
     """Asks without a pause, each time over a new connection, as many phones would."""
 

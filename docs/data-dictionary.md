@@ -243,6 +243,8 @@ Rights: SELECT, INSERT, UPDATE
 | `updated_at` | timestamp with time zone | no | |
 | `updated_by` | text | no | The operator's account name, or `migration` |
 
+The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2).
+
 ### `job`
 
 Work for the worker. Pruned once finished.
@@ -278,6 +280,8 @@ Rights: SELECT, INSERT, UPDATE
 | `daily_at` | time without time zone | yes | Indian time |
 | `enabled` | boolean | no | |
 | `last_slot` | timestamp with time zone | yes | The slot last queued, so none is queued twice |
+
+The row `backup.nightly_copy` (S03) runs daily at 01:30 Indian time. The worker switches it on or off when it starts: on where `OFFSITE_BUCKET` is set.
 
 ### `backup_run`
 

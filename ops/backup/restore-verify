@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Prove that a nightly copy can be restored and holds what its manifest says.
+#
+#   sudo --preserve-env=PGPASSWORD ops/backup/restore-verify <manifest key> <private key file> <target>
+#
+# The manifest key is what `ops backup nightly-copy` printed. The target is the address of an
+# empty database made for this one run, with its admin account; its password goes into PGPASSWORD.
+# The target is dropped at the end, whatever the result. The private key is brought by a key
+# holder for this run and must not stay on the server: it is read here and copied to memory only.
+#
+# From the environment: CENSUS_SETTINGS, COMPOSE_FILE, COMPOSE_PROJECT_NAME and OPERATOR_ID, as
+# for ops/deploy/deploy.
+set -euo pipefail
+usage="usage: ops/backup/restore-verify <manifest key> <private key file> <target address>"
+manifest="${1:?$usage}" key="${2:?$usage}" target="${3:?$usage}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+export CENSUS_SETTINGS="${CENSUS_SETTINGS:-/etc/communitycensus}"
+export COMPOSE_FILE="${COMPOSE_FILE:-$here/compose/live.yaml}"
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-communitycensus}"
+export OPERATOR_ID="${OPERATOR_ID:-${SUDO_USER:-$(id -un)}}"
+export PGPASSWORD="${PGPASSWORD:-}"
+CENSUS_IMAGE="$(CENSUS_IMAGE=none docker compose ps --quiet worker | xargs docker inspect --format '{{.Image}}')"
+export CENSUS_IMAGE
+
+folder="$(mktemp -d -p /dev/shm)"
+trap 'rm -rf "$folder"' EXIT
+chmod 755 "$folder"
+# The container's account reads it, and nobody else.
+install --owner 10001 --group 10001 --mode 400 "$key" "$folder/backup.key"
+docker compose --progress quiet run --rm --no-deps -T --env PGPASSWORD --env OPERATOR_ID \
+  --volume "$folder:/key:ro" worker \
+  ops restore verify --manifest "$manifest" --private-key-file /key/backup.key --target "$target"

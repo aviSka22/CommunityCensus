@@ -1,6 +1,7 @@
 """The package as it is deployed. Each test leaves the stack as it found it."""
 
 import json
+import os
 import secrets
 import ssl
 import subprocess
@@ -18,7 +19,7 @@ from tools.synthetic.submissions import append_submissions
 from app.core import audit
 from app.core.actor import SYSTEM, acting_as
 from app.core.db import transaction
-from tests.stack.conftest import in_stack, run
+from tests.stack.conftest import ROOT, in_stack, run
 from tests.stack_settings import FOLDER, container, from_host, image_in_service
 
 NAME = "api.example.org"
@@ -197,21 +198,16 @@ def nightly_copy() -> str:
 
 
 def restore_verify(manifest: str) -> str:
-    """In a container of its own, which alone sees the private key."""
+    """Into a new database on the stack's own server, which must be gone afterwards."""
     settings = dict(line.split("=", 1) for line in (FOLDER / "db.env").read_text().splitlines())
     target = f"target_{secrets.token_hex(4)}"
     with psycopg.connect(from_host()["DATABASE_URL_ADMIN"], autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target)))
         said = subprocess.run(
-            ["docker", "run", "--rm", "--read-only", "--network", "census-stack_default",
-             "--env-file", str(FOLDER / "server.env"), "--env", "BACKUP_SCRATCH_DIR=/scratch",
-             "--env", "OPERATOR_ID=synthetic", "--env", "PGPASSWORD",
-             "--tmpfs", "/scratch:uid=10001,mode=700",
-             "--volume", f"{FOLDER / 'backup.key'}:/backup.key:ro", image_in_service(),
-             "ops", "restore", "verify", "--manifest", manifest,
-             "--private-key-file", "/backup.key", "--target", f"postgresql://postgres@db/{target}"],
-            env={"PATH": "/usr/bin:/bin", "PGPASSWORD": settings["POSTGRES_PASSWORD"]},
-            check=True, stdout=subprocess.PIPE, text=True,
+            ["ops/compose/stack", "run", "ops/backup/restore-verify", manifest,
+             str(FOLDER / "backup.key"), f"postgresql://postgres@db/{target}"],
+            env={**os.environ, "PGPASSWORD": settings["POSTGRES_PASSWORD"]},
+            check=True, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         ).stdout  # fmt: skip
         left = admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", [target]).fetchone()
     assert left is None

@@ -38,7 +38,7 @@ make_settings() {
   cp keys/key.pem tls/key.pem
   cp tls/certificate.pem authority.pem
   # The containers run as another user. The folder above keeps everyone else out.
-  chmod 755 tls && chmod 644 tls/* backup.key
+  chmod 755 tls && chmod 644 tls/*
 
   cat > db.env <<ENV
 POSTGRES_PASSWORD=$admin

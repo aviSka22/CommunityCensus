@@ -57,4 +57,11 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 
 ## Conventions added during implementation
 
-None yet.
+- **The whole package in one command** (S03): `tools/checks/stack-tests` builds the image, starts the stack, deploys, copies, restores, sets up a blank server and scans; `--keep` leaves the stack running. By hand: `ops/compose/stack up [image]`, `down`, and `run <command>` with its environment. Its settings and throwaway secrets lie in `~/.cache/communitycensus-stack/`, never in the repository folder.
+- **On a server** (S03): `ops/deploy/provision test|live` from a package of `ops/image/build --package`; `ops/deploy/deploy <image>` for a release; `ops/smoke/run <name>` from anywhere.
+- **Commands of the technical team** (S03): `docker exec -e OPERATOR_ID=<name> <worker> entry ops status | backup nightly-copy | settings check`; `ops/backup/restore-verify <manifest> <private key file> <target>`. A new one is a function in `server/app/core/ops/cli.py`; each use is an audit entry, the result goes to standard output and the log to standard error.
+- **A manifest exists only for a copy that was read back** (S03). A step of a run fails through `with step("name"):`, which turns every error into a step and a code; the text of an error, which can hold an address or a row, goes nowhere.
+- **A password never stands on a command line** (S03): a program of PostgreSQL gets its address from `postgres_environment()`.
+- **The copy holds every schema that a `census_` role owns** (S03), and only PostGIS among the extensions. A new extension must be added to `pg_dump`'s options in `backup.py` and to the bootstrap step.
+- **A database's admin is no superuser on a host** (S03): what needs one more right is granted in `migrations/bootstrap/`, and `tests/recovery/test_hosted_admin.py` proves the whole way without a superuser.
+- **A new timer** (S03) is a `.service` and a `.timer` in `ops/timers/`; `provision` installs whatever stands there.

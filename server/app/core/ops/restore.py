@@ -35,12 +35,13 @@ from migrations.bootstrap import around_a_restore
 KIND = "restore_verify"
 _FORMAT_VERSIONS = {1}
 
-# Anything of our own at all: a table, a sequence, a type or a function outside an extension.
+# A table, view or sequence that no extension brought. A provider's own extensions may be there.
 _HOLDS_SOMETHING = """
     SELECT EXISTS (
         SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast'
-          AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = c.oid AND d.deptype IN ('e', 'i'))
+        WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+          AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast'
+          AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'e')
     )
 """
 # The facts that must be equal. The versions of the two servers may differ.
@@ -160,13 +161,12 @@ class RestoreVerify:
     def _compare(manifest: dict[str, Any], target: _Target) -> None:
         """As the application's own login, which also proves that its rights came back."""
         as_app = target.as_role("census_app")
-        with psycopg.connect(as_app, connect_timeout=10) as connection:
-            with step("counts"):
-                facts = asdict(read_facts(connection))
-            for name, fields in _SAME:
-                with step(name):
-                    if any(facts[field] != manifest[field] for field in fields):
-                        raise CodeError("differs_from_manifest")
+        with step("counts"), psycopg.connect(as_app, connect_timeout=10) as connection:
+            facts = asdict(read_facts(connection))
+        for name, fields in _SAME:
+            with step(name):
+                if any(facts[field] != manifest[field] for field in fields):
+                    raise CodeError("differs_from_manifest")
         engine = create_engine(
             "postgresql+psycopg://", creator=lambda: psycopg.connect(as_app), poolclass=NullPool
         )

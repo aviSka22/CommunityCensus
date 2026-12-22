@@ -92,3 +92,4 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 - Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`.
 - A test that needs the database fails when there is none; it is never skipped (`server/tests/db/conftest.py`).
 - `marked_values` and `log_capture` (`server/tests/conftest.py`) prove that a route logs no content; `standard_error` checks the error shape.
+- A folder of server tests runs by default (`testpaths` in `server/pyproject.toml`) or in the `stack` job (`tools/checks/stack-tests`); a test fails when one runs in neither (S03). Tests of the `stack` job read the stack through `server/tests/stack_settings.py`.

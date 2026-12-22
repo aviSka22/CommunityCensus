@@ -23,9 +23,11 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'A census role has more rights than it may have. Take them away first.';
     END IF;
-    -- A hosted admin is no superuser, so it must belong to the role whose defaults it sets.
+    -- A hosted admin is no superuser, so it must belong to the role whose defaults it sets. The
+    -- check of a restore looks at the copy as census_app, and inherits nothing from it.
     IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
         EXECUTE format('GRANT census_release TO %I WITH INHERIT TRUE, SET TRUE', current_user);
+        EXECUTE format('GRANT census_app TO %I WITH INHERIT FALSE, SET TRUE', current_user);
     END IF;
 END
 $$;

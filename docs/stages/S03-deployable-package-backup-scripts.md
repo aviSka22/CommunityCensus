@@ -263,7 +263,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [x] 10 Schedule and worker job
 - [x] 11 Status and smoke
 - [x] 12 CI `stack` job and nightly schedule
-- [ ] 13 Documents
+- [x] 13 Documents
 - [x] 14 Live compose file, `provision`, certificate renewal
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
@@ -275,8 +275,16 @@ Engineering choices made here, each open to change:
 - `GET /v1/health/ready` names the failed checks in `error.fields` of its 503 (`path` is the check, `reason` is `check_failed`). A test of S02 had wanted no name in the answer; no document asked for that, and the criterion here asks for the name, so the test now requires it.
 - `FILE_STORE_BUCKET` is a folder when `FILE_STORE_KIND` is `local`, and `local` is refused outside development.
 - `IMAGE_DIGEST` is one more setting than activity 1 lists; the deploy script writes it, and the manifest carries it.
+- Two revisions instead of one: 0004 makes `backup_run`; 0005 gives `census_app` SELECT on sequences, which `pg_dump` needs. 0004 was already pushed, so it stays as it is.
+- The stand-in store is Versity's S3 gateway, not MinIO, whose image can no longer be pulled (ADR-0030).
+- The stack's settings and throwaway keys lie outside the repository folder, in `~/.cache/communitycensus-stack/`, because the secret scan found them inside it.
+- The copy holds the schemas owned by a `census_` role. The PostGIS image brings others, and a provider may too.
+- The restore's target password comes from `PGPASSWORD`, never from the command line. `ops/backup/restore-verify` (not in the file list above) is the one command a key holder runs; it keeps the private key in memory only.
+- `provision` takes Docker and certbot from Ubuntu's own packages, so that Ubuntu's security updates cover them. CI proves it on Ubuntu 26.04.
+- The bootstrap step lets a provider's admin switch to `census_app`, because the restore check looks at the copy as that login. A test runs the whole way with an admin that is no superuser. It also found that a provider's own extensions made an empty target look full.
 
 Session log (newest first):
 
+- 2026-12-22: built, activities 1 to 14, in the order 1, 2, 4, 6, 7, 3, 5, 8 to 12, 14, 13.
 - 2026-12-22: sign-off review (PA-50, PA-51): live compose file, `provision`, renewal timer, first-deploy checklist, rollback after a migration.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): no update signing key in the secrets inventory.

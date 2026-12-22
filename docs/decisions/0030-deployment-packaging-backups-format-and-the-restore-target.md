@@ -15,6 +15,8 @@
 - A restore of live data goes to a restore target: a short-lived, isolated database inside the live account, unreachable by test builds, destroyed after the run with the destruction logged (PA-13).
 - An automated restore-and-verify runs weekly. The full drill runs monthly.
 
+- Changed 2026-12-22 (PA-50; engineering defaults chosen in S03): the copy is encrypted with age 1.4.0 to an X25519 key; both stores are reached with boto3; the stand-in store is Versity's S3 gateway 1.12.0, pinned by digest, because MinIO no longer publishes an image that can be pulled; the certificate comes by certbot from Ubuntu's own packages, and pebble stands in for the authority.
+
 ## Reason
 
 - Packaging is not orchestration. One image keeps CI and live identical and makes roll-back the previous image.
