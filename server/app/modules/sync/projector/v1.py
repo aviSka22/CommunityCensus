@@ -78,6 +78,8 @@ def _household(arrival: Arrival, record: Record1) -> HouseholdRow:
         device_id=arrival.device_id,
         collected_at=record.saved_at,
         received_at=arrival.received_at,
+        consent_at=record.consent.at,
+        consent_notice_version=record.consent.notice_version,
         consent_contact=_yes_or_no(answers, "consent_contact"),
         respondent_person_id=_person_id(answers, "respondent"),
         form_version=record.form_version,
