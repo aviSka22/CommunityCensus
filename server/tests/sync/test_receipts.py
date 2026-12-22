@@ -138,7 +138,14 @@ def test_the_signer_does_not_show_its_key() -> None:
     assert SETTING.get_secret_value() not in f"{signer!r} {vars(signer)}"
 
 
-@pytest.mark.parametrize("wrong", ["", "AAAA", "no base64 at all!", "ಕೀಲಿ", "A" * 86 + "=="])
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        "", "AAAA", "no base64 at all!", "ಕೀಲಿ", "A" * 86 + "==",
+        # A good one with a stray character in it: refused, not read as if it were not there.
+        "A" * 20 + "!" + "A" * 23 + "=",
+    ],
+)  # fmt: skip
 def test_a_key_of_the_wrong_form_is_refused_without_a_word_of_it(wrong: str) -> None:
     with pytest.raises(ValueError, match=r"^not (base64|32 bytes)$") as refused:
         ReceiptSigner(SecretStr(wrong))
