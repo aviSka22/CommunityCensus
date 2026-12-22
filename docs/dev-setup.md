@@ -87,6 +87,13 @@ ops/compose/stack down
 
 A kill test prints its seed; `KILL_SEED=<number>` before the command makes the same kills again. `tools/fixtures/replay` asks today's server what the app of every earlier phase asked.
 
+With an emulator or a phone on `adb` and a test build on it, the same is tried through the app itself. The app has to be built with `API_BASE_URL=https://localhost:8443` and with the authority and the receipt key that the first command makes; `tools/phone/job-server` says how (**not run there**):
+
+```
+tools/phone/job-server authority out/server
+tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync
+```
+
 ## Test people
 
 ```
