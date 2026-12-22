@@ -35,9 +35,9 @@ jest.mock('../components/structure/InSight', () => {
     '../components/structure/InSight',
   );
   const Recorded: typeof actual.InSight = (props) => {
-    const look = props.look as { readonly at: string } | null;
+    const look = props.look as { readonly key: string } | null;
     useEffect(() => {
-      if (look !== null) mockLooks.push(look.at.trim());
+      if (look !== null) mockLooks.push(look.key.trim());
     }, [look]);
     return createElement(actual.InSight, props);
   };
@@ -295,6 +295,71 @@ describe('after an answer of one tap', () => {
     await press('choice-bicycle');
     expect(mockLooks).toEqual([]);
   });
+});
+
+describe('a question that the screen wants to show', () => {
+  const beginsAt = (at: string, person: string | null = null) => ({ look: { at, person } });
+
+  it('comes into sight, with the card of its person and what is wrong with it', async () => {
+    const start = birth({ age: 121 });
+    const { show } = await draw(VERSION_1, start, 'members', beginsAt('birth', 'p1'));
+    expect(mockLooks).toEqual(['p1 birth']);
+    expect(show.mock.calls).toEqual([['p1']]);
+    const problem = translate('en', 'check.hard.age_over_120');
+    expect(errors()).toEqual([problem]);
+    expect(spoken.mock.calls).toEqual([[expect.stringContaining(problem)]]);
+  });
+
+  it('has only its own problem shown, and none where nothing is wrong', async () => {
+    const start = answered(FAMILY, null, 'mobile', '0123');
+    const { show } = await draw(VERSION_1, start, 'household', beginsAt('ration_card'));
+    expect(mockLooks).toEqual(['ration_card']);
+    expect(errors()).toEqual([]);
+    expect(show).not.toHaveBeenCalled();
+    expect(spoken).not.toHaveBeenCalled();
+  });
+
+  it('is looked for once, and again for each new object', async () => {
+    const page = (look: FormStepProps['look']) => (
+      <FormStep
+        page="household"
+        title="gallery.title"
+        state="ready"
+        offline={false}
+        step="household"
+        definition={VERSION_1}
+        given={FAMILY}
+        today={TODAY}
+        passed={[]}
+        onAnswer={jest.fn()}
+        onNext={jest.fn()}
+        look={look}
+      />
+    );
+    const look = { at: 'mobile', person: null };
+    const { rerender } = await renderIn({}, page(look));
+    await rerender(page(look));
+    expect(mockLooks).toEqual(['mobile']);
+    await rerender(page({ ...look }));
+    await rerender(page(null));
+    expect(mockLooks).toEqual(['mobile', 'mobile']);
+  });
+});
+
+it('an option can be left out for one person, and is still offered to another', async () => {
+  const start = draftOf({}, person('p1'), person('p2'));
+  const leavesOut: FormStepProps['leavesOut'] = ({ code }, id) =>
+    code === 'relation' && id !== 'p1' ? ['head'] : [];
+  await draw(VERSION_1, start, 'members', { leavesOut });
+  const offered = async (at: number) => {
+    const field = screen.getAllByTestId('field-relation')[at];
+    if (field === undefined) throw new Error('no field');
+    await userEvent.press(field);
+    const heads = screen.queryAllByTestId('choice-head').length;
+    await press('close');
+    return heads;
+  };
+  expect([await offered(0), await offered(1)]).toEqual([1, 0]);
 });
 
 describe('the soft checks', () => {

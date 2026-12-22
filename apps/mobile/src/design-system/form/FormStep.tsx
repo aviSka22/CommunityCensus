@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { useLanguage, useSay, useSpoken, type Words } from '@/i18n';
@@ -40,6 +40,12 @@ export interface PeopleOnPage {
   readonly problems: readonly HardProblem[];
 }
 
+/** One question of the household, or of a person. */
+export interface QuestionOnPage {
+  readonly at: string;
+  readonly person: string | null;
+}
+
 export interface FormStepProps extends Pick<
   ScreenStatesProps,
   'state' | 'error' | 'offline' | 'top'
@@ -59,6 +65,10 @@ export interface FormStepProps extends Pick<
   /** Who can be the answer where the form asks who; all of the family where it is left out. */
   readonly people?: readonly Choice[];
   readonly lastSubCommunity?: string | null;
+  /** The options that are not offered here, by their codes. One that is held still shows. */
+  readonly leavesOut?: (question: Question, person: string | null) => readonly string[];
+  /** Brings a question into sight, with its problem if it has one. Each new object looks again. */
+  readonly look?: QuestionOnPage | null;
   /** The draft takes every change at once. `person` is null for a question of the household. */
   readonly onAnswer: (question: Question, person: string | null, answer: Answer) => void;
   readonly onLeave?: (question: Question, person: string | null) => void;
@@ -91,6 +101,8 @@ function Page({
   isOnThisPhone,
   people,
   lastSubCommunity,
+  leavesOut,
+  look = null,
   onAnswer,
   onLeave,
   passed,
@@ -105,7 +117,8 @@ function Page({
   const spoken = useSpoken();
   /** The questions whose problem the member was told of. */
   const [told, setTold] = useState<ReadonlySet<string>>(new Set());
-  const [look, setLook] = useState<{ readonly at: string } | null>(null);
+  const [inSight, setInSight] = useState<{ readonly key: string } | null>(null);
+  const [looked, setLooked] = useState<QuestionOnPage | null>(null);
   const [justChosen, setJustChosen] = useState<readonly [Question, string | null] | null>(null);
   const [asking, setAsking] = useState<readonly SoftProblem[]>([]);
 
@@ -137,8 +150,25 @@ function Page({
       .slice(asked.findIndex((one) => one.code === code) + 1)
       .find((one) => isOpen(one, person));
     setJustChosen(null);
-    if (next !== undefined) setLook({ at: keyOf(next.code, person) });
+    if (next !== undefined) setInSight({ key: keyOf(next.code, person) });
   }
+
+  if (look !== looked) {
+    setLooked(look);
+    if (look !== null) {
+      const key = keyOf(look.at, look.person);
+      setTold((before) => new Set([...before, key]));
+      setInSight({ key });
+    }
+  }
+  const show = useEffectEvent(({ at, person }: QuestionOnPage) => {
+    if (person !== null) onShow?.(person);
+    const problem = hard.find((one) => one.question === at && one.person === person);
+    if (problem !== undefined) speak(problem);
+  });
+  useEffect(() => {
+    if (look !== null) show(look);
+  }, [look]);
 
   function speak({ question, words }: HardProblem) {
     const label = definition.questions.find(({ code }) => code === question)?.label[language];
@@ -148,7 +178,7 @@ function Page({
   function change(question: Question, person: string | null, answer: Answer) {
     const key = keyOf(question.code, person);
     setTold((before) => new Set([...before].filter((one) => one !== key)));
-    setLook(null);
+    setInSight(null);
     onAnswer(question, person, answer);
   }
 
@@ -169,7 +199,7 @@ function Page({
     const [first] = hard;
     if (first !== undefined) {
       setTold(new Set(hard.map(({ question, person }) => keyOf(question, person))));
-      setLook({ at: keyOf(first.question, first.person) });
+      setInSight({ key: keyOf(first.question, first.person) });
       if (first.person !== null) onShow?.(first.person);
       return speak(first);
     }
@@ -189,7 +219,7 @@ function Page({
     const key = keyOf(question.code, person);
     const problem = hard.find((one) => keyOf(one.question, one.person) === key);
     return (
-      <InSight key={key} look={look?.at === key ? look : null}>
+      <InSight key={key} look={inSight?.key === key ? inSight : null}>
         <QuestionField
           definition={definition}
           question={question}
@@ -200,6 +230,7 @@ function Page({
           onLeave={() => leave(question, person)}
           people={people ?? everyone}
           lastSubCommunity={lastSubCommunity}
+          leftOut={leavesOut?.(question, person)}
         />
       </InSight>
     );

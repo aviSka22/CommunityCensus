@@ -183,6 +183,16 @@ describe('a retired option', () => {
   });
 });
 
+it('an option that is left out is not offered, and still shows where an answer holds it', async () => {
+  const props = { leftOut: ['bpl', 'none'] };
+  await draw(VERSION_1, 'ration_card', { ...props, answer: 'none' });
+  const offered = (question(VERSION_1, 'ration_card').options ?? [])
+    .filter(({ code }) => code !== 'bpl')
+    .map(({ en }) => en);
+  expect(radios()).toEqual(offered);
+  expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName('No card');
+});
+
 describe('what is typed', () => {
   it.each([
     ['q003', 'number-pad'],

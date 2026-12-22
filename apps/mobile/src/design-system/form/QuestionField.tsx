@@ -42,9 +42,14 @@ export interface QuestionFieldProps {
   readonly people?: readonly Choice[];
   /** The sub-community that stands first in its list: the one that was used last. */
   readonly lastSubCommunity?: string | null;
+  /** The codes of the options that are not offered here. */
+  readonly leftOut?: readonly string[];
 }
 
-interface FieldProps extends Omit<QuestionFieldProps, 'definition' | 'question' | 'problem'> {
+interface FieldProps extends Omit<
+  QuestionFieldProps,
+  'definition' | 'question' | 'problem' | 'leftOut'
+> {
   readonly code: string;
   readonly around: QuestionProps & { readonly testID: string };
   readonly choices: readonly Choice[];
@@ -172,13 +177,22 @@ const BY_TYPE: Readonly<Record<Question['type'], ComponentType<FieldProps>>> = {
   sub_community: SubCommunity,
 };
 /** One question of a form, drawn by its type, with what is wrong beside it. */
-export function QuestionField({ definition, question, problem, ...props }: QuestionFieldProps) {
+export function QuestionField({
+  definition,
+  question,
+  problem,
+  leftOut = [],
+  ...props
+}: QuestionFieldProps) {
   const language = useLanguage();
   const { code, type, label, mandatory } = question;
   const held = chosenIn(props.answer);
-  // A retired option is not offered, but an answer that holds one still shows it.
+  // An answer that holds an option which is retired or left out still shows it.
   const choices = optionsOf(definition, question)
-    .filter((option) => option.retired !== true || held.includes(option.code))
+    .filter(
+      ({ code: option, retired }) =>
+        held.includes(option) || (retired !== true && !leftOut.includes(option)),
+    )
     .map(({ code: id, kn, en }) => ({
       id,
       words: { text: language === 'kn' ? kn : en },
