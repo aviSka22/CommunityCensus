@@ -21,6 +21,13 @@ export const screenNow = () => `${shell(`${LOOK}; cat ${SCREEN} 2>/dev/null || t
 export const openAddress = (address: string, appId: string) =>
   shell(`am start -a android.intent.action.VIEW -d '${address}' ${appId}`);
 
+/**
+ * The self-check screen reads again only where the link is another one than the last. The last may
+ * be of a flow that ran before.
+ */
+let links = Date.now();
+export const selfCheckPage = (query = '') => `self-check?${query}n=${(links += 1)}`;
+
 export type Log = ReturnType<typeof followLog>;
 
 /** Follows what the app writes to the phone's log, from now on. */

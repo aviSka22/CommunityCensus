@@ -10,8 +10,12 @@ import { fault, keep, phone, save, say, spoken, told } from './fake-phone.mjs';
 const WRITTEN_MS = 230;
 const [verb, ...rest] = process.argv.slice(2);
 
-function open(page, household) {
-  if (fault === 'nothing shows') return;
+function open(address) {
+  // The page that is open already is not opened again.
+  if (fault === 'nothing shows' || address === phone.address) return;
+  phone.address = address;
+  const [page, query] = address.split('?');
+  const household = new URLSearchParams(query).get('household');
   phone.screen = page;
   if (page === 'self-check') {
     say(`timing add_household ${phone.added} 412`);
@@ -28,6 +32,7 @@ function open(page, household) {
 }
 
 function kill(wait) {
+  phone.address = null;
   phone.kills += 1;
   const isWritten =
     fault === 'always late' || (fault !== 'always early' && Number(wait) * 1000 > WRITTEN_MS);
@@ -44,10 +49,11 @@ function screen() {
 
 function shell(command) {
   told(command);
-  const [, page, household] = /am start .*:\/\/([\w-]+)(?:\?household=(\d+))?'/.exec(command) ?? [];
+  const [, address] = /am start .*:\/\/(.*)'/.exec(command) ?? [];
   const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
   const [, mode] = /airplane-mode (\w+)/.exec(command) ?? [];
-  if (page !== undefined) open(page, household);
+  if (address !== undefined) open(address);
+  else if (command.startsWith('am force-stop')) phone.address = null;
   else if (after !== undefined) kill(after - before);
   else if (command.startsWith('date')) {
     save();
@@ -71,6 +77,7 @@ if (verb === 'logcat') {
   else if (verb === 'reboot') {
     told('reboot');
     phone.start += 1;
+    phone.address = null;
     if (fault === 'lost at the restart') phone.records -= 1;
   } else process.stdout.write('a picture');
   keep();

@@ -1,7 +1,7 @@
 /** The running phone and the app on it, as the flows of the form need them. */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { adb, followLog, openAddress, screenNow, shell } from '../adb.ts';
+import { adb, followLog, openAddress, screenNow, selfCheckPage, shell } from '../adb.ts';
 
 import type { Held } from './kills.ts';
 import { filledIn, heldIn, middleOf, timingIn, type Spot, type Timing } from './said.ts';
@@ -17,14 +17,15 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
   const log = followLog();
   async function open<Said>(page: string, read: (words: readonly string[]) => Said | null) {
     const said = await log.after(() => openAddress(`${appId}://${page}`, appId), read, PATIENCE_MS);
-    if (said === null) throw new Error(`${page} did not show. The log says:\n${log.recent()}`);
-    return said;
+    if (said !== null) return said;
+    const [name] = page.split('?');
+    throw new Error(`${name} did not show. The log says:\n${log.recent()}`);
   }
   try {
     return await act({
       async held() {
         const timings: Timing[] = [];
-        const held = await open('self-check', (words) => {
+        const held = await open(selfCheckPage(), (words) => {
           const timing = timingIn(words);
           if (timing !== null) timings.push(timing);
           return heldIn(words);

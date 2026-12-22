@@ -31,7 +31,10 @@ async function open(page) {
   if (fault === 'nothing shows') return;
   // Whatever opens the app also asks it to send.
   await send();
-  if (!page.startsWith('self-check')) return;
+  // The page that is open already is not opened again.
+  const isOpen = phone().page === page;
+  change(() => ({ page }));
+  if (isOpen || !page.startsWith('self-check')) return;
   selfCheck();
   if (!page.includes('do=enter-households')) return;
   enter();
@@ -49,6 +52,7 @@ async function tapAndKill(seconds) {
   const end = () => {
     change(({ kills, saved }) => ({
       kills: kills + 1,
+      page: null,
       saved: fault === 'loses one at a kill' && kills === 2 ? saved.slice(1) : saved,
       spoilt: fault === 'a byte changes' && kills === 2 ? 1 : 0,
     }));
@@ -90,6 +94,7 @@ else if (verb === 'reboot') {
   told('reboot');
   change(({ starts, saved }) => ({
     starts: starts + 1,
+    page: null,
     road: null,
     saved: fault === 'loses one at the restart' ? saved.slice(1) : saved,
   }));

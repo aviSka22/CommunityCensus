@@ -18,7 +18,7 @@ export const say = (line) => appendFileSync(spoken, `${line}\n`);
 export const BATCH = 20;
 const RECEIPT_MS = 2;
 const FRESH = { member: null, asked: null, made: 0, saved: [], received: [], spoilt: 0 };
-const NEW = { ...FRESH, offline: false, starts: 1, kills: 0, road: null };
+const NEW = { ...FRESH, offline: false, starts: 1, kills: 0, road: null, page: null };
 
 export const phone = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : NEW);
 /** In one move, because the app and the commands are processes of their own. */

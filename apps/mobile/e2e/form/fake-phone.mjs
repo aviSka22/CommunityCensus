@@ -16,6 +16,8 @@ export const phone = existsSync(file)
       half: 0,
       form: null,
       screen: 'home',
+      /** Of the page that the app was last asked to open, while it runs. */
+      address: null,
       offline: false,
       start: 1,
       added: 0,

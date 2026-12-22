@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { adb, followLog, openAddress, screenNow, shell, type Log } from '../adb.ts';
+import { adb, followLog, openAddress, screenNow, selfCheckPage, shell, type Log } from '../adb.ts';
 import { closeApp, restartPhone } from '../form/phone.ts';
 import { middleOf, type Spot } from '../form/said.ts';
 
@@ -77,15 +77,12 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
   }
 }
 
-/** The self-check screen reads again only where the link is another one than the last. */
-let links = 0;
-
 function opened(appId: string, log: Log): App {
   async function selfCheck<Said>(
     query: string,
     read: (words: readonly string[]) => Said | null,
   ): Promise<Said> {
-    const link = `${appId}://self-check?${query}n=${(links += 1)}`;
+    const link = `${appId}://${selfCheckPage(query)}`;
     const said = await log.after(() => openAddress(link, appId), read, PATIENCE_MS);
     if (said === null) throw new Error(`self-check did not show. The log says:\n${log.recent()}`);
     return said;
