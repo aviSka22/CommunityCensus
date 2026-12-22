@@ -7,7 +7,7 @@ import { currentName, keptName } from './member-files';
 import { failing, Killed, mustBeOpen, PhoneFolder } from './node/phone';
 import { toHex } from './hex';
 import { openFile } from './migrations/runner';
-import { STEPS } from './migrations/steps';
+import { STEPS, STRUCTURE_VERSION } from './migrations/steps';
 import { nodeSha256 } from './node';
 import { verifyHashes } from './verify-hashes';
 
@@ -54,7 +54,8 @@ async function restart(phone: PhoneFolder, steps = STEPS) {
 }
 
 /** What a newer app would bring, made up for these tests. */
-const NEWER = [...STEPS, { to: 2, statements: ['CREATE TABLE later (key TEXT PRIMARY KEY)'] }];
+const NEWEST = STRUCTURE_VERSION + 1;
+const NEWER = [...STEPS, { to: NEWEST, statements: ['CREATE TABLE later (key TEXT PRIMARY KEY)'] }];
 
 /** A twin of the phone for each step of `act`, killed there. How many there were. */
 async function killedAtEveryStep(
@@ -105,7 +106,9 @@ describe('a member and a phone', () => {
     expect(await idsIn(mustBeOpen(opened).database)).toEqual(['one', 'three', 'two']);
     expect(phone.keys).toEqual(new Map([[FIRST_KEY, key]]));
     expect(index.of(ANNA)).toEqual({
-      files: [{ fileNo: 1, structure: 1, waiting: 3, saidCorrupt: false, kept: null }],
+      files: [
+        { fileNo: 1, structure: STRUCTURE_VERSION, waiting: 3, saidCorrupt: false, kept: null },
+      ],
       refReservedTo: 10,
       restartAsked: false,
     });
@@ -236,7 +239,7 @@ it.each([
       const { index, opened: next } = await restart(twin, NEWER);
       const { database, structure } = mustBeOpen(next);
       expect(await idsIn(database)).toEqual(['one', 'three', 'two']);
-      expect(structure).toBe(2);
+      expect(structure).toBe(NEWEST);
       expect(index.of(ANNA).files).toMatchObject([{ fileNo: 1, waiting: 3, kept: null }]);
       await database.close();
     } while (calls >= at);
@@ -264,12 +267,12 @@ describe.each(kinds)('a file that will not open: %s', (kind) => {
       files: [
         {
           fileNo: 1,
-          structure: 1,
+          structure: STRUCTURE_VERSION,
           waiting: 3,
           saidCorrupt: false,
           kept: { because: kind, memberKnows: false, opensAgain: false },
         },
-        { fileNo: 2, structure: 1, waiting: 0, saidCorrupt: false, kept: null },
+        { fileNo: 2, structure: STRUCTURE_VERSION, waiting: 0, saidCorrupt: false, kept: null },
       ],
       refReservedTo: 10,
       restartAsked: false,
@@ -425,12 +428,12 @@ it('sets one file aside, and its copy with it, when the key goes in the middle o
   const phone = await phoneWithRecords();
   const key = phone.keys.get(FIRST_KEY) ?? '';
   phone.fault = (step) => {
-    if (step === `remove ${FILE}.pre-v2`) phone.kill();
+    if (step === `remove ${FILE}.pre-v${NEWEST}`) phone.kill();
   };
   await restart(phone, NEWER).catch(() => undefined);
   phone.keys.delete(FIRST_KEY);
   phone.fault = () => undefined;
-  expect(phone.look()).toHaveProperty([`${FILE}.pre-v2`]);
+  expect(phone.look()).toHaveProperty([`${FILE}.pre-v${NEWEST}`]);
   const kills = await killedAtEveryStep(
     phone,
     (twin) => restart(twin, NEWER),

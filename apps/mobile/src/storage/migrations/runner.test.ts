@@ -13,12 +13,14 @@ const FILE = currentName('anna');
 const COPY = `${FILE}.pre-v2`;
 const RECORDS = 500;
 
-/** Made up for this test. The app has one step for now. */
+/** The structure that the first phones have. */
+const FIRST = STEPS.slice(0, 1);
+/** Made up for this test, in place of the app's own second step. */
 const SECOND: Step = {
   to: 2,
   statements: ['CREATE TABLE later (key TEXT PRIMARY KEY)', "INSERT INTO later VALUES ('there')"],
 };
-const BOTH = [...STEPS, SECOND];
+const BOTH = [...FIRST, SECOND];
 
 const openAnna = async (phone: PhoneFolder, steps: readonly Step[]) => {
   const { index, members } = await phone.start(steps);
@@ -30,7 +32,7 @@ const recordsIn = async (database: Database) =>
 /** A phone with saved revisions on structure 1. The hash is of the text `{"no":<n>}`. */
 async function phoneOnOne(hash = (right: string) => right, records = RECORDS) {
   const phone = new PhoneFolder();
-  const { database } = mustBeOpen((await openAnna(phone, STEPS)).opened);
+  const { database } = mustBeOpen((await openAnna(phone, FIRST)).opened);
   await database.write(async ({ run }) => {
     for (let no = 0; no < records; no += 1) {
       const bytes = new TextEncoder().encode(`{"no":${no}}`);
@@ -48,7 +50,8 @@ async function phoneOnOne(hash = (right: string) => right, records = RECORDS) {
 }
 
 it('has one step for each version, up to the one that the build knows', () => {
-  expect(STEPS.map(({ to }) => to)).toEqual([STRUCTURE_VERSION]);
+  const versions = Array.from({ length: STRUCTURE_VERSION }, (_, at) => at + 1);
+  expect(STEPS.map(({ to }) => to)).toEqual(versions);
 });
 
 it('changes the structure once every hash is verified, and only then removes the copy', async () => {

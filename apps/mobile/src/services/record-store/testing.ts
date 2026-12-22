@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
+import type { Step } from '@/storage/migrations/runner';
+import { STEPS } from '@/storage/migrations/steps';
 import { nodeRandom, nodeSha256 } from '@/storage/node';
 import { mustBeOpen, type PhoneFolder } from '@/storage/node/phone';
 
@@ -19,9 +21,13 @@ export const PLACE: Place = {
 };
 export const NOW = new Date('2027-03-08T05:46:03.250Z');
 
-/** Starts the app on this phone and opens the store of one member. */
-export async function openStoreOn(phone: PhoneFolder, memberId = ANNA) {
-  const { index, members } = await phone.start();
+/** Starts the app on this phone and opens the store of one member. An older app has fewer steps. */
+export async function openStoreOn(
+  phone: PhoneFolder,
+  memberId = ANNA,
+  steps: readonly Step[] = STEPS,
+) {
+  const { index, members } = await phone.start(steps);
   const member = mustBeOpen(await members.open(memberId));
   const store = await openRecordStore({
     member,

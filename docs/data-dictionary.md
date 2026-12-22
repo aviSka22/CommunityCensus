@@ -517,7 +517,7 @@ The stage that creates one of the last three grants `census_retention` DELETE on
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 1** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 2** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -593,8 +593,29 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
-| `key` | text | no | Primary key: `device_code`, `ref_counter`, `byte_format`, and `last_place` (S07) |
-| `value` | text | no | For `last_place` the four place IDs of the household saved last, as JSON. It is written in the transaction of that Save, and the next form offers it |
+| `key` | text | no | Primary key: one of the keys below |
+| `value` | text | no | |
+
+| Key | Value |
+| --- | --- |
+| `device_code`, `ref_counter`, `byte_format` | What the next reference and the next record begin with (S06) |
+| `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save, and the next form offers it (S07) |
+| `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
+| `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
+| `last_sync_at`, `last_sync_result` | When the last run that asked the server for anything ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |
+
+### Phone: `sync_attempt`
+
+One row per household that was tried (S09). Bookkeeping only: it never says that the server has a household. Left unwritten on a phone whose structure could not be changed.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key |
+| `attempts` | integer | no | How often it was in a request that came to an end |
+| `consecutive_failures` | integer | no | How often in a row the server's answer was of no use for this household alone. A busy server and a request without an answer count against no household |
+| `last_attempt_at` | text | no | |
+| `next_attempt_at` | text | yes | Used from S16 |
+| `last_answer` | text | no | The server's code for the household, the receipt check that failed, or why the whole request had no answer |
 
 ### What the phone's database itself refuses
 
