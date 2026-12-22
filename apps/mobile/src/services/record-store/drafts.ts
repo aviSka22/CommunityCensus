@@ -1,6 +1,6 @@
 import type { Random } from '@/storage/ports';
 
-import { atBeginningOf, draftIn, draftsIn, type Given } from './draft-rows';
+import { addDraft, atBeginningOf, draftIn, draftsIn, writeDraft } from './draft-rows';
 import { move } from './moves';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
@@ -43,25 +43,22 @@ export interface Drafts {
   listDrafts(): Promise<readonly Draft[]>;
 }
 
+/** A form does not stand at a question to somebody who is not in the family any more. */
+function standing(draft: Draft): Draft {
+  const { page, person } = draft.position;
+  const isThere = person === null || draft.persons.some(({ id }) => id === person);
+  return isThere ? draft : { ...draft, position: atBeginningOf(page) };
+}
+
 export function createDrafts({ member, now, write, tell }: StoreTools, random: Random): Drafts {
-  const { database } = member;
+  const { database, structure } = member;
 
   async function changeDraft(draftId: string, change: (draft: Draft) => Draft): Promise<void> {
     await write(async (transaction) => {
       const draft = await draftIn(transaction, draftId);
       if (draft === null) throw new RecordStoreError('not_there');
-      const { position, answers, persons, presets, atHome, place, consentAt } = change(draft);
-      const given: Given = { answers, persons, presets, atHome };
-      await transaction.run(
-        `UPDATE draft SET step = ?, answers = ?, place = ?, consent_at = ?, updated_at = ?
-         WHERE record_id = ?`,
-        position.page,
-        JSON.stringify(given),
-        place && JSON.stringify(place),
-        consentAt,
-        now(),
-        draftId,
-      );
+      const changed = { ...standing(change(draft)), updatedAt: now() };
+      await writeDraft(transaction, structure, changed);
     });
     tell('drafts');
   }
@@ -69,34 +66,24 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
   return {
     async createDraft(formVersion, step) {
       move(null, 'draft');
-      const recordId = random.uuid();
       const at = now();
-      const given: Given = { answers: {}, persons: [], atHome: null };
-      await write((transaction) =>
-        transaction.run(
-          `INSERT INTO draft (record_id, base_rev, form_version, step, answers, created_at, updated_at)
-           VALUES (?, 0, ?, ?, ?, ?, ?)`,
-          recordId,
-          formVersion,
-          step,
-          JSON.stringify(given),
-          at,
-          at,
-        ),
-      );
-      tell('drafts');
-      return {
-        recordId,
+      const draft: Draft = {
+        recordId: random.uuid(),
         baseRev: 0,
         formVersion,
         position: atBeginningOf(step),
         step,
-        ...given,
+        answers: {},
+        persons: [],
+        atHome: null,
         place: null,
         consentAt: null,
         createdAt: at,
         updatedAt: at,
       };
+      await write((transaction) => addDraft(transaction, structure, draft));
+      tell('drafts');
+      return draft;
     },
 
     putAnswer: (draftId, personId, code, answer) =>

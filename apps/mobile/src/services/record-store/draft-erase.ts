@@ -1,11 +1,15 @@
 import type { Transaction } from '@/storage/database';
 
-import { draftIn, eraseDraft } from './draft-rows';
+import { countDeclined, tallyIn } from './declined-tally';
+import { draftIn, eraseDraft, WITH_POSITION } from './draft-rows';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
 import type { Declined, Draft } from './types';
 
-/** Every way out of a draft but Save. The app takes none of them by itself. */
+/**
+ * Every way out of a draft but Save. A person asks for each, unless nothing was ever given in it:
+ * no timer, no clean-up and no sign-out touches one.
+ */
 export interface Erasing {
   /**
    * The family does not agree to be counted, and the member has confirmed the village: one more is
@@ -34,7 +38,10 @@ const isUntouched = ({ baseRev, answers, persons, atHome, place, consentAt }: Dr
   place === null &&
   consentAt === null;
 
-export function createErasing({ write, tell }: StoreTools): Erasing {
+export function createErasing({ member, now, write, tell }: StoreTools): Erasing {
+  /** A file that could not be changed yet holds no count. The family's wish does not wait for it. */
+  const canCount = member.structure >= WITH_POSITION;
+
   /** The draft of a household that was never saved, or null where there is none any more. */
   async function unsavedIn(transaction: Transaction, draftId: string): Promise<Draft | null> {
     const draft = await draftIn(transaction, draftId);
@@ -51,13 +58,14 @@ export function createErasing({ write, tell }: StoreTools): Erasing {
   }
 
   return {
-    decline: (draftId, _villageId) =>
+    decline: (draftId, villageId) =>
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
+        if (canCount) await countDeclined(transaction, villageId, now());
         await eraseDraft(transaction, draftId);
         return true;
       }),
-    declinedTally: () => Promise.resolve([]),
+    declinedTally: async () => (canCount ? tallyIn(member.database) : []),
     discardDraft: (draftId) =>
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
