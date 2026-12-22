@@ -29,7 +29,7 @@ export function MemberCard({
   children,
   testID,
 }: MemberCardProps) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const spoken = useSpoken();
   const line = spoken(...summary);
   return (
@@ -55,7 +55,7 @@ export function MemberCard({
           <Icon name={open ? 'fold' : 'unfold'} tone="textSecondary" />
         </View>
       </AppPressable>
-      {open ? <View style={styles.questions}>{children}</View> : null}
+      {open ? <View style={[styles.questions, stacks && styles.close]}>{children}</View> : null}
     </View>
   );
 }
@@ -66,4 +66,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   words: { flex: 1 },
   questions: { gap: space.xl, padding: space.md, paddingTop: space.sm },
+  // The largest text needs the width.
+  close: { paddingHorizontal: space.sm },
 });

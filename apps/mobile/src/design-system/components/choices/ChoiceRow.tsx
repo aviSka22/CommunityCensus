@@ -34,7 +34,7 @@ function MarkedRow({
   role,
   marks,
 }: MarkedRowProps & { role: 'radio' | 'checkbox'; marks: { on: IconName; off: IconName } }) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const spoken = useSpoken();
   return (
     <AppPressable
@@ -46,9 +46,10 @@ function MarkedRow({
       style={[
         styles.row,
         { backgroundColor: color.background, borderColor: marked ? color.brand : color.border },
+        stacks && styles.closeRow,
       ]}
     >
-      <View style={styles.inside}>
+      <View style={[styles.inside, stacks && styles.closeInside]}>
         <Icon name={marked ? marks.on : marks.off} tone={marked ? 'brand' : 'textSecondary'} />
         <View style={styles.words}>
           <AppText words={words} role="question" />
@@ -154,5 +155,8 @@ const styles = StyleSheet.create({
     borderRadius: shape.radius,
   },
   inside: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // The largest text needs the width: a word that does not fit on a line is broken.
+  closeRow: { paddingHorizontal: space.sm },
+  closeInside: { gap: space.sm },
   words: { flex: 1 },
 });

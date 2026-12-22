@@ -22,7 +22,7 @@ const FIXTURES: ReadonlyMap<string, FormDefinition> = new Map([
     {
       ...VERSION_1,
       questions: VERSION_1.questions.map(
-        withLabel({ kn: `${'ದೂರವಾಣಿ'.repeat(12)} ಸಂಖ್ಯೆ`, en: `${'Telephone'.repeat(12)} number` }),
+        withLabel({ kn: 'ಸಂಖ್ಯೆ'.repeat(12), en: 'number'.repeat(12) }),
       ),
     },
   ],
