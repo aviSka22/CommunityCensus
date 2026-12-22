@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# The kept build of a phase, on the phone that is connected, against a server of today that has the
+# published keys (PA-49): Phase 1 from end to end. It takes the place of the app on that phone.
+#
+#   tools/phone/kept-build phase-1 out/kept
+#
+# Passes without a phone when the tag does not exist yet, and says so.
+set -euo pipefail
+tag="${1:?usage: tools/phone/kept-build <tag> <folder>}"
+folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly tag folder root app_id=org.example.communitycensus.preview
+
+if ! found="$(gh api "repos/{owner}/{repo}/git/ref/tags/$tag" 2>&1)"; then
+  [[ "$found" == *"HTTP 404"* ]] || { echo "kept-build: $found" >&2; exit 1; }
+  echo "- There is no build $tag to try yet." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  exit 0
+fi
+
+gh release download "$tag" --dir "$folder/$tag"
+(cd "$folder/$tag" && sha256sum --strict --check SHA256SUMS)
+
+"${JOB_SERVER:-$root/tools/phone/job-server}" authority "$folder/server" kept
+# Another key signed it, so it cannot take the place of the app that is there.
+adb uninstall "$app_id" >/dev/null || true
+adb install "$folder/$tag/$tag.apk"
+"$root/tools/phone/sync-flows" "$app_id" "$folder/server" "$folder/sync" phase1-end-to-end

@@ -10,6 +10,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { connect, createServer, type AddressInfo, type Server as Listener } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -196,39 +197,40 @@ describe('the driver, with a phone and a server that are played', () => {
   });
   afterEach(() => rmSync(folder, { recursive: true }));
 
-  function run(given: readonly string[], fault = '', more: Record<string, string> = {}) {
+  type Settings = Readonly<Record<string, string>>;
+  function start(tool: string, given: readonly string[], fault: string, more: Settings) {
     const phone = path.join(folder, 'phone');
     const summary = path.join(folder, 'summary');
-    const done = spawnSync(
-      path.resolve(__dirname, '../../../../tools/phone/sync-flows'),
-      ['org.example.app', path.join(folder, 'server'), path.join(folder, 'out'), ...given],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: `${path.join(folder, 'bin')}:${process.env['PATH']}`,
-          MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
-          JOB_SERVER: path.join(__dirname, 'fake-server.mjs'),
-          XCRUN: path.join(__dirname, 'fake-xcrun.mjs'),
-          FAKE_PHONE: phone,
-          FAKE_FAULT: fault,
-          SYNC_RELAY_PORT: `${ports[0]}`,
-          JOB_SERVER_PORT: `${ports[1]}`,
-          SYNC_KILLS: '9',
-          KILL_SEED: '9',
-          // The played app answers in milliseconds.
-          SYNC_SLOW_MS: '5',
-          SYNC_ANSWER_HELD_MS: '1500',
-          SYNC_QUIET_MS: '100',
-          SYNC_SENT_MS: '400',
-          SYNC_PATIENCE_MS: '20000',
-          GITHUB_STEP_SUMMARY: summary,
-          ...more,
-        },
+    const done = spawnSync(path.resolve(__dirname, '../../../../tools/phone', tool), given, {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.join(folder, 'bin')}:${process.env['PATH']}`,
+        MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
+        JOB_SERVER: path.join(__dirname, 'fake-server.mjs'),
+        XCRUN: path.join(__dirname, 'fake-xcrun.mjs'),
+        FAKE_PHONE: phone,
+        FAKE_FAULT: fault,
+        SYNC_RELAY_PORT: `${ports[0]}`,
+        JOB_SERVER_PORT: `${ports[1]}`,
+        SYNC_KILLS: '9',
+        KILL_SEED: '9',
+        // The played app answers in milliseconds.
+        SYNC_SLOW_MS: '5',
+        SYNC_ANSWER_HELD_MS: '1500',
+        SYNC_QUIET_MS: '100',
+        SYNC_SENT_MS: '400',
+        SYNC_PATIENCE_MS: '20000',
+        GITHUB_STEP_SUMMARY: summary,
+        ...more,
       },
-    );
+    });
     const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
     return { ...done, told: read(`${phone}.told`).trim().split('\n'), summary: read(summary) };
+  }
+  function run(flows: readonly string[], fault = '', more: Settings = {}) {
+    const folders = ['server', 'out'].map((name) => path.join(folder, name));
+    return start('sync-flows', ['org.example.app', ...folders, ...flows], fault, more);
   }
 
   it('goes through all of them, and tells what it found', () => {
@@ -309,4 +311,41 @@ describe('the driver, with a phone and a server that are played', () => {
     expect(run(['--iphone', 'iPhone 17', 'kill-during-upload'], '', iPhone).status).toBe(2);
     expect(run(['place']).status).toBe(2);
   }, 120_000);
+
+  /** The build of `phase-1` as GitHub gives it: with its checksums, unless `not` says otherwise. */
+  function tryKept(not: 'made' | 'whole' | 'answered' | '' = '') {
+    const github = `#!/usr/bin/env bash
+      case "$1 $NOT" in
+        "api made") echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
+        "api answered") echo 'gh: Bad Gateway (HTTP 502)' >&2; exit 1 ;;
+        release*) mkdir "$5"; cd "$5"; echo app >"$3.apk"; sha256sum "$3.apk" >SHA256SUMS ;;&
+        "release whole") echo more >>"$3.apk" ;;
+      esac`;
+    writeFileSync(path.join(folder, 'bin', 'gh'), github, { mode: 0o755 });
+    return start('kept-build', ['phase-1', path.join(folder, 'kept')], '', { NOT: not });
+  }
+
+  it('tries a kept build with a server that has the published keys', () => {
+    const { status, told, summary, stderr } = tryKept();
+    expect(stderr).toBe('');
+    expect(summary).toMatch(/^- phase1-end-to-end: 20 of 20 .*\n$/);
+    expect(status).toBe(0);
+    expect(readFileSync(path.join(folder, 'kept/server/authority'), 'utf8')).toBe('kept');
+    const [first, second] = told;
+    expect([first, second]).toEqual([
+      'uninstall org.example.communitycensus.preview',
+      'install phase-1.apk',
+    ]);
+  }, 120_000);
+
+  it('tries no kept build that is not whole, and says when there is none', () => {
+    const spoilt = tryKept('whole');
+    expect([spoilt.status, spoilt.told]).toEqual([1, ['']]);
+    expect(spoilt.stdout).toContain('phase-1.apk: FAILED');
+    const none = tryKept('made');
+    expect([none.status, none.told]).toEqual([0, ['']]);
+    expect(none.summary).toBe('- There is no build phase-1 to try yet.\n');
+    expect(tryKept('answered').stderr).toContain('HTTP 502');
+    expect(tryKept('answered').status).toBe(1);
+  });
 });

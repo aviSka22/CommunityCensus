@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Build the app of a phase from the commit of its tag, and put together what is kept of it.
+
+    tools/phone/phase-build android phase-1 out/kept   <tag>.apk; needs the Android SDK
+    tools/phone/phase-build ios phase-1 out/kept       <tag>-simulator.zip; needs a Mac
+    tools/phone/phase-build finish phase-1 out/kept    the kept requests, build-info.json and
+                                                       SHA256SUMS, after both
+
+It is the preview variant with the published keys of data/reference/test-only-keys, so that it can
+still talk to a test server that is started at any later time (PA-49). `finish` reads out of the
+apps themselves whom they trust. A phase is built once: nothing here replaces a file.
+"""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Any, NoReturn
+
+ROOT = Path(__file__).resolve().parents[2]
+KEYS = ROOT / "data/reference/test-only-keys"
+AUTHORITY = KEYS / "authority.pem"
+RECEIPT_KEYS = [json.loads((KEYS / "receipt-public.json").read_text("utf-8"))]
+SERVER = "https://localhost:8443"
+SIMULATOR = "iPhone 17"
+# Where the source says in which form a phone of this build has its records.
+FORMATS = {
+    "byte_format": ("src/services/record-store/serialise.ts", "BYTE_FORMAT"),
+    "phone_schema": ("src/storage/migrations/steps.ts", "STRUCTURE_VERSION"),
+}
+
+
+def fail(why: str) -> NoReturn:
+    sys.exit(f"phase-build: {why}")
+
+
+def git(*words: str) -> str:
+    done = subprocess.run(["git", *words], cwd=ROOT, capture_output=True, text=True, check=False)
+    if done.returncode:
+        fail(done.stderr.strip())
+    return done.stdout.strip()
+
+
+def commit_of(tag: str) -> str:
+    """The commit that is checked out, which has to be the one of the tag and nothing else."""
+    if not re.fullmatch(r"phase-[1-9][0-9]*", tag):
+        fail(f"{tag} is not the tag of a phase")
+    commit = git("rev-parse", "HEAD")
+    if git("rev-parse", f"refs/tags/{tag}^{{commit}}") != commit:
+        fail(f"{tag} is another commit than the one that is checked out")
+    if git("status", "--porcelain"):
+        fail("there are changes that are in no commit")
+    return commit
+
+
+def build(system: str, kept: Path) -> None:
+    settings = os.environ | {
+        "API_BASE_URL": SERVER,
+        "TEST_AUTHORITY": str(AUTHORITY),
+        "RECEIPT_PUBLIC_KEYS": json.dumps(RECEIPT_KEYS),
+    }
+    if kept.exists():
+        fail(f"{kept.name} is there already")
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    # Elsewhere: the key that signs the app stands beside it, and nothing but the app is kept.
+    with tempfile.TemporaryDirectory() as folder:
+        if system == "android":
+            command = [str(ROOT / "tools/phone/android-build"), "preview", folder]
+            subprocess.run(command, env=settings, check=True)
+            kept.write_bytes((Path(folder) / "preview-emulator.apk").read_bytes())
+        else:
+            command = [str(ROOT / "tools/phone/ios-build"), "preview", SIMULATOR, folder]
+            subprocess.run(command, env=settings, check=True)
+            # It keeps the links and the signature inside the app.
+            app = f"{folder}/preview.app"
+            subprocess.run(["ditto", "-c", "-k", "--keepParent", app, str(kept)], check=True)
+
+
+def read_app(app: Path) -> tuple[dict[str, Any], list[bytes]]:
+    """What the app was told when it was built, and the certificates that it carries."""
+    with zipfile.ZipFile(app) as files:
+        named = [name for name in files.namelist() if PurePosixPath(name).name == "app.config"]
+        if len(named) != 1:
+            fail(f"{app.name} has {len(named)} files with its settings")
+        told = json.loads(files.read(named[0]))
+        texts = (files.read(name) for name in files.namelist())
+        carried = [text for text in texts if text.startswith(b"-----BEGIN CERTIFICATE-----")]
+    return told, carried
+
+
+def must_trust(app: Path, authorities: list[bytes]) -> dict[str, Any]:
+    """Fails unless it is the test app that trusts exactly the published keys."""
+    told, carried = read_app(app)
+    says = told["extra"]
+    if (says["variant"], says["apiBaseUrl"]) != ("preview", SERVER):
+        fail(f"{app.name} is the {says['variant']} app for {says['apiBaseUrl']}")
+    if says["receiptKeys"] != RECEIPT_KEYS:
+        fail(f"{app.name} does not trust the published receipt key alone")
+    if carried != authorities:
+        fail(f"{app.name} does not trust the published authority alone")
+    return told
+
+
+def number_of(file: str, name: str) -> int:
+    said = (ROOT / "apps/mobile" / file).read_text("utf-8")
+    found = re.search(rf"^export const {name} = (\d+);$", said, re.MULTILINE)
+    if found is None:
+        fail(f"{file} does not say what {name} is")
+    return int(found[1])
+
+
+def keep_requests(tag: str, kept: Path) -> None:
+    """What the phones of this build send: the set that was recorded for the phase."""
+    folder = ROOT / "server/tests/fixtures/requests" / tag
+    requests = sorted(folder.glob("*.json"))
+    if not requests:
+        fail(f"no requests are kept for {tag}: tools/fixtures/record makes them")
+    with zipfile.ZipFile(kept, "w", zipfile.ZIP_DEFLATED) as files:
+        for request in requests:
+            files.writestr(zipfile.ZipInfo(request.name), request.read_bytes())
+
+
+def finish(tag: str, commit: str, folder: Path) -> None:
+    android, simulator = folder / f"{tag}.apk", folder / f"{tag}-simulator.zip"
+    here = {file.name for file in folder.iterdir()}
+    if here != {android.name, simulator.name}:
+        fail(f"{folder} has to hold the two apps and nothing else, and holds {sorted(here)}")
+    told = must_trust(android, [AUTHORITY.read_bytes()])
+    # An iPhone app cannot carry an authority of its own: tools/phone/ios-smoke tells the simulator.
+    must_trust(simulator, [])
+    keep_requests(tag, folder / f"{tag}-requests.zip")
+    about = {
+        "tag": tag,
+        "commit": commit,
+        "app_version": told["version"],
+        "app_build": told["android"]["versionCode"],
+        **{key: number_of(*where) for key, where in FORMATS.items()},
+        "receipt_key_ids": [key["key_id"] for key in RECEIPT_KEYS],
+        "authority_sha256": hashlib.sha256(AUTHORITY.read_bytes()).hexdigest(),
+    }
+    (folder / "build-info.json").write_text(json.dumps(about, indent=2) + "\n", "utf-8")
+    kept = sorted(folder.iterdir())
+    sums = [f"{hashlib.sha256(file.read_bytes()).hexdigest()}  {file.name}\n" for file in kept]
+    (folder / "SHA256SUMS").write_text("".join(sums), "utf-8")
+    print("".join(sums), end="")
+
+
+def main() -> None:
+    match sys.argv[1:]:
+        case ["android", tag, folder]:
+            commit_of(tag)
+            build("android", Path(folder).resolve() / f"{tag}.apk")
+        case ["ios", tag, folder]:
+            commit_of(tag)
+            build("ios", Path(folder).resolve() / f"{tag}-simulator.zip")
+        case ["finish", tag, folder]:
+            finish(tag, commit_of(tag), Path(folder).resolve())
+        case _:
+            sys.exit("usage: tools/phone/phase-build android|ios|finish <tag> <folder>")
+
+
+if __name__ == "__main__":
+    main()
