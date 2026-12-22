@@ -16,7 +16,7 @@ An invited member records a household on a phone with no network. The phone keep
 
 ## Index
 
-Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47). Records 0053 and 0054 were written the same day in the final sign-off review (PA-48 to PA-50). 0055 records the owner's decision of the same day, after the sign-off (PA-53).
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47). Records 0053 and 0054 were written the same day in the final sign-off review (PA-48 to PA-50). 0055 records the owner's decision of the same day, after the sign-off (PA-53). Records from 0056 are written during the build.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -75,3 +75,4 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0053](0053-the-build-runs-unattended.md) | The build runs unattended | Owner requirement (PA-48, PA-49); mechanism is an engineering default |
 | [0054](0054-one-plain-server-per-environment-and-the-handover-package.md) | One plain Linux server per environment, set up by script; one handover package | Engineering default (PA-50) |
 | [0055](0055-a-leader-approves-a-helper-before-they-join.md) | A leader approves a sanchalaka's helper before they join | Owner decision (PA-53); details are engineering defaults |
+| [0056](0056-record-byte-format-version-1.md) | Record byte format, version 1 | Engineering default (S06); stable |

@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Write the test vectors of byte format 1, which the phone and the server both keep to.
+
+tools/synthetic/format1-vectors
+"""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.synthetic.format1_vectors import as_file
+
+if __name__ == "__main__":
+    (ROOT / "data/reference/record-format/vectors/format-1.json").write_text(as_file(), "utf-8")

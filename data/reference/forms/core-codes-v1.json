@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "code": "consent_count",
+      "scope": "household",
+      "type": "yes_no"
+    },
+    {
+      "code": "consent_contact",
+      "scope": "household",
+      "type": "yes_no"
+    },
+    {
+      "code": "sub_community",
+      "scope": "household",
+      "type": "sub_community",
+      "options": [
+        "sc01",
+        "sc02",
+        "sc03",
+        "sc04",
+        "sc05",
+        "sc06",
+        "sc07",
+        "sc08",
+        "sc09",
+        "sc10",
+        "sc11",
+        "sc12",
+        "sc13",
+        "sc14",
+        "sc15",
+        "sc16",
+        "sc17",
+        "sc18",
+        "sc19",
+        "sc20",
+        "sc21",
+        "sc22",
+        "sc23",
+        "sc24",
+        "sc25",
+        "sc26",
+        "other"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "sub_community_other",
+      "scope": "household",
+      "type": "short_text",
+      "asked_with": {
+        "question": "sub_community",
+        "option": "other"
+      }
+    },
+    {
+      "code": "head_name",
+      "scope": "household",
+      "type": "name"
+    },
+    {
+      "code": "mobile",
+      "scope": "household",
+      "type": "mobile"
+    },
+    {
+      "code": "ration_card",
+      "scope": "household",
+      "type": "single_choice",
+      "options": ["antyodaya", "bpl", "apl", "none", "not_said"]
+    },
+    {
+      "code": "income_band",
+      "scope": "household",
+      "type": "single_choice",
+      "options": [
+        "upto_50000",
+        "upto_100000",
+        "upto_250000",
+        "upto_500000",
+        "above_500000",
+        "not_said"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "house_ownership",
+      "scope": "household",
+      "type": "single_choice",
+      "options": ["own", "rented"]
+    },
+    {
+      "code": "house_type",
+      "scope": "household",
+      "type": "single_choice",
+      "options": ["pucca", "semi_pucca", "kutcha"],
+      "placeholder": true
+    },
+    {
+      "code": "land",
+      "scope": "household",
+      "type": "single_choice",
+      "options": [
+        "none",
+        "upto_1_acre",
+        "upto_2_acres",
+        "upto_5_acres",
+        "upto_10_acres",
+        "above_10_acres"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "respondent",
+      "scope": "household",
+      "type": "member_ref"
+    },
+    {
+      "code": "name",
+      "scope": "member",
+      "type": "name"
+    },
+    {
+      "code": "relation",
+      "scope": "member",
+      "type": "single_choice",
+      "options": [
+        "head",
+        "spouse",
+        "son",
+        "daughter",
+        "father",
+        "mother",
+        "brother",
+        "sister",
+        "son_in_law",
+        "daughter_in_law",
+        "grandson",
+        "granddaughter",
+        "other_relative",
+        "not_related"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "gender",
+      "scope": "member",
+      "type": "single_choice",
+      "options": ["female", "male", "other"],
+      "placeholder": true
+    },
+    {
+      "code": "birth",
+      "scope": "member",
+      "type": "birth_or_age"
+    },
+    {
+      "code": "lives_where",
+      "scope": "member",
+      "type": "single_choice",
+      "options": ["here", "elsewhere_karnataka", "outside_karnataka"]
+    },
+    {
+      "code": "marital_status",
+      "scope": "member",
+      "type": "single_choice",
+      "options": [
+        "never_married",
+        "married",
+        "widowed",
+        "divorced",
+        "separated"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "education",
+      "scope": "member",
+      "type": "single_choice",
+      "options": [
+        "never_went_to_school",
+        "below_primary",
+        "primary",
+        "middle",
+        "sslc",
+        "puc",
+        "iti_or_diploma",
+        "degree",
+        "above_degree"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "studying",
+      "scope": "member",
+      "type": "single_choice",
+      "options": ["yes", "no"]
+    },
+    {
+      "code": "study_class",
+      "scope": "member",
+      "type": "single_choice",
+      "asked_with": {
+        "question": "studying",
+        "option": "yes"
+      },
+      "options": [
+        "nursery",
+        "class_01",
+        "class_02",
+        "class_03",
+        "class_04",
+        "class_05",
+        "class_06",
+        "class_07",
+        "class_08",
+        "class_09",
+        "class_10",
+        "class_11",
+        "class_12",
+        "iti_or_diploma",
+        "degree",
+        "above_degree"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "work",
+      "scope": "member",
+      "type": "single_choice",
+      "options": [
+        "own_farm",
+        "farm_labour",
+        "daily_wage",
+        "own_business",
+        "private_job",
+        "government_job",
+        "home",
+        "student",
+        "looking_for_work",
+        "retired",
+        "no_work",
+        "other"
+      ],
+      "placeholder": true
+    },
+    {
+      "code": "own_mobile",
+      "scope": "member",
+      "type": "mobile"
+    }
+  ]
+}
