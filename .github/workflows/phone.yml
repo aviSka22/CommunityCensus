@@ -8,10 +8,14 @@ on:
     paths:
       - "apps/mobile/**"
       - "data/reference/forms/**" # their texts are drawn by the app
+      - "data/reference/receipt/**" # the self-check screen checks receipts by them
+      - "data/reference/test-only-keys/**" # a build that is kept trusts them
       - "tools/synthetic/phase1-households-20.json" # the flows of the form fill it in
       - "tools/phone/**"
       - "tools/dev/**"
       - "server/app/modules/signin/**" # the flows sign in on a real server
+      - "server/app/modules/sync/**" # and send to it
+      - "tools/fault-injection/compare" # which is asked what it holds
       - ".github/workflows/phone.yml"
       - "docs/test-records/stage-close.md"
   schedule:
@@ -39,9 +43,17 @@ defaults:
 jobs:
   # A push does not end a phone job that runs: one takes most of an hour. The newest push waits
   # for it, and takes the place of an earlier one that waits.
+  #
+  # Each image has a machine of its own, which makes its own keys and builds its own app: a key
+  # must not leave the machine, because whoever reads the repository may read what a job keeps. An
+  # emulator step has its own limit, so that the log and the pictures are kept when it hangs.
   android-emulator:
+    strategy:
+      fail-fast: false # which of the two fails says much about why
+      matrix:
+        image: [oldest, newest]
     concurrency:
-      group: phone-android-${{ github.ref }}
+      group: phone-android-${{ matrix.image }}-${{ github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -98,6 +110,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Android 7 (API 24), 2 GB of memory, 320 by 568
+        if: matrix.image == 'oldest'
+        timeout-minutes: 80
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 24
@@ -108,10 +122,11 @@ jobs:
           script: >-
             tools/phone/each
             'tools/phone/android-smoke out/android out/server'
+            'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync'
             'tools/phone/screens small org.example.communitycensus.preview out/screens'
       - name: The newest stable image
-        # Also after a failure on the other one: which of the two fails says much about why.
-        if: ${{ !cancelled() }}
+        if: matrix.image == 'newest'
+        timeout-minutes: 95
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.NEWEST_ANDROID }}
@@ -128,16 +143,19 @@ jobs:
             tools/phone/each
             'tools/phone/android-smoke out/android out/server'
             'tools/phone/form-flows org.example.communitycensus.preview out/android/form'
+            'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync phase1-end-to-end'
             'tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android
+          name: android-${{ matrix.image }}
+          # Only these: the folder beside them holds the key that signed the app.
           path: |
             out/android/*-emulator.apk
             out/android/maestro
             out/android/files/maestro
             out/android/form
+            out/android/sync
           # Maestro keeps its pictures and its log in a folder named .maestro.
           include-hidden-files: true
           retention-days: 14
@@ -147,7 +165,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screens
+          name: screens-${{ matrix.image }}
           path: out/screens
           retention-days: 14
       - if: always()
@@ -194,6 +212,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: The newest stable image
+        timeout-minutes: 30
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.NEWEST_ANDROID }}
@@ -263,12 +282,15 @@ jobs:
       - name: The test authority of this run
         run: tools/phone/job-server authority out/server
       - name: Build, install and flows
+        timeout-minutes: 80
         run: tools/phone/ios-smoke 'iPhone 17' out/ios out/server
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios
-          path: out/ios/maestro
+          path: |
+            out/ios/maestro
+            out/ios/sync
           include-hidden-files: true
           retention-days: 14
       - if: always()
