@@ -3,7 +3,7 @@
  * the file FAKE_PHONE, what it was told in `.told`, and its log in `.spoken`. It does all that the
  * flows expect, apart from what FAKE_FAULT says.
  */
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 const file = process.env.FAKE_PHONE;
 export const spoken = `${file}.spoken`;
@@ -21,7 +21,12 @@ export const phone = existsSync(file)
       added: 0,
       kills: 0,
     };
-export const keep = () => writeFileSync(file, JSON.stringify(phone));
+/** In one move: the log is played by a process of its own, which must not find half of it. */
+export const keep = () => {
+  const whole = `${file}.${process.pid}`;
+  writeFileSync(whole, JSON.stringify(phone));
+  renameSync(whole, file);
+};
 export const told = (line) => appendFileSync(`${file}.told`, `${line}\n`);
 export const say = (line) => appendFileSync(spoken, `${line}\n`);
 
