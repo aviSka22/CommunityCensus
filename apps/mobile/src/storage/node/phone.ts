@@ -32,7 +32,10 @@ function removeFolder(folder: string): void {
 
 // One run of all tests makes thousands of them, and would fill the disk of who works here. A
 // process of its own, like the one that a test kills, has no such hook and removes nothing.
-if (typeof afterAll === 'function') afterAll(() => made.forEach(removeFolder));
+const { afterAll: whenTheFileIsDone } = globalThis as {
+  afterAll?: (act: () => void) => void;
+};
+whenTheFileIsDone?.(() => made.forEach(removeFolder));
 
 /**
  * A phone in a folder of this computer: its files and its key store outlive the app. `fault` hears
