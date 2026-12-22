@@ -1,5 +1,6 @@
 """A server that receives records, and five members whose phones send them."""
 
+import asyncio
 import base64
 import json
 import uuid
@@ -15,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from starlette.types import Message, Receive
 from tools.synthetic.format1_records import Phone, Record, format1_record
 
 from app.core.actor import Actor, acting_as
@@ -98,6 +100,24 @@ class Sender:
         ]
         assert [item["record_id"] for item in items] == sent
         return items
+
+    def send_in_parts(self, receive: Receive) -> list[Message]:
+        """What the server says when the body comes as ``receive`` gives it."""
+        said: list[Message] = []
+        scope = {
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+            "scheme": "https", "path": "/v1/sync/batch", "raw_path": b"/v1/sync/batch",
+            "root_path": "", "query_string": b"", "client": ("203.0.113.7", 50000),
+            "server": ("test", 443),
+            "headers": [(b"authorization", self.session["Authorization"].encode()),
+                        (b"content-type", b"application/json"), (b"content-length", b"9000")],
+        }  # fmt: skip
+
+        async def send(message: Message) -> None:
+            said.append(message)
+
+        asyncio.run(self.world.app(scope, receive, send))
+        return said
 
 
 @dataclass

@@ -1,5 +1,6 @@
 """The body of a route that sets a limit to it (``largest_body``). It may come in gzip."""
 
+import asyncio
 import zlib
 from typing import Any
 
@@ -11,6 +12,10 @@ from app.core.errors import ApiError, ErrorField
 
 _ENCODING = "Content-Encoding"
 _GZIP = zlib.MAX_WBITS | 16
+# Twice as long as a phone waits for its answer (sync-protocol section 6). The caller was looked at
+# before the body, and is not to be taken for the same much later.
+_LONGEST_READ_SECONDS = 60
+_TRY_AGAIN_SECONDS = 30
 
 ENCODING_PARAMETER: dict[str, Any] = {
     "name": _ENCODING,
@@ -43,13 +48,16 @@ async def opened(request: Request, largest: int) -> Request:
 async def _read(request: Request, largest: int) -> bytes:
     body = bytearray()
     try:
-        async for part in request.stream():
-            body += part
-            if len(body) > largest:
-                raise ApiError("too_large")
+        async with asyncio.timeout(_LONGEST_READ_SECONDS):
+            async for part in request.stream():
+                body += part
+                if len(body) > largest:
+                    raise ApiError("too_large")
     except ClientDisconnect:
         # Daily business on a village network, and no failure of the server. Nobody hears this.
         raise _malformed("body") from None
+    except TimeoutError:
+        raise ApiError("try_later", retry_after_seconds=_TRY_AGAIN_SECONDS) from None
     return bytes(body)
 
 

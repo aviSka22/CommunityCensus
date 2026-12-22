@@ -8,9 +8,10 @@ import zlib
 from typing import Any
 
 import pytest
-from starlette.types import Message, Receive
+from starlette.types import Message
 
 from app.core.errors import ApiError
+from app.core.routes import body as body_module
 from app.core.routes.body import _gunzip
 from tests.conftest import ErrorBodyCheck
 from tests.sync.conftest import STORED_IN, Json, Sender, SyncWorld
@@ -170,25 +171,6 @@ def test_what_a_newer_app_adds_refuses_nothing(sync_world: SyncWorld) -> None:
     assert set(line) & {"app_version", "app_build", "platform"} == set()
 
 
-def in_parts(sender: Sender, receive: Receive) -> list[Message]:
-    """What the server says to a phone whose body comes in these parts."""
-    said: list[Message] = []
-    scope = {
-        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
-        "scheme": "https", "path": "/v1/sync/batch", "raw_path": b"/v1/sync/batch",
-        "root_path": "", "query_string": b"", "client": ("203.0.113.7", 50000),
-        "server": ("test", 443),
-        "headers": [(b"authorization", sender.session["Authorization"].encode()),
-                    (b"content-type", b"application/json"), (b"content-length", b"9000")],
-    }  # fmt: skip
-
-    async def send(message: Message) -> None:
-        said.append(message)
-
-    asyncio.run(sender.world.app(scope, receive, send))
-    return said
-
-
 def test_a_connection_that_breaks_off_is_no_fault_of_the_server(sync_world: SyncWorld) -> None:
     """Half a body and then nothing: daily business on a village network."""
     sender = sync_world.senders[0]
@@ -201,7 +183,7 @@ def test_a_connection_that_breaks_off_is_no_fault_of_the_server(sync_world: Sync
     async def receive() -> Message:
         return came.pop(0)
 
-    assert in_parts(sender, receive)[0]["status"] == 422
+    assert sender.send_in_parts(receive)[0]["status"] == 422
     assert [line for line in sync_world.log.lines if line["level"] == "ERROR"] == []
     assert sync_world.counts() == NOTHING
 
@@ -215,5 +197,29 @@ def test_a_body_without_an_end_is_not_read_to_the_end(sync_world: SyncWorld) -> 
         parts += 1
         return {"type": "http.request", "body": b" " * 2**20, "more_body": parts < 100}
 
-    assert in_parts(sync_world.senders[0], receive)[0]["status"] == 413
+    assert sync_world.senders[0].send_in_parts(receive)[0]["status"] == 413
     assert parts == 7
+
+
+def test_a_body_that_does_not_come_is_not_waited_for(
+    sync_world: SyncWorld, standard_error: ErrorBodyCheck, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its caller was looked at before it. Whoever sent the rest a day later would still be that
+    caller, whatever had happened to the member and the phone in the meantime.
+    """
+    assert body_module._LONGEST_READ_SECONDS == 60
+    monkeypatch.setattr(body_module, "_LONGEST_READ_SECONDS", 0.05)
+    sender = sync_world.senders[0]
+    (record,) = sender.records(1)
+    came: list[Message] = [
+        {"type": "http.request", "body": batch(record.as_item())[:500], "more_body": True}
+    ]
+
+    async def receive() -> Message:
+        return came.pop() if came else await asyncio.get_running_loop().create_future()
+
+    begins, answer = sender.send_in_parts(receive)
+    assert begins["status"] == 503
+    assert standard_error(json.loads(answer["body"]))["code"] == "try_later"
+    assert [line for line in sync_world.log.lines if line["level"] == "ERROR"] == []
+    assert sync_world.counts() == NOTHING
