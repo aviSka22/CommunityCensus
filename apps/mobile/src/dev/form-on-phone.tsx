@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import { CollectionScreen } from '@/screens/collection/Collection';
-import { CollectionProvider, type Page } from '@/services/collection';
+import { CollectionProvider, type Collection, type Page } from '@/services/collection';
 import {
+  answerFor,
   appOn,
   familyOf,
   fillPage,
@@ -13,7 +14,7 @@ import {
 } from '@/services/collection/testing';
 import type { FormDefinition } from '@/services/form-engine';
 import type { Answers } from '@/services/record-store/types';
-import { PhoneFolder } from '@/storage/node/phone';
+import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import { renderIn, type Cell } from './render';
 
@@ -54,6 +55,11 @@ export async function openForm({
   if (isFilled) fillPage(app.flow, family);
   await draw(app, cell);
   return { ...app, phone };
+}
+
+/** From now on the phone is full and writes nothing more, or has room again. */
+export function setFull(phone: PhoneFolder, isFull: boolean) {
+  phone.fault = isFull ? failing(/INSERT|UPDATE|DELETE/, 13) : () => undefined;
 }
 
 /** What was begun by it is on the storage, and what follows from that is on the screen. */
@@ -101,6 +107,13 @@ export async function fillCard(answers: Answers) {
     else await answer(code, String(given));
   }
 }
+
+/** The same without the hand, where a test is not about it: the page is drawn once for them all. */
+export const giveCard = (flow: Collection, id: string, answers: Answers) =>
+  act(async () => {
+    answerFor(flow, id, answers);
+    await quiet();
+  });
 
 /** The options that are chosen, of every question on the page, in its order. */
 export const chosen = () =>

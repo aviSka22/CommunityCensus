@@ -6,11 +6,13 @@ import {
   chosen,
   field,
   fillCard,
+  giveCard,
   openForm,
   option,
   pick,
   press,
   problems,
+  setFull,
   write,
 } from '@/dev/form-on-phone';
 import { familyOf, lastSaved } from '@/services/collection/testing';
@@ -207,6 +209,34 @@ describe('the cards', () => {
     },
   );
 
+  it('say a name as it will be saved, and the field as it was typed', async () => {
+    await openForm({ at: 'members' });
+    await write('people-count', '2');
+    await press('card-2-head');
+    const typed = ` ${SECOND}   ${THIRD} `;
+    await write('field-name', typed);
+    expect(nameOf(2)).toBe(`${SECOND} ${THIRD}, not complete yet`);
+    expect(screen.getByTestId('field-name').props['value']).toBe(typed);
+  });
+
+  it('stand as they were when the phone could not keep an answer, and then can', async () => {
+    const { phone, store } = await openForm({ at: 'members' });
+    await write('people-count', '3');
+    await press('card-2-head');
+    setFull(phone, true);
+    await write('field-name', SECOND ?? '');
+    expect(screen.getByTestId('state-error')).toHaveTextContent(
+      /^This phone is full\.Your earlier answers are safe\./,
+    );
+    expect(screen.queryByTestId('next')).toBeNull();
+    setFull(phone, false);
+    await press('retry');
+    expect([count(), openCards()]).toEqual(['3', [2]]);
+    expect(screen.getByTestId('field-name')).toHaveDisplayValue(SECOND ?? '');
+    const [draft] = await store.listDrafts();
+    expect(draft?.persons[1]?.answers['name']).toBe(SECOND);
+  });
+
   it('are read from top to bottom, each with a name', async () => {
     await openForm({ at: 'members' });
     await write('people-count', '2');
@@ -305,6 +335,7 @@ describe('what is chosen in advance', () => {
 describe('a family', () => {
   it.each([1, 5, 16])('of %i stands on Review and in the bytes as it was left', async (size) => {
     const family = familyOf(size);
+    const name = 'ಎಂ. ಹೊಸಬರು';
     const { flow, store } = await openForm({ at: 'members', family, isFilled: size > 1 });
     if (size === 1) await fillCard(family.people[0] ?? {});
     else {
@@ -315,7 +346,9 @@ describe('a family', () => {
       await press(`remove-${size}`);
       await press('remove');
       await press('add-person');
-      await fillCard({ ...family.people[1], name: 'ಎಂ. ಹೊಸಬರು', relation: 'sister' });
+      await write('field-name', name);
+      const newest = flow.state().persons.at(-1)?.id ?? '';
+      await giveCard(flow, newest, { ...FIVE.people[2], name, relation: 'sister' });
       await press('card-2-head');
       await write('age', '49');
     }
@@ -332,7 +365,7 @@ describe('a family', () => {
     expect(persons.map(({ answers }) => answers['name'])).toEqual(names);
     if (size === 1) return;
     expect(names).not.toContain(family.people.at(-1)?.['name']);
-    expect(persons.at(-1)?.answers).toMatchObject({ relation: 'sister', gender: 'female' });
+    expect(persons.at(-1)?.answers).toMatchObject({ name, relation: 'sister', gender: 'female' });
     expect(persons[1]?.answers['birth']).toEqual({ age: 49 });
   });
 });
