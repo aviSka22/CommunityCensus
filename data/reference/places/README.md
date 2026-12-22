@@ -112,10 +112,14 @@ For completeness; the boundary files also name these.
 | Kalaburagi division | ಕಲಬುರಗಿ ವಿಭಾಗ |
 | Mysuru division | ಮೈಸೂರು ವಿಭಾಗ |
 
-## Correcting a name
+## Correcting a name, or adding a list
 
-- Correct it in the CSV here. Never in `data/boundaries/`.
-- When a Kannada reader has checked a name, change its `confidence` to `reviewed`, and add a line to the review record below.
+1. Correct the CSV here. Never in `data/boundaries/`. A new list is a new file in `lower/`, with `area_id` and `changed_in` empty in every row. When a Kannada reader has checked a name, change its `confidence` to `reviewed`, and add a line to the review record below.
+2. `tools/load-places/stamp` gives each new row its ID, each row that phones must hear of the next version, and that number to `VERSION`. It can be run again. A name that was only marked as reviewed needs no new version, because no phone holds the mark.
+3. `tools/load-places/check` says what is wrong, beside the files as they were committed before. CI runs it too. Then commit.
+4. Each server takes it with `places load <list>`, a command of the image (`ops/image/entry`), or from a checkout with `tools/load-places/load <list>`. Phones get it at their next contact, and the next build of the app carries it (`tools/load-places/build-bundle`).
+
+The server refuses files that are older than what it has, and a change that is not stamped: phones would never hear of it.
 
 ## Review record
 

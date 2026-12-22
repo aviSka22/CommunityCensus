@@ -2,7 +2,6 @@
 
 import csv
 import io
-import subprocess
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -49,10 +48,3 @@ def changed_ids(before: str, now: str) -> Iterator[str]:
     for place, area_id in ids_in(before).items():
         if has.get(place) != area_id:
             yield f"{' / '.join(filter(None, place))} had the ID {area_id}"
-
-
-def git(*command: str) -> str:
-    """What git says of this repository. A question that git cannot answer is an error."""
-    return subprocess.run(
-        ["git", *command], cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8"
-    ).stdout
