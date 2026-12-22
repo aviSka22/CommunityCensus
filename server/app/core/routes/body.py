@@ -34,18 +34,10 @@ class _Opened(Request):
         self._body = body
 
 
-async def opened(request: Request, largest: int) -> Request:
-    """Refuses a body with more bytes than this, as sent or once opened, and never holds more."""
-    encoding = request.headers.get(_ENCODING, "identity").lower()
-    if encoding not in {"identity", "gzip"}:
+async def read(request: Request, largest: int) -> bytes:
+    """The body as it was sent. One with more bytes than this is refused, and never held."""
+    if _encoding(request) not in {"identity", "gzip"}:
         raise _malformed(f"header.{_ENCODING}")
-    body = await _read(request, largest)
-    if encoding == "gzip":
-        body = await run_in_threadpool(_gunzip, body, largest)
-    return _Opened(request, body)
-
-
-async def _read(request: Request, largest: int) -> bytes:
     body = bytearray()
     try:
         async with asyncio.timeout(_LONGEST_READ_SECONDS):
@@ -59,6 +51,17 @@ async def _read(request: Request, largest: int) -> bytes:
     except TimeoutError:
         raise ApiError("try_later", retry_after_seconds=_TRY_AGAIN_SECONDS) from None
     return bytes(body)
+
+
+async def opened(request: Request, body: bytes, largest: int) -> Request:
+    """The same request with its body unpacked, which is refused when it is larger than this."""
+    if _encoding(request) == "gzip":
+        body = await run_in_threadpool(_gunzip, body, largest)
+    return _Opened(request, body)
+
+
+def _encoding(request: Request) -> str:
+    return request.headers.get(_ENCODING, "identity").lower()
 
 
 def _gunzip(body: bytes, largest: int) -> bytes:

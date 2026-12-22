@@ -1,6 +1,7 @@
 """What goes wrong on the server costs no record, and never the other records of a batch."""
 
 import asyncio
+import gzip
 import json
 import threading
 import time
@@ -154,15 +155,24 @@ def keep_every_thread_busy(seconds: float) -> None:
     asyncio.get_running_loop().call_later(seconds, finish)
 
 
+@pytest.mark.parametrize("packed", [False, True])
 @pytest.mark.parametrize("slow", ["the gate", "the threads", "the phone"])
 def test_only_what_the_server_makes_a_phone_wait_leaves_less_for_the_locks(
-    sync_world: SyncWorld, lock_waits: list[int], monkeypatch: pytest.MonkeyPatch, slow: str
+    sync_world: SyncWorld,
+    lock_waits: list[int],
+    monkeypatch: pytest.MonkeyPatch,
+    slow: str,
+    packed: bool,
 ) -> None:
-    """A phone that takes long to send its body would else never get through to a busy ledger."""
+    """A phone that takes long to send its body would else never get through to a busy ledger.
+    What is packed waits for a thread once more, to be opened.
+    """
     monkeypatch.setattr(batch, "_LONGEST_WAIT_SECONDS", 1)
     sender = sync_world.senders[0]
     (record,) = sender.records(1)
     body = json.dumps({"items": [record.as_item()]}).encode()
+    if packed:
+        body = gzip.compress(body)
     resolvers = sync_world.app.state.resolvers
     look_at = resolvers["device-upload"]
 
@@ -180,7 +190,7 @@ def test_only_what_the_server_makes_a_phone_wait_leaves_less_for_the_locks(
 
     if slow == "the gate":
         monkeypatch.setitem(resolvers, "device-upload", look_slowly)
-    assert sender.send_in_parts(receive)[0]["status"] == 200
+    assert sender.send_in_parts(receive, packed=packed)[0]["status"] == 200
     assert sync_world.counts()["submission"] == 1
     assert [wait > 1 for wait in lock_waits] == [slow == "the phone"]
 

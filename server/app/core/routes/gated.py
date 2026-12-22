@@ -23,7 +23,7 @@ from app.core.actor import acting_as
 from app.core.db import transaction
 from app.core.errors import ApiError, ErrorResponse
 from app.core.idempotency import REPEAT_KEY_PARAMETER, answer_once
-from app.core.routes.body import ENCODING_PARAMETER, opened
+from app.core.routes.body import ENCODING_PARAMETER, opened, read
 from app.core.routes.callers import NOBODY, UPLOAD_CREDENTIAL_PARAMETER, Caller, caller_key
 from app.core.routes.declaration import Declaration, declaration_of
 
@@ -73,9 +73,10 @@ class GatedRoute(APIRoute):
             request.state.caller = caller
             if largest is not None:
                 began = time.monotonic()
-                request = await opened(request, largest)
+                body = await read(request, largest)
                 # A slow connection is not the server's doing, and takes nothing from its time.
                 waiting_since += time.monotonic() - began
+                request = await opened(request, body, largest)
             request.state.waiting_since = waiting_since
             with acting_as(caller.actor()):
                 return await _in_one_transaction(request, self.declaration, handler)

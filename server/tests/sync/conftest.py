@@ -101,22 +101,29 @@ class Sender:
         assert [item["record_id"] for item in items] == sent
         return items
 
-    def send_in_parts(self, receive: Receive) -> list[Message]:
+    def send_in_parts(self, receive: Receive, *, packed: bool = False) -> list[Message]:
         """What the server says when the body comes as ``receive`` gives it."""
         said: list[Message] = []
+        encoding = [(b"content-encoding", b"gzip")] if packed else []
         scope = {
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
             "scheme": "https", "path": "/v1/sync/batch", "raw_path": b"/v1/sync/batch",
             "root_path": "", "query_string": b"", "client": ("203.0.113.7", 50000),
             "server": ("test", 443),
             "headers": [(b"authorization", self.session["Authorization"].encode()),
-                        (b"content-type", b"application/json"), (b"content-length", b"9000")],
+                        (b"content-type", b"application/json"), (b"content-length", b"9000"),
+                        *encoding],
         }  # fmt: skip
 
         async def send(message: Message) -> None:
             said.append(message)
 
-        asyncio.run(self.world.app(scope, receive, send))
+        async def exchange() -> None:
+            # A server that waits for ever fails the test, and does not stop all of them.
+            async with asyncio.timeout(30):
+                await self.world.app(scope, receive, send)
+
+        asyncio.run(exchange())
         return said
 
 
