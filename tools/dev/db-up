@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Start PostgreSQL with PostGIS for a development session. Safe to run again.
+#
+#   tools/dev/db-up            start it, or do nothing when it already answers
+#   tools/dev/db-up --fresh    throw the session's database away first
+#   tools/dev/db-up --native   use the system package even where containers run
+#
+# It holds synthetic data only and listens on this machine only, so its admin login has no
+# password. The last line printed is the address that the tests use.
+set -euo pipefail
+
+readonly name=communitycensus-db
+readonly port="${CENSUS_DB_PORT:-55432}"
+readonly here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly image="$(tr -d '[:space:]' <"$here/db-image")"
+readonly major="$(sed -E 's/^[^:]+:([0-9]+).*/\1/' <<<"$image")"
+readonly native_home="${CENSUS_DB_HOME:-/var/tmp/communitycensus-db}"
+
+say() { printf 'db-up: %s\n' "$*" >&2; }
+fail() { say "$*"; exit 1; }
+
+fresh=false
+native=false
+for option in "$@"; do
+  case "$option" in
+    --fresh) fresh=true ;;
+    --native) native=true ;;
+    *) fail "unknown option $option" ;;
+  esac
+done
+
+start_container() {
+  local running_image
+  if "$fresh"; then docker rm --force --volumes "$name" >/dev/null 2>&1 || true; fi
+  if running_image="$(docker inspect --format '{{.Config.Image}}' "$name" 2>/dev/null)"; then
+    [[ "$running_image" == "$image" ]] ||
+      fail "the container $name was made from another image; run again with --fresh"
+    docker start "$name" >/dev/null
+  else
+    say "starting $image"
+    docker run --detach --name "$name" --publish "127.0.0.1:$port:5432" \
+      --env POSTGRES_HOST_AUTH_METHOD=trust --env TZ=UTC "$image" >/dev/null
+  fi
+  # Over the network, not the socket: while the image prepares itself only the socket answers.
+  wait_until docker exec "$name" pg_isready --quiet --host 127.0.0.1 --username postgres
+}
+
+# PostgreSQL refuses to run as root, so a root session runs it as the package's own user.
+as_database_user() {
+  if [[ "$(id -u)" == 0 ]]; then runuser -u postgres -- "$@"; else "$@"; fi
+}
+
+start_native() {
+  local bin="/usr/lib/postgresql/$major/bin"
+  [[ -x "$bin/initdb" ]] ||
+    fail "no container runtime is running and PostgreSQL $major is not installed; start a container runtime, or install postgresql-$major and postgresql-$major-postgis-3"
+  [[ -f "/usr/share/postgresql/$major/extension/postgis.control" ]] ||
+    fail "PostgreSQL $major is installed without PostGIS; install postgresql-$major-postgis-3"
+  if [[ -d "$native_home/data" ]] && "$fresh"; then
+    as_database_user "$bin/pg_ctl" --pgdata "$native_home/data" --mode immediate stop >/dev/null 2>&1 || true
+    as_database_user rm -rf "$native_home/data"
+  fi
+  if [[ ! -d "$native_home/data" ]]; then
+    mkdir -p "$native_home"
+    if [[ "$(id -u)" == 0 ]]; then chown postgres "$native_home"; fi
+    as_database_user "$bin/initdb" --pgdata "$native_home/data" --username postgres \
+      --auth trust --encoding UTF8 --locale C.UTF-8 >/dev/null
+  fi
+  if ! as_database_user "$bin/pg_ctl" --pgdata "$native_home/data" status >/dev/null; then
+    say "starting PostgreSQL $major from the system package"
+    as_database_user "$bin/pg_ctl" --pgdata "$native_home/data" --log "$native_home/log" --wait \
+      --options "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories=$native_home" \
+      start >/dev/null
+  fi
+  wait_until "$bin/pg_isready" --quiet --host 127.0.0.1 --port "$port"
+}
+
+wait_until() {
+  for _ in $(seq 60); do
+    if "$@" >/dev/null 2>&1; then return; fi
+    sleep 1
+  done
+  fail "the database did not answer within 60 seconds"
+}
+
+if ! "$native" && docker info >/dev/null 2>&1; then start_container; else start_native; fi
+
+say "PostgreSQL $major with PostGIS answers on port $port"
+printf 'TEST_DATABASE_ADMIN_URL=postgresql://postgres@127.0.0.1:%s/postgres\n' "$port"
