@@ -1,8 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-import Ajv2020 from 'ajv/dist/2020';
 
 import { nodeRandom, nodeSha256 } from '@/storage/node';
 import { mustBeOpen, type PhoneFolder } from '@/storage/node/phone';
@@ -37,12 +34,6 @@ export async function openStoreOn(phone: PhoneFolder, memberId = ANNA) {
   });
   return { index, member, store };
 }
-
-const REFERENCE = join(__dirname, '../../../../../data/reference');
-/** Whether the content of a record is what the schema of byte format 1 asks for. */
-export const isFormatOne = new Ajv2020().compile(
-  JSON.parse(readFileSync(join(REFERENCE, 'record-format/format-1.schema.json'), 'utf8')) as object,
-);
 
 export interface SyntheticHousehold {
   readonly mobile: string;

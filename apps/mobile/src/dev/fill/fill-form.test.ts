@@ -1,7 +1,8 @@
 /** @jest-environment node */
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
-import { isFormatOne, openStoreOn } from '@/services/record-store/testing';
+import { openStoreOn } from '@/services/record-store/testing';
+import { isFormatOne } from '@/services/record-store/testing-format';
 import type { RecordContent } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 

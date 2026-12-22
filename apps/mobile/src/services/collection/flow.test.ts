@@ -1,13 +1,7 @@
 /** @jest-environment node */
 import { list } from '@/services/places';
-import {
-  ANNA,
-  BINA,
-  isFormatOne,
-  NOW,
-  openStoreOn,
-  syntheticHouseholds,
-} from '@/services/record-store/testing';
+import { ANNA, BINA, NOW, openStoreOn, syntheticHouseholds } from '@/services/record-store/testing';
+import { isFormatOne } from '@/services/record-store/testing-format';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Place } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
