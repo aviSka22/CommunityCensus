@@ -26,22 +26,14 @@ permissions:
 
 env:
   UV_VERSION: "0.11.32"
-  # The packages of Android have carried the minor version since Android 16.
-  NEWEST_ANDROID: "37.0"
+  # `sdkmanager --list` names them; since Android 17 with the minor version always.
+  NEWEST_ANDROID: "37.2"
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  # For one run: which images there are.
-  android-images:
-    runs-on: ubuntu-24.04
-    steps:
-      - run: |
-          tool="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)"
-          "$tool" --list --channel=0 2>/dev/null | grep -E '(platforms|system-images);android-3[67]' | cut -d'|' -f1,2
-
   android-emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
