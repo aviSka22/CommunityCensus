@@ -43,6 +43,8 @@ class Alias:
     text: str
     kind: str
     changed_in: int
+    retired: bool = False
+    """Only in a database. The files hold an alias, or they do not."""
 
     @property
     def key(self) -> str:
@@ -67,9 +69,9 @@ class PlaceList:
 
     @cached_property
     def version(self) -> int:
-        """A phone that has it asks for what changed after it."""
+        """A phone that has it asks for what changed after it. 0 when there is no place."""
         changed = [area.changed_in for area in self.areas]
-        return max(changed + [alias.changed_in for alias in self.aliases])
+        return max(changed + [alias.changed_in for alias in self.aliases], default=0)
 
     @property
     def synthetic(self) -> bool:
