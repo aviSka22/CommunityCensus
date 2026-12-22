@@ -4,7 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { openApp, press, running, signInOn, tap, type, user } from '@/dev/whole-app';
+import { connect, openApp, press, running, signInOn, tap, type, user } from '@/dev/whole-app';
 import { find, list } from '@/services/places';
 import { syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
@@ -258,6 +258,23 @@ describe('a household', () => {
     expect(await savedContent()).toMatchObject({
       answers: { head_name: '\u0C95\u0CCA\u0CAA\u0CCD\u0CAA \u0C97\u0CCC\u0CA1' },
     });
+  });
+
+  it('needs no network: the pages say that there is none, and no server is asked', async () => {
+    const { phone } = await openHome();
+    await connect(false);
+    const saysSo = () => expect(screen.getByTestId('state-offline')).toBeOnTheScreen();
+    saysSo();
+    await press('add-household');
+    saysSo();
+    await fillIn();
+    saysSo();
+    await press('save');
+    saysSo();
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
+    await press('done');
+    expect(screen.getByTestId('home-count')).toHaveTextContent('1 family on this phone');
+    expect(phone.sent).toHaveLength(0);
   });
 
   it('is counted on Home after each of 20 saves, as the store counts it', async () => {

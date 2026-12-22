@@ -55,20 +55,25 @@ export const collection = Object.assign(
 );
 type Hear = (state: { readonly isConnected: boolean }) => void;
 const hearing = new Set<Hear>();
+let hasNetwork = true;
 /** In place of `expo-network`. */
 export const network = {
   addNetworkStateListener: (hear: Hear) => {
     hearing.add(hear);
     return { remove: () => hearing.delete(hear) };
   },
-  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+  getNetworkStateAsync: () => Promise.resolve({ isConnected: hasNetwork }),
 };
-/** The phone finds a network, or loses it. */
+/** The phone finds a network, or loses it. A page that opens later is told the same. */
 export const connect = (isConnected: boolean) =>
-  act(() => hearing.forEach((hear) => hear({ isConnected })));
+  act(() => {
+    hasNetwork = isConnected;
+    hearing.forEach((hear) => hear({ isConnected }));
+  });
 
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
 export function assemble(phone: Phone): Running {
+  hasNetwork = true;
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
   running.collection = createCollection({
