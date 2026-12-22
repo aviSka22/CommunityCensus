@@ -5,7 +5,7 @@ From a clean clone to a running server and app. Versions and the reasons for the
 ## What is needed
 
 - Node, the version in `.nvmrc`, with the npm it ships.
-- [uv](https://docs.astral.sh/uv/) 0.11.32. It fetches the Python of `server/.python-version` itself.
+- [uv](https://docs.astral.sh/uv/) 0.11.32, and the Python of `server/.python-version`, installed beside it: this uv cannot fetch that version.
 - A container runtime for the database, or PostgreSQL 18 with PostGIS 3.6 from the system's packages.
 - For the phone app: JDK 17 and the Android SDK, or a Mac with the Xcode of ADR-0028. Expo Go cannot run this app, and nothing seen in Expo Go counts as a test.
 

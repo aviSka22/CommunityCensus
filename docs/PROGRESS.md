@@ -37,17 +37,27 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S07, activities 11 and 12. At the same time, in worktrees: S08 (three agents), the phone's half of S09, an independent review of S06 and S07, and the work packages of Phase 2. |
-| Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on e40d65a. |
+| Last green commit and CI run | None yet. GitHub starts jobs since 2026-12-22, 15:45 UTC, when the owner made the repository public; before that every job was refused. The first runs are being repaired. Session checks last passed on c6fa0a0. |
 
 ## Next action
 
-[S07](stages/S07-core-form-save.md), activity 11: the records and drafts lines of the toolchain check, the timing marks in the run summary, the fixture `phase1-households-20`, and the flows `core-form-offline-20`, `kill-during-save`, `double-tap-save`, `decline` and `place-kept`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A14, A16, A18, and the rest of activity 1) come first.
+[S07](stages/S07-core-form-save.md), activity 11: the records and drafts lines of the toolchain check, the timing marks in the run summary, the fixture `phase1-households-20`, and the flows `core-form-offline-20`, `kill-during-save`, `double-tap-save`, `decline` and `place-kept`. CI runs again: its first green run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A14, A16, A18, and the rest of activity 1) come first.
 
 ## Open defects
 
 Never archived. One line each: ID, severity, stage found, what, the test that fails, fixed in (commit).
 
-Open: none. Fixed:
+Open, all from the independent review of S06 and S07, under repair on S07's branch before S07 is integrated. No real data exists:
+
+- DEF-02, severity 1 by its words, not reachable until a second structure exists, S06: a stop while a failed structure change is put back leaves the member's file out of reach.
+- DEF-03, severity 1 by its words, a window of milliseconds, S07: an earlier member's draft can show on the next member's screen when the member changes while the form opens.
+- DEF-04, severity 3, S07: the second tap of a double tap on a choice or a Review row answers the question that moved under the finger, consent included.
+- DEF-05, severity 3, S07: an answer changed while Save runs is lost under the tick and jams the next form.
+- DEF-06, severity 3, S07: a family that said No stays in the draft when the member leaves by Back.
+- DEF-07, severity 3, S06: an empty folder listing sets a healthy file aside; its records are safe.
+- DEF-08, severity 3, S04: VoiceOver announces no problem, trouble or tick on iPhone.
+
+Fixed:
 
 - DEF-01, severity 3 because no real data exists (it would have been 1 with real numbers), found while planning S10 to S21, made in S02: the repeat-key table kept a plain hash of a request, from which a mobile number could be guessed back. `test_what_is_kept_to_know_a_repeat_does_not_give_the_number_away`. Fixed in the commit that adds this line.
 
@@ -58,7 +68,7 @@ Never archived. Everything a session could not finish alone goes here, and work 
 | What | Needed before | Until then | Where |
 | --- | --- | --- | --- |
 | Scheduled and hand-started CI. GitHub runs both only from the default branch, which is `main`; the owner said not to push to `main`. Needed: make `claude/project-thread-aszziu` the default branch (repository Settings, General, Default branch), or allow `main` to be moved up | S01 A22, S03 A14, then the nightly suites of every stage | The same suites run on pushes to the build branch; the nightly and hand-started runs are recorded as waiting | Part A, row 5; ROADMAP rule 5 |
-| **GitHub starts no CI job at all.** On 2026-12-22 every job of the first two runs was refused in 2 seconds with: "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings". Needed: GitHub, Settings, Billing and plans: settle the payment or set a spending limit for Actions | S01 A1, S01 A2, S01 A7, S01 A9, S01 A10, S01 A11, S01 A12, S01 A13, S01 A18, S01 A19, S01 A22, S02 A20, S03 A1, S03 A14, S03 A16, S04 A10, S04 A11, S04 A12, S04 A13, S04 A15, S04 A18, S04 A19, S04 A20, S04 A21, S04 A22, S05 A1, S05 A11, S05 A12, S06 A8, S06 A9, S06 A14, S06 A16, S06 A18, and so TESTED for every stage | Every check that needs no CI is run in the session from a clean clone and recorded. Stages go as far as IMPLEMENTED. CI's first run comes first when it is back | Part A, row 6; ROADMAP rule 5 |
+| The terms of use of the Karnataka boundary files. The owner made the repository public on 2026-12-22, so `data/boundaries/` can now be downloaded by anyone, and nothing supplied with the files says whether they may be passed on (OQ-14). Needed: the terms from KGIS, or the owner's word to keep them public or not. A session removes nothing from the history by itself | Best now; G2 at the latest | The files stay as supplied | OQ-14; `data/boundaries/PROVENANCE.md` |
 | The notice's desk purposes and the frozen list content (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
 | OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | Part A |
 | D15: the closing date and how long named data is kept | A provisional date at G2; the decision at G3 | No closure job | Part A |

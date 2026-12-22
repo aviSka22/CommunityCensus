@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | Expo SDK; React Native; React | 58 (`expo` 58.1.4); 0.88.2; 19.3.0. SDK 59 was a pre-release on the day | `apps/mobile/package-lock.json` |
 | Node; npm | 24.22.3; the npm it ships. Not Node 22: its support ends in April 2027, during the count | `.nvmrc` |
-| Python; uv | 3.13.18; 0.11.32 | `server/.python-version`; the workflows |
+| Python; uv | 3.13.18; 0.11.32 | `server/.python-version`; the workflows. This uv cannot fetch 3.13.18 (its list ends at 3.13.14), so CI takes Python from GitHub's `setup-python` 7.1.0 |
 | PostgreSQL; PostGIS | 18; 3.6. The pair the three large hosts with an Indian region list for their PostgreSQL service (Amazon RDS 3.6.3, Google Cloud SQL 3.6.4, Azure 3.6.4, by web search on the day; the Indian region itself is checked with the provider checklist, D14). PostgreSQL 17 is split between PostGIS 3.5 and 3.6 | The image digest in `tools/dev/db-image` |
 | Android | Compile level 37, target 36, floor 24; build tools 37.0.0; NDK 27.1.12297006; Gradle 9.4.1; JDK 17 | `app.config.ts`; the SDK's own template; the workflows |
 | iPhone | Floor 16.4; Xcode 26.6 | `app.config.ts`; the workflows |
