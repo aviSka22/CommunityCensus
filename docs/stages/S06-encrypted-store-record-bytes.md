@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22. S04 and S05 are IMPLEMENTED and lack only CI capacity, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 16 of 21 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A8, A9, A14, A16 and A18, which need a build, the emulator or the simulator, and with them the last part of activity 1. Nothing of this stage has run inside a phone's own system yet. The three [F] checks are FV-S06-01 to FV-S06-03.
 
 ## Goal and why it is needed
 
@@ -264,7 +264,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 
 ## Progress notes
 
-- [ ] 1 Platform facts proven and recorded
+- [ ] 1 Platform facts proven and recorded (read in the libraries' source and tried on their own cipher code; the lines of the toolchain check wait for the emulator and the simulator)
 - [x] 2 Ports and adapters
 - [x] 3 Key and file manager
 - [x] 4 Failure rules
@@ -279,6 +279,47 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone: 1,047 tests of the app, 452 of the server and `tools/`; 0 failed, 0 skipped. `open` waits for CI. "The phone" in these tests is a folder of real SQLite files on this computer; Node's SQLite has no cipher, so a stand-in refuses a wrong key.
+
+- A1 | pass | 40 of 40 vectors, bytes and hash; 1,000 random orders, 1 result | `npx jest src/services/record-store/serialise` | e40d65a | none | 2026-12-22
+- A2 | pass | 10,000 households, 0 mismatches | `npx jest src/services/record-store/ten-thousand` | e40d65a | none | 2026-12-22
+- A3 | pass | 5 of 5 refused; and 7 more ways to lose or change a row, such as an insert that replaces | `npx jest src/storage/migrations/initial` | e40d65a | none | 2026-12-22
+- A4 | pass | A stop, an I/O error and a full phone after each step of Save; 203 kills of a process during Save: 156 records saved, 47 drafts kept, 0 half records | `npx jest src/services/record-store/store src/services/record-store/kill` | e40d65a | none | 2026-12-22
+- A5 | pass | 1 record, 1 revision, the same answer twice | `npx jest src/services/record-store/store -t "two taps"` | e40d65a | none | 2026-12-22
+- A6 | pass | 10,000 different references, 0001 to 10000 with no gap | `npx jest src/services/record-store/ten-thousand` | e40d65a | none | 2026-12-22
+- A7 | pass | `storage_full`; the draft is unchanged, whichever step meets the full phone | `npx jest src/services/record-store/store -t "phone is full"` | e40d65a | none | 2026-12-22
+- A8 | open | Not run on an emulator. The check of the copied files refuses a file without a key, and accepts one made with the library's own cipher code built on Linux | `tools/phone/member-files`; `uv run pytest ../tools/checks/test_locked_files.py` | e40d65a | none | 2026-12-22
+- A9 | open | No such build made. In Jest, over the app's real routes, a phone without a cipher shows message one at every link and collects nothing | `e2e/android/no-cipher.yaml`; `npx jest src/navigation src/services/local-store` | e40d65a | none | 2026-12-22
+- A10 | pass | 3 tries, then message two; the folder is the same before and after | `npx jest src/storage/member-files -t "silent key store"` | e40d65a | none | 2026-12-22
+- A11 | pass | 2 of 2: same checksum, the event in the index, message three once; with the key back the file opens and every hash verifies | `npx jest src/storage/member-files src/services/local-store src/navigation` | e40d65a | none | 2026-12-22
+- A12 | pass | File and key the same byte for byte; the second member's store lists 0. Its look on the emulator goes with A8 | `npx jest src/storage/member-files src/services/record-store/store -t "second member"` | e40d65a | none | 2026-12-22
+- A13 | pass | 500 records: 5 kinds of failure give back the file with its checksum; every hash verified before the copy goes; a newer file is not written to | `npx jest src/storage/migrations/runner src/storage/member-files` | e40d65a | none | 2026-12-22
+- A14 | open | No Android build made: the Android SDK cannot be fetched here (`dl.google.com` is not allowed). What Expo would generate has backup off and names both rule files; the check on a built app was tried on four small ones | `tools/checks/backup-exclusion <apk>`; `npx jest config/app-config`; `uv run pytest ../tools/checks/test_backup_exclusion.py` | e40d65a | none | 2026-12-22
+- A15 | pass | Both, on every call of the adapter | `npx jest src/storage/expo/adapters` | e40d65a | none | 2026-12-22
+- A16 | open | Not run on a simulator. In Jest a phone that keeps its keys and loses its files is a first run | `e2e/ios/reinstalled.yaml`; `npx jest src/services/auth src/navigation` | e40d65a | none | 2026-12-22
+- A17 | pass | The lint rule refuses it, and a fixture proves the rule | `npm run lint`; `npx jest eslint/boundaries` | e40d65a | none | 2026-12-22
+- A18 | open | In Jest: the six pictures of the gate in 16 cells each: every text a key, every control named, every target 48 or more. The screenshots wait for the emulator | `npx jest src/screens src/dev/capture`; `tools/phone/screens phone` | e40d65a | none | 2026-12-22
+- A19 | pass | 2 of 2: same checksum, its key entry unchanged, a fresh file with a key of its own, a household saved in it with a reference above `ref_reserved_to`, other members unaffected | `npx jest src/storage/member-files src/services/local-store src/services/record-store/store` | e40d65a | none | 2026-12-22
+- A20 | pass | After a stop between the reservation and Save: no repeat, no gap. A new file: no repeat, one gap of 7 (4 to 10) | `npx jest src/services/record-store/store -t "the reference"` | e40d65a | none | 2026-12-22
+- A21 | pass | 0 set aside in 3 starts for each error, the folder the same; after a stop at any step of the renames, every side file has its kept name and 0 old logs are beside the fresh file | `npx jest src/storage/member-files` | e40d65a | none | 2026-12-22
+
+Engineering choices made here, each open to change:
+
+- The names differ from the plan in four places. There is no `ids.ts`: an ID is `random.uuid()`. The screen is `EncryptionGate.tsx`, like its neighbours. The store also has `putProgress` (step, meeting place, time of consent) and `lastPlace`, which S07 needs. `StartFailed` of S05 is gone: the gate's message two says the same.
+- The app reaches the store through `src/services/local-store`, which is what the gate asks and what opens the right file at a sign-in.
+- The database's own triggers also refuse an insert that replaces a record, a revision or a receipt, and a change of a record's ID or reference. Without them `REPLACE` removed a row and no delete trigger was asked.
+- The lint rule `eslint/kept-records.mjs` refuses more than the completion condition asks: also `receipt` and `record`, replacing inserts, and a table name that comes from elsewhere.
+- A member whose sign-in entry has no device counts as not signed in: without a device code no reference can be made.
+- The logo stands on the gate only while it looks. Beside a message at 200 percent it pushed the words off a small phone.
+- The 40 vectors are written by the toolchain page too, because the phone's engine brings its own Unicode tables.
+- The test of the app's own screens expected something to press on every page. The gate's first page only waits, so it is named there, and must show that it is at work instead. Commit cf4d341 was pushed with that test failing (16 of 1,045); 7f50454 repaired it.
+
+What the session saw, in a browser like S04's and not on a phone, in Kannada, Light, at Normal and at 200 percent on 320 points; also Dark at the largest size. The five points are in this order: right screen; nothing overlapping or hidden; every glyph drawn; main button visible; wording as this stage says.
+
+| Screen | Normal | 200 percent |
+| --- | --- | --- |
+| Encryption not available: looking, message one, message two also while it tries again, message three, message four | pass, pass, pass, pass, pass | the same, after a repair: see the logo above |
 
 Session log (newest first):
 

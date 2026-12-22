@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IN PROGRESS.** Begun 2026-12-22. S06 is IMPLEMENTED and lacks only CI capacity, so this stage may start (ROADMAP rule 5).
 
 ## Goal and why it is needed
 
