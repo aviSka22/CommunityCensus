@@ -18,6 +18,7 @@ from app.core.request import RequestMiddleware, declare_client_headers, route_te
 from app.core.routes import check_served_routes, member_of
 from app.core.settings import ConfigTable
 from app.core.testing import RequestRecorder
+from app.modules.forms import routes as forms
 from app.modules.signin import routes as signin
 from app.modules.signin.otp import OtpService
 from app.modules.signin.sessions import SessionService, no_roles
@@ -47,7 +48,7 @@ def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
         dependencies=[Depends(declare_client_headers)],
         responses=_ANY_ROUTE_ANSWERS,
     )
-    for module in (health.router, signin.router, sync.router, *extra):
+    for module in (health.router, signin.router, forms.router, sync.router, *extra):
         router.include_router(module)
     return router
 
