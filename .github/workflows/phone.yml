@@ -10,6 +10,8 @@ on:
       - "data/reference/forms/**" # their texts are drawn by the app
       - "data/reference/receipt/**" # the self-check screen checks receipts by them
       - "data/reference/test-only-keys/**" # a build that is kept trusts them
+      - "data/reference/places/**" # the app carries them
+      - "tools/load-places/**"
       - "tools/synthetic/phase1-households-20.json" # the flows of the form fill it in
       - "tools/phone/**"
       - "tools/dev/**"

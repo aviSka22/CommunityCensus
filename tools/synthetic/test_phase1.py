@@ -1,5 +1,6 @@
 """The committed answers for the first form are what the seed gives, and answer that form."""
 
+import csv
 import json
 import re
 import subprocess
@@ -11,7 +12,7 @@ from tools.synthetic.phase1 import make_answers
 HERE = Path(__file__).parent
 FIXTURE = HERE / "phase1-households-20.json"
 CODES = HERE.parents[1] / "data/reference/forms/core-codes-v1.json"
-PLACES = HERE.parents[1] / "apps/mobile/src/services/places/fixed-places.json"
+PLACES = HERE.parents[1] / "data/reference/places/earlier-test-places.csv"
 
 
 def test_the_committed_file_is_what_the_seed_gives() -> None:
@@ -46,12 +47,13 @@ def test_every_answer_is_one_that_the_form_offers() -> None:
 
 
 def test_the_families_live_in_villages_of_the_made_up_list() -> None:
-    parent_of = {place["id"]: place["parent"] for place in json.loads(PLACES.read_text("utf-8"))}
+    with PLACES.open(encoding="utf-8", newline="") as file:
+        parent_of = {place["area_id"]: place["parent_id"] for place in csv.DictReader(file)}
     places = [make_answers(1, number)["place"] for number in range(30)]
     for place in places:
         assert isinstance(place, dict)
         chain = [place[f"{level}_id"] for level in ("village", "hobli", "taluk", "district")]
-        assert [parent_of[one] for one in chain] == [*chain[1:], None]
+        assert [parent_of[one] for one in chain] == [*chain[1:], ""]
     # The place of the last household is right for the next one, most of the time.
     changes = sum(before != after for before, after in pairwise(places))
     assert changes == 4

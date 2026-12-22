@@ -2,6 +2,7 @@
 answers for it (S07, S12). The heads are those of the generator, the places the made-up ones.
 """
 
+import csv
 import json
 from pathlib import Path
 
@@ -12,7 +13,7 @@ type Card = dict[str, str | dict[str, int]]
 
 _ROOT = Path(__file__).resolve().parents[2]
 _CODES = _ROOT / "data/reference/forms/core-codes-v1.json"
-_PLACES = _ROOT / "apps/mobile/src/services/places/fixed-places.json"
+_PLACES = _ROOT / "data/reference/places/earlier-test-places.csv"
 _LEVELS = ("district", "taluk", "hobli", "village")
 _OPTIONAL = ("income_band", "house_ownership", "house_type", "land")
 
@@ -33,13 +34,19 @@ def _options(scope: str = "household") -> dict[str, tuple[str, ...]]:
 
 def _villages() -> list[dict[str, str]]:
     """The villages of the first hobli, each with what it lies in."""
-    places = json.loads(_PLACES.read_text("utf-8"))
+    with _PLACES.open(encoding="utf-8", newline="") as file:
+        places = list(csv.DictReader(file))
     chosen: dict[str, str] = {}
-    parent = None
+    parent = ""
     for level in _LEVELS[:-1]:
-        parent = next(p["id"] for p in places if (p["level"], p["parent"]) == (level, parent))
+        inside = (place for place in places if place["parent_id"] == parent)
+        parent = next(place["area_id"] for place in inside if place["level"] == level)
         chosen[f"{level}_id"] = parent
-    return [{**chosen, "village_id": place["id"]} for place in places if place["parent"] == parent]
+    return [
+        {**chosen, "village_id": place["area_id"]}
+        for place in places
+        if place["parent_id"] == parent
+    ]
 
 
 def _card(head: Member, chance: Chance) -> Card:
