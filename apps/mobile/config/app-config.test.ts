@@ -233,7 +233,7 @@ describe('what a build may talk to', () => {
 
     const development = networkRules({ variant: 'development', testAuthority: undefined });
     // Android's own checker refuses a release build whose addresses do not say this.
-    expect(development?.match(/<domain[^<]+/g)).toEqual([
+    expect(development?.match(/<domain [^<]+/g)).toEqual([
       '<domain includeSubdomains="false">10.0.2.2',
       '<domain includeSubdomains="false">localhost',
     ]);
