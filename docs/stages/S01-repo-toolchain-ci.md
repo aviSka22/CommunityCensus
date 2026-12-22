@@ -303,7 +303,7 @@ Results. A<n> counts the [A] criteria from the top. `open` waits for CI; its lin
 - A15 | pass | 2 of 2 rejected | `npm test`, `eslint/boundaries.test.ts` | 15247c3 | none | 2026-12-22
 - A16 | pass | Identical bytes for one seed; 10,000 of 10,000 numbers synthetic | `uv run pytest ../tools/synthetic` | 15247c3 | none | 2026-12-22
 - A17 | pass | 0 secrets in the files and in the whole history; 0 high or critical advisories (9 medium noted, 2 lockfiles, database of the day); 0 high findings by 180 rules; dummy key found | `tools/scan/secret-scan`; `dependency-scan --offline`; `code-scan` | 15247c3 | none | 2026-12-22
-- A18 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A18 | pass | One test that fails on purpose: 1 failed, 453 passed, job `server` and the run red, the other five jobs green. The next commit took the test back | `ci.yml` on push: https://github.com/aviSka22/CommunityCensus/actions/runs/51103011991 | 9b881cd | 51103011991 | 2026-12-22
 - A19 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
 - A20 | pass | 4 of 4 | `uv run pytest -c pyproject.toml ../tools/checks` | 15247c3 | none | 2026-12-22
 - A21 | pass | 2 of 2 | `uv run pytest -c pyproject.toml ../tools/checks` | 15247c3 | none | 2026-12-22
