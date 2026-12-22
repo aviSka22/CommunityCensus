@@ -17,5 +17,6 @@ What a phone writes down at Save, sends, and never changes; and what the server 
 - Take the bytes as they are. Nobody writes them again to compare them.
 - `null` is asked and not answered. An absent key is not asked. `not_said` is an option like any other.
 - Do not refuse a text for its form: a phone composes with the Unicode version that its system has.
+- The server stores and receipts any bytes. When it holds the record as unreadable is in the [data dictionary](../../../docs/data-dictionary.md#how-a-record-becomes-rows).
 
-The vectors are written by `tools/synthetic/format1-vectors`, with a writer in Python that was made from this page (`tools/synthetic/format1.py`). The phone's writer is `apps/mobile/src/services/record-store/serialise.ts`. A test on each side compares the two.
+The vectors are written by `tools/synthetic/format1-vectors`, with a writer in Python that was made from this page (`tools/synthetic/format1.py`). The phone's writer is `apps/mobile/src/services/record-store/serialise.ts`. A test on each side compares the two. The server's reader is `server/app/modules/sync/format1.py`.

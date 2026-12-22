@@ -267,12 +267,21 @@ def _is_answer(value: object) -> TypeIs[Answer]:
             return value != ""
         case int():
             return -_LARGEST_ANSWER <= value <= _LARGEST_ANSWER
-        case {"birth_date": str() as day, **rest}:
-            return not rest and _DATE.fullmatch(day) is not None
-        case {"age": int() as years, **rest}:
-            return not rest and years >= 0
+        case dict():
+            return _is_birth(value)
         case _:
             return _are_codes(value)
+
+
+def _is_birth(value: dict[str, object]) -> bool:
+    """The birth date, or the age in years where the family knows no date."""
+    match [*value.items()]:
+        case [("birth_date", str() as day)]:
+            return _DATE.fullmatch(day) is not None
+        case [("age", int() as years)]:
+            return years >= 0
+        case _:
+            return False
 
 
 def _are_codes(value: object) -> TypeIs[list[str]]:

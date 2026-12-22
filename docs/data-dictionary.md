@@ -204,6 +204,52 @@ Rights: SELECT, INSERT
 | `at` | timestamp with time zone | no | |
 | `data` | jsonb | no | |
 
+## How a record becomes rows
+
+Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothing but `server/app/modules/sync/projector/` writes the four tables above, and a test searches the code for any other writer. The same submission always makes the same rows.
+
+| `household` | From |
+| --- | --- |
+| `id`, `received_at`, `ledger_no` | The submission |
+| `collected_by`, `device_id` | The submission, not the bytes: these may name an ID that the member had before a restore (PA-51) |
+| `status`, `hold_reason` | `active`; or `held`, with the submission's `arrival_hold_reason` |
+| `reference`, `form_version`, `flags`, `at_home` | The key of the same name; `at_home` is true for `yes` |
+| `district_id`, `taluk_id`, `hobli_id`, `village_id` | `place` |
+| `collected_at` | `saved_at` |
+| `location`, `location_accuracy` | `location`: microdegrees as a point, and metres. Empty when it gives a reason instead |
+| `sub_community`, `sub_community_other`, `head_name`, `mobile`, `income_band`, `house_type` | The answer under the same code |
+| `ration_card_type`, `house_tenure`, `land_band` | The answers `ration_card`, `house_ownership` and `land` |
+| `consent_contact` | The answer under the same code: true for `yes`, false for `no` |
+| `respondent_person_id` | The answer `respondent` |
+| `added_answers` | Every answer about the household under another code than its core codes, as it came |
+
+| `person` | From |
+| --- | --- |
+| `id`, `position` | The entry in `persons`, and its place there, from 1 |
+| `status` | `active` |
+| `name`, `relation`, `gender`, `lives_where`, `marital_status`, `education`, `studying`, `study_class`, `work` | The answer under the same code |
+| `birth_date`, `age_stated` | The answer `birth`, which is one of the two |
+| `mobile` | The answer `own_mobile` |
+| `added_answers` | As in `household`, from the answers about this person |
+
+- Each row is version 1, and its version row has the event type `submission.received`.
+- The other columns stay empty. So does the column of a question that was not asked, or asked and not answered.
+- `data` in a version is the row itself: a key for every column, times in UTC, the point as GeoJSON. `jsonb_populate_record` makes the row again from it.
+- The time of the consent and its notice, and the reason for no reading or the time of one, are in the bytes only, until S13 and S15 add their columns.
+
+A record is **unreadable** when no such rows can be made of it. The code is the reason in the audit event `sync.unreadable`:
+
+| Code | Meaning |
+| --- | --- |
+| `not_json`, `unknown_format` | Not JSON in UTF-8; a byte format that this server does not know |
+| `not_as_written` | Not written the way format 1 is: rules 2 and 3 of its README |
+| `record`, `record.<key>` | Not what the schema says, and where. Also a time that no calendar has, and a number above 2147483647, the most that a column holds |
+| `another_record`, `another_revision` | The bytes name another ID or revision than the phone sent them under |
+| `answers.consent_count` | Any answer but `yes`, or none |
+| `answers.<code>` | An answer that its column cannot hold: of another kind, a birth date that no calendar has, an age above 2147483647 |
+| `a_person_twice` | Two entries in `persons` have one ID |
+| `refused_by_database` | A value that PostgreSQL does not take, such as the ID of a person whom another household has |
+
 ## People and access
 
 `mobile_key` and `address_key` are the keyed hash of a mobile number or a network address: HMAC-SHA256 with `IDENTIFIER_HASH_KEY`. The audit trail names an unknown number the same way.

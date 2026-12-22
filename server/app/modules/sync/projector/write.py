@@ -4,6 +4,7 @@ import json
 from dataclasses import fields
 
 import psycopg
+from psycopg import sql
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -12,34 +13,37 @@ from app.modules.sync.format1 import UnreadableRecord
 from app.modules.sync.projector.rows import RECEIVED, HouseholdRow, PersonRow, Projection, as_data
 
 
-def _columns(row: type[HouseholdRow | PersonRow]) -> str:
-    return ", ".join(column.name for column in fields(row))
+def _columns(row: type[HouseholdRow | PersonRow]) -> sql.Composed:
+    return sql.SQL(", ").join(sql.Identifier(column.name) for column in fields(row))
 
-
-_HOUSEHOLD, _PERSON = _columns(HouseholdRow), _columns(PersonRow)
 
 # One statement, because the ledger is locked meanwhile. PostgreSQL makes each row from the JSON
 # that its version keeps, so the two cannot differ. The columns are named: while a release goes out,
 # the table may already have one that this code does not know.
-_WRITE = text(f"""
-    WITH the_household AS (
-        INSERT INTO household ({_HOUSEHOLD})
-        SELECT {_HOUSEHOLD}
-        FROM jsonb_populate_record(CAST(NULL AS household), CAST(:household AS jsonb))
-    ), its_people AS (
-        INSERT INTO person ({_PERSON})
-        SELECT {_PERSON}
-        FROM jsonb_populate_recordset(CAST(NULL AS person), CAST(:persons AS jsonb))
-    ), its_version AS (
-        INSERT INTO household_version (household_id, version, ledger_no, event_type, at, data)
-        VALUES (:household_id, :version, :ledger_no, :event_type, :at, CAST(:household AS jsonb))
-    )
-    INSERT INTO person_version
-        (person_id, version, household_id, ledger_no, event_type, at, data)
-    SELECT CAST(one ->> 'id' AS uuid), CAST(one ->> 'version' AS integer),
-        :household_id, :ledger_no, :event_type, :at, one
-    FROM jsonb_array_elements(CAST(:persons AS jsonb)) AS one
-""")  # noqa: S608 - the names of our own columns
+_WRITE = text(
+    sql.SQL("""
+        WITH the_household AS (
+            INSERT INTO household ({household})
+            SELECT {household}
+            FROM jsonb_populate_record(CAST(NULL AS household), CAST(:household AS jsonb))
+        ), its_people AS (
+            INSERT INTO person ({person})
+            SELECT {person}
+            FROM jsonb_populate_recordset(CAST(NULL AS person), CAST(:persons AS jsonb))
+        ), its_version AS (
+            INSERT INTO household_version (household_id, version, ledger_no, event_type, at, data)
+            VALUES
+                (:household_id, :version, :ledger_no, :event_type, :at, CAST(:household AS jsonb))
+        )
+        INSERT INTO person_version
+            (person_id, version, household_id, ledger_no, event_type, at, data)
+        SELECT CAST(one ->> 'id' AS uuid), CAST(one ->> 'version' AS integer),
+            :household_id, :ledger_no, :event_type, :at, one
+        FROM jsonb_array_elements(CAST(:persons AS jsonb)) AS one
+    """)
+    .format(household=_columns(HouseholdRow), person=_columns(PersonRow))
+    .as_string()
+)
 
 # The classes of SQLSTATE in which the database refuses a value: its form, a constraint, a limit.
 _REFUSED = ("22", "23", "54")
