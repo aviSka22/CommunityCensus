@@ -9,7 +9,6 @@ from sqlalchemy import Engine
 from app.core import areas
 from app.core.areas.models import Names
 from app.core.db import transaction
-from app.core.place_files import Area
 from tests.areas.conftest import Places
 from tests.areas.samples import (
     ALIAS,
@@ -77,24 +76,21 @@ def test_a_place_lies_in_all_that_stands_above_it(engine: Engine) -> None:
 
 
 def test_a_retired_place_is_known_and_not_offered(engine: Engine, places: Places) -> None:
-    def named(area: Area, name: str) -> Area:
-        return replace(area, name_en=name)
-
     # In the order of their names, whichever came first.
-    places.load(with_changes(PLACES, named(VILLAGE, "Sample b"), named(WARD, "Sample a")))
+    village, ward = replace(VILLAGE, name_en="Sample b"), replace(WARD, name_en="Sample a")
+    renamed = with_changes(PLACES, village, ward)
+    places.load(renamed)
     with transaction(engine) as db:
         assert ids(areas.children(db, HOBLI.id)) == [WARD.id, VILLAGE.id]
         assert ids(areas.children(db, STATE.id)) == [DISTRICT.id, OTHER_DISTRICT.id]
         assert areas.children(db, VILLAGE.id) == []
-    places.load(with_changes(PLACES, replace(VILLAGE, retired=True)))
+    places.load(with_changes(renamed, replace(village, retired=True)))
     with transaction(engine) as db:
         assert ids(areas.children(db, HOBLI.id)) == [WARD.id]
         found = areas.get(db, VILLAGE.id)
         assert found is not None
         assert found.status == "retired"
-        assert areas.names(db, [VILLAGE.id]) == {
-            VILLAGE.id: Names(VILLAGE.name_kn, VILLAGE.name_en)
-        }
+        assert areas.names(db, [VILLAGE.id]) == {VILLAGE.id: Names(VILLAGE.name_kn, "Sample b")}
 
 
 def test_the_names_of_many_places(engine: Engine) -> None:

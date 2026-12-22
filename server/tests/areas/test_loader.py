@@ -12,7 +12,7 @@ from dataclasses import asdict, replace
 import pytest
 from tools.synthetic.place_list import with_place_list
 
-from app.core.actor import Actor, acting_as
+from app.core.actor import acting_as
 from app.core.areas import loader
 from app.core.areas.loader import Loaded
 from app.core.db import transaction
@@ -27,7 +27,7 @@ from app.core.place_files import (
     read_places,
 )
 from app.core.text import comparison_key
-from tests.areas.conftest import Places
+from tests.areas.conftest import OPERATOR, Places
 from tests.areas.samples import (
     ALIAS,
     DISTRICT,
@@ -45,21 +45,10 @@ from tests.areas.samples import (
     with_changes,
 )
 
-OPERATOR = Actor("technical", label="synthetic.operator")
 NOTHING = {"added": 0, "changed": 0, "retired": 0, "aliases_added": 0, "aliases_retired": 0}
 BOUNDARY_LIST = IN_THIS_REPOSITORY.parents[1] / "boundaries/karnataka_taluks_list.csv"
 
 type Change = Callable[[PlaceList], PlaceList]
-
-
-def load(places: Places, listed: PlaceList, *, live: bool = False) -> Loaded:
-    with acting_as(OPERATOR), transaction(places.engine) as db:
-        return loader.load(db, listed, live=live)
-
-
-def load_base(places: Places, listed: PlaceList, *, live: bool = False) -> Loaded | None:
-    with acting_as(OPERATOR), transaction(places.engine) as db:
-        return loader.load_base(db, listed, live=live)
 
 
 def wrote(listed: PlaceList, **numbers: int) -> Loaded:
@@ -109,7 +98,7 @@ def test_a_new_server_has_the_state_31_districts_and_240_taluks(
     places: Places, base: PlaceList
 ) -> None:
     """On live too, and held to the files themselves rather than to what was read of them."""
-    assert load_base(places, base, live=True) == wrote(base, added=272, aliases_added=219)
+    assert places.load_base(base, live=True) == wrote(base, added=272, aliases_added=219)
     kannada = {("state", "", ""): "ಕರ್ನಾಟಕ"}
     kannada |= {
         ("district", row["district_name"], ""): row["district_name_kn"]
@@ -148,10 +137,10 @@ def test_a_new_server_has_the_state_31_districts_and_240_taluks(
 
 
 def test_the_first_places_come_once(places: Places, base: PlaceList) -> None:
-    load_base(places, base)
+    places.load_base(base)
     before = everything(places)
     renamed = with_changes(base, replace(base.areas[1], name_en="Sample"))
-    assert load_base(places, renamed) is None
+    assert places.load_base(renamed) is None
     assert everything(places) == before
     assert len(entries(places)) == 1
 
@@ -160,9 +149,9 @@ def test_a_village_added_one_renamed_and_one_retired_are_three_rows(
     places: Places, base: PlaceList, synthetic: PlaceList
 ) -> None:
     """With 30,000 places, and each load twice."""
-    load_base(places, base)
+    places.load_base(base)
     # The 22 are the places of the first test builds, which every made-up list brings.
-    assert load(places, synthetic) == wrote(synthetic, added=30_022)
+    assert places.load(synthetic) == wrote(synthetic, added=30_022)
     villages = (it for it in synthetic.areas if it.level == "village" and not it.retired)
     first, second, third = (next(villages) for _ in range(3))
     new = replace(first, id=uuid.uuid4(), name_kn="ಮಾದರಿ ಹೊಸ", name_en="Sample New")
@@ -172,7 +161,7 @@ def test_a_village_added_one_renamed_and_one_retired_are_three_rows(
     assert following.version == 2
 
     before = {row.id for row in places.rows("SELECT id FROM area")}
-    assert load(places, following) == wrote(following, added=1, changed=1, retired=1)
+    assert places.load(following) == wrote(following, added=1, changed=1, retired=1)
     assert places.rows("""
         SELECT id, name_en, key_en, status, retired_at IS NOT NULL FROM area
         WHERE changed_in = 2 ORDER BY name_en = :third, name_en
@@ -186,7 +175,7 @@ def test_a_village_added_one_renamed_and_one_retired_are_three_rows(
     assert len(after) == 30_295
 
     stands = everything(places)
-    assert load(places, following) == wrote(following)
+    assert places.load(following) == wrote(following)
     assert everything(places) == stands
     assert entries(places) == [
         asdict(loaded)
@@ -203,41 +192,41 @@ def test_live_takes_no_made_up_place(places: Places, base: PlaceList) -> None:
     """Neither as its first list nor later, and one made-up row in a list is enough."""
     mixed = replace_areas(PLACES, [replace(STATE, synthetic=False), DISTRICT])
     for listed in (PLACES, mixed):
-        for first in (load, load_base):
+        for first in (places.load, places.load_base):
             with pytest.raises(RefusedPlacesError, match="live takes no made-up place"):
-                first(places, listed, live=True)
+                first(listed, live=True)
     assert (places.rows("SELECT FROM area"), entries(places)) == ([], [])
 
-    load_base(places, base, live=True)
+    places.load_base(base, live=True)
     before = everything(places)
     for listed in (PLACES, mixed):
         with pytest.raises(RefusedPlacesError, match="live takes no made-up place"):
-            load(places, listed, live=True)
+            places.load(listed, live=True)
     assert everything(places) == before
     assert len(entries(places)) == 1
 
 
 def test_a_place_that_left_the_files_is_retired_and_can_come_back(places: Places) -> None:
-    load(places, PLACES)
+    places.load(PLACES)
     second = with_changes(without(PLACES, WARD), replace(VILLAGE, name_en="Sample other name"))
-    assert load(places, second) == wrote(second, changed=1, retired=1)
+    assert places.load(second) == wrote(second, changed=1, retired=1)
     query = "SELECT status, retired_at, changed_in FROM area WHERE id = :id"
     (retired,) = places.rows(query, id=WARD.id)
     assert (retired.status, retired.changed_in) == ("retired", 2)
-    assert load(places, second) == wrote(second)
+    assert places.load(second) == wrote(second)
 
     third = with_changes(second, replace(WARD, retired=True, name_en="Sample ward, once"))
-    assert load(places, third) == wrote(third, changed=1)
+    assert places.load(third) == wrote(third, changed=1)
     assert places.rows(query, id=WARD.id) == [("retired", retired.retired_at, 3)]
     fourth = with_changes(third, WARD)
-    assert load(places, fourth) == wrote(fourth, changed=1)
+    assert places.load(fourth) == wrote(fourth, changed=1)
     assert places.rows(query, id=WARD.id) == [("active", None, 4)]
 
 
 def test_another_name_that_left_the_files_is_not_searched_until_it_comes_back(
     places: Places,
 ) -> None:
-    load(places, PLACES)
+    places.load(PLACES)
     assert places.rows("SELECT id, alias, alias_key, kind FROM area_alias") == [
         (ALIAS.id, "Sample of Old", "sample of old", "former_name")
     ]
@@ -247,24 +236,24 @@ def test_another_name_that_left_the_files_is_not_searched_until_it_comes_back(
     # The place of a name that left has the new version, so that the list has it too.
     without_it = with_changes(PLACES, DISTRICT)
     second = PlaceList(LIST_ID, without_it.areas, (other,))
-    loaded = load(places, second)
+    loaded = places.load(second)
     assert (loaded.aliases_added, loaded.aliases_retired) == (1, 1)
     assert places.rows(query, id=ALIAS.id) == [("retired", 2)]
-    assert load(places, second) == wrote(second)
+    assert places.load(second) == wrote(second)
 
     third = PlaceList(LIST_ID, second.areas, (other, replace(ALIAS, changed_in=3)))
-    assert load(places, third) == wrote(third, aliases_added=1)
+    assert places.load(third) == wrote(third, aliases_added=1)
     assert places.rows(query, id=ALIAS.id) == [("active", 3)]
 
 
 def test_a_checked_name_and_another_code_are_no_news_for_phones(places: Places) -> None:
-    load(places, PLACES)
+    places.load(PLACES)
     checked = replace(VILLAGE, kn_reviewed=True, source_code="SYN-7")
     listed = replace_areas(PLACES, [checked if area == VILLAGE else area for area in PLACES.areas])
-    assert load(places, listed) == wrote(PLACES, changed=1)
+    assert places.load(listed) == wrote(PLACES, changed=1)
     query = "SELECT id, source_code, changed_in FROM area WHERE kn_review = 'reviewed'"
     assert places.rows(query) == [(VILLAGE.id, "SYN-7", 1)]
-    assert load(places, listed) == wrote(PLACES)
+    assert places.load(listed) == wrote(PLACES)
 
 
 def _unstamped(*changed: Area) -> Change:
@@ -316,10 +305,10 @@ def test_a_load_that_phones_would_not_hear_of_is_refused(
     places: Places, change: Change, said: str
 ) -> None:
     listed = with_changes(PLACES, replace(OTHER_VILLAGE, name_en="Sample other name"))
-    load(places, listed)
+    places.load(listed)
     before = everything(places)
     with pytest.raises(RefusedPlacesError, match=said):
-        load(places, change(listed))
+        places.load(change(listed))
     assert everything(places) == before
     assert len(entries(places)) == 1
 
@@ -332,12 +321,12 @@ def test_a_list_can_take_the_place_of_another(places: Places) -> None:
         if area.level in ("state", "district", "taluk")
     ]
     first = replace_areas(PLACES, [*fixed, *PLACES.areas[len(fixed) :]])
-    load(places, first)
+    places.load(first)
     hobli = replace(
         place("hobli", "hobli of the second", STATE, DISTRICT, TALUK), list_id="synthetic-8"
     )
     second = PlaceList("synthetic-8", (*fixed, replace(hobli, changed_in=2)), PLACES.aliases)
-    assert load(places, second) == wrote(second, added=1, retired=5)
+    assert places.load(second) == wrote(second, added=1, retired=5)
     assert places.rows("SELECT list_id, status, count(*) FROM area GROUP BY 1, 2 ORDER BY 1") == [
         ("base", "active", 5),
         ("synthetic-8", "active", 1),
@@ -348,7 +337,7 @@ def test_a_list_can_take_the_place_of_another(places: Places) -> None:
     ]
     # And not back: what the phones of the first list have is older than this server.
     with pytest.raises(RefusedPlacesError, match="version 2 is loaded"):
-        load(places, first)
+        places.load(first)
 
 
 def test_one_load_waits_for_the_other(places: Places) -> None:
@@ -357,7 +346,7 @@ def test_one_load_waits_for_the_other(places: Places) -> None:
 
     def load_second() -> Loaded:
         try:
-            return load(places, PLACES)
+            return places.load(PLACES)
         finally:
             second_is_done.set()
 
@@ -372,7 +361,7 @@ def test_one_load_waits_for_the_other(places: Places) -> None:
 
 
 def test_the_entry_holds_no_name(places: Places) -> None:
-    load(places, PLACES)
+    places.load(PLACES)
     ((said,),) = places.rows("SELECT row_to_json(audit_event)::text FROM audit_event")
     assert "Sample" not in said
     assert json.loads(said)["detail"] == asdict(wrote(PLACES, added=10, aliases_added=1))

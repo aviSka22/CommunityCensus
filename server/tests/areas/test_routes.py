@@ -16,7 +16,7 @@ from sqlalchemy import Engine, event
 from tools.load.seed_phones import seed_phones
 from tools.synthetic.place_list import with_place_list
 
-from app.core.actor import Actor, acting_as
+from app.core.actor import acting_as
 from app.core.areas import routes
 from app.core.place_files import (
     IN_THIS_REPOSITORY,
@@ -28,7 +28,7 @@ from app.core.place_files import (
 )
 from app.core.routes.declaration import declaration_of
 from app.core.settings.change import change as change_setting
-from tests.areas.conftest import Places
+from tests.areas.conftest import OPERATOR, Places
 from tests.areas.samples import (
     ALIAS,
     DISTRICT,
@@ -47,7 +47,6 @@ from tests.conftest import ErrorBodyCheck
 from tests.databases import CensusDatabase
 
 PATH = "/v1/reference/places"
-OPERATOR = Actor("technical", label="synthetic.operator")
 
 type Json = dict[str, Any]
 type Statement = tuple[str, Any]
@@ -463,18 +462,18 @@ def test_a_database_that_is_away_is_told_as_such(
 def test_whatever_is_loaded_and_when_a_phone_ends_with_the_list_as_it_is(
     phone: Phone, places: Places, seed: int
 ) -> None:
-    """Places are added, renamed, retired and taken back, and other names are added, while the
+    """Places are added, renamed, retired and taken back, and other names come and go, while the
     phone fetches page after page, stops in the middle and begins again.
     """
     chance = random.Random(seed)  # noqa: S311 - the same walk every time
     now = PLACES
     places.load(now)
-    between_pages = 0
+    between_pages = names_gone = 0
     for step in range(80):
         if chance.random() < 0.4:
             between_pages += phone.after is not None
             now = _next_version(chance, now, step)
-            places.load(now)
+            names_gone += places.load(now).aliases_retired
         elif chance.random() < 0.1:
             phone.stop()
         else:
@@ -482,8 +481,21 @@ def test_whatever_is_loaded_and_when_a_phone_ends_with_the_list_as_it_is(
             assert phone.version <= now.version
     phone.catch_up(limit=3)
     assert phone.version == now.version
-    assert phone.rows == as_told(now)
-    assert between_pages > 5
+    assert phone.rows == as_stored(places)
+    assert (between_pages > 5, names_gone > 1) == (True, True)
+
+
+def as_stored(places: Places) -> dict[str, Json]:
+    """Every row of the two tables, as a phone holds it."""
+    areas = places.rows("""
+        SELECT id::text, level, parent_id::text, district_id::text, taluk_id::text, hobli_id::text,
+            name_kn, name_en, status, changed_in
+        FROM area
+    """)
+    aliases = places.rows(
+        "SELECT id::text, area_id::text, alias, status, changed_in FROM area_alias"
+    )
+    return {row.id: dict(row._mapping) for row in (*areas, *aliases)}
 
 
 def _next_version(chance: random.Random, now: PlaceList, step: int) -> PlaceList:
@@ -496,7 +508,9 @@ def _next_version(chance: random.Random, now: PlaceList, step: int) -> PlaceList
     if chance.random() < 0.5:
         changed.append(place("village", f"village {step}", STATE, DISTRICT, TALUK, HOBLI))
     after = with_changes(now, *changed)
-    if chance.random() < 0.3:
-        alias = Alias(OTHER_VILLAGE.id, f"Sample alias {step}", "short_form", after.version)
-        after = PlaceList(after.id, after.areas, (*after.aliases, alias))
-    return after
+    # Another name comes, or comes back, or goes.
+    alias = Alias(OTHER_VILLAGE.id, f"Sample {chance.randint(1, 3)}", "short_form", after.version)
+    rest = tuple(other for other in now.aliases if other.id != alias.id)
+    if len(rest) == len(now.aliases):
+        rest = (*rest, alias)
+    return replace(after, aliases=rest)

@@ -9,7 +9,7 @@ import pytest
 from psycopg import errors
 from sqlalchemy.exc import IntegrityError
 
-from app.core.place_files import Alias, Area, PlaceList
+from app.core.place_files import Alias, Area
 from tests.areas.conftest import Places
 from tests.areas.samples import ALIAS, DISTRICT, HOBLI, PLACES, STATE, TALUK, VILLAGE, WARD
 from tests.databases import CensusDatabase
@@ -72,6 +72,21 @@ def removals(table: str) -> list[str]:
 
 def outcomes(connection: psycopg.Connection, attempts: list[str]) -> dict[str, str | None]:
     return {attempt: refusal(connection, attempt) for attempt in attempts}
+
+
+def insert(places: Places, area: Area) -> None:
+    """One more place like this, past the loader and its checks."""
+    places.rows(
+        "INSERT INTO area (id, level, parent_id, district_id, taluk_id, hobli_id, name_kn, name_en,"
+        " key_kn, key_en, kn_review, status, synthetic, list_id, changed_in)"
+        " VALUES (gen_random_uuid(), :level, :parent, :district, :taluk, :hobli, 'x', 'x', 'x',"
+        " 'x', 'awaiting', 'active', true, 'synthetic-9', 1) RETURNING id",
+        level=area.level,
+        parent=area.parent_id,
+        district=area.district_id,
+        taluk=area.taluk_id,
+        hobli=area.hobli_id,
+    )
 
 
 def test_nothing_is_deleted_and_no_place_becomes_another(app_login: psycopg.Connection) -> None:
@@ -148,17 +163,16 @@ def test_a_place_names_all_that_it_lies_in(
     places: Places, area: Area, wrong: dict[str, uuid.UUID | None]
 ) -> None:
     places.load(PLACES)
-    new = replace(area, id=uuid.uuid4())
-    places.load(PlaceList(PLACES.id, (new,), ()))
+    insert(places, area)
     with pytest.raises(IntegrityError, match="area_names_what_it_lies_in"):
-        places.load(PlaceList(PLACES.id, (replace(new, id=uuid.uuid4(), **wrong),), ()))  # type: ignore[arg-type]
+        insert(places, replace(area, **wrong))  # type: ignore[arg-type]
 
 
 def test_a_place_lies_in_places_that_there_are(places: Places) -> None:
     places.load(PLACES)
-    stray = replace(VILLAGE, id=uuid.uuid4(), hobli_id=(nowhere := uuid.uuid4()), parent_id=nowhere)
+    nowhere = uuid.uuid4()
     with pytest.raises(IntegrityError, match="area_parent_id_fkey"):
-        places.load(PlaceList(PLACES.id, (stray,), ()))
+        insert(places, replace(VILLAGE, hobli_id=nowhere, parent_id=nowhere))
 
 
 def test_a_place_has_another_name_once(places: Places) -> None:
