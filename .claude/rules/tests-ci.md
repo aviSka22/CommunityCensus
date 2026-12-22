@@ -77,7 +77,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 
 | Where | Commands |
 | --- | --- |
-| `server/` | `uv sync --locked`; `uv run ruff check .`; `uv run ruff format --check .`; `uv run mypy`; `../tools/dev/db-up`; `uv run pytest` (also runs the tests in `tools/`) |
+| `server/` | `uv sync --locked`; `uv run ruff check .`; `uv run ruff format --check .`; `uv run mypy`; `../tools/dev/db-up`; `uv run pytest` (also runs the tests in `tools/`). Three tests run short on a push and as long as their criteria say once a week and by hand: `CENSUS_LOCK_ORDER_SECONDS=600`, `CENSUS_SYNC_LOCK_ORDER_SECONDS=300`, `CENSUS_SYNC_RECORDS_PER_PHONE=1000` |
 | `apps/mobile/` | `npm ci`; `npm run lint`; `npm run format:check`; `npm run typecheck`; `npm test`; `npm run types:check`. `npm run doctor` and `npm run sdk-check` need Expo's servers |
 | Contract | `tools/openapi/write-snapshot --check`; `tools/openapi/self-test`; `tools/openapi/check-breaking` |
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |

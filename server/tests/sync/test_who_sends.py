@@ -1,6 +1,6 @@
 """Who may send, and whose records wait for a leader (sync-protocol.md section 7)."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from fastapi import Request
@@ -12,6 +12,7 @@ from tests.conftest import ErrorBodyCheck
 from tests.sync.conftest import STORED_IN, Sender, SyncWorld
 
 NOTHING = dict.fromkeys(STORED_IN, 0)
+type Happening = Callable[[SyncWorld, Sender], None]
 router = gated_router("/test", "test")
 
 
@@ -69,14 +70,14 @@ def nothing(world: SyncWorld, sender: Sender) -> None:
 def test_what_a_phone_may_still_send_and_why_it_is_held(
     sync_world: SyncWorld,
     standard_error: ErrorBodyCheck,
-    happened: "type[object]",
+    happened: Happening,
     refusal: str | None,
     held_for: str,
 ) -> None:
     """The session is refused with its state. On the credential everything goes, and is held."""
     sender = sync_world.senders[0]
     records = sender.records(3)
-    happened(sync_world, sender)  # type: ignore[call-arg]
+    happened(sync_world, sender)
 
     if refusal is None:
         (answer,) = sender.answers(records[0])
@@ -107,11 +108,11 @@ def test_what_a_phone_may_still_send_and_why_it_is_held(
     ("happened", "held_for"), [(lock, "member_inactive"), (expire, "no_live_sign_in")]
 )
 def test_twenty_records_of_a_locked_owner_and_of_an_expired_session(
-    sync_world: SyncWorld, happened: "type[object]", held_for: str
+    sync_world: SyncWorld, happened: Happening, held_for: str
 ) -> None:
     sender = sync_world.senders[0]
     records = sender.records(20)
-    happened(sync_world, sender)  # type: ignore[call-arg]
+    happened(sync_world, sender)
     answers = sender.answers(*records, headers=sender.alone)
     assert [(answer["answer"], answer["reason"]) for answer in answers] == [("held", held_for)] * 20
     assert all(

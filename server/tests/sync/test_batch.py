@@ -15,7 +15,7 @@ from app.core.routes.declaration import declaration_of
 from app.modules.ledger import verify_chain
 from app.modules.sync import erasure_hook, routes
 from app.modules.sync.receipts import Receipt
-from tests.sync.conftest import STORED_IN, Json, SyncWorld
+from tests.sync.conftest import STORED_IN, Json, Sender, SyncWorld
 
 NOTHING = dict.fromkeys(STORED_IN, 0)
 
@@ -107,10 +107,10 @@ def test_the_first_copy_stands_and_what_is_odd_about_the_next_is_told(
     earlier = sender.record(0, rev=1)
     other = sender.record(0, rev=2, at_home="no")
 
-    def alarms_after(*records: Record, by: object = sender) -> list[object]:
+    def alarms_after(*records: Record, by: Sender = sender) -> list[object]:
         before = len(sync_world.audited())
         for record in records:
-            (again,) = (sender if by is sender else stranger).answers(record)
+            (again,) = by.answers(record)
             assert again["answer"] == "already_held"
             assert again["receipt"] == answer["receipt"]
         return [row[:3] for row in sync_world.audited()[before:]]

@@ -8,7 +8,7 @@ on:
     branches: ["**"]
   schedule:
     - cron: "37 20 * * 0-5" # 02:07 in India
-    - cron: "37 20 * * 6" # the same, once a week with the ten-minute runs
+    - cron: "37 20 * * 6" # the same, once a week with the long runs
   workflow_dispatch:
 
 concurrency:
@@ -106,7 +106,7 @@ jobs:
     needs: repo-checks
     if: needs.repo-checks.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ github.event_name == 'push' && 20 || 35 }} # more for the long runs
     defaults:
       run:
         working-directory: server
@@ -130,10 +130,16 @@ jobs:
       # The same script and the same pinned image as a development session.
       - name: Start PostgreSQL with PostGIS
         run: ../tools/dev/db-up >> "$GITHUB_ENV"
-      # A push runs the lock-order test for ten seconds. Its criterion (S02) is ten minutes.
       - run: uv run --locked pytest
+      # The same tests as in the suite, but as long and with as many records as their criteria say:
+      # ten minutes (S02), and five minutes and 10,000 records (S08).
+      - name: The long runs
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 20 * * 6'
+        run: uv run --locked pytest --numprocesses 3 tests/db/test_lock_order.py tests/sync/test_many_at_once.py
         env:
-          CENSUS_LOCK_ORDER_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 20 * * 6') && '600' || '10' }}
+          CENSUS_LOCK_ORDER_SECONDS: 600
+          CENSUS_SYNC_LOCK_ORDER_SECONDS: 300
+          CENSUS_SYNC_RECORDS_PER_PHONE: 1000
       - if: always()
         uses: ./.github/actions/minutes
         with:

@@ -42,7 +42,7 @@ All of: the receipt's record ID is the record's own; its hash equals the stored 
 ## On the server
 
 - Each item of a batch is handled in its own transaction. One bad item never fails the rest.
-- The submission and its ledger entry are written in one transaction; the receipt is issued only after the commit is confirmed.
+- The submission, its ledger entry and its signed receipt are written in one transaction. Sign inside, answer after COMMIT: the receipt leaves the server only when the commit has returned.
 - The projector runs inside a savepoint. Its failure never costs the submission or the receipt; the household is held as `unreadable`.
 - A projector for every byte-format and form version ever released is kept and tested until the census closes.
 - The secured marker is published only from the backup manifest, after the stored copy is read back and verified, and it is signed.
@@ -69,3 +69,13 @@ All of: the receipt's record ID is the record's own; its hash equals the stored 
 - **After a commit that changes how many records wait**, call `noteWaiting()`; the device index only repeats the count.
 - **`eslint/kept-records.mjs`** refuses `DELETE` from any table but `draft`, `UPDATE` of `revision` and `receipt`, replacing inserts and every `DROP`. The database refuses the first three by triggers too. S17 changes both for its guarded trim, and nothing else does.
 - **In tests** a phone is `PhoneFolder` (`storage/node/phone.ts`): a real folder with real SQLite files, on which `fault` stops the app, fails or fills the storage at any step, and `reinstall()` keeps the keys. `openStoreOn` and `syntheticHouseholds` are in `record-store/testing.ts`. A child process runs the app's own TypeScript with `node --import ./src/storage/node/typescript.mjs <file>`.
+
+**The sync route on the server (S08)** is in `server/app/modules/sync/`. Every record comes in through `batch.py`.
+
+- **The order of an item**, in its own transaction. First the slow work, with no lock: size, hash, erasure list, already here, parse, whose bytes they are. Then, from `append` on, while every other record of the census waits: ledger entry, submission, savepoint with the register, receipt, COMMIT. Nothing slow, and no call to anything but the database, comes after `append`.
+- **One moment**: the ledger entry's `at` is also the submission's `received_at`, the receipt's `server_time` and the version rows' `at`. A repeat gets the stored receipt, never a new one.
+- **What goes wrong costs one item.** An `ApiError` ends the request; any other fault answers `busy` for that item and stores nothing of it. A fault of the projector makes the record `unreadable`, never `busy`.
+- **Locks** are waited for `sync_lock_wait_ms`, and by all items of a request together no longer than the phone waits for its answer (`_LONGEST_WAIT_SECONDS`).
+- **Who sends** is an `Uploader` (`resolver.py`): the live session, else the holder of the credential. `holds.py` is the only place that holds a record for its sender's state.
+- **Hook points**: `before_commit` of `BatchHandler`, and `_reply` in `routes.py`, the one place where answers become the reply (fault switches, S09); `erased_receipt` in `erasure_hook.py` (S39).
+- **In tests**, `sync_world` (`server/tests/sync/conftest.py`) is a server with five signed-in phones; `sender.answers(*sender.records(20))` sends new households. After each test its log and audit trail are searched for what the phones hold and what the families said.
