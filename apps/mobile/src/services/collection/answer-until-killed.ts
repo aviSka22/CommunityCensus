@@ -12,7 +12,7 @@ import type { Answer } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
 import { pageOf, stepOfPage, type Page } from './pages';
-import { appOn, HERE, quiet, THERE } from './testing';
+import { appOn, HERE, THERE } from './testing';
 import type { CollectionState, QuestionAt } from './types';
 
 /** What a draft has to bring back: the page, the question on it, and all that was given. */
@@ -42,9 +42,8 @@ function say(is: Standing['is'], goesTo?: Page): void {
   writeSync(1, `${JSON.stringify(line)}\n`);
 }
 
-/** All that was begun is on the storage. */
+/** All that was begun is on the storage: the flow says so, and nothing here waits any longer. */
 async function written(): Promise<void> {
-  await quiet();
   await flow.tryAgain();
   say('kept');
 }
