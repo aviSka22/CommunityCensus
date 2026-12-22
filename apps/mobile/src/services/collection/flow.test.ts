@@ -11,6 +11,7 @@ import type { Page } from './pages';
 import {
   appOn,
   familyOf,
+  fillPage,
   fillUpTo,
   HERE,
   lastSaved,
@@ -539,6 +540,18 @@ describe('a family that does not agree', () => {
       }
     },
   );
+
+  it('is not held by the page that the form was on its way to when the member left', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await fillUpTo(app, 'members');
+    fillPage(flow, FAMILY);
+    flow.answer('consent_count', 'no');
+    await Promise.all([flow.close(), flow.next()]);
+    await quiet();
+    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
+    expect(await store.listDrafts()).toEqual([]);
+  });
 
   it('is told of when the answers could not be erased, and they are when the phone can', async () => {
     const phone = new PhoneFolder();

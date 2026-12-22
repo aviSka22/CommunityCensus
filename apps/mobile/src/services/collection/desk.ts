@@ -104,6 +104,8 @@ export function createDesk(parts: CollectionParts): Desk {
    */
   let waiting: Waiting[] = [];
   let writing: Promise<boolean> = Promise.resolve(true);
+  /** The family does not agree: nothing more is answered or written until the form is closed. */
+  let isForgetting = false;
   /** The text that is being typed, in one field at a time: all its letters since the last pause. */
   let typing: {
     readonly what: string;
@@ -171,7 +173,7 @@ export function createDesk(parts: CollectionParts): Desk {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    isOpen: () => state.stage === 'form' && waiting[0]?.at !== 'decline',
+    isOpen: () => state.stage === 'form' && !isForgetting,
     content: () => content,
     today: () => dayInIndia(parts.clock.now()),
     show(now, change = {}) {
@@ -181,7 +183,7 @@ export function createDesk(parts: CollectionParts): Desk {
     },
 
     keep(write) {
-      if (desk.form === null) return;
+      if (desk.form === null || isForgetting) return;
       const { records, draftId } = desk.form;
       waiting.push({ write: () => write(records, draftId), at: 'answer' });
       void writeDown();
@@ -212,10 +214,12 @@ export function createDesk(parts: CollectionParts): Desk {
     },
     leave(change = {}) {
       desk.form = null;
+      isForgetting = false;
       dropUnwritten();
       set({ ...CLOSED, ...change });
     },
     forget({ records, draftId }) {
+      isForgetting = true;
       dropUnwritten();
       waiting.push({ write: () => records.forgetDeclined(draftId), at: 'decline' });
       return writeDown();
