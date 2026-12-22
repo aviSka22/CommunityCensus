@@ -69,6 +69,21 @@ def test_two_deployments_in_a_row(variant: Callable[[str], str]) -> None:
         assert last_deployment()["result"] == "deployed"
 
 
+def test_the_first_deployment_brought_version_1_of_the_form_and_no_later_one_adds_to_it() -> None:
+    """Every record names a version, so a server without one would hold them all."""
+    in_stack("ops/deploy/deploy", image_in_service())
+    with psycopg.connect(from_host()["DATABASE_URL_ADMIN"]) as admin:
+        loaded = admin.execute("SELECT version_no, status FROM form_version").fetchall()
+        told = admin.execute(
+            "SELECT count(*) FROM audit_event WHERE action LIKE 'form.%'"
+        ).fetchone()
+    assert loaded == [(1, "published")]
+    assert told == (1,)
+    said = run("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry",
+               "forms", "validate", "form-v0001.json")  # fmt: skip
+    assert said.startswith("This is loaded. Version 1 is published")
+
+
 def test_a_failing_migration_replaces_nothing(variant: Callable[[str], str]) -> None:
     before = (image_in_service(), id_of("api"), id_of("worker"))
     bad = variant(migration('raise RuntimeError("synthetic")'))

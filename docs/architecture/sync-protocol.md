@@ -144,7 +144,7 @@ All must hold: the receipt's `record_id` is the record's own; the receipt's hash
 | `member_inactive` | The collecting member was switched off, or was a locked owner, when the record arrived (PA-34, PA-45) |
 | `not_bound_phone` | The phone is no longer that member's bound phone (a new phone, or reported lost) |
 | `no_live_sign_in` | The record arrived on the phone's upload credential alone, for example after the session expired |
-| `unreadable` | The projector could not read the bytes (goes to the technical team, not the leader) |
+| `unreadable` | The projector could not read the bytes, or the form version they name is not on the server (goes to the technical team, not the leader) |
 | `after_close` | Reserved for the closure tools |
 
 **Release.** A `no_live_sign_in` household is released when the same member signs in again on the same phone, never one marked lost or replaced, and that phone lists it by ID and hash (engineering default, OQ-35). Restoring a member, whatever the reason, releases together that member's households held `member_inactive` or `no_live_sign_in` and received since the stop, by the one job `held.release_member` (PA-44; S38). Until S38 is built, they stay held until a leader releases them. Households held `not_bound_phone` (checked first), households a leader has returned, and households sent while an owner's account was locked always wait for a leader.

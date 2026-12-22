@@ -60,3 +60,12 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - The remembered place counts only once the member goes on from it with Next. While a new one is half chosen there is no place at all.
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
 - The questions are `fixed-form.ts`, read from `core-codes-v1.json`, until S12 draws them from the definition. `QuestionField` draws one by its type and has its place under `field-<code>`.
+
+**Form files and the server's part (S10)**: `data/reference/forms/` (its README has the format, and the steps from a change to every phone), `server/app/modules/forms/`, ADR-0057.
+
+- **The commands**, `tools/ops/forms`, or `entry forms` in the image: `sheet`, `validate`, `load [--withdrawn]`, `publish <number> --starts-at <time with zone>`, `withdraw <number>`, `test-group <member ID> on|off`, `load-base`. Each change is one transaction with one audit entry and no word of the form in it; the same command again changes nothing. Exit code 2 is a refusal with its code, 1 a database that is away.
+- **A committed form file is frozen**: its hash stands in `tests/forms/test_first_phase.py`. A new rule for files is a code in `RULES` of `validate.py`, with its test (a test counts them).
+- **Every write to the five tables** goes through `publish.py` and takes `hold_form_lock` first, so that change numbers are committed in their order. The database allows only the columns and steps that the data dictionary names.
+- **What was read** by a native speaker stands in `apps/mobile/src/i18n/review.json` under `form:<name of the wording>` (`labels.py` gives the names), what the lawyer passed in `legal-review.json`. The server reads both from the image.
+- **`GET /v1/reference/forms`** gives each changed version as it stands now, always with its text. A phone that learns that its member is in the test group begins again from marker 0; on `bad_marker` too. S14's lists follow the same pattern.
+- **A record that names no form version, or one that is not loaded**, is held as `unreadable` with the code `form_version_unknown` (`is_loaded`, asked in `batch.py` before the first lock). A test that sends records calls `load_form(database)` first; `sync_world` does.

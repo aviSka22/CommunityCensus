@@ -25,7 +25,7 @@ What only a person can do is below. Everything else is `ops/deploy/provision`. D
    unset DATABASE_URL_ADMIN
    ```
 
-   It prepares the database, gets the certificate, installs the timers, migrates, starts the API and the worker, and runs the smoke test. The last line is `provision: done`. Run it a second time without the admin account: it must say `0 changes`. From another network: `ops/smoke/run <name>`.
+   It prepares the database, gets the certificate, installs the timers, migrates, loads version 1 of the form, starts the API and the worker, and runs the smoke test. The last line is `provision: done`. Run it a second time without the admin account: it must say `0 changes`. From another network: `ops/smoke/run <name>`.
 9. **The copy.** The nightly copy is on as soon as `OFFSITE_BUCKET` is set. Make the first one now, as root on the server:
 
    ```
@@ -45,5 +45,7 @@ What only a person can do is below. Everything else is `ops/deploy/provision`. D
 10. **Record it.** Fill in the rows FV-S03-01 to FV-S03-04 of `docs/FIELD-VERIFICATION.md`, tick `ops/access-policy.md` and put the names in `ops/secrets-inventory.md`. Two nights later look at `entry ops status`: `nightly_copy_result` is `verified` with that night's time.
 
 **If a step stops.** Each script names what is missing or wrong and can be run again. A failed deployment puts the earlier image back; the first one has none, so both programs stay stopped. `docker compose -p communitycensus logs` shows the server's own words, which never hold a family's data.
+
+**The form.** On live version 1 comes as withdrawn, and nobody may collect on it: its names are made up. The committee's form is a later version. Load and publish it before gate G1, by the steps in `data/reference/forms/README.md`.
 
 **A later release.** Unpack the new package over `/opt/communitycensus` and run `provision` again, or `ops/deploy/deploy <image>` for an image that is already there. `/etc/communitycensus/deployments.log` keeps each change.

@@ -244,6 +244,7 @@ A record is **unreadable** when no such rows can be made of it. The code is the 
 | `not_json`, `unknown_format` | Not JSON in UTF-8; a byte format that this server does not know |
 | `not_as_written` | Not written the way format 1 is: rules 2 and 3 of its README |
 | `record`, `record.<key>` | Not what the schema says, and where. Also a time that no calendar has, and a number above 2147483647, the most that a column holds |
+| `form_version_unknown` | The record names no form version, or one that is not in `form_version`. `submission.form_version` keeps the number |
 | `another_record`, `another_revision` | The bytes name another ID or revision than the phone sent them under |
 | `answers.consent_count` | Any answer but `yes`, or none |
 | `answers.<code>` | An answer that its column cannot hold: of another kind, a birth date that no calendar has, an age above 2147483647 |

@@ -5,8 +5,26 @@
 | `form-v0001.json`, … | One version of the form each: its questions, their options, the sub-communities and the consent notice, in Kannada and English |
 | `format-1.schema.json` | What such a file holds. A JSON Schema of draft 2020-12. |
 | `core-codes-v1.json` | The question and option codes that a record can hold for master plan Part 7 (S06) |
+| `legal-review.json` | The consent notices that the lawyer has passed: the number of each, and the hash of the wording that he read |
 
 **A form file that was loaded anywhere never changes.** Phones and servers hold its exact text and check it by its SHA-256 hash. A change to the form is the next file, whatever its size.
+
+## From a change to every phone
+
+`tools/ops/forms` is the command of the technical team until the Forms area (S56). On a server it is `docker exec -e OPERATOR_ID=<your name> communitycensus-worker-1 entry forms …`.
+
+1. **Write** the next file: a copy of the newest with the next `version_no`, `based_on` one lower, and the change. Every question and every option of the file before stays in it. An option that nobody may choose any more is `"retired": true`; if it was still a placeholder, that mark goes at the same time.
+2. **Check** it: `tools/ops/forms validate form-v0002.json` names each fault and its place. Add its hash to `server/tests/forms/test_first_phase.py`.
+3. **Show** it to the committee: `tools/ops/forms sheet form-v0002.json` prints it as a table in both languages.
+4. **A native speaker** reads every new wording: `tools/i18n/export-review`, then `tools/i18n/mark-reviewed`. A wording that did not change keeps its mark.
+5. **The lawyer** reads a new notice (D3). Once his view is on file, the hash of the notice, as the sheet shows it, goes into `legal-review.json` under the notice's number.
+6. **The screens**: from S11 on, a passing screenshot-matrix run of the Form preview on this file (PA-52).
+7. **Commit** the file and its marks together. They reach a server inside the image that is built from the commit.
+8. **Try it out**: `load form-v0002.json`, and `test-group <member ID> on` for each tester. Their phones get it the next time the app is opened.
+9. **Publish**: `publish 2 --starts-at 2027-01-20T06:00+05:30`, at least 48 hours ahead, so that phones without network have it by then.
+10. **If it is faulty**: `withdraw 2`, and the corrected form is version 3. Records that were made on version 2 are taken for ever.
+
+Live takes a version only as withdrawn (`load … --withdrawn`) while it holds a placeholder, a notice without both marks or a wording without its mark. Version 1 comes with the first deployment by itself, on live in the same way.
 
 ## Form format 1
 

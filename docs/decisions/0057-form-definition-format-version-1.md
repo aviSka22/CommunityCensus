@@ -15,6 +15,7 @@
   - The words behind "Other" are a question of their own, `sub_community_other`, with a condition, as S06's codes have it. `other_text` marks the entry it belongs to.
   - The notice is one text in each language; a line is a paragraph.
   - A flag that does not apply is left out. It is never written as `false`.
+- **A phone gets a changed version whole, with its text, each time.** It is one text of about 20 KB, a few times in the whole census.
 
 ## Reason
 
@@ -26,6 +27,7 @@
 - Questions as rows and the file built from them. Two writers would have to agree on every byte for the whole census.
 - More than one condition, or conditions with "and" and "or" (Part 7 allows one). A wrongly built condition could hide a question from every phone.
 - Hints, limits for numbers, sections. The plan names none.
+- Leaving the text out for a phone whose marker says that it has it. The marker cannot know: a version that changed again while a phone read page by page, or that was loaded before the member joined the test group, reached the phone without its text.
 
 ## What follows from it
 
