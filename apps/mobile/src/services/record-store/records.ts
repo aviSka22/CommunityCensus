@@ -1,0 +1,50 @@
+import type { Database } from '@/storage/database';
+import { countWaiting } from '@/storage/member-files';
+import type { Sha256 } from '@/storage/ports';
+import { verifyHashes } from '@/storage/verify-hashes';
+
+import type { Revision, SavedRecord } from './types';
+
+/** What is read of the households that are saved. Nothing here writes. */
+export interface Records {
+  getRecord(recordId: string): Promise<SavedRecord | null>;
+  /** The newest first. */
+  listRecords(): Promise<readonly SavedRecord[]>;
+  /** Saved households without a receipt. */
+  countWaiting(): Promise<number>;
+  countByState(): Promise<Readonly<Record<SavedRecord['state'], number>>>;
+  readRevision(recordId: string, rev: number): Promise<Revision | null>;
+  verifyAllHashes(): ReturnType<typeof verifyHashes>;
+}
+
+const REVISIONS = `SELECT record_id AS recordId, rev, bytes, hash, form_version AS formVersion,
+  saved_at AS savedAt FROM revision`;
+const RECORDS = `SELECT id, reference, state, latest_rev AS latestRev, head_name AS headName,
+  village_id AS villageId, first_saved_at AS firstSavedAt, last_saved_at AS lastSavedAt FROM record`;
+
+export const createRecords = (database: Database, sha256: Sha256): Records => ({
+  async getRecord(recordId) {
+    const [row] = await database.all<SavedRecord>(`${RECORDS} WHERE id = ?`, recordId);
+    return row ?? null;
+  },
+  listRecords: () =>
+    database.all<SavedRecord>(`${RECORDS} ORDER BY first_saved_at DESC, rowid DESC`),
+  countWaiting: () => countWaiting(database),
+  async countByState() {
+    const rows = await database.all<{ state: SavedRecord['state']; count: number }>(
+      'SELECT state, count(*) AS count FROM record GROUP BY state',
+    );
+    const counts = { saved: 0, received: 0, held: 0, secured: 0, trimmed: 0 };
+    for (const { state, count } of rows) counts[state] = count;
+    return counts;
+  },
+  async readRevision(recordId, rev) {
+    const [row] = await database.all<Revision>(
+      `${REVISIONS} WHERE record_id = ? AND rev = ?`,
+      recordId,
+      rev,
+    );
+    return row ?? null;
+  },
+  verifyAllHashes: () => verifyHashes(database, sha256),
+});
