@@ -11,6 +11,7 @@ import purposeTexts from './config/locales/en.json';
 import { version } from './package.json';
 import withLeanNativeConfig from './plugins/with-lean-native-config.ts';
 import withNetworkTrust from './plugins/with-network-trust.ts';
+import withNoBackup from './plugins/with-no-backup.ts';
 
 /** The lowest phones the app runs on. Not raised during the count (ADR-0028). */
 const ANDROID_MIN_SDK = 24;
@@ -97,7 +98,8 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
         'expo-secure-store',
         {
           faceIDPermission: purposeTexts.ios.NSFaceIDUsageDescription,
-          configureAndroidBackup: true,
+          // The library's own rules leave out its entries only. with-no-backup leaves out everything.
+          configureAndroidBackup: false,
         },
       ],
       [
@@ -145,8 +147,6 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
     extra: { variant, apiBaseUrl: readApiBaseUrl(variant, process.env.API_BASE_URL) },
   };
   const testAuthority = process.env.TEST_AUTHORITY || undefined;
-  return withNetworkTrust(withLeanNativeConfig(config, { isDevelopment }), {
-    variant,
-    testAuthority,
-  });
+  const lean = withNoBackup(withLeanNativeConfig(config, { isDevelopment }));
+  return withNetworkTrust(lean, { variant, testAuthority });
 }

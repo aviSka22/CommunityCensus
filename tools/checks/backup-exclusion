@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Fail when a built Android app would put anything into a backup or a phone-to-phone transfer.
+
+    tools/checks/backup-exclusion out/android/preview-emulator.apk
+
+Reads the merged manifest and the two rule files as they are inside the app, with the aapt2 that
+the pinned bundletool carries.
+"""
+
+import stat
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.checks.backup_exclusion import problems
+
+
+def output(*command: str | Path) -> str:
+    return subprocess.run(command, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+
+
+def main() -> None:
+    if not sys.argv[1:] or sys.argv[2:]:
+        sys.exit(__doc__)
+    app = Path(sys.argv[1])
+    bundletool = output(ROOT / "tools/dev/fetch-tool", "bundletool").strip()
+    with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(bundletool) as archive:
+        system = "macos" if sys.platform == "darwin" else "linux"
+        aapt2 = Path(archive.extract(f"{system}/aapt2", folder))
+        aapt2.chmod(stat.S_IRWXU)
+        found = problems(lambda what, *more: output(aapt2, "dump", what, *more, app))
+    for problem in found:
+        print(f"{app.name}: {problem}", file=sys.stderr)
+    if found:
+        sys.exit(1)
+    print(f"{app.name}: nothing goes into a backup or a transfer")
+
+
+if __name__ == "__main__":
+    main()

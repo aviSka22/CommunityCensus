@@ -83,7 +83,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
 | Design and language | `tools/design/contrast`; `tools/i18n/check`, `report`, `export-review`, `mark-reviewed`; `tools/phone/production-bundle` |
-| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, and the sign-in flows `entry-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
+| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/checks/backup-exclusion <apk>`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, and the sign-in flows `entry-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
 
 - "Changed" and "fell" always mean against the last green commit of the build branch (`tools/checks/last-green`), never the last push.
 - Outside programs are pinned with their hash in `tools/dev/tools.lock`; Actions by commit; the database image by digest in `tools/dev/db-image`.

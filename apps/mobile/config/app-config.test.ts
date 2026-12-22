@@ -122,7 +122,12 @@ describe('the three variants', () => {
   it.each(VARIANTS)('%s: phone backup off, clear-text traffic off', (variant) => {
     const { android, ios } = resolved[variant]._internal.modResults;
     const application = android.manifest.manifest.application[0]?.$;
-    expect(application?.['android:allowBackup']).toBe('false');
+    // What the two files say is checked on what was built: tools/checks/backup-exclusion.
+    expect(application).toMatchObject({
+      'android:allowBackup': 'false',
+      'android:fullBackupContent': '@xml/no_backup',
+      'android:dataExtractionRules': '@xml/no_extraction',
+    });
     expect(application?.['android:usesCleartextTraffic']).toBe('false');
     expect(ios.infoPlist['NSAppTransportSecurity']).toMatchObject({
       NSAllowsArbitraryLoads: false,

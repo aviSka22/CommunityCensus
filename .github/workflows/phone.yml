@@ -71,6 +71,10 @@ jobs:
         run: tools/phone/android-build preview out/android
       - name: Build the development variant
         run: tools/phone/android-build development out/android
+      - name: Nothing goes into a backup or a transfer
+        run: |
+          tools/checks/backup-exclusion out/android/preview-emulator.apk
+          tools/checks/backup-exclusion out/android/development-emulator.apk
       - name: Download size on ARM phones
         run: tools/phone/android-size out/android/preview.aab | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Let the emulator use the machine's own processor
