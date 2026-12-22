@@ -24,8 +24,10 @@ from app.core import audit
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.settings import ConfigTable
+from app.modules.forms.versions import is_loaded
 from app.modules.ledger.service import append
 from app.modules.sync import erasure_hook
+from app.modules.sync.format1 import FORM_VERSION_UNKNOWN
 from app.modules.sync.holds import reason_to_hold
 from app.modules.sync.projector import (
     Arrival,
@@ -206,7 +208,13 @@ class BatchHandler:
                     reason_code=stranger,
                 )
                 return Answer(record_id=item.record_id, answer="try_later", reason="sign_in")
-            return self._store(db, item, payload, parsed)
+            form_version = None
+            if isinstance(parsed, Parsed):
+                form_version = parsed.form_version
+                if not is_loaded(db, form_version):
+                    # Nobody knows what its questions meant. It is read again when they do.
+                    parsed = FORM_VERSION_UNKNOWN
+            return self._store(db, item, payload, parsed, form_version)
 
     def _already_held(self, db: Session, item: Item, found: Row[Any]) -> Answer:
         """The first copy stands, and its receipt is given again. An exact repeat is no news.
@@ -252,7 +260,14 @@ class BatchHandler:
             return "other_member"
         return "other_device" if named.device_id not in {None, sender.device_id} else None
 
-    def _store(self, db: Session, item: Item, payload: bytes, parsed: Parsed | str) -> Answer:
+    def _store(
+        self,
+        db: Session,
+        item: Item,
+        payload: bytes,
+        parsed: Parsed | str,
+        form_version: int | None,
+    ) -> Answer:
         """The submission, its ledger entry, the register and the receipt, or nothing at all.
 
         From ``append`` on every other record of the census waits for this one.
@@ -275,7 +290,7 @@ class BatchHandler:
                 "payload_hash": item.payload_hash,
                 "device_id": sender.device_id,
                 "member_id": sender.member_id,
-                "form_version": parsed.form_version if isinstance(parsed, Parsed) else None,
+                "form_version": form_version,
                 "received_at": entry.at,
                 "ledger_no": entry.ledger_no,
                 "auth_mode": sender.auth_mode,

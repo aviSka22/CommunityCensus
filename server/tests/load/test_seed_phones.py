@@ -12,7 +12,7 @@ from tools.load.steps import BATCH, fault_of
 
 from app.core.tokens import token_hash
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
-from tests.databases import CensusDatabase
+from tests.databases import CensusDatabase, load_form
 
 ROOT = Path(__file__).resolve().parents[3]
 FIELDS = {"member_id", "device_id", "device_code", "access_token", "upload_credential"}
@@ -73,6 +73,7 @@ def test_what_they_send_is_received(
     database: CensusDatabase, database_client: TestClient, tmp_path: Path
 ) -> None:
     """All that the load does, but for the speed, so that it is right whenever it runs."""
+    load_form(database)
     file = tmp_path / "phones"
     assert seed(file, DATABASE_URL_APP=database.app).returncode == 0
     for number, line in enumerate(file.read_text("utf-8").splitlines()):
