@@ -2,7 +2,8 @@
 """The register's side of the tests in this folder: is every record of a phone accounted for?
 
 runner/register.ts starts it once, with the settings of the server that is tested, and it stays
-for as long as the tests run. It reads one question a line, as JSON, and writes one answer a line:
+for as long as the tests run. The flows on emulators do the same (`tools/phone/job-server ask`).
+It reads one question a line, as JSON, and writes one answer a line:
 
   {"ask": "phone"}                                     a new member, signed in on a phone
   {"ask": "switched_off", "member_id": ...}            what a leader does from S22
@@ -11,8 +12,10 @@ for as long as the tests run. It reads one question a line, as JSON, and writes 
   {"ask": "let_go"}                                    and can go on
   {"ask": "compare", "device_id": ..., "records": []}  what is not as it has to be on both sides
   {"ask": "verify"}                                    the ledger and all bytes, from the first on
+  {"ask": "whole"}                                     all that is held, whichever phone sent it
 """
 
+import base64
 import json
 import os
 import secrets
@@ -21,16 +24,20 @@ import time
 import uuid
 from typing import Any
 
+from cryptography.exceptions import InvalidSignature
+from pydantic import SecretStr
 from sqlalchemy import Connection, Engine, Row, text
 
 from app.core.actor import Actor, acting_as
 from app.core.db import make_engine, transaction
 from app.core.instants import as_utc_text
+from app.core.receipt_key import key_id_of, public_half, receipt_key
 from app.core.settings import ConfigTable
 from app.modules.ledger.verify import verify_chain, verify_submissions
 from app.modules.people.add_member import add_member
 from app.modules.signin.devices import Findings, Held, Phone, bind_device
 from app.modules.signin.sessions import SessionService, no_roles, start_session
+from app.modules.sync.receipts import signed_text
 
 type Json = dict[str, Any]
 
@@ -55,8 +62,10 @@ _STORED = text("""
         (SELECT count(*) FROM ledger_entry e
          WHERE e.subject_id = s.record_id AND e.event_type = 'submission.received') AS entries
     FROM submission s LEFT JOIN receipt_log r USING (record_id)
-    WHERE s.device_id = :device_id
+    WHERE CAST(:device_id AS uuid) IS NULL OR s.device_id = :device_id
 """)
+_OF_ALL_PHONES = {"device_id": None}
+_ONCE_IN = ("receipts", "households", "entries")
 
 
 def new_phone(engine: Engine, sessions: SessionService) -> Json:
@@ -113,11 +122,7 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
     is_sent = record["state"] in _SENT
     if row is None:
         return [f"is {record['state']} and not on the server"] if is_sent else []
-    found = [
-        f"stands {count} times in {where}"
-        for where in ("receipts", "households", "entries")
-        if (count := getattr(row, where)) != 1
-    ]
+    found = _not_once(row)
     if record["revisions"].get(str(row.stored_rev)) != row.bytes_hash:
         found.append("has other bytes on the server")
     if not is_sent:
@@ -131,9 +136,54 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
     return found
 
 
+def _not_once(row: Row[Any]) -> list[str]:
+    return [
+        f"stands {count} times in {where}"
+        for where in _ONCE_IN
+        if (count := getattr(row, where)) != 1
+    ]
+
+
 def verify(engine: Engine) -> Json:
     with transaction(engine) as db:
         return {"broken_at": verify_chain(db), "wrong": verify_submissions(db)}
+
+
+def whole(engine: Engine) -> Json:
+    """How many records the server holds, and what is wrong with any of them: one that stands
+    twice, a receipt that is not over its bytes or that this server did not sign, or a ledger that
+    was changed. The phone's side of it is not looked at."""
+    with transaction(engine) as db:
+        rows = db.execute(_STORED, _OF_ALL_PHONES).all()
+        broken_at, wrong = verify_chain(db), verify_submissions(db)
+    problems = [f"{row.record_id} {problem}" for row in rows for problem in _wrong_with(row)]
+    problems += [f"ledger number {number} does not hold its submission" for number in wrong]
+    if broken_at is not None:
+        problems.append(f"the ledger is broken at number {broken_at}")
+    held = sum(row.answer == "held" for row in rows)
+    return {"stored": len(rows), "held": held, "problems": problems}
+
+
+def _wrong_with(row: Row[Any]) -> list[str]:
+    found = _not_once(row)
+    if row.receipts != 1:
+        return found
+    if (row.rev, row.payload_hash) != (row.stored_rev, row.bytes_hash):
+        found.append("has a receipt for other bytes")
+    if not _is_signed_here(row):
+        found.append("has a receipt that this server did not sign")
+    return found
+
+
+def _is_signed_here(row: Row[Any]) -> bool:
+    key = receipt_key(SecretStr(os.environ["RECEIPT_SIGNING_KEY"]))
+    given = {name: getattr(row, name) for name in (*_RECEIPT, "record_id", "server_time")}
+    signature = base64.b64decode(given.pop("signature"))
+    try:
+        key.public_key().verify(signature, signed_text(**given).encode())
+    except InvalidSignature:
+        return False
+    return bool(row.key_id == key_id_of(public_half(key)))
 
 
 def main() -> None:
@@ -163,6 +213,8 @@ def main() -> None:
                     answer = compare(engine, asked["device_id"], asked["records"])
                 case "verify":
                     answer = verify(engine)
+                case "whole":
+                    answer = whole(engine)
                 case unknown:
                     raise ValueError(unknown)
             print(json.dumps(answer), flush=True)
