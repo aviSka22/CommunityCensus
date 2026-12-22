@@ -6,6 +6,7 @@
 #   entry migrate [bootstrap]  the database's structure, or its one preparation
 #   entry ops <command>        a command of the technical team
 #   entry forms <command>      one for the form: load, publish or withdraw a version (until S56)
+#   entry places <command>     one for the places: load a list
 set -eu
 case "${1:-}" in
   api) exec python -m app ;;
@@ -13,8 +14,10 @@ case "${1:-}" in
   migrate) shift && exec python -m migrations "$@" ;;
   ops) shift && exec python -m app.core.ops "$@" ;;
   forms) shift && exec python -m app.modules.forms "$@" ;;
+  places) shift && exec python -m app.core.areas "$@" ;;
   *)
-    echo "usage: entry api | worker | migrate [bootstrap] | ops <command> | forms <command>" >&2
+    echo "usage: entry api | worker | migrate [bootstrap] | ops <command> | forms <command>" \
+      "| places <command>" >&2
     exit 64
     ;;
 esac
