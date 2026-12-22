@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference/forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Form Versions
+         * @description The form versions that changed after a marker, so that a phone asks for no more than that.
+         */
+        get: operations["form_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/signin/end": {
         parameters: {
             query?: never;
@@ -169,6 +189,7 @@ export interface components {
             /**
              * Code
              * @description A code from the error catalogue. New codes are added over time.
+             * @example bad_marker
              * @example code_exhausted
              * @example code_expired
              * @example code_used
@@ -252,6 +273,56 @@ export interface components {
          */
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /**
+         * FormChanges
+         * @description The versions that changed, in the order of their changes, each once.
+         */
+        FormChanges: {
+            /** Has More */
+            has_more: boolean;
+            /**
+             * Marker
+             * @description Send it as `since` once this page is stored
+             */
+            marker: number;
+            /**
+             * Test Group
+             * @description Whether this member tries out versions before they are published. A phone that learns that it does begins again from 0
+             */
+            test_group: boolean;
+            /** Versions */
+            versions: components["schemas"]["FormVersion"][];
+        };
+        /**
+         * FormVersion
+         * @description One version of the form, as it stands now.
+         */
+        FormVersion: {
+            /** Change Seq */
+            change_seq: number;
+            /**
+             * Definition Hash
+             * @description SHA-256 of the text in UTF-8, in lower-case hexadecimal
+             */
+            definition_hash: string;
+            /**
+             * Definition Text
+             * @description The file, byte for byte
+             */
+            definition_text: string;
+            /**
+             * Starts At
+             * @description From then on new forms use it. Empty when it was never published
+             */
+            starts_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "testing" | "published" | "withdrawn";
+            /** Version No */
+            version_no: number;
         };
         /**
          * LiveAnswer
@@ -623,6 +694,93 @@ export interface operations {
                 };
             };
             /** @description Not ready */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    form_versions: {
+        parameters: {
+            query?: {
+                /** @description The marker of the last answer that the phone has stored whole */
+                since?: number;
+                limit?: number | null;
+            };
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormChanges"];
+                };
+            };
+            /** @description No such marker: begin again from 0 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The database is out of reach */
             503: {
                 headers: {
                     [name: string]: unknown;
