@@ -114,6 +114,8 @@ def test_what_phones_must_hear_has_the_new_version_and_nothing_else(committed: F
             "village Sample A",
         ),
         (lambda files: changed(files, LOWER, "ward,", "village,"), "changed its level"),
+        # The same list as its source sends it again, without our IDs.
+        (lambda files: files | {LOWER: NEW_LIST}, "the taluk has two hoblis of this name"),
         (lambda files: changed(files, LOWER, "ಮಾದರಿ ಅ", "Sample"), "holds no Kannada letter"),
         (
             lambda files: files | {"area-ids.csv": with_another_id(files, "Yadgir", "Shorapur")},
