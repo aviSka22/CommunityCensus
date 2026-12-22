@@ -16,7 +16,7 @@ export interface VariantIdentity {
   readonly name: string;
   /** Android application ID and iPhone bundle ID. Different per variant, so all three install together. */
   readonly applicationId: string;
-  /** The address the phone client talks to. Always https. */
+  /** The address the phone client talks to, unless a test build is given another. */
   readonly apiBaseUrl: string;
 }
 
@@ -46,6 +46,30 @@ export function readVariant(value: string | undefined): Variant {
     throw new Error(`APP_VARIANT must be one of ${VARIANTS.join(', ')}.`);
   }
   return known;
+}
+
+/** How an emulator (10.0.2.2) and a simulator name the machine that they run on. */
+export const DEVELOPERS_MACHINE = ['10.0.2.2', 'localhost'] as const;
+
+const SECURE_ADDRESS = /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/;
+const PLAIN_ADDRESS = new RegExp(
+  `^http://(${DEVELOPERS_MACHINE.map((host) => host.replaceAll('.', String.raw`\.`)).join('|')})(:[0-9]+)?$`,
+);
+
+/**
+ * The address of the census server for a build (S05). Always https; only a development build may
+ * talk in clear text, and only to the developer's own machine. A test build can be made for
+ * another address, by API_BASE_URL; the real app cannot.
+ */
+export function readApiBaseUrl(variant: Variant, asked: string | undefined): string {
+  const { apiBaseUrl } = IDENTITY[variant];
+  if (asked === undefined || asked === '' || asked === apiBaseUrl) return apiBaseUrl;
+  if (variant === 'production') throw new Error('API_BASE_URL is for test builds only.');
+  const plain = variant === 'development' && PLAIN_ADDRESS.test(asked);
+  if (!plain && !SECURE_ADDRESS.test(asked)) {
+    throw new Error('API_BASE_URL must be https, with nothing after the host and port.');
+  }
+  return asked;
 }
 
 /** Reads BUILD_NUMBER, a whole number that only ever rises. CI sets it; 1 on a developer's machine. */

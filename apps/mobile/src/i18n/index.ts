@@ -14,6 +14,11 @@ export function setLanguage(language: Language): void {
   devicePreferences.set('language', language);
 }
 
+/** For a service. A screen follows the language with `useLanguage`. */
+export function currentLanguage(): Language {
+  return devicePreferences.all().language;
+}
+
 export function useLanguage(): Language {
   return usePreference('language');
 }

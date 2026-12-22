@@ -25,6 +25,16 @@ describe('import rules', () => {
   });
 });
 
+describe('the network', () => {
+  it('is reached through its one client', () => {
+    expect(rulesBroken('calls-fetch.ts', 'src/services/drafts/example.ts')).toEqual([
+      'no-restricted-globals',
+      'no-restricted-globals',
+    ]);
+    expect(rulesBroken('calls-fetch.ts', 'src/network/example.ts')).toEqual([]);
+  });
+});
+
 describe('the preferences file', () => {
   it('is refused outside the list, also inside a service', () => {
     for (const asPath of ['src/services/drafts/example.ts', 'src/design-system/theme/other.ts']) {

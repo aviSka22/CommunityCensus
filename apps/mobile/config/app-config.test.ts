@@ -4,7 +4,15 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { findUpdateSettings } from './checks/update-client';
-import { readBuildNumber, readVariant, VARIANTS, type Variant } from './identity';
+import {
+  IDENTITY,
+  readApiBaseUrl,
+  readBuildNumber,
+  readVariant,
+  VARIANTS,
+  type Variant,
+} from './identity';
+import { networkRules } from '../plugins/with-network-trust';
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const run = promisify(execFile);
@@ -21,6 +29,7 @@ interface ResolvedConfig extends Record<string, unknown> {
   orientation: string;
   android: { package: string; versionCode: number };
   ios: { bundleIdentifier: string; buildNumber: string };
+  extra: { apiBaseUrl: string };
   _internal: {
     modResults: {
       android: {
@@ -147,6 +156,58 @@ describe('the three variants', () => {
       const { infoPlist } = resolved[variant]._internal.modResults.ios;
       expect(infoPlist).not.toHaveProperty('NSLocalNetworkUsageDescription');
       expect(infoPlist['NSAppTransportSecurity']).toMatchObject({ NSAllowsLocalNetworking: false });
+    }
+  });
+});
+
+describe('what a build may talk to', () => {
+  it('is its own server, over https', () => {
+    for (const variant of VARIANTS) {
+      expect(readApiBaseUrl(variant, undefined)).toBe(IDENTITY[variant].apiBaseUrl);
+      expect(IDENTITY[variant].apiBaseUrl).toMatch(/^https:/);
+      expect(resolved[variant].extra.apiBaseUrl).toBe(IDENTITY[variant].apiBaseUrl);
+    }
+  });
+
+  it('is another server in a test build only, and never the real app', () => {
+    const another = 'https://localhost:55444';
+    expect(readApiBaseUrl('development', another)).toBe(another);
+    expect(readApiBaseUrl('preview', another)).toBe(another);
+    expect(() => readApiBaseUrl('production', another)).toThrow('test builds only');
+  });
+
+  it('is in clear text only from a development build to the machine it runs on', () => {
+    for (const plain of ['http://10.0.2.2:8000', 'http://localhost:8000']) {
+      expect(readApiBaseUrl('development', plain)).toBe(plain);
+      expect(() => readApiBaseUrl('preview', plain)).toThrow('https');
+    }
+    for (const wrong of [
+      'http://192.0.2.1:8000',
+      'http://10.0.2.20',
+      'http://localhost.example.org',
+      'https://api.example.org/v1',
+      'ftp://localhost',
+    ]) {
+      expect(() => readApiBaseUrl('development', wrong)).toThrow('https');
+    }
+  });
+
+  it('is written for Android: the emulator host, the test authority, and nothing in production', () => {
+    const rulesOf = (variant: Variant) =>
+      resolved[variant]._internal.modResults.android.manifest.manifest.application[0]?.$[
+        'android:networkSecurityConfig'
+      ];
+    expect(rulesOf('development')).toBe('@xml/network_trust');
+    expect(rulesOf('preview')).toBeUndefined();
+    expect(rulesOf('production')).toBeUndefined();
+
+    const development = networkRules({ variant: 'development', testAuthority: undefined });
+    expect(development?.match(/<domain>[^<]+/g)).toEqual(['<domain>10.0.2.2', '<domain>localhost']);
+    const preview = networkRules({ variant: 'preview', testAuthority: 'authority.pem' });
+    expect(preview).toContain('cleartextTrafficPermitted="false"');
+    expect(preview?.match(/src="[^"]+"/g)).toEqual(['src="system"', 'src="@raw/test_authority"']);
+    for (const variant of ['development', 'production'] as const) {
+      expect(() => networkRules({ variant, testAuthority: 'authority.pem' })).toThrow('preview');
     }
   });
 });

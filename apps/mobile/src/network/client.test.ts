@@ -1,0 +1,184 @@
+/** @jest-environment node */
+import { createClient, TIME_LIMIT_MS, type Credentials } from './client';
+import { NoAnswer, ServerError } from './errors';
+
+type Reply = { status: number; body?: unknown; text?: string };
+
+const MESSAGE = { kn: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', en: 'Try again.' };
+const refusal = (status: number, code: string, more: object = {}): Reply => ({
+  status,
+  body: { error: { code, message: MESSAGE, request_id: 'r1', ...more } },
+});
+
+/** Answers each request with the next reply, and keeps what was asked. */
+function setUp(replies: (Reply | Error)[], credentials: Partial<Credentials> = {}) {
+  const asked: { url: string; init: RequestInit; headers: Record<string, string> }[] = [];
+  let keys = 0;
+  const client = createClient({
+    baseUrl: 'https://api.test.example.org',
+    appVersion: '0.1.0',
+    appBuild: '7',
+    platform: 'android',
+    osVersion: '14',
+    credentials: {
+      installId: () => 'install-1',
+      accessToken: () => 'cca_first',
+      renew: () => Promise.resolve('cca_second'),
+      ...credentials,
+    },
+    newKey: () => `key-${++keys}`,
+    fetch: (url, init = {}) => {
+      asked.push({ url: String(url), init, headers: init.headers as Record<string, string> });
+      const reply = replies.shift();
+      if (reply === undefined) throw new Error('One request too many.');
+      if (reply instanceof Error) return Promise.reject(reply);
+      const text = reply.text ?? (reply.body === undefined ? '' : JSON.stringify(reply.body));
+      return Promise.resolve({
+        status: reply.status,
+        text: () => Promise.resolve(text),
+      } as Response);
+    },
+  });
+  return { client, asked };
+}
+
+const askForCode = { as: 'nobody', body: { mobile: '0912345678' } } as const;
+
+describe('the network client', () => {
+  it('says what the phone is, and nothing of the member', async () => {
+    const { client, asked } = setUp([
+      { status: 202, body: { resend_after_seconds: 30, expires_in_seconds: 300 } },
+    ]);
+    const sent = await client.send('post', '/v1/signin/otp/request', askForCode);
+    expect(sent.resend_after_seconds).toBe(30);
+    expect(asked[0]?.url).toBe('https://api.test.example.org/v1/signin/otp/request');
+    expect(asked[0]?.init).toMatchObject({ method: 'POST', credentials: 'omit' });
+    expect(asked[0]?.headers).toEqual({
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-App-Version': '0.1.0',
+      'X-App-Build': '7',
+      'X-Platform': 'android',
+      'X-OS-Version': '14',
+      'X-Install-Id': 'install-1',
+      'Idempotency-Key': 'key-1',
+    });
+  });
+
+  it('gives each write a new key, and a repeat the key it is told', async () => {
+    const answer = { status: 202, body: { resend_after_seconds: 30, expires_in_seconds: 300 } };
+    const { client, asked } = setUp([answer, answer, answer]);
+    await client.send('post', '/v1/signin/otp/request', askForCode);
+    await client.send('post', '/v1/signin/otp/request', askForCode);
+    await client.send('post', '/v1/signin/otp/request', { ...askForCode, repeatKey: 'mine' });
+    expect(asked.map(({ headers }) => headers['Idempotency-Key'])).toEqual([
+      'key-1',
+      'key-2',
+      'mine',
+    ]);
+  });
+
+  it('turns an error into its code, its numbers and its fallback sentence', async () => {
+    const { client } = setUp([
+      refusal(429, 'otp_wait', { retry_after_seconds: 12 }),
+      refusal(422, 'code_wrong', { params: { tries_left: 4 } }),
+    ]);
+    const limit = client.send('post', '/v1/signin/otp/request', askForCode);
+    await expect(limit).rejects.toMatchObject({
+      status: 429,
+      code: 'otp_wait',
+      retryAfterSeconds: 12,
+      fallback: MESSAGE,
+      requestId: 'r1',
+      params: {},
+    });
+    const wrong = client.send('post', '/v1/signin/otp/request', askForCode);
+    await expect(wrong).rejects.toMatchObject({ params: { tries_left: 4 } });
+  });
+
+  it.each<[string, Reply | Error, NoAnswer['reason']]>([
+    ['no network', new TypeError('Network request failed'), 'out_of_reach'],
+    ['a page of another server', { status: 200, text: '<html>Sign in</html>' }, 'unreadable'],
+    ['an error that is not ours', { status: 502, body: { detail: 'x' } }, 'unreadable'],
+  ])('knows no answer: %s', async (_name, reply, reason) => {
+    const { client } = setUp([reply]);
+    const failed = client.send('post', '/v1/signin/otp/request', askForCode);
+    await expect(failed).rejects.toEqual(new NoAnswer(reason));
+  });
+
+  it('gives up after its time limit', async () => {
+    jest.useFakeTimers();
+    try {
+      const client = createClient({
+        ...{ baseUrl: 'https://a.example', appVersion: '1', appBuild: '1', osVersion: '14' },
+        platform: 'ios',
+        credentials: {
+          installId: () => 'i',
+          accessToken: () => null,
+          renew: () => Promise.resolve(null),
+        },
+        newKey: () => 'k',
+        fetch: (_url, init) =>
+          new Promise((_answer, fail) => {
+            init?.signal?.addEventListener('abort', () => fail(new Error('Aborted')));
+          }),
+      });
+      const failed = expect(
+        client.send('post', '/v1/signin/otp/request', askForCode),
+      ).rejects.toMatchObject({ reason: 'too_slow' });
+      await jest.advanceTimersByTimeAsync(TIME_LIMIT_MS);
+      await failed;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('an access token that is over', () => {
+  const end = (client: ReturnType<typeof setUp>['client']) =>
+    client.send('post', '/v1/signin/end', { as: 'member' });
+
+  it('is renewed once, and the request repeated once with the same key', async () => {
+    const renew = jest.fn(() => Promise.resolve<string | null>('cca_second'));
+    const { client, asked } = setUp([refusal(401, 'sign_in_required'), { status: 204 }], { renew });
+    await expect(end(client)).resolves.toBeUndefined();
+    expect(renew.mock.calls).toEqual([['cca_first']]);
+    expect(
+      asked.map(({ headers }) => [headers['Authorization'], headers['Idempotency-Key']]),
+    ).toEqual([
+      ['Bearer cca_first', 'key-1'],
+      ['Bearer cca_second', 'key-1'],
+    ]);
+  });
+
+  it('is not renewed a second time', async () => {
+    const { client, asked } = setUp([
+      refusal(401, 'sign_in_required'),
+      refusal(401, 'sign_in_required'),
+    ]);
+    await expect(end(client)).rejects.toMatchObject({ code: 'sign_in_required' });
+    expect(asked).toHaveLength(2);
+  });
+
+  it('is not renewed for another refusal, for nobody, or without a session', async () => {
+    const renew = jest.fn(() => Promise.resolve<string | null>(null));
+    const over = setUp([refusal(401, 'session_expired')], { renew });
+    await expect(end(over.client)).rejects.toMatchObject({ code: 'session_expired' });
+    const nobody = setUp([refusal(401, 'sign_in_required')], { renew });
+    await expect(
+      nobody.client.send('post', '/v1/signin/otp/request', askForCode),
+    ).rejects.toBeInstanceOf(ServerError);
+    expect(nobody.asked[0]?.headers).not.toHaveProperty('Authorization');
+    const signedOut = setUp([refusal(401, 'sign_in_required')], { renew, accessToken: () => null });
+    await expect(end(signedOut.client)).rejects.toBeInstanceOf(ServerError);
+    expect(renew).not.toHaveBeenCalled();
+  });
+
+  it('gives the answer of the renewal when that is refused', async () => {
+    const { client, asked } = setUp([refusal(401, 'sign_in_required')], {
+      renew: () => Promise.reject(new NoAnswer('out_of_reach')),
+    });
+    await expect(end(client)).rejects.toEqual(new NoAnswer('out_of_reach'));
+    expect(asked).toHaveLength(1);
+  });
+});

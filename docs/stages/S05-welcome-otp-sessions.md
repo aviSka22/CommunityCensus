@@ -239,10 +239,10 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [x] 5 OTP verify, device and credential
 - [x] 6 Session service
 - [x] 7 Member resolver
-- [ ] 8 Network client
-- [ ] 9 Session store and first-run rule
+- [x] 8 Network client
+- [x] 9 Session store and first-run rule
 - [ ] 10 Root navigator and gates
-- [ ] 11 Sign-in event
+- [x] 11 Sign-in event
 - [ ] 12 The four screens
 - [ ] 13 Wording, tests, flows, documents
 - [ ] tests written and run; actual results recorded below

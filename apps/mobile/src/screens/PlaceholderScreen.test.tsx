@@ -6,7 +6,8 @@ import type { AppInfo } from '@/services/app-info';
 import { PlaceholderScreen } from './PlaceholderScreen';
 
 const mockPush = jest.fn();
-let mockInfo: AppInfo = { variant: 'preview', version: '0.1.0', buildNumber: '7' };
+const mockBuild = { buildNumber: '7', apiBaseUrl: 'https://api.test.example.org' };
+let mockInfo: AppInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/services/app-info', () => ({ readAppInfo: () => mockInfo }));
@@ -25,7 +26,7 @@ jest.mock('expo-network', () => ({
 
 describe('placeholder screen', () => {
   it('shows the name, the build and the six lines in a test build', async () => {
-    mockInfo = { variant: 'preview', version: '0.1.0', buildNumber: '7' };
+    mockInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
     await renderIn({ language: 'kn' }, <PlaceholderScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.getByText('preview: 0.1.0 (7)')).toBeOnTheScreen();
@@ -37,7 +38,7 @@ describe('placeholder screen', () => {
   });
 
   it('shows no test lines in a production build', async () => {
-    mockInfo = { variant: 'production', version: '1.0.0', buildNumber: '7' };
+    mockInfo = { variant: 'production', version: '1.0.0', ...mockBuild };
     await renderIn({ language: 'kn' }, <PlaceholderScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.queryByTestId('check-cipher')).toBeNull();
@@ -46,7 +47,7 @@ describe('placeholder screen', () => {
   });
 
   it('leads to the gallery in a test build', async () => {
-    mockInfo = { variant: 'development', version: '0.1.0', buildNumber: '7' };
+    mockInfo = { variant: 'development', version: '0.1.0', ...mockBuild };
     await renderIn({ language: 'kn' }, <PlaceholderScreen />);
     await userEvent.press(screen.getByRole('button', { name: 'ಗ್ಯಾಲರಿ ತೆರೆಯಿರಿ' }));
     expect(mockPush).toHaveBeenCalledWith('/gallery');

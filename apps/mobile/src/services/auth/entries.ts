@@ -1,0 +1,56 @@
+import type { KeyStore } from '@/storage/key-store';
+
+/** The tokens of a session. */
+export interface SessionEntry {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+}
+
+/** What the server calls this phone, and the number that the member signed in with. */
+export interface DeviceEntry {
+  readonly deviceId: string;
+  readonly deviceCode: string;
+  readonly mobile: string;
+}
+
+interface Held {
+  readonly 'member.current': { readonly memberId: string };
+  /** Everyone who signed in on this installation: the key store cannot list its own entries. */
+  readonly 'members.here': { readonly memberIds: readonly string[] };
+  readonly session: SessionEntry;
+  readonly device: DeviceEntry;
+  /** Lets the member's records go on being sent when the session is over (PA-19). */
+  readonly upload: { readonly credential: string };
+}
+type OfOneMember = 'session' | 'device' | 'upload';
+type Single = Exclude<keyof Held, OfOneMember>;
+
+/**
+ * The entries of one installation. Each says which installation wrote it, and one that another
+ * wrote is as good as not there: an iPhone keeps them when the app is removed. No entry is ever
+ * removed here; signing out takes the tokens away (S19).
+ */
+export function openEntries(keys: KeyStore, installId: string) {
+  async function read<T>(name: string): Promise<T | null> {
+    const said = await keys.get(name);
+    if (said === null) return null;
+    const { by, held } = JSON.parse(said) as { by: string; held: T };
+    return by === installId ? held : null;
+  }
+  const write = (name: string, held: unknown) =>
+    keys.set(name, JSON.stringify({ by: installId, held }));
+
+  return {
+    read: <K extends Single>(name: K) => read<Held[K]>(name),
+    write: <K extends Single>(name: K, held: Held[K]) => write(name, held),
+    readOf: <K extends OfOneMember>(name: K, memberId: string) =>
+      read<Held[K]>(`${name}.${memberId}`),
+    writeOf: <K extends OfOneMember>(name: K, memberId: string, held: Held[K]) =>
+      write(`${name}.${memberId}`, held),
+  };
+}
+
+export type Entries = ReturnType<typeof openEntries>;
+
+/** The one entry that names the installation itself. */
+export const INSTALL_ID = 'install.id';

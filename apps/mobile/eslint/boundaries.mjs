@@ -6,6 +6,7 @@
  * 2. A screen never reaches past the services to storage or the network.
  * 3. The preferences file is not encrypted, so only the modules listed here may import its store.
  *    A stage that adds a flag adds its module, and says there why the flag is not personal.
+ * 4. Only the network client talks to a server (S05).
  */
 const HEADLESS_MESSAGE =
   'The record store and the sync engine import nothing from React Native or Expo. Take it as an interface.';
@@ -65,4 +66,21 @@ const preferences = {
   },
 };
 
-export default [headless, screens, preferences];
+const NETWORK_MESSAGE = 'Only src/network talks to a server. Take the client of src/services/auth.';
+
+const oneClient = {
+  name: 'communitycensus/one-network-client',
+  files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+  ignores: ['src/network/**'],
+  rules: {
+    'no-restricted-globals': [
+      'error',
+      ...['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({
+        name,
+        message: NETWORK_MESSAGE,
+      })),
+    ],
+  },
+};
+
+export default [headless, screens, preferences, oneClient];

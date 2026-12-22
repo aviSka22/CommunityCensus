@@ -1,9 +1,16 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-import { APP_SLUG, IDENTITY, readBuildNumber, readVariant } from './config/identity.ts';
+import {
+  APP_SLUG,
+  IDENTITY,
+  readApiBaseUrl,
+  readBuildNumber,
+  readVariant,
+} from './config/identity.ts';
 import purposeTexts from './config/locales/en.json';
 import { version } from './package.json';
 import withLeanNativeConfig from './plugins/with-lean-native-config.ts';
+import withNetworkTrust from './plugins/with-network-trust.ts';
 
 /** The lowest phones the app runs on. Not raised during the count (ADR-0028). */
 const ANDROID_MIN_SDK = 24;
@@ -134,7 +141,11 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
       ...(isDevelopment ? ['expo-dev-client'] : []),
     ],
     experiments: { typedRoutes: true },
-    extra: { variant, apiBaseUrl: identity.apiBaseUrl },
+    extra: { variant, apiBaseUrl: readApiBaseUrl(variant, process.env.API_BASE_URL) },
   };
-  return withLeanNativeConfig(config, { isDevelopment });
+  const testAuthority = process.env.TEST_AUTHORITY || undefined;
+  return withNetworkTrust(withLeanNativeConfig(config, { isDevelopment }), {
+    variant,
+    testAuthority,
+  });
 }
