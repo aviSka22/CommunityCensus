@@ -64,6 +64,7 @@ class GatedRoute(APIRoute):
         largest = self.declaration.largest_body if self.declaration else None
 
         async def gated(request: Request) -> Response:
+            waiting_since = time.monotonic()
             try:
                 caller = await run_in_threadpool(_admit, request, self.declaration)
             except ApiError as refusal:
@@ -71,7 +72,11 @@ class GatedRoute(APIRoute):
                 raise
             request.state.caller = caller
             if largest is not None:
+                began = time.monotonic()
                 request = await opened(request, largest)
+                # A slow connection is not the server's doing, and takes nothing from its time.
+                waiting_since += time.monotonic() - began
+            request.state.waiting_since = waiting_since
             with acting_as(caller.actor()):
                 return await _in_one_transaction(request, self.declaration, handler)
 

@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 import psycopg
@@ -44,7 +44,7 @@ from app.modules.sync.resolver import Uploader
 _logger = logging.getLogger("app.sync")
 
 # A phone gives up after 30 seconds (sync-protocol section 6), and the answers of all the other
-# records with it. So the records of one request wait for locks no longer than this in all.
+# records with it. So the server keeps no request waiting longer than this, for whatever it is.
 _LONGEST_WAIT_SECONDS = 20
 
 # Where two requests with the same record meet.
@@ -106,6 +106,7 @@ class BatchHandler:
 
     before_commit: called when everything of a record is written and nothing is committed yet. An
         ``ApiError`` from it ends the whole request. It is for the fault switches of S09.
+    waiting_since: when the server began to keep the phone waiting, by ``time.monotonic``.
     """
 
     engine: Engine
@@ -113,19 +114,20 @@ class BatchHandler:
     signer: ReceiptSigner
     uploader: Uploader
     before_commit: Callable[[], None] | None = None
+    waiting_since: float = field(default_factory=time.monotonic)
 
     def handle(self, items: Sequence[Item]) -> list[Answer]:
         """One answer for each record, in their order. One bad record never fails the others."""
-        wait_until = time.monotonic() + _LONGEST_WAIT_SECONDS
-        database_is_away = False
+        # The database is away, or the time is over and what the records need is still locked.
+        no_use = False
         answers = []
         for item in items:
             started = time.perf_counter()
-            if database_is_away:
+            if no_use:
                 answer = self._busy(item)
             else:
                 try:
-                    answer = self._handle_one(item, wait_until)
+                    answer = self._handle_one(item)
                 except ApiError:
                     raise
                 except Exception as error:
@@ -133,11 +135,11 @@ class BatchHandler:
                     # again. A fault of our own in one record must not keep back the others.
                     answer = self._busy(item)
                     cause = error.orig if isinstance(error, DBAPIError) else None
-                    if not isinstance(cause, _IN_THE_WAY):
+                    if isinstance(cause, _IN_THE_WAY):
+                        no_use = self._milliseconds_left() <= 0
+                    else:
                         _logger.exception("sync_item_failed", extra=_fields(item))
-                        database_is_away = isinstance(
-                            error, (OperationalError, NoFreeConnectionError)
-                        )
+                        no_use = isinstance(error, (OperationalError, NoFreeConnectionError))
             answers.append(answer)
             took = round((time.perf_counter() - started) * 1000, 1)
             _logger.info(
@@ -146,40 +148,46 @@ class BatchHandler:
             )
         return answers
 
+    def _milliseconds_left(self) -> int:
+        """For waiting. What needs no waiting is done all the same."""
+        return int((self.waiting_since + _LONGEST_WAIT_SECONDS - time.monotonic()) * 1000)
+
     def _busy(self, item: Item) -> Answer:
         wait = self.config.integer("sync_busy_retry_seconds")
         return Answer(
             record_id=item.record_id, answer="try_later", reason="busy", retry_after_seconds=wait
         )
 
-    def _handle_one(self, item: Item, wait_until: float) -> Answer:
+    def _handle_one(self, item: Item) -> Answer:
         payload = _decoded(item.payload)
         if payload is not None and len(payload) > self.config.integer("sync_max_item_bytes"):
             return Answer(record_id=item.record_id, answer="try_later", reason="too_large")
         if payload is None or hashlib.sha256(payload).hexdigest() != item.payload_hash:
-            with self._transaction(wait_until) as db:
+            with self._transaction() as db:
                 audit.write(db, "sync.hash_mismatch", subject=_subject(item), outcome="refused")
             return Answer(record_id=item.record_id, answer="try_later", reason="hash_mismatch")
         try:
-            return self._find_or_store(item, payload, wait_until)
+            return self._find_or_store(item, payload)
         except IntegrityError as error:
             if not _is_same_record(error):
                 raise
             # Another request stored it while this one waited for the ledger. Now it is found.
-            return self._find_or_store(item, payload, wait_until)
+            return self._find_or_store(item, payload)
 
     @contextmanager
-    def _transaction(self, wait_until: float) -> Iterator[Session]:
+    def _transaction(self) -> Iterator[Session]:
         """In which no lock is waited for longer than the setting says and the request allows."""
-        left = int((wait_until - time.monotonic()) * 1000)
-        # Never 0: that would be no limit at all.
-        longest = max(1, min(self.config.integer("sync_lock_wait_ms"), left))
+        setting = self.config.integer("sync_lock_wait_ms")
         with transaction(self.engine) as db:
+            # First the connection: to the phone the wait for a free one is a wait like any other.
+            db.connection()
+            # Never 0: that would be no limit at all.
+            longest = max(1, min(setting, self._milliseconds_left()))
             db.execute(_LOCK_WAIT, {"milliseconds": str(longest)})
             yield db
 
-    def _find_or_store(self, item: Item, payload: bytes, wait_until: float) -> Answer:
-        with self._transaction(wait_until) as db:
+    def _find_or_store(self, item: Item, payload: bytes) -> Answer:
+        with self._transaction() as db:
             erased = erasure_hook.erased_receipt(db, item.record_id)
             if erased is not None:
                 return Answer(record_id=item.record_id, answer="received", receipt=erased)

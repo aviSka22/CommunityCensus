@@ -124,7 +124,11 @@ def send_batch(request: Request, sent: RecordBatch) -> BatchAnswer:
             "invalid_request", fields=[ErrorField(path="body.items", reason="out_of_range")]
         )
     handler = BatchHandler(
-        state.engine, state.config_table, state.receipt_signer, request.state.caller
+        state.engine,
+        state.config_table,
+        state.receipt_signer,
+        request.state.caller,
+        waiting_since=request.state.waiting_since,
     )
     items = [Item(one.record_id, one.rev, one.payload_hash, one.payload) for one in sent.items]
     return _reply(handler.handle(items))
