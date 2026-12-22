@@ -1,0 +1,66 @@
+[project]
+name = "communitycensus-server"
+version = "0.1.0"
+description = "The CommunityCensus server: one FastAPI program and its worker."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.168,<0.169",
+    "pydantic>=2.14,<3",
+    "psycopg[binary]>=3.3,<4",
+    "sqlalchemy>=2.1,<2.2",
+    "uvicorn>=0.58,<0.59",
+]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9,<2",
+    "httpx2>=2,<3",
+    "mypy>=2.5,<3",
+    "pip-audit>=2.10,<3",
+    "pytest>=9.2,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = [
+    "A", "ANN", "ARG", "ASYNC", "B", "BLE", "C4", "DTZ", "E", "ERA", "F", "FLY", "FURB", "G", "I",
+    "ICN", "INP", "ISC", "LOG", "N", "PERF", "PGH", "PIE", "PL", "PT", "PTH", "PYI", "RET", "RSE",
+    "RUF", "S", "SIM", "SLF", "T10", "T20", "TC", "TID", "TRY", "UP", "W", "YTT",
+]
+ignore = [
+    "PLR0913",  # a keyword-only function may need many named values
+    "TC001", "TC002", "TC003",  # FastAPI and pydantic read annotations while running
+    "TRY003",  # a plain sentence in an exception is clearer than a class per sentence
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/core/logging/__init__.py" = ["A005"]  # the plan names this folder
+"tests/**" = ["S101", "PLR2004", "SLF001", "ARG001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["app", "tests"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]

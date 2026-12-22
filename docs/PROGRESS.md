@@ -15,7 +15,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | Current phase and stage | Phase 1, [S01](stages/S01-repo-toolchain-ci.md), IN PROGRESS. The desktop stages come after S57 and reach live data only at G4. |
 | Stages | 70 of 70 written to the template: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
 | Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S01. |
-| Application code in the repository | None. No scaffold, no build files, no dependencies. |
+| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. No screen, route or table of the census itself yet. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
 
@@ -35,18 +35,18 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S01: activities 1 to 6 and 8 done (activity 7, the network line on an emulator, is proven in CI with activity 16); activity 9 (server skeleton) in hand. |
+| Stage and activity | S01: activities 1 to 6 and 8 to 11 done (activity 7, the network line on an emulator, is proven in CI with activity 16); activity 14 (database for sessions) and the database test of 13 in hand. |
 | Last green commit and CI run | None yet (no code, no CI). |
 
 ## Next action
 
-[S01](stages/S01-repo-toolchain-ci.md), activity 9 (server skeleton), then 10 to 15; 7 is closed by the first green phone run of activity 16.
+[S01](stages/S01-repo-toolchain-ci.md), activity 14 (`tools/dev/db-up`), then 13 (the PostGIS test), 12, 15 and 16; 7 is closed by the first green phone run of activity 16.
 
 ## Open defects
 
 Never archived. One line each: ID, severity, stage found, what, the test that fails, fixed in (commit).
 
-None. No code exists.
+None.
 
 ## Waiting for the owner
 

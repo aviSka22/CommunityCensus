@@ -269,9 +269,9 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [x] 6 Placeholder screen and toolchain check
 - [ ] 7 Network state proven
 - [x] 8 App quality tools
-- [ ] 9 Server skeleton
-- [ ] 10 Typed configuration
-- [ ] 11 Health, errors, logs
+- [x] 9 Server skeleton
+- [x] 10 Typed configuration
+- [x] 11 Health, errors, logs
 - [ ] 12 Contract snapshot, types, breaking-change check
 - [ ] 13 Server quality tools
 - [ ] 14 Database for sessions
