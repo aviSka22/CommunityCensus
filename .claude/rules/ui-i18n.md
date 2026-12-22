@@ -73,6 +73,8 @@ Every screen, before its stage is TESTED:
 
 **To add a component:** write it in its group; add an example to a page in `src/dev/gallery/pages/`; add its name to `INVENTORY` in `pages.test.tsx`. That test then draws it in the 16 cells and checks names and target sizes.
 
+**A question of the form** is drawn by `QuestionField` and by nothing else, a page of them by `FormStep`, the soft checks by `SoftCheckSheet` (`src/design-system/form/`, S11). What is wrong with a question stands under its label, before the answers, so that it is in sight above a long list.
+
 **To add a text:** the key goes in `en.json` and `kn.json`, sorted; a fixed term goes in `glossary.json` and is the key `glossary.<id>`. Record states and answer words are glossary terms. `tools/i18n/check` finds a key that is missing, empty or used in the code but not in the files, and a character that the fonts lack. A changed Kannada text awaits review again by itself; `tools/i18n/report` counts.
 
 **To write a screen:** a view that takes everything by its props, and beside it the component that joins it to its service. The view is what the matrix and the tests draw (S05).
@@ -80,5 +82,6 @@ Every screen, before its stage is TESTED:
 **To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply and whether leaders use it. Nothing else changes.
 
 - The route `capture?screen=&state=&fixture=&language=&theme=&textSize=` forces a state through `ForcedStateContext`. It, the gallery and the probe are in test builds only (`metro.config.js`).
-- The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses the page of planted faults.
+- The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses a planted fault (`planted` in `pages.ts` says what it has to count).
+- A form file in `data/reference/forms/` has its pages by itself: every step with everything asked, and all its lists, on the Form preview (S11). They are drawn at 320 wide too, in both languages.
 - The session's look uses the pictures of the profile `look`: Kannada, Light, at Normal and at 200 percent, to the end of the page.

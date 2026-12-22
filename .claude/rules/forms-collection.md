@@ -61,6 +61,14 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
 - The questions are `fixed-form.ts`, read from `core-codes-v1.json`, until S12 draws them from the definition. `QuestionField` draws one by its type and has its place under `field-<code>`.
 
+**The form engine** is `src/services/form-engine/` (S11): functions without a state, which import nothing of React Native. A definition and the answers go in; out come what is asked (`buildView`), what is wrong (`checkField`, `checkStep`, `checkAll`), what is preset (`presets`) and what the record says (`finalAnswers`).
+
+- Hard checks: `mandatory_missing`, `age_over_120`, `date_in_future`, `mobile_not_ten_digits`, `no_head`, and `not_a_number` and `not_a_date` for what a type cannot hold. Soft checks, whose codes are also the flags of the record: `family_over_15`, `head_under_18`, `same_name_twice`, `mobile_on_phone`.
+- A new check needs its words in both languages (`check.hard.*`, `check.soft.*`) and a case that raises it and one that does not in `checks.test.ts`. A rule of the comparison key needs a line in its vectors file, which both languages read.
+- A question that is not asked counts nowhere: not in a check, not in a condition, not in the record. Its answer stays in the draft and is back when the question is.
+- Only `answer-types.ts` and `QuestionField` tell the types of questions apart, and a test holds that. A new type is a row in the table of each.
+- A form that is not understood to its last key is not used at all. `usableVersion` always finds one to begin with; `newerNotUnderstood` says which wait for a newer app.
+
 **Form files and the server's part (S10)**: `data/reference/forms/` (its README has the format, and the steps from a change to every phone), `server/app/modules/forms/`, ADR-0057.
 
 - **The commands**, `tools/ops/forms`, or `entry forms` in the image: `sheet`, `validate`, `load [--withdrawn]`, `publish <number> --starts-at <time with zone>`, `withdraw <number>`, `test-group <member ID> on|off`, `load-base`. Each change is one transaction with one audit entry and no word of the form in it; the same command again changes nothing. Exit code 2 is a refusal with its code, 1 a database that is away.

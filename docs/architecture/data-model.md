@@ -71,7 +71,7 @@ Active (counted), Held (not counted until released), Duplicate, Withdrawn, Erase
 ## 7. Names and text
 
 - Text is stored as typed, after Unicode NFC normalisation, trimming and collapsing of spaces at Save.
-- **Comparison key, version 1** (shared by the phone and the server, with one set of test vectors): NFC; remove zero-width joiner and non-joiner; lower-case Latin letters; drop full stops. Used for the same-name check, the on-phone duplicate warning and place search.
+- **Comparison key, version 1** (shared by the phone and the server, with one set of test vectors): NFC; remove zero-width joiner and non-joiner; lower-case Latin letters; drop full stops; NFC once more, because a sign that is taken away can leave two that belong together. Used for the same-name check, the on-phone duplicate warning and place search. The vectors are `data/reference/text/comparison-key-v1.json`; the two implementations are `apps/mobile/src/services/text/comparison-key.ts` and `server/app/core/text/comparison_key.py`. The key is made of the text as it is saved. It is stored in tables and in the place list, so a change is a version 2 beside version 1, never an edit (S11).
 - **Name key for duplicate finding** (S37): built on the comparison key. Kannada is transliterated to Latin and reduced to a consonant skeleton, and candidates are compared by trigram similarity. Tested on the prepared name set of master plan Part 16.
 - Mobile numbers are stored in full. Kannada digits typed into a number field are converted to Latin digits.
 
