@@ -249,6 +249,7 @@ A record is **unreadable** when no such rows can be made of it. The code is the 
 | `answers.<code>` | An answer that its column cannot hold: of another kind, a birth date that no calendar has, an age above 2147483647 |
 | `a_person_twice` | Two entries in `persons` have one ID |
 | `refused_by_database` | A value that PostgreSQL does not take, such as the ID of a person whom another household has |
+| `projector_failed` | Our own fault, not the record's: the log says where. A rebuild with a better projector reads the bytes again |
 
 ## People and access
 
@@ -360,6 +361,8 @@ Rights: SELECT, INSERT
 | `outcome` | text | no | `ok`, `refused` or `failed` |
 | `reason_code` | text | yes | |
 | `detail` | jsonb | yes | Only the keys that the action declares |
+
+The sync route (S08) gives these reasons. `sync.identity_mismatch`: `other_member` or `other_device`, whose record the bytes say it is. `sync.already_held_alert`: `other_device`, `lower_revision` or `other_content`, what differs from the copy that is held. `sync.unreadable`: the codes under [How a record becomes rows](#how-a-record-becomes-rows). `sync.hash_mismatch` needs none.
 
 ### `audit_checkpoint`
 
