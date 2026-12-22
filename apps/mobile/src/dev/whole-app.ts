@@ -71,8 +71,23 @@ export const connect = (isConnected: boolean) =>
     hearing.forEach((hear) => hear({ isConnected }));
   });
 
+/** The test that the open app belongs to, and the newest step of its hand. */
+let test: string | undefined;
+let step: Promise<unknown> = Promise.resolve();
+/**
+ * A test that ran over its time goes on beside the next one, which has another app on the screen.
+ * It stops at its next step, and the next test waits for the one that it was in.
+ */
+function take<Done>(act: () => Promise<Done>): Promise<Done> {
+  if (expect.getState().currentTestName !== test) throw new Error('This test is over.');
+  const taken = act();
+  step = taken.catch(() => undefined);
+  return taken;
+}
+
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
 export function assemble(phone: Phone): Running {
+  test = expect.getState().currentTestName;
   hasNetwork = true;
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
@@ -88,6 +103,7 @@ export function assemble(phone: Phone): Running {
 
 /** The whole app, opened at an address on this phone. */
 export async function openApp(phone: Phone, initialUrl = '/') {
+  await step;
   const { store } = assemble(phone);
   const app = await renderRouter('./app', { initialUrl });
   // The files are real ones, so the first gate takes as long as they do.
@@ -97,6 +113,7 @@ export async function openApp(phone: Phone, initialUrl = '/') {
 
 /** A member has signed in on this phone, and the app is closed. */
 export async function signInOn(phone: Phone, member: string, mobile = ANNA, more: object = {}) {
+  await step;
   const { auth: signIn, store } = assemble(phone);
   await store.check();
   phone.replies = [sentCode, signedIn(member, more)];
@@ -108,11 +125,13 @@ export async function signInOn(phone: Phone, member: string, mobile = ANNA, more
 
 export const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 /** A tap by itself: a button or an answer takes none that comes in a hurry after another. */
-export async function tap(element: Parameters<typeof user.press>[0]) {
-  // The clock begins anew with every app that is opened, so the last tap is told to be now.
-  onceForTwo(() => undefined)();
-  await act(() => jest.advanceTimersByTimeAsync(SECOND_TAP_MS));
-  await user.press(element);
-}
+export const tap = (element: Parameters<typeof user.press>[0]) =>
+  take(async () => {
+    // The clock begins anew with every app that is opened, so the last tap is told to be now.
+    onceForTwo(() => undefined)();
+    await act(() => jest.advanceTimersByTimeAsync(SECOND_TAP_MS));
+    await user.press(element);
+  });
 export const press = (testID: string) => tap(screen.getByTestId(testID));
-export const type = (testID: string, text: string) => user.type(screen.getByTestId(testID), text);
+export const type = (testID: string, text: string) =>
+  take(() => user.type(screen.getByTestId(testID), text));

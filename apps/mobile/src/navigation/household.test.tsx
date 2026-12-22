@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 
+import { fillForm, givenHousehold } from '@/dev/fill/fill-form';
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
 import { connect, openApp, press, running, signInOn, tap, type, user } from '@/dev/whole-app';
@@ -66,22 +67,41 @@ async function meetAndAgree(atHome = 'yes') {
   await answer('consent_contact', 'no');
   await press('next');
 }
+/** The whole text at once. One test types letter by letter: the page is drawn for each of them. */
+const enter = (testID: string, text: string) => user.paste(screen.getByTestId(testID), text);
 async function fillHousehold() {
   await press('choice-sc04');
-  await type('field-head_name', HEAD);
-  await type('field-mobile', MOBILE);
+  await enter('field-head_name', HEAD);
+  await enter('field-mobile', MOBILE);
   await press('choice-bpl');
   await press('next');
 }
-/** From Home to Review. The first household of a phone has no place to start from. */
-async function fillIn({ isFirst = true, atHome = 'yes' } = {}) {
+/** From the first page to Review. The first household of a phone has no place to start from. */
+async function fillIn({ atHome = 'yes' } = {}) {
   await meetAndAgree(atHome);
-  if (isFirst) await pickPlace(...FIRST_VILLAGE);
+  await pickPlace(...FIRST_VILLAGE);
   await press('next');
   await fillHousehold();
   expect(screen.getByTestId('step-review')).toBeOnTheScreen();
 }
+/** For a test that begins at Review: the answers of a synthetic family, given to the flow alone. */
+async function answerAll(number = 0) {
+  const household = givenHousehold(number);
+  expect(await act(() => fillForm(running.collection, household))).toBe('filled');
+}
+async function openAtReview() {
+  const opened = await openHome();
+  await answerAll();
+  await press('add-household');
+  expect(screen.getByTestId('step-review')).toBeOnTheScreen();
+  return opened;
+}
 
+// The first app that is opened loads every page. That is not for the first test to wait for.
+beforeAll(async () => {
+  const { app } = await openHome();
+  await app.unmount();
+});
 beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
 
 describe('a household', () => {
@@ -124,9 +144,7 @@ describe('a household', () => {
   });
 
   it('shows the tick only when the store has answered, and one record for two taps', async () => {
-    await openHome();
-    await press('add-household');
-    await fillIn();
+    await openAtReview();
     const store = records();
     const { save } = store;
     const calls = jest.spyOn(store, 'save').mockImplementation(async (...given) => {
@@ -150,9 +168,7 @@ describe('a household', () => {
   });
 
   it.each(['save', 'next'])('takes two quick taps on %s for one', async (button) => {
-    const { app } = await openHome();
-    await press('add-household');
-    await fillIn();
+    const { app } = await openAtReview();
     await press('save');
     await press('add-next');
     await meetAndAgree();
@@ -219,9 +235,7 @@ describe('a household', () => {
   });
 
   it('starts the next one with the place of the last, which can be changed', async () => {
-    const { app } = await openHome();
-    await press('add-household');
-    await fillIn();
+    const { app } = await openAtReview();
     await press('save');
     await press('add-next');
     expect(app.getPathname()).toBe('/household');
@@ -242,9 +256,7 @@ describe('a household', () => {
   });
 
   it('never keeps the old place under a new one that is only half chosen', async () => {
-    await openHome();
-    await press('add-household');
-    await fillIn();
+    await openAtReview();
     await press('save');
     await press('add-next');
     await meetAndAgree();
@@ -298,13 +310,29 @@ describe('a household', () => {
     await press('choice-sc04');
     await fireEvent.changeText(screen.getByTestId('field-head_name'), typed);
     expect(screen.getByTestId('field-head_name')).toHaveDisplayValue(typed);
-    await type('field-mobile', MOBILE);
+    await enter('field-mobile', MOBILE);
     await press('choice-bpl');
     await press('next');
     await press('save');
     expect(await savedContent()).toMatchObject({
       answers: { head_name: '\u0C95\u0CCA\u0CAA\u0CCD\u0CAA \u0C97\u0CCC\u0CA1' },
     });
+  });
+
+  it('takes a name and a number that are typed letter by letter', async () => {
+    await openAtReview();
+    await press('review-head_name');
+    for (const [testID, text] of [
+      ['field-head_name', HEAD],
+      ['field-mobile', MOBILE],
+    ] as const) {
+      await user.clear(screen.getByTestId(testID));
+      await type(testID, text);
+      expect(screen.getByTestId(testID)).toHaveDisplayValue(text);
+    }
+    await press('next');
+    expect(screen.getByTestId('review-head_name')).toHaveTextContent(new RegExp(HEAD));
+    expect(screen.getByTestId('review-mobile')).toHaveTextContent(new RegExp(MOBILE));
   });
 
   it('needs no network: the pages say that there is none, and no server is asked', async () => {
@@ -327,8 +355,8 @@ describe('a household', () => {
   it('is counted on Home after each of 20 saves, as the store counts it', async () => {
     await openHome();
     for (let count = 1; count <= 20; count += 1) {
+      await answerAll(count - 1);
       await press('add-household');
-      await fillIn({ isFirst: count === 1 });
       await press('save');
       await press('done');
       expect(await records().countWaiting()).toBe(count);
@@ -341,9 +369,7 @@ describe('a household', () => {
 
 describe('leaving and coming back', () => {
   it('goes back a step at a time, by the button and by the phone, and then Home', async () => {
-    const { app } = await openHome();
-    await press('add-household');
-    await fillIn();
+    const { app } = await openAtReview();
     await act(() => router.back());
     expect(screen.getByTestId('step-household')).toBeOnTheScreen();
     await press('back');
@@ -365,7 +391,7 @@ describe('leaving and coming back', () => {
     await meetAndAgree();
     await pickPlace(...FIRST_VILLAGE);
     await press('next');
-    await type('field-head_name', HEAD);
+    await enter('field-head_name', HEAD);
     await act(() => jest.advanceTimersByTimeAsync(1000));
     await app.unmount();
     await openHome(phone);
@@ -390,9 +416,8 @@ describe('leaving and coming back', () => {
   });
 
   it('changes one answer from Review and is back there', async () => {
-    await openHome();
-    await press('add-household');
-    await fillIn();
+    await openAtReview();
+    expect(screen.getByTestId('review-land')).not.toHaveAccessibleName(/Up to 1 acre/);
     await press('review-land');
     expect(screen.getByTestId('step-household')).toBeOnTheScreen();
     await press('choice-upto_1_acre');
@@ -427,9 +452,7 @@ describe('a family that does not agree', () => {
   });
 
   it('leaves nothing either when the member goes away by Back', async () => {
-    const { app } = await openHome();
-    await press('add-household');
-    await fillIn();
+    const { app } = await openAtReview();
     await press('review-consent_count');
     await answer('consent_count', 'no');
     // To Review, page by page to the first one, and Home.
@@ -477,8 +500,7 @@ describe('an answer that is missing or wrong', () => {
       expect(screen.getAllByText(choice)).toHaveLength(2);
       expect(screen.getAllByText(text)).toHaveLength(2);
       for (const wrong of [MOBILE.slice(0, 9), `${MOBILE}1`]) {
-        await user.clear(screen.getByTestId('field-mobile'));
-        await type('field-mobile', wrong);
+        await enter('field-mobile', wrong);
         expect(screen.getByText(digits)).toBeOnTheScreen();
         await press('next');
         expect(screen.getByText(digits)).toBeOnTheScreen();
@@ -499,7 +521,7 @@ describe('a phone in trouble', () => {
     expect(sheet.getAllByRole('button')).toHaveLength(1);
     await tap(sheet.getByRole('button', { name: 'Continue' }));
     expect(app.getPathname()).toBe('/household');
-    await fillIn();
+    await answerAll();
     await press('save');
     await press('add-next');
     expect(screen.getByTestId('low-space')).toBeOnTheScreen();
@@ -508,9 +530,7 @@ describe('a phone in trouble', () => {
   });
 
   it('says at Save that it is full, and keeps every answer', async () => {
-    const { phone } = await openHome();
-    await press('add-household');
-    await fillIn();
+    const { phone } = await openAtReview();
     const [before] = await records().listDrafts();
     phone.disk.fault = (step) => {
       if (/: (INSERT|UPDATE|DELETE)/.test(step)) throw new StorageError(13);
