@@ -1,0 +1,136 @@
+import {
+  finalAnswers,
+  notPassed,
+  type HardProblem,
+  type SoftProblem,
+} from '@/services/form-engine';
+
+import { askedOn, isRefused, problemsOn, softIn } from './checks';
+import { CLOSED, isFull, keyOf, type Desk } from './desk';
+import { PAGES, type Page } from './pages';
+import { isEmpty } from './acts';
+import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
+
+/** The last page: from it to one question, and to the household that is saved for good. */
+export interface Reviewing extends Pick<Collection, 'change' | 'save'> {
+  /** Keeps the member on a page, or leads back to it, at the first of its problems. */
+  stopAt(page: Page, problems: readonly HardProblem[], isChanging: boolean): void;
+  /** Where the member goes from a change: to what is asked or wrong now because of it, or back. */
+  afterChange(): { readonly page: Page; readonly look: QuestionAt | null };
+  /** What the member has passed is not asked about again, as long as its answers stand. */
+  pass(problems: readonly SoftProblem[]): void;
+}
+
+/** The member's own households on this phone. The one that was just saved is safe either way. */
+const countOwn = (records: CollectionRecords): Promise<number | null> =>
+  records.countByState().then(
+    (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0),
+    () => null,
+  );
+
+const answerAt = ({ answers, persons }: CollectionState, { at, person }: QuestionAt) =>
+  (person === null ? answers : persons.find(({ id }) => id === person)?.answers)?.[at];
+
+export function createReviewing(desk: Desk): Reviewing {
+  const { set, state } = desk;
+  const { lookups, timing } = desk.parts;
+  /** What was asked when the change began, and what the member has been led to since. */
+  let seen = new Set<string>();
+  const asSeen = (page: Page): void =>
+    askedOn(page, state()).forEach(({ at, person }) => seen.add(keyOf(at, person)));
+
+  function beginChange(): void {
+    seen = new Set();
+    PAGES.forEach(asSeen);
+  }
+
+  const reviewing: Reviewing = {
+    /** The draft stays at Review: that is where it opens again. */
+    change(page, code, person = null) {
+      // A row of Review can still be tapped while Save is under way.
+      if (state().stage !== 'form') return;
+      timing.begin('step');
+      beginChange();
+      desk.enter(page, { look: { at: code, person }, isChanging: true });
+    },
+
+    stopAt(page, problems, isChanging) {
+      const [first] = problems;
+      if (isChanging && !state().isChanging) beginChange();
+      const look = first === undefined ? null : { at: first.question, person: first.person };
+      desk.enter(page, { problems, look, isChanging });
+    },
+
+    afterChange() {
+      asSeen(state().page);
+      for (const page of PAGES) {
+        const [problem] = problemsOn(page, state(), lookups);
+        const isNew = (one: QuestionAt) =>
+          !seen.has(keyOf(one.at, one.person)) && isEmpty(answerAt(state(), one));
+        const look =
+          problem === undefined
+            ? askedOn(page, state()).find(isNew)
+            : { at: problem.question, person: problem.person };
+        if (look === undefined) continue;
+        asSeen(page);
+        return { page, look };
+      }
+      return { page: 'review', look: null };
+    },
+
+    pass(problems) {
+      const { passed } = state();
+      const more = notPassed(problems, passed);
+      if (more.length > 0) set({ passed: [...passed, ...more] });
+    },
+
+    async save(passed = []) {
+      const { form, consentAt } = desk;
+      if (form === null || state().stage !== 'form') return;
+      const { records, draftId, definition } = form;
+      reviewing.pass(passed);
+      // It may be another day than at the last answer.
+      desk.show(desk.content(), { soft: [] });
+      const { count_question: count, notice_version } = definition.consent;
+      const { atHome } = state();
+      for (const page of PAGES) {
+        const problems = problemsOn(page, state(), lookups);
+        if (problems.length > 0) return reviewing.stopAt(page, problems, true);
+      }
+      // The family has changed its mind, and the member came back here without going on from there.
+      if (isRefused(state()) || atHome === null || consentAt === null) {
+        return reviewing.change('consent', count);
+      }
+      const soft = softIn(state(), lookups);
+      if (soft.toAsk.length > 0) return set({ soft: soft.toAsk });
+
+      // From here the button is off, so a second tap finds nothing to press.
+      set({ stage: 'saving', trouble: null });
+      timing.begin('save');
+      if (!(await desk.settle())) {
+        timing.forget();
+        return set({ stage: 'form' });
+      }
+      try {
+        const { reference } = await records.save(draftId, {
+          ...finalAnswers(definition, state(), state().today, soft.passed),
+          consent: { at: consentAt, notice_version },
+          // The location rule is off until S15, which keeps the reading in the draft.
+          location: { reason: 'rule_off' },
+          atHome,
+        });
+        const ownCount = await countOwn(records);
+        // Somebody else has signed in: the household is with its member, and the form is gone.
+        if (desk.form !== form) return;
+        desk.form = null;
+        desk.dropUnwritten();
+        set({ ...CLOSED, stage: 'saved', saved: { reference, ownCount } });
+      } catch (error) {
+        timing.forget();
+        if (desk.form === form)
+          set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
+      }
+    },
+  };
+  return reviewing;
+}

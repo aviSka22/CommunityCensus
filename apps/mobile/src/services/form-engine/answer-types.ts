@@ -28,6 +28,8 @@ export interface Around {
 
 interface AnswerType {
   readonly read: (given: Answer, around: Around) => Read;
+  /** Each change of it is one tap, and not a key among others. */
+  readonly isTapped?: true;
   /** What can be chosen, for the types that offer a choice of the form's own. */
   readonly options?: (definition: FormDefinition, question: Question) => readonly Option[];
 }
@@ -78,10 +80,11 @@ const YES_OR_NO: readonly Option[] = [
  * which draws a question, are the only places that know the types apart (S11).
  */
 const ANSWER_TYPES: Readonly<Record<QuestionType, AnswerType>> = {
-  single_choice: { read: oneCode, options: listed },
-  yes_no: { read: oneCode, options: () => YES_OR_NO },
-  sub_community: { read: oneCode, options: ({ lists }) => lists.sub_community },
+  single_choice: { read: oneCode, options: listed, isTapped: true },
+  yes_no: { read: oneCode, options: () => YES_OR_NO, isTapped: true },
+  sub_community: { read: oneCode, options: ({ lists }) => lists.sub_community, isTapped: true },
   multi_choice: {
+    isTapped: true,
     read: (given) => {
       const chosen = [...new Set(chosenIn(given))].sort();
       return fine(chosen.length === 0 ? null : chosen);
@@ -116,6 +119,7 @@ const ANSWER_TYPES: Readonly<Record<QuestionType, AnswerType>> = {
   birth_or_age: { read: readBirth },
   // A person who is not in the family any more does not answer for it.
   member_ref: {
+    isTapped: true,
     read: (given, { persons }) =>
       fine(persons.find(({ id }) => id === chosenIn(given)[0])?.id ?? null),
   },
@@ -127,6 +131,9 @@ export const readAnswer = (question: Question, given: Answer | undefined, around
 /** Every option of a question, the retired ones too. */
 export const optionsOf = (definition: FormDefinition, question: Question): readonly Option[] =>
   ANSWER_TYPES[question.type].options?.(definition, question) ?? [];
+
+/** Whether the answer is chosen with a tap, and not typed. The draft keeps a tap at once. */
+export const isTapped = ({ type }: Question): boolean => ANSWER_TYPES[type].isTapped === true;
 
 /** Whether a question of this type carries its own options in the form file. */
 export const listsOptions = (type: QuestionType): boolean => ANSWER_TYPES[type].options === listed;

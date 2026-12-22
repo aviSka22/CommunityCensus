@@ -97,6 +97,7 @@ export interface Given {
  * hangs on each. A code never changes its meaning.
  */
 export const CORE = {
+  headName: 'head_name',
   mobile: 'mobile',
   respondent: 'respondent',
   name: 'name',

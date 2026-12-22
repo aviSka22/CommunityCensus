@@ -1,0 +1,191 @@
+import { understands, usableVersion, type FormDefinition } from '@/services/form-engine';
+import { remembered } from '@/services/places';
+import type { Draft } from '@/services/record-store/types';
+
+import { isRefused, neighbours, problemsOn } from './checks';
+import { forget } from './consent';
+import { CLOSED, createDesk, isFull } from './desk';
+import { withHeadOnce } from './head-member';
+import { createMembers } from './members';
+import { isPage, type Page } from './pages';
+import { createWhere, keepPlace } from './place';
+import { createAnswering } from './questions';
+import { createReviewing } from './review';
+import type { Collection, CollectionParts, CollectionRecords, QuestionAt } from './types';
+
+export { TYPING_PAUSE_MS } from './desk';
+
+/** Below this the member is warned before a form opens. It never stops one (Part 8, "Space"). */
+export const LOW_SPACE_BYTES = 50_000_000;
+
+/**
+ * One household from the first question to the tick. Every answer is in the draft as it is given,
+ * and nothing goes on to the next page before it is.
+ */
+export function createCollection(parts: CollectionParts): Collection {
+  const { timing, clock, forms, lookups, random } = parts;
+  const desk = createDesk(parts);
+  const { state, set, settle } = desk;
+  const { afterChange, stopAt, pass, ...reviewing } = createReviewing(desk);
+  let isMoving = false;
+  /** What was asked for last, for when it is tried again. */
+  let wantsNew = false;
+
+  /** The version that a draft was begun on, or null where this build cannot draw it. */
+  function definitionOf({ formVersion }: Draft): FormDefinition | null {
+    const held = forms()
+      .versions()
+      .find(({ versionNo }) => versionNo === formVersion)?.definition;
+    return understands(held) ? held : null;
+  }
+
+  /** The unfinished form that is opened again: the newest one that can be drawn. */
+  async function unfinishedIn(records: CollectionRecords) {
+    for (const draft of await records.listDrafts()) {
+      const definition = definitionOf(draft);
+      if (definition !== null) return { draft, definition };
+    }
+    return null;
+  }
+  async function newIn(records: CollectionRecords) {
+    const { versionNo, definition } = usableVersion(forms(), clock.now());
+    return { draft: await records.createDraft(versionNo, 'meeting'), definition };
+  }
+
+  async function open(): Promise<void> {
+    set({ ...CLOSED, stage: 'opening' });
+    try {
+      const records = parts.records();
+      if (records === null) throw new Error('No store is open.');
+      const { draft, definition } =
+        (wantsNew ? null : await unfinishedIn(records)) ?? (await newIn(records));
+      const place = draft.place ?? (await remembered(records));
+      const lastSubCommunity = await records.lastSubCommunity();
+      // Another member has signed in while this one's file was read.
+      if (records !== parts.records()) return set(CLOSED);
+      const { recordId: draftId, atHome, step, answers, persons, presets } = draft;
+      const headId = random.uuid();
+      desk.form = { records, draftId, definition, headId };
+      desk.consentAt = draft.consentAt;
+      desk.show({ answers, persons, presets }, { definition, atHome, place, lastSubCommunity });
+      desk.act('head', withHeadOnce(headId, desk.today()));
+      desk.enter(isPage(step) ? step : 'meeting', { stage: 'form' });
+    } catch (error) {
+      timing.forget();
+      set({ trouble: { at: 'start', isFull: isFull(error) } });
+    }
+  }
+
+  async function moveTo(page: Page, look: QuestionAt | null, isChanging: boolean): Promise<void> {
+    const { form } = desk;
+    timing.begin('step');
+    // A change leaves the draft at Review: that is where it opens again.
+    const step = isChanging ? 'review' : page;
+    desk.keep('page', (records, draftId) => records.putProgress(draftId, { step }));
+    const isWritten = await settle();
+    // Not when somebody else has signed in: the form is theirs who began it.
+    if (isWritten && desk.form === form) desk.enter(page, { look, isChanging });
+    else timing.forget();
+  }
+
+  /** Whoever taps again before the page has changed taps nothing. */
+  async function moving(move: () => Promise<void>): Promise<void> {
+    isMoving = true;
+    try {
+      await move();
+    } finally {
+      isMoving = false;
+    }
+  }
+
+  async function close(): Promise<void> {
+    const left = desk.form;
+    // What still cannot be written was told, and is not in the draft.
+    await settle();
+    if (desk.form !== left) return;
+    // Back does what the button does: the family said No, and nothing of it stays.
+    if (left !== null && state().trouble === null && isRefused(state())) return forget(desk, left);
+    const isEmpty = state().atHome === null;
+    desk.form = null;
+    desk.dropUnwritten();
+    if (state().stage !== 'closed') set(CLOSED);
+    // An empty draft is no family. If it stays after all, it is opened again next time.
+    if (left !== null && isEmpty) {
+      await left.records.eraseEmptyDraft(left.draftId).catch(() => undefined);
+    }
+  }
+
+  async function start(isNew: boolean): Promise<void> {
+    if (state().stage === 'opening' || desk.form !== null) return;
+    wantsNew = isNew;
+    timing.begin('add_household');
+    await open();
+  }
+
+  return {
+    timing,
+    lookups,
+    state,
+    subscribe: desk.subscribe,
+
+    lowSpace() {
+      try {
+        const free = parts.freeBytes();
+        return free < LOW_SPACE_BYTES ? free : null;
+      } catch {
+        // A phone that does not say how much is left still collects.
+        return null;
+      }
+    },
+
+    start: () => start(false),
+    addNext: () => start(true),
+    followMember() {
+      if (desk.form === null || desk.form.records === parts.records()) return;
+      desk.dropUnwritten();
+      desk.form = null;
+      set(CLOSED);
+    },
+
+    ...createWhere(desk),
+    ...createAnswering(desk),
+    ...createMembers(desk),
+    ...reviewing,
+
+    async next(passed = []) {
+      const { form } = desk;
+      if (form === null || state().stage !== 'form' || isMoving) return;
+      pass(passed);
+      const { page, place, isChanging } = state();
+      const problems = problemsOn(page, state(), lookups);
+      if (problems.length > 0) return stopAt(page, problems, isChanging);
+      await moving(async () => {
+        if (page === 'consent' && isRefused(state())) return forget(desk, form);
+        // The remembered place counts from here: the member has seen it and went on.
+        if (page === 'place' && place !== null) keepPlace(desk, place);
+        if (!isChanging) return moveTo(neighbours(page, state()).after, null, false);
+        const { page: led, look } = afterChange();
+        return moveTo(led, look, led !== 'review');
+      });
+    },
+
+    back() {
+      const { stage, page, trouble, isChanging } = state();
+      if (isMoving || stage === 'saving' || (stage === 'opening' && trouble === null)) return;
+      if (trouble?.at === 'save') return set({ trouble: null });
+      const before = isChanging ? 'review' : neighbours(page, state()).before;
+      if (stage !== 'form' || trouble !== null || before === null) return void close();
+      void moving(() => moveTo(before, null, false));
+    },
+
+    async tryAgain() {
+      const { trouble } = state();
+      if (trouble?.at === 'start') await open();
+      else if (trouble?.at === 'save') await reviewing.save();
+      else if (trouble?.at === 'decline' && desk.form !== null) await forget(desk, desk.form);
+      else await settle();
+    },
+
+    close,
+  };
+}
