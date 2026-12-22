@@ -1,3 +1,6 @@
+import { useContext } from 'react';
+
+import { ForcedStateContext } from '@/design-system/states/forced-state';
 import { ConsentView } from '@/screens/collection/Consent';
 import { HouseholdView } from '@/screens/collection/Household';
 import { LowSpaceSheet } from '@/screens/collection/LowSpace';
@@ -10,6 +13,7 @@ import { HomeView } from '@/screens/home/Home';
 import { useLanguage } from '@/i18n';
 import type { CollectionState, Page, Trouble } from '@/services/collection';
 import { list, type Place } from '@/services/places';
+import type { Progress } from '@/services/sending';
 
 import { nothing } from '../gallery/Example';
 import { heads, nameOf, referenceOf } from '../gallery/family';
@@ -89,16 +93,30 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
 
 const NEW = { atHome: null, answers: {}, place: null } as const;
 
-/** `none`, `one` and `many` are counts; `declined` is Home after a family that did not agree. */
+/** How the sending goes in the fixtures of Home that are about it. */
+const PROGRESS: Readonly<Record<string, Progress>> = {
+  sending: { isSending: true, stopped: null },
+  failed: { isSending: false, stopped: 'failed' },
+  'sign-in': { isSending: false, stopped: 'sign_in_needed' },
+};
+
+/**
+ * `none`, `one` and `many` are counts; `declined` is Home after a family that did not agree. The
+ * others, `sent` too, are how the sending goes.
+ */
 export function HomePage({ fixture }: CapturedScreenProps) {
-  const count = { none: 0, one: 1, many: 1204 }[fixture] ?? 0;
+  const all = { none: 0, declined: 0, one: 1 }[fixture] ?? 1204;
+  // The strip is forced from outside; what Sync now says without a network is Home's own.
+  const offline = useContext(ForcedStateContext) === 'offline';
   return (
     <HomeView
-      waiting={{ state: 'ready', count }}
+      counted={{ state: 'ready', all, waiting: fixture === 'sent' ? 0 : all }}
+      progress={PROGRESS[fixture] ?? { isSending: false, stopped: null }}
       isDeclined={fixture === 'declined'}
-      offline={false}
+      offline={offline}
       onAdd={nothing}
       onReadAgain={nothing}
+      onSync={nothing}
       onSignInAgain={nothing}
     />
   );

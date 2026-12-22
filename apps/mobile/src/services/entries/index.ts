@@ -2,36 +2,54 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { localStore, useLocalStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
+import { useSending } from '@/services/sending';
 
-/** How many households are on this phone and not yet at the server. S18 adds the other counts. */
-export type Waiting =
+/** How many households the member has on this phone. S18 adds the other counts. */
+export type Counted =
   | { readonly state: 'loading' }
   | { readonly state: 'error' }
-  | { readonly state: 'ready'; readonly count: number };
+  | {
+      readonly state: 'ready';
+      readonly all: number;
+      /** Those of them that are not yet at the server. */
+      readonly waiting: number;
+    };
 
-async function count(records: RecordStore | null): Promise<Waiting> {
+async function count(records: RecordStore | null): Promise<Counted> {
   try {
     if (records === null) return { state: 'error' };
-    return { state: 'ready', count: await records.countWaiting() };
+    const { saved: waiting, received, held, secured, trimmed } = await records.countByState();
+    return { state: 'ready', all: waiting + received + held + secured + trimmed, waiting };
   } catch {
     return { state: 'error' };
   }
 }
 
-/** Counted by the phone itself, and again whenever a household is saved. */
-export function useWaiting(): Waiting & { readonly readAgain: () => void } {
+/** Counted by the phone itself, and again whenever a household is saved or sent. */
+export function useCounted(): Counted & { readonly readAgain: () => void } {
   // Another member has other households: the store is asked for at each change of the gate.
   useLocalStore();
   const records = localStore.records();
-  const [waiting, setWaiting] = useState<Waiting>({ state: 'loading' });
-  const read = useCallback(() => void count(records).then(setWaiting), [records]);
+  // A run that began before a new sign-in tells nobody who came after it. Its end is seen here.
+  const { isSending } = useSending();
+  const [counted, setCounted] = useState<Counted>({ state: 'loading' });
+  const read = useCallback(
+    () =>
+      void count(records).then((now) => {
+        // Someone else may have signed in meanwhile. Their own count is on its way.
+        if (localStore.records() === records) setCounted(now);
+      }),
+    [records],
+  );
 
-  useEffect(() => {
-    read();
-    return records?.subscribe((what) => {
-      if (what === 'records') read();
-    });
-  }, [read, records]);
+  useEffect(read, [read, isSending]);
+  useEffect(
+    () =>
+      records?.subscribe((what) => {
+        if (what === 'records') read();
+      }),
+    [read, records],
+  );
 
-  return { ...waiting, readAgain: read };
+  return { ...counted, readAgain: read };
 }

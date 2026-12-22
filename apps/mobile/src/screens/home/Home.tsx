@@ -1,27 +1,36 @@
 import { useRouter } from 'expo-router';
 
 import { AppText } from '@/design-system/base/AppText';
-import { MainButton, TextButton } from '@/design-system/components/actions/buttons';
+import {
+  MainButton,
+  SecondaryButton,
+  TextButton,
+} from '@/design-system/components/actions/buttons';
 import { ShortNotice } from '@/design-system/components/feedback/ShortNotice';
 import { TopBar } from '@/design-system/components/structure/TopBar';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
 import { useAddHousehold } from '@/screens/collection/LowSpace';
 import { useCollection } from '@/services/collection';
-import { useWaiting, type Waiting } from '@/services/entries';
+import { useCounted, type Counted } from '@/services/entries';
 import { useOffline } from '@/services/network-state';
+import { sending, useSending, type Progress } from '@/services/sending';
+
+import { SyncStatus } from './SyncStatus';
 
 export function HomeScreen() {
   const router = useRouter();
-  const { readAgain, ...waiting } = useWaiting();
+  const { readAgain, ...counted } = useCounted();
   const { add, sheet } = useAddHousehold(() => router.push('/household'));
   return (
     <>
       <HomeView
-        waiting={waiting}
+        counted={counted}
+        progress={useSending()}
         isDeclined={useCollection().isDeclined}
         offline={useOffline()}
         onAdd={add}
         onReadAgain={readAgain}
+        onSync={() => void sending.syncNow()}
         onSignInAgain={() => router.push('/mobile')}
       />
       {sheet}
@@ -30,24 +39,27 @@ export function HomeScreen() {
 }
 
 export interface HomeViewProps {
-  readonly waiting: Waiting;
+  readonly counted: Counted;
+  readonly progress: Progress;
   /** The last family did not agree to be counted. */
   readonly isDeclined: boolean;
   readonly offline: boolean;
   readonly onAdd: () => void;
   readonly onReadAgain: () => void;
+  readonly onSync: () => void;
   readonly onSignInAgain: () => void;
 }
 
-/** One button and one line. S18 gives Home its profile row, its counts and the tabs. */
+/** Two buttons and two lines. S18 gives Home its profile row, its counts and the tabs. */
 export function HomeView(props: HomeViewProps) {
-  const { waiting, isDeclined, offline, onAdd, onReadAgain, onSignInAgain } = props;
-  const count = waiting.state === 'ready' ? waiting.count : 0;
-  // What was not stored is said also where there is no family yet.
-  const isEmpty = waiting.state === 'ready' && count === 0 && !isDeclined;
+  const { counted, progress, isDeclined, offline } = props;
+  const { onAdd, onReadAgain, onSync, onSignInAgain } = props;
+  const { all, waiting } = counted.state === 'ready' ? counted : { all: 0, waiting: 0 };
+  const isNone = counted.state === 'ready' && all === 0;
   return (
     <ScreenStates
-      state={isEmpty ? 'empty' : waiting.state}
+      // What was not stored is said also where there is no family yet.
+      state={isNone && !isDeclined ? 'empty' : counted.state}
       empty={{ words: 'home.none' }}
       error={{ what: 'home.unread', keptSafe: 'home.unread_safe', onRetry: onReadAgain }}
       offline={offline}
@@ -63,17 +75,39 @@ export function HomeView(props: HomeViewProps) {
           }
         />
       }
-      action={<MainButton words="home.add" icon="add" onPress={onAdd} testID="add-household" />}
+      action={
+        <>
+          <MainButton words="home.add" icon="add" onPress={onAdd} testID="add-household" />
+          {isNone ? null : (
+            <SecondaryButton
+              words={offline ? 'home.sync.needs_network' : 'home.sync.now'}
+              onPress={onSync}
+              busy={progress.isSending}
+              disabled={offline}
+              testID="sync-now"
+            />
+          )}
+        </>
+      }
       testID="home"
     >
       {isDeclined ? (
         <ShortNotice kind="information" words="home.nothing_stored" testID="nothing-stored" />
       ) : null}
       <AppText
-        words={count === 0 ? 'home.none' : { key: 'home.on_this_phone', count }}
+        words={isNone ? 'home.none' : { key: 'home.on_this_phone', count: all }}
         role="heading"
         testID="home-count"
       />
+      {isNone ? null : (
+        <SyncStatus
+          waiting={waiting}
+          progress={progress}
+          offline={offline}
+          onSync={onSync}
+          onSignInAgain={onSignInAgain}
+        />
+      )}
     </ScreenStates>
   );
 }

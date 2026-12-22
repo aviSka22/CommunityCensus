@@ -72,6 +72,11 @@ export const PAGES: readonly Page[] = [
     ['home', ['ready'], 'one'],
     ['home', ['empty'], 'none'],
     ['home', ['ready'], 'declined'],
+    // How the sending goes (S09).
+    ['home', ['ready'], 'sending'],
+    ['home', ['ready'], 'sent'],
+    ['home', ['ready'], 'failed'],
+    ['home', ['ready'], 'sign-in'],
     ['low-space', ['ready'], 'default'],
     ['meeting', ['ready', 'offline'], 'new'],
     ['meeting', ['ready'], 'missing'],

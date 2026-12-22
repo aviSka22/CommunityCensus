@@ -565,7 +565,7 @@ describe('a phone in trouble', () => {
     const { app } = await openHome();
     await app.unmount();
     running.store = { ...running.store, check: () => Promise.resolve() };
-    const counting = jest.spyOn(records(), 'countWaiting').mockRejectedValue(new StorageError(10));
+    const counting = jest.spyOn(records(), 'countByState').mockRejectedValue(new StorageError(10));
     await renderRouter('./app', { initialUrl: '/' });
     expect(screen.getByTestId('home')).toBeOnTheScreen();
     expect(screen.getByTestId('state-error')).toHaveTextContent(
