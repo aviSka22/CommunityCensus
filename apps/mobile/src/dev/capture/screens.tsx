@@ -21,6 +21,7 @@ import {
   OtpPage,
   WelcomePage,
 } from './EntryPages';
+import { FormPreviewPage } from './FormPages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
 
@@ -57,6 +58,7 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   review: ReviewPage,
   saved: SavedPage,
   'low-space': LowSpacePage,
+  'form-preview': FormPreviewPage,
   sample: SampleScreen,
   planted: PlantedFaults,
 };

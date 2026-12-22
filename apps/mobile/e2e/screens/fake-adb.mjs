@@ -12,6 +12,9 @@ const spoken = `${log}.spoken`;
 const [verb, ...rest] = process.argv.slice(2);
 const fault = process.env.FAKE_FAULT ?? '';
 
+/** What this phone counts on the pages with a planted fault. */
+const PLANTED = { 'planted.': '1 1 1 0 0', 'long-word': '0 0 1 0 0' };
+
 const pageOf = (command) => {
   const address = new URL(/'(\S+)'/.exec(command)[1]);
   const part = (name) => address.searchParams.get(name);
@@ -27,10 +30,11 @@ if (verb === 'shell') {
   appendFileSync(log, `${command}\n`);
   if (command.startsWith('am start')) {
     const page = pageOf(command);
-    const counts = page.startsWith('planted') && fault !== 'blind' ? '1 1 1 0 0' : '0 0 0 0 0';
+    const [, planted = '0 0 0 0 0'] =
+      Object.entries(PLANTED).find(([name]) => fault !== 'blind' && page.includes(name)) ?? [];
     const [broken, instead] = fault.split('=');
     if (fault !== 'dead' && page !== broken) {
-      appendFileSync(spoken, `probe ${page} ${counts}\n`);
+      appendFileSync(spoken, `probe ${page} ${planted}\n`);
     } else if (instead !== undefined) {
       const cut = instead.startsWith('0') ? '' : `cut ${page} needs 9.0x9.0 wide\n`;
       appendFileSync(spoken, `${cut}probe ${page} ${instead}\n`);

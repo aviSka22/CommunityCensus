@@ -1,8 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 /**
  * The pages of the screenshot matrix (PA-52). A stage that adds a screen adds its lines here and
  * the screen itself in `src/dev/capture/screens.tsx`; the harness stays as it is.
  *
- * Plain values only: `tools/phone/screens` reads this file without the app.
+ * Nothing of the app is read here: `tools/phone/screens` reads this file without it.
  */
 export interface Page {
   readonly screen: string;
@@ -14,8 +17,8 @@ export interface Page {
   readonly fixture: string;
   /** A leaders' screen is also taken on the small phone, Extra large, Kannada. */
   readonly leaders: boolean;
-  /** The faults that were planted to prove the probe. Every other page has none. */
-  readonly planted?: true;
+  /** What the probe must count where faults were planted to prove it. Every other page has none. */
+  readonly planted?: readonly number[];
 }
 
 const galleryPage = (page: string): Page => ({
@@ -32,8 +35,47 @@ const galleryPage = (page: string): Page => ({
 const ownPages = (pages: readonly (readonly [string, Page['states'], string])[]): Page[] =>
   pages.map(([screen, states, fixture]) => ({ screen, states, fixture, leaders: false }));
 
+/** The Form preview with one page of a form: a step of it, or all its lists (S11). */
+const formPage = (fixture: string, more: Partial<Page> = {}): Page => ({
+  screen: 'form-preview',
+  states: ['ready'],
+  fixture,
+  leaders: false,
+  ...more,
+});
+
+/**
+ * The pages of every version of the form in the repository, whose folder is `root`: each step in
+ * which it asks something, and its lists. So a form file that is new or changed is drawn with no
+ * other change, and has to pass before it is published.
+ */
+export function formPages(root: string): Page[] {
+  const folder = path.join(root, 'data/reference/forms');
+  return readdirSync(folder)
+    .filter((file) => /^form-v\d+\.json$/.test(file))
+    .flatMap((file) => {
+      const { questions } = JSON.parse(readFileSync(path.join(folder, file), 'utf8')) as {
+        readonly questions: readonly { readonly scope: string; readonly step?: string }[];
+      };
+      const steps = questions.map(({ scope, step = 'household' }) =>
+        scope === 'member' ? 'members' : step,
+      );
+      return [...new Set([...steps, 'options'])].map((page) =>
+        formPage(`${path.basename(file, '.json')}-${page}`),
+      );
+    });
+}
+
 export const PAGES: readonly Page[] = [
-  { screen: 'planted', states: ['ready'], fixture: 'default', leaders: false, planted: true },
+  {
+    screen: 'planted',
+    states: ['ready'],
+    fixture: 'default',
+    leaders: false,
+    planted: [1, 1, 1, 0, 0],
+  },
+  // A form with a word that no phone holds on one line.
+  formPage('form-long-word-household', { planted: [0, 0, 1, 0, 0] }),
   ...[
     'foundations',
     'structure',
@@ -45,6 +87,8 @@ export const PAGES: readonly Page[] = [
     'picker',
     'entry',
     'pin',
+    'question',
+    'soft_checks',
     'feedback',
     'records',
     'people',
@@ -103,6 +147,10 @@ export const PAGES: readonly Page[] = [
     ['review', ['error'], 'not-saved'],
     ['saved', ['ready', 'offline'], 'default'],
   ]),
+  // Every type of question there is.
+  formPage('form-all-types-household', { states: ['ready', 'offline'] }),
+  formPage('form-all-types-members'),
+  formPage('form-all-types-options'),
   {
     screen: 'sample',
     states: ['ready', 'loading', 'empty', 'error', 'offline', 'too_old'],

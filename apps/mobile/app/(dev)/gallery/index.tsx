@@ -7,6 +7,7 @@ export default function GalleryRoute() {
   return (
     <GalleryIndex
       onOpen={(page) => router.push({ pathname: '/gallery/[page]', params: { page } })}
+      onForms={() => router.push('/form-preview')}
       onBack={() => router.back()}
     />
   );

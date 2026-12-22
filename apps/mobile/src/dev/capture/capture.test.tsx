@@ -1,17 +1,19 @@
 import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { act, screen } from '@testing-library/react-native';
 
 import { translate, type Language, type Words } from '@/i18n';
 
 import { nameOf } from '../../../e2e/screens/cells';
-import { PAGES } from '../../../e2e/screens/pages';
+import { formPages, PAGES as FIXED } from '../../../e2e/screens/pages';
 import { GALLERY } from '../gallery/pages';
 import { renderIn } from '../render';
 
 import { captureName, CaptureScreen, readCapture, type Capture } from './CaptureScreen';
 import { SCREENS } from './screens';
 
+jest.mock('@/dev/form-preview/form-files');
 jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => undefined }),
   getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
@@ -52,6 +54,7 @@ afterAll(() => {
   if (file !== undefined) writeFileSync(file, `${JSON.stringify(shownIn, null, 2)}\n`);
 });
 
+const PAGES = [...FIXED, ...formPages(path.join(__dirname, '../../../../..'))];
 const CELL = { language: 'kn', theme: 'light', textSize: 'extraLarge' } as const;
 
 describe('the page list', () => {
@@ -78,7 +81,7 @@ describe('the page list', () => {
       expect(screen.getByTestId('probe-missing')).toHaveTextContent('0');
       expect(translate.missing.size).toBe(0);
       expect(mockKeys.size).toBeGreaterThan(0);
-      if (planted) return;
+      if (planted !== undefined) return;
       // The tall pictures show a page to its end; the other states are taken on the usual phone.
       const cell = { language: 'kn', theme: 'light', phoneScale: 1 } as const;
       const picture =

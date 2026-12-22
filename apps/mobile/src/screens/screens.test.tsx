@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { screen } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -7,8 +9,9 @@ import { SCREENS } from '@/dev/capture/screens';
 import { matrix, renderIn } from '@/dev/render';
 import { translate } from '@/i18n';
 
-import { PAGES } from '../../e2e/screens/pages';
+import { formPages, PAGES } from '../../e2e/screens/pages';
 
+jest.mock('@/dev/form-preview/form-files');
 jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => undefined }),
   getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
@@ -21,10 +24,13 @@ interface Host {
   readonly props: Readonly<Record<string, unknown>>;
 }
 
-/** The app's own screens, each in the states and with the content of the screenshot matrix. */
-const OWN = PAGES.filter(
-  ({ screen: name, planted }) => !planted && name !== 'sample' && !name.startsWith('gallery-'),
-).flatMap((page) => page.states.map((state) => ({ ...page, name: page.screen, state })));
+/** The app's own screens and the form, in the states and with the content of the screenshot matrix. */
+const OWN = [...PAGES, ...formPages(path.join(__dirname, '../../../..'))]
+  .filter(
+    ({ screen: name, planted }) =>
+      planted === undefined && name !== 'sample' && !name.startsWith('gallery-'),
+  )
+  .flatMap((page) => page.states.map((state) => ({ ...page, name: page.screen, state })));
 
 /** Where the member can only wait. Every other page has something to press. */
 const ONLY_WAITING = ['encryption-gate, checking'];

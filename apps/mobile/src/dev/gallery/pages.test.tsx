@@ -17,7 +17,10 @@ jest.mock('expo-network', () => ({
 
 const PAGES = Object.keys(GALLERY) as GalleryPageId[];
 
-/** The inventory: the 38 components of S04, the app's mark of S05, and 5 screen-state pieces, on the page that shows each. */
+/**
+ * The inventory: the 38 components of S04, the app's mark of S05, the two that keep a question in
+ * sight of S07, the five of S11, and 5 screen-state pieces, on the page that shows each.
+ */
 const INVENTORY: Partial<Record<GalleryPageId, readonly string[]>> = {
   structure: [
     'AppMark',
@@ -33,10 +36,12 @@ const INVENTORY: Partial<Record<GalleryPageId, readonly string[]>> = {
   dialog: ['Dialog'],
   actions: ['MainButton', 'SecondaryButton', 'TextButton', 'WarningButton'],
   risky: ['RiskyActionSheet'],
-  choices: ['ChoiceRow', 'TickRow', 'ShortChips', 'SwitchRow'],
+  choices: ['ChoiceRow', 'TickRow', 'ShortChips', 'ChoiceSheet', 'SwitchRow'],
   picker: ['SearchPicker'],
-  entry: ['TextField', 'MultiLineField', 'NumberField', 'DateOrAgeField'],
+  entry: ['TextField', 'MultiLineField', 'NumberField', 'DateField', 'DateOrAgeField'],
   pin: ['OtpField', 'PinPad'],
+  question: ['QuestionField'],
+  soft_checks: ['SoftCheckSheet'],
   feedback: [
     'StatusPill',
     'Banner',
@@ -65,10 +70,10 @@ const controls = (): Host[] =>
 
 const spokenNames = () => controls().map(({ props }) => props['accessibilityLabel']);
 
-it('shows all 41 components and the 5 state pieces', () => {
+it('shows all 46 components and the 5 state pieces', () => {
   const { states = [], ...components } = INVENTORY;
-  // `Screen`, the scaffold, is what every page stands in.
-  expect(new Set(['Screen', ...Object.values(components).flat()]).size).toBe(41);
+  // `Screen`, the scaffold, is what every page stands in; `FormStep` is the Form preview's.
+  expect(new Set(['Screen', 'FormStep', ...Object.values(components).flat()]).size).toBe(46);
   expect(states).toHaveLength(5);
 });
 

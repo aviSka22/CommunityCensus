@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Bundle the production variant and fail when a part of the test builds is in it: the gallery,
-# the capture route, the layout probe, the self-check screen, the synthetic households or the public
-# key of the receipt vectors, whose private half is no secret. The preview variant, bundled the same
-# way, must hold every one of them; otherwise this looks for the wrong words.
+# the capture route, the layout probe, the self-check screen, the Form preview, the synthetic
+# households or the public key of the receipt vectors, whose private half is no secret. The preview
+# variant, bundled the same way, must hold every one of them; otherwise this looks for the wrong
+# words.
 #
 #   tools/phone/production-bundle
 set -euo pipefail
@@ -13,7 +14,7 @@ a_household="$(grep -om1 '"0[0-9]\{9\}"' ../../tools/synthetic/phase1-households
 vectors_key="$(grep -om1 '"key_id": "[0-9a-f]\{16\}"' ../../data/reference/receipt/vectors.json | cut -d '"' -f 4)"
 readonly out a_household vectors_key
 readonly test_only=(astray no-such-capture conjunct-card example- self-check toolchain-check enter-households
-  "$a_household" "$vectors_key")
+  open-form-preview "$a_household" "$vectors_key")
 export NODE_ENV=production EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
 
 for variant in production preview; do

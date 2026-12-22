@@ -1,4 +1,5 @@
 import { ChoiceRows, TickRows, type Option } from '@/design-system/components/choices/ChoiceRow';
+import { ChoiceSheet } from '@/design-system/components/choices/ChoiceSheet';
 import { SearchPicker } from '@/design-system/components/choices/SearchPicker';
 import { ShortChips } from '@/design-system/components/choices/ShortChips';
 import { SwitchRow } from '@/design-system/components/choices/SwitchRow';
@@ -66,6 +67,20 @@ export function ChoicesPage() {
           value={null}
           onChange={nothing}
         />
+      </Example>
+      <Example name="ChoiceSheet">
+        <Kept<Day | null> first="tuesday">
+          {(value, keep) => (
+            <ChoiceSheet
+              label="gallery.days"
+              required
+              options={DAYS}
+              value={value}
+              onChange={keep}
+              testID="days"
+            />
+          )}
+        </Kept>
       </Example>
       <Example name="SwitchRow">
         <Kept<boolean> first>
