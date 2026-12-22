@@ -9,6 +9,7 @@ import sys
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import yaml
@@ -18,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = Path(__file__).with_name("sources.yaml")
 APP = ROOT / "apps/mobile"
 GLOSSARY = APP / "src/i18n/glossary.json"
+# It gives the wordings of a form their names, for this tool and for the server alike.
+FORM_LABELS = ROOT / "server/app/modules/forms/labels.py"
 LANGUAGES = ("en", "kn")
 
 PLACEHOLDER = re.compile(r"\{+\s*(\w+)\s*\}+")
@@ -92,14 +95,28 @@ def _load(path: Path) -> object:
     return loaded
 
 
-def _error_entries(path: Path) -> list[tuple[str, str, str]]:
-    spec = importlib.util.spec_from_file_location("error_catalogue", path)
+def _module(path: Path) -> ModuleType:
+    """A file of the server that uses nothing else of it."""
+    spec = importlib.util.spec_from_file_location(f"server_{path.stem}", path)
     if spec is None or spec.loader is None:
         raise ImportError(path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    return [(entry.code, entry.en, entry.kn) for entry in module.CATALOGUE.values()]
+    return module
+
+
+def _error_entries(path: Path) -> list[tuple[str, str, str]]:
+    return [(entry.code, entry.en, entry.kn) for entry in _module(path).CATALOGUE.values()]
+
+
+def _form_labels(paths: list[Path]) -> list[tuple[str, str, str]]:
+    """Of each wording, how the newest version has it. The versions before it are closed."""
+    if not paths:
+        raise FileNotFoundError("no form file")
+    labels = _module(FORM_LABELS)
+    newest = {label.key: label for path in paths for label in labels.labels_of(_load(path))}
+    return [(label.key, label.en, label.kn) for label in newest.values()]
 
 
 def read_texts(sources: Path = SOURCES, root: Path = ROOT) -> list[Text]:
@@ -126,6 +143,11 @@ def read_texts(sources: Path = SOURCES, root: Path = ROOT) -> list[Text]:
                     Text(name, code, en_text, kn_text, drawn)
                     for code, en_text, kn_text in _error_entries(root / path)
                 ]
+            case "forms":
+                found += [
+                    Text(name, key, en_text, kn_text, drawn)
+                    for key, en_text, kn_text in _form_labels(sorted(root.glob(path)))
+                ]
             case kind:
                 raise ValueError(f"{name}: no such kind of source: {kind}")
     return found
@@ -145,7 +167,8 @@ def _problems_of(text: Text) -> Iterator[str]:
 
 
 def _broken_plurals(texts: list[Text]) -> Iterator[str]:
-    ids = {text.id for text in texts}
+    # The codes of a form are no keys of the app: "sub_community_other" is a question.
+    ids = {text.id for text in texts if text.source != "form"}
     for one in sorted(ids):
         for form, other in (PLURAL_FORMS, PLURAL_FORMS[::-1]):
             if one.endswith(form) and one.removesuffix(form) + other not in ids:

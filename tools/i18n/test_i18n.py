@@ -114,6 +114,47 @@ def test_a_character_that_a_font_lacks_is_found(tmp_path: Path, app: Path) -> No
     ]
 
 
+def form_file(folder: Path, number: int, word: str, *more: str) -> None:
+    label = {"kn": word, "en": "Word"}
+    content = {
+        "consent": {"notice_version": 1, "text": {"kn": "ಮಾತು", "en": "Words"}},
+        "lists": {"sub_community": [{"code": "sc01", **label}]},
+        "questions": [{"code": code, "label": label} for code in ("name", *more)],
+    }
+    (folder / f"form-v{number:04}.json").write_text(json.dumps(content), "utf-8")
+
+
+def test_of_a_form_the_newest_wording_counts_under_one_name(tmp_path: Path, app: Path) -> None:
+    sources = tmp_path / "sources.yaml"
+    sources.write_text("- {id: form, kind: forms, path: form-v*.json}\n", "utf-8")
+    form_file(tmp_path, 1, "ಹೆಸರು")
+    before = {text.id: text.kn_hash for text in read_texts(sources, tmp_path)}
+    form_file(tmp_path, 2, "ಪದ", "q001")
+    texts = {text.id: text for text in read_texts(sources, tmp_path)}
+    assert [(name, text.kn) for name, text in texts.items()] == [
+        ("form:notice.1", "ಮಾತು"),
+        ("form:question.name", "ಪದ"),
+        ("form:sub_community.sc01", "ಪದ"),
+        ("form:question.q001", "ಪದ"),
+    ]
+    # What was read stays read as long as its words stay.
+    assert [name for name, text in texts.items() if before.get(name) == text.kn_hash] == [
+        "form:notice.1"
+    ]
+    (tmp_path / "form-v0002.json").unlink()
+    form_file(tmp_path, 1, " ")
+    assert problems(sources, tmp_path, app) == [
+        "form:question.name: empty in kn", "form:sub_community.sc01: empty in kn",
+    ]  # fmt: skip
+
+
+def test_a_list_without_a_form_is_a_mistake(tmp_path: Path) -> None:
+    sources = tmp_path / "sources.yaml"
+    sources.write_text("- {id: form, kind: forms, path: form-v*.json}\n", "utf-8")
+    with pytest.raises(FileNotFoundError, match="no form file"):
+        read_texts(sources, tmp_path)
+
+
 BACK = Text("app", "common.back", "Back", "ಹಿಂದೆ")
 NEXT = Text("app", "common.next", "Next", "ಮುಂದೆ")
 SENT = Text("glossary", "sent", "Sent", "ಕಳುಹಿಸಲಾಗಿದೆ")
@@ -177,10 +218,15 @@ def test_the_report_counts_every_source_and_prefix() -> None:
 
 def test_every_source_in_the_list_is_read() -> None:
     texts = read_texts()
-    sources = {"app", "glossary", "phone_prompts", "server_errors", "sms"}
+    sources = {"app", "form", "glossary", "phone_prompts", "server_errors", "sms"}
     assert {text.source for text in texts} == sources
     assert len({text.id for text in texts}) == len(texts)
-    assert "server_errors:not_found" in {text.id for text in texts}
+    ids = {text.id for text in texts}
+    assert "server_errors:not_found" in ids
+    assert {
+        "form:notice.1", "form:question.ration_card", "form:option.ration_card.bpl",
+        "form:sub_community.sc01",
+    } <= ids  # fmt: skip
 
 
 def test_every_letter_and_digit_is_heavier_in_the_semibold_font() -> None:
