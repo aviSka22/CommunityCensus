@@ -1,7 +1,7 @@
 /** The running phone and the app on it, as the flows of the form need them. */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { adb, followLog, openAddress, shell } from '../adb.ts';
+import { adb, followLog, openAddress, screenNow, shell } from '../adb.ts';
 
 import type { Held } from './kills.ts';
 import { filledIn, heldIn, middleOf, timingIn, type Spot, type Timing } from './said.ts';
@@ -53,7 +53,7 @@ export interface App {
 /** Where to tap for what has this `testID`. Looks again while the screen still changes. */
 export function spotOf(testID: string): Spot {
   for (let look = 0; look < LOOKS; look += 1) {
-    const spot = middleOf(testID, `${adb(['exec-out', 'uiautomator', 'dump', '/dev/tty'])}`);
+    const spot = middleOf(testID, screenNow());
     if (spot !== null) return spot;
   }
   throw new Error(`"${testID}" was not in sight`);
@@ -76,13 +76,23 @@ export function tapAndKill(appId: string, spot: Spot, wait: number) {
   shell(`${both.join(' & ')} & wait`);
 }
 
-/** Turns the phone off and on, and waits until its first screen can be used. */
+/** What the phone says of its user until everything is open to them. */
+const LOCKED = /BOOTING|RUNNING_LOCKED|RUNNING_UNLOCKING|not started/;
+
+/**
+ * Turns the phone off and on, and waits until its first screen can be used. An app reads nothing
+ * of its own before the phone's user is unlocked, which comes some seconds after the start.
+ */
 export async function restartPhone() {
   const run = () => `${shell('cat /proc/sys/kernel/random/boot_id')}`.trim();
   const before = run();
   const isUp = () => {
     try {
-      return run() !== before && `${shell('getprop sys.boot_completed')}`.trim() === '1';
+      return (
+        run() !== before &&
+        `${shell('getprop sys.boot_completed')}`.trim() === '1' &&
+        !LOCKED.test(`${shell('am get-started-user-state 0 2>&1 || true')}`)
+      );
     } catch {
       return false; // Nobody answers in between.
     }

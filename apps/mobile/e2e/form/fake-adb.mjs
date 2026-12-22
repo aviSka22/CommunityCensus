@@ -35,6 +35,13 @@ function kill(wait) {
   if (fault === 'half record' && phone.kills === 5) phone.half = 1;
 }
 
+function screen() {
+  const [id, place] = phone.screen === 'saved' ? ['reference', 90] : ['save', 210];
+  const isThere = phone.screen === 'saved' || phone.screen === 'fill';
+  const node = `<node index="0" text="" resource-id="${id}" class="x" bounds="[40,${place}][360,${place + 60}]" />`;
+  return `<hierarchy>${isThere ? node : ''}</hierarchy>`;
+}
+
 function shell(command) {
   told(command);
   const [, page, household] = /am start .*:\/\/([\w-]+)(?:\?household=(\d+))?'/.exec(command) ?? [];
@@ -51,6 +58,8 @@ function shell(command) {
   } else if (command.startsWith('input tap')) save();
   else if (command.startsWith('cat /proc')) process.stdout.write(`start-${phone.start}\n`);
   else if (command.startsWith('getprop')) process.stdout.write('1\n');
+  else if (command.includes('user-state')) process.stdout.write('RUNNING_UNLOCKED\n');
+  else if (command.includes('uiautomator')) process.stdout.write(screen());
   else if (mode !== undefined) phone.offline = mode === 'enable';
 }
 
@@ -63,11 +72,6 @@ if (verb === 'logcat') {
     told('reboot');
     phone.start += 1;
     if (fault === 'lost at the restart') phone.records -= 1;
-  } else if (rest[0] === 'uiautomator') {
-    const [id, place] = phone.screen === 'saved' ? ['reference', 90] : ['save', 210];
-    const isThere = phone.screen === 'saved' || phone.screen === 'fill';
-    const node = `<node index="0" text="" resource-id="${id}" class="x" bounds="[40,${place}][360,${place + 60}]" />`;
-    process.stdout.write(`<hierarchy>${isThere ? node : ''}</hierarchy>`);
   } else process.stdout.write('a picture');
   keep();
 }

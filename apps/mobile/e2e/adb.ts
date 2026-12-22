@@ -9,6 +9,14 @@ export const adb = (args: readonly string[], patience = 60_000): Buffer =>
   execFileSync(ADB, args, { maxBuffer: 64 * 1024 * 1024, timeout: patience });
 export const shell = (command: string) => adb(['shell', command]);
 
+/**
+ * What stands on the screen now, or nothing while it still moves. Through a file, because
+ * Android 7 writes it nowhere else.
+ */
+const SCREEN = '/data/local/tmp/window.xml';
+const LOOK = `rm -f ${SCREEN}; uiautomator dump ${SCREEN} >/dev/null 2>&1`;
+export const screenNow = () => `${shell(`${LOOK}; cat ${SCREEN} 2>/dev/null || true`)}`;
+
 /** Opens a page of the app by its address, and starts the app when it is not running. */
 export const openAddress = (address: string, appId: string) =>
   shell(`am start -a android.intent.action.VIEW -d '${address}' ${appId}`);
