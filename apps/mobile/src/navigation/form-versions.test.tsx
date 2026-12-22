@@ -1,4 +1,5 @@
-import { act } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import { ANNA, BELA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
@@ -14,6 +15,12 @@ jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection', () => mockWhole().collection);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+// What needs a phone. The lines about the form are the real ones.
+jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
+jest.mock('@/dev/self-check/toolchain/checks', () => ({
+  ...jest.requireActual<object>('@/dev/self-check/toolchain/checks'),
+  runToolchainChecks: () => Promise.resolve([]),
+}));
 
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const BELA_ID = '8e4d2c71-3b5a-4c6d-8e9f-0a1b2c3d4e02';
@@ -34,18 +41,25 @@ const hasCome = (server: FakeForms, member: string) =>
     const { versions, test_group } = pageOf(server, member, forms.marker());
     return versions.length === 0 && test_group === forms.inTestGroup();
   });
-/** The app is opened once. What the phone holds then, and what a new form is begun on. */
-async function openOnce(phone: Phone, member: string, server: FakeForms) {
+/**
+ * The app is opened once. Then a new form is begun on this version, and the self-check screen names
+ * all that the phone holds.
+ */
+async function openOnce(
+  phone: Phone,
+  server: FakeForms,
+  { member, held, newForm }: { member: string; held: string; newForm: number },
+) {
   await openApp(phone);
   await hasCome(server, member);
-  const forms = running.store.forms();
-  return {
-    held: forms.versions().map(({ versionNo, status }) => `${versionNo} ${status}`),
-    new: usableVersion(forms, new Date()).versionNo,
-  };
+  expect(usableVersion(running.store.forms(), new Date()).versionNo).toBe(newForm);
+  await act(() => router.navigate('/self-check'));
+  expect(await screen.findByTestId('check-forms-held')).toHaveTextContent(
+    `Form versions on this phone: ${held}`,
+  );
 }
 
-loadPages();
+loadPages('(dev)/_layout.tsx', '(dev)/self-check.tsx');
 beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
 
 it('brings a version that is tried out to the test group in one opening', async () => {
@@ -53,9 +67,8 @@ it('brings a version that is tried out to the test group in one opening', async 
   server.load(2);
   server.testers.add(ANNA_ID);
   const phone = await phoneOf(ANNA_ID, ANNA, server);
-  expect(await openOnce(phone, ANNA_ID, server)).toEqual({
-    ...{ held: ['1 published', '2 testing'], new: 2 },
-  });
+  const annas = { member: ANNA_ID, held: '1 published, 2 testing', newForm: 2 };
+  await openOnce(phone, server, annas);
   expect(server.asked).toEqual([{ member: ANNA_ID, since: 0 }]);
 });
 
@@ -64,11 +77,10 @@ it('brings it to another member in one opening when it is published, and not bef
   server.load(2);
   server.testers.add(ANNA_ID);
   const phone = await phoneOf(BELA_ID, BELA, server);
-  expect(await openOnce(phone, BELA_ID, server)).toEqual({ held: ['1 published'], new: 1 });
+  await openOnce(phone, server, { member: BELA_ID, held: '1 published', newForm: 1 });
   server.publish(2, '2026-12-02T00:00:00Z');
-  expect(await openOnce(phone, BELA_ID, server)).toEqual({
-    ...{ held: ['1 published', '2 published'], new: 2 },
-  });
+  const published = { member: BELA_ID, held: '1 published, 2 published', newForm: 2 };
+  await openOnce(phone, server, published);
   expect(server.asked).toEqual([0, 2].map((since) => ({ member: BELA_ID, since })));
 });
 

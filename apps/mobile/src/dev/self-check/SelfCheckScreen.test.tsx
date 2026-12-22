@@ -7,6 +7,8 @@ import { matrix, renderIn } from '@/dev/render';
 import { translate, type Language } from '@/i18n';
 import type { AppInfo } from '@/services/app-info';
 import type { Mark } from '@/services/collection/timing';
+import { formText } from '@/services/form-engine/definitions/testing';
+import type { StoredVersion } from '@/services/form-engine/understand';
 import type { SavedRecord } from '@/services/record-store/types';
 import type { Run } from '@/services/sending';
 
@@ -26,7 +28,15 @@ interface World {
   readonly wrong: number;
   readonly drafts: readonly string[];
   readonly run: Omit<Run, 'memberId'>;
+  readonly forms: readonly StoredVersion[];
 }
+
+const startsAt = '2026-12-01T00:00:00Z';
+const formOf = (versionNo: number, status: StoredVersion['status'], text: string) => ({
+  ...{ versionNo, status, startsAt },
+  definition: JSON.parse(text) as unknown,
+});
+const newerFormat = formText(3).replace('"format": 1', '"format": 2');
 
 const apiBaseUrl = 'https://api.test.example.org';
 const KEY_ID = testKeys[0]?.key_id ?? 'no key';
@@ -36,12 +46,14 @@ const ONE: World = {
   // The first of the eleven is too old to count, so the middle is 2050 and not 2000.
   open: [100, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500],
   taken: { add_household: [310], step: [90, 70], save: [60, 40, 50] },
-  preview: [30, 10, 20, 40],
+  // The middle one counts, not a slow one.
+  preview: [30, 10, 9000, 20],
   byState: { saved: 1, received: 13, held: 2, secured: 3, trimmed: 4 },
   looked: 24,
   wrong: 0,
   drafts: ['review'],
   run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
+  forms: [formOf(1, 'published', formText(1))],
 };
 const ANOTHER: World = {
   info: { variant: 'development', version: '0.2.0', buildNumber: '8', apiBaseUrl },
@@ -54,6 +66,7 @@ const ANOTHER: World = {
   wrong: 1,
   drafts: [],
   run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
+  forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
 };
 
 let mockWorld = ONE;
@@ -84,6 +97,7 @@ jest.mock('@/services/collection', () => ({
 }));
 jest.mock('@/services/local-store', () => ({
   localStore: {
+    forms: () => ({ versions: () => mockWorld.forms }),
     records: () => ({
       memberId: 'anna',
       verifyAllHashes: () =>
@@ -127,7 +141,7 @@ const hosts = (is: (props: Host['props']) => boolean) =>
   screen.container.queryAll(({ props }: Host) => is(props)) as unknown as Host[];
 
 /** By its test ID, what each line of the sections says after its label. */
-const SECTIONS = /^check-(build|timings|records|sending|receipts)-/;
+const SECTIONS = /^check-(build|timings|records|sending|receipts|forms)-/;
 const said = () =>
   Object.fromEntries(
     hosts(({ testID }) => SECTIONS.test(String(testID))).map(({ props }) => {
@@ -205,10 +219,12 @@ describe('the self-check screen', () => {
       'sending-ending': 'all_sent',
       'receipts-passed': '18 of 18',
       'receipts-verify': expect.stringMatching(/^\d+(\.\d)? ms \(100\)$/) as string,
+      'forms-held': '1 published',
+      'forms-not-understood': 'none',
     });
     expect(verdicts('ok')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
-      'receipts-passed',
+      ...['receipts-passed', 'forms-not-understood'],
     ]);
     expect(verdicts('failed')).toEqual([]);
   });
@@ -229,6 +245,7 @@ describe('the self-check screen', () => {
     expect(same.filter((id) => !id.startsWith('receipts-'))).toEqual([]);
     expect(verdicts('failed')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
+      'forms-not-understood',
     ]);
   });
 
@@ -297,8 +314,8 @@ describe('the self-check screen', () => {
         .getAllByRole('header')
         .map(({ props }) => props['children'] as string);
       expect(headings).toEqual(
-        (['title', 'build', 'timings', 'records', 'sending', 'receipts'] as const).map((key) =>
-          translate(cell.language, `self_check.${key}`),
+        (['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const).map(
+          (key) => translate(cell.language, `self_check.${key}`),
         ),
       );
       const controls = hosts((props) => typeof props['onClick'] === 'function');

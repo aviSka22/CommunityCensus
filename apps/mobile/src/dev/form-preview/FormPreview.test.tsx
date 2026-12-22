@@ -243,15 +243,4 @@ describe('a form that is filled in', () => {
     await press('back');
     await waitFor(() => expect(stepTiming.taken().step).toHaveLength(before + 2));
   });
-
-  it('of which the middle one counts, not a slow one', () => {
-    const clock = jest.spyOn(performance, 'now');
-    // It keeps the last hundred, so none of the tests before this one is among them.
-    for (let ms = 1; ms <= 100; ms += 1) {
-      clock.mockReturnValueOnce(0).mockReturnValueOnce(ms < 60 ? ms : 9000);
-      stepTiming.begin('step');
-      stepTiming.drawn();
-    }
-    expect(stepLine()[1]).toBe('Form preview, step: 51 ms, median of 100');
-  });
 });
