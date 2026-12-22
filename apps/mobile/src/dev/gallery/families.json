@@ -1,0 +1,62 @@
+[
+  {
+    "members": [
+      {
+        "relation": "head",
+        "age": 57,
+        "en": "R. Sudha",
+        "kn": "ಆರ್. ಸುಧಾ"
+      },
+      {
+        "relation": "spouse",
+        "age": 50,
+        "en": "R. Aruna",
+        "kn": "ಆರ್. ಅರುಣ"
+      }
+    ]
+  },
+  {
+    "members": [
+      {
+        "relation": "head",
+        "age": 67,
+        "en": "R. Krishnamurthy",
+        "kn": "ಆರ್. ಕೃಷ್ಣಮೂರ್ತಿ"
+      },
+      {
+        "relation": "spouse",
+        "age": 68,
+        "en": "R. Savithri",
+        "kn": "ಆರ್. ಸಾವಿತ್ರಿ"
+      },
+      {
+        "relation": "child",
+        "age": 35,
+        "en": "R. Ramesha",
+        "kn": "ಆರ್. ರಮೇಶ"
+      }
+    ]
+  },
+  {
+    "members": [
+      {
+        "relation": "head",
+        "age": 59,
+        "en": "K. Manjula",
+        "kn": "ಕೆ. ಮಂಜುಳಾ"
+      },
+      {
+        "relation": "spouse",
+        "age": 59,
+        "en": "K. Basavaraja",
+        "kn": "ಕೆ. ಬಸವರಾಜ"
+      },
+      {
+        "relation": "child",
+        "age": 31,
+        "en": "K. Lokesha",
+        "kn": "ಕೆ. ಲೋಕೇಶ"
+      }
+    ]
+  }
+]

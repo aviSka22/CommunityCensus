@@ -1,0 +1,32 @@
+import type { ComponentType } from 'react';
+
+import { GalleryPageScreen } from '../gallery/GalleryScreen';
+import { nothing } from '../gallery/Example';
+import { GALLERY, type GalleryPageId } from '../gallery/pages';
+
+import { PlantedFaults } from './PlantedFaults';
+import { SampleScreen } from './SampleScreen';
+
+/** What a page shows its content from: a name that only the screen itself understands. */
+export interface CapturedScreenProps {
+  readonly fixture: string;
+}
+
+const galleryScreens = Object.fromEntries(
+  (Object.keys(GALLERY) as GalleryPageId[]).map((page) => [
+    `gallery-${page}`,
+    function GalleryPageForCapture() {
+      return <GalleryPageScreen page={page} onBack={nothing} />;
+    },
+  ]),
+);
+
+/**
+ * Every screen that the harness can open. A stage that adds a screen adds it here, with made-up
+ * content for each fixture, and lists its pages in `e2e/screens/pages.ts`.
+ */
+export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>>> = {
+  ...galleryScreens,
+  sample: SampleScreen,
+  planted: PlantedFaults,
+};

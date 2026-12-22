@@ -1,12 +1,22 @@
 /**
- * The two import rules of S01 (system-overview section 2).
+ * The import rules of S01 (system-overview section 2) and S04.
  *
  * 1. The record store and the sync engine run without a phone, so they import nothing from
  *    React Native or Expo.
  * 2. A screen never reaches past the services to storage or the network.
+ * 3. The preferences file is not encrypted, so only the modules listed here may import its store.
+ *    A stage that adds a flag adds its module, and says there why the flag is not personal.
  */
 const HEADLESS_MESSAGE =
   'The record store and the sync engine import nothing from React Native or Expo. Take it as an interface.';
+const PREFERENCES_MESSAGE =
+  'The preferences file is not encrypted and holds no personal data. Only the modules listed in eslint/boundaries.mjs import it.';
+const MAY_IMPORT_PREFERENCES = [
+  'src/storage/device-prefs/**',
+  'src/i18n/index.ts', // the language
+  'src/design-system/theme/appearance.tsx', // the theme and the text size
+  'src/dev/**', // the gallery's switches, the capture route and the tests' matrix
+];
 const SCREEN_MESSAGE = 'A screen never imports storage or the network. Go through a service.';
 
 const headless = {
@@ -42,4 +52,17 @@ const screens = {
   },
 };
 
-export default [headless, screens];
+const preferences = {
+  name: 'communitycensus/device-preferences',
+  files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+  ignores: MAY_IMPORT_PREFERENCES,
+  rules: {
+    // The same rule under another name, so that it stands beside the two above.
+    '@typescript-eslint/no-restricted-imports': [
+      'error',
+      { patterns: [{ regex: '(^|/)device-prefs(/|$)', message: PREFERENCES_MESSAGE }] },
+    ],
+  },
+};
+
+export default [headless, screens, preferences];

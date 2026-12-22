@@ -1,32 +1,5 @@
 /** @jest-environment node */
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-const APP_ROOT = path.resolve(__dirname, '..');
-
-/** Lints a fixture with the app's real configuration, as if it stood at `asPath`. */
-function rulesBroken(fixture: string, asPath: string): string[] {
-  const result = spawnSync(
-    process.execPath,
-    [
-      path.join(APP_ROOT, 'node_modules/eslint/bin/eslint.js'),
-      '--format=json',
-      '--stdin',
-      `--stdin-filename=${asPath}`,
-      // The path does not exist on disk, so the rules that need the whole program are left out.
-      '--parser-options=projectService:false',
-      '--rule={"@typescript-eslint/no-floating-promises":"off","@typescript-eslint/no-misused-promises":"off","@typescript-eslint/switch-exhaustiveness-check":"off","import/no-unresolved":"off"}',
-    ],
-    {
-      cwd: APP_ROOT,
-      input: readFileSync(path.join(__dirname, 'fixtures', fixture), 'utf8'),
-      encoding: 'utf8',
-    },
-  );
-  const [report] = JSON.parse(result.stdout) as { messages: { ruleId: string | null }[] }[];
-  return (report?.messages ?? []).map((message) => message.ruleId ?? 'parse error');
-}
+import { rulesBroken } from './lint-fixture';
 
 describe('import rules', () => {
   it.each(['src/services/record-store/example.ts', 'src/services/sync/engine/example.ts'])(
@@ -49,5 +22,19 @@ describe('import rules', () => {
       [],
     );
     expect(rulesBroken('screen-imports-storage.ts', 'src/services/drafts/example.ts')).toEqual([]);
+  });
+});
+
+describe('the preferences file', () => {
+  it('is refused outside the list, also inside a service', () => {
+    for (const asPath of ['src/services/drafts/example.ts', 'src/design-system/theme/other.ts']) {
+      expect(rulesBroken('imports-preferences.ts', asPath)).toEqual([
+        '@typescript-eslint/no-restricted-imports',
+      ]);
+    }
+  });
+
+  it('is open to a module on the list', () => {
+    expect(rulesBroken('imports-preferences.ts', 'src/i18n/index.ts')).toEqual([]);
   });
 });

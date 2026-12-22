@@ -217,6 +217,8 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - name: No test route in a production bundle
+        run: ../../tools/phone/production-bundle
       - name: Contrast of every pair of colours
         shell: bash
         run: ../../tools/design/contrast | tee "$RUNNER_TEMP/contrast.md"

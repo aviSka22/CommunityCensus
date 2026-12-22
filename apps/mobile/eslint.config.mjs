@@ -3,6 +3,7 @@ import expoConfig from 'eslint-config-expo/flat.js';
 import prettierConfig from 'eslint-config-prettier';
 
 import boundaries from './eslint/boundaries.mjs';
+import designSystem from './eslint/design-system.mjs';
 
 export default defineConfig([
   globalIgnores([
@@ -30,5 +31,6 @@ export default defineConfig([
   },
   { rules: { 'no-console': 'error', eqeqeq: ['error', 'always'] } },
   ...boundaries,
+  ...designSystem,
   prettierConfig,
 ]);

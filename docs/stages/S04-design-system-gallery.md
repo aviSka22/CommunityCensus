@@ -259,18 +259,18 @@ None.
 - [x] 3 Fonts
 - [x] 4 Icons
 - [x] 5 Device preferences store
-- [ ] 6 Theme, text-scale and reduced-motion providers
-- [ ] 7 Base pieces
+- [x] 6 Theme, text-scale and reduced-motion providers
+- [x] 7 Base pieces
 - [x] 8 Language mechanics
 - [x] 9 Formatters
 - [x] 10 Glossary
 - [x] 11 `tools/i18n`
-- [ ] 12 Components, by group
-- [ ] 13 Screen-state pieces
-- [ ] 14 Adaptive layout
-- [ ] 15 Lint rules
-- [ ] 16 Layout probe
-- [ ] 17 Gallery
+- [x] 12 Components, by group
+- [x] 13 Screen-state pieces
+- [x] 14 Adaptive layout
+- [x] 15 Lint rules
+- [x] 16 Layout probe
+- [x] 17 Gallery
 - [ ] 18 Screenshot harness
 - [ ] 19 Small and wide profiles
 - [ ] 20 Documents

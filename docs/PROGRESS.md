@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S04, activities 6, 7 and 12 to 14: the providers, the base pieces, the components and the screen states, each with its tests. |
+| Stage and activity | S04, activity 18: the screenshot harness. The gallery is drawn in a browser first, to look at it; that counts for nothing in the criteria. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 766aa5d. |
 
 ## Next action
 
-[S04](stages/S04-design-system-gallery.md), activity 6: the tests of the providers and base pieces, then the components. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20) and S03 (A1, A14, A16) come first.
+[S04](stages/S04-design-system-gallery.md), activity 18: `tools/phone/screens`, which reads `apps/mobile/e2e/screens/pages.ts`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20) and S03 (A1, A14, A16) come first.
 
 ## Open defects
 

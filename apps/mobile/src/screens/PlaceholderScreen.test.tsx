@@ -1,11 +1,14 @@
-import { render, screen } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
 
+import { renderIn } from '@/dev/render';
 import type { AppInfo } from '@/services/app-info';
 
 import { PlaceholderScreen } from './PlaceholderScreen';
 
+const mockPush = jest.fn();
 let mockInfo: AppInfo = { variant: 'preview', version: '0.1.0', buildNumber: '7' };
 
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/services/app-info', () => ({ readAppInfo: () => mockInfo }));
 jest.mock('@/dev/toolchain-check/phone-parts', () => ({
   phoneParts: {
@@ -22,7 +25,7 @@ jest.mock('expo-network', () => ({
 describe('placeholder screen', () => {
   it('shows the name, the build and the five lines in a test build', async () => {
     mockInfo = { variant: 'preview', version: '0.1.0', buildNumber: '7' };
-    await render(<PlaceholderScreen />);
+    await renderIn({ language: 'kn' }, <PlaceholderScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.getByText('preview: 0.1.0 (7)')).toBeOnTheScreen();
     expect(await screen.findByText('Network: on: ok')).toBeOnTheScreen();
@@ -34,9 +37,17 @@ describe('placeholder screen', () => {
 
   it('shows no test lines in a production build', async () => {
     mockInfo = { variant: 'production', version: '1.0.0', buildNumber: '7' };
-    await render(<PlaceholderScreen />);
+    await renderIn({ language: 'kn' }, <PlaceholderScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.queryByTestId('check-cipher')).toBeNull();
     expect(screen.queryByTestId('build-line')).toBeNull();
+    expect(screen.queryByTestId('open-gallery')).toBeNull();
+  });
+
+  it('leads to the gallery in a test build', async () => {
+    mockInfo = { variant: 'development', version: '0.1.0', buildNumber: '7' };
+    await renderIn({ language: 'kn' }, <PlaceholderScreen />);
+    await userEvent.press(screen.getByRole('button', { name: 'ಗ್ಯಾಲರಿ ತೆರೆಯಿರಿ' }));
+    expect(mockPush).toHaveBeenCalledWith('/gallery');
   });
 });

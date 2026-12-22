@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/design-system/base/AppText';
+import { space } from '@/design-system/tokens';
 import type { AppInfo } from '@/services/app-info';
 
 import { formatCheck, runToolchainChecks, type CheckResult } from './checks';
 import { phoneParts } from './phone-parts';
 import { useNetworkLine } from './useNetworkLine';
 
-/** Development and preview builds only. Plain text on purpose: S04 brings the design system. */
+/** Development and preview builds only. Technical lines, the same in both languages. */
 export function ToolchainCheck({ info }: { info: AppInfo }) {
   const [results, setResults] = useState<CheckResult[]>([]);
   const network = useNetworkLine();
@@ -24,19 +26,19 @@ export function ToolchainCheck({ info }: { info: AppInfo }) {
 
   return (
     <View style={styles.list}>
-      <Text style={styles.line} testID="build-line">
-        {`${info.variant}: ${info.version} (${info.buildNumber})`}
-      </Text>
+      <AppText
+        words={{ text: `${info.variant}: ${info.version} (${info.buildNumber})` }}
+        testID="build-line"
+      />
       {[...results, network].map((result) => (
-        <Text key={result.id} style={styles.line} testID={`check-${result.id}`}>
-          {formatCheck(result)}
-        </Text>
+        <AppText
+          key={result.id}
+          words={{ text: formatCheck(result) }}
+          testID={`check-${result.id}`}
+        />
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  list: { gap: 12, marginTop: 24 },
-  line: { fontSize: 16, lineHeight: 24, color: '#14181D' },
-});
+const styles = StyleSheet.create({ list: { gap: space.md, marginTop: space.xl } });

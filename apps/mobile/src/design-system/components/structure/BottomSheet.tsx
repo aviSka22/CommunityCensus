@@ -1,0 +1,94 @@
+import type { ReactNode } from 'react';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Words } from '@/i18n';
+
+import { AppText } from '../../base/AppText';
+import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
+import { useAppearance } from '../../theme/appearance';
+import { shape, space } from '../../tokens';
+import { TextButton } from '../actions/buttons';
+
+export interface BottomSheetProps {
+  readonly open: boolean;
+  readonly title: Words;
+  /** Also the phone's own back button and gesture. */
+  readonly onClose: () => void;
+  readonly children: ReactNode;
+  /** Stays in sight while the content scrolls. */
+  readonly action?: ReactNode;
+  readonly testID?: string;
+}
+
+/** Closed by a button in words, never only by a tap outside or a swipe. */
+export function BottomSheet({ open, title, onClose, children, action, testID }: BottomSheetProps) {
+  const { color } = useAppearance();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={open}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View
+        style={[
+          styles.dimmed,
+          { backgroundColor: color.dimmed, paddingTop: insets.top + space.xl },
+        ]}
+      >
+        <View
+          accessibilityViewIsModal
+          testID={testID}
+          style={[
+            styles.sheet,
+            { backgroundColor: color.background, paddingBottom: insets.bottom + space.sm },
+          ]}
+        >
+          <AdaptiveColumn>
+            <View style={styles.head}>
+              <View style={styles.title}>
+                <AppText words={title} role="heading" header />
+              </View>
+              <TextButton words="common.close" icon="close" onPress={onClose} testID="close" />
+            </View>
+          </AdaptiveColumn>
+          <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">
+            <AdaptiveColumn>
+              <View style={styles.content}>{children}</View>
+            </AdaptiveColumn>
+          </ScrollView>
+          {action === undefined ? null : (
+            <AdaptiveColumn>
+              <View style={styles.action}>{action}</View>
+            </AdaptiveColumn>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  dimmed: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    flexShrink: 1,
+    borderTopLeftRadius: shape.radius,
+    borderTopRightRadius: shape.radius,
+    paddingTop: space.sm,
+  },
+  head: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: space.sm,
+  },
+  title: { flexGrow: 1, flexShrink: 1 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  content: { gap: space.md, paddingVertical: space.sm },
+  action: { gap: space.sm, paddingTop: space.sm },
+});

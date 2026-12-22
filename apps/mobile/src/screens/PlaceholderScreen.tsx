@@ -1,28 +1,27 @@
-import { ScrollView, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 
+import { SecondaryButton } from '@/design-system/components/actions/buttons';
+import { Screen } from '@/design-system/components/structure/Screen';
+import { TopBar } from '@/design-system/components/structure/TopBar';
 import { ToolchainCheck } from '@/dev/toolchain-check/ToolchainCheck';
 import { readAppInfo } from '@/services/app-info';
 
-import { APP_NAME } from '../../config/identity';
-
-/** Stands in until S05 brings Welcome and language. S04 moves its text into the language files. */
+/** Stands in until S05 brings Welcome and language. */
 export function PlaceholderScreen() {
   const info = readAppInfo();
+  const router = useRouter();
   return (
-    <SafeAreaView style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {APP_NAME}
-        </Text>
-        {info.variant === 'production' ? null : <ToolchainCheck info={info} />}
-      </ScrollView>
-    </SafeAreaView>
+    <Screen top={<TopBar title="app.name" />}>
+      {info.variant === 'production' ? null : (
+        <>
+          <SecondaryButton
+            words="gallery.open"
+            onPress={() => router.push('/gallery')}
+            testID="open-gallery"
+          />
+          <ToolchainCheck info={info} />
+        </>
+      )}
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { padding: 16 },
-  title: { fontSize: 22, lineHeight: 33, fontWeight: '600', color: '#14181D' },
-});

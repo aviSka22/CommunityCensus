@@ -1,0 +1,105 @@
+import { screen } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
+
+import { size } from '@/design-system/tokens';
+import { translate, type Language } from '@/i18n';
+
+import { matrix, renderIn } from '../render';
+
+import { nothing } from './Example';
+import { GalleryPageScreen } from './GalleryScreen';
+import { GALLERY, type GalleryPageId } from './pages';
+
+jest.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove: () => undefined }),
+  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+}));
+
+const PAGES = Object.keys(GALLERY) as GalleryPageId[];
+
+/** The inventory of S04: 38 components and 5 screen-state pieces, on the page that shows each. */
+const INVENTORY: Partial<Record<GalleryPageId, readonly string[]>> = {
+  structure: ['TopBar', 'TabBar', 'StepHeader', 'Card', 'ListRow'],
+  sheet: ['BottomSheet'],
+  dialog: ['Dialog'],
+  actions: ['MainButton', 'SecondaryButton', 'TextButton', 'WarningButton'],
+  risky: ['RiskyActionSheet'],
+  choices: ['ChoiceRow', 'TickRow', 'ShortChips', 'SwitchRow'],
+  picker: ['SearchPicker'],
+  entry: ['TextField', 'MultiLineField', 'NumberField', 'DateOrAgeField'],
+  pin: ['OtpField', 'PinPad'],
+  feedback: [
+    'StatusPill',
+    'Banner',
+    'ShortNotice',
+    'EmptyState',
+    'LoadingShape',
+    'Counter',
+    'Figure',
+  ],
+  records: ['ReviewRow', 'MemberCard', 'RecordSummary', 'RecordComparison'],
+  people: ['PhotoOrInitials'],
+  map: ['AreaShapes', 'Legend'],
+  states: ['LoadingState', 'EmptyState', 'OfflineStrip', 'ErrorState', 'SuccessState'],
+};
+
+interface Host {
+  readonly type: string;
+  readonly props: Readonly<Record<string, unknown>>;
+}
+
+/** Everything on the page that can be pressed, filled in or switched. */
+const controls = (): Host[] =>
+  screen.container.queryAll(
+    ({ props }: Host) => typeof props['onClick'] === 'function' || 'onChangeText' in props,
+  ) as unknown as Host[];
+
+const spokenNames = () => controls().map(({ props }) => props['accessibilityLabel']);
+
+it('shows all 38 components and the 5 state pieces', () => {
+  const { states = [], ...components } = INVENTORY;
+  // `Screen`, the scaffold, is what every page stands in.
+  expect(new Set(['Screen', ...Object.values(components).flat()]).size).toBe(38);
+  expect(states).toHaveLength(5);
+});
+
+describe.each(matrix)('in $language, $theme, $textSize', (cell) => {
+  it.each(PAGES)('%s is drawn, named and large enough to press', async (page) => {
+    await renderIn(cell, <GalleryPageScreen page={page} onBack={nothing} />);
+
+    for (const name of INVENTORY[page] ?? []) {
+      expect(screen.getByTestId(`example-${name}`)).toBeOnTheScreen();
+    }
+    expect(screen.getByText(translate(cell.language, GALLERY[page].title))).toBeOnTheScreen();
+    expect(translate.missing.size).toBe(0);
+    expect(screen.queryAllByText('?')).toHaveLength(0);
+
+    expect(controls().length).toBeGreaterThan(0);
+    for (const { props } of controls()) {
+      expect(props['accessibilityLabel']).toMatch(/\S/);
+      const style = StyleSheet.flatten<ViewStyle>(props['style'] as ViewStyle) ?? {};
+      expect(style.minHeight).toBeGreaterThanOrEqual(size.touchMin);
+      if ('onChangeText' in props) continue;
+      expect(props['accessibilityRole']).toBeTruthy();
+      expect(style.minWidth).toBeGreaterThanOrEqual(size.touchMin);
+    }
+  });
+});
+
+it.each(PAGES)('%s speaks the language of the member', async (page) => {
+  const namesIn = async (language: Language) => {
+    const { unmount } = await renderIn(
+      { language },
+      <GalleryPageScreen page={page} onBack={nothing} />,
+    );
+    const names = spokenNames();
+    await unmount();
+    return names;
+  };
+  const kannada = await namesIn('kn');
+  const english = await namesIn('en');
+  expect(kannada).toHaveLength(english.length);
+  // The keys of the PIN pad and the two names of languages are the same in both.
+  const same = kannada.filter((name, at) => name === english[at] && !/^\d$/.test(String(name)));
+  expect(same).toEqual([]);
+});

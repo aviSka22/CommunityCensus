@@ -1,0 +1,351 @@
+import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
+import { useState } from 'react';
+
+import { choose, renderIn } from '@/dev/render';
+
+import { iconPaths } from '../icons/paths';
+import { ErrorState } from '../states/ErrorState';
+import { ForcedStateContext, type ShownState } from '../states/forced-state';
+import { LoadingState, SLOW_AFTER_MS } from '../states/LoadingState';
+import { ScreenStates } from '../states/ScreenStates';
+
+import { MainButton } from './actions/buttons';
+import { RiskyActionSheet } from './actions/RiskyActionSheet';
+import { ChoiceRows, TickRows, type Option } from './choices/ChoiceRow';
+import { SearchPicker } from './choices/SearchPicker';
+import { DateOrAgeField, NO_DATE_OR_AGE } from './entry/DateOrAgeField';
+import { NumberField } from './entry/NumberField';
+import { OtpField } from './entry/OtpField';
+import { PinPad } from './entry/PinPad';
+import { TextField } from './entry/TextField';
+import { Figure } from './feedback/figures';
+import { STATUS, StatusPill, type Status } from './feedback/StatusPill';
+import { AreaShapes } from './map/AreaShapes';
+import { initialsOf } from './people/initials';
+import { MemberCard } from './records/MemberCard';
+import { RecordComparison } from './records/RecordComparison';
+
+const nothing = () => undefined;
+
+beforeEach(async () => {
+  await act(() => choose({ language: 'en', theme: 'light', textSize: 'normal' }));
+});
+
+const DAYS: readonly Option<'monday' | 'tuesday'>[] = [
+  { id: 'monday', words: 'gallery.monday' },
+  { id: 'tuesday', words: 'gallery.tuesday' },
+];
+
+describe('status', () => {
+  it.each(Object.keys(STATUS) as Status[])(
+    '%s has its own icon and its own word',
+    async (status) => {
+      await renderIn({}, <StatusPill status={status} />);
+      const pill = within(screen.getByTestId(`status-${status}`));
+      expect(
+        pill.getByTestId(`icon-${STATUS[status].icon}`, { includeHiddenElements: true }),
+      ).toBeTruthy();
+      expect(pill.getByText(/\S/)).toBeOnTheScreen();
+    },
+  );
+
+  it('cannot be told apart by colour alone: no icon and no word stands twice', () => {
+    const looks = Object.values(STATUS);
+    expect(new Set(looks.map(({ icon }) => iconPaths[icon])).size).toBe(looks.length);
+    expect(new Set(looks.map(({ words }) => words)).size).toBe(looks.length);
+  });
+
+  it('refuses a pill given a colour in place of a status', () => {
+    // @ts-expect-error: the type check is the test; `tsc` fails if this ever compiles.
+    const pill = <StatusPill tone="success" />;
+    expect(pill).toBeTruthy();
+  });
+});
+
+describe('choices', () => {
+  it('one answer: nothing is chosen until the member chooses', async () => {
+    const chosen = jest.fn();
+    await renderIn(
+      {},
+      <ChoiceRows label="gallery.days" options={DAYS} value={null} onChange={chosen} />,
+    );
+    for (const row of screen.getAllByRole('radio')) expect(row).not.toBeChecked();
+    await userEvent.press(screen.getByRole('radio', { name: 'Tuesday' }));
+    expect(chosen).toHaveBeenCalledWith('tuesday');
+  });
+
+  it('several answers: a press adds one and takes one away', async () => {
+    const changed = jest.fn();
+    await renderIn(
+      {},
+      <TickRows label="gallery.days" options={DAYS} value={['monday']} onChange={changed} />,
+    );
+    expect(screen.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
+    await userEvent.press(screen.getByRole('checkbox', { name: 'Tuesday' }));
+    await userEvent.press(screen.getByRole('checkbox', { name: 'Monday' }));
+    expect(changed.mock.calls).toEqual([[['monday', 'tuesday']], [[]]]);
+  });
+
+  it('a long list: recent picks first, then what the search finds, then the choice', async () => {
+    const chosen = jest.fn();
+    const searched = jest.fn();
+    await renderIn(
+      {},
+      <SearchPicker
+        label="glossary.village"
+        value={null}
+        onChange={chosen}
+        onSearch={searched}
+        found={DAYS}
+        recent={DAYS.slice(1)}
+        testID="picker"
+      />,
+    );
+    await userEvent.press(screen.getByTestId('picker'));
+    expect(screen.getAllByRole('radio').map((row) => row.props['accessibilityLabel'])).toEqual([
+      'Tuesday',
+      'Monday',
+      'Tuesday',
+    ]);
+    await fireEvent.changeText(screen.getByTestId('picker-search'), 'mon');
+    expect(searched).toHaveBeenLastCalledWith('mon');
+    expect(screen.queryByText('Chosen before')).toBeNull();
+
+    await userEvent.press(screen.getByRole('radio', { name: 'Monday' }));
+    expect(chosen).toHaveBeenCalledWith(DAYS[0]);
+    expect(screen.queryByTestId('picker-search')).toBeNull();
+  });
+});
+
+describe('fields', () => {
+  it('say in words what is required and what is wrong, and to a screen reader too', async () => {
+    await renderIn(
+      {},
+      <TextField
+        label="gallery.name"
+        required
+        error="gallery.name_missing"
+        value=""
+        onChange={nothing}
+      />,
+    );
+    expect(screen.getByText('required')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Name').props['accessibilityHint']).toBe('Write the name first.');
+    expect(screen.getByTestId('question-error').props['accessibilityLiveRegion']).toBe('assertive');
+  });
+
+  it('keep a name as it is typed, and let no keyboard correct it', async () => {
+    const typed = jest.fn();
+    await renderIn({}, <TextField label="gallery.name" kind="name" value="" onChange={typed} />);
+    const field = screen.getByLabelText('Name');
+    expect(field.props).toMatchObject({ autoCorrect: false, spellCheck: false });
+    await fireEvent.changeText(field, ' ಲಕ್ಷ್ಮೀ  ೧ ');
+    expect(typed).toHaveBeenCalledWith(' ಲಕ್ಷ್ಮೀ  ೧ ');
+  });
+
+  it('a number takes Kannada digits and drops what is no digit', async () => {
+    const typed = jest.fn();
+    await renderIn({}, <NumberField label="gallery.house_number" value="" onChange={typed} />);
+    await fireEvent.changeText(screen.getByLabelText('House number'), '೪2-a');
+    expect(typed).toHaveBeenCalledWith('42');
+  });
+
+  it('the code is one box that the phone can fill, also from a pasted message', async () => {
+    const typed = jest.fn();
+    await renderIn({}, <OtpField label="gallery.code" value="" onChange={typed} testID="otp" />);
+    const field = screen.getByTestId('otp');
+    expect(field.props).toMatchObject({
+      autoComplete: 'one-time-code',
+      textContentType: 'oneTimeCode',
+    });
+    await fireEvent.changeText(field, '123 4567');
+    expect(typed).toHaveBeenCalledWith('123456');
+  });
+
+  it('age stands before the date of birth, and each part is given by itself', async () => {
+    const given = jest.fn();
+    await renderIn({}, <DateOrAgeField value={NO_DATE_OR_AGE} onChange={given} />);
+    const labels = ['age', 'day', 'month', 'year'];
+    const order = screen
+      .getAllByTestId(/^(age|day|month|year)$/)
+      .map(({ props }) => props['testID'] as string);
+    expect(order).toEqual(labels);
+    await fireEvent.changeText(screen.getByTestId('year'), '೧೯೬೮');
+    expect(given).toHaveBeenCalledWith({ ...NO_DATE_OR_AGE, year: '1968' });
+  });
+
+  it('the PIN pad says how many digits are in, never which, and stops at the last', async () => {
+    function Pad() {
+      const [value, setValue] = useState('');
+      return <PinPad label="gallery.pin" length={2} value={value} onChange={setValue} />;
+    }
+    await renderIn({}, <Pad />);
+    for (const digit of ['7', '0', '9']) await userEvent.press(screen.getByTestId(`pin-${digit}`));
+    expect(screen.getByText('2 of 2 digits entered')).toBeOnTheScreen();
+    await userEvent.press(screen.getByTestId('pin-erase'));
+    expect(screen.getByText('1 of 2 digits entered')).toBeOnTheScreen();
+    expect(screen.queryAllByText('70')).toHaveLength(0);
+  });
+});
+
+describe('actions', () => {
+  it('a busy button cannot be pressed a second time', async () => {
+    const pressed = jest.fn();
+    await renderIn({}, <MainButton words="gallery.saving" busy onPress={pressed} />);
+    await userEvent.press(screen.getByRole('button'));
+    expect(pressed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button')).toBeBusy();
+  });
+
+  it('a risky action asks for a reason from its list, and passes it on', async () => {
+    const confirmed = jest.fn();
+    await renderIn(
+      {},
+      <RiskyActionSheet
+        open
+        title="gallery.remove_question"
+        changes={['gallery.change_entries']}
+        reasons={[{ id: 'moved', words: 'gallery.reason_moved' }]}
+        confirm="gallery.remove"
+        onConfirm={confirmed}
+        onClose={nothing}
+      />,
+    );
+    expect(screen.getByText('You can no longer add families.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByTestId('risky-action-confirm'));
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(screen.getByText('Choose a reason first.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('radio', { name: 'Moved to another place' }));
+    await userEvent.press(screen.getByTestId('risky-action-confirm'));
+    expect(confirmed).toHaveBeenCalledWith('moved');
+  });
+});
+
+describe('figures and records', () => {
+  it('a figure that the server has not given is never shown as 0', async () => {
+    await renderIn({}, <Figure value={null} at={null} label="gallery.families_counted" />);
+    expect(screen.getByText('No number yet')).toBeOnTheScreen();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('a folded member card is one line that says whether it is complete', async () => {
+    const card = (open: boolean) => (
+      <MemberCard
+        summary={[{ text: 'R. Sudha' }, 'gallery.relation_head', { text: '57' }]}
+        open={open}
+        complete
+        onToggle={nothing}
+      >
+        <NumberField label="date.age" value="57" onChange={nothing} />
+      </MemberCard>
+    );
+    const { rerender } = await renderIn({}, card(false));
+    const head = screen.getByRole('button', { name: 'R. Sudha, Head, 57, complete' });
+    expect(head).toBeCollapsed();
+    expect(screen.queryByLabelText('Age in years')).toBeNull();
+    await rerender(card(true));
+    expect(screen.getByLabelText('Age in years')).toBeOnTheScreen();
+  });
+
+  it('two records mark a difference in words, in both of them', async () => {
+    await renderIn(
+      {},
+      <RecordComparison
+        titles={[{ text: 'one' }, { text: 'two' }]}
+        lines={[
+          {
+            id: 'a',
+            question: 'gallery.name',
+            answers: [{ text: 'x' }, { text: 'y' }],
+            same: false,
+          },
+          {
+            id: 'b',
+            question: 'glossary.village',
+            answers: [{ text: 'z' }, { text: 'z' }],
+            same: true,
+          },
+        ]}
+      />,
+    );
+    for (const side of ['record-1', 'record-2']) {
+      expect(within(screen.getByTestId(side)).getAllByText('Different')).toHaveLength(1);
+    }
+  });
+
+  it('initials are whole written letters in every script', () => {
+    expect(initialsOf('ಸ್ತ್ರೀ ಕ್ಷ್ಮಾ')).toBe('ಸ್ತ್ರೀ ಕ್ಷ್ಮಾ');
+    expect(initialsOf('ಲಕ್ಷ್ಮೀ ದೇವಿ ಅಮ್ಮ')).toBe('ಲ ದೇ');
+    expect(initialsOf('  R. Sudha ')).toBe('R S');
+    expect(initialsOf('శ్రీనివాస్ क्षमा')).toBe('శ్రీ क्ष');
+    expect(initialsOf('')).toBe('');
+  });
+
+  it('an area of the map is chosen by a press', async () => {
+    const selected = jest.fn();
+    await renderIn(
+      {},
+      <AreaShapes
+        name="gallery.map_name"
+        areas={[{ id: 'a', path: 'M0 0H9V9Z', mark: { pattern: 'dots', tone: 'brand' } }]}
+        width={10}
+        height={10}
+        onSelect={selected}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('area-a'));
+    expect(selected).toHaveBeenCalledWith('a');
+  });
+});
+
+describe('screen states', () => {
+  const sample = (forced: ShownState | null) => (
+    <ForcedStateContext value={forced}>
+      <ScreenStates
+        state="ready"
+        offline={false}
+        empty={{ words: 'gallery.sample_empty' }}
+        error={{ what: 'gallery.sample_error', onRetry: nothing }}
+      >
+        <MainButton words="gallery.sample_action" onPress={nothing} />
+      </ScreenStates>
+    </ForcedStateContext>
+  );
+  const STATES = ['loading', 'empty', 'error', 'offline', 'too_old'] as const;
+  const idOf = (state: ShownState) => `state-${state.replace('_', '-')}`;
+
+  it.each(STATES)('can be made to show %s, and that alone', async (state) => {
+    await renderIn({}, sample(state));
+    for (const other of STATES) {
+      expect(screen.queryAllByTestId(idOf(other))).toHaveLength(other === state ? 1 : 0);
+    }
+    // Neither the lack of a network nor an old app hides what the member works on.
+    const stays = state === 'offline' || state === 'too_old';
+    expect(screen.queryAllByText('Add a family')).toHaveLength(stays ? 1 : 0);
+  });
+
+  it('shows its own state when nothing forces another', async () => {
+    await renderIn({}, sample(null));
+    for (const state of STATES) expect(screen.queryByTestId(idOf(state))).toBeNull();
+  });
+
+  it('says after 5 seconds that it takes longer', async () => {
+    jest.useFakeTimers();
+    try {
+      await renderIn({}, <LoadingState />);
+      expect(screen.queryByText(/longer than usual/)).toBeNull();
+      await act(() => jest.advanceTimersByTime(SLOW_AFTER_MS));
+      expect(screen.getByText(/longer than usual/)).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('an error says what was kept safe and has one button', async () => {
+    const retried = jest.fn();
+    await renderIn({}, <ErrorState what="gallery.sample_error" onRetry={retried} />);
+    expect(screen.getByText('Your saved entries are safe on this phone.')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button'));
+    expect(retried).toHaveBeenCalledTimes(1);
+  });
+});

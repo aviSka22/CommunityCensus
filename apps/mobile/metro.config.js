@@ -1,0 +1,29 @@
+const path = require('node:path');
+
+const { getDefaultConfig } = require('expo/metro-config');
+
+/**
+ * What only a test build holds: the gallery, the capture route and the layout probe. For a
+ * production build these folders do not exist, so no route leads to them, and code of the app
+ * that imports one of them by mistake does not build at all.
+ */
+const TEST_BUILDS_ONLY = [
+  'app/(dev)',
+  'src/dev/capture',
+  'src/dev/gallery',
+  'src/design-system/probe',
+];
+
+const folderPattern = (folder) => {
+  const whole = path.join(__dirname, ...folder.split('/')) + path.sep;
+  return new RegExp(`^${whole.replaceAll(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`)}`);
+};
+
+const config = getDefaultConfig(__dirname);
+
+if (process.env.APP_VARIANT === 'production') {
+  const blocked = [config.resolver.blockList ?? []].flat();
+  config.resolver.blockList = [...blocked, ...TEST_BUILDS_ONLY.map(folderPattern)];
+}
+
+module.exports = config;

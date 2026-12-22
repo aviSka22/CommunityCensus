@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Bundle the production variant and fail when a part of the test builds is in it: the gallery,
+# the capture route or the layout probe (S04). The preview variant, bundled the same way, must
+# hold every one of them; otherwise this looks for the wrong words.
+#
+#   tools/phone/production-bundle
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../apps/mobile"
+out="$(mktemp -d)"
+trap 'rm -rf "$out"' EXIT
+readonly out
+readonly test_only=(probe-clipped no-such-capture conjunct-card example-)
+export NODE_ENV=production EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
+
+for variant in production preview; do
+  APP_VARIANT="$variant" node_modules/.bin/expo export --platform android --no-bytecode \
+    --output-dir "$out/$variant" >"$out/$variant.log" 2>&1 || { cat "$out/$variant.log" >&2; exit 1; }
+done
+
+wrong=0
+for word in "${test_only[@]}"; do
+  if grep -rqF -- "$word" "$out/production"; then
+    echo "the production bundle holds \"$word\"" >&2
+    wrong=1
+  fi
+  if ! grep -rqF -- "$word" "$out/preview"; then
+    echo "the preview bundle does not hold \"$word\"" >&2
+    wrong=1
+  fi
+done
+[[ "$wrong" == 0 ]] && echo "the production bundle holds none of ${#test_only[@]}, the preview bundle all" >&2
+exit "$wrong"
