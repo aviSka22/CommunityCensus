@@ -1,5 +1,5 @@
-# For a few hours only: takes the server of the sync tests away and brings it back, many times, to
-# see why it once stayed away for a minute (run 51183926263).
+# For a few hours only: the sync tests many times over, to see why the server once stayed away for a
+# minute after it was started again (DEF-14). 480 restarts by themselves did not show it.
 name: sync-trial
 
 on:
@@ -13,7 +13,7 @@ env:
   UV_VERSION: "0.11.32"
 
 jobs:
-  server-down:
+  whole-suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -41,14 +41,12 @@ jobs:
       - run: uv sync --locked
         working-directory: server
       - run: FAULT_SWITCHES_ENABLED=true ops/compose/stack up
-      - name: Take it away and bring it back
+      - name: The whole suite, again and again
         run: |
-          docker version --format '{{.Server.Version}}'; docker compose version
-          for round in $(seq 1 60); do
-            tools/fault-injection/run --here tools/fault-injection/suite/server.test.ts > out.txt 2>&1 && continue
+          for round in $(seq 1 9); do
+            tools/fault-injection/run --here > out.txt 2>&1 && echo "round $round: all passed" && continue
             echo "== round $round"; cat out.txt
-            sudo journalctl -u docker --since "-3 min" --no-pager | tail -60
+            sudo journalctl -u docker --since "-6 min" --no-pager | tail -80
             sudo ss -tanp | grep -E ':55444\b' | head -20 || true
             exit 1
           done
-          echo "60 rounds, and it came back each time"
