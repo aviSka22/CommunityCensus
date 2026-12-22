@@ -2,7 +2,7 @@
 import { VERSION_1, VERSION_2 } from '@/services/form-engine/testing';
 import { BINA } from '@/services/record-store/testing';
 import { isFormatOne } from '@/services/record-store/testing-format';
-import type { RecordStore } from '@/services/record-store/store';
+import { RecordStoreError, type RecordStore } from '@/services/record-store/store';
 import { PhoneFolder } from '@/storage/node/phone';
 import { StorageError } from '@/storage/ports';
 
@@ -822,16 +822,17 @@ describe('another member on the same phone', () => {
     expect(saved.persons[4]?.answers).toMatchObject(FAMILY.people[4] ?? {});
   });
 
-  it('has a form of their own while the one before is still being saved', async () => {
+  /** The member before saves a household while Bina opens a form. `goOn` ends that Save. */
+  async function binaDuringSave() {
     const phone = new PhoneFolder();
     const app = await appOn(phone);
     const { flow, store, world } = app;
     await fillUpTo(app, 'review');
     const { store: bina } = await appOn(phone, BINA);
     const { updateDraft } = store;
-    let goOn = () => undefined as void;
+    let letGo = () => undefined as void;
     jest.spyOn(store, 'updateDraft').mockImplementationOnce(async (...given) => {
-      await new Promise<void>((done) => (goOn = done));
+      await new Promise<void>((done) => (letGo = done));
       return updateDraft(...given);
     });
     flow.answer('head_name', 'Sample');
@@ -840,9 +841,17 @@ describe('another member on the same phone', () => {
     world.store = bina;
     flow.followMember();
     await flow.start();
+    const goOn = async () => {
+      letGo();
+      await saving;
+    };
+    return { flow, store, bina, goOn };
+  }
+
+  it('has a form of their own while the one before is still being saved', async () => {
+    const { flow, store, bina, goOn } = await binaDuringSave();
     flow.meetAt('no');
-    goOn();
-    await saving;
+    await goOn();
     await flow.next();
     expect(flow.state()).toMatchObject({ stage: 'form', page: 'consent', trouble: null });
     expect(await bina.listDrafts()).toMatchObject([{ step: 'consent', atHome: 'no' }]);
@@ -850,6 +859,17 @@ describe('another member on the same phone', () => {
     expect(saved).toMatchObject({ at_home: 'yes', answers: { head_name: 'Sample' } });
     expect(saved.persons[0]?.answers['name']).toBe('Sample');
     expect(saved.persons).toHaveLength(5);
+  });
+
+  it('has a trouble of their own, which does not stop the Save of the one before', async () => {
+    const { flow, store, bina, goOn } = await binaDuringSave();
+    jest.spyOn(bina, 'putProgress').mockRejectedValue(new RecordStoreError('storage_full'));
+    flow.meetAt('no');
+    await goOn();
+    const trouble = { at: 'answer', isFull: true };
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'meeting', trouble });
+    expect(await store.listDrafts()).toEqual([]);
+    expect((await lastSaved(store)).answers['head_name']).toBe('Sample');
   });
 
   describe.each([
@@ -916,6 +936,32 @@ describe('another member on the same phone', () => {
     flow.meetAt('yes');
     await flow.next();
     expect(flow.state()).toMatchObject({ page: 'consent', trouble: null });
+  });
+
+  it('is told nothing of it either where they have given the same answer meanwhile', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store, world } = app;
+    await flow.start();
+    const { store: bina } = await appOn(phone, BINA);
+    let fail = () => undefined as void;
+    jest
+      .spyOn(store, 'putProgress')
+      .mockImplementationOnce(
+        () => new Promise((_, no) => (fail = () => no(new RecordStoreError('storage_failed')))),
+      );
+    flow.meetAt('yes');
+    await quiet();
+    world.store = bina;
+    flow.followMember();
+    await flow.start();
+    const troubles = new Set();
+    flow.subscribe(() => troubles.add(flow.state().trouble));
+    flow.meetAt('yes');
+    fail();
+    await quiet();
+    expect([...troubles]).toEqual([null]);
+    expect(await bina.listDrafts()).toMatchObject([{ atHome: 'yes' }]);
   });
 
   it('opens nothing while nobody is in', async () => {
