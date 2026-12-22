@@ -182,7 +182,10 @@ def test_two_requests_with_one_record_meet_at_the_insert(sync_world: SyncWorld) 
     """The second has looked and found nothing, and waits for the ledger while the first commits."""
     sender = sync_world.senders[0]
     (record,) = sender.records(1)
-    second_waits = "SELECT count(*) FROM pg_locks WHERE NOT granted"
+    second_waits = (
+        "SELECT count(*) FROM pg_stat_activity"
+        " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
 
     with ThreadPoolExecutor(1) as pool:
         others = []
