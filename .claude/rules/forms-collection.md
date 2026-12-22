@@ -53,13 +53,22 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 
 ## Conventions added during implementation
 
-- **The flow service** (`src/services/collection/flow.ts`) is the only caller of the record store from the collection screens (S07). It says which page stands and what was answered; a page gets that and the flow's acts as its props (`StepProps`), and decides nothing. A new page is one more view in `Collection.tsx`, not a route.
+- **The flow service** (`src/services/collection/`) is the only caller of the record store from the collection screens (S07). It says which page stands and what was answered; a page shows that, calls the flow's acts and decides nothing. A new page is one more name in `pages.ts` and one more view, not a route.
+- **Screens get the form from `CollectionProvider`** (`useFlow`, `useCollection`) and never import the app's one form, `app-form.ts` (S12): practice gives them another one (S20). The form asks for no role; `eslint/boundaries.mjs` refuses the import.
+- **An act** (`acts.ts`) is a function from what the draft holds to what it holds next. The same act makes what the screen shows and what the storage gets, so it says what it sets, gives the same when it is done twice, and returns its argument where it changes nothing: then nothing is written. No act does anything while Save runs.
 - An answer that is tapped is written at once, typed text one second after the last key or when its field is left. What cannot be written waits in its order and is said to the member; nothing goes on to the next page before it is written.
-- Somebody can sign in during any wait of the flow, and the form is then closed. So whatever is needed after a wait is read before it, and the outcome is shown only while the same form is open (`form !== mine`).
+- Somebody can sign in during any wait of the flow, and the form is then closed. So whatever is needed after a wait is read before it, and the outcome is shown only while the same form is open (`desk.form === form`).
+- **Member 1 is the head.** The first letter of the head's name makes that person. The draft holds the name once, on them; the household's question reads and writes it there, and the engine writes it under both codes at Save. Content that holds it with the household (a draft of Phase 1, a record that is opened again) goes through `withHeadOnce`. The head's relation is fixed, they cannot be removed, and nobody else can be the head.
+- "How many people" is no answer. It sets the cards, at most 99 (engineering default), and takes only cards from the end on which nothing was answered; what the form chose in advance does not count.
+- **What the form chose in advance** is an ordinary answer with a mark in the draft (`presets`). Any answer to that question takes the mark off, and a new relation changes the gender only while its mark stands. No mark reaches a record.
+- Who is answering stays in the draft while that person cannot answer: gone, or under 18 beside a grown-up. It counts only when they can, so an age that is typed again loses nothing.
+- `lastPlace()` is the one source of the remembered place: that of the newest saved household or open draft. `lastSubCommunity()` is the one of the choice that stands first in its list.
+- A soft check that was passed is not asked about again while its answers stand and the form is open. It is not in the draft: one that is opened again asks once more at Save.
+- A draft stays with its version whatever becomes of that version. One that this build cannot draw is left as it is, and the next one is opened.
 - A refusal is never written down: No to being counted puts `null` in place of an earlier yes, and Next erases the draft, as does Back when it leads out of the form. S13 adds the confirmation and the tally.
 - The remembered place counts only once the member goes on from it with Next. While a new one is half chosen there is no place at all.
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
-- The questions are `fixed-form.ts`, read from `core-codes-v1.json`, until S12 draws them from the definition. `QuestionField` draws one by its type and has its place under `field-<code>`.
+- `fixed/` is the form of S07, drawn from `core-codes-v1.json`. It goes, with its screens, when the new ones take its place.
 
 **The form engine** is `src/services/form-engine/` (S11): functions without a state, which import nothing of React Native. A definition and the answers go in; out come what is asked (`buildView`), what is wrong (`checkField`, `checkStep`, `checkAll`), what is preset (`presets`) and what the record says (`finalAnswers`).
 
