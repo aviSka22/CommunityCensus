@@ -274,6 +274,7 @@ Rights: SELECT, INSERT, UPDATE
 | `frozen` | boolean | no | True only for a locked owner (PA-45) |
 | `former_ids` | uuid[] | no | IDs that a phone of this member held before a restore (PA-51) |
 | `updated_at` | timestamp with time zone | no | |
+| `form_test_group` | boolean | no | Gets a version of the form while it is only being tried out |
 
 ### `device`
 
@@ -339,6 +340,103 @@ Rights: SELECT, INSERT, UPDATE
 | `created_at` | timestamp with time zone | no | |
 | `ended_at` | timestamp with time zone | yes | |
 | `end_reason` | text | yes | Set exactly when the session is over |
+
+## The form
+
+What the phones ask, by version. The file format, and what may change from one version to the next, are in [`data/reference/forms/`](../data/reference/forms/README.md). Rows are written only by the commands of `tools/ops/forms`.
+
+### `form_version`
+
+One row for each version that was ever loaded. Never deleted.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `version_no` | integer | no | The number that a record names in `form_version` |
+| `based_on` | integer | yes | The version before it. Empty only for version 1 |
+| `status` | text | no | `testing`, `published` or `withdrawn`. Moves only forwards |
+| `definition_text` | text | no | The file exactly as loaded |
+| `definition_hash` | text | no | Hash of that text |
+| `consent_notice_version` | integer | no | `consent_notice` |
+| `changes_core` | boolean | no | A core question, a sub-community or the notice differs from the version before |
+| `added_question_count` | integer | no | Questions that are not core |
+| `starts_at` | timestamp with time zone | yes | New forms use it from then on. Set exactly when it is published |
+| `loaded_at` | timestamp with time zone | no | |
+| `loaded_by` | text | no | This and the next two pairs: the actor as the audit trail names it |
+| `published_at` | timestamp with time zone | yes | |
+| `published_by` | text | yes | |
+| `withdrawn_at` | timestamp with time zone | yes | Set exactly when it is withdrawn |
+| `withdrawn_by` | text | yes | |
+| `created_seq` | bigint | no | The change number of its loading, from `form_change_seq` |
+| `change_seq` | bigint | no | The number of its last change. A phone asks for all changes after the last one it has |
+
+### `question`
+
+One row for each question of any version. Its code, scope, type and `core` never change.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `code` | text | no | The key of its answer in a record |
+| `scope` | text | no | `household` or `member` |
+| `type` | text | no | |
+| `core` | boolean | no | One of the plan's own questions |
+| `register_column` | text | yes | Its column in `household` or `person`. Empty for an added question, whose answer is in `added_answers`, and for `consent_count`, without which there is no record |
+| `first_version` | integer | no | `form_version` |
+| `label_kn` | text | no | This and the next: as in the newest loaded version |
+| `label_en` | text | no | |
+| `updated_in_version` | integer | no | The version that wrote the labels last |
+
+### `option`
+
+One row for each option of a choice question.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `question_code` | text | no | `question` |
+| `code` | text | no | What a record holds |
+| `label_kn` | text | no | |
+| `label_en` | text | no | |
+| `first_version` | integer | no | `form_version` |
+| `retired_in_version` | integer | yes | Not offered from this version on. Once set, it stays |
+| `placeholder` | boolean | no | Made up until the committee gives the real one |
+
+### `sub_community`
+
+The options of the question `sub_community`.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `code` | text | no | What a record holds |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `position` | integer | no | From 1, in the order of the list |
+| `is_other` | boolean | no | True on one row: the family says its own word |
+| `placeholder` | boolean | no | As in `option` |
+| `first_version` | integer | no | `form_version` |
+| `retired_in_version` | integer | yes | As in `option` |
+
+### `consent_notice`
+
+Each wording that was ever read to a family. A new wording is a new row.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `version` | integer | no | The number that a record names as its notice |
+| `text_kn` | text | no | |
+| `text_en` | text | no | |
+| `text_hash` | text | no | Hash of the Kannada text, a zero byte and the English text |
+| `kn_reviewed` | boolean | no | A native speaker has read it |
+| `legal_reviewed` | boolean | no | The lawyer has read it |
+| `created_at` | timestamp with time zone | no | |
 
 ## Operations
 
@@ -491,8 +589,22 @@ Rights: SELECT, INSERT
 | `audit_checkpoint_append_only` | `audit_checkpoint` | UPDATE, DELETE and TRUNCATE |
 | `ledger_head_moves_by_one` | `ledger_head` | A number that does not rise by exactly one, and an epoch that falls |
 | `ledger_head_one_row` | `ledger_head` | A second row, DELETE and TRUNCATE |
+| `form_version_never_deleted`, and the same for `question`, `option`, `sub_community` and `consent_notice` | the table of that name | DELETE and TRUNCATE |
+| `form_version_fixed_columns`, and the same for the other four | the table of that name | A change of any column but those named in "Columns that change" |
+| `form_version_moves_forwards` | `form_version` | Any step but `testing` to `published` or `withdrawn`, and `published` to `withdrawn` |
+| `option_stays_retired`, `sub_community_stays_retired` | the table of that name | A change of `retired_in_version` once it is set |
 
 The triggers hold for every login, `census_release` included.
+
+Columns that change, in the five tables of the form. `census_app` may update these and no others:
+
+| Table | Columns |
+| --- | --- |
+| `form_version` | `status`, `starts_at`, `published_at`, `published_by`, `withdrawn_at`, `withdrawn_by`, `change_seq` |
+| `question` | `register_column`, `label_kn`, `label_en`, `updated_in_version` |
+| `option` | `label_kn`, `label_en`, `retired_in_version`, `placeholder` |
+| `sub_community` | `name_kn`, `name_en`, `position`, `placeholder`, `retired_in_version` |
+| `consent_notice` | `kn_reviewed`, `legal_reviewed` |
 
 ## The two hash rules
 

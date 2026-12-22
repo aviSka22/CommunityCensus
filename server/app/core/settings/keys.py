@@ -70,6 +70,9 @@ _KEYS = (
     Key("sync_max_item_bytes", default=262_144, least=262_144, most=1_048_576),
     Key("sync_lock_wait_ms", default=5000, least=100, most=20_000),
     Key("sync_busy_retry_seconds", default=30, least=1, most=3600),
+    # The form: S10. Live refuses to start, and to publish, with a lead under 48 hours.
+    Key("form_start_lead_hours", default=48, least=0, most=1440),
+    Key("forms_page_size", default=5, least=1, most=10),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})
