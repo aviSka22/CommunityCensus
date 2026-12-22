@@ -32,6 +32,8 @@ export class PhoneFolder {
   freeBytes = 1e12;
   hasCipher = true;
   fault: (step: string) => void = () => undefined;
+  /** Whether the next look into the folder fails. Android's library then says that it is empty. */
+  cannotList: () => boolean = () => false;
   #isDead = false;
 
   constructor(folder = newFolder()) {
@@ -66,6 +68,7 @@ export class PhoneFolder {
     const files = nodeFiles(this.folder, { freeBytes: () => this.freeBytes });
     return {
       ...files,
+      names: () => (this.cannotList() ? [] : files.names()),
       rename: (from, to) => (this.#step(`rename ${from} ${to}`), files.rename(from, to)),
       copy: async (from, to) => (this.#step(`copy ${from} ${to}`), files.copy(from, to)),
       create: (name) => (this.#step(`create ${name}`), files.create(name)),

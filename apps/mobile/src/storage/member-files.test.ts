@@ -214,6 +214,37 @@ describe('before a file is set aside', () => {
   });
 });
 
+it.each([
+  ['once', (call: number, at: number) => call === at],
+  ['from then on', (call: number, at: number) => call >= at],
+])(
+  'takes no file for a lost one when the folder cannot be read, %s',
+  async (_how, fails) => {
+    const phone = await phoneWithRecords();
+    let at = 0;
+    let calls: number;
+    do {
+      at += 1;
+      calls = 0;
+      const twin = phone.twin();
+      // With a change of the structure, which looks into the folder most.
+      const { members } = await twin.start(NEWER);
+      twin.cannotList = () => fails(++calls, at);
+      const opened = await members.open(ANNA);
+      if (typeof opened !== 'string') await opened.database.close();
+      twin.cannotList = () => false;
+      const { index, opened: next } = await restart(twin, NEWER);
+      const { database, structure } = mustBeOpen(next);
+      expect(await idsIn(database)).toEqual(['one', 'three', 'two']);
+      expect(structure).toBe(2);
+      expect(index.of(ANNA).files).toMatchObject([{ fileNo: 1, waiting: 3, kept: null }]);
+      await database.close();
+    } while (calls >= at);
+    expect(at).toBeGreaterThan(15);
+  },
+  60_000,
+);
+
 describe.each(kinds)('a file that will not open: %s', (kind) => {
   it('is kept with the same bytes, and collection carries on in a fresh one', async () => {
     const phone = await phoneWithRecords();

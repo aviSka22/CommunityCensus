@@ -1,5 +1,5 @@
 import { createDatabase, NoCipher, type Database } from './database';
-import { withFile, type DeviceIndex, type KeptBecause } from './device-index';
+import { withFile, withIndex, type DeviceIndex, type KeptBecause } from './device-index';
 import { KeyStoreSilent, type DatabaseKeys } from './key-manager';
 import { openFile, type RunnerParts } from './migrations/runner';
 import { isUnreadable, type Connection } from './ports';
@@ -49,7 +49,8 @@ const REFERENCES_OF_A_FILE = 10_000;
 const isBecause = (opened: OpenedMember | KeptBecause): opened is KeptBecause =>
   opened === 'key_absent' || opened === 'file_unreadable';
 
-export function createMemberFiles(parts: MemberFilesParts): MemberFiles {
+export function createMemberFiles(given: MemberFilesParts): MemberFiles {
+  const parts = { ...given, files: withIndex(given.files) };
   const { files, keys, index, sha256 } = parts;
   /** Asked to restart by this run of the app. Only a later run may act on it. */
   const askedNow = new Set<string>();

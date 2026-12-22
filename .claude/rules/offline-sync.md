@@ -63,6 +63,7 @@ All of: the receipt's record ID is the record's own; its hash equals the stored 
 - **The writer** is `database.write(…)` of `database.ts`: one keyed connection, one queue, `BEGIN EXCLUSIVE` by itself. The library's own exclusive transactions open a second connection, which has no key.
 - **Every opening asks for a connection of its own**, or the library hands out one of a file that has since been renamed. A file that did not open is renamed before it is closed, because closing folds the log into it (`whole-file.ts`).
 - **Errors** are `StorageError(code)` with SQLite's number and nothing of its words. Only 11 and 26 set a file aside (`isUnreadable`).
+- **The folder** is listed through `withIndex(files)` once the index is open. On Android a folder that could not be read looks empty, and then every file looks lost.
 - **A change of structure** is a new step in `migrations/`, added to `steps.ts` with `STRUCTURE_VERSION`. It adds tables and columns only, and "Phone database" in the data dictionary changes with it (tested). `putBack` (`whole-file.ts`) removes the half-changed file and gives its copy the name again, and the next start finishes what a stop left of that: it and the trim step are the only places where code may take bytes away.
 - **A move of a record** is a line of `MOVES` in `record-store/moves.ts`, made by `move(…)`. A stage that performs a move adds its evidence there and its tests.
 - **After a commit that changes how many records wait**, call `noteWaiting()`; the device index only repeats the count.

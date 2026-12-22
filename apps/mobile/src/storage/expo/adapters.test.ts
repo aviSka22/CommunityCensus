@@ -31,11 +31,19 @@ it('keeps the folder out of the backup before it holds anything', () => {
 });
 
 it('marks the first run beside the database, once', () => {
+  expoFiles.create('device-index.db');
   expect(firstRun.isMarked()).toBe(false);
   firstRun.mark();
   firstRun.mark();
   expect(firstRun.isMarked()).toBe(true);
   expect(new File(Paths.document, 'census-db/first-run').exists).toBe(true);
+});
+
+it('does not take a folder that it could not read for a first run', () => {
+  // Android's library says that there is nothing in it.
+  jest.spyOn(Directory.prototype, 'list').mockReturnValueOnce([]);
+  expect(() => firstRun.isMarked()).toThrow('storage failed');
+  expect(firstRun.isMarked()).toBe(true);
 });
 
 it('renames and copies without ever writing over a file', async () => {
@@ -45,7 +53,13 @@ it('renames and copies without ever writing over a file', async () => {
   await expect(expoFiles.copy('one', 'two')).rejects.toThrow();
   expoFiles.rename('one', 'three');
   await expoFiles.copy('three', 'four');
-  expect([...expoFiles.names()].sort()).toEqual(['first-run', 'four', 'three', 'two']);
+  expect([...expoFiles.names()].sort()).toEqual([
+    'device-index.db',
+    'first-run',
+    'four',
+    'three',
+    'two',
+  ]);
   // The library's stand-in for tests makes one up from the name.
   expect(expoFiles.checksum('four')).toMatch(/^[0-9a-f]{32}$/);
   expoFiles.remove('four');

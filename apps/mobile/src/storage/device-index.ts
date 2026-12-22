@@ -1,5 +1,5 @@
 import { createDatabase, flushEveryCommit, type Database } from './database';
-import { isUnreadable, type FileSystem, type Storage } from './ports';
+import { isUnreadable, StorageError, type FileSystem, type Storage } from './ports';
 import { renameWhole } from './whole-file';
 
 export type KeptBecause = 'key_absent' | 'file_unreadable';
@@ -40,6 +40,21 @@ export interface DeviceIndex {
 
 const NOTHING: MemberHere = { files: [], refReservedTo: null, restartAsked: false };
 const NAME = 'device-index.db';
+
+/**
+ * The folder as it is once the index is open. A list without the index is no list: Android's library
+ * says that there is nothing when it could not read the folder, and every file would pass for lost.
+ */
+export function withIndex(files: FileSystem): FileSystem {
+  return {
+    ...files,
+    names() {
+      const names = files.names();
+      if (!names.includes(NAME)) throw new StorageError(null);
+      return names;
+    },
+  };
+}
 
 /**
  * A small file beside the members' databases: member IDs, file numbers and counts, never a name.

@@ -33,6 +33,7 @@ export interface KeyStore {
 export interface FileSystem {
   /** Makes the folder, and keeps it out of the phone's own backups before anything is in it. */
   prepare(): void;
+  /** On Android also empty when the folder could not be read, which `withIndex` tells apart. */
   names(): readonly string[];
   size(name: string): number;
   /** In one step, and never onto a file that is there. */

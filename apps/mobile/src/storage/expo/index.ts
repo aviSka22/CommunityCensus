@@ -1,3 +1,4 @@
+import { withIndex } from '../device-index';
 import { createFirstRun } from '../first-run';
 import { askingThreeTimes } from '../key-manager';
 
@@ -14,4 +15,5 @@ const wait = (milliseconds: number) =>
 
 /** The key store as every service uses it: three tries before an error counts. */
 export const phoneKeys = askingThreeTimes(expoKeyStore, wait);
-export const firstRun = createFirstRun(expoFiles);
+/** Asked after the index is open. A wrong yes would sign out whoever is signed in. */
+export const firstRun = createFirstRun(withIndex(expoFiles));
