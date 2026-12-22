@@ -82,8 +82,8 @@ export function createCollection(parts: CollectionParts): Collection {
     const step = isChanging ? 'review' : page;
     desk.keep('page', (records, draftId) => records.putProgress(draftId, { step }));
     const isWritten = await settle();
-    // Not when somebody else has signed in: the form is theirs who began it.
-    if (isWritten && desk.form === form) desk.enter(page, { look, isChanging });
+    if (desk.form !== form) return;
+    if (isWritten) desk.enter(page, { look, isChanging });
     else timing.forget();
   }
 

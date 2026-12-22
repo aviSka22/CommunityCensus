@@ -115,19 +115,20 @@ export function createReviewing(desk: Desk): Reviewing {
       // From here the button is off, so a second tap finds nothing to press.
       set({ stage: 'saving', trouble: null });
       timing.begin('save');
+      const isWritten = await desk.settle();
+      if (isHere() && !isWritten) {
+        timing.forget();
+        return set({ stage: 'form' });
+      }
       try {
-        if (!(await desk.settle())) {
-          timing.forget();
-          if (isHere()) set({ stage: 'form' });
-          return;
-        }
         const { reference } = await records.save(draftId, final);
         const ownCount = await countOwn(records);
         // The household is with its member. Whoever is here now is told nothing of it.
         if (isHere()) desk.leave({ stage: 'saved', saved: { reference, ownCount } });
       } catch (error) {
+        if (!isHere()) return;
         timing.forget();
-        if (isHere()) set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
+        set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
       }
     },
   };

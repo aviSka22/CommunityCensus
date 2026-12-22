@@ -107,8 +107,8 @@ export function createDesk(parts: CollectionParts): Desk {
         try {
           await write();
         } catch (error) {
-          // Dropped meanwhile: the form is saved or gone, and nobody waits for this any more.
-          if (!unwritten.has(what)) return true;
+          // Dropped meanwhile, or given anew: it is no trouble of whoever is here now.
+          if (unwritten.get(what) !== write) continue;
           set({ trouble: { at: what === DECLINE ? 'decline' : 'answer', isFull: isFull(error) } });
           return false;
         }

@@ -2,6 +2,7 @@
 import { VERSION_1, VERSION_2 } from '@/services/form-engine/testing';
 import { BINA } from '@/services/record-store/testing';
 import { isFormatOne } from '@/services/record-store/testing-format';
+import type { RecordStore } from '@/services/record-store/store';
 import { PhoneFolder } from '@/storage/node/phone';
 import { StorageError } from '@/storage/ports';
 
@@ -18,14 +19,14 @@ import {
   THERE,
   type App,
 } from './testing';
-import type { Collection } from './types';
 
 const FAMILY = familyOf(5);
 const { head_name: HEAD, mobile: MOBILE } = FAMILY.household;
 
+const WRITING = /: (INSERT|UPDATE|DELETE)/;
 /** The phone answers every write with this. */
 const failing = (code: number) => (step: string) => {
-  if (/: (INSERT|UPDATE|DELETE)/.test(step)) throw new StorageError(code);
+  if (WRITING.test(step)) throw new StorageError(code);
 };
 const FULL = 13;
 const BROKEN = 10;
@@ -796,47 +797,105 @@ describe('another member on the same phone', () => {
     expect(flow.state().persons).toEqual([]);
   });
 
-  it.each<[string, (flow: Collection) => Promise<void>]>([
-    ['goes on', (flow) => flow.next()],
-    ['is saved', (flow) => flow.save()],
-    [
-      'is refused',
-      (flow) => {
-        flow.answer('consent_count', 'no');
-        return flow.close();
-      },
-    ],
-  ])(
-    'sees nothing of a form that %s while they sign in, and nothing is lost',
-    async (_how, act) => {
+  it.each<[string, (phone: PhoneFolder, app: App) => Promise<RecordStore>]>([
+    ['they sign in', async (phone) => (await appOn(phone, BINA)).store],
+    // The file stays open then, and a new store stands on it.
+    ['its own member signs in again', async (_phone, { store }) => ({ ...store })],
+  ])('takes no answer out of a household that is being saved while %s', async (_who, storeOf) => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store, world } = app;
+    await fillUpTo(app, 'review');
+    const { persons } = flow.state();
+    const now = await storeOf(phone, app);
+    const saving = flow.save();
+    world.store = now;
+    flow.followMember();
+    await saving;
+    expect(await store.listDrafts()).toEqual([]);
+    const saved = await lastSaved(store);
+    expect(saved).toMatchObject({
+      consent: { at: '2027-03-08T05:46:03Z' },
+      answers: { consent_count: 'yes', head_name: HEAD, mobile: MOBILE, ration_card: 'bpl' },
+    });
+    expect(saved.persons).toMatchObject(persons.map(({ id }) => ({ id })));
+    expect(saved.persons[4]?.answers).toMatchObject(FAMILY.people[4] ?? {});
+  });
+
+  it('has a form of their own while the one before is still being saved', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store, world } = app;
+    await fillUpTo(app, 'review');
+    const { store: bina } = await appOn(phone, BINA);
+    const { updateDraft } = store;
+    let goOn = () => undefined as void;
+    jest.spyOn(store, 'updateDraft').mockImplementationOnce(async (...given) => {
+      await new Promise<void>((done) => (goOn = done));
+      return updateDraft(...given);
+    });
+    flow.answer('head_name', 'Sample');
+    const saving = flow.save();
+    await quiet();
+    world.store = bina;
+    flow.followMember();
+    await flow.start();
+    flow.meetAt('no');
+    goOn();
+    await saving;
+    await flow.next();
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'consent', trouble: null });
+    expect(await bina.listDrafts()).toMatchObject([{ step: 'consent', atHome: 'no' }]);
+    const saved = await lastSaved(store);
+    expect(saved).toMatchObject({ at_home: 'yes', answers: { head_name: 'Sample' } });
+    expect(saved.persons[0]?.answers['name']).toBe('Sample');
+    expect(saved.persons).toHaveLength(5);
+  });
+
+  describe.each([
+    ['the first write', 1, () => undefined],
+    ['a write that fails', 1, failing(FULL)],
+    ['a second write that fails too', 2, failing(FULL)],
+  ])('who is signed in at %s', (_when, turn, fault) => {
+    it.each<[string, (app: App) => unknown]>([
+      ['a step', ({ flow }) => flow.back()],
+      [
+        'a refusal',
+        ({ flow }) => {
+          flow.change('consent', 'consent_count');
+          flow.answer('consent_count', 'no');
+          return flow.next();
+        },
+      ],
+      [
+        'Save',
+        ({ flow }) => {
+          flow.answer('head_name', 'Sample');
+          return flow.save();
+        },
+      ],
+    ])('sees nothing of %s that was under way', async (_what, begin) => {
       const phone = new PhoneFolder();
       const app = await appOn(phone);
-      const { flow, store, world } = app;
+      const { flow, world } = app;
       await fillUpTo(app, 'review');
-      const { persons } = flow.state();
       const { store: bina } = await appOn(phone, BINA);
-      const acting = act(flow);
-      world.store = bina;
-      flow.followMember();
-      await acting;
+      let writes = 0;
+      let closed: unknown = null;
+      phone.fault = (step) => {
+        if (WRITING.test(step) && (writes += 1) === turn) {
+          world.store = bina;
+          flow.followMember();
+          closed = flow.state();
+        }
+        fault(step);
+      };
+      await begin(app);
       await quiet();
-      expect(flow.state()).toMatchObject({
-        stage: 'closed',
-        page: 'meeting',
-        place: null,
-        persons: [],
-        trouble: null,
-        isDeclined: false,
-        saved: null,
-      });
-      expect(flow.state().answers).toEqual({});
-      // It is with its member: the draft, or the household where Save was under way.
-      const [draft] = await store.listDrafts();
-      const kept = draft ?? (await lastSaved(store));
-      expect(kept.answers).toMatchObject({ mobile: MOBILE });
-      expect(kept.persons.map(({ id }) => id)).toEqual(persons.map(({ id }) => id));
-    },
-  );
+      expect(closed).toMatchObject({ stage: 'closed', persons: [], place: null });
+      expect(flow.state()).toBe(closed);
+    });
+  });
 
   it('is told nothing of an answer that the phone could not keep before they signed in', async () => {
     const phone = new PhoneFolder();
