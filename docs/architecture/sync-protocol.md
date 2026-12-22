@@ -91,7 +91,7 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
   3. Look up `record_id`. If a submission exists, answer `already_held` with the existing receipt. Raise an alert only if the phone differs from the first one or `rev` is not higher than the one held.
   4. Otherwise write the submission (bytes, hash, phone, member, form version, received time) and its ledger entry, then run the projector (section 7) inside a savepoint, and commit. Only after the commit is confirmed, issue the receipt.
   5. Answer `received`, or `held(reason)` if a hold rule applies.
-- Response: one answer per item, in order. One bad item never fails the rest. When the fault is the server's own, the item is answered `busy` and nothing of it is stored. All items of a request together wait for locks 20 seconds at most, so the answer comes before the phone gives up (S08, engineering defaults).
+- Response: one answer per item, in order. One bad item never fails the rest. When the fault is the server's own, the item is answered `busy` and goes again. All items of a request together wait for locks 20 seconds at most, so the answer comes before the phone gives up (S08, engineering defaults).
 
 | Answer | Meaning for the phone |
 | --- | --- |
