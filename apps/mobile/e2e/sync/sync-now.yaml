@@ -1,0 +1,14 @@
+# The network is back: Sync now on Home, as soon as it can be pressed.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: '/'
+- extendedWaitUntil:
+    visible:
+      id: 'sync-now'
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: 'sync-now'

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The flows of the sending, on a running phone that has a test build of the app and nobody signed
+# in: the end to end of Phase 1, kills while the phone sends, and a network that goes away with the
+# answer. What they check is in apps/mobile/e2e/sync/run.ts.
+#
+#   tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync
+#   tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync kill-during-upload
+#   tools/phone/sync-flows org.example.communitycensus.preview out/server out/ios/sync --iphone 'iPhone 17'
+#
+# The app was built to trust the authority of out/server (tools/phone/job-server). The server
+# starts anew for these flows, on a port of its own: the port that the app knows is the driver's.
+# JOB_SERVER names another program to use as the job server, for the test of the driver.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly root server="${2:?usage: sync-flows <application id> <server folder> <folder> [flow...]}"
+export JOB_SERVER="${JOB_SERVER:-$root/tools/phone/job-server}"
+
+"$JOB_SERVER" stop "$server" # the one of the flows before
+export JOB_SERVER_PORT="${JOB_SERVER_PORT:-8444}"
+trap '"$JOB_SERVER" stop "$server"' EXIT
+"$JOB_SERVER" start "$server"
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/apps/mobile/e2e/sync/run.ts" "$@"

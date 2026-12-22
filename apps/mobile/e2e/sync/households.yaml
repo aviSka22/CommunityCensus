@@ -1,0 +1,17 @@
+# Twenty synthetic households, entered through the same service as the form's screens.
+appId: ${APP_ID}
+---
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'do-enter-households'
+    # What it says stands under the button.
+    centerElement: true
+    timeout: 60000
+- tapOn:
+    id: 'do-enter-households'
+- extendedWaitUntil:
+    visible:
+      id: 'check-records-entered'
+      text: '.*: 20 of 20'
+    timeout: 120000
