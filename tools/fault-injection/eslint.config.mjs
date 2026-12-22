@@ -3,6 +3,8 @@ import app from '../../apps/mobile/eslint.config.mjs';
 
 export default [
   ...app,
+  // There is no React here to take the version from, and without one its plugin warns every time.
+  { settings: { react: { version: '19.0' } } },
   {
     files: ['**/*.ts'],
     rules: {
