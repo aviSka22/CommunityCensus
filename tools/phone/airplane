@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Switch the aeroplane mode of the running emulator. Maestro's own command says COMPLETED on
+# Android 7 and changes nothing: only root may tell the system there.
+#
+#   tools/phone/airplane on|off
+set -euo pipefail
+case "$1" in
+  on) number=1 word=enable told=true ;;
+  off) number=0 word=disable told=false ;;
+  *) echo "airplane: on or off" >&2 && exit 2 ;;
+esac
+if (($(adb shell getprop ro.build.version.sdk | tr -d '\r') >= 28)); then
+  adb shell cmd connectivity airplane-mode "$word"
+else
+  adb shell settings put global airplane_mode_on "$number"
+  adb shell su root am broadcast -a android.intent.action.AIRPLANE_MODE --ez state "$told" |
+    grep -F "Broadcast completed"
+fi

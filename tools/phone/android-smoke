@@ -24,8 +24,8 @@ maestro="$("$root/tools/dev/fetch-tool" maestro)"
 trap '"$root/tools/phone/explain-failure" "$base.preview"' ERR
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 cd "$root/apps/mobile"
-"$maestro" test --env "APP_ID=$base.preview" --debug-output "$builds/maestro" \
-  e2e/smoke.yaml e2e/android/network.yaml e2e/android/gallery.yaml
+"$maestro" test --env "APP_ID=$base.preview" --debug-output "$builds/maestro" e2e/smoke.yaml
+"$root/tools/phone/network-flows" "$base.preview" "$builds/maestro"
 
 # The emulator's own "localhost" becomes this machine's.
 adb reverse tcp:8443 tcp:8443

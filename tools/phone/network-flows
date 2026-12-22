@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The flows of Android that take the network away and give it back. The app must show each change
+# within 5 seconds.
+#
+#   tools/phone/network-flows org.example.communitycensus.preview out/android/maestro
+#
+# MAESTRO names another program to use as Maestro, for the test of this script.
+set -euo pipefail
+app_id="$1"
+debug="$(mkdir -p "$2" && cd "$2" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly app_id debug root
+maestro="${MAESTRO:-$("$root/tools/dev/fetch-tool" maestro)}"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+
+flow() {
+  "$maestro" test --env "APP_ID=$app_id" --debug-output "$debug" "$root/apps/mobile/e2e/$1"
+}
+
+# What stands on the screen now, a line for each part of it. An empty answer is no look at all.
+look() {
+  adb shell rm -f /data/local/tmp/window.xml
+  adb shell uiautomator dump /data/local/tmp/window.xml >/dev/null 2>&1
+  adb shell cat /data/local/tmp/window.xml | tr '>' '\n' | grep -F "resource-id="
+}
+says() { grep -F "resource-id=\"$1\"" <<<"$screen" | grep -qF "text=\"$2\""; }
+stands() { grep -qF "resource-id=\"$1\"" <<<"$screen"; }
+gone() { ! stands "$1"; }
+
+# within_five <what> <question>...: the look that answers yes must begin within the 5 seconds.
+within_five() {
+  local what="$1" from=$((${EPOCHREALTIME/./} / 1000)) begun screen
+  shift
+  while begun=$((${EPOCHREALTIME/./} / 1000 - from)) && ((begun <= 5000)); do
+    if screen="$(look)" && "$@"; then
+      echo "network-flows: $what, seen by the look that began after $begun ms"
+      return 0
+    fi
+  done
+  echo "network-flows: not within 5 seconds: $what" >&2
+  return 1
+}
+
+trap '"$root/tools/phone/airplane" off' EXIT
+flow android/network.yaml
+"$root/tools/phone/airplane" on
+within_five "the network is off" says check-network 'Network: off: ok'
+"$root/tools/phone/airplane" off
+within_five "the network is back" says check-network 'Network: on: ok'
+
+flow android/gallery.yaml
+"$root/tools/phone/airplane" on
+within_five "the strip says so" stands state-offline
+flow android/gallery-offline.yaml
+"$root/tools/phone/airplane" off
+within_five "the strip is gone" gone state-offline

@@ -1,6 +1,6 @@
 # Language, theme and text size change on the open page, with no restart, and are kept over one.
-# Then a page of the gallery without a network. The faults of a page itself are counted by the
-# screenshot matrix (tools/phone/screens).
+# The gallery stays open for gallery-offline.yaml (tools/phone/network-flows). The faults of a page
+# itself are counted by the screenshot matrix (tools/phone/screens).
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -56,17 +56,3 @@ appId: ${APP_ID}
     id: 'turn-textSize'
     text: 'Large'
 - takeScreenshot: switch-3-after-restart
-- setAirplaneMode: enabled
-- extendedWaitUntil:
-    visible:
-      id: 'state-offline'
-    timeout: 5000
-- runFlow:
-    file: ../parts/gallery-page.yaml
-    env:
-      PAGE: structure
-- setAirplaneMode: disabled
-- extendedWaitUntil:
-    notVisible:
-      id: 'state-offline'
-    timeout: 5000

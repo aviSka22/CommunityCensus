@@ -1,5 +1,5 @@
-# The phone notices that the network went, and that it came back, within 5 seconds each way.
-# Android only: a simulator has no aeroplane mode of its own.
+# The page whose line follows the network, on a phone that has one. What the line says when the
+# network goes and comes back is read by tools/phone/network-flows.
 appId: ${APP_ID}
 ---
 - launchApp
@@ -9,15 +9,3 @@ appId: ${APP_ID}
     element:
       id: "check-network"
       text: "Network: on: ok"
-- setAirplaneMode: enabled
-- extendedWaitUntil:
-    visible:
-      id: "check-network"
-      text: "Network: off: ok"
-    timeout: 5000
-- setAirplaneMode: disabled
-- extendedWaitUntil:
-    visible:
-      id: "check-network"
-      text: "Network: on: ok"
-    timeout: 5000

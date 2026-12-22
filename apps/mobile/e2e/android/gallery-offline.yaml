@@ -1,0 +1,13 @@
+# A page of the gallery on a phone that has no network, from the open list of its pages.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'state-offline'
+    timeout: 5000
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: structure
+- assertVisible:
+    id: 'state-offline'
