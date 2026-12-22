@@ -44,6 +44,22 @@ describe('the cells', () => {
     expect(shots.map(nameOf)).toEqual(['members.ready.default.kn.light.extraLarge.100']);
   });
 
+  it('take each page without a network on the small phone, at 200 percent', () => {
+    const [onSmall, onTablet] = [PROFILES.small, PROFILES.tablet].map((profile) =>
+      profile
+        .shots(PAGES)
+        .filter(({ state }) => state === 'offline')
+        .map(nameOf),
+    );
+    expect(onSmall).toEqual(
+      real
+        .filter(({ states }) => states.includes('offline'))
+        .map(({ screen, fixture }) => `${screen}.offline.${fixture}.kn.light.extraLarge.200`),
+    );
+    expect(onSmall).toContain('saved.offline.default.kn.light.extraLarge.200');
+    expect(onTablet).toEqual([]);
+  });
+
   it('cover the gallery in both languages on the small phone and the tablet', () => {
     const gallery = real.filter(({ screen }) => screen.startsWith('gallery-'));
     for (const profile of [PROFILES.small, PROFILES.tablet]) {

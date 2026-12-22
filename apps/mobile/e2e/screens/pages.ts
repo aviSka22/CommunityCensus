@@ -6,7 +6,10 @@
  */
 export interface Page {
   readonly screen: string;
-  /** `ready` is taken in all 16 cells; every other state in Kannada, Light, Extra large. */
+  /**
+   * `ready` is taken in all 16 cells; every other state in Kannada, Light, Extra large, and
+   * `offline` on the small phone at 200 percent too.
+   */
   readonly states: readonly ('ready' | 'loading' | 'empty' | 'error' | 'offline' | 'too_old')[];
   readonly fixture: string;
   /** A leaders' screen is also taken on the small phone, Extra large, Kannada. */
