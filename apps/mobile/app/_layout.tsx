@@ -10,6 +10,7 @@ import { readAppInfo } from '@/services/app-info';
 import { appOpen } from '@/services/app-open';
 import { useAuth } from '@/services/auth';
 import { localStore, useLocalStore } from '@/services/local-store';
+import { reference } from '@/services/reference';
 import { sending } from '@/services/sending';
 
 if (readAppInfo().variant !== 'production') markMissingText();
@@ -54,10 +55,10 @@ function OpeningWatch() {
 
 export default function RootLayout() {
   useEffect(() => {
-    // Before the gate looks, so that a file which opens finds the sender ready.
-    const stop = sending.start();
+    // Before the gate looks, so that a file which opens finds both ready.
+    const stops = [reference.start(), sending.start()];
     void localStore.check();
-    return stop;
+    return () => stops.forEach((stop) => stop());
   }, []);
   return (
     <AppearanceProvider>

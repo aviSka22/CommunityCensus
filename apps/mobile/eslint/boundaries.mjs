@@ -1,8 +1,8 @@
 /**
  * The import rules of S01 (system-overview section 2) and S04.
  *
- * 1. The record store, the sync engine, the form engine and the rules for text run without a
- *    phone, so they import nothing from React Native or Expo.
+ * 1. The record store, the sync engine, the form engine, the rules for text and the questions for
+ *    reference data (S10) run without a phone, so they import nothing from React Native or Expo.
  * 2. A screen never reaches past the services to storage or the network.
  * 3. The preferences file is not encrypted, so only the modules listed here may import its store.
  *    A stage that adds a flag adds its module, and says there why the flag is not personal.
@@ -22,7 +22,7 @@ const SCREEN_MESSAGE = 'A screen never imports storage or the network. Go throug
 
 const headless = {
   name: 'communitycensus/headless-services',
-  files: ['record-store', 'sync', 'form-engine', 'text'].map(
+  files: ['record-store', 'sync', 'form-engine', 'text', 'reference'].map(
     (service) => `src/services/${service}/**/*.{ts,tsx}`,
   ),
   rules: {

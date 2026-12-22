@@ -6,6 +6,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
 
 import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import type { Client } from '@/network/client';
 import type { Auth } from '@/services/auth/auth';
 import { tenDigits } from '@/services/auth/mobile';
 import * as fixedForm from '@/services/collection/fixed-form';
@@ -24,6 +25,7 @@ import { ANNA, sentCode, signedIn, type Phone } from './phone';
 /** What the app that is open now is made of. */
 export interface Running {
   auth: Auth;
+  server: Client;
   store: LocalStore;
   collection: Collection;
   sender: Sender;
@@ -44,6 +46,9 @@ export const auth = {
   tenDigits,
   get auth() {
     return running.auth;
+  },
+  get server() {
+    return running.server;
   },
   useAuth: () => useFollowed(running.auth),
 };
@@ -66,6 +71,9 @@ export const collection = Object.assign(
 export const sending = {
   get sending() {
     return running.sending;
+  },
+  get sender() {
+    return running.sender;
   },
   lastRun: () => running.sender.state().last,
   useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
@@ -120,6 +128,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   });
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;
+  running.server = server;
   running.sender = createSender({
     recordsOf: recordsIn(running.store),
     transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
@@ -154,8 +163,11 @@ export async function openApp(phone: Phone, initialUrl = '/', keys?: TrustedKeys
   await step;
   const { store } = assemble(phone, keys);
   const app = await renderRouter('./app', { initialUrl });
-  // The files are real ones, so the first gate takes as long as they do.
-  await act(() => store.check());
+  // The files are real ones, so the first gate takes as long as they do. The app opens them by
+  // itself: a check after its own would open them a second time.
+  await act(async () => {
+    if (store.state().protection === 'checking') await store.check();
+  });
   return app;
 }
 
@@ -181,5 +193,13 @@ export const tap = (element: Parameters<typeof user.press>[0]) =>
     await user.press(element);
   });
 export const press = (testID: string) => tap(screen.getByTestId(testID));
+/** The app goes on by itself until this is so. Its files and its answers take their own time. */
+export async function until(isSo: () => boolean) {
+  while (!isSo()) {
+    await take(async () => {
+      await act(() => jest.advanceTimersByTimeAsync(20));
+    });
+  }
+}
 export const type = (testID: string, text: string) =>
   take(() => user.type(screen.getByTestId(testID), text));

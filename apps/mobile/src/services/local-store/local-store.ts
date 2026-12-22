@@ -1,5 +1,10 @@
 import type { Auth, ThisDevice } from '@/services/auth/auth';
 import {
+  APP_FORM_ONLY,
+  openDefinitions,
+  type HeldDefinitions,
+} from '@/services/form-engine/definitions/store';
+import {
   openRecordStore,
   type RecordStore,
   type RecordStoreParts,
@@ -56,6 +61,8 @@ export interface LocalStore {
   readonly records: () => RecordStore | null;
   /** How many of theirs wait in files that were set aside, as last counted (PA-47). */
   readonly keptWaiting: () => number;
+  /** The versions of the form in the same file. Where none is open, the form of the app. */
+  readonly forms: () => HeldDefinitions;
 }
 
 /** One member's file, open or not. */
@@ -64,9 +71,12 @@ interface Attempt {
   readonly device: ThisDevice;
   readonly member: OpenedMember;
   readonly records: RecordStore | null;
+  readonly forms: HeldDefinitions;
 }
 
 const isOpen = (member: OpenedMember): member is OpenMember => typeof member !== 'string';
+/** Nothing of the file can be used. */
+const closed = { records: null, forms: APP_FORM_ONLY };
 
 /** The order in which a phone is opened: the cipher, who is signed in, and then their own file. */
 export function createLocalStore(parts: LocalStoreParts): LocalStore {
@@ -104,12 +114,14 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     // Never the same file twice: each file has one writer.
     const member =
       earlier !== undefined && isOpen(earlier) ? earlier : await members.open(memberId);
-    if (!isOpen(member)) return { memberId, device, member, records: null };
+    if (!isOpen(member)) return { memberId, device, member, ...closed };
     try {
       const own = { member, memberId, device, app, clock, random, sha256 };
-      return { memberId, device, member, records: await openRecordStore(own) };
+      const records = await openRecordStore(own);
+      const forms = await openDefinitions({ member, clock, sha256 });
+      return { memberId, device, member, records, forms };
     } catch {
-      return { memberId, device, member, records: null };
+      return { memberId, device, member, ...closed };
     }
   }
 
@@ -146,7 +158,7 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     const earlier = [next, current].find((one) => one?.memberId === memberId)?.member;
     const dropped = next;
     next = await attempt(memberId, device, earlier).catch((): Attempt => {
-      return { memberId, device, member: 'no_answer', records: null };
+      return { memberId, device, member: 'no_answer', ...closed };
     });
     if (dropped?.member !== current?.member) close(dropped, next);
   });
@@ -198,5 +210,6 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
       const { files: known } = phone.index.of(current.memberId);
       return known.reduce((sum, { kept, waiting }) => sum + (kept === null ? 0 : waiting), 0);
     },
+    forms: () => current?.forms ?? APP_FORM_ONLY,
   };
 }

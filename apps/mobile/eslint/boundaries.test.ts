@@ -2,7 +2,7 @@
 import { rulesBroken } from './lint-fixture';
 
 describe('import rules', () => {
-  it.each(['record-store', 'sync/engine', 'form-engine', 'text'])(
+  it.each(['record-store', 'sync/engine', 'form-engine', 'text', 'reference'])(
     'refuses React Native in the service %s',
     (service) => {
       expect(

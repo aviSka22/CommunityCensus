@@ -2,6 +2,7 @@ import { createClient, type Client } from '@/network/client';
 import { ServerError } from '@/network/errors';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
+import type { FakeForms } from '@/services/form-engine/definitions/testing';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
 import { nodeFiles, nodeRandom } from '@/storage/node';
@@ -24,6 +25,8 @@ export class Phone {
   replies: Reply[] = [];
   /** What the households go to. Without one they find no network. */
   census: Pick<FakeServer, 'fetch'> | null = null;
+  /** What knows the form and the lists. Without one there is no network for them. */
+  reference: Pick<FakeForms, 'fetch'> | null = null;
   /** Of the app that was started last. */
   server = {} as Client;
   #ids = 0;
@@ -42,7 +45,8 @@ export class Phone {
   start() {
     const files = nodeFiles(this.disk.folder);
     files.prepare();
-    const batches = createClient({
+    /** Whoever has a fake server of its own is asked through the app's own client. */
+    const client = createClient({
       ...{ baseUrl: 'https://census.example', appVersion: '0.1.0', appBuild: '1' },
       ...{ platform: 'ios', osVersion: '18', newKey: () => 'key' },
       credentials: {
@@ -50,12 +54,17 @@ export class Phone {
         accessToken: (memberId) => auth.accessToken(memberId),
         renew: (refused) => auth.renew(refused),
       },
-      fetch: ((...request: Parameters<FakeServer['fetch']>) =>
-        this.census?.fetch(...request) ?? Promise.reject(new TypeError())) as typeof fetch,
+      fetch: ((...request: Parameters<FakeServer['fetch']>) => {
+        const isReference = String(request[0]).includes('/v1/reference/');
+        const asked = isReference ? this.reference : this.census;
+        return asked?.fetch(...request) ?? Promise.reject(new TypeError());
+      }) as typeof fetch,
     });
     this.server = {
       send: (method, route, request) => {
-        if (route === '/v1/sync/batch') return batches.send(method, route, request);
+        if (route === '/v1/sync/batch' || route.startsWith('/v1/reference/')) {
+          return client.send(method, route, request);
+        }
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };
         this.sent.push({ route, repeatKey, body: { ...body } });
         const reply = this.replies.shift();
