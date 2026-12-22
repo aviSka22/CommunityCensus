@@ -19,23 +19,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: keys of its own, so no bar at the bottom
-            before: printf 'hw.mainKeys=yes\n' >>"$HOME/.android/avd/test.avd/config.ini"
-          - name: emulator 13823996
-            build: "13823996"
-          - name: emulator 13823996 with Android 16
-            build: "13823996"
-            api: "36.1"
-          - name: emulator 14214601
-            build: "14214601"
-          - name: canary emulator
-            before: yes | sdkmanager --install emulator --channel=3 >/dev/null
-          - name: swangle
-            gpu: swangle_indirect
-          - name: no sampling of the bar's background
-            after: adb shell setprop debug.sf.region_sampling_period_ns 900000000000000
-          - name: what there is
-            before: cat "$ANDROID_HOME/emulator/source.properties"; sdkmanager --list --channel=3 | grep -iE '^ *emulator|system-images;android-3[67].*x86_64'
+          - { name: 36.1.9, build: "13823996" }
+          - { name: 36.2.12, build: "14214601" }
+          - { name: "36.2.12, pixel_6", build: "14214601", profile: pixel_6 }
+          - { name: "36.2.12, Android 16", build: "14214601", api: "36.1" }
+          - { name: 37.1.1, build: "16013376" }
+          - { name: 37.1.4, build: "16551869" }
+          - { name: "37.1.12, pixel_6", build: "17269585", profile: pixel_6 }
     steps:
       - run: |
           grep Revision "$ANDROID_HOME/emulator/source.properties" || true
@@ -47,14 +37,12 @@ jobs:
           api-level: ${{ matrix.api || '37.2' }}
           arch: x86_64
           target: google_apis
-          ram-size: 4096M
           cores: 4
           emulator-build: ${{ matrix.build }}
-          pre-emulator-launch-script: ${{ matrix.before }}
+          profile: ${{ matrix.profile }}
           emulator-boot-timeout: 300
-          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -show-kernel
+          emulator-options: -no-window -memory 4096 -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -show-kernel
           script: |
-            ${{ matrix.after || 'true' }}
             sleep 90
             adb logcat -b crash -d -v brief | grep -E "Abort message|Cmdline" | head -40
             adb shell getprop sys.boot_completed
