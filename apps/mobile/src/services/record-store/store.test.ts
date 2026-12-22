@@ -47,7 +47,9 @@ describe('a draft', () => {
     expect(await (await restarted(phone)).listDrafts()).toEqual([
       {
         recordId,
+        baseRev: 0,
         formVersion: 1,
+        position: { page: 'consent', person: null, code: null },
         step: 'consent',
         atHome: 'yes',
         consentAt: '2027-03-08T05:40:12Z',
@@ -106,18 +108,28 @@ describe('a draft', () => {
     }
   });
 
-  it('is erased only while nothing was answered in it', async () => {
+  it('is erased as an empty one only while nothing at all was given in it', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
     const { recordId: empty } = await store.createDraft(1, 'meeting');
-    const { recordId: answered } = await store.createDraft(1, 'meeting');
-    const { recordId: peopled } = await store.createDraft(1, 'meeting');
-    await store.putProgress(empty, { atHome: 'no', step: 'consent' });
-    await store.putAnswer(answered, null, 'consent_count', 'yes');
-    await store.addPerson(peopled);
+    const given: readonly ((draftId: string) => Promise<unknown>)[] = [
+      (draftId) => store.putProgress(draftId, { atHome: 'no' }),
+      (draftId) => store.putProgress(draftId, { consentAt: '2027-03-08T05:40:12Z' }),
+      (draftId) => store.putPlace(draftId, PLACE),
+      (draftId) => store.putAnswer(draftId, null, 'consent_count', null),
+      (draftId) => store.addPerson(draftId),
+    ];
+    for (const give of given) {
+      const { recordId } = await store.createDraft(1, 'meeting');
+      await give(recordId);
+      const before = await store.getDraft(recordId);
+      expect(await store.eraseEmptyDraft(recordId)).toBe(false);
+      expect(await store.getDraft(recordId)).toEqual(before);
+    }
     expect(await store.eraseEmptyDraft(empty)).toBe(true);
-    expect(await store.eraseEmptyDraft(answered)).toBe(false);
-    expect(await store.eraseEmptyDraft(peopled)).toBe(false);
-    expect((await store.listDrafts()).map((draft) => draft.recordId)).toEqual([peopled, answered]);
+    // It is gone, and so it is if it is asked for again.
+    expect(await store.eraseEmptyDraft(empty)).toBe(true);
+    expect(await store.getDraft(empty)).toBeNull();
+    expect(await store.listDrafts()).toHaveLength(given.length);
   });
 
   it('of a family that does not agree is erased with every answer, and nothing else is', async () => {

@@ -6,7 +6,11 @@ export type RecordStoreTrouble =
   /** There is neither a draft nor a record with this ID. */
   | 'not_there'
   /** The place is missing, or the content is not the record's format: a fault in the app. */
-  | 'not_recordable';
+  | 'not_recordable'
+  /** Without the family's yes, or without the notice that was read to them, nothing is saved. */
+  | 'consent_missing'
+  /** The household was saved, so it is neither discarded nor counted as declined. */
+  | 'has_saved_revision';
 
 export class RecordStoreError extends Error {
   readonly trouble: RecordStoreTrouble;
