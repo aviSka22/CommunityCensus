@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Write the sheet for the native reader: a CSV file with one row for each text.
+#
+#   tools/i18n/export-review sheet.csv [--pictures keys.json]
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PYTHONPATH="$root" exec uv run --project "$root/server" --locked python -m tools.i18n export-review "$@"

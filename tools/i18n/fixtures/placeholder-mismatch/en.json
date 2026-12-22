@@ -1,0 +1,4 @@
+{
+  "common.back": "Back",
+  "step.progress": "Step {{step}} of {{total}}"
+}

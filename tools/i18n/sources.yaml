@@ -1,0 +1,27 @@
+# Every place that holds Kannada for a member's eyes. A text that is in no source here escapes
+# the check, the review sheet and the count of what awaits review (PA-26).
+#
+# kind: files    two files, one for each {language}
+#       pairs    one JSON or YAML file in which a text is an object with "en" and "kn"
+#       errors   the server's error catalogue
+# drawn_by_app   the app draws it, so its fonts must hold every character
+
+- id: app
+  kind: files
+  path: apps/mobile/src/i18n/{language}.json
+  drawn_by_app: true
+
+- id: glossary
+  kind: pairs
+  path: apps/mobile/src/i18n/glossary.json
+  drawn_by_app: true
+
+# The phone itself draws these: the reasons it gives when the app asks for the camera and so on.
+- id: phone_prompts
+  kind: files
+  path: apps/mobile/config/locales/{language}.json
+
+- id: server_errors
+  kind: errors
+  path: server/app/core/errors/catalogue.py
+  drawn_by_app: true

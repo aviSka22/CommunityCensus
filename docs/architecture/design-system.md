@@ -19,14 +19,17 @@ Named by job. Brand colours come from the committee's logo; until it is supplied
 | Success | `#17663A` | `#7FD6A0` |
 | Waiting | `#8A4B00` | `#F3C26B` |
 | Error | `#A8201A` | `#F5A9A3` |
+| The screen behind an open sheet, dimmed (nothing is written on it; S04) | `#14181D99` | `#000000B3` |
 
 Status is never shown by colour alone: one fixed icon and a word for each status, and patterns as well as colours on the map.
+
+While a finger is on it, a plain control turns to the raised surface and a filled one to the text colour, so no pair is added (engineering default, S04).
 
 **Themes.** Three choices: Light, Dark, Same as phone. The default is Light, because the app is used outdoors and a phone's battery saver would otherwise turn it dark in sunlight.
 
 ## 2. Type
 
-- **Typeface.** Noto Sans Kannada and Noto Sans, shipped inside the app. Two weights only, regular and semibold. No italics, no synthetic bold, no letter-spacing, no all-capitals: each harms Kannada.
+- **Typeface.** Noto Sans Kannada, shipped inside the app. It holds every Latin letter, digit and sign the app writes, so it is the one family for both languages (checked by `tools/i18n/check`; ADR-0033). Two weights only, regular and semibold. No italics, no synthetic bold, no letter-spacing, no all-capitals: each harms Kannada.
 - **Sizes.** Title 22, heading 18, reading text 16, labels 16. Nothing smaller than 16. Questions and answers are 18. These are one step larger than first planned, for older members in sunlight (PA-39).
 - **Line height** 1.5 or more. The gallery has a card of stacked Kannada conjuncts (ಸ್ತ್ರೀ, ಕ್ಷ್ಮ, ಷ್ಟ್ರ) that proves nothing is clipped.
 - **Scaling.** The in-app choice is Normal (1.0), Large (1.15) or Extra large (1.3). It multiplies the phone's own text scale, and the total is capped at 2.0. Tab and top-bar labels are capped at 1.3 and wrap to two lines. The first start offers the language and the text size together, on one screen (PA-39).
@@ -40,7 +43,7 @@ Status is never shown by colour alone: one fixed icon and a word for each status
 - Motion at most 150 milliseconds, only to show that something was saved, sent or missed, and off when the phone asks for reduced motion. None on a change of form step.
 - One outline icon family at 24, shipped as a small set of vector files. An icon always sits beside a word.
 - Empty states are an icon, a sentence and a button. No illustrations.
-- The smallest layout supported is 320 by 568, portrait. One layout adapts up to a tablet: the form stays in a centred column and buttons keep their size.
+- The smallest layout supported is 320 by 568, portrait. One layout adapts up to a tablet: the form stays in a centred column of at most 600 (engineering default) and buttons keep their size.
 
 ## 4. Components
 
@@ -104,7 +107,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 
 ## 8. Navigation
 
-- Never more than four tabs, each an icon and a word: Home, My entries, Team (leaders only), Announcements. No side menu. Nothing works only by swiping.
+- Never more than four tabs, each an icon and a word: Home, My entries, Team (leaders only), Announcements. The word on the last tab is "News" in English, because at the largest text size "Announcements" is twice as wide as a tab of a 320-wide phone; the screen keeps its name (engineering default, S04). No side menu. Nothing works only by swiping.
 - One main action per screen, as a full-width button at the bottom.
 - A Back button on every screen. The phone's own back button and gesture go to the same place; inside a form they go to the previous step.
 - The row with the member's photo and name on Home is the one way into Settings, Help, practice and, for the data team, their area.

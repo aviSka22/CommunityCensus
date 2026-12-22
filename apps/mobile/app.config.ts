@@ -119,7 +119,16 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
       ],
       ['expo-contacts', { contactsPermission: purposeTexts.ios.NSContactsUsageDescription }],
       ['expo-localization', { supportedLocales: ['en', 'kn'] }],
-      'expo-font',
+      // Linked into the build, so no screen waits for a font. The file's name is the family's name.
+      [
+        'expo-font',
+        {
+          fonts: [
+            './assets/fonts/NotoSansKannada-Regular.ttf',
+            './assets/fonts/NotoSansKannada-SemiBold.ttf',
+          ],
+        },
+      ],
       'expo-status-bar',
       'expo-system-ui',
       ...(isDevelopment ? ['expo-dev-client'] : []),

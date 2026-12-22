@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fail when a text is missing, empty, unknown to the code, against the glossary, or has other
+# placeholders in the other language, or when the fonts lack a character of it.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PYTHONPATH="$root" exec uv run --project "$root/server" --locked python -m tools.i18n check "$@"

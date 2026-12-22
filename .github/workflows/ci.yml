@@ -217,6 +217,15 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - name: Contrast of every pair of colours
+        shell: bash
+        run: ../../tools/design/contrast | tee "$RUNNER_TEMP/contrast.md"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contrast
+          path: ${{ runner.temp }}/contrast.md
+          retention-days: 14
       - if: always()
         uses: ./.github/actions/minutes
         with:

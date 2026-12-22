@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Print how many Kannada texts await review by a native reader, by source and by prefix.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PYTHONPATH="$root" exec uv run --project "$root/server" --locked python -m tools.i18n report "$@"

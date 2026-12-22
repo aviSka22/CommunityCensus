@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// Print the contrast of every pair of colours that the design system declares, and fail when one
+// is too low.
+//
+//   tools/design/contrast
+import { measurePairs } from '../../apps/mobile/src/design-system/contrast.ts';
+
+const results = measurePairs();
+const low = results.filter(({ ratio, needed }) => ratio < needed);
+
+console.log('| Theme | Front | Back | Needed | Contrast |\n| --- | --- | --- | --- | --- |');
+for (const { theme, front, back, needed, ratio } of results) {
+  // Cut, not rounded: 4.499 must not read as 4.50.
+  const shown = (Math.floor(ratio * 100) / 100).toFixed(2);
+  console.log(`| ${theme} | ${front} | ${back} | ${needed} | ${shown} |`);
+}
+console.error(`${results.length} pairs, ${low.length} too low`);
+process.exitCode = low.length > 0 ? 1 : 0;

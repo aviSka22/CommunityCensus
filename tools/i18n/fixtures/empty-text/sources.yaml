@@ -1,0 +1,3 @@
+- id: app
+  kind: files
+  path: "{language}.json"

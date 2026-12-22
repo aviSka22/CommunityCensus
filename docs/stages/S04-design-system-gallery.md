@@ -254,17 +254,17 @@ None.
 
 ## Progress notes
 
-- [ ] 1 Tokens and the document test
-- [ ] 2 Contrast script
-- [ ] 3 Fonts
-- [ ] 4 Icons
-- [ ] 5 Device preferences store
+- [x] 1 Tokens and the document test
+- [x] 2 Contrast script
+- [x] 3 Fonts
+- [x] 4 Icons
+- [x] 5 Device preferences store
 - [ ] 6 Theme, text-scale and reduced-motion providers
 - [ ] 7 Base pieces
-- [ ] 8 Language mechanics
-- [ ] 9 Formatters
-- [ ] 10 Glossary
-- [ ] 11 `tools/i18n`
+- [x] 8 Language mechanics
+- [x] 9 Formatters
+- [x] 10 Glossary
+- [x] 11 `tools/i18n`
 - [ ] 12 Components, by group
 - [ ] 13 Screen-state pieces
 - [ ] 14 Adaptive layout

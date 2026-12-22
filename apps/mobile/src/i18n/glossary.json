@@ -1,0 +1,401 @@
+{
+  "household": {
+    "en": "Household",
+    "kn": "ಕುಟುಂಬ",
+    "avoid": {
+      "en": ["HH", "home record"],
+      "kn": ["ಮನೆತನ", "ಗೃಹ"]
+    },
+    "note": "One entry of the census, counted once. The people in it are the family."
+  },
+  "family": {
+    "en": "Family",
+    "kn": "ಕುಟುಂಬ",
+    "avoid": {
+      "en": ["kin"],
+      "kn": ["ಪರಿವಾರ", "ಫ್ಯಾಮಿಲಿ"]
+    },
+    "note": "The people a collector meets. Never used for the entry in the app."
+  },
+  "family_member": {
+    "en": "Family member",
+    "kn": "ಕುಟುಂಬದ ಸದಸ್ಯರು",
+    "avoid": {
+      "en": ["household member"],
+      "kn": ["ಮನೆಯ ಸದಸ್ಯ"]
+    },
+    "note": "Always with the word family, because a member is a person who uses the app."
+  },
+  "member": {
+    "en": "Member",
+    "kn": "ಸದಸ್ಯರು",
+    "avoid": {
+      "en": ["user"],
+      "kn": ["ಬಳಕೆದಾರ"]
+    },
+    "note": "A person invited to use the app."
+  },
+  "family_head": {
+    "en": "Head of the family",
+    "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು",
+    "avoid": {
+      "en": ["breadwinner"],
+      "kn": ["ಯಜಮಾನ"]
+    }
+  },
+  "collector": {
+    "en": "Collector",
+    "kn": "ಗಣತಿದಾರರು",
+    "avoid": {
+      "en": ["enumerator", "surveyor"],
+      "kn": ["ಎಣಿಕೆದಾರ", "ಸರ್ವೇಯರ್"]
+    },
+    "note": "The member who wrote an entry."
+  },
+  "leader": {
+    "en": "Leader",
+    "kn": "ನಾಯಕರು",
+    "avoid": {
+      "en": ["boss", "supervisor"],
+      "kn": ["ಲೀಡರ್", "ಮೇಲ್ವಿಚಾರಕ"]
+    }
+  },
+  "sanchalaka": {
+    "en": "Sanchalaka",
+    "kn": "ಸಂಚಾಲಕರು",
+    "avoid": {
+      "en": ["convener", "coordinator"],
+      "kn": ["ಸಂಯೋಜಕ"]
+    }
+  },
+  "helper": {
+    "en": "Helper",
+    "kn": "ಸಹಾಯಕರು",
+    "avoid": {
+      "en": ["assistant"],
+      "kn": ["ಅಸಿಸ್ಟೆಂಟ್"]
+    }
+  },
+  "data_team": {
+    "en": "Data team",
+    "kn": "ಮಾಹಿತಿ ತಂಡ",
+    "avoid": {
+      "en": ["data management team"],
+      "kn": ["ಡೇಟಾ"]
+    }
+  },
+  "census": {
+    "en": "Census",
+    "kn": "ಗಣತಿ",
+    "avoid": {
+      "en": ["survey"],
+      "kn": ["ಸಮೀಕ್ಷೆ", "ಸರ್ವೆ"]
+    }
+  },
+  "draft": {
+    "en": "Draft",
+    "kn": "ಕರಡು",
+    "avoid": {
+      "en": ["unfinished"],
+      "kn": ["ಡ್ರಾಫ್ಟ್"]
+    },
+    "note": "Record state: begun and not saved."
+  },
+  "on_this_phone": {
+    "en": "On this phone",
+    "kn": "ಈ ಫೋನ್‌ನಲ್ಲಿದೆ",
+    "avoid": {
+      "en": ["pending", "saved locally", "not synced"],
+      "kn": ["ಬಾಕಿ ಇದೆ"]
+    },
+    "note": "Record state: saved here, not yet at the server."
+  },
+  "sending_now": {
+    "en": "Sending now",
+    "kn": "ಈಗ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ",
+    "avoid": {
+      "en": ["syncing", "uploading"],
+      "kn": ["ಸಿಂಕ್", "ಅಪ್‌ಲೋಡ್"]
+    },
+    "note": "Extra line of On this phone while a request is on its way."
+  },
+  "sent": {
+    "en": "Sent",
+    "kn": "ಕಳುಹಿಸಲಾಗಿದೆ",
+    "avoid": {
+      "en": ["synced", "uploaded"],
+      "kn": ["ಸಿಂಕ್", "ಅಪ್‌ಲೋಡ್"]
+    },
+    "note": "Record state: the server proved that it holds the entry."
+  },
+  "with_your_leader": {
+    "en": "With your leader",
+    "kn": "ನಿಮ್ಮ ನಾಯಕರ ಬಳಿ ಇದೆ",
+    "avoid": {
+      "en": ["on hold"],
+      "kn": ["ತಡೆಯಲಾಗಿದೆ"]
+    },
+    "note": "Extra line of Sent. The collector has nothing to do."
+  },
+  "needs_attention": {
+    "en": "Needs attention",
+    "kn": "ಗಮನ ಬೇಕು",
+    "avoid": {
+      "en": ["rejected", "flagged", "invalid"],
+      "kn": ["ತಿರಸ್ಕರಿಸ", "ಅಮಾನ್ಯ"]
+    },
+    "note": "Record state: only for what the collector must do."
+  },
+  "not_asked": {
+    "en": "Not asked",
+    "kn": "ಕೇಳಿಲ್ಲ",
+    "avoid": {
+      "en": ["skipped"],
+      "kn": ["ಬಿಟ್ಟುಬಿಡ"]
+    },
+    "note": "Answer: the question did not apply or was not put."
+  },
+  "not_answered": {
+    "en": "Not answered",
+    "kn": "ಉತ್ತರಿಸಿಲ್ಲ",
+    "avoid": {
+      "en": ["blank", "unanswered"],
+      "kn": ["ಖಾಲಿ"]
+    },
+    "note": "Answer: asked and left open."
+  },
+  "not_said": {
+    "en": "Not said",
+    "kn": "ಹೇಳಲು ಇಷ್ಟವಿಲ್ಲ",
+    "avoid": {
+      "en": ["refused", "declined to answer"],
+      "kn": ["ನಿರಾಕರಿಸಿದ"]
+    },
+    "note": "Answer: the family chose not to say."
+  },
+  "pause_access": {
+    "en": "Pause access",
+    "kn": "ಪ್ರವೇಶ ತಡೆಹಿಡಿಯಿರಿ",
+    "avoid": {
+      "en": ["stop access", "block access", "switch off access"],
+      "kn": ["ಸ್ವಿಚ್ ಆಫ್", "ಬ್ಲಾಕ್"]
+    },
+    "note": "The one word for a leader taking access away for a time (PA-52)."
+  },
+  "restore_access": {
+    "en": "Restore",
+    "kn": "ಮತ್ತೆ ನೀಡಿ",
+    "avoid": {
+      "en": ["unblock", "reactivate"],
+      "kn": ["ಅನ್‌ಬ್ಲಾಕ್"]
+    },
+    "note": "The other half of Pause access."
+  },
+  "paused": {
+    "en": "Paused",
+    "kn": "ತಡೆಹಿಡಿಯಲಾಗಿದೆ",
+    "avoid": {
+      "en": ["suspended", "deactivated"],
+      "kn": ["ಅಮಾನತು"]
+    }
+  },
+  "approve": {
+    "en": "Approve",
+    "kn": "ಅನುಮೋದಿಸಿ",
+    "avoid": {
+      "en": ["authorise", "accept request"],
+      "kn": ["ಅಪ್ರೂವ್"]
+    }
+  },
+  "decline": {
+    "en": "Decline",
+    "kn": "ನಿರಾಕರಿಸಿ",
+    "avoid": {
+      "en": ["reject", "deny"],
+      "kn": ["ತಿರಸ್ಕರಿಸಿ"]
+    }
+  },
+  "confirm": {
+    "en": "Confirm",
+    "kn": "ದೃಢೀಕರಿಸಿ",
+    "avoid": {
+      "en": ["verify"],
+      "kn": ["ಕನ್ಫರ್ಮ್"]
+    }
+  },
+  "save": {
+    "en": "Save",
+    "kn": "ಉಳಿಸಿ",
+    "avoid": {
+      "en": ["store locally"],
+      "kn": ["ಸೇವ್"]
+    }
+  },
+  "change": {
+    "en": "Change",
+    "kn": "ಬದಲಿಸಿ",
+    "avoid": {
+      "en": ["modify"],
+      "kn": ["ಮಾರ್ಪಡಿಸಿ"]
+    }
+  },
+  "required": {
+    "en": "required",
+    "kn": "ಕಡ್ಡಾಯ",
+    "avoid": {
+      "en": ["mandatory", "compulsory"],
+      "kn": ["ಅನಿವಾರ್ಯ"]
+    },
+    "note": "Said in words beside the question."
+  },
+  "reference": {
+    "en": "Reference",
+    "kn": "ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ",
+    "avoid": {
+      "en": ["ID number", "serial number"],
+      "kn": ["ಕ್ರಮ ಸಂಖ್ಯೆ"]
+    },
+    "note": "The short code of a household."
+  },
+  "network": {
+    "en": "Network",
+    "kn": "ನೆಟ್‌ವರ್ಕ್",
+    "avoid": {
+      "en": ["connectivity", "internet connection"],
+      "kn": ["ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ", "ಅಂತರ್ಜಾಲ"]
+    }
+  },
+  "app": {
+    "en": "App",
+    "kn": "ಆಪ್",
+    "avoid": {
+      "en": ["application", "software"],
+      "kn": ["ಆ್ಯಪ್", "ಅಪ್ಲಿಕೇಶನ್", "ತಂತ್ರಾಂಶ"]
+    }
+  },
+  "phone": {
+    "en": "Phone",
+    "kn": "ಫೋನ್",
+    "avoid": {
+      "en": ["device", "handset"],
+      "kn": ["ಸಾಧನ", "ದೂರವಾಣಿ"]
+    }
+  },
+  "mobile_number": {
+    "en": "Mobile number",
+    "kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+    "avoid": {
+      "en": ["phone number", "contact number"],
+      "kn": ["ಫೋನ್ ನಂಬರ್", "ಮೊಬೈಲ್ ನಂಬರ್"]
+    }
+  },
+  "code": {
+    "en": "Code",
+    "kn": "ಕೋಡ್",
+    "avoid": {
+      "en": ["one-time password", "passcode"],
+      "kn": ["ಪಾಸ್‌ವರ್ಡ್"]
+    },
+    "note": "The six digits that come by SMS."
+  },
+  "consent": {
+    "en": "Consent",
+    "kn": "ಒಪ್ಪಿಗೆ",
+    "avoid": {
+      "en": ["authorisation"],
+      "kn": ["ಸಮ್ಮತಿ"]
+    }
+  },
+  "practice": {
+    "en": "Practice",
+    "kn": "ಅಭ್ಯಾಸ",
+    "avoid": {
+      "en": ["demo mode", "training mode"],
+      "kn": ["ಡೆಮೊ"]
+    }
+  },
+  "announcement": {
+    "en": "Announcement",
+    "kn": "ಪ್ರಕಟಣೆ",
+    "avoid": {
+      "en": ["broadcast", "bulletin"],
+      "kn": ["ಸಂದೇಶ ಪ್ರಸಾರ"]
+    }
+  },
+  "district": {
+    "en": "District",
+    "kn": "ಜಿಲ್ಲೆ",
+    "avoid": {
+      "en": ["zilla"],
+      "kn": ["ಡಿಸ್ಟ್ರಿಕ್ಟ್"]
+    }
+  },
+  "taluk": {
+    "en": "Taluk",
+    "kn": "ತಾಲ್ಲೂಕು",
+    "avoid": {
+      "en": ["taluka", "tehsil"],
+      "kn": ["ತಾಲೂಕು", "ತಾಲುಕು"]
+    }
+  },
+  "hobli": {
+    "en": "Hobli",
+    "kn": "ಹೋಬಳಿ",
+    "avoid": {
+      "en": ["circle"],
+      "kn": ["ಹೋಬ್ಳಿ"]
+    }
+  },
+  "village": {
+    "en": "Village",
+    "kn": "ಗ್ರಾಮ",
+    "avoid": {
+      "en": ["hamlet"],
+      "kn": ["ಹಳ್ಳಿ"]
+    }
+  },
+  "ward": {
+    "en": "Ward",
+    "kn": "ವಾರ್ಡ್",
+    "avoid": {
+      "en": ["division"],
+      "kn": ["ಬಡಾವಣೆ"]
+    }
+  },
+  "tab_home": {
+    "en": "Home",
+    "kn": "ಮುಖ್ಯ",
+    "avoid": {
+      "en": [],
+      "kn": []
+    },
+    "note": "Tab word: fits a 320-wide phone unbroken at the largest size."
+  },
+  "tab_entries": {
+    "en": "My entries",
+    "kn": "ನನ್ನ ದಾಖಲೆ",
+    "avoid": {
+      "en": [],
+      "kn": []
+    },
+    "note": "Tab word."
+  },
+  "tab_team": {
+    "en": "Team",
+    "kn": "ತಂಡ",
+    "avoid": {
+      "en": [],
+      "kn": []
+    },
+    "note": "Tab word."
+  },
+  "tab_news": {
+    "en": "News",
+    "kn": "ಪ್ರಕಟಣೆ",
+    "avoid": {
+      "en": [],
+      "kn": []
+    },
+    "note": "Tab word for the screen Announcements, which is too wide for a tab in English."
+  }
+}

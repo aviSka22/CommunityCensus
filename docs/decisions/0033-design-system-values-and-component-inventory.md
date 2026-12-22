@@ -37,3 +37,9 @@
 - Every stage that adds or changes a screen shows the screen checklist of section 10 as [A] criteria.
 - The palette is a stand-in under ADR-0019. Name, logo and colours are an input for gate G2 (D17), and the committee's colours must pass the same contrast script.
 - What only a person can judge stays a field check: TalkBack and VoiceOver by ear, sunlight, and older first-time members.
+
+## Found and chosen in S04 (engineering defaults)
+
+- **One family.** The two files of Noto Sans Kannada hold every character of both language files, all of ASCII and the signs the formats use; `tools/i18n/check` proves it on every run. So all text is in Noto Sans Kannada, and Noto Sans is not shipped: two font files instead of four. A character it lacks, in a name typed in another script, is drawn in the phone's own font. The deepest conjuncts measured fit a line of 1.5 times the size.
+- **Icons.** Material Symbols Outlined, weight 400, 24 points (Apache 2.0), as paths in `icons/paths.ts`, named by job.
+- **Column.** At most 600 wide, centred, on anything wider.

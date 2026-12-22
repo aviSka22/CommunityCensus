@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Take over a sheet that the native reader gave back. Each row whose status the reader set to
+# "reviewed" is marked, if its Kannada is still the one in the repository.
+#
+#   tools/i18n/mark-reviewed sheet.csv
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PYTHONPATH="$root" exec uv run --project "$root/server" --locked python -m tools.i18n mark-reviewed "$@"

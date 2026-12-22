@@ -1,0 +1,38 @@
+import { useMemo } from 'react';
+
+import { devicePreferences, usePreference } from '@/storage/device-prefs';
+
+import { formatterFor, type Formatter } from './format';
+import { translate, type Language, type Words } from './translate';
+
+export { MISSING_MARK, markMissingText, translate } from './translate';
+export type { Language, TextKey, Words } from './translate';
+export { formatterFor, type Formatter } from './format';
+
+/** Applies at once, with no restart, and is remembered by the phone. */
+export function setLanguage(language: Language): void {
+  devicePreferences.set('language', language);
+}
+
+export function useLanguage(): Language {
+  return usePreference('language');
+}
+
+/** Turns words into the text of the member's language. The same function until it changes. */
+export function useSay(): (words: Words) => string {
+  const language = useLanguage();
+  return useMemo(() => (words: Words) => translate(language, words), [language]);
+}
+
+/** Several words said one after the other: the spoken name of a control that shows them all. */
+export function useSpoken(): (...parts: readonly (Words | undefined)[]) => Words {
+  const say = useSay();
+  return (...parts) => ({
+    text: parts.flatMap((words) => (words === undefined ? [] : [say(words)])).join(', '),
+  });
+}
+
+export function useFormat(): Formatter {
+  const language = useLanguage();
+  return useMemo(() => formatterFor(language), [language]);
+}

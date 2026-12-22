@@ -3,8 +3,8 @@
 The phone words an error from its own language files. The two sentences here are the
 fallback it shows for a code that it does not know (PA-26).
 
-Every Kannada sentence here awaits review by a native reader (OQ-16). A reviewed sentence
-gets ``kn_reviewed=True`` in the commit that records the review.
+Every Kannada sentence here awaits review by a native reader (OQ-16). `tools/i18n` holds
+which of them were checked, as it does for all Kannada.
 """
 
 from collections.abc import Mapping
@@ -20,7 +20,6 @@ class ErrorEntry:
     status: int
     kn: str
     en: str
-    kn_reviewed: bool = False
 
 
 _ENTRIES = (

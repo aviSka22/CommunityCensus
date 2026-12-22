@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S04, activity 1: the design values file and the test that keeps it equal to the document. |
+| Stage and activity | S04, activities 6, 7 and 12 to 14: the providers, the base pieces, the components and the screen states, each with its tests. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 766aa5d. |
 
 ## Next action
 
-[S04](stages/S04-design-system-gallery.md), activity 1: `tokens.ts`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20) and S03 (A1, A14, A16) come first.
+[S04](stages/S04-design-system-gallery.md), activity 6: the tests of the providers and base pieces, then the components. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20) and S03 (A1, A14, A16) come first.
 
 ## Open defects
 
