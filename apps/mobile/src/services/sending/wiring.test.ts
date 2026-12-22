@@ -8,7 +8,7 @@ import { ANNA, BINA, saveAny } from '@/services/record-store/testing';
 import type { SenderParts } from '@/services/sync/sender';
 import type { FakeServer } from '@/services/sync/testing';
 
-import { sending } from './index';
+import { lastRun, sending } from './index';
 
 /**
  * The app's own sender, store and sign-in, put together as a phone has them. Every other test has
@@ -141,6 +141,12 @@ it('the phone has the credential of its member at hand when their session is ove
   expect(asked().slice(-2)).toEqual([`cca_${ANNA}`, `ccu_${ANNA}`]);
   expect(await records().countByState()).toMatchObject({ saved: 0, held: 1 });
   census.refused.clear();
+});
+
+it('what the newest run did can be asked, whoever started it', async () => {
+  await saveAny(records());
+  await turns();
+  expect(lastRun()).toMatchObject({ memberId: ANNA, ending: 'all_sent', received: 1, held: 0 });
 });
 
 it('an access token that has run out is changed for a new one, and nobody has to sign in again', async () => {
