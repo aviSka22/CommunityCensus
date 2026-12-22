@@ -79,10 +79,3 @@ export function buildView(definition: FormDefinition, given: Given, today: strin
   }));
   return { steps, members };
 }
-
-/** The questions of one step for one person, or for the household where `person` is null. */
-export const askedOf = (view: View, step: Step, person: string | null): readonly Question[] =>
-  (person === null
-    ? view.steps.find((one) => one.step === step)
-    : view.members.find(({ id }) => id === person)
-  )?.questions ?? [];

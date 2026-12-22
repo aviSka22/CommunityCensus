@@ -10,6 +10,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id out root
 MAESTRO="${MAESTRO:-$("$root/tools/dev/fetch-tool" maestro)}"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+cd "$out" # the pictures of the flows are written where Maestro is started
 
 flow() {
   "$MAESTRO" test --env "APP_ID=$app_id" --env "CODE=$2" --env "TEXT=$3" \
