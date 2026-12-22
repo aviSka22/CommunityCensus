@@ -1,4 +1,4 @@
-import { fireEvent, screen, userEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import {
   finalAnswers,
   type FormDefinition,
   type Given,
+  type HardProblem,
   type SoftProblem,
 } from '@/services/form-engine';
 import {
@@ -58,6 +59,8 @@ interface Filled {
   readonly next: jest.Mock;
   readonly show: jest.Mock;
   readonly draft: () => Given;
+  /** What the screen is told is wrong with its people, to draw their cards. */
+  readonly inCards: () => readonly HardProblem[];
 }
 
 /** Draws one page and keeps its answers, as the draft would. Every card is open. */
@@ -71,6 +74,7 @@ async function draw(
   const next = jest.fn();
   const show = jest.fn();
   let draft = start;
+  let inCards: readonly HardProblem[] = [];
   function Filling() {
     const [given, setGiven] = useState(start);
     const keep: FormStepProps['onAnswer'] = ({ code }, id, answer) =>
@@ -91,8 +95,9 @@ async function draw(
         onShow={show}
         {...props}
       >
-        {({ members, field }) =>
-          members.map(({ id, questions }) => (
+        {({ members, field, problems }) => {
+          inCards = problems;
+          return members.map(({ id, questions }) => (
             <MemberCard
               key={id}
               summary={[{ text: id }]}
@@ -103,13 +108,13 @@ async function draw(
             >
               {questions.map((one) => field(one, id))}
             </MemberCard>
-          ))
-        }
+          ));
+        }}
       </FormStep>
     );
   }
   await renderIn({ language }, <Filling />);
-  return { next, show, draft: () => draft };
+  return { next, show, draft: () => draft, inCards: () => inCards };
 }
 const press = (testID: string) => userEvent.press(screen.getByTestId(testID));
 const errors = () => screen.queryAllByTestId('question-error').map(({ children }) => children[0]);
@@ -276,6 +281,35 @@ describe('after an answer of one tap', () => {
     expect(screen.queryByTestId('field-sub_community_other')).toBeNull();
     await press('choice-other');
     expect(screen.getByTestId('field-sub_community_other')).toBeOnTheScreen();
+    expect(mockLooks).toEqual(['sub_community_other']);
+  });
+
+  it('only once the draft holds the answer, which can take a moment', async () => {
+    let arrives: () => void = () => undefined;
+    function Slow() {
+      const [given, setGiven] = useState(answered(FAMILY, null, 'sub_community', null));
+      return (
+        <FormStep
+          page="household"
+          title="gallery.title"
+          state="ready"
+          offline={false}
+          step="household"
+          definition={VERSION_1}
+          given={given}
+          today={TODAY}
+          passed={[]}
+          onAnswer={({ code }, id, answer) => {
+            arrives = () => setGiven((before) => answered(before, id, code, answer));
+          }}
+          onNext={() => undefined}
+        />
+      );
+    }
+    await renderIn({ language: 'en' }, <Slow />);
+    await press('choice-other');
+    expect(mockLooks).toEqual([]);
+    await act(() => arrives());
     expect(mockLooks).toEqual(['sub_community_other']);
   });
 
@@ -492,6 +526,65 @@ describe('a page', () => {
     expect(screen.queryByTestId('field-head_name')).toBeNull();
     await press('next');
     expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the cards what is open in each, before the member is told', async () => {
+    const start = draftOf({}, person('p1', { name: 'Uma', relation: 'head' }), person('p2'));
+    const { inCards } = await draw(VERSION_1, start, 'members');
+    expect(errors()).toEqual([]);
+    expect(inCards().map(({ question: code, person: id }) => `${id} ${code}`)).toEqual([
+      ...['gender', 'birth', 'lives_where'].map((code) => `p1 ${code}`),
+      ...['name', 'relation', 'gender', 'birth', 'lives_where'].map((code) => `p2 ${code}`),
+    ]);
+  });
+
+  it('takes what its screen says of it: help, the words of Next, the last sub-community', async () => {
+    const help = jest.fn();
+    await draw(VERSION_1, FAMILY, 'household', {
+      onHelp: help,
+      nextWords: 'form.continue_anyway',
+      lastSubCommunity: 'sc04',
+    });
+    await userEvent.press(screen.getByRole('button', { name: 'Help' }));
+    expect(help).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('next')).toHaveAccessibleName('Continue anyway');
+    expect(screen.getAllByRole('radio')[0]).toHaveAccessibleName('Sub-community 04');
+  });
+
+  it('can also ask a part of what is asked of a person', async () => {
+    const start = draftOf({ respondent: 'p1' }, person('p1', { relation: 'head' }));
+    const { next } = await draw(ALL_TYPES, start, 'members', {
+      asks: ({ code }) => code === 'relation' || code === 'respondent',
+    });
+    const card = within(screen.getByTestId('card-p1'));
+    expect(card.getAllByTestId(/^field-/).map(({ props }) => props['testID'])).toEqual([
+      'field-relation',
+    ]);
+    await press('next');
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('raises nothing about a question that stands on another page', async () => {
+    const { next } = await draw(VERSION_1, FAMILY, 'household', {
+      isOnThisPhone: () => true,
+      asks: ({ code }) => code !== 'mobile',
+    });
+    await press('next');
+    expect(screen.queryByTestId('soft-checks')).toBeNull();
+    expect(next).toHaveBeenCalledWith([]);
+  });
+
+  it('offers the whole family where it asks who, or those whom the screen names', async () => {
+    const persons = [person('p1', { name: 'Uma' }), person('p2', { name: ' ' }), person('p3')];
+    const offered = () =>
+      within(screen.getByTestId('field-respondent'))
+        .getAllByRole('radio')
+        .map(({ props }) => props['accessibilityLabel'] as string);
+    await draw(VERSION_1, { ...FAMILY, persons }, 'members');
+    expect(offered()).toEqual(['Uma', 'Person 2', 'Person 3']);
+    const people = [{ id: 'p1', words: { text: 'Uma' }, names: ['Uma'] }];
+    await draw(VERSION_1, { ...FAMILY, persons }, 'members', { people });
+    expect(offered()).toEqual(['Uma']);
   });
 
   it('shows no Next while an answer could not be kept', async () => {

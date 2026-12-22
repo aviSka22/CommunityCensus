@@ -89,6 +89,18 @@ describe('choices', () => {
     expect(screen.getByTestId('choice-bpl')).toBeChecked();
   });
 
+  it('seven are the most that do', async () => {
+    const { options = [], ...rest } = question(ALL_TYPES, 'q001');
+    const withOptions = (count: number) => ({
+      ...ALL_TYPES,
+      questions: [{ ...rest, options: options.slice(0, count) }],
+    });
+    await draw(withOptions(7), 'q001');
+    expect(screen.getAllByRole('radio')).toHaveLength(7);
+    await draw(withOptions(8), 'q001');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
   it('a preset shows as chosen, and changes with one tap', async () => {
     const answers = await draw(VERSION_1, 'lives_where', { answer: 'here' });
     expect(screen.getByTestId('choice-here')).toBeChecked();
@@ -140,9 +152,13 @@ describe('choices', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(14);
     await userEvent.press(screen.getByTestId('choice-daughter'));
     expect(answers).toEqual([{ how: 'tap', answer: 'daughter' }]);
-    // The sheet is closed, and the field says what was chosen.
+    // The sheet is closed, and the field says what was chosen, to a screen reader too.
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    expect(within(screen.getByTestId('field-relation')).getByText('Daughter')).toBeOnTheScreen();
+    const field = screen.getByTestId('field-relation');
+    expect(within(field).getByText('Daughter')).toBeOnTheScreen();
+    expect(field).toHaveAccessibleName(`${label('relation', VERSION_1)}, Daughter`);
+    await userEvent.press(field);
+    expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName('Daughter');
 
     await draw(VERSION_1, 'gender', { answer: 'male' });
     expect(screen.getAllByRole('radio')).toHaveLength(3);
@@ -219,6 +235,14 @@ describe('what is typed', () => {
     expect(answers).toEqual([{ how: 'typed', answer: '0123456789' }]);
   });
 
+  it('a whole number has no more digits than are held exactly', async () => {
+    await draw(ALL_TYPES, 'q003');
+    const { maxLength } = screen.getByTestId('field-q003').props as { maxLength: number };
+    const most = Number('9'.repeat(maxLength));
+    expect(Number.isSafeInteger(most)).toBe(true);
+    expect(Number.isSafeInteger(most * 10)).toBe(false);
+  });
+
   it('a date has three boxes, and one of them alone is kept too', async () => {
     const answers = await draw(ALL_TYPES, 'q005');
     await fireEvent.changeText(screen.getByTestId('year'), '1990');
@@ -259,6 +283,11 @@ describe('what is typed', () => {
     await act(() => jest.advanceTimersByTime(NEXT_BOX_MS * 2));
     expect(left).toHaveBeenCalledTimes(1);
     await fireEvent(screen.getByTestId('age'), 'blur');
+    expect(left).toHaveBeenCalledTimes(2);
+    // Nor is a date left on a page that is gone: what is wrong with it would be said on the next.
+    await fireEvent(screen.getByTestId('year'), 'blur');
+    await screen.unmount();
+    await act(() => jest.advanceTimersByTime(NEXT_BOX_MS * 2));
     expect(left).toHaveBeenCalledTimes(2);
     jest.useRealTimers();
   });
