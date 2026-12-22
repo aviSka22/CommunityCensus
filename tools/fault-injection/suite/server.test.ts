@@ -20,23 +20,21 @@ test('server-down', async (t) => {
     await phone.sendsTheRest({ received: 20 });
   });
 
-  // Killed at its work. Each household is on the server with its receipt, or not at all.
+  // Killed at its work: what it had stored stays, and of the household at hand nothing is there.
   await t.test('in the middle of a batch', async (t) => {
     const phone = await TestPhone.with(HOUSEHOLDS_20);
-    phone.passed = () => void setTimeout(() => takeAway('kill'), 100);
+    const run = phone.sync();
+    const { stored } = await register.holdLedger(phone.app.device.id);
+    t.diagnostic(`${stored} of 20 were stored when the server was killed`);
     try {
-      assert.equal((await phone.sync()).ending, 'failed');
+      takeAway('kill');
+      assert.equal((await run).ending, 'failed');
     } finally {
-      phone.passed = () => undefined;
+      await register.letGo();
       await bringBack();
     }
-    const { stored, states } = await phone.mustBeWhole();
-    assert.deepEqual(states, { saved: 20, received: 0, held: 0 });
-    t.diagnostic(`${stored} of 20 were stored when the server was killed`);
-    await phone.sendsTheRest({
-      ...(stored > 0 && { already_held: stored }),
-      ...(stored < 20 && { received: 20 - stored }),
-    });
+    await phone.mustHold({ saved: 20, onServer: stored });
+    await phone.sendsTheRest({ already_held: stored, received: 20 - stored });
   });
 });
 

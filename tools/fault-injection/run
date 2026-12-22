@@ -39,7 +39,7 @@ set -a
 . ~/.cache/communitycensus-stack/from-host.env
 set +a
 # In one process, a file after the other: they share the server, and some take it away.
-export OPERATOR_ID=sync-faults TMPDIR="$folder" NODE_COMPILE_CACHE="$folder/compiled"
+export TMPDIR="$folder" NODE_COMPILE_CACHE="$folder/compiled"
 ops/compose/stack run \
   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   --import ./apps/mobile/src/storage/node/typescript.mjs --test --test-isolation=none "$@"

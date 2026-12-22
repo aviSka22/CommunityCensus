@@ -88,6 +88,13 @@ export const register = {
   /** What a leader does from S22, and what only time does. */
   change: (memberId: string, to: 'switched_off' | 'session_run_out') =>
     ask<object>({ ask: to, member_id: memberId }),
+  /**
+   * The server stops in the middle of this phone's batch until `letGo`: so many records are
+   * stored, and the next one waits for the ledger.
+   */
+  holdLedger: (deviceId: string) =>
+    ask<{ stored: number }>({ ask: 'hold_ledger', device_id: deviceId }),
+  letGo: () => ask<object>({ ask: 'let_go' }),
   compare: (deviceId: string, records: readonly OnPhone[]) =>
     ask<Compared>({ ask: 'compare', device_id: deviceId, records }),
   /** The whole ledger and the bytes of every record. */
