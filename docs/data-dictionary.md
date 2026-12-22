@@ -632,7 +632,7 @@ The stage that creates one of the last three grants `census_retention` DELETE on
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 2** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 3** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -732,6 +732,30 @@ One row per household that was tried (S09). Bookkeeping only: it never says that
 | `next_attempt_at` | text | yes | Used from S16 |
 | `last_answer` | text | no | The server's code for the household, the receipt check that failed, or why the whole request had no answer |
 
+### Phone: `form_definition`
+
+One row per version of the form that the phone holds, as the server last described it (S10). Version 1 comes with the app and is written at every opening that does not find it. On a phone whose structure could not be changed there is no table, and the form in the app is used.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `version_no` | integer | no | Primary key |
+| `status` | text | no | `testing`, `published` or `withdrawn`. A status that the build does not know is kept and never used |
+| `starts_at` | text | yes | From when new forms are begun on it, in the server's time. Empty when it was never published, and for the version from the app until the server has described it |
+| `definition_text` | text | no | The form file, character for character ([ADR-0057](decisions/0057-form-definition-format-version-1.md)) |
+| `definition_hash` | text | no | SHA-256 of that text in UTF-8, checked before the row is written |
+| `change_seq` | integer | no | The number of the server's last change to it. 0 for the version from the app |
+| `fetched_at` | text | yes | When it came from the server. Empty for the version from the app |
+
+### Phone: `form_state`
+
+One row: how far the phone has asked for the versions of the form (S10).
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `only_row` | integer | no | Primary key. Always 1 |
+| `marker` | integer | no | The server's marker of the last page that was stored. It changes only in the transaction of that page |
+| `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
+
 ### What the phone's database itself refuses
 
 | Table | Refuses |
@@ -739,5 +763,7 @@ One row per household that was tried (S09). Bookkeeping only: it never says that
 | `record` | Every delete; a change of `id` or `reference`; a row that replaces another |
 | `revision` | Every delete, every change, a row that replaces another |
 | `receipt` | Every delete, every change, a row that replaces another |
+| `form_definition` | Every delete |
+| `form_state` | A second row |
 
 Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).
