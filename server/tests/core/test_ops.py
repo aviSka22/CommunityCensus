@@ -10,6 +10,7 @@ from tools.synthetic.submissions import append_submissions
 
 from app.core.ops.cli import main
 from app.core.ops.status import read_status
+from migrations.upgrade import known_revisions
 from tests.conftest import STARTING_ENVIRONMENT
 from tests.databases import CensusDatabase
 
@@ -34,7 +35,7 @@ def test_status_tells_numbers_and_names_the_operator(
     append_submissions(engine, seed=1, count=3)
     assert run(monkeypatch, "status", DATABASE_URL_APP=database.app) == 0
     told = json.loads(capsys.readouterr().out)
-    assert told["schema_revision"] == "0005"
+    assert told["schema_revision"] == known_revisions()[-1]
     assert (told["ledger_epoch"], told["ledger_head"]) == (1, 3)
     assert told["last_checkpoint_at"] is None
     assert told["connections_needed"] == 25

@@ -7,14 +7,28 @@
           "code": {
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
+              "code_exhausted",
+              "code_expired",
+              "code_used",
+              "code_wrong",
+              "frozen",
               "internal_error",
               "invalid_request",
+              "member_switched_off",
               "method_not_allowed",
               "not_allowed",
               "not_found",
+              "not_invited",
               "not_ready",
+              "otp_address_limit",
+              "otp_number_limit",
+              "otp_phone_limit",
+              "otp_wait",
+              "phone_lost",
+              "phone_replaced",
               "repeat_key_required",
               "repeat_key_reused",
+              "session_expired",
               "sign_in_required",
               "too_large",
               "try_later"
@@ -39,6 +53,21 @@
           },
           "message": {
             "$ref": "#/components/schemas/ErrorMessage"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Numbers that belong in the sentence for this code.",
+            "title": "Params"
           },
           "request_id": {
             "description": "Quote this when asking for help.",
@@ -132,6 +161,135 @@
         "title": "LiveAnswer",
         "type": "object"
       },
+      "Mobile": {
+        "description": "Ten digits, without the country code",
+        "pattern": "^[0-9]{10}$",
+        "type": "string"
+      },
+      "OtpRequest": {
+        "additionalProperties": false,
+        "description": "Ask for a code.",
+        "properties": {
+          "mobile": {
+            "$ref": "#/components/schemas/Mobile"
+          }
+        },
+        "required": [
+          "mobile"
+        ],
+        "title": "OtpRequest",
+        "type": "object"
+      },
+      "OtpSent": {
+        "description": "A code is on its way.",
+        "properties": {
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "resend_after_seconds": {
+            "title": "Resend After Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resend_after_seconds",
+          "expires_in_seconds"
+        ],
+        "title": "OtpSent",
+        "type": "object"
+      },
+      "OtpVerification": {
+        "additionalProperties": false,
+        "description": "The code, what the phone is, and what it holds of an earlier sign-in with this number.",
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "device_code": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Code"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "has_upload_credential": {
+            "title": "Has Upload Credential",
+            "type": "boolean"
+          },
+          "language": {
+            "enum": [
+              "kn",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "member_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Id"
+          },
+          "mobile": {
+            "$ref": "#/components/schemas/Mobile"
+          },
+          "model": {
+            "maxLength": 100,
+            "title": "Model",
+            "type": "string"
+          },
+          "os_version": {
+            "maxLength": 100,
+            "title": "Os Version",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "title": "Platform",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mobile",
+          "code",
+          "language",
+          "has_upload_credential",
+          "platform",
+          "os_version",
+          "model"
+        ],
+        "title": "OtpVerification",
+        "type": "object"
+      },
       "ReadyAnswer": {
         "description": "The server can do its work.",
         "properties": {
@@ -172,6 +330,132 @@
           "ok"
         ],
         "title": "ReadyCheck",
+        "type": "object"
+      },
+      "RenewedSession": {
+        "description": "A new pair of tokens. The earlier refresh token works until this one is first used.",
+        "properties": {
+          "access_expires_in": {
+            "description": "In seconds",
+            "title": "Access Expires In",
+            "type": "integer"
+          },
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "access_expires_in",
+          "refresh_token",
+          "server_time"
+        ],
+        "title": "RenewedSession",
+        "type": "object"
+      },
+      "SessionRenewal": {
+        "additionalProperties": false,
+        "description": "The refresh token that was used last, or one that came in exchange for it.",
+        "properties": {
+          "refresh_token": {
+            "maxLength": 100,
+            "title": "Refresh Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refresh_token"
+        ],
+        "title": "SessionRenewal",
+        "type": "object"
+      },
+      "SignedInSession": {
+        "description": "What the phone keeps from now on.",
+        "properties": {
+          "access_expires_in": {
+            "description": "In seconds",
+            "title": "Access Expires In",
+            "type": "integer"
+          },
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "device_code": {
+            "title": "Device Code",
+            "type": "string"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "first_on_this_phone": {
+            "title": "First On This Phone",
+            "type": "boolean"
+          },
+          "member_id": {
+            "description": "The phone's own, when it is or was this member's",
+            "format": "uuid",
+            "title": "Member Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "upload_credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when a new one was made",
+            "title": "Upload Credential"
+          }
+        },
+        "required": [
+          "access_token",
+          "access_expires_in",
+          "refresh_token",
+          "server_time",
+          "member_id",
+          "name",
+          "device_id",
+          "device_code",
+          "upload_credential",
+          "first_on_this_phone"
+        ],
+        "title": "SignedInSession",
         "type": "object"
       }
     }
@@ -421,6 +705,639 @@
         "summary": "Health Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/signin/end": {
+      "post": {
+        "description": "Sign out on this phone. The upload credential goes on working.",
+        "operationId": "end_session",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "End Session",
+        "tags": [
+          "signin"
+        ]
+      }
+    },
+    "/v1/signin/otp/request": {
+      "post": {
+        "description": "Send a code to a number that may sign in. Every other number gets one and the same answer.",
+        "operationId": "request_otp",
+        "parameters": [
+          {
+            "description": "Made once by each installation",
+            "in": "header",
+            "name": "X-Install-Id",
+            "required": true,
+            "schema": {
+              "description": "Made once by each installation",
+              "format": "uuid",
+              "title": "X-Install-Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          },
+          {
+            "description": "Made by the app for this one action. A repeat sends the same key again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The Idempotency-Key is missing"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This number may not sign in, for whatever reason"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The key was used for another"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A limit is reached"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The SMS could not be sent"
+          }
+        },
+        "summary": "Request Otp",
+        "tags": [
+          "signin"
+        ]
+      }
+    },
+    "/v1/signin/otp/verify": {
+      "post": {
+        "description": "Sign in on this phone. An earlier phone of the member is replaced.",
+        "operationId": "verify_otp",
+        "parameters": [
+          {
+            "description": "Made once by each installation",
+            "in": "header",
+            "name": "X-Install-Id",
+            "required": true,
+            "schema": {
+              "description": "Made once by each installation",
+              "format": "uuid",
+              "title": "X-Install-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpVerification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedInSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This number may not sign in, for whatever reason"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The code is wrong, old, used or used up"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Verify Otp",
+        "tags": [
+          "signin"
+        ]
+      }
+    },
+    "/v1/signin/refresh": {
+      "post": {
+        "description": "New tokens. The access token may have expired, so the refresh token says who asks.",
+        "operationId": "refresh_session",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRenewal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewedSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The session is over"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Switched off, locked, or signed in on another phone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Refresh Session",
+        "tags": [
+          "signin"
         ]
       }
     }

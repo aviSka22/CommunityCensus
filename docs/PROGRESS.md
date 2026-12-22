@@ -12,10 +12,10 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | The owner's instruction to start building | **Given on 2026-12-22:** "I am the owner. I authorise implementation. Begin Stage 1. Record this authorisation where the plan says it must be recorded, then build stage by stage exactly as the plan describes. Do not push to main. From now on, when I say "proceed", continue from the next action in the progress record." |
 | The owner's standing authorisation | **Given on 2026-12-22,** in the same message: "You do not need my permission between stages or phases. When a stage has passed its acceptance criteria and its checks, record it in the progress record, commit, push to claude/project-thread-aszziu, and start the next stage at once. Do the same at the end of each phase." "Stop and wait for me only for these: Anything that spends money or needs a paid account, a credential, a secret or a sign-in that only I can give. A release to real users, a store submission, or a production deployment. A change that would delete data or rewrite Git history, or any push to main. A change to an approved business decision in the plan." "For anything else that needs me or the committee, add it to the "Waiting for the owner" list with the stage that needs it, and carry on with all work that does not depend on it." "Never mark a stage complete with failing checks, never weaken a test to make it pass, and never report something as done or tested that was not. If a stage cannot pass, record exactly why and what you tried, then continue with the next stage that does not depend on it." |
 | Build branch | `claude/project-thread-aszziu`. All work is done there. On 2026-12-22 the owner wrote "Move main up", and `main`, the default branch, was fast-forwarded to the sign-off commit 8757cf0; nothing was overwritten, and pull request 1 closed as merged. On 2026-12-22 he also wrote "Do not push to main", so `main` stays where it is (OPEN-QUESTIONS Part A, row 5). A session opened on `main` switches to the build branch first. |
-| Current phase and stage | Phase 1, [S05](stages/S05-welcome-otp-sessions.md), next; S01 to S04 are IMPLEMENTED and wait only for CI. The desktop stages come after S57 and reach live data only at G4. |
+| Current phase and stage | Phase 1, [S05](stages/S05-welcome-otp-sessions.md), IN PROGRESS; S01 to S04 are IMPLEMENTED and wait only for CI. The desktop stages come after S57 and reach live data only at G4. |
 | Stages | 70 of 70 written to the template: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
-| Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IMPLEMENTED: S01, S02, S03, S04. |
-| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. The container image, the deploy, copy and restore commands, from S03. The design system, both languages, the gallery and the screenshot harness, from S04. No screen or route of the census itself yet. |
+| Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S05. IMPLEMENTED: S01, S02, S03, S04. |
+| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. The container image, the deploy, copy and restore commands, from S03. The design system, both languages, the gallery and the screenshot harness, from S04. The four sign-in routes, sessions, the SMS providers and the member-entry script, from S05. No screen of the census itself yet. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
 
@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S05, not begun: S04 is IMPLEMENTED. |
-| Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 766aa5d. |
+| Stage and activity | S05, activity 8: the server half (activities 1 to 7) is built and tested. |
+| Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 8cd217f. |
 
 ## Next action
 
-[S05](stages/S05-welcome-otp-sessions.md), activity 1. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 (A10 to A13, A15, A18 to A22) come first.
+[S05](stages/S05-welcome-otp-sessions.md), activity 8. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 (A10 to A13, A15, A18 to A22) come first.
 
 ## Open defects
 

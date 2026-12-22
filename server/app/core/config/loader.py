@@ -37,7 +37,7 @@ def load[S: Declaring](model: type[S], environ: Mapping[str, str]) -> S:
     problems += model.disagreements(given)
     if given.get("environment") == "live":
         problems += [
-            f"{declared[field].name} is for development only and may not be set on live."
+            f"{declared[field].name} is not for live and may not be set there."
             for field in given
             if declared[field].development_only
         ]

@@ -168,3 +168,14 @@ def test_the_command(database: CensusDatabase) -> None:
     refused = run_command(database, "worker.poll_seconds", "1000")
     assert refused.returncode == 2
     assert "from 1 to 60" in refused.stderr
+
+
+def test_the_audit_trail_can_name_every_key(engine: Engine) -> None:
+    with acting_as(OPERATOR):
+        for name, key in KEYS.items():
+            if isinstance(key.default, int) and not isinstance(key.default, bool):
+                changed = key.default + (1 if key.default < key.most else -1)
+                assert change(engine, name, changed) == key.default
+    with transaction(engine) as db:
+        rows = db.execute(text("SELECT detail->>'key' FROM audit_event ORDER BY id")).scalars()
+        assert list(rows) == list(KEYS)

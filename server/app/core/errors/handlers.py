@@ -26,7 +26,12 @@ _FORMAT_ERRORS = ("pattern", "parsing", "json_invalid", "literal", "enum", "unio
 
 
 class ApiError(Exception):
-    """Raise this to answer with a code of the catalogue."""
+    """Raise this to answer with a code of the catalogue.
+
+    What the handler wrote is taken back, as after any error. With ``keeps_work`` it stays: a
+    wrong code is counted, a refusal is in the audit trail. The answer is then a finished one,
+    which a repeat with the same key gets again.
+    """
 
     def __init__(
         self,
@@ -34,11 +39,23 @@ class ApiError(Exception):
         *,
         retry_after_seconds: int | None = None,
         fields: Sequence[ErrorField] | None = None,
+        params: Mapping[str, int] | None = None,
+        keeps_work: bool = False,
     ) -> None:
         self.entry = CATALOGUE[code]
         self.retry_after_seconds = retry_after_seconds
         self.fields = fields
+        self.params = params
+        self.keeps_work = keeps_work
         super().__init__(code)
+
+    def response(self) -> JSONResponse:
+        return error_response(
+            self.entry.code,
+            retry_after_seconds=self.retry_after_seconds,
+            fields=self.fields,
+            params=self.params,
+        )
 
 
 def error_response(
@@ -46,6 +63,7 @@ def error_response(
     *,
     retry_after_seconds: int | None = None,
     fields: Sequence[ErrorField] | None = None,
+    params: Mapping[str, int] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     """The one place where an error answer is built."""
@@ -57,6 +75,7 @@ def error_response(
             request_id=current_request_id(),
             retry_after_seconds=retry_after_seconds,
             fields=list(fields) if fields else None,
+            params=dict(params) if params else None,
         )
     )
     extra = {} if retry_after_seconds is None else {"Retry-After": str(retry_after_seconds)}
@@ -93,9 +112,7 @@ def _path(error: Mapping[str, Any]) -> str:
 async def _answer_api_error(_request: Request, error: Exception) -> JSONResponse:
     if not isinstance(error, ApiError):
         raise error
-    return error_response(
-        error.entry.code, retry_after_seconds=error.retry_after_seconds, fields=error.fields
-    )
+    return error.response()
 
 
 async def _answer_http_error(_request: Request, error: Exception) -> JSONResponse:

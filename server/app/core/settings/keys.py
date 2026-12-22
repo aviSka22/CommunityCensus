@@ -50,6 +50,20 @@ _KEYS = (
     Key("repeat_key.min_length", default=8, least=8, most=64),
     Key("files.link_seconds", default=300, least=10, most=3600),
     Key("backup.scratch_factor", default=2, least=1, most=10),
+    # Signing in: security.md section 10. A limit of 0 would let nobody in.
+    Key("otp_resend_wait_seconds", default=30, least=1, most=900),
+    Key("otp_resend_wait_later_seconds", default=60, least=1, most=900),
+    Key("otp_sends_per_number_15min", default=3, least=1, most=100),
+    Key("otp_sends_per_number_day", default=6, least=1, most=100),
+    Key("otp_sends_per_phone_hour", default=10, least=1, most=1000),
+    Key("otp_numbers_per_phone_day", default=5, least=1, most=1000),
+    Key("otp_sends_per_address_hour", default=60, least=1, most=100_000),
+    Key("otp_numbers_per_address_hour", default=30, least=1, most=100_000),
+    Key("otp_answer_floor_ms", default=800, least=0, most=5000),
+    Key("access_token_minutes_field", default=720, least=5, most=1440),
+    Key("access_token_minutes_senior", default=60, least=5, most=1440),
+    Key("refresh_pending_max", default=10, least=2, most=100),
+    Key("refresh_idle_days", default=30, least=1, most=365),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

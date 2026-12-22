@@ -8,6 +8,7 @@ from app.core.config.settings import (
     MigrationSettings,
     OperatorSettings,
     Settings,
+    StandinSettings,
     declared_settings,
 )
 
@@ -19,6 +20,7 @@ __all__ = [
     "MigrationSettings",
     "OperatorSettings",
     "Settings",
+    "StandinSettings",
     "declared_settings",
     "load",
     "load_settings",

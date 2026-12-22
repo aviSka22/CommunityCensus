@@ -1,1 +1,1 @@
-Developer tools: synthetic data, the contract commands, repository checks, scans, the session database, contrast, languages, phone builds and the screenshot matrix, loaders. One folder per tool.
+Developer tools: synthetic data, the contract commands, repository checks, scans, the session database, the member-entry script, reading a stand-in sign-in code, contrast, languages, phone builds and the screenshot matrix, loaders. One folder per tool.

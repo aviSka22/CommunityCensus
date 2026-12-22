@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Enter one member, who can then sign in. For the technical team, until invitations exist (S24).
+#
+#   tools/people/add-member --mobile 0912345678 --name 'Synthetika Udaharane' --language kn
+#
+# Needs DATABASE_URL_APP and OPERATOR_ID (named in ops/env/). It prints the member's ID.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+exec uv run --locked --quiet python -m app.modules.people.add_member "$@"

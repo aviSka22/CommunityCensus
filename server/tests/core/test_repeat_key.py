@@ -36,21 +36,15 @@ class Kept(BaseModel):
 
 
 def _keep(sent: Sent, db: Db) -> Kept:
-    """The effect that a test counts is a row of ``device``."""
-    db.execute(
-        text("INSERT INTO member (id) VALUES (:id) ON CONFLICT DO NOTHING"), {"id": sent.member_id}
-    )
-    db.execute(
-        text("INSERT INTO device (id, member_id) VALUES (gen_random_uuid(), :id)"),
-        {"id": sent.member_id},
-    )
+    """The effect that a test counts is a row of ``job``."""
+    db.execute(text("INSERT INTO job (kind) VALUES (:id)"), {"id": str(sent.member_id)})
     if sent.wait:
         running.set()
         assert go_on.wait(10)
     if sent.fail:
         raise ApiError("try_later", retry_after_seconds=1)
     effects = db.execute(
-        text("SELECT count(*) FROM device WHERE member_id = :id"), {"id": sent.member_id}
+        text("SELECT count(*) FROM job WHERE kind = :id"), {"id": str(sent.member_id)}
     ).scalar_one()
     return Kept(member_id=sent.member_id, effects=effects)
 
@@ -91,7 +85,7 @@ def client(database_settings: Settings, caller: Caller) -> Iterator[TestClient]:
 
 def effects(engine: Engine) -> int:
     with transaction(engine) as db:
-        return int(db.execute(text("SELECT count(*) FROM device")).scalar_one())
+        return int(db.execute(text("SELECT count(*) FROM job")).scalar_one())
 
 
 def headers(key: str = "synthetic-key-1") -> dict[str, str]:

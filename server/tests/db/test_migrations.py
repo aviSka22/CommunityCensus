@@ -11,7 +11,7 @@ import psycopg
 import pytest
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, text
-from tools.synthetic.submissions import append_submissions
+from tools.synthetic.submissions import append_submissions, phone_of
 
 from app.core.db import make_engine, transaction
 from app.modules.ledger import verify_chain, verify_submissions
@@ -113,6 +113,11 @@ def test_records_stored_under_the_first_revision_survive_every_later_one() -> No
     with new_database() as database:
         prepare(database, known_revisions()[0])
         engine = make_engine(database.app, pool_size=2)
+        phone = phone_of(3)
+        with transaction(engine) as db:
+            ids = {"member": phone.id, "device": phone.device_id}
+            db.execute(text("INSERT INTO member (id) VALUES (:member)"), ids)
+            db.execute(text("INSERT INTO device (id, member_id) VALUES (:device, :member)"), ids)
         append_submissions(engine, seed=3, count=200)
         before = facts(engine)
         upgrade(database.release)

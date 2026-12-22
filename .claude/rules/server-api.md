@@ -48,10 +48,13 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 
 ## Conventions added during implementation
 
-- **Errors** (S01): `{"error": {"code", "message": {"kn", "en"}, "request_id", "retry_after_seconds"?, "fields"?}}`. Raise `ApiError(code)`; a new code gets its status and both sentences in `app/core/errors/catalogue.py`. `fields` holds a path and our own reason code, never a value that was sent and never the name of an unknown field.
+- **Errors** (S01): `{"error": {"code", "message": {"kn", "en"}, "request_id", "retry_after_seconds"?, "fields"?, "params"?}}`. Raise `ApiError(code)`; a new code gets its status and both sentences in `app/core/errors/catalogue.py`. `fields` holds a path and our own reason code, never a value that was sent and never the name of an unknown field.
 - **Headers** (S01): `X-Request-Id` on every answer, always made by the server. The app may send `X-App-Version`, `X-App-Build`, `X-Platform`, `X-OS-Version`; a value of the wrong form is left out of the log and never refuses a request.
 - **Logs** (S01): `_logger.info("event_name", extra={"fields": {...}})`. Message arguments and the text of an exception are never written, and a field whose key holds a denied word (`app/core/logging/redaction.py`) is dropped. Write `error` or `reason`, not `code`. The name must be `_logger`: Ruff looks for it to refuse f-strings.
 - **Settings** (S01): one line in `app/core/config/settings.py` with its flags, and the name in `ops/env/`.
 - **A route** (S02): `router = gated_router("/prefix", "tag")`, then below the router's own decorator `@declare("public" | "member" | "device-upload", write=, repeat=, audit= or no_audit_reason=)`. A write needs `repeat="key"`, or `"natural"` with a `repeat_reason`. The gate runs before the body is read. The caller is `request.state.caller`; `db: Db` is the request's one session, committed before the answer leaves, so a handler never commits.
 - **Repeat key** (S02): `repeat="key"` is all a route needs. The header, its errors, the stored first answer and the contract's entry come from the gate. A caller for a class is found by `app.state.resolvers[class]`.
+- **A refusal with an effect** (S05): `ApiError(code, keeps_work=True)` commits what the handler wrote, such as a counted try or an audit row. Without it everything is rolled back. `params` holds numbers for the sentence.
+- **The time of an answer** (S05): `@declare(..., answer_floor="<config key>")` holds every answer of a route back until the floor has passed, with no connection held.
+- **The network address** (S05): `network_address(request)` and its keyed hash `address_key(request)`, never a header. `TRUSTED_BALANCERS` names who may pass one on.
 - A module's routes are mounted in `app/main.py` under the one `/v1` router. The function's name is the operation's name in the contract.

@@ -14,6 +14,8 @@ Each environment has its own value of every secret. "Server" is `/etc/communityc
 | `DATABASE_URL_RELEASE` (login `census_release`) | Migrations | Server, `release.env` | Technical lead, key holder 1 | New address in the file, then `provision` with `DATABASE_URL_ADMIN`, which sets the password | S02 |
 | `DATABASE_URL_APP` (login `census_app`) | The API and the worker | Server, `server.env` | Technical lead, key holder 1 | The same way | S02 |
 | `IDENTIFIER_HASH_KEY` | Keyed hashes of mobile numbers and names in by-products | Server, `server.env` | Key holders 1 and 2 | Not changed on a schedule: old hashes no longer match afterwards | S01 |
+| `OTP_HASH_KEY` | Hashes of the one-time codes | Server, `server.env` | Key holders 1 and 2 | A new value in the file, then `provision`. Codes sent in the five minutes before stop working | S05 |
+| `MSG91_AUTH_KEY` and the MSG91 account | Sending the codes by SMS | Server, `server.env`; the provider's console | Technical lead, owner | A new key in the console, then the file, then `provision`, then remove the old key | S05 |
 | `FILE_STORE_ACCESS_KEY`, `FILE_STORE_SECRET_KEY` | The file store's one bucket | Server, `server.env` | Technical lead, key holder 1 | A second key pair in the console, then the file, then `provision`, then remove the old pair | S03 |
 | `OFFSITE_ACCESS_KEY`, `OFFSITE_SECRET_KEY` | Writing the nightly copy into the second account | Server, `server.env` | Technical lead, key holder 1 | The same way | S03 |
 | The backup key pair | The nightly copy is encrypted to its public half, `BACKUP_PUBLIC_KEY`, which is no secret | Private half: offline with the holders, two media in two places. Never on a server, in the image, in the repository or in a CI log | Key holders 1 and 2 | A new pair for new copies. The old private half is kept as long as any copy made with it | S03 |
@@ -32,7 +34,6 @@ Each environment has its own value of every secret. "Server" is `/etc/communityc
 | Name | Stage |
 | --- | --- |
 | The key that signs receipts, and its spare | S08 |
-| `OTP_HASH_KEY`; the first SMS provider's account and key | S05 |
 | The second SMS provider's account and key | S24 |
 | App signing keys, the upload key, both store accounts | S29 |
 | The alert channel, the uptime check and the heartbeat addresses | S30 |

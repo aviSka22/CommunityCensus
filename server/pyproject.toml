@@ -11,6 +11,7 @@ dependencies = [
     "sqlalchemy>=2.1,<2.2",
     "uvicorn>=0.58,<0.59",
     "boto3>=1.43,<2",
+    "urllib3>=2.6,<3",
 ]
 
 [dependency-groups]
@@ -69,7 +70,7 @@ follow_untyped_imports = true
 
 [tool.pytest.ini_options]
 # What needs only a database. The others need ops/compose/stack, and have a job of their own.
-testpaths = ["tests/core", "tests/db", "../tools"]
+testpaths = ["tests/core", "tests/db", "tests/people", "tests/signin", "../tools"]
 pythonpath = [".", ".."]
 norecursedirs = ["fixtures", ".venv"]
 addopts = "-ra --strict-markers --strict-config --numprocesses auto"

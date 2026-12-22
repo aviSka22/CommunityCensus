@@ -6,6 +6,8 @@ import psycopg
 import pytest
 from psycopg import errors, sql
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
+from tools.synthetic.members import add_member
 from tools.synthetic.submissions import append_submissions
 
 from app.core import audit
@@ -16,10 +18,12 @@ from tests.db.conftest import Logins
 
 APPEND_ONLY = ("submission", "ledger_entry", "audit_event", "audit_checkpoint", "backup_run")
 MAY_UPDATE = {
-    "ledger_head", "household", "person", "member", "device", "idempotency_key", "config", "job",
-    "job_schedule",
+    "ledger_head", "household", "person", "member", "device", "session", "idempotency_key",
+    "config", "job", "job_schedule",
 }  # fmt: skip
-TABLES = sorted({*APPEND_ONLY, *MAY_UPDATE})
+# Only the state of a code, its tries and the key that used it ever change.
+MAY_UPDATE_SOME_COLUMNS = {"otp_code"}
+TABLES = sorted({*APPEND_ONLY, *MAY_UPDATE, *MAY_UPDATE_SOME_COLUMNS})
 A_COLUMN = {
     "submission": "payload",
     "ledger_entry": "content_hash",
@@ -74,7 +78,7 @@ def test_every_table_is_listed_here(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 14
+    assert len(TABLES) == 16
 
 
 @pytest.mark.usefixtures("stored")
@@ -134,6 +138,17 @@ def test_the_application_login_holds_exactly_these_rights(two_logins: Logins) ->
         assert held == expected, table
 
 
+def test_only_three_columns_of_a_one_time_code_ever_change(two_logins: Logins) -> None:
+    names = two_logins.admin.execute("""
+        SELECT column_name::text,
+               has_column_privilege('census_app', 'otp_code', column_name, 'UPDATE')
+        FROM information_schema.columns WHERE table_name = 'otp_code'
+    """).fetchall()
+    assert {name for name, may_change in names if may_change} == {
+        "state", "tries_used", "verify_key",
+    }  # fmt: skip
+
+
 def test_a_later_table_gives_only_reading_and_adding(two_logins: Logins) -> None:
     two_logins.release.execute("CREATE TABLE later (id integer)")
     attempts = {
@@ -160,10 +175,10 @@ def test_the_ledger_head_only_moves_on_by_one(two_logins: Logins) -> None:
     assert {attempt: refusal(two_logins.release, attempt) for attempt in attempts} == attempts
 
 
-def test_a_submission_must_match_its_hash(two_logins: Logins) -> None:
+def test_a_submission_must_match_its_hash(two_logins: Logins, engine: Engine) -> None:
     member = uuid.uuid4()
-    two_logins.app.execute("INSERT INTO member (id) VALUES (%s)", (member,))
-    two_logins.app.execute("INSERT INTO device (id, member_id) VALUES (%s, %s)", (member, member))
+    with Session(engine) as db, db.begin():
+        add_member(db, member, phone=member)
     two_logins.app.execute(
         "INSERT INTO ledger_entry VALUES (1, 1, 'submission.received', %s, repeat('a', 64),"
         " repeat('0', 64), repeat('b', 64), 'member', %s, now())",

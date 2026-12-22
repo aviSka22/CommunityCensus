@@ -11,8 +11,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 
-_CODE = re.compile(r"[a-z][a-z_]*(\.[a-z_]+)*")
-_ROUTE = re.compile(r"/v1(/[a-z0-9_-]+|/\{[a-z_]+\})*")
+from app.core.settings.keys import KEYS
+
 _LONGEST = 100
 # A mobile number has ten digits. No count or ledger number of the census comes near that.
 _LARGEST = 99_999_999
@@ -25,6 +25,8 @@ class Kind(Enum):
     CODE = "code"
     NUMBER = "number"
     FLAG = "flag"
+    SETTING = "setting"
+    KEYED_HASH = "keyed hash"
     ROUTE = "route"
 
     def fits(self, value: object) -> bool:
@@ -35,10 +37,17 @@ class Kind(Enum):
                 return type(value) is int and abs(value) <= _LARGEST
             case Kind.FLAG:
                 return isinstance(value, bool)
-            case Kind.CODE:
-                return _matches(_CODE, value)
-            case Kind.ROUTE:
-                return _matches(_ROUTE, value)
+            case Kind.SETTING:
+                return isinstance(value, str) and value in KEYS
+            case _:
+                return _matches(_FORMS[self], value)
+
+
+_FORMS = {
+    Kind.CODE: re.compile(r"[a-z][a-z_]*(\.[a-z_]+)*"),
+    Kind.ROUTE: re.compile(r"/v1(/[a-z0-9_-]+|/\{[a-z_]+\})*"),
+    Kind.KEYED_HASH: re.compile(r"[0-9a-f]{64}"),
+}
 
 
 def is_code(value: object) -> bool:
@@ -60,8 +69,15 @@ class Action:
 
 _ACTIONS = (
     Action("access.refused", {"route": Kind.ROUTE, "method": Kind.CODE}),
-    Action("config.changed", {"key": Kind.CODE, "before": Kind.NUMBER, "after": Kind.NUMBER}),
+    Action("config.changed", {"key": Kind.SETTING, "before": Kind.NUMBER, "after": Kind.NUMBER}),
+    Action("device.bound"),
+    Action("device.credential_issued"),
+    Action("device.replaced"),
+    Action("member.created"),
     Action("ops.used", {"command": Kind.CODE}),
+    Action("otp.failed", {"number": Kind.KEYED_HASH}),
+    Action("otp.refused", {"number": Kind.KEYED_HASH}),
+    Action("otp.sent"),
     Action(
         "retention.pruned",
         {
@@ -72,6 +88,11 @@ _ACTIONS = (
             "already_counted_check": Kind.NUMBER,
         },
     ),
+    Action("session.ended"),
+    Action("session.started"),
+    Action("session.token_reuse"),
+    Action("signin.held_id_refused", {"member": Kind.FLAG, "device": Kind.FLAG}),
+    Action("signin.rows_recreated", {"member": Kind.FLAG, "device": Kind.FLAG}),
 )
 
 ACTIONS: Mapping[str, Action] = MappingProxyType({action.name: action for action in _ACTIONS})

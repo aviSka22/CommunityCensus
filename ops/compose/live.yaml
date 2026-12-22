@@ -30,6 +30,8 @@ services:
       IMAGE_DIGEST: ${CENSUS_IMAGE:?}
     # The folder and not the files, so that a renewed certificate is seen.
     volumes: ["${CENSUS_SETTINGS:?}/tls:/tls:ro"]
+    # For the messages of the stand-in SMS provider, off live only. On live nothing writes here.
+    tmpfs: ["/tmp:uid=10001,gid=10001,mode=0700,size=1m"]
     ports: ["${CENSUS_ADDRESS:-443}:8443"]
     stop_grace_period: 30s
 

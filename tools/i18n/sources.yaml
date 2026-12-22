@@ -25,3 +25,8 @@
   kind: errors
   path: server/app/core/errors/catalogue.py
   drawn_by_app: true
+
+# A placeholder until the text is registered with the SMS sender (D17).
+- id: sms
+  kind: pairs
+  path: server/app/modules/signin/sms/texts.json

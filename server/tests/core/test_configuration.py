@@ -54,6 +54,8 @@ def test_there_are_required_settings() -> None:
         "FILE_STORE_BUCKET",
         "FILE_STORE_KIND",
         "IDENTIFIER_HASH_KEY",
+        "OTP_HASH_KEY",
+        "OTP_PROVIDER",
     ]
 
 
@@ -81,7 +83,7 @@ def test_refuses_a_value_of_the_wrong_type(name: str, wrong: str) -> None:
 
 def test_refuses_a_development_only_setting_on_live() -> None:
     environ = {**STARTING_ENVIRONMENT, "ENVIRONMENT": "live", "API_DOCS_ENABLED": "true"}
-    assert_refused(start(environ), "API_DOCS_ENABLED is for development only", "true")
+    assert_refused(start(environ), "API_DOCS_ENABLED is not for live", "true")
 
 
 def test_allows_a_development_only_setting_off_live() -> None:
@@ -130,7 +132,11 @@ def test_the_file_store_needs_its_address_and_keys() -> None:
 @pytest.mark.parametrize("environment", ["development", "test", "live"])
 def test_a_local_file_store_is_for_development_only(environment: str) -> None:
     given = {
-        **{name: STARTING_ENVIRONMENT[name] for name in REQUIRED},
+        **{
+            name: value
+            for name, value in STARTING_ENVIRONMENT.items()
+            if not name.startswith("FILE_STORE_")
+        },
         "ENVIRONMENT": environment,
         "FILE_STORE_KIND": "local",
         "FILE_STORE_BUCKET": "/files",

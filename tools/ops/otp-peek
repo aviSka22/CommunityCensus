@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Print the newest one-time code that the stand-in SMS provider holds for a number.
+#
+#   tools/ops/otp-peek --mobile 0912345678
+#
+# Needs ENVIRONMENT, IDENTIFIER_HASH_KEY and OTP_STANDIN_OUTBOX_DIR as the server has them (named
+# in ops/env/). On live it refuses.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+exec uv run --locked --quiet python -m app.modules.signin.sms.peek "$@"

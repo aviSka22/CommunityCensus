@@ -44,6 +44,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/signin/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Session
+         * @description Sign out on this phone. The upload credential goes on working.
+         */
+        post: operations["end_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/signin/otp/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Otp
+         * @description Send a code to a number that may sign in. Every other number gets one and the same answer.
+         */
+        post: operations["request_otp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/signin/otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Otp
+         * @description Sign in on this phone. An earlier phone of the member is replaced.
+         */
+        post: operations["verify_otp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/signin/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Session
+         * @description New tokens. The access token may have expired, so the refresh token says who asks.
+         */
+        post: operations["refresh_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -56,14 +136,28 @@ export interface components {
             /**
              * Code
              * @description A code from the error catalogue. New codes are added over time.
+             * @example code_exhausted
+             * @example code_expired
+             * @example code_used
+             * @example code_wrong
+             * @example frozen
              * @example internal_error
              * @example invalid_request
+             * @example member_switched_off
              * @example method_not_allowed
              * @example not_allowed
              * @example not_found
+             * @example not_invited
              * @example not_ready
+             * @example otp_address_limit
+             * @example otp_number_limit
+             * @example otp_phone_limit
+             * @example otp_wait
+             * @example phone_lost
+             * @example phone_replaced
              * @example repeat_key_required
              * @example repeat_key_reused
+             * @example session_expired
              * @example sign_in_required
              * @example too_large
              * @example try_later
@@ -75,6 +169,13 @@ export interface components {
              */
             fields?: components["schemas"]["ErrorField"][] | null;
             message: components["schemas"]["ErrorMessage"];
+            /**
+             * Params
+             * @description Numbers that belong in the sentence for this code.
+             */
+            params?: {
+                [key: string]: number;
+            } | null;
             /**
              * Request Id
              * @description Quote this when asking for help.
@@ -131,6 +232,56 @@ export interface components {
              */
             status: "ok";
         };
+        /** @description Ten digits, without the country code */
+        Mobile: string;
+        /**
+         * OtpRequest
+         * @description Ask for a code.
+         */
+        OtpRequest: {
+            mobile: components["schemas"]["Mobile"];
+        };
+        /**
+         * OtpSent
+         * @description A code is on its way.
+         */
+        OtpSent: {
+            /** Expires In Seconds */
+            expires_in_seconds: number;
+            /** Resend After Seconds */
+            resend_after_seconds: number;
+        };
+        /**
+         * OtpVerification
+         * @description The code, what the phone is, and what it holds of an earlier sign-in with this number.
+         */
+        OtpVerification: {
+            /** Code */
+            code: string;
+            /** Device Code */
+            device_code?: string | null;
+            /** Device Id */
+            device_id?: string | null;
+            /** Has Upload Credential */
+            has_upload_credential: boolean;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "kn" | "en";
+            /** Member Id */
+            member_id?: string | null;
+            mobile: components["schemas"]["Mobile"];
+            /** Model */
+            model: string;
+            /** Os Version */
+            os_version: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios";
+        };
         /**
          * ReadyAnswer
          * @description The server can do its work.
@@ -154,6 +305,76 @@ export interface components {
             name: string;
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * RenewedSession
+         * @description A new pair of tokens. The earlier refresh token works until this one is first used.
+         */
+        RenewedSession: {
+            /**
+             * Access Expires In
+             * @description In seconds
+             */
+            access_expires_in: number;
+            /** Access Token */
+            access_token: string;
+            /** Refresh Token */
+            refresh_token: string;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
+        /**
+         * SessionRenewal
+         * @description The refresh token that was used last, or one that came in exchange for it.
+         */
+        SessionRenewal: {
+            /** Refresh Token */
+            refresh_token: string;
+        };
+        /**
+         * SignedInSession
+         * @description What the phone keeps from now on.
+         */
+        SignedInSession: {
+            /**
+             * Access Expires In
+             * @description In seconds
+             */
+            access_expires_in: number;
+            /** Access Token */
+            access_token: string;
+            /** Device Code */
+            device_code: string;
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** First On This Phone */
+            first_on_this_phone: boolean;
+            /**
+             * Member Id
+             * Format: uuid
+             * @description The phone's own, when it is or was this member's
+             */
+            member_id: string;
+            /** Name */
+            name: string | null;
+            /** Refresh Token */
+            refresh_token: string;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /**
+             * Upload Credential
+             * @description Only when a new one was made
+             */
+            upload_credential: string | null;
         };
     };
     responses: never;
@@ -258,6 +479,301 @@ export interface operations {
             };
             /** @description Not ready */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    end_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    request_otp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Made once by each installation */
+                "X-Install-Id": string;
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description Made by the app for this one action. A repeat sends the same key again. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtpSent"];
+                };
+            };
+            /** @description The Idempotency-Key is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This number may not sign in, for whatever reason */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key was used for another */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A limit is reached */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The SMS could not be sent */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verify_otp: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Made once by each installation */
+                "X-Install-Id": string;
+                "Idempotency-Key": string;
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpVerification"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInSession"];
+                };
+            };
+            /** @description This number may not sign in, for whatever reason */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The code is wrong, old, used or used up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionRenewal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenewedSession"];
+                };
+            };
+            /** @description The session is over */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Switched off, locked, or signed in on another phone */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

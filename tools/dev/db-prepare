@@ -33,9 +33,12 @@ export DATABASE_URL_ADMIN DATABASE_URL_RELEASE DATABASE_URL_APP
 "${python[@]}" -m migrations bootstrap >&2
 "${python[@]}" -m migrations >&2
 
-# The key is new each time: nothing in a development database has to outlive a session.
+# The keys are new each time: nothing in a development database has to outlive a session.
+new_key() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 files="${TMPDIR:-/tmp}/communitycensus-files"
-mkdir -p "$files"
+outbox="${TMPDIR:-/tmp}/communitycensus-outbox"
+mkdir -p "$files" "$outbox"
 printf 'ENVIRONMENT=development\nDATABASE_URL_APP=%s\nIDENTIFIER_HASH_KEY=%s\n' \
-  "$DATABASE_URL_APP" "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  "$DATABASE_URL_APP" "$(new_key)"
 printf 'FILE_STORE_KIND=local\nFILE_STORE_BUCKET=%s\n' "$files"
+printf 'OTP_HASH_KEY=%s\nOTP_PROVIDER=standin\nOTP_STANDIN_OUTBOX_DIR=%s\n' "$(new_key)" "$outbox"

@@ -148,9 +148,11 @@ Rights: SELECT, INSERT, UPDATE
 
 ## People and access
 
-Both are shells until S05.
+`mobile_key` and `address_key` are the keyed hash of a mobile number or a network address: HMAC-SHA256 with `IDENTIFIER_HASH_KEY`. The audit trail names an unknown number the same way.
 
 ### `member`
+
+Written by the technical team's `tools/people/add-member` (S05), later by the first sign-in on an invitation (S24).
 
 Rights: SELECT, INSERT, UPDATE
 
@@ -158,8 +160,17 @@ Rights: SELECT, INSERT, UPDATE
 | --- | --- | --- | --- |
 | `id` | uuid | no | |
 | `created_at` | timestamp with time zone | no | |
+| `mobile` | text | yes | Ten digits. One member for each number. Every row since S05 has one |
+| `name` | text | yes | As the member writes it. Empty until it is known |
+| `language` | text | no | `kn` or `en`: the last choice on a phone |
+| `state` | text | no | `active` or `switched_off` |
+| `frozen` | boolean | no | True only for a locked owner (PA-45) |
+| `former_ids` | uuid[] | no | IDs that a phone of this member held before a restore (PA-51) |
+| `updated_at` | timestamp with time zone | no | |
 
 ### `device`
+
+One row for each member on each installed app. One of a member's phones is `bound`. No time a phone was last seen is kept (PA-29).
 
 Rights: SELECT, INSERT, UPDATE
 
@@ -168,6 +179,59 @@ Rights: SELECT, INSERT, UPDATE
 | `id` | uuid | no | |
 | `member_id` | uuid | no | `member` |
 | `created_at` | timestamp with time zone | no | |
+| `install_id` | uuid | yes | Made by the app when it is installed. Every row since S05 has one, and a code |
+| `device_code` | text | yes | Four characters that begin every household reference of this phone. Never used again |
+| `upload_credential_hash` | text | yes | SHA-256 of the credential that only uploads |
+| `credential_issued_at` | timestamp with time zone | yes | |
+| `binding_state` | text | no | `bound`, `replaced` or `lost` |
+| `platform` | text | yes | `android` or `ios`; this and the next three as at the last sign-in |
+| `os_version` | text | yes | |
+| `model` | text | yes | |
+| `app_version` | text | yes | |
+
+### `otp_code`
+
+One row for each code sent. The limits are counted from these rows. Only `state`, `tries_used` and `verify_key` ever change.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `member_id` | uuid | no | `member` |
+| `mobile_key` | text | no | Keyed hash of the number |
+| `code_hash` | text | no | HMAC-SHA256 of this row's ID and the code, with `OTP_HASH_KEY` |
+| `created_at` | timestamp with time zone | no | |
+| `expires_at` | timestamp with time zone | no | Five minutes later |
+| `tries_used` | integer | no | Wrong codes so far |
+| `state` | text | no | `live`, `used`, `cancelled` (a newer code was asked for, or the sending failed) or `exhausted` |
+| `provider` | text | no | Which SMS provider carried it |
+| `install_id` | uuid | yes | The app that asked |
+| `address_key` | text | no | Keyed hash of the network address that asked |
+| `verify_key` | text | yes | The `Idempotency-Key` of the request that used it: tells a repeat from a second use |
+
+### `session`
+
+One live row for each member. The tokens themselves are kept nowhere, only their SHA-256.
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `member_id` | uuid | no | `member` |
+| `device_id` | uuid | no | `device` |
+| `client_kind` | text | no | `phone` |
+| `access_hash` | text | no | |
+| `access_expires_at` | timestamp with time zone | no | |
+| `refresh_used_hash` | text | yes | The refresh token that the phone used last |
+| `refresh_pending` | text[] | no | Those given for it and not used yet (PA-34) |
+| `refresh_retired` | text[] | no | The last 20 that may never be used again |
+| `refresh_last_used_at` | timestamp with time zone | no | |
+| `absolute_expires_at` | timestamp with time zone | yes | Set by role from S26 |
+| `created_at` | timestamp with time zone | no | |
+| `ended_at` | timestamp with time zone | yes | |
+| `end_reason` | text | yes | Set exactly when the session is over |
 
 ## Operations
 
@@ -243,7 +307,7 @@ Rights: SELECT, INSERT, UPDATE
 | `updated_at` | timestamp with time zone | no | |
 | `updated_by` | text | no | The operator's account name, or `migration` |
 
-The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2).
+The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10.
 
 ### `job`
 

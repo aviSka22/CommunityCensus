@@ -177,7 +177,8 @@ def test_the_report_counts_every_source_and_prefix() -> None:
 
 def test_every_source_in_the_list_is_read() -> None:
     texts = read_texts()
-    assert {text.source for text in texts} == {"app", "glossary", "phone_prompts", "server_errors"}
+    sources = {"app", "glossary", "phone_prompts", "server_errors", "sms"}
+    assert {text.source for text in texts} == sources
     assert len({text.id for text in texts}) == len(texts)
     assert "server_errors:not_found" in {text.id for text in texts}
 

@@ -36,6 +36,44 @@ _ENTRIES = (
         en="Please sign in.",
     ),
     ErrorEntry(
+        code="session_expired",
+        status=401,
+        kn="ಮಾಹಿತಿ ಕಳುಹಿಸಲು ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        en="Sign in again to send.",
+    ),
+    ErrorEntry(
+        code="not_invited",
+        status=403,
+        kn="ಈ ಸಂಖ್ಯೆಗೆ ಆಹ್ವಾನ ಇಲ್ಲ. ಆಹ್ವಾನಕ್ಕಾಗಿ ನಿಮ್ಮ ನಾಯಕರನ್ನು ಕೇಳಿ. ಸಂಚಾಲಕರು ನಿಮ್ಮನ್ನು "
+        "ಸೇರಿಸಿದ್ದರೆ, ನಾಯಕರ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯಿರಿ.",
+        en="This number is not invited. Ask your leader for an invitation, or wait for a "
+        "leader's approval if a sanchalaka added you.",
+    ),
+    ErrorEntry(
+        code="member_switched_off",
+        status=403,
+        kn="ನಿಮ್ಮ ಪ್ರವೇಶವನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಾಯಕರೊಂದಿಗೆ ಮಾತನಾಡಿ.",
+        en="Your access is paused. Please talk to your leader.",
+    ),
+    ErrorEntry(
+        code="frozen",
+        status=403,
+        kn="ಈ ಖಾತೆಯನ್ನು ಲಾಕ್ ಮಾಡಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಇನ್ನೊಬ್ಬ ಮಾಲೀಕರೊಂದಿಗೆ ಮಾತನಾಡಿ.",
+        en="This account is locked. Please talk to another owner.",
+    ),
+    ErrorEntry(
+        code="phone_replaced",
+        status=403,
+        kn="ನೀವು ಬೇರೆ ಫೋನ್‌ನಲ್ಲಿ ಸೈನ್ ಇನ್ ಆಗಿದ್ದೀರಿ. ಈ ಫೋನ್ ಬಳಸಲು ಇಲ್ಲಿ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        en="You signed in on another phone. To use this phone, sign in here again.",
+    ),
+    ErrorEntry(
+        code="phone_lost",
+        status=403,
+        kn="ಈ ಫೋನ್ ಕಳೆದುಹೋಗಿದೆ ಎಂದು ತಿಳಿಸಲಾಗಿದೆ. ಈ ಫೋನ್ ಬಳಸಲು ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        en="This phone was reported as lost. To use it, sign in again.",
+    ),
+    ErrorEntry(
         code="not_allowed",
         status=403,
         kn="ಇದನ್ನು ಮಾಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
@@ -70,6 +108,54 @@ _ENTRIES = (
         status=422,
         kn="ಕಳುಹಿಸಿದ ಕೆಲವು ವಿವರಗಳು ಸರಿಯಾಗಿಲ್ಲ.",
         en="Some of the details sent are not correct.",
+    ),
+    ErrorEntry(
+        code="code_wrong",
+        status=422,
+        kn="ಈ ಕೋಡ್ ಸರಿಯಾಗಿಲ್ಲ. ಎಸ್ಎಂಎಸ್ ನೋಡಿ ಮತ್ತೆ ಬರೆಯಿರಿ.",
+        en="This code is not right. Look at the SMS and type it again.",
+    ),
+    ErrorEntry(
+        code="code_expired",
+        status=422,
+        kn="ಈ ಕೋಡ್‌ನ ಸಮಯ ಮುಗಿದಿದೆ. ಹೊಸ ಕೋಡ್ ಪಡೆಯಿರಿ.",
+        en="This code is too old. Ask for a new one.",
+    ),
+    ErrorEntry(
+        code="code_exhausted",
+        status=422,
+        kn="ಐದು ಬಾರಿ ತಪ್ಪಾದ ಕೋಡ್ ಬರೆಯಲಾಗಿದೆ. ಹೊಸ ಕೋಡ್ ಪಡೆಯಿರಿ.",
+        en="A wrong code was typed five times. Ask for a new one.",
+    ),
+    ErrorEntry(
+        code="code_used",
+        status=422,
+        kn="ಈ ಕೋಡ್ ಅನ್ನು ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ. ಹೊಸ ಕೋಡ್ ಪಡೆಯಿರಿ.",
+        en="This code was used already. Ask for a new one.",
+    ),
+    ErrorEntry(
+        code="otp_wait",
+        status=429,
+        kn="ಸ್ವಲ್ಪ ಸಮಯ ಕಾಯಿರಿ, ನಂತರ ಹೊಸ ಕೋಡ್ ಪಡೆಯಿರಿ.",
+        en="Wait a little, then ask for a new code.",
+    ),
+    ErrorEntry(
+        code="otp_number_limit",
+        status=429,
+        kn="ಈ ಸಂಖ್ಯೆಗೆ ಹಲವು ಕೋಡ್‌ಗಳನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="Too many codes were sent to this number. Please try again after some time.",
+    ),
+    ErrorEntry(
+        code="otp_phone_limit",
+        status=429,
+        kn="ಈ ಫೋನ್‌ನಿಂದ ಹಲವು ಕೋಡ್‌ಗಳನ್ನು ಕೇಳಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="Too many codes were asked for on this phone. Please try again after some time.",
+    ),
+    ErrorEntry(
+        code="otp_address_limit",
+        status=429,
+        kn="ಈ ನೆಟ್‌ವರ್ಕ್‌ನಿಂದ ಹಲವು ಕೋಡ್‌ಗಳನ್ನು ಕೇಳಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="Too many codes were asked for from this network. Please try again after some time.",
     ),
     ErrorEntry(
         code="internal_error",

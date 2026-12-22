@@ -35,6 +35,9 @@ class ErrorBody(BaseModel):
         default=None,
         description="The single fields that are wrong, or the readiness checks that failed.",
     )
+    params: dict[str, int] | None = Field(
+        default=None, description="Numbers that belong in the sentence for this code."
+    )
 
 
 class ErrorResponse(BaseModel):

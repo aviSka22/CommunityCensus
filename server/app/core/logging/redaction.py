@@ -1,4 +1,4 @@
-"""Drop every log field whose key says that it could hold content.
+"""Drop every log field whose key says that it could hold content, and hide every token.
 
 A key is cut into words, so ``head_name``, ``mobileNumber`` and ``answers.q3`` are all caught.
 The list is strict on purpose: write ``error`` or ``reason`` where a code of ours is meant.
@@ -18,6 +18,8 @@ DENIED_WORDS = frozenset(
 
 _WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 _LONGEST_TEXT = 200
+# The access token, the refresh token and the upload credential begin like this (S05).
+_TOKEN = re.compile(r"cc[aru]_[A-Za-z0-9_-]*")
 
 
 def is_denied(key: str) -> bool:
@@ -37,4 +39,4 @@ def _redact(value: object) -> object:
         return [_redact(item) for item in value]
     if value is None or isinstance(value, bool | int | float):
         return value
-    return str(value)[:_LONGEST_TEXT]
+    return _TOKEN.sub("[secret]", str(value))[:_LONGEST_TEXT]

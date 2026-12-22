@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import os
 import secrets
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -30,7 +31,19 @@ STARTING_ENVIRONMENT = {
     "FILE_STORE_ENDPOINT": "https://127.0.0.1:1",
     "FILE_STORE_ACCESS_KEY": secrets.token_hex(8),
     "FILE_STORE_SECRET_KEY": secrets.token_hex(16),
+    "OTP_HASH_KEY": secrets.token_hex(32),
+    # The one that live accepts too. A test that sends a code has a provider of its own.
+    "OTP_PROVIDER": "msg91",
+    "MSG91_AUTH_KEY": secrets.token_hex(12),
+    "MSG91_TEMPLATE_KN": "synthetic-kn",
+    "MSG91_TEMPLATE_EN": "synthetic-en",
 }
+
+
+def system_environment() -> dict[str, str]:
+    """What a program needs of this machine to start at all, and nothing else."""
+    names = ("PATH", "HOME", "UV_SYSTEM_CERTS", "UV_CACHE_DIR")
+    return {name: os.environ[name] for name in names if name in os.environ}
 
 
 class MarkedValues(NamedTuple):
@@ -152,7 +165,9 @@ def standard_error() -> ErrorBodyCheck:
         assert set(body) == {"error"}
         error: dict[str, Any] = body["error"]
         assert {"code", "message", "request_id"} <= set(error)
-        assert set(error) <= {"code", "message", "request_id", "retry_after_seconds", "fields"}
+        assert set(error) <= {
+            "code", "message", "request_id", "retry_after_seconds", "fields", "params"
+        }  # fmt: skip
         assert set(error["message"]) == {"kn", "en"}
         assert error["message"]["kn"].strip()
         assert error["message"]["en"].strip()

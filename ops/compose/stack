@@ -55,6 +55,9 @@ ENV
 ENVIRONMENT=test
 DATABASE_URL_APP=postgresql://census_app:$app@$1/census
 IDENTIFIER_HASH_KEY=$hash_key
+OTP_HASH_KEY=$otp_key
+OTP_PROVIDER=standin
+OTP_STANDIN_OUTBOX_DIR=/tmp
 FILE_STORE_KIND=s3
 FILE_STORE_BUCKET=files
 FILE_STORE_ENDPOINT=http://$2
@@ -67,8 +70,8 @@ OFFSITE_SECRET_KEY=$offsite
 BACKUP_PUBLIC_KEY=$public
 ENV
   }
-  local hash_key
-  hash_key="$(secret)"
+  local hash_key otp_key
+  hash_key="$(secret)" otp_key="$(secret)"
   settings db:5432 store:7070 > server.env
   echo "DATABASE_URL_RELEASE=postgresql://census_release:$release@db:5432/census" > release.env
   echo "DATABASE_URL_ADMIN=postgresql://postgres:$admin@db:5432/census" > admin.env

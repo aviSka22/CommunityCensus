@@ -2,14 +2,16 @@
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from ipaddress import IPv4Network, IPv6Network
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, SecretStr
 
 type Environment = Literal["development", "test", "live"]
 type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 type FileStoreKind = Literal["local", "s3"]
+type OtpProvider = Literal["msg91", "standin"]
 
 
 def _is_postgres(address: SecretStr) -> SecretStr:
@@ -29,6 +31,7 @@ def _is_http(address: str | None) -> str | None:
 
 
 _HTTP = AfterValidator(_is_http)
+_LISTED = BeforeValidator(lambda given: [part.strip() for part in given.split(",")])
 # A person's own account name; the audit trail keeps it.
 _ACCOUNT_NAME = Field(pattern=r"^[a-z][a-z0-9._-]{1,62}$")
 _REGION = "us-east-1"
@@ -70,6 +73,10 @@ _OFFSITE = (
     "offsite_endpoint", "offsite_access_key", "offsite_secret_key", "backup_public_key",
     "backup_scratch_dir",
 )  # fmt: skip
+_OF_PROVIDER = {
+    "msg91": ("msg91_auth_key", "msg91_template_kn", "msg91_template_en"),
+    "standin": ("otp_standin_outbox_dir",),
+}
 
 
 class Settings(Declaring):
@@ -116,6 +123,28 @@ class Settings(Declaring):
         str | None, Declared("BACKUP_PUBLIC_KEY"), Field(pattern=r"^age1[0-9a-z]+$")
     ] = None
     backup_scratch_dir: Annotated[Path | None, Declared("BACKUP_SCRATCH_DIR")] = None
+    otp_hash_key: Annotated[
+        SecretStr,
+        Declared("OTP_HASH_KEY", required=True, secret=True),
+        Field(min_length=32),
+    ]
+    otp_provider: Annotated[OtpProvider, Declared("OTP_PROVIDER", required=True)]
+    msg91_auth_key: Annotated[SecretStr, Declared("MSG91_AUTH_KEY", secret=True)] = _NOT_SET
+    # The registered text in each language. Its variable is called "code".
+    msg91_template_kn: Annotated[str, Declared("MSG91_TEMPLATE_KN")] = ""
+    msg91_template_en: Annotated[str, Declared("MSG91_TEMPLATE_EN")] = ""
+    # The folder where the stand-in leaves its messages for tools/ops/otp-peek.
+    otp_standin_outbox_dir: Annotated[
+        Path | None, Declared("OTP_STANDIN_OUTBOX_DIR", development_only=True)
+    ] = None
+    # Eleven characters by which an Android phone knows that an SMS is for this app.
+    otp_sms_app_hash: Annotated[
+        str | None, Declared("OTP_SMS_APP_HASH"), Field(pattern=r"^[A-Za-z0-9+/]{11}$")
+    ] = None
+    # Only a request that comes from one of these may say for which address it comes.
+    trusted_balancers: Annotated[
+        tuple[IPv4Network | IPv6Network, ...], Declared("TRUSTED_BALANCERS"), _LISTED
+    ] = ()
     # Written by ops/deploy/deploy, so that a copy says which program made it.
     image_digest: Annotated[str | None, Declared("IMAGE_DIGEST")] = None
     log_level: Annotated[LogLevel, Declared("LOG_LEVEL")] = "INFO"
@@ -132,9 +161,16 @@ class Settings(Declaring):
             found += [f"{names[field]} is missing." for field in _FILE_STORE if field not in given]
         if "offsite_bucket" in given:
             found += [f"{names[field]} is missing." for field in _OFFSITE if field not in given]
+        found += [
+            f"{names[field]} is missing."
+            for field in _OF_PROVIDER.get(given.get("otp_provider", ""), ())
+            if field not in given
+        ]
         if ("tls_key_file" in given) != ("tls_cert_file" in given):
             found.append(f"{names['tls_key_file']} and {names['tls_cert_file']} go together.")
         if given.get("environment") == "live":
+            if given.get("otp_provider") == "standin":
+                found.append(f"{names['otp_provider']} may not be standin on live.")
             found += [
                 f"{names[field]} must begin with https:// on live."
                 for field in ("file_store_endpoint", "offsite_endpoint")
@@ -185,6 +221,19 @@ class OperatorSettings(Declaring):
         str,
         Declared("OPERATOR_ID", required=True),
         _ACCOUNT_NAME,
+    ]
+
+
+class StandinSettings(Declaring):
+    """What reads the stand-in's messages. On live it is refused with its folder's name."""
+
+    environment: Annotated[Environment, Declared("ENVIRONMENT", required=True)]
+    identifier_hash_key: Annotated[
+        SecretStr,
+        Declared("IDENTIFIER_HASH_KEY", required=True, secret=True),
+    ]
+    otp_standin_outbox_dir: Annotated[
+        Path, Declared("OTP_STANDIN_OUTBOX_DIR", required=True, development_only=True)
     ]
 
 

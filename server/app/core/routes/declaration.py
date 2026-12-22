@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.core.audit import ACTIONS
+from app.core.settings import KEYS
 
 type RouteClass = Literal["public", "member", "device-upload"]
 type Repeat = Literal["key", "natural", "none"]
@@ -21,6 +22,8 @@ class Declaration:
     audit: the action written on success; without one ``no_audit_reason`` says why.
     reads_named_record: it returns a record that names a person.
     test_only: it exists in development and test, and never on live.
+    answer_floor: the setting with the least time, in milliseconds, that every answer takes, so
+        that the time tells nothing. The request holds no connection while it waits.
     """
 
     route_class: RouteClass
@@ -31,6 +34,7 @@ class Declaration:
     no_audit_reason: str | None = None
     reads_named_record: bool = False
     test_only: bool = False
+    answer_floor: str | None = None
 
     def __post_init__(self) -> None:
         if self.write == (self.repeat == "none"):
@@ -43,6 +47,8 @@ class Declaration:
             raise ValueError(f"{self.audit} is not an action of the audit trail")
         if self.reads_named_record and self.audit is None:
             raise ValueError("a route that reads a named record writes an audit entry")
+        if self.answer_floor is not None and self.answer_floor not in KEYS:
+            raise ValueError(f"{self.answer_floor} is not a setting")
 
 
 _declarations: dict[Callable[..., object], Declaration] = {}
@@ -58,6 +64,7 @@ def declare[F: Callable[..., object]](
     no_audit_reason: str | None = None,
     reads_named_record: bool = False,
     test_only: bool = False,
+    answer_floor: str | None = None,
 ) -> Callable[[F], F]:
     """Stands directly above the function, below the router's own decorator."""
     declaration = Declaration(
@@ -69,6 +76,7 @@ def declare[F: Callable[..., object]](
         no_audit_reason=no_audit_reason,
         reads_named_record=reads_named_record,
         test_only=test_only,
+        answer_floor=answer_floor,
     )
 
     def remember(function: F) -> F:

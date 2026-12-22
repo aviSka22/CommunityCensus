@@ -60,6 +60,11 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 
 ## Conventions added during implementation
 
-- **An audit action** (S02) is one entry in `app/core/audit/actions.py`: its name (`noun.verb`), and each detail key with its kind: `ID`, `CODE`, `NUMBER`, `FLAG` or `ROUTE`. There is no kind for text, and a number has at most eight digits, so a mobile number cannot pass. Anything undeclared raises.
+- **An audit action** (S02) is one entry in `app/core/audit/actions.py`: its name (`noun.verb`), and each detail key with its kind: `ID`, `CODE`, `NUMBER`, `FLAG`, `SETTING` (a key of the `config` table), `KEYED_HASH` or `ROUTE`. There is no kind for text, and a number has at most eight digits, so a mobile number cannot pass. Anything undeclared raises.
 - **Writing** (S02): `audit.write(db, "action", subject=("kind", id), detail={...})` in the transaction of the change itself, so neither is stored without the other. The actor comes from the context: the gate names the member, the worker the system, a tool `OPERATOR_ID`. Nobody named is an error.
 - A refusal at the gate is written as `access.refused` with the actor `system`, because the caller is not known (S02).
+- **Who a member is** (S05): `app/core/routes/member_resolver.py` reads session, member and phone in one query and gives the handler `request.state.caller` with `member_id`, `device_id` and `session_id`. The five state answers and their order are in `session_state.py`, which the refresh route shares.
+- **Secrets that a phone holds** (S05) come from `app/core/tokens.py`: 32 random bytes with the prefix `cca_` (access), `ccr_` (refresh) or `ccu_` (upload credential), stored as SHA-256. The log hides whatever begins like one. A new kind of token gets a prefix there and in `app/core/logging/redaction.py`.
+- **The roles of a member** reach the access lifetime through `app.state.sessions.roles_of`, which gives none until S22.
+- **Lock order** (S05): the member's row, then codes, phones and sessions, then the audit trail. So a route writes its audit rows last.
+- The sign-in tests (`server/tests/signin/conftest.py`) search their log and audit trail for every number, code, token and credential they saw, after each test.

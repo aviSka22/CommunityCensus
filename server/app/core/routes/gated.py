@@ -5,8 +5,11 @@ gets a database session with ``db: Db``. It is committed before the answer leave
 an answer in hand has its effect in the database.
 """
 
+import asyncio
 import logging
+import time
 from collections.abc import Callable, Coroutine
+from functools import partial
 from typing import Annotated, Any, override
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -67,7 +70,8 @@ class GatedRoute(APIRoute):
             with acting_as(caller.actor()):
                 return await _in_one_transaction(request, self.declaration, handler)
 
-        return gated
+        floor = self.declaration.answer_floor if self.declaration else None
+        return gated if floor is None else _never_sooner(floor, gated)
 
 
 def _add_to_contract(declaration: Declaration, route: dict[str, Any]) -> None:
@@ -107,6 +111,30 @@ def _record_refusal(request: Request, reason: str) -> None:
         _logger.exception("refusal_not_recorded")
 
 
+def _never_sooner(floor: str, handler: _Handler) -> _Handler:
+    """Every answer, a refusal too, leaves when the floor has passed. Nothing is held till then."""
+
+    async def waiting(request: Request) -> Response:
+        started = time.monotonic()
+        try:
+            return await handler(request)
+        finally:
+            least: int = await run_in_threadpool(request.app.state.config_table.integer, floor)
+            await asyncio.sleep(started + least / 1000 - time.monotonic())
+
+    return waiting
+
+
+async def _answer(handler: _Handler, request: Request) -> Response:
+    """An error that keeps its work is an answer like any other, so the work is committed."""
+    try:
+        return await handler(request)
+    except ApiError as error:
+        if not error.keeps_work:
+            raise
+        return error.response()
+
+
 async def _in_one_transaction(
     request: Request, declaration: Declaration | None, handler: _Handler
 ) -> Response:
@@ -117,9 +145,9 @@ async def _in_one_transaction(
     try:
         if declaration is not None and declaration.repeat == "key":
             who = caller_key(request, request.state.caller)
-            response = await answer_once(request, db, who, handler)
+            response = await answer_once(request, db, who, partial(_answer, handler))
         else:
-            response = await handler(request)
+            response = await _answer(handler, request)
         if db.in_transaction():
             await run_in_threadpool(db.commit)
         return response

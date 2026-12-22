@@ -15,8 +15,12 @@ from app.core.db import checks, make_engine
 from app.core.errors import ErrorResponse, install_error_handlers
 from app.core.files import FileStore, make_file_store
 from app.core.request import RequestMiddleware, declare_client_headers, route_templates
-from app.core.routes import check_served_routes, closed
+from app.core.routes import check_served_routes, closed, member_of
 from app.core.settings import ConfigTable
+from app.modules.signin import routes as signin
+from app.modules.signin.otp import OtpService
+from app.modules.signin.sessions import SessionService, no_roles
+from app.modules.signin.sms import SmsProvider, make_sms_provider
 from migrations.upgrade import known_revisions
 
 # What any route can answer. Declared so that the contract holds our shape, not the framework's.
@@ -38,7 +42,7 @@ def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
         dependencies=[Depends(declare_client_headers)],
         responses=_ANY_ROUTE_ANSWERS,
     )
-    for module in (health.router, *extra):
+    for module in (health.router, signin.router, *extra):
         router.include_router(module)
     return router
 
@@ -67,8 +71,9 @@ def create_app(
     *,
     extra: Sequence[APIRouter] = (),
     file_store: FileStore | None = None,
+    sms_provider: SmsProvider | None = None,
 ) -> FastAPI:
-    """Opens no connection. ``extra`` and ``file_store`` are for tests only.
+    """Opens no connection. The arguments after the settings are for tests only.
 
     Refuses to build with a ``ConfigurationError`` or a ``RouteRefusedError``.
     """
@@ -89,8 +94,15 @@ def create_app(
     )
     app.state.config_table = ConfigTable(app.state.engine)
     app.state.file_store = file_store or make_file_store(settings)
-    # Both are closed until the stage that can tell who is calling (S05, S08).
-    app.state.resolvers = {"member": closed, "device-upload": closed}
+    app.state.otp = OtpService(
+        app.state.config_table,
+        sms_provider or make_sms_provider(settings),
+        settings.otp_hash_key,
+        settings.otp_sms_app_hash,
+    )
+    app.state.sessions = SessionService(app.state.config_table, no_roles)
+    # The second is closed until the stage that can tell who is calling (S08).
+    app.state.resolvers = {"member": member_of, "device-upload": closed}
     _add_readiness_checks(app, settings)
 
     install_error_handlers(app)

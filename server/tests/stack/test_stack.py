@@ -5,6 +5,7 @@ import os
 import secrets
 import ssl
 import subprocess
+import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,8 +18,9 @@ from tools.synthetic.generator import as_line, make_household
 from tools.synthetic.submissions import append_submissions
 
 from app.core import audit
-from app.core.actor import SYSTEM, acting_as
+from app.core.actor import SYSTEM, Actor, acting_as
 from app.core.db import transaction
+from app.modules.people.add_member import add_member
 from tests.stack.conftest import ROOT, in_stack, run
 from tests.stack_settings import FOLDER, container, from_host, image_in_service
 
@@ -148,6 +150,39 @@ def test_the_served_key_is_the_one_that_was_made(tmp_path: Path) -> None:
     assert run("ops/tls/key-hash", str(served)).strip() == held["key"]
     assert held["key"] != held["spare-key"]
     assert "ok    plain: no answer without TLS" in run(*SMOKE)
+
+
+def ask(path: str, body: dict[str, object], install_id: str) -> dict[str, object]:
+    """From outside, over TLS, as a phone does."""
+    said = run(
+        "curl", "--noproxy", "*", "--silent", "--show-error",
+        "--cacert", str(FOLDER / "authority.pem"), "--resolve", f"{NAME}:55444:127.0.0.1",
+        f"https://{NAME}:55444/v1/signin/{path}",
+        "--header", "Content-Type: application/json", "--header", f"X-Install-Id: {install_id}",
+        "--header", f"Idempotency-Key: {uuid.uuid4()}", "--data", json.dumps(body),
+    )  # fmt: skip
+    answer: dict[str, object] = json.loads(said)
+    assert "error" not in answer, answer
+    return answer
+
+
+def test_a_member_signs_in_with_a_code_of_the_stand_in(register: Engine) -> None:
+    mobile, install_id = f"0{secrets.randbelow(10**9):09}", str(uuid.uuid4())
+    with acting_as(Actor("technical", label="synthetic.operator")):
+        member_id = add_member(register, mobile, "Synthetika Udaharane", "kn")
+    assert ask("otp/request", {"mobile": mobile}, install_id)["resend_after_seconds"] == 30
+    reader = ("python", "-m", "app.modules.signin.sms.peek", "--mobile", mobile)
+    code = run("docker", "exec", container("api"), *reader).strip()
+    signed_in = ask(
+        "otp/verify",
+        {
+            "mobile": mobile, "code": code, "language": "kn", "has_upload_credential": False,
+            "platform": "android", "os_version": "14", "model": "Synthetic One",
+        },
+        install_id,
+    )  # fmt: skip
+    assert signed_in["member_id"] == str(member_id)
+    assert len(str(signed_in["device_code"])) == 4
 
 
 def test_status_tells_nothing_of_a_stored_row(register: Engine) -> None:

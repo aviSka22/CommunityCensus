@@ -72,7 +72,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S02](stages/S02-server-data-foundations.md) | Server data foundations: database, ledger, route registry, worker | IMPLEMENTED | S01 |
 | [S03](stages/S03-deployable-package-backup-scripts.md) | Deployable package, production-like stack, backup and restore scripts | IMPLEMENTED | S02 |
 | [S04](stages/S04-design-system-gallery.md) | Design system, language mechanics and the component gallery | IMPLEMENTED | S01 |
-| [S05](stages/S05-welcome-otp-sessions.md) | Welcome, language, OTP sign-in and sessions | PLANNED | S02, S04 |
+| [S05](stages/S05-welcome-otp-sessions.md) | Welcome, language, OTP sign-in and sessions | IN PROGRESS | S02, S04 |
 | [S06](stages/S06-encrypted-store-record-bytes.md) | Encrypted store, per-member database and record bytes | PLANNED | S04, S05 |
 | [S07](stages/S07-core-form-save.md) | The fixed core form and Save | PLANNED | S06 |
 | [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | PLANNED | S02, S05, S06 |

@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IN PROGRESS.** Begun 2026-12-22. S02 and S04 are IMPLEMENTED and lack only CI capacity, so this stage may start (ROADMAP rule 5).
 
 ## Goal and why it is needed
 
@@ -232,13 +232,13 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 
 ## Progress notes
 
-- [ ] 1 Migration
-- [ ] 2 Member-entry script
-- [ ] 3 SMS providers and `otp-peek`
-- [ ] 4 OTP request
-- [ ] 5 OTP verify, device and credential
-- [ ] 6 Session service
-- [ ] 7 Member resolver
+- [x] 1 Migration
+- [x] 2 Member-entry script
+- [x] 3 SMS providers and `otp-peek`
+- [x] 4 OTP request
+- [x] 5 OTP verify, device and credential
+- [x] 6 Session service
+- [x] 7 Member resolver
 - [ ] 8 Network client
 - [ ] 9 Session store and first-run rule
 - [ ] 10 Root navigator and gates
@@ -249,6 +249,21 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Engineering choices made here, each open to change:
+
+- "30, then 60" is two settings: `otp_resend_wait_seconds` and `otp_resend_wait_later_seconds`. An audit entry names a setting as one of the declared keys, because `otp_sends_per_number_15min` holds digits.
+- Old shell rows of `member` and `device` keep empty columns: nothing true could be filled in. `NOT VALID` constraints ask every new or changed row for the number, the installation and the code.
+- An error can keep its work (`ApiError(…, keeps_work=True)`): a counted wrong try, a cancelled code and the audit row stay, although the answer is an error. `code_wrong` carries `tries_left` in the new optional `params` of the error shape.
+- The database's time decides everywhere. Its tests make rows older; there is no second, fake clock that the queries would not see.
+- A failed send counts towards the limits, because a provider that answers late may have sent the SMS. After six tries in a long outage a number waits until the next day; S24's second provider makes that rarer.
+- A number already used on a phone or address is not one more "different number". An address limit ignores a number from the moment it signs in.
+- MSG91 is asked through its route for registered texts (`/api/v5/flow`): its one-time-code route takes the number and the key in the address. Its documentation could not be reached from the session; the request follows MSG91's own published package, and the [X] check proves it. It is called with `urllib3`, which `boto3` already brings.
+- The SMS goes out in the member's language, so there are two registered texts. The app's hash for Android's autofill is a setting, because it depends on the signing key.
+- The request holds its database connection while the SMS is sent, at most 5 seconds. It holds no lock that another number needs.
+- A second `POST /v1/signin/end` answers `session_expired`: the gate refuses an ended session before the route is reached. It changes nothing, so the phone takes it as done.
+- A refresh token that fell out of `refresh_pending` (more than 10 lost replies) is forgotten, not retired: it opens nothing and ends nothing.
+- A phone that sends the IDs of another number is not believed about its device ID or code either.
 
 Session log (newest first):
 
