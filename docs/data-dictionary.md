@@ -779,7 +779,7 @@ The same for the aliases of that route.
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 4** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 5** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -914,6 +914,16 @@ One row: how far the phone has asked for the versions of the form (S10).
 | `only_row` | integer | no | Primary key. Always 1 |
 | `marker` | integer | no | The server's marker of the last page that was stored. It changes only in the transaction of that page |
 | `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
+
+### Phone: `place_recent`
+
+The villages and wards that the member has chosen, for the top of the list when they look for one in that taluk again (S14). Written after Save. It is a help and no record: where it cannot be read or written, only that help is missing.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `area_id` | text | no | Primary key. The ID of the village or ward |
+| `taluk_id` | text | no | The ID of the taluk that it lies in |
+| `used_at` | text | no | When it was chosen last |
 
 ### What the phone's database itself refuses
 

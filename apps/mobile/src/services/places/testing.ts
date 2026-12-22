@@ -161,8 +161,11 @@ export class FakePlaces {
     }
   }
 
-  named(name: string): PlaceSent {
-    const place = [...this.#places.values()].find(({ name_en }) => name_en === name);
+  /** The first one of this name. A district and its taluk are often called the same. */
+  named(name: string, level?: PlaceSent['level']): PlaceSent {
+    const place = [...this.#places.values()].find(
+      (one) => one.name_en === name && (level ?? one.level) === one.level,
+    );
     if (place === undefined) throw new Error(`No place is called ${name}.`);
     return place;
   }

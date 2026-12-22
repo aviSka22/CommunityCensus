@@ -265,3 +265,34 @@ describe('the versions of the form', () => {
     expect(await references(later)).toEqual(['K7FM-0001']);
   });
 });
+
+describe('the villages that were chosen before', () => {
+  const recentIn = (store: LocalStore) => store.recentPlaces().inTaluk(PLACE.taluk_id);
+
+  it('are those in the file of who is signed in, and none for nobody', async () => {
+    const phone = new Phone();
+    const { auth, store } = await start(phone);
+    await store.recentPlaces().note(PLACE);
+    expect(await recentIn(store)).toEqual([]);
+    await signIn(phone, auth, ANNA);
+    await store.recentPlaces().note(PLACE);
+    expect(await recentIn(store)).toEqual([PLACE.village_id]);
+    await signIn(phone, auth, BINA);
+    expect(await recentIn(store)).toEqual([]);
+    await signIn(phone, auth, ANNA);
+    expect(await recentIn(store)).toEqual([PLACE.village_id]);
+    expect(await recentIn((await start(phone)).store)).toEqual([PLACE.village_id]);
+  });
+
+  it('that have no table keep nobody from collecting', async () => {
+    const phone = new Phone();
+    const older = await openStoreOn(phone.disk, ANNA, STEPS.slice(0, 4));
+    await older.member.database.close();
+    const { auth, store } = await start(phone);
+    phone.disk.fault = failing(/CREATE TABLE place_recent/);
+    await signIn(phone, auth, ANNA);
+    await store.recentPlaces().note(PLACE);
+    expect(await recentIn(store)).toEqual([]);
+    expect((await saveOne(store)).reference).toBe('K7FM-0001');
+  });
+});
