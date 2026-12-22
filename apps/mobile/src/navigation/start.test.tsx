@@ -7,6 +7,7 @@ import { choose } from '@/dev/render';
 import {
   assemble,
   connect,
+  loadPages,
   openApp as open,
   press,
   running,
@@ -22,6 +23,7 @@ jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+loadPages();
 
 const go = (address: '/' | '/mobile' | '/otp' | '/not-invited') =>
   act(() => router.navigate(address));

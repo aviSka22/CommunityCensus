@@ -5,7 +5,17 @@ import { renderRouter } from 'expo-router/testing-library';
 import { fillForm, givenHousehold } from '@/dev/fill/fill-form';
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { connect, openApp, press, running, signInOn, tap, type, user } from '@/dev/whole-app';
+import {
+  connect,
+  loadPages,
+  openApp,
+  press,
+  running,
+  signInOn,
+  tap,
+  type,
+  user,
+} from '@/dev/whole-app';
 import { find, list } from '@/services/places';
 import { syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
@@ -17,6 +27,7 @@ jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+loadPages();
 
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const [family] = syntheticHouseholds(1);
