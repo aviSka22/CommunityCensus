@@ -2,7 +2,8 @@
 # The sync tests: the app's own store and sender on this machine against the real server, with
 # failures on both sides and between them (docs/stages/S09, tier 1).
 #
-#   tools/fault-injection/run                     on a fresh stack, thrown away at the end, as in CI
+#   tools/fault-injection/run                     on a fresh stack, thrown away at the end, as in CI;
+#                                                 then its nightly copy is restored and compared
 #   tools/fault-injection/run --here [<file>...]  on the stack that is up: everything, or these files
 #
 # For --here: FAULT_SWITCHES_ENABLED=true ops/compose/stack up. It adds synthetic members to that
@@ -43,3 +44,8 @@ export TMPDIR="$folder" NODE_COMPILE_CACHE="$folder/compiled"
 ops/compose/stack run \
   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   --import ./apps/mobile/src/storage/node/typescript.mjs --test --test-isolation=none "$@"
+
+if [[ -n "$is_ours" ]]; then
+  # What the phones sent is in the copy: every table, the last ledger entry, its hash and the chain.
+  (cd server && uv run --locked pytest -q --numprocesses 0 tests/stack -k copied_while_it_grows)
+fi
