@@ -1,5 +1,5 @@
-import { tidyText } from '@/services/record-store/serialise';
 import type { Answer, Answers, Place, YesOrNo } from '@/services/record-store/types';
+import { normaliseForSave } from '@/services/text/normalise';
 
 import { CONSENT, COUNT, HOUSEHOLD, isAsked, type Page, type Question } from './fixed-form';
 
@@ -18,7 +18,7 @@ const TEN_DIGITS = /^\d{10}$/;
 
 /** A text of nothing but spaces answers nothing. */
 export const isGiven = (answer: Answer | undefined): boolean =>
-  typeof answer === 'string' ? tidyText(answer) !== '' : (answer ?? null) !== null;
+  typeof answer === 'string' ? normaliseForSave(answer) !== '' : (answer ?? null) !== null;
 
 /** What is wrong with one answer, or null. */
 export function problemOf(question: Question, answers: Answers): Problem | null {

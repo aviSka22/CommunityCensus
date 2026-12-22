@@ -1,5 +1,5 @@
 import vectors from './format-vectors.json';
-import { formatterFor, formatNumber, toLatinDigits } from './index';
+import { formatterFor, formatNumber } from './index';
 
 const LANGUAGES = ['en', 'kn'] as const;
 const LOCAL_PARTS = [
@@ -48,8 +48,4 @@ it('asks the phone neither for its zone nor for its own formats', () => {
   } finally {
     for (const spy of [...asked, numberAsked]) spy.mockRestore();
   }
-});
-
-it.each(vectors.digits as [string, string][])('%s is stored as %s', (typed, stored) => {
-  expect(toLatinDigits(typed)).toBe(stored);
 });

@@ -1,15 +1,15 @@
 /**
  * The import rules of S01 (system-overview section 2) and S04.
  *
- * 1. The record store and the sync engine run without a phone, so they import nothing from
- *    React Native or Expo.
+ * 1. The record store, the sync engine, the form engine and the rules for text run without a
+ *    phone, so they import nothing from React Native or Expo.
  * 2. A screen never reaches past the services to storage or the network.
  * 3. The preferences file is not encrypted, so only the modules listed here may import its store.
  *    A stage that adds a flag adds its module, and says there why the flag is not personal.
  * 4. Only the network client talks to a server (S05).
  */
 const HEADLESS_MESSAGE =
-  'The record store and the sync engine import nothing from React Native or Expo. Take it as an interface.';
+  'This service imports nothing from React Native or Expo. Take it as an interface.';
 const PREFERENCES_MESSAGE =
   'The preferences file is not encrypted and holds no personal data. Only the modules listed in eslint/boundaries.mjs import it.';
 const MAY_IMPORT_PREFERENCES = [
@@ -22,7 +22,9 @@ const SCREEN_MESSAGE = 'A screen never imports storage or the network. Go throug
 
 const headless = {
   name: 'communitycensus/headless-services',
-  files: ['src/services/record-store/**/*.{ts,tsx}', 'src/services/sync/**/*.{ts,tsx}'],
+  files: ['record-store', 'sync', 'form-engine', 'text'].map(
+    (service) => `src/services/${service}/**/*.{ts,tsx}`,
+  ),
   rules: {
     'no-restricted-imports': [
       'error',

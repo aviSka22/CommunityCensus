@@ -6,12 +6,3 @@ export function formatNumber(value: number): string {
   const grouped = rest === '' ? lastThree : `${rest},${lastThree}`;
   return `${value < 0 ? '-' : ''}${grouped}${fraction === undefined ? '' : `.${fraction}`}`;
 }
-
-const KANNADA_ZERO = 0x0ce6;
-
-/** Kannada digits, which a Kannada keyboard gives, become the digits that the app stores. */
-export function toLatinDigits(text: string): string {
-  return text.replaceAll(/[೦-೯]/g, (digit) =>
-    String((digit.codePointAt(0) as number) - KANNADA_ZERO),
-  );
-}

@@ -2,12 +2,12 @@
 import { rulesBroken } from './lint-fixture';
 
 describe('import rules', () => {
-  it.each(['src/services/record-store/example.ts', 'src/services/sync/engine/example.ts'])(
-    'refuses React Native in %s',
-    (asPath) => {
-      expect(rulesBroken('headless-imports-react-native.ts', asPath)).toEqual([
-        'no-restricted-imports',
-      ]);
+  it.each(['record-store', 'sync/engine', 'form-engine', 'text'])(
+    'refuses React Native in the service %s',
+    (service) => {
+      expect(
+        rulesBroken('headless-imports-react-native.ts', `src/services/${service}/example.ts`),
+      ).toEqual(['no-restricted-imports']);
     },
   );
 

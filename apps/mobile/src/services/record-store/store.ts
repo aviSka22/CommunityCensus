@@ -1,3 +1,4 @@
+import { normaliseForSave } from '@/services/text/normalise';
 import type { Transaction } from '@/storage/database';
 import { countWaiting, type OpenMember } from '@/storage/member-files';
 import { StorageError, type Clock, type Random, type Sha256 } from '@/storage/ports';
@@ -8,7 +9,7 @@ import { move } from './moves';
 import { readStatus, writeStatus } from './phone-status';
 import { nextCount, referenceOf } from './reference';
 import { createSending, type Sending } from './sending';
-import { BYTE_FORMAT, NotRecordable, recordBytes, tidyText } from './serialise';
+import { BYTE_FORMAT, NotRecordable, recordBytes } from './serialise';
 import type {
   Answer,
   Answers,
@@ -237,7 +238,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
       state,
       rev,
       formVersion,
-      typeof headName === 'string' ? tidyText(headName) : null,
+      typeof headName === 'string' ? normaliseForSave(headName) : null,
       place.village_id,
       savedAt,
       savedAt,

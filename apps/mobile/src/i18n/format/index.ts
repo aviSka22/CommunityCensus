@@ -2,7 +2,7 @@ import { translate, type Language, type TextKey, type Words } from '../translate
 
 import { formatNumber } from './number';
 
-export { formatNumber, toLatinDigits } from './number';
+export { formatNumber } from './number';
 
 const INDIAN_TIME_MS = (5 * 60 + 30) * 60 * 1000;
 const NOON = 12;

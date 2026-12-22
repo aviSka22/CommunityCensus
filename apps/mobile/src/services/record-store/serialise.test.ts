@@ -5,7 +5,9 @@ import { join } from 'node:path';
 
 import Ajv2020 from 'ajv/dist/2020';
 
-import { NotRecordable, recordBytes, tidyText } from './serialise';
+import { normaliseForSave } from '@/services/text/normalise';
+
+import { NotRecordable, recordBytes } from './serialise';
 import type { RecordContent } from './types';
 
 const REFERENCE = join(__dirname, '../../../../../data/reference');
@@ -142,8 +144,8 @@ it('tidies a text that is tidy into itself', () => {
   for (const { content, bytes } of vectors) {
     const name = (JSON.parse(bytes) as RecordContent).answers['head_name'];
     if (typeof name !== 'string') continue;
-    expect(tidyText(name)).toBe(name);
-    expect(tidyText(content.answers['head_name'] as string)).toBe(name);
+    expect(normaliseForSave(name)).toBe(name);
+    expect(normaliseForSave(content.answers['head_name'] as string)).toBe(name);
   }
 });
 

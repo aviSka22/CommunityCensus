@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "about": "The comparison key says when two texts are the same name although they were typed differently (docs/architecture/data-model.md, section 7). The phone and the server each make it, and both are held to these lines. Signs that cannot be seen, and signs typed in parts, are written as \\u escapes.",
+  "vectors": [
+    { "input": "K.R. Pet", "key": "kr pet", "note": "full stops go, and capitals become small" },
+    { "input": "kr pet", "key": "kr pet", "note": "the same place, typed quickly" },
+    { "input": "KR PET", "key": "kr pet", "note": "the same place, in capitals" },
+    { "input": "K. R. Pet", "key": "k r pet", "note": "a space stays, so this is another key" },
+    { "input": "Ramesha", "key": "ramesha", "note": "a name in Latin letters" },
+    { "input": "ramesha.", "key": "ramesha", "note": "the same name with a stray full stop" },
+    { "input": "Hosa-Halli No. 2", "key": "hosa-halli no 2", "note": "a hyphen and a digit stay" },
+    { "input": "JOS\u00c9", "key": "jos\u00e9", "note": "a Latin letter with an accent, in one piece" },
+    { "input": "JOSE\u0301", "key": "jos\u00e9", "note": "the same letter, typed in two parts" },
+    { "input": "Raj\u200cKumar", "key": "rajkumar", "note": "a joiner among Latin letters" },
+
+    { "input": "ರಮೇಶ", "key": "ರಮೇಶ", "note": "a name in Kannada stays as it is" },
+    { "input": "ರಮ\u0cc6\u0cd5ಶ", "key": "ರಮೇಶ", "note": "the vowel sign EE, typed in two parts" },
+    { "input": "ಸೀತಾ", "key": "ಸೀತಾ", "note": "the vowel sign II, in one piece" },
+    { "input": "ಸ\u0cbf\u0cd5ತಾ", "key": "ಸೀತಾ", "note": "the vowel sign II, typed in two parts" },
+    { "input": "ಮೈಸೂರು", "key": "ಮೈಸೂರು", "note": "the vowel sign AI, in one piece" },
+    { "input": "ಮ\u0cc6\u0cd6ಸೂರು", "key": "ಮೈಸೂರು", "note": "the vowel sign AI, typed in two parts" },
+    { "input": "ಕೊಪ್ಪ", "key": "ಕೊಪ್ಪ", "note": "the vowel sign O, in one piece" },
+    { "input": "ಕ\u0cc6\u0cc2ಪ್ಪ", "key": "ಕೊಪ್ಪ", "note": "the vowel sign O, typed in two parts" },
+    { "input": "ಲೋಕೇಶ", "key": "ಲೋಕೇಶ", "note": "the vowel sign OO, in one piece" },
+    { "input": "ಲ\u0cca\u0cd5ಕೇಶ", "key": "ಲೋಕೇಶ", "note": "the vowel sign OO, typed in two parts" },
+    { "input": "ಲ\u0cc6\u0cc2\u0cd5ಕ\u0cc6\u0cd5ಶ", "key": "ಲೋಕೇಶ", "note": "the vowel sign OO, typed in three parts" },
+    { "input": "ಫ\u0ccd\u0cbcಿ", "key": "ಫ\u0cbc\u0ccdಿ", "note": "two signs of one letter, typed in the other order" },
+
+    { "input": "ರಾಜ್ಕುಮಾರ್", "key": "ರಾಜ್ಕುಮಾರ್", "note": "without a joiner" },
+    { "input": "ರಾಜ್\u200cಕುಮಾರ್", "key": "ರಾಜ್ಕುಮಾರ್", "note": "the same name with a zero-width non-joiner" },
+    { "input": "ರಾಜ್\u200dಕುಮಾರ್", "key": "ರಾಜ್ಕುಮಾರ್", "note": "the same name with a zero-width joiner" },
+    { "input": "ರ\u200d್ಯಾವಣಿಗೆ", "key": "ರ್ಯಾವಣಿಗೆ", "note": "a joiner between a letter and its sign" },
+    { "input": "ಎಸ್\u200cಎಸ್\u200cಎಲ್\u200cಸಿ", "key": "ಎಸ್ಎಸ್ಎಲ್ಸಿ", "note": "several joiners" },
+    { "input": "ಕ\u0cc6\u200c\u0cc2ಪ್ಪ", "key": "ಕೊಪ್ಪ", "note": "a joiner between the two parts of a vowel sign" },
+    { "input": "\u200c\u200d", "key": "", "note": "nothing but joiners" },
+
+    { "input": "ಕೆ.ಆರ್. ಪೇಟೆ", "key": "ಕೆಆರ್ ಪೇಟೆ", "note": "initials with full stops" },
+    { "input": "ಕೆಆರ್ ಪೇಟೆ", "key": "ಕೆಆರ್ ಪೇಟೆ", "note": "the same place without them" },
+    { "input": "ಎಂ. ರವಿ", "key": "ಎಂ ರವಿ", "note": "one initial and a name" },
+    { "input": "...", "key": "", "note": "nothing but full stops" },
+
+    { "input": "Mysuru", "key": "mysuru", "note": "the same place as in Kannada, and never the same key" },
+    { "input": "ರವಿ Kumar", "key": "ರವಿ kumar", "note": "two scripts in one name" },
+    { "input": "ವಾರ್ಡ್ ೧೨", "key": "ವಾರ್ಡ್ ೧೨", "note": "Kannada digits stay Kannada digits" },
+    { "input": "ದೊಡ್ಡ  ಹಳ್ಳಿ", "key": "ದೊಡ್ಡ  ಹಳ್ಳಿ", "note": "spaces are put right at Save, not here" },
+    { "input": "", "key": "", "note": "no text" }
+  ]
+}
