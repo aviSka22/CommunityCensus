@@ -64,6 +64,12 @@ _KEYS = (
     Key("access_token_minutes_senior", default=60, least=5, most=1440),
     Key("refresh_pending_max", default=10, least=2, most=100),
     Key("refresh_idle_days", default=30, least=1, most=365),
+    # Sending: sync-protocol.md section 4. Released apps rely on the two sizes, so they may be
+    # raised and never lowered: a record above them would never arrive.
+    Key("sync_max_items", default=20, least=20, most=100),
+    Key("sync_max_item_bytes", default=262_144, least=262_144, most=1_048_576),
+    Key("sync_lock_wait_ms", default=5000, least=100, most=20_000),
+    Key("sync_busy_retry_seconds", default=30, least=1, most=3600),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

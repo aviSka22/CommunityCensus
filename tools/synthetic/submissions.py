@@ -1,12 +1,13 @@
-"""Store synthetic households as submissions, each through the ledger service.
+"""Store synthetic households as submissions, each through the ledger service and nothing else.
 
-They stand in for what a phone sends until the sync route exists (S08).
+For the tests of the ledger, the audit trail and the backups, which need many entries and no
+register. What a phone sends goes through the sync route instead (``tests/sync``).
 """
 
 import hashlib
 import uuid
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, TextClause, text
 
 from app.core.actor import Actor
 from app.core.db import transaction
@@ -14,11 +15,13 @@ from app.modules.ledger import append
 from tools.synthetic.generator import as_line, make_household
 from tools.synthetic.members import add_member
 
-_SUBMISSION = text("""
+SUBMISSION = text("""
     INSERT INTO submission
-        (record_id, rev, payload, payload_hash, device_id, member_id, received_at, ledger_no)
+        (record_id, rev, payload, payload_hash, device_id, member_id, received_at, ledger_no,
+         auth_mode)
     VALUES
-        (:record_id, 1, :payload, :payload_hash, :device_id, :member_id, :received_at, :ledger_no)
+        (:record_id, 1, :payload, :payload_hash, :device_id, :member_id, :received_at, :ledger_no,
+         'session')
 """)
 
 
@@ -35,8 +38,13 @@ def _ids_of(seed: int) -> tuple[uuid.UUID, uuid.UUID]:
     )
 
 
-def append_submissions(engine: Engine, seed: int, count: int, start: int = 0) -> list[int]:
-    """One transaction for each household, as the sync route will do it. Gives the numbers."""
+def append_submissions(
+    engine: Engine, seed: int, count: int, start: int = 0, statement: TextClause = SUBMISSION
+) -> list[int]:
+    """One transaction for each household, as the sync route does it. Gives the numbers.
+
+    ``statement`` is for a database at an older revision, whose table has fewer columns.
+    """
     member, device = _ids_of(seed)
     phone = Actor("member", id=member, device_id=device)
     with transaction(engine) as db:
@@ -56,7 +64,7 @@ def append_submissions(engine: Engine, seed: int, count: int, start: int = 0) ->
                 actor=phone,
             )
             db.execute(
-                _SUBMISSION,
+                statement,
                 {
                     "record_id": record_id,
                     "payload": payload,

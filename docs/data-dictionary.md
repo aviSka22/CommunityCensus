@@ -41,8 +41,33 @@ Rights: SELECT, INSERT
 | `erased` | boolean | no | True once the bytes are the marker |
 | `erased_at` | timestamp with time zone | yes | Set exactly when `erased` is true |
 | `erasure_request_id` | uuid | yes | The approved request |
+| `auth_mode` | text | yes | How it came: `session`, or `credential` for the upload credential alone. Every row since S08 has one |
+| `arrival_hold_reason` | text | yes | Why it was held when it came: `not_bound_phone`, `member_inactive`, `no_live_sign_in` or, for the closure tools, `after_close`. Empty when it was not |
 
-The database refuses a row whose bytes do not match `payload_hash`, unless `erased` is true.
+The database refuses a row whose bytes do not match `payload_hash`, unless `erased` is true. With the last two columns a row says everything that the projector is told, so a rebuild gives the same register (S43).
+
+### `receipt_log`
+
+The one signed receipt of each submission, as it was sent and is sent again (S08). Added only.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | bigint | no | Numbered by the database; may have gaps |
+| `record_id` | uuid | no | `submission.record_id`. Once only |
+| `rev` | integer | no | As in `submission`, like the next two |
+| `payload_hash` | text | no | |
+| `ledger_no` | bigint | no | Its entry: `ledger_entry` |
+| `ledger_epoch` | integer | no | The entry's epoch |
+| `server_time` | timestamp with time zone | no | The time inside the receipt: the entry's `at` |
+| `key_id` | text | no | Which key signed: the first 16 characters of the SHA-256 of the public key |
+| `signature` | text | no | Ed25519 over the signed text, in base64 |
+| `answer` | text | no | `received` or `held`: the first answer to the phone |
+| `hold_reason` | text | yes | Set exactly when the answer was `held` |
+| `member_id` | uuid | no | `member` |
+| `device_id` | uuid | no | `device` |
+| `issued_at` | timestamp with time zone | no | |
 
 ### `ledger_entry`
 
@@ -117,6 +142,8 @@ Rights: SELECT, INSERT, UPDATE
 | `form_version` | integer | yes | |
 | `added_answers` | jsonb | yes | Answers to questions added later, by question code |
 | `ledger_no` | bigint | no | The entry last applied |
+| `flags` | text[] | no | The soft checks that the phone found, as codes in order. `{}` when there are none |
+| `at_home` | boolean | yes | The family was met at their home (PA-39). Empty when the bytes do not say |
 
 A record that cannot be read fills only the columns that may not be empty and `hold_reason` (PA-51).
 
@@ -145,6 +172,37 @@ Rights: SELECT, INSERT, UPDATE
 | `age_stated` | integer | yes | Years, when no birth date is known |
 | `mobile` | text | yes | In full |
 | `added_answers` | jsonb | yes | As in `household` |
+
+### `household_version`
+
+The row of `household` after each event that changed it. The state at ledger number H is the version with the highest number at or below H (ADR-0045). Added only; the erasure function alone may turn values inside `data` into null.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `household_id` | uuid | no | `household` |
+| `version` | integer | no | 1, 2, 3 … without a gap |
+| `ledger_no` | bigint | no | The entry that made it: `ledger_entry` |
+| `event_type` | text | no | As in `ledger_entry` |
+| `at` | timestamp with time zone | no | The entry's `at` |
+| `data` | jsonb | no | The whole row as written, by column |
+
+### `person_version`
+
+The same for `person`.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `person_id` | uuid | no | `person` |
+| `version` | integer | no | 1, 2, 3 … without a gap |
+| `household_id` | uuid | no | `household` |
+| `ledger_no` | bigint | no | `ledger_entry` |
+| `event_type` | text | no | |
+| `at` | timestamp with time zone | no | |
+| `data` | jsonb | no | |
 
 ## People and access
 
@@ -307,7 +365,7 @@ Rights: SELECT, INSERT, UPDATE
 | `updated_at` | timestamp with time zone | no | |
 | `updated_by` | text | no | The operator's account name, or `migration` |
 
-The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10.
+The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30).
 
 ### `job`
 
@@ -371,6 +429,9 @@ Rights: SELECT, INSERT
 | --- | --- | --- |
 | `submission_append_only` | `submission` | DELETE and TRUNCATE |
 | `submission_only_erasure` | `submission` | Every UPDATE but the one of the erasure function |
+| `receipt_log_append_only` | `receipt_log` | UPDATE, DELETE and TRUNCATE |
+| `household_version_append_only`, `person_version_append_only` | the table of that name | DELETE and TRUNCATE |
+| `household_version_only_blanking`, `person_version_only_blanking` | the table of that name | Every UPDATE but the one of the erasure function, which only turns values inside `data` into null |
 | `ledger_entry_append_only` | `ledger_entry` | UPDATE, DELETE and TRUNCATE |
 | `audit_event_append_only` | `audit_event` | UPDATE, DELETE and TRUNCATE |
 | `backup_run_append_only` | `backup_run` | UPDATE, DELETE and TRUNCATE |

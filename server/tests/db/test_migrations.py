@@ -109,6 +109,15 @@ def facts(engine: Engine) -> list[tuple[object, ...]]:
         return [tuple(row) for row in rows]
 
 
+# As the first revision has it, before any later one added a column.
+_FIRST_SUBMISSION = text("""
+    INSERT INTO submission
+        (record_id, rev, payload, payload_hash, device_id, member_id, received_at, ledger_no)
+    VALUES
+        (:record_id, 1, :payload, :payload_hash, :device_id, :member_id, :received_at, :ledger_no)
+""")
+
+
 def test_records_stored_under_the_first_revision_survive_every_later_one() -> None:
     with new_database() as database:
         prepare(database, known_revisions()[0])
@@ -118,7 +127,7 @@ def test_records_stored_under_the_first_revision_survive_every_later_one() -> No
             ids = {"member": phone.id, "device": phone.device_id}
             db.execute(text("INSERT INTO member (id) VALUES (:member)"), ids)
             db.execute(text("INSERT INTO device (id, member_id) VALUES (:device, :member)"), ids)
-        append_submissions(engine, seed=3, count=200)
+        append_submissions(engine, seed=3, count=200, statement=_FIRST_SUBMISSION)
         before = facts(engine)
         upgrade(database.release)
         assert len(before) == 200
