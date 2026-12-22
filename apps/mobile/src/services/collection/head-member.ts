@@ -24,13 +24,16 @@ export const nameHead =
 
 /**
  * For content that holds the name with the household: a draft of Phase 1, which knows no persons,
- * and a record, which says it twice. The name that the head has already stands.
+ * and a record, which says it twice. The name that the head has already stands. Where there are
+ * people and none of them is the head, it is for the member to say who is (`no_head`).
  */
 export const withHeadOnce =
   (headId: string, today: string): Act =>
   (content) => {
     const { [CORE.headName]: name = null } = content.answers;
-    const own = headOf(content.persons)?.answers[CORE.name] ?? null;
-    if (isEmpty(name)) return content;
+    const { persons } = content;
+    const head = headOf(persons);
+    if (isEmpty(name) || (head === undefined && persons.length > 0)) return content;
+    const own = head?.answers[CORE.name] ?? null;
     return nameHead(isEmpty(own) ? name : own, headId, today)(content);
   };

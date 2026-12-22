@@ -9,6 +9,7 @@ import type { PhoneFolder } from '@/storage/node/phone';
 
 import { createCollection } from './flow';
 import type { Page } from './pages';
+import { whoCanAnswer } from './people';
 import { createTiming } from './timing';
 import type { Collection } from './types';
 
@@ -124,17 +125,25 @@ const FILL: Readonly<Record<Page, (flow: Collection, family: Family) => void>> =
     flow.setPeople(people.length);
     flow.state().persons.forEach(({ id }, at) => answerFor(flow, id, people[at] ?? {}));
   },
-  /** The head stands there already. */
-  respondent: () => undefined,
+  /** The head stands there already, or everyone where nobody is 18. */
+  respondent(flow) {
+    const { answers, persons, today } = flow.state();
+    if (answers['respondent'] !== null) return;
+    flow.answer('respondent', whoCanAnswer(persons, today)[0]?.id ?? null);
+  },
   review: () => undefined,
 };
 
-/** From wherever the form stands up to a page, with the answers of a family. */
+/** The answers of a family to what the page asks. */
+export const fillPage = (flow: Collection, family = familyOf(5)): void =>
+  FILL[flow.state().page](flow, family);
+
+/** From wherever the form stands up to a page. */
 export async function fillUpTo({ flow }: App, until: Page, family = familyOf(5)): Promise<void> {
   await flow.start();
   while (flow.state().page !== until) {
     const { page } = flow.state();
-    FILL[page](flow, family);
+    fillPage(flow, family);
     await flow.next();
     if (flow.state().page === page) {
       throw new Error(`The form stays at ${page}: ${JSON.stringify(problemsOf(flow))}`);

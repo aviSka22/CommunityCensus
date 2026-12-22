@@ -62,9 +62,14 @@ describe('content that holds the name with the household', () => {
     ]);
   });
 
-  it('is left as it is where there is no name', () => {
-    expect(withHeadOnce(ID, TODAY)(NOBODY)).toBe(NOBODY);
+  it('is left as it is where there is no name, or nobody of those there is the head', () => {
     const blank = { answers: { head_name: '' }, persons: [] };
-    expect(withHeadOnce(ID, TODAY)(blank)).toBe(blank);
+    const headless = {
+      answers: { head_name: 'Sample' },
+      persons: [{ id: 'p2', answers: { relation: 'son' } }],
+    };
+    for (const content of [NOBODY, blank, headless]) {
+      expect(withHeadOnce(ID, TODAY)(content)).toBe(content);
+    }
   });
 });
