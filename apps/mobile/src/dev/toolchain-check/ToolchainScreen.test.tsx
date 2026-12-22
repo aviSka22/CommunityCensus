@@ -14,6 +14,18 @@ jest.mock('@/services/app-info', () => ({ readAppInfo: () => mockInfo }));
 jest.mock('@/services/auth', () => ({
   auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
 }));
+jest.mock('@/services/collection', () => ({
+  collection: { timing: { taken: () => ({ add_household: [310], step: [90, 70], save: [] }) } },
+}));
+jest.mock('@/services/local-store', () => ({
+  localStore: {
+    records: () => ({
+      verifyAllHashes: () => Promise.resolve({ looked: 20, wrong: [] }),
+      listRecords: () => Promise.resolve(Array.from({ length: 20 })),
+      listDrafts: () => Promise.resolve([{ step: 'review' }]),
+    }),
+  },
+}));
 jest.mock('@/dev/toolchain-check/phone-parts', () => {
   const { PhoneFolder } =
     jest.requireActual<typeof import('@/storage/node/phone')>('@/storage/node/phone');
@@ -34,6 +46,13 @@ jest.mock('expo-network', () => ({
 }));
 
 describe('the toolchain screen', () => {
+  const said = jest.fn();
+  beforeEach(() => {
+    said.mockClear();
+    jest.spyOn(console, 'info').mockImplementation(said);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   it('shows the name, the build and the nine lines in a test build', async () => {
     mockInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
     await renderIn({ language: 'kn' }, <ToolchainScreen />);
@@ -58,6 +77,19 @@ describe('the toolchain screen', () => {
     expect(screen.getByText('Session: held')).toBeOnTheScreen();
     expect(screen.getByText('Device code: held')).toBeOnTheScreen();
     expect(screen.getByText('Upload credential: none')).toBeOnTheScreen();
+  });
+
+  it('says what the phone holds and how long three things took, also to the log', async () => {
+    await renderIn({ language: 'kn' }, <ToolchainScreen />);
+    expect(await screen.findByText('Records: 20 held, 20 verified')).toBeOnTheScreen();
+    expect(screen.getByText('Drafts: review')).toBeOnTheScreen();
+    expect(screen.getByText('step: 80 ms, median of 2')).toBeOnTheScreen();
+    expect(said.mock.calls.flat()).toEqual([
+      'timing add_household 1 310',
+      'timing step 2 80',
+      'timing save 0 -',
+      'store 20 20 review',
+    ]);
   });
 
   it('leads to the gallery in a test build', async () => {

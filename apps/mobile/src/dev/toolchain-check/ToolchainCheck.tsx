@@ -5,9 +5,19 @@ import { AppText } from '@/design-system/base/AppText';
 import { space } from '@/design-system/tokens';
 import type { AppInfo } from '@/services/app-info';
 import { auth } from '@/services/auth';
+import { collection } from '@/services/collection';
+import { localStore } from '@/services/local-store';
 
 import { formatCheck, runToolchainChecks, type CheckResult } from './checks';
 import { phoneParts } from './phone-parts';
+import {
+  heldForLog,
+  heldLines,
+  readHeld,
+  timingForLog,
+  timingLines,
+  type Held,
+} from './store-lines';
 import { useNetworkLine } from './useNetworkLine';
 
 type Holdings = Awaited<ReturnType<typeof auth.holdings>>;
@@ -21,6 +31,8 @@ const HELD = [
 export function ToolchainCheck({ info }: { info: AppInfo }) {
   const [results, setResults] = useState<CheckResult[]>([]);
   const [holdings, setHoldings] = useState<Holdings>();
+  const [held, setHeld] = useState<Held>();
+  const [taken] = useState(() => collection.timing.taken());
   const network = useNetworkLine();
 
   useEffect(() => {
@@ -32,11 +44,21 @@ export function ToolchainCheck({ info }: { info: AppInfo }) {
       (held) => mounted && setHoldings(held),
       () => undefined,
     );
+    const records = localStore.records();
+    if (records !== null) {
+      void readHeld(records).then((found) => {
+        // The emulator jobs read these lines (`e2e/form/run.ts`). Numbers and names of steps only.
+        // eslint-disable-next-line no-console
+        for (const line of [...timingForLog(taken), heldForLog(found)]) console.info(line);
+        if (mounted) setHeld(found);
+      });
+    }
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [taken]);
 
+  const lines = [...(held === undefined ? [] : heldLines(held)), ...timingLines(taken)];
   return (
     <View style={styles.list}>
       <AppText
@@ -56,6 +78,9 @@ export function ToolchainCheck({ info }: { info: AppInfo }) {
           words={{ text: `${label}: ${holdings?.[id] === true ? 'held' : 'none'}` }}
           testID={`held-${id}`}
         />
+      ))}
+      {lines.map(([id, text]) => (
+        <AppText key={id} words={{ text }} testID={id} />
       ))}
     </View>
   );

@@ -28,7 +28,7 @@ function filesIn(variant: string, folder: string): string[] {
 }
 
 const TEST_ONLY =
-  /^(app\/\(dev\)|src\/dev\/(gallery|capture|toolchain-check)|src\/design-system\/probe)\//;
+  /^(app\/\(dev\)|src\/dev\/(fill|gallery|capture|toolchain-check)|src\/design-system\/probe)\//;
 
 describe('the production variant', () => {
   it('has no gallery route and no capture route', () => {
@@ -52,6 +52,7 @@ describe('the production variant', () => {
     expect(routes).toEqual([
       'app/(dev)/_layout.tsx',
       'app/(dev)/capture.tsx',
+      'app/(dev)/fill.tsx',
       'app/(dev)/gallery/[page].tsx',
       'app/(dev)/gallery/index.tsx',
       'app/(dev)/toolchain.tsx',
