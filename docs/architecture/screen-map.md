@@ -40,7 +40,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| Home (profile row, Add household, second button "Add a helper" or "Add people" for leaders, own count as thanks, waiting count, needs-attention line, important announcement, reminders) | All | Tab | W | S18; profile row completed in S25; second button in S24 |
+| Home (profile row, Add household, second button "Add a helper" or "Add people" for leaders, own count as thanks, waiting count, needs-attention line, important announcement, reminders) | All | Tab | W | S07 minimal: Add household, the count of families on this phone, and Sign in again in the top bar; S18 replaces it; profile row completed in S25; second button in S24 |
 | + Add a helper (number typed or from contacts, Add, Share; own invitations below it, each with its state in words; no passcode or limit, PA-37; a sanchalaka's addition waits for a leader's approval, PA-53) | All | Home second button | N | S24 |
 | Sync details | All | Home waiting count | W | S18 |
 | Update available or required (driven by the latest and minimum build in the check-in; its button opens the store, PA-46; when required, a dated notice, then a grace period before Add household stops, PA-34) | All | Start-up gate; Home | W | S18 |
@@ -61,6 +61,9 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Saved (thank you, own count, reference) | All | Review | W | S07 fixed; S12 |
 | Possible duplicate | All | Household questions; Review | W | S15 |
 | Resume draft | All | Add household with a draft open; My entries | W | S13 |
+| + Little space left (a bottom sheet with one button, Continue; it never stops a form) | All | Add household, from Home or Saved | W | S07 |
+
+"S07 fixed" means built with the questions of master plan Part 7 written down in the app, until the form is drawn from its definition. The six pages up to Saved are one route, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts four steps, the meeting place and the notice being the first; S12 adds the members and makes it five.
 
 ## My entries
 

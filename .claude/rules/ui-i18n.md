@@ -67,6 +67,10 @@ Every screen, before its stage is TESTED:
 - `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then.
 - `eslint/design-system.mjs` refuses literal text, colours and sizes, cut text, capitals, and React Native's own `Text`, `TextInput` and `Pressable`. A fixture in `eslint/fixtures` proves each rule.
 
+- Questions stand under each other in `Questions`, which keeps each with its own answers. `InSight` brings one to the top of the page: the next without an answer, or the first with a problem. It moves each time that `look` is a new object (S07).
+- The filled and the secondary button take no tap within 400 ms of another button's (`onceForTwo` in `base/second-tap.ts`), because the second tap of a double tap lands on what came in its place. A new kind of button does the same.
+- A group with a `testID` in which a flow looks for one answer has `collapsable={false}`: on Android its rows would otherwise stand beside it.
+
 **To add a component:** write it in its group; add an example to a page in `src/dev/gallery/pages/`; add its name to `INVENTORY` in `pages.test.tsx`. That test then draws it in the 16 cells and checks names and target sizes.
 
 **To add a text:** the key goes in `en.json` and `kn.json`, sorted; a fixed term goes in `glossary.json` and is the key `glossary.<id>`. Record states and answer words are glossary terms. `tools/i18n/check` finds a key that is missing, empty or used in the code but not in the files, and a character that the fonts lack. A changed Kannada text awaits review again by itself; `tools/i18n/report` counts.

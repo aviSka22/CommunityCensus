@@ -83,7 +83,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
 | Design and language | `tools/design/contrast`; `tools/i18n/check`, `report`, `export-review`, `mark-reviewed`; `tools/phone/production-bundle` |
-| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`, `member-files` with `tools/checks/locked-files`; `no-cipher`; `tools/checks/backup-exclusion <apk>`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, and the sign-in flows `entry-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
+| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`, `member-files` with `tools/checks/locked-files`; `no-cipher`; `tools/checks/backup-exclusion <apk>`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, the sign-in flows `entry-flows`, and those of the form `form-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
 
 - "Changed" and "fell" always mean against the last green commit of the build branch (`tools/checks/last-green`), never the last push.
 - Outside programs are pinned with their hash in `tools/dev/tools.lock`; Actions by commit; the database image by digest in `tools/dev/db-image`.
@@ -93,6 +93,10 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 - A component test draws with `renderIn(cell, element)` from `apps/mobile/src/dev/render.tsx`, which sets the language, theme, text size, phone scale and a 320 by 568 window. React Native's own test setup reports a phone scale of 2 (S04).
 - `src/dev/phone.ts` is a phone for tests: its key store, its folder of databases (`disk`), and the server's answers. `src/navigation/start.test.tsx` opens the whole app on it, at any address (S05).
 - A Maestro flow cannot read a file, so a flow that needs a code is cut in two, and `entry-flows` reads the code between them. Test pages are opened by link: `e2e/parts/open.yaml` (S05).
+- `src/dev/whole-app.ts` puts the whole app together on that phone: `signInOn`, `openApp`, `connect`, and `press`, `tap` and `type` for the member's hand. `press` waits first, because a button takes no tap in a hurry after another's (S07).
+- `tools/phone/form-flows` goes through the form on an emulator. Its driver, `e2e/form/run.ts`, puts small flows together and gives them their values with `env`; what must fall within milliseconds goes over `adb`, and the test pages say what the store then holds. The driver is tested on a phone that is played, with a planted fault for each thing it must find (`form.test.ts`). A flow that is new or changed is read by `maestro check-syntax`.
+- Maestro types Kannada on Android by itself. Its `hideKeyboard` is the phone's Back there, so no flow uses it (S07).
+- Node 24 is needed, as `.nvmrc` says: it runs the drivers' TypeScript as it stands, and with Node 22 Jest does not end.
 - Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`.
 - A test that needs the database fails when there is none; it is never skipped (`server/tests/db/conftest.py`).
 - `marked_values` and `log_capture` (`server/tests/conftest.py`) prove that a route logs no content; `standard_error` checks the error shape.

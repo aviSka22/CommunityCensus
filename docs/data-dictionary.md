@@ -481,8 +481,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
-| `key` | text | no | Primary key: `device_code`, `ref_counter`, `last_place`, `byte_format` |
-| `value` | text | no | |
+| `key` | text | no | Primary key: `device_code`, `ref_counter`, `byte_format`, and `last_place` (S07) |
+| `value` | text | no | For `last_place` the four place IDs of the household saved last, as JSON. It is written in the transaction of that Save, and the next form offers it |
 
 ### What the phone's database itself refuses
 
