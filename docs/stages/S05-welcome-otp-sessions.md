@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22. S02 and S04 are IMPLEMENTED and lack only CI capacity, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 12 of 15 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A1, A11 and A12, which need the emulator and the simulator. No screen has been drawn on Android or iPhone yet.
 
 ## Goal and why it is needed
 
@@ -246,10 +246,28 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [x] 11 Sign-in event
 - [x] 12 The four screens
 - [x] 13 Wording, tests, flows, documents
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] tests written and run; actual results recorded below
+- [ ] each [A] criterion checked and its result recorded (12 pass; 3 wait for CI)
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone: 794 tests of the app, 441 of the server and `tools/`, and 52 against the container stack; 0 failed, 0 skipped. `open` waits for CI.
+
+- A1 | open | Not run on an emulator or a simulator. The flow is written, and Maestro accepts its syntax. In the session the phone's own client and sign-in service signed in on the real server over TLS, and held all three | `e2e/entry/sign-in.yaml`; `npx jest src/services/auth src/navigation` | 94c4e2e | none | 2026-12-22
+- A2 | pass | 3 kinds of number refused on both routes (unknown, switched off, a locked owner): 403 `not_invited`, 0 provider calls, one body | `uv run pytest tests/signin/test_limits.py -k nobody_else` | 94c4e2e | none | 2026-12-22
+- A3 | pass | Sixth try `code_exhausted`, after 5 minutes `code_expired` (at 295 seconds it still works), reused `code_used`; the old code is `code_wrong` once a new one is sent | `uv run pytest tests/signin/test_otp.py` | 94c4e2e | none | 2026-12-22
+- A4 | pass | 7 of 7 limits at their number, the four of phone and address before eligibility; 40 numbers from one address, each verified, 0 refused | `uv run pytest tests/signin/test_limits.py tests/signin/test_otp.py` | 94c4e2e | none | 2026-12-22
+- A5 | pass | After 2 and after 3 lost replies the session lives, and each of the tokens given works until one is used; a retired token ends it, 1 audit entry (2 of 2 cases) | `uv run pytest tests/signin/test_sessions.py` | 94c4e2e | none | 2026-12-22
+- A6 | pass | 5 of 5, on refresh and on a `member` route | `uv run pytest tests/signin/test_sessions.py -k five_state` | 94c4e2e | none | 2026-12-22
+- A7 | pass | 10,000 codes, 10,000 different; 0 numbers, codes, tokens or credentials in the log and the audit trail of any sign-in test | `uv run pytest tests/signin` | 94c4e2e | none | 2026-12-22
+- A8 | pass | Refused for the adapter and for its outbox (2 of 2); `otp-peek` refuses on live | `uv run pytest tests/signin/test_sms.py` | 94c4e2e | none | 2026-12-22
+- A9 | pass | 1 query | `uv run pytest tests/signin/test_sessions.py -k one_query` | 94c4e2e | none | 2026-12-22
+- A10 | pass | An expired session comes straight in; with no marker the old tokens are ignored and everything is asked for anew | `npx jest src/navigation src/services/auth` | 94c4e2e | none | 2026-12-22
+- A11 | open | In Jest: 4 screens, and the one for a failed start, in 16 cells each (both languages, both themes, three sizes, 200 percent): every text a key, every control named, every target 48 or more. The pictures wait for the emulator | `npx jest src/screens src/dev/capture`; `tools/phone/screens phone` | 94c4e2e | none | 2026-12-22
+- A12 | open | In Jest, over the app's real routes: Welcome is first, with mark, name and languages, and 4 links lead nowhere else before the choice. Not run on an emulator or a simulator | `npx jest src/navigation`; `e2e/entry/first-run.yaml` | 94c4e2e | none | 2026-12-22
+- A13 | pass | 720, 720, 60, 60 and 60 minutes (5 of 5) | `uv run pytest tests/signin/test_sessions.py -k life_of` | 94c4e2e | none | 2026-12-22
+- A14 | pass | A new forged header on each request: both address limits trip at their number on the connection's address; two addresses of one /64 count as one | `uv run pytest tests/signin/test_limits.py tests/signin/test_network_address.py` | 94c4e2e | none | 2026-12-22
+- A15 | pass | 3 of 3 cases keep the phone's IDs and code; the IDs of another number are refused, 0 of its rows changed or returned; 1 audit entry each | `uv run pytest tests/signin/test_devices.py` | 94c4e2e | none | 2026-12-22
 
 Engineering choices made here, each open to change:
 
@@ -287,6 +305,7 @@ This does not replace the look at the emulator's pictures (A11), which waits for
 
 Session log (newest first):
 
+- 2026-12-22: built, activities 1 to 13. IMPLEMENTED; the three open criteria need an emulator, a simulator or a CI run. The matrix test's rule that an error page shows an error now holds for every page and no longer only for S04's sample.
 - 2026-12-22: updated for PA-53 (owner's decision of 2026-12-22, after the sign-off): the not-invited sentence also covers a helper waiting for approval; the answer stays one and the same.
 - 2026-12-22: sign-off review (PA-51): `former_ids` for a member entered again; limits before eligibility.
 - 2026-12-22: sign-off review (PA-49, PA-51): address rule, rows lost in a restore, `verify_key`, iPhone job server; four headers.
