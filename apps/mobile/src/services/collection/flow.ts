@@ -212,19 +212,22 @@ export function createCollection(parts: CollectionParts): Collection {
     );
 
   async function open(): Promise<void> {
+    const records = parts.records();
     set({ ...CLOSED, stage: 'opening' });
     try {
-      const records = parts.records();
       if (records === null) throw new Error('No store is open.');
       const [unfinished] = await records.listDrafts();
       const draft = unfinished ?? (await records.createDraft(FORM_VERSION, PAGES[0]));
       const place = draft.place ?? (await remembered(records));
+      if (records !== parts.records()) throw new Error('Somebody else signed in meanwhile.');
       form = { records, draft };
       consentAt = draft.consentAt;
       const { atHome, answers, step } = draft;
       set({ stage: 'form', page: isPage(step) ? step : PAGES[0], atHome, answers, place });
     } catch (error) {
       timing.forget();
+      // Neither the form of the member before nor its trouble is for whoever is here now.
+      if (records !== parts.records()) return set(CLOSED);
       set({ trouble: { at: 'start', isFull: isFull(error) } });
     }
   }

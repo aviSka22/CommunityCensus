@@ -92,7 +92,8 @@ describe('a household from the first question to the tick', () => {
     await flow.next();
     await flow.save();
 
-    expect(flow.state()).toMatchObject({ stage: 'saved', reference: 'K7FM-0001', answers: {} });
+    expect(flow.state()).toMatchObject({ stage: 'saved', reference: 'K7FM-0001' });
+    expect(flow.state().answers).toEqual({});
     expect(await store.listDrafts()).toEqual([]);
     const [record] = await store.listRecords();
     const content = await contentOf(store, record?.id ?? '');
@@ -287,7 +288,8 @@ describe('a family that does not agree', () => {
     before(app);
     flow.choose('consent_count', 'no');
     await flow.next();
-    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, answers: {} });
+    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true });
+    expect(flow.state().answers).toEqual({});
     expect(await store.listDrafts()).toEqual([]);
     expect(await store.listRecords()).toEqual([]);
     // The next form is a new one, and the notice goes.
@@ -522,13 +524,43 @@ describe('another member on the same phone', () => {
     expect(flow.state().page).toBe('review');
     signedIn.store = (await appOn(phone, BINA)).store;
     flow.followMember();
-    expect(flow.state()).toMatchObject({ stage: 'closed', answers: {}, place: null });
+    expect(flow.state()).toMatchObject({ stage: 'closed', place: null });
+    expect(flow.state().answers).toEqual({});
     await flow.start();
-    expect(flow.state()).toMatchObject({ page: 'meeting', answers: {}, place: null });
+    expect(flow.state()).toMatchObject({ page: 'meeting', place: null });
+    expect(flow.state().answers).toEqual({});
     await flow.close();
     signedIn.store = app.store;
     await flow.start();
     expect(flow.state()).toMatchObject({ page: 'review', answers: { head_name: HEAD } });
+  });
+
+  it.each([
+    ['opens', () => undefined],
+    [
+      'cannot be read',
+      () => {
+        throw new StorageError(BROKEN);
+      },
+    ],
+  ])('sees nothing of a form that %s while they sign in', async (_how, fault) => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, signedIn } = app;
+    await fillUpTo(app, 'review');
+    await flow.close();
+    const { store: bina } = await appOn(phone, BINA);
+    phone.fault = fault;
+    const opening = flow.start();
+    signedIn.store = bina;
+    flow.followMember();
+    await opening;
+    phone.fault = () => undefined;
+    expect(flow.state()).toMatchObject({ stage: 'closed', place: null, trouble: null });
+    expect(flow.state().answers).toEqual({});
+    await flow.start();
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'meeting', place: null });
+    expect(flow.state().answers).toEqual({});
   });
 
   it('opens nothing while nobody is in', async () => {
