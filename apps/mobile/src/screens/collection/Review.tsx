@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/design-system/base/AppText';
 import { Banner } from '@/design-system/components/feedback/Banner';
 import { ReviewRow } from '@/design-system/components/records/ReviewRow';
 import { Questions } from '@/design-system/components/structure/Questions';
 import { SoftCheckSheet } from '@/design-system/form/SoftCheckSheet';
+import { space } from '@/design-system/tokens';
 import { useLanguage, type Words } from '@/i18n';
 import { AT_HOME, PLACE, pageOf, softIn, type Page } from '@/services/collection';
 import { buildView, type Question, type SoftProblem } from '@/services/form-engine';
@@ -85,9 +86,11 @@ export function ReviewView(props: StepProps) {
       <Group title="consent.title">{rows(askedOn('consent'))}</Group>
       {passed.length === 0 ? null : (
         <Group title="review.passed">
-          {passed.map(({ code, about, words: said }) => (
-            <Banner key={`${code} ${about}`} kind="information" words={said} testID="passed" />
-          ))}
+          <View style={styles.passed}>
+            {passed.map(({ code, about, words: said }) => (
+              <Banner key={`${code} ${about}`} kind="information" words={said} testID="passed" />
+            ))}
+          </View>
         </Group>
       )}
     </Questions>
@@ -113,3 +116,5 @@ export function ReviewView(props: StepProps) {
     </>
   );
 }
+
+const styles = StyleSheet.create({ passed: { gap: space.md, paddingTop: space.md } });

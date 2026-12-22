@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import { space } from '@/design-system/tokens';
 import {
   answer,
   field,
@@ -242,11 +244,18 @@ describe('a check of the form', () => {
     const { store } = await openForm({ at: 'members', family: TWINS, isFilled: true });
     await press('next');
     await press('continue-anyway');
+    await press('back');
+    await press('next');
+    expect(screen.queryByTestId('soft-checks')).toBeNull();
+    expect(step()).toBe('step-respondent');
     await press('next');
     expect(screen.getByTestId('passed')).toHaveTextContent(
       `More than one person has the name ${NAMES[1]}.`,
     );
     expect(screen.getByRole('header', { name: 'You have checked this' })).toBeOnTheScreen();
+    // Where there are two, their frames do not touch.
+    const { style } = screen.getByTestId('passed').parent?.props ?? {};
+    expect(StyleSheet.flatten(style as ViewStyle)).toMatchObject({ gap: space.md });
     await press('save');
     expect((await lastSaved(store)).flags).toEqual(['same_name_twice']);
   });
