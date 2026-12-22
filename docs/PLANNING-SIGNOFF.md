@@ -15,7 +15,7 @@ The record of the final planning review, made on 2026-12-22 at the owner's reque
 | Amendments | 52 rows, PA-01 to PA-52, in [plan-amendments](plan-amendments.md). An amendment wins where it differs from the plan. |
 | Decision records | 54, in [decisions/](decisions/README.md) |
 | Stages | 70, in 10 phases, with gates G1 to G4, all PLANNED ([ROADMAP](ROADMAP.md)) |
-| Readiness | **Category B: ready, with external dependencies listed in section 6.** Three things are needed from the owner before Stage 1 (section 5). |
+| Readiness | **Category B: ready, with external dependencies listed in section 6.** What is needed from the owner before Stage 1 is in section 5. |
 
 ## 2. Git audit (2026-12-22)
 
@@ -30,7 +30,7 @@ The record of the final planning review, made on 2026-12-22 at the owner's reque
 | Work from the owner's two accounts | Both accounts' sessions committed on this one line, in turn. Every commit's author reads "Claude", so the accounts cannot be told apart by author; they are told apart by the handoff notes in [progress-archive/](progress-archive/README.md). Nothing was found outside the line. One session of 2026-12-22 was stopped by the owner before it committed; it left nothing in the repository. |
 | Left as they are, on the owner's earlier instruction | `main` and pull request 1. Nothing was merged, force-pushed or deleted. |
 
-`main` is the repository's default branch and holds no plan. See section 5, item 1.
+At the audit `main`, the repository's default branch, held no plan. **After the sign-off, on 2026-12-22,** the owner wrote "Move main up": `main` was fast-forwarded to the sign-off commit 8757cf0, nothing was overwritten, and GitHub closed pull request 1 as merged. The table above is the state before that. See section 5, item 1.
 
 ## 3. What was reviewed
 
@@ -60,7 +60,7 @@ Ten independent reviews were made on 2026-12-22, each read-only and each from on
 
 ## 5. Needed from the owner before Stage 1
 
-1. **The default branch.** `main` is the repository's default branch and holds no plan and no instructions, so every session must be opened on `claude/project-thread-aszziu` until this is done. Scheduled and hand-started CI also runs only from the default branch (general knowledge of GitHub, not checked here). Either make `claude/project-thread-aszziu` the default branch, or let `main` be moved up to it (a fast-forward: `main` is its first commit, so nothing is overwritten; pull request 1 then shows as merged). Then the name in PROGRESS is the build branch.
+1. **The default branch.** Done once (see section 2): `main` now holds the plan as signed off. Still the owner's to say: whether sessions keep `main` moved up at each stage close, or the build branch becomes the default branch; until he says, sessions do not push to `main`. Before the move `main` held no plan and no instructions. Scheduled and hand-started CI also runs only from the default branch (general knowledge of GitHub, not checked here).
 2. **A spending limit for CI minutes.** The repository is private; phone and Mac jobs use minutes quickly. Without a limit the build could stop for lack of minutes, or cost more than expected. The plan trims CI use (S01), but the limit is the owner's to set.
 3. **The instruction to begin Stage 1**, in plain words. After that, "Proceed" is enough.
 

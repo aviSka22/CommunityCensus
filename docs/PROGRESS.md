@@ -10,7 +10,7 @@ Last updated: 2026-12-22, by the planning session that made the final sign-off r
 | --- | --- |
 | Mode | **Planning, finished.** On 2026-12-21 the owner wrote "I think the plan is finalized" and asked for four changes (PA-29 to PA-32). The same day he asked for a pre-build architecture review, decided its open points, and wrote: "make it as simple as possible ... push all your plans, and also make sure all these plans reflects in phases and stages" (PA-33 to PA-39). Not implementation. On 2026-12-22, after a final review, he gave three final decisions (store updates only; no panel; one administrator manages access below them) and accepted the review's answers to the open points (PA-44 to PA-47), saying "after this I'll be start implementing directly". |
 | The owner's instruction to start building | **Not yet given.** Only a message from the owner that plainly says to begin Stage 1 is the instruction. The session that receives it quotes it here, with the date, as its first commit. Until then "Proceed" starts nothing. Once it is quoted, "Proceed" means: continue from "Next action" below, and no session asks again (PA-48). |
-| Build branch | `claude/project-thread-aszziu`. All work is done there. The owner is asked to make it the repository's default branch, or to let `main` be moved up to it, before Stage 1 (OPEN-QUESTIONS Part A, row 5). If that happens, the new name is written here. |
+| Build branch | `claude/project-thread-aszziu`. All work is done there. On 2026-12-22 the owner wrote "Move main up", and `main`, the default branch, was fast-forwarded to the sign-off commit 8757cf0; nothing was overwritten, and pull request 1 closed as merged. Sessions do not push to `main` after that unless the owner says so (OPEN-QUESTIONS Part A, row 5). A session opened on `main` switches to the build branch first. |
 | Current phase and stage | None started. The first is Phase 1, [S01](stages/S01-repo-toolchain-ci.md), once the owner gives the instruction. The desktop stages come after S57 and reach live data only at G4. |
 | Stages | 70 of 70 written to the template, all PLANNED: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
 | Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | None. |
@@ -54,7 +54,7 @@ Never archived. Everything a session could not finish alone goes here, and work 
 | What | Needed before | Until then | Where |
 | --- | --- | --- | --- |
 | The instruction to begin Stage 1 | Any implementation | Nothing is built | OPEN-QUESTIONS Part A, row 1 |
-| The build branch made the default branch (or `main` moved up to it); a CI spending limit | Stage 1 | Nightly CI would not run; the free allowance | Part A, rows 5 and 6 |
+| Whether `main` keeps moving up to the build branch at each stage close (or the build branch becomes the default branch); a CI spending limit | Stage 1 | `main` stays at the sign-off commit, so nightly CI is recorded as waiting; the free allowance | Part A, rows 5 and 6 |
 | The notice's desk purposes and the frozen list content (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
 | OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | Part A |
 | D15: the closing date and how long named data is kept | A provisional date at G2; the decision at G3 | No closure job | Part A |
