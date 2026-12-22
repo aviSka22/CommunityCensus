@@ -25,6 +25,9 @@ appId: ${APP_ID}
     id: 'check-keystore'
     text: '.+: ok'
 - assertVisible:
+    id: 'check-font'
+    text: 'Fonts: both linked: ok'
+- assertVisible:
     id: 'check-network'
     text: 'Network: on: ok'
 - takeScreenshot: smoke

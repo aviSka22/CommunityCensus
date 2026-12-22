@@ -28,12 +28,17 @@ def is_letter_or_sign(character: str) -> bool:
     return unicodedata.category(character)[0] in "LPS" and unicodedata.category(character) != "Lm"
 
 
+def characters(font: TTFont) -> dict[int, str]:
+    """The glyph of each character."""
+    return font.getBestCmap() or {}
+
+
 def copy_letters(regular: TTFont, semibold: TTFont, latin: TTFont) -> int:
     """Replace every letter that `semibold` has from `regular`. Returns how many."""
     taken = 0
-    names, theirs, outlines = semibold.getBestCmap(), latin.getBestCmap(), latin.getGlyphSet()
-    for code, name in names.items():
-        plain = regular["glyf"][regular.getBestCmap()[code]]
+    plain_ones, theirs, outlines = characters(regular), characters(latin), latin.getGlyphSet()
+    for code, name in characters(semibold).items():
+        plain = regular["glyf"][plain_ones[code]]
         if not is_letter_or_sign(chr(code)) or code not in theirs:
             continue
         if plain.numberOfContours == 0 or plain != semibold["glyf"][name]:

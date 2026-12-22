@@ -12,6 +12,7 @@ from fontTools.pens.areaPen import AreaPen
 from fontTools.ttLib import TTFont
 
 from tools.i18n import review
+from tools.i18n.semibold import characters
 from tools.i18n.texts import APP, GLOSSARY, ROOT, Text, problems, read_texts
 
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -186,8 +187,9 @@ def test_every_letter_and_digit_is_heavier_in_the_semibold_font() -> None:
     ink: list[dict[str, float]] = []
     for weight in ("Regular", "SemiBold"):
         with TTFont(APP / f"assets/fonts/NotoSansKannada-{weight}.ttf") as font:
-            glyphs, areas = font.getGlyphSet(), {}
-            for code, name in font.getBestCmap().items():
+            glyphs = font.getGlyphSet()
+            areas: dict[str, float] = {}
+            for code, name in characters(font).items():
                 if unicodedata.category(chr(code)) in {"Lu", "Ll", "Lo", "Nd"}:
                     pen = AreaPen(glyphs)
                     glyphs[name].draw(pen)

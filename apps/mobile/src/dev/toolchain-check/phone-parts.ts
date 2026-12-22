@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import { getLoadedFonts } from 'expo-font';
 import * as SecureStore from 'expo-secure-store';
 import { openDatabaseAsync } from 'expo-sqlite';
 
@@ -29,4 +30,5 @@ export const phoneParts: ToolchainParts = {
     get: (key) => SecureStore.getItemAsync(key, KEY_OPTIONS),
     remove: (key) => SecureStore.deleteItemAsync(key, KEY_OPTIONS),
   },
+  fonts: getLoadedFonts,
 };

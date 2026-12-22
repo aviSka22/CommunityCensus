@@ -54,4 +54,5 @@ The design is `docs/architecture/system-overview.md` sections 2 and 3, with `scr
 
 ## Conventions added during implementation
 
-None yet.
+- `src/storage/device-prefs/` keeps the choices and flags that belong to the phone, not to a member, in a plain file (S04). It holds no personal data. A stage that adds one adds its key to the typed list there and its module to the allow-list in `eslint/boundaries.mjs`.
+- What only a test build may hold goes under the folders that `metro.config.js` lists; `tools/phone/production-bundle` proves that a production bundle lacks them.

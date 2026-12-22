@@ -1,0 +1,72 @@
+# Language, theme and text size change on the open page, with no restart, and are kept over one.
+# Then a page of the gallery without a network. The faults of a page itself are counted by the
+# screenshot matrix (tools/phone/screens).
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      id: 'open-gallery'
+- tapOn:
+    id: 'open-gallery'
+- scrollUntilVisible:
+    element:
+      id: 'open-actions'
+- tapOn:
+    id: 'open-actions'
+- extendedWaitUntil:
+    visible:
+      id: 'turn-language'
+      text: 'ಕನ್ನಡ'
+    timeout: 10000
+- assertVisible: 'ಗುಂಡಿಗಳು'
+- takeScreenshot: switch-1-kannada-light-normal
+- tapOn:
+    id: 'turn-language'
+- assertVisible: 'Buttons'
+- assertNotVisible: 'ಗುಂಡಿಗಳು'
+- tapOn:
+    id: 'turn-theme'
+- assertVisible:
+    id: 'turn-theme'
+    text: 'Dark'
+- tapOn:
+    id: 'turn-textSize'
+- assertVisible:
+    id: 'turn-textSize'
+    text: 'Large'
+- takeScreenshot: switch-2-english-dark-large
+- stopApp
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: 'open-gallery'
+- tapOn:
+    id: 'open-gallery'
+- extendedWaitUntil:
+    visible:
+      id: 'turn-language'
+      text: 'English'
+    timeout: 10000
+- assertVisible:
+    id: 'turn-theme'
+    text: 'Dark'
+- assertVisible:
+    id: 'turn-textSize'
+    text: 'Large'
+- takeScreenshot: switch-3-after-restart
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible:
+      id: 'state-offline'
+    timeout: 5000
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: structure
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    notVisible:
+      id: 'state-offline'
+    timeout: 5000

@@ -45,6 +45,14 @@ export function isClipped(text: Drawn, needed: TextSize): boolean {
   return false;
 }
 
+/** Whether a column is wider than it may be, or does not stand in the middle. */
+export function isAstray(column: Drawn, most: number): boolean {
+  const box = column.getBoundingClientRect();
+  const around = column.parentElement?.getBoundingClientRect() ?? box;
+  const uneven = Math.abs(box.left - around.left - (around.right - box.right));
+  return box.right - box.left > most + ROUNDING || uneven > 2 * ROUNDING;
+}
+
 export function isSmall(pressable: Drawn, least: number): boolean {
   const box = pressable.getBoundingClientRect();
   return box.right - box.left < least - ROUNDING || box.bottom - box.top < least - ROUNDING;

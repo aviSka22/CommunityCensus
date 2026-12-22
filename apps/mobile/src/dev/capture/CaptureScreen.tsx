@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/design-system/base/AppText';
 import { LayoutProbe } from '@/design-system/probe/LayoutProbe';
@@ -36,7 +36,7 @@ export function readCapture(params: Readonly<Record<string, string | undefined>>
 }
 
 /** The name of one page in one cell. The harness waits for it, and names the picture by it. */
-export const captureName = (capture: Capture) =>
+export const captureName = (capture: Capture, phoneScale: number) =>
   [
     capture.screen,
     capture.state,
@@ -44,6 +44,7 @@ export const captureName = (capture: Capture) =>
     capture.language,
     capture.theme,
     capture.textSize,
+    `${Math.round(phoneScale * 100)}`,
   ].join('.');
 
 /** Opens a screen in a state with a fixture, in a language, a theme and a text size (PA-52). */
@@ -62,10 +63,11 @@ export function CaptureScreen({ capture }: { capture: Capture }) {
     theme: usePreference('theme'),
     textSize: usePreference('textSize'),
   };
+  const { fontScale } = useWindowDimensions();
   const Screen = SCREENS[capture.screen];
   if (Screen === undefined) return null;
   return (
-    <LayoutProbe page={captureName(shown)}>
+    <LayoutProbe page={captureName(shown, fontScale)}>
       <ForcedStateContext value={capture.state}>
         <Screen
           key={`${capture.screen}.${capture.state}.${capture.fixture}`}

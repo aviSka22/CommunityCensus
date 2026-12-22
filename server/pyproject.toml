@@ -60,6 +60,7 @@ files = ["app", "migrations", "tests"]
 mypy_path = "$MYPY_CONFIG_FILE_DIR/.."  # the tests use the synthetic data of tools/
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
+untyped_calls_exclude = ["fontTools"]
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 
 [[tool.mypy.overrides]]

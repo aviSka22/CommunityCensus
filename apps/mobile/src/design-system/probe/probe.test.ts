@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { isClipped, isSmall, type Drawn } from './boxes';
+import { isAstray, isClipped, isSmall, type Drawn } from './boxes';
 import { brokenWords } from './broken-words';
 
 describe('broken words', () => {
@@ -67,6 +67,14 @@ describe('boxes', () => {
   it('a sheet is measured against itself, not against the page under it', () => {
     const modal = box([0, 0, 0, 0], box([0, 0, 10, 10]), 'RN:ModalHostView');
     expect(isClipped(box([16, 300, 288, 24], box([0, 200, 320, 368], modal)), fits)).toBe(false);
+  });
+
+  it('a column is astray when it is too wide or not in the middle', () => {
+    const tablet = box([0, 0, 800, 1280]);
+    expect(isAstray(box([100, 0, 600, 900], tablet), 600)).toBe(false);
+    expect(isAstray(box([0, 0, 600, 900], tablet), 600)).toBe(true);
+    expect(isAstray(box([50, 0, 700, 900], tablet), 600)).toBe(true);
+    expect(isAstray(box([0, 0, 320, 568], window), 600)).toBe(false);
   });
 
   it('a target is small when either side is under 48', () => {

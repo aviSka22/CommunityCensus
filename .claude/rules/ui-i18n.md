@@ -58,6 +58,21 @@ Every screen, before its stage is TESTED:
 - The app works one-handed and in portrait, and does not depend on sound or colour.
 - Nothing times out while a form is open.
 
-## Conventions added during implementation
+## Conventions added during implementation (S04)
 
-None yet.
+**Components** are in `apps/mobile/src/design-system/`: `components/` by group (structure, actions, choices, entry, feedback, records, people, map), the screen states in `states/`, the pieces under them in `base/`, the values in `tokens.ts`.
+
+- A screen is a `ScreenStates`: it asks for the empty and error words and the offline flag, so that no state is forgotten. The slots are `top`, `action` and `tabs`; the content stands in one centred column.
+- Text is `AppText` with `words`: a key, `{ key, values, count }`, or `{ text }` for what is the member's own or already formatted. What can be pressed is made with `AppPressable`, which asks for a spoken `name`. `useSpoken` joins several words into one name.
+- `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then.
+- `eslint/design-system.mjs` refuses literal text, colours and sizes, cut text, capitals, and React Native's own `Text`, `TextInput` and `Pressable`. A fixture in `eslint/fixtures` proves each rule.
+
+**To add a component:** write it in its group; add an example to a page in `src/dev/gallery/pages/`; add its name to `INVENTORY` in `pages.test.tsx`. That test then draws it in the 16 cells and checks names and target sizes.
+
+**To add a text:** the key goes in `en.json` and `kn.json`, sorted; a fixed term goes in `glossary.json` and is the key `glossary.<id>`. Record states and answer words are glossary terms. `tools/i18n/check` finds a key that is missing, empty or used in the code but not in the files, and a character that the fonts lack. A changed Kannada text awaits review again by itself; `tools/i18n/report` counts.
+
+**To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply and whether leaders use it. Nothing else changes.
+
+- The route `capture?screen=&state=&fixture=&language=&theme=&textSize=` forces a state through `ForcedStateContext`. It, the gallery and the probe are in test builds only (`metro.config.js`).
+- The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses the page of planted faults.
+- The session's look uses the pictures of the profile `look`: Kannada, Light, at Normal and at 200 percent, to the end of the page.

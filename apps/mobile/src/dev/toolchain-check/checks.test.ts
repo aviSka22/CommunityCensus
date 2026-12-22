@@ -18,6 +18,7 @@ function workingParts(): ToolchainParts {
       get: (key) => Promise.resolve(stored.get(key) ?? null),
       remove: (key) => Promise.resolve(void stored.delete(key)),
     },
+    fonts: () => ['NotoSansKannada-Regular', 'NotoSansKannada-SemiBold'],
   };
 }
 
@@ -34,6 +35,7 @@ describe('toolchain check', () => {
       'SHA-256: ba7816bf: ok',
       'Ed25519: RFC 8032 test 3: ok',
       'Key store: write and read: ok',
+      'Fonts: both linked: ok',
     ]);
   });
 
@@ -53,6 +55,12 @@ describe('toolchain check', () => {
     expect(
       await failing({ keyStore: { ...keyStore, set: () => Promise.reject(new Error('locked')) } }),
     ).toEqual(['keystore']);
+  });
+
+  it('names a font that the build lost', async () => {
+    const parts = { ...workingParts(), fonts: () => ['NotoSansKannada-Regular'] };
+    const lines = (await runToolchainChecks(parts)).map(formatCheck);
+    expect(lines).toContain('Fonts: NotoSansKannada-SemiBold: failed');
   });
 
   it('leaves nothing behind in the key store', async () => {

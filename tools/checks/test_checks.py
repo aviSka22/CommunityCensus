@@ -4,9 +4,10 @@ import json
 import re
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
+import yaml
 
 from tools.checks.guard import look, problems, read_reasons
 from tools.checks.results import all_problems
@@ -102,3 +103,15 @@ def test_this_repository_passes_the_results_checker() -> None:
     done = subprocess.run([ROOT / "tools/checks/stage-results"], capture_output=True, check=False)
     assert done.returncode == 0, done.stderr.decode()
     assert re.search(rb"has its results", done.stderr)
+
+
+@pytest.mark.parametrize(
+    "changed", ["apps/mobile/src/i18n/kn.json", "data/reference/forms/household.v1.json"]
+)
+def test_a_change_of_texts_alone_starts_the_screenshot_matrix(changed: str) -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows/phone.yml").read_text("utf-8"))
+    paths = workflow[True]["push"]["paths"]  # YAML reads the word "on" as true
+    assert any(PurePosixPath(changed).full_match(pattern) for pattern in paths)
+    steps = workflow["jobs"]["android-emulator"]["steps"]
+    scripts = [step.get("with", {}).get("script", "") for step in steps]
+    assert sum("tools/phone/screens" in script for script in scripts) == 2

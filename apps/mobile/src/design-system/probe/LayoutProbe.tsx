@@ -6,9 +6,9 @@ import { translate } from '@/i18n';
 import { AppText } from '../base/AppText';
 import { MeasureContext, type Measure } from '../base/measure';
 import { useAppearance } from '../theme/appearance';
-import { size } from '../tokens';
+import { layout, size } from '../tokens';
 
-import { isClipped, isSmall, type Drawn, type TextSize } from './boxes';
+import { isAstray, isClipped, isSmall, type Drawn, type TextSize } from './boxes';
 import { brokenWords } from './broken-words';
 
 interface MeasuredText {
@@ -24,7 +24,12 @@ export interface Findings {
   readonly broken: number;
   /** Texts that had no Kannada, since the app started. */
   readonly missing: number;
+  /** Columns wider than they may be, or not in the middle of a wide screen. */
+  readonly astray: number;
 }
+
+/** The order in which the counts are written; `e2e/screens/run.ts` reads them so. */
+const COUNTS = ['clipped', 'small', 'broken', 'missing', 'astray'] as const;
 
 /** The page counts as drawn when nothing on it changed for this long. */
 const QUIET_MS = 400;
@@ -33,6 +38,7 @@ const QUIET_MS = 400;
 class Reports implements Measure {
   private readonly texts = new Map<string, MeasuredText>();
   private readonly pressables = new Map<string, Drawn>();
+  private readonly columns = new Map<string, Drawn>();
   private changed: () => void = () => undefined;
 
   text: Measure['text'] = (id, element, shown, { nativeEvent: { lines } }) => {
@@ -53,8 +59,14 @@ class Reports implements Measure {
     this.changed();
   };
 
+  column: Measure['column'] = (id, element) => {
+    this.columns.set(id, element as unknown as Drawn);
+    this.changed();
+  };
+
   gone: Measure['gone'] = (id) => {
-    if (this.texts.delete(id) || this.pressables.delete(id)) this.changed();
+    const known = [this.texts, this.pressables, this.columns];
+    if (known.some((reported) => reported.delete(id))) this.changed();
   };
 
   /** Null while the page still changes, and the counts once it stands still. */
@@ -79,6 +91,7 @@ class Reports implements Measure {
       small: [...this.pressables.values()].filter((one) => isSmall(one, size.touchMin)).length,
       broken: texts.reduce((sum, { shown, lines }) => sum + brokenWords(shown, lines), 0),
       missing: translate.missing.size,
+      astray: [...this.columns.values()].filter((one) => isAstray(one, layout.columnMax)).length,
     };
   }
 }
@@ -92,7 +105,17 @@ export function LayoutProbe({ page, children }: { page: string; children: ReactN
   const [reports] = useState(() => new Reports());
   const [findings, setFindings] = useState<Findings | null>(null);
   // Another page or another cell is measured anew, also where no text of it changed.
-  useEffect(() => reports.follow(setFindings), [reports, page]);
+  useEffect(
+    () =>
+      reports.follow((found) => {
+        setFindings(found);
+        if (found === null) return;
+        // The harness waits for this line in the phone's log. It holds no text of the page.
+        // eslint-disable-next-line no-console
+        console.info(['probe', page, ...COUNTS.map((count) => found[count])].join(' '));
+      }),
+    [reports, page],
+  );
 
   return (
     <View style={styles.fill}>
@@ -104,14 +127,11 @@ export function LayoutProbe({ page, children }: { page: string; children: ReactN
           ? null
           : (
               [
-                ['probe-page', page],
-                ['probe-clipped', findings.clipped],
-                ['probe-small', findings.small],
-                ['probe-broken', findings.broken],
-                ['probe-missing', findings.missing],
+                ['page', page],
+                ...COUNTS.map((count) => [count, String(findings[count])] as const),
               ] as const
             ).map(([id, shown]) => (
-              <AppText key={id} words={{ text: String(shown) }} testID={id} inBar />
+              <AppText key={id} words={{ text: shown }} testID={`probe-${id}`} inBar />
             ))}
       </View>
     </View>

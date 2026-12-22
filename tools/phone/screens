@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Take the pictures of the screenshot matrix on the running emulator, with a test build on it.
+# The pages are in apps/mobile/e2e/screens/pages.ts, the profiles and what they take in cells.ts.
+#
+#   tools/phone/screens phone,look org.example.communitycensus.preview out/screens
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/apps/mobile/e2e/screens/run.ts" "$@"

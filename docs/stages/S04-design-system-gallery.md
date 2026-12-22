@@ -271,9 +271,9 @@ None.
 - [x] 15 Lint rules
 - [x] 16 Layout probe
 - [x] 17 Gallery
-- [ ] 18 Screenshot harness
-- [ ] 19 Small and wide profiles
-- [ ] 20 Documents
+- [x] 18 Screenshot harness
+- [x] 19 Small and wide profiles
+- [x] 20 Documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

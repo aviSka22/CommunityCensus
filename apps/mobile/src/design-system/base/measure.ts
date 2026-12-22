@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { PressableInstance, TextInstance, TextLayoutEvent } from 'react-native';
+import type { PressableInstance, TextInstance, TextLayoutEvent, ViewInstance } from 'react-native';
 
 /**
  * What the layout probe of a test build listens to. In a release it is always null: the probe
@@ -8,6 +8,7 @@ import type { PressableInstance, TextInstance, TextLayoutEvent } from 'react-nat
 export interface Measure {
   text(id: string, element: TextInstance, shown: string, event: TextLayoutEvent): void;
   pressable(id: string, element: PressableInstance, name: string): void;
+  column(id: string, element: ViewInstance): void;
   gone(id: string): void;
 }
 

@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S04, activity 18: the screenshot harness. |
+| Stage and activity | S04: every criterion from a clean clone. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 766aa5d. |
 
 ## Next action
 
-[S04](stages/S04-design-system-gallery.md), activity 18: `tools/phone/screens`, which reads `apps/mobile/e2e/screens/pages.ts`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20) and S03 (A1, A14, A16) come first.
+[S04](stages/S04-design-system-gallery.md), the criteria one by one, then its status. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 come first.
 
 ## Open defects
 

@@ -1,0 +1,128 @@
+import type { Page } from './pages.ts';
+
+/** One picture to take: a page in a state, in a language, a theme and a text size. */
+export interface Shot {
+  readonly page: Page;
+  readonly state: Page['states'][number];
+  readonly language: 'kn' | 'en';
+  readonly theme: 'light' | 'dark';
+  readonly textSize: 'normal' | 'large' | 'extraLarge';
+  /** The phone's own text scale. */
+  readonly phoneScale: 1 | 2;
+}
+
+/** The shape of a display, in the phone's own pixels. */
+export interface Display {
+  readonly width: number;
+  readonly height: number;
+  readonly density: number;
+}
+
+export interface Profile {
+  readonly display: Display;
+  readonly shots: (pages: readonly Page[]) => readonly Shot[];
+}
+
+const LANGUAGES = ['kn', 'en'] as const;
+const THEMES = ['light', 'dark'] as const;
+const TEXT_SIZES = ['normal', 'large', 'extraLarge'] as const;
+
+const KANNADA_LARGEST = {
+  language: 'kn',
+  theme: 'light',
+  textSize: 'extraLarge',
+  phoneScale: 1,
+} as const;
+
+const isGallery = ({ screen }: Page) => screen.startsWith('gallery-');
+const planted = (pages: readonly Page[]): Shot[] =>
+  pages
+    .filter((page) => page.planted)
+    .map((page) => ({ page, state: 'ready', ...KANNADA_LARGEST }));
+
+/** Every page in 16 cells, and its other states in one (design-system.md section 10). */
+function matrix(pages: readonly Page[]): Shot[] {
+  const real = pages.filter((page) => !page.planted);
+  const cells = LANGUAGES.flatMap((language) =>
+    THEMES.flatMap((theme) => [
+      ...TEXT_SIZES.map((textSize) => ({ language, theme, textSize, phoneScale: 1 as const })),
+      { language, theme, textSize: 'extraLarge' as const, phoneScale: 2 as const },
+    ]),
+  );
+  return [
+    ...planted(pages),
+    ...real.flatMap((page) => cells.map((cell) => ({ page, state: 'ready' as const, ...cell }))),
+    ...real.flatMap((page) =>
+      page.states
+        .filter((state) => state !== 'ready')
+        .map((state) => ({ page, state, ...KANNADA_LARGEST })),
+    ),
+  ];
+}
+
+/** The gallery in both languages, and what leaders use in Kannada; Extra large. */
+function edges(pages: readonly Page[]): Shot[] {
+  const real = pages.filter((page) => !page.planted);
+  const ready = (page: Page, language: Shot['language']) =>
+    ({ page, state: 'ready', ...KANNADA_LARGEST, language }) as const;
+  return [
+    ...planted(pages),
+    ...real.filter((page) => isGallery(page) || page.leaders).map((page) => ready(page, 'kn')),
+    ...real.filter(isGallery).map((page) => ready(page, 'en')),
+  ];
+}
+
+/** Kannada, Light, at Normal and at 200 percent: what the session opens and looks at. */
+function look(pages: readonly Page[]): Shot[] {
+  return pages
+    .filter((page) => !page.planted)
+    .flatMap((page) => [
+      { page, state: 'ready', ...KANNADA_LARGEST, textSize: 'normal' } as const,
+      { page, state: 'ready', ...KANNADA_LARGEST, phoneScale: 2 } as const,
+    ]);
+}
+
+export const PROFILES = {
+  /** 411 by 914 points. */
+  phone: { display: { width: 1080, height: 2400, density: 420 }, shots: matrix },
+  /** 320 by 568 points: the smallest phone that the app supports. */
+  small: { display: { width: 640, height: 1136, density: 320 }, shots: edges },
+  /** 800 by 1280 points. */
+  tablet: { display: { width: 1200, height: 1920, density: 240 }, shots: edges },
+  /** 360 by 2560 points, so that a page is seen to its end. */
+  look: { display: { width: 540, height: 3840, density: 240 }, shots: look },
+} as const satisfies Record<string, Profile>;
+
+/** What the page writes to the phone's log, and the name of the picture. */
+export const nameOf = ({ page, state, language, theme, textSize, phoneScale }: Shot): string =>
+  [page.screen, state, page.fixture, language, theme, textSize, `${phoneScale * 100}`].join('.');
+
+export const addressOf = (
+  { page, state, language, theme, textSize }: Shot,
+  scheme: string,
+): string =>
+  `${scheme}://capture?${new URLSearchParams({
+    screen: page.screen,
+    state,
+    fixture: page.fixture,
+    language,
+    theme,
+    textSize,
+  }).toString()}`;
+
+/** In the order in which the probe writes them (`LayoutProbe.tsx`). */
+const COUNTS = ['clipped', 'small', 'broken', 'missing', 'astray'] as const;
+
+/** What is wrong with a page, in words; null when nothing is. */
+export function verdict(shot: Shot, counts: readonly number[]): string | null {
+  if (counts.length !== COUNTS.length || counts.some((count) => !Number.isInteger(count))) {
+    return `the probe wrote "${counts.join(' ')}"`;
+  }
+  const [clipped = 0, small = 0, broken = 0, ...others] = counts;
+  if (shot.page.planted) {
+    const seen = clipped === 1 && small === 1 && broken === 1 && others.every((n) => n === 0);
+    return seen ? null : `the probe counted ${counts.join(' ')} of the planted 1 1 1 0 0`;
+  }
+  const wrong = COUNTS.flatMap((name, at) => (counts[at] === 0 ? [] : [`${name} ${counts[at]}`]));
+  return wrong.length === 0 ? null : wrong.join(', ');
+}

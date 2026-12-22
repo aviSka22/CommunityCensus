@@ -1,0 +1,31 @@
+# The gallery on an iPhone, in Kannada, Light, at Normal: the pages whose layouts differ most.
+# Every page in every cell is taken on Android, where a minute costs a tenth.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      id: 'open-gallery'
+- tapOn:
+    id: 'open-gallery'
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: foundations
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: structure
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: entry
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: records
+- runFlow:
+    file: ../parts/gallery-page.yaml
+    env:
+      PAGE: states

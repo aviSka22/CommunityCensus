@@ -1,7 +1,10 @@
+import { writeFileSync } from 'node:fs';
+
 import { screen } from '@testing-library/react-native';
 
-import { translate } from '@/i18n';
+import { translate, type Language, type Words } from '@/i18n';
 
+import { nameOf } from '../../../e2e/screens/cells';
 import { PAGES } from '../../../e2e/screens/pages';
 import { GALLERY } from '../gallery/pages';
 import { renderIn } from '../render';
@@ -13,7 +16,41 @@ jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => undefined }),
   getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
 }));
-jest.mock('@/design-system/probe/boxes', () => ({ isClipped: () => false, isSmall: () => false }));
+jest.mock('@/design-system/probe/boxes', () => ({
+  isAstray: () => false,
+  isClipped: () => false,
+  isSmall: () => false,
+}));
+
+const mockKeys = new Set<string>();
+jest.mock('@/i18n/translate', () => {
+  const actual = jest.requireActual<typeof import('@/i18n/translate')>('@/i18n/translate');
+  const listening = (language: Language, words: Words) => {
+    const { key, count } =
+      typeof words === 'string' ? { key: words } : 'key' in words ? words : { key: null };
+    if (key !== null) {
+      // A sentence with a count is two texts in the language files.
+      for (const form of count === undefined ? [''] : ['_one', '_other']) mockKeys.add(key + form);
+    }
+    return actual.translate(language, words);
+  };
+  return {
+    ...actual,
+    translate: Object.assign(listening, { missing: actual.translate.missing }),
+  };
+});
+
+/** Which texts each picture of the harness shows, for the sheet of the native reader. */
+const shownIn: Record<string, string[]> = {};
+beforeEach(() => {
+  mockKeys.clear();
+  jest.spyOn(console, 'info').mockImplementation(() => undefined);
+});
+afterAll(() => {
+  // `tools/phone/screen-keys` names the file.
+  const file = process.env.SCREEN_KEYS;
+  if (file !== undefined) writeFileSync(file, `${JSON.stringify(shownIn, null, 2)}\n`);
+});
 
 const CELL = { language: 'kn', theme: 'light', textSize: 'extraLarge' } as const;
 
@@ -27,14 +64,23 @@ describe('the page list', () => {
     );
   });
 
-  it.each(PAGES.flatMap((page) => page.states.map((state) => ({ ...page, state }))))(
+  it.each(PAGES.flatMap((page) => page.states.map((state) => ({ ...page, page, state }))))(
     '$screen opens as $state, with every text',
-    async ({ screen: name, state, fixture }) => {
+    async ({ page, screen: name, state, fixture, planted }) => {
       const capture: Capture = { screen: name, state, fixture, ...CELL };
       await renderIn({ language: 'en', theme: 'dark' }, <CaptureScreen capture={capture} />);
-      expect(await screen.findByTestId('probe-page')).toHaveTextContent(captureName(capture));
+      expect(await screen.findByTestId('probe-page')).toHaveTextContent(captureName(capture, 1));
       expect(screen.getByTestId('probe-missing')).toHaveTextContent('0');
       expect(translate.missing.size).toBe(0);
+      expect(mockKeys.size).toBeGreaterThan(0);
+      if (planted) return;
+      // The tall pictures show a page to its end; the other states are taken on the usual phone.
+      const cell = { language: 'kn', theme: 'light', phoneScale: 1 } as const;
+      const picture =
+        state === 'ready'
+          ? `look/${nameOf({ page, state, ...cell, textSize: 'normal' })}`
+          : `phone/${nameOf({ page, state, ...cell, textSize: 'extraLarge' })}`;
+      shownIn[`${picture}.png`] = [...mockKeys].sort();
     },
   );
 });

@@ -41,4 +41,4 @@ export function ToolchainCheck({ info }: { info: AppInfo }) {
   );
 }
 
-const styles = StyleSheet.create({ list: { gap: space.md, marginTop: space.xl } });
+const styles = StyleSheet.create({ list: { gap: space.xs, marginTop: space.md } });

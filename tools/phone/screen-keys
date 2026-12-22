@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Write which texts each picture of the screenshot matrix shows, for the native reader's sheet:
+#
+#   tools/phone/screen-keys out/screens/keys.json
+#   tools/i18n/export-review out/kannada.csv --pictures out/screens/keys.json
+set -euo pipefail
+folder="$(mkdir -p "$(dirname "$1")" && cd "$(dirname "$1")" && pwd)"
+SCREEN_KEYS="$folder/$(basename "$1")"
+export SCREEN_KEYS
+cd "$(dirname "${BASH_SOURCE[0]}")/../../apps/mobile"
+exec node_modules/.bin/jest src/dev/capture

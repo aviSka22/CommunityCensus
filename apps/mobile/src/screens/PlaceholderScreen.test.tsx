@@ -15,6 +15,7 @@ jest.mock('@/dev/toolchain-check/phone-parts', () => ({
     readCipherVersion: () => Promise.resolve(''),
     sha256: () => Promise.resolve(new Uint8Array(32)),
     keyStore: { set: () => Promise.resolve(), get: () => Promise.resolve(null) },
+    fonts: () => [],
   },
 }));
 jest.mock('expo-network', () => ({
@@ -23,13 +24,13 @@ jest.mock('expo-network', () => ({
 }));
 
 describe('placeholder screen', () => {
-  it('shows the name, the build and the five lines in a test build', async () => {
+  it('shows the name, the build and the six lines in a test build', async () => {
     mockInfo = { variant: 'preview', version: '0.1.0', buildNumber: '7' };
     await renderIn({ language: 'kn' }, <PlaceholderScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.getByText('preview: 0.1.0 (7)')).toBeOnTheScreen();
     expect(await screen.findByText('Network: on: ok')).toBeOnTheScreen();
-    for (const id of ['cipher', 'hash', 'signature', 'keystore', 'network']) {
+    for (const id of ['cipher', 'hash', 'signature', 'keystore', 'font', 'network']) {
       expect(await screen.findByTestId(`check-${id}`)).toBeOnTheScreen();
     }
     expect(screen.getByText('Database cipher: no cipher: failed')).toBeOnTheScreen();

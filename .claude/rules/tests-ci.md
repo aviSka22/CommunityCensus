@@ -82,13 +82,15 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Contract | `tools/openapi/write-snapshot --check`; `tools/openapi/self-test`; `tools/openapi/check-breaking` |
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
-| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/phone/ios-smoke` |
+| Design and language | `tools/design/contrast`; `tools/i18n/check`, `report`, `export-review`, `mark-reviewed`; `tools/phone/production-bundle` |
+| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/phone/ios-smoke`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
 
 - "Changed" and "fell" always mean against the last green commit of the build branch (`tools/checks/last-green`), never the last push.
 - Outside programs are pinned with their hash in `tools/dev/tools.lock`; Actions by commit; the database image by digest in `tools/dev/db-image`.
 
 ## Conventions added during implementation
 
+- A component test draws with `renderIn(cell, element)` from `apps/mobile/src/dev/render.tsx`, which sets the language, theme, text size, phone scale and a 320 by 568 window. React Native's own test setup reports a phone scale of 2 (S04).
 - Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`.
 - A test that needs the database fails when there is none; it is never skipped (`server/tests/db/conftest.py`).
 - `marked_values` and `log_capture` (`server/tests/conftest.py`) prove that a route logs no content; `standard_error` checks the error shape.

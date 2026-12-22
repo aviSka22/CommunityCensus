@@ -1,5 +1,7 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 
+import { fontFamily } from '@/design-system/tokens';
+
 /**
  * The toolchain check (S01): proves inside a real build that the parts every later stage rests on
  * are really there. The phone's modules are passed in, so the same code is tested without a phone.
@@ -13,9 +15,11 @@ export interface ToolchainParts {
     get(key: string): Promise<string | null>;
     remove(key: string): Promise<void>;
   };
+  /** The fonts that are linked into the build, by name. */
+  fonts(): readonly string[];
 }
 
-export type CheckId = 'cipher' | 'hash' | 'signature' | 'keystore' | 'network';
+export type CheckId = 'cipher' | 'hash' | 'signature' | 'keystore' | 'font' | 'network';
 
 export interface CheckResult {
   readonly id: CheckId;
@@ -102,12 +106,25 @@ async function checkKeyStore(parts: ToolchainParts): Promise<CheckResult> {
   }
 }
 
+/** Without its own fonts the app still opens, in the phone's font; this line says so. */
+function checkFonts(parts: ToolchainParts): CheckResult {
+  const base = { id: 'font', label: 'Fonts' } as const;
+  try {
+    const linked = parts.fonts();
+    const lacking = Object.values(fontFamily).filter((name) => !linked.includes(name));
+    return { ...base, detail: lacking.join(', ') || 'both linked', ok: lacking.length === 0 };
+  } catch {
+    return { ...base, detail: 'error', ok: false };
+  }
+}
+
 export async function runToolchainChecks(parts: ToolchainParts): Promise<CheckResult[]> {
   return [
     await checkCipher(parts),
     await checkHash(parts),
     checkSignature(),
     await checkKeyStore(parts),
+    checkFonts(parts),
   ];
 }
 

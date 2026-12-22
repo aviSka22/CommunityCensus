@@ -1,0 +1,33 @@
+# From the list of the gallery: open the page PAGE, read what the probe counted, take a picture
+# of its beginning (on "foundations" that is the conjunct card), and go back.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'open-${PAGE}'
+- tapOn:
+    id: 'open-${PAGE}'
+- extendedWaitUntil:
+    visible:
+      id: 'probe-page'
+      text: '${PAGE}'
+    timeout: 10000
+- assertVisible:
+    id: 'probe-clipped'
+    text: '0'
+- assertVisible:
+    id: 'probe-small'
+    text: '0'
+- assertVisible:
+    id: 'probe-broken'
+    text: '0'
+- assertVisible:
+    id: 'probe-missing'
+    text: '0'
+- takeScreenshot: 'gallery-${PAGE}'
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'gallery'
+    timeout: 5000

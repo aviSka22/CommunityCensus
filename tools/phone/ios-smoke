@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the preview variant for the iPhone simulator, install it and run the smoke flow.
+# Build the preview variant for the iPhone simulator, install it, and run the smoke flow and the
+# gallery flow.
 # Needs a Mac with the Xcode version of ADR-0028, and no Apple account.
 #
 #   tools/phone/ios-smoke 'iPhone 17' out/ios
@@ -29,4 +30,5 @@ xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulat
 
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
-"$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" e2e/smoke.yaml
+"$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" \
+  e2e/smoke.yaml e2e/ios/gallery.yaml
