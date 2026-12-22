@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { ForcedStateContext } from '@/design-system/states/forced-state';
-import { size } from '@/design-system/tokens';
+import { size, space } from '@/design-system/tokens';
 import { SCREENS } from '@/dev/capture/screens';
 import { matrix, renderIn } from '@/dev/render';
 import { translate } from '@/i18n';
@@ -61,4 +61,23 @@ describe.each(matrix)('in $language, $theme, $textSize, phone at $phoneScale', (
       }
     },
   );
+});
+
+it.each([
+  { text: 'the largest in-app size', phoneScale: 1, moves: [] },
+  { text: '200 percent', phoneScale: 2, moves: [[{ y: 500 - space.lg, animated: false }]] },
+])('without a network, at $text, Saved shows that the family is', async ({ phoneScale, moves }) => {
+  // Nothing is laid out in a test, so the words are told where they stand: below the strip.
+  const measureLayout = View.prototype.measureLayout as jest.Mock;
+  measureLayout.mockImplementation((_page, tell: (x: number, y: number) => void) => tell(0, 500));
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  scrollTo.mockClear();
+  const Saved = SCREENS['saved']!;
+  await renderIn(
+    { textSize: 'extraLarge', phoneScale },
+    <ForcedStateContext value="offline">
+      <Saved fixture="default" />
+    </ForcedStateContext>,
+  );
+  expect(scrollTo.mock.calls).toEqual(moves);
 });
