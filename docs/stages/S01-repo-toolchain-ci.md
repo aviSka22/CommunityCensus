@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IN PROGRESS.** Begun 2026-12-22 on the owner's instruction (PROGRESS). Progress notes show what is done.
 
 ## Goal and why it is needed
 
@@ -286,5 +286,6 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 Session log (newest first):
 
+- 2026-12-22: the owner's instruction quoted in PROGRESS; stage begun.
 - 2026-12-22: sign-off review (PA-48, PA-51): CI triggers and minutes, test guard, results checker, pinned images, contacts picker.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): update client, channel, certificate and header removed; two criteria rewritten.

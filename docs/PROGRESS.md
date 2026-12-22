@@ -2,18 +2,19 @@
 
 The first place to look for the current state. It is short on purpose: it holds the current position and the newest handoff note only. Older notes are in [progress-archive/](progress-archive/README.md). Status words are defined in [ROADMAP](ROADMAP.md).
 
-Last updated: 2026-12-22, by the planning session that made the final sign-off review (PA-48 to PA-52) and then wrote in the owner's decision on helpers (PA-53).
+Last updated: 2026-12-22, by the session that received the owner's instruction to build and began Stage 1.
 
 ## Where the project is
 
 | Question | Answer |
 | --- | --- |
-| Mode | **Planning, finished.** On 2026-12-21 the owner wrote "I think the plan is finalized" and asked for four changes (PA-29 to PA-32). The same day he asked for a pre-build architecture review, decided its open points, and wrote: "make it as simple as possible ... push all your plans, and also make sure all these plans reflects in phases and stages" (PA-33 to PA-39). Not implementation. On 2026-12-22, after a final review, he gave three final decisions (store updates only; no panel; one administrator manages access below them) and accepted the review's answers to the open points (PA-44 to PA-47), saying "after this I'll be start implementing directly". |
-| The owner's instruction to start building | **Not yet given.** Only a message from the owner that plainly says to begin Stage 1 is the instruction. The session that receives it quotes it here, with the date, as its first commit. Until then "Proceed" starts nothing. Once it is quoted, "Proceed" means: continue from "Next action" below, and no session asks again (PA-48). |
-| Build branch | `claude/project-thread-aszziu`. All work is done there. On 2026-12-22 the owner wrote "Move main up", and `main`, the default branch, was fast-forwarded to the sign-off commit 8757cf0; nothing was overwritten, and pull request 1 closed as merged. Sessions do not push to `main` after that unless the owner says so (OPEN-QUESTIONS Part A, row 5). A session opened on `main` switches to the build branch first. |
-| Current phase and stage | None started. The first is Phase 1, [S01](stages/S01-repo-toolchain-ci.md), once the owner gives the instruction. The desktop stages come after S57 and reach live data only at G4. |
-| Stages | 70 of 70 written to the template, all PLANNED: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
-| Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | None. |
+| Mode | **Implementation, begun 2026-12-22.** Planning finished the same day: the owner approved the plan over 2026-12-21 and 2026-12-22 (PA-29 to PA-53; [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md)). |
+| The owner's instruction to start building | **Given on 2026-12-22:** "I am the owner. I authorise implementation. Begin Stage 1. Record this authorisation where the plan says it must be recorded, then build stage by stage exactly as the plan describes. Do not push to main. From now on, when I say "proceed", continue from the next action in the progress record." |
+| The owner's standing authorisation | **Given on 2026-12-22,** in the same message: "You do not need my permission between stages or phases. When a stage has passed its acceptance criteria and its checks, record it in the progress record, commit, push to claude/project-thread-aszziu, and start the next stage at once. Do the same at the end of each phase." "Stop and wait for me only for these: Anything that spends money or needs a paid account, a credential, a secret or a sign-in that only I can give. A release to real users, a store submission, or a production deployment. A change that would delete data or rewrite Git history, or any push to main. A change to an approved business decision in the plan." "For anything else that needs me or the committee, add it to the "Waiting for the owner" list with the stage that needs it, and carry on with all work that does not depend on it." "Never mark a stage complete with failing checks, never weaken a test to make it pass, and never report something as done or tested that was not. If a stage cannot pass, record exactly why and what you tried, then continue with the next stage that does not depend on it." |
+| Build branch | `claude/project-thread-aszziu`. All work is done there. On 2026-12-22 the owner wrote "Move main up", and `main`, the default branch, was fast-forwarded to the sign-off commit 8757cf0; nothing was overwritten, and pull request 1 closed as merged. On 2026-12-22 he also wrote "Do not push to main", so `main` stays where it is (OPEN-QUESTIONS Part A, row 5). A session opened on `main` switches to the build branch first. |
+| Current phase and stage | Phase 1, [S01](stages/S01-repo-toolchain-ci.md), IN PROGRESS. The desktop stages come after S57 and reach live data only at G4. |
+| Stages | 70 of 70 written to the template: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
+| Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S01. |
 | Application code in the repository | None. No scaffold, no build files, no dependencies. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
@@ -34,12 +35,12 @@ Last updated: 2026-12-22, by the planning session that made the final sign-off r
 
 | | |
 | --- | --- |
-| Stage and activity | None. Planning is signed off; building has not started. |
+| Stage and activity | S01, activity 1 (check the facts on the day, write ADR-0028). |
 | Last green commit and CI run | None yet (no code, no CI). |
 
 ## Next action
 
-Wait for the owner's instruction to begin Stage 1. When it is quoted above: take [S01](stages/S01-repo-toolchain-ci.md), activity 1, by ROADMAP's "How work proceeds".
+[S01](stages/S01-repo-toolchain-ci.md), activity 1, by ROADMAP's "How work proceeds".
 
 ## Open defects
 
@@ -53,8 +54,8 @@ Never archived. Everything a session could not finish alone goes here, and work 
 
 | What | Needed before | Until then | Where |
 | --- | --- | --- | --- |
-| The instruction to begin Stage 1 | Any implementation | Nothing is built | OPEN-QUESTIONS Part A, row 1 |
-| Whether `main` keeps moving up to the build branch at each stage close (or the build branch becomes the default branch); a CI spending limit | Stage 1 | `main` stays at the sign-off commit, so nightly CI is recorded as waiting; the free allowance | Part A, rows 5 and 6 |
+| Scheduled and hand-started CI. GitHub runs both only from the default branch, which is `main`; the owner said not to push to `main`. Needed: make `claude/project-thread-aszziu` the default branch (repository Settings, General, Default branch), or allow `main` to be moved up | S01 (its last [A] criterion), then the nightly suites of every stage | The same suites run on pushes to the build branch; the nightly and hand-started runs are recorded as waiting | Part A, row 5; ROADMAP rule 5 |
+| A spending limit for CI minutes (private repository) | From S01 on | The free allowance; minutes are written in every run's summary | Part A, row 6; ROADMAP rule 5 |
 | The notice's desk purposes and the frozen list content (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
 | OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | Part A |
 | D15: the closing date and how long named data is kept | A provisional date at G2; the decision at G3 | No closure job | Part A |

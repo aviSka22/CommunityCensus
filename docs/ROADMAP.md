@@ -68,7 +68,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S01](stages/S01-repo-toolchain-ci.md) | Repository, toolchain and CI baseline | PLANNED | - |
+| [S01](stages/S01-repo-toolchain-ci.md) | Repository, toolchain and CI baseline | IN PROGRESS | - |
 | [S02](stages/S02-server-data-foundations.md) | Server data foundations: database, ledger, route registry, worker | PLANNED | S01 |
 | [S03](stages/S03-deployable-package-backup-scripts.md) | Deployable package, production-like stack, backup and restore scripts | PLANNED | S02 |
 | [S04](stages/S04-design-system-gallery.md) | Design system, language mechanics and the component gallery | PLANNED | S01 |
