@@ -328,6 +328,12 @@ describe('the draft', () => {
       app.flow.answer('mobile', '091');
       app.flow.answer('ration_card', 'apl');
       expect(await kept()).toBe('091');
+      // Or as soon as another field is typed in, which may be before this one says it was left.
+      app.flow.answer('mobile', '0912');
+      app.flow.answer('head_name', 'S');
+      app.flow.leaveField('mobile');
+      expect(await kept()).toBe('0912');
+      expect((await app.store.listDrafts())[0]?.persons).toEqual([]);
     } finally {
       jest.useRealTimers();
     }
@@ -805,6 +811,28 @@ describe('another member on the same phone', () => {
     await flow.start();
     expect(flow.state()).toMatchObject({ page: 'review', answers: { head_name: HEAD } });
     expect(flow.state().persons).toHaveLength(5);
+  });
+
+  it('gets nothing of what the one before was typing while they signed in', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      const phone = new PhoneFolder();
+      const app = await appOn(phone);
+      const { flow, world } = app;
+      await fillUpTo(app, 'household');
+      const { store: bina } = await appOn(phone, BINA);
+      flow.answer('head_name', 'Sample');
+      world.store = bina;
+      flow.followMember();
+      await flow.start();
+      jest.advanceTimersByTime(TYPING_PAUSE_MS);
+      await quiet();
+      expect(flow.state().persons).toEqual([]);
+      const drafts = await bina.listDrafts();
+      expect(drafts.map(({ answers, persons }) => [answers, persons])).toEqual([[{}, []]]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each([
