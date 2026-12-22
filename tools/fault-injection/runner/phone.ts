@@ -206,7 +206,8 @@ export class TestPhone {
       }
       await store.putPlace(recordId, place);
       const consent = { at, notice_version: 1 };
-      await store.save(recordId, { answers, persons: {}, consent, flags: [], atHome });
+      const location = { reason: 'rule_off' } as const;
+      await store.save(recordId, { answers, persons: {}, consent, flags: [], location, atHome });
       this.#promised.add(recordId);
     }
   }
