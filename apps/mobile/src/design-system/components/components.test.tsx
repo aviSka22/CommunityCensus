@@ -1,7 +1,9 @@
 import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
 import { useState } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { choose, renderIn } from '@/dev/render';
+import type { Words } from '@/i18n';
 
 import { SECOND_TAP_MS } from '../base/second-tap';
 import { iconPaths } from '../icons/paths';
@@ -9,6 +11,7 @@ import { ErrorState } from '../states/ErrorState';
 import { ForcedStateContext, type ShownState } from '../states/forced-state';
 import { LoadingState, SLOW_AFTER_MS } from '../states/LoadingState';
 import { ScreenStates } from '../states/ScreenStates';
+import { SuccessState } from '../states/SuccessState';
 
 import { MainButton } from './actions/buttons';
 import { RiskyActionSheet } from './actions/RiskyActionSheet';
@@ -217,6 +220,32 @@ describe('fields', () => {
     await userEvent.press(screen.getByTestId('pin-erase'));
     expect(screen.getByText('1 of 2 digits entered')).toBeOnTheScreen();
     expect(screen.queryAllByText('70')).toHaveLength(0);
+  });
+});
+
+describe('what is read aloud by itself', () => {
+  const said = jest.mocked(AccessibilityInfo.announceForAccessibilityWithOptions);
+  const asked = (error: Words) => (
+    <TextField label="gallery.name" error={error} value="" onChange={nothing} />
+  );
+  beforeEach(() => said.mockClear());
+
+  it('is told to an iPhone when it appears and when it changes, each time once', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const { rerender } = await renderIn({}, asked('gallery.name_missing'));
+    await act(() => choose({ theme: 'dark' }));
+    expect(said.mock.calls).toEqual([['Write the name first.', { queue: true }]]);
+    await rerender(asked({ text: 'Sample problem' }));
+    expect(said.mock.calls.slice(1)).toEqual([['Sample problem', { queue: true }]]);
+    await rerender(<SuccessState words={{ text: 'Sample success' }} />);
+    expect(said.mock.calls.slice(2)).toEqual([['Sample success', { queue: true }]]);
+  });
+
+  it('is left to Android, which knows live regions', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await renderIn({}, asked('gallery.name_missing'));
+    expect(screen.getByTestId('question-error')).toHaveProp('accessibilityLiveRegion', 'assertive');
+    expect(said).not.toHaveBeenCalled();
   });
 });
 

@@ -29,7 +29,7 @@ Every screen, before its stage is TESTED:
 - Works in both languages with no hard-coded text, in both themes.
 - Shows nothing clipped and no word broken across lines, at three text sizes and 200 percent system scale, with each state that applies captured, proven in the screenshot matrix.
 - Has had its Kannada pictures opened by the session and the five points recorded (`docs/architecture/design-system.md` section 10).
-- Names every control for screen readers, in reading order.
+- Names every control for screen readers, in reading order. What is to be read aloud by itself is an `AppText` with `live`, never a live region of its own: React Native has those on Android only, and `AppText` announces the text on an iPhone.
 - Has every touch target at least 48 by 48.
 - Behaves offline as its row in the screen map says.
 - Has its row in `docs/architecture/screen-map.md` up to date.

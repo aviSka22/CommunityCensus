@@ -1,5 +1,12 @@
 import { useContext, useEffect, useId, useRef } from 'react';
-import { StyleSheet, Text, type TextInstance, type TextLayoutEvent } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  Text,
+  type TextInstance,
+  type TextLayoutEvent,
+} from 'react-native';
 
 import { translate, useLanguage, type Language, type Words } from '@/i18n';
 
@@ -48,6 +55,12 @@ export function AppText({
   const id = useId();
   const measure = useContext(MeasureContext);
   useEffect(() => () => measure?.gone(id), [measure, id]);
+  useEffect(() => {
+    // React Native has live regions on Android only, so an iPhone is told what to read. One after
+    // the other: of several problems on a page, none cuts off the one before it.
+    if (live === undefined || Platform.OS !== 'ios') return;
+    AccessibilityInfo.announceForAccessibilityWithOptions(shown, { queue: true });
+  }, [live, shown]);
 
   const { size, weight } = type[role];
   const drawnSize = size * (inBar ? textScale.bar : textScale.page);
