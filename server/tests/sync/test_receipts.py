@@ -2,6 +2,7 @@
 
 import base64
 import json
+import secrets
 import stat
 import subprocess
 import uuid
@@ -107,6 +108,17 @@ def test_the_same_receipt_is_signed_the_same_way_again() -> None:
         server_time=AT.astimezone(UTC),
     )
     assert again == first
+
+
+def test_a_receipt_of_the_spare_is_good_by_its_key_id() -> None:
+    """A phone holds both public halves and takes the one that the receipt names."""
+    spare = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
+    held = {key_id_of(half): half for half in map(public_half, map(receipt_key, (SETTING, spare)))}
+    assert len(held) == 2
+    for key in (SETTING, spare):
+        receipt = a_receipt(ReceiptSigner(key))
+        assert is_good(receipt, held.pop(receipt.key_id))
+    assert held == {}
 
 
 def test_a_moment_without_a_zone_is_not_signed() -> None:

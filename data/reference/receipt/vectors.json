@@ -1,0 +1,319 @@
+{
+  "trusted_keys": [
+    {
+      "key_id": "21fe31dfa154a261",
+      "public_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+    },
+    {
+      "key_id": "39f713d0a644253f",
+      "public_key": "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw="
+    }
+  ],
+  "phone_holds": {
+    "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+    "revisions": [
+      {
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97"
+      },
+      {
+        "rev": 2,
+        "payload_hash": "bc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d"
+      },
+      {
+        "rev": 3,
+        "payload_hash": "477452a683001f5873c04b251a2e10b93ef00d3202a59d95ada475674127eea9"
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "name": "first-revision",
+      "shows": "The receipt of the first revision",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "pcDz9xWvenI9kYipxUvPs6m4SaiVvwOowj7GgcZs5yftOBm5VNowPYWgSxb0VFtmFIs+ywCiUZGj1bifg1dqAA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": null
+    },
+    {
+      "name": "last-revision",
+      "shows": "The receipt of a later revision, with a higher number",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 3,
+        "payload_hash": "477452a683001f5873c04b251a2e10b93ef00d3202a59d95ada475674127eea9",
+        "ledger_no": 700001,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "eIvzNFoGTcRzvQZD2LF4xpaRu7Q0npAPbr6hmeftjzvt+enfneyTV0BqgHqqOhArr3pdZa8jMaQAseYjuG5TCA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n3\n477452a683001f5873c04b251a2e10b93ef00d3202a59d95ada475674127eea9\n700001\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": null
+    },
+    {
+      "name": "whole-second",
+      "shows": "A time without a fraction keeps its six decimals",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 2,
+        "payload_hash": "bc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.000000Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "9dW4uM0FFgmRv/S0AfROR6hn7M1ZimSglcgei5vFw86prdWvotIhTbMquNEQDSS2scglr8iZcKyk6rnJvCWoDg=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n2\nbc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d\n1042\n1\n2027-03-08T05:46:09.000000Z\n21fe31dfa154a261",
+      "fails": null
+    },
+    {
+      "name": "later-epoch",
+      "shows": "The number of the epoch is in the text",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 2,
+        "payload_hash": "bc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d",
+        "ledger_no": 1042,
+        "ledger_epoch": 2,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "BPZq2lVgrXRFa8Qe4knybwYJVR3AqPUjRdk0JTFmRLV3hxw2hQP4rbvwx4pvRgX3WN/TeeSXK1VNpMCqvxxDAA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n2\nbc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d\n1042\n2\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": null
+    },
+    {
+      "name": "spare-key",
+      "shows": "Signed with the spare: its key ID says so",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 2,
+        "payload_hash": "bc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "39f713d0a644253f",
+        "signature": "L/dvChixLCm95co6DGvy2Bh11eXbxrrRKX7aJUArKzJdG8Zrj8RiV+TaxS9tB0LKB/FvIcJxbSGDoKchGJlcBg=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n2\nbc22a5a59e75feafa652aa8c4ed4e45999ab8707f35aeb797895a4cc431f274d\n1042\n1\n2027-03-08T05:46:09.120457Z\n39f713d0a644253f",
+      "fails": null
+    },
+    {
+      "name": "another-record",
+      "shows": "A true receipt, but of another household",
+      "receipt": {
+        "record_id": "f1f4fec6-401d-521c-aed8-fb32c31064cb",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "ObV8ZssuJIVMJkDBTrq/DgBnrDT7jWsSx+zM1VvNCBLsca44Fpl1cs6ERs58ijcqWFdSEtqVjuJZwTHg3ZFmAQ=="
+      },
+      "signed_text": "census-receipt-v1\nf1f4fec6-401d-521c-aed8-fb32c31064cb\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "record_id"
+    },
+    {
+      "name": "another-hash",
+      "shows": "A true receipt, but for bytes that this phone never had",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "8048dbb610ed5d253d4a6a90271a108d16e200cb455be48c530165b4fc99929c",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "ZppslVwHe4ilIxD0whZIMh+mH8gQyuGsCRnEtjjE8ygY32SX9ddF31lXNFnbrFUJL2comsjV++l3YtgSLp6dDQ=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n8048dbb610ed5d253d4a6a90271a108d16e200cb455be48c530165b4fc99929c\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "payload_hash"
+    },
+    {
+      "name": "another-revision",
+      "shows": "The hash of revision 1 under the number of revision 2",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 2,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "At8Vy8GJ/JRBWVXWpps1l6zWXQyNrrMqAO3qg4zV34H/MoNl1jK97S9leY7zgHKOfe6APPYTzjBSF/8tsFZeBA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n2\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "rev"
+    },
+    {
+      "name": "unknown-key",
+      "shows": "Signed with a key that the app does not know",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "dac073e0123bdea5",
+        "signature": "T9JaisdXwwkz2HgJoLCeNM0fxSaVLyZ0ce5rgUrpCFzsYizHd2cr/yqKnYPyXE8rdMJL5xdi+Gh4muquSK7dDA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\ndac073e0123bdea5",
+      "fails": "key_id"
+    },
+    {
+      "name": "unknown-key-under-a-known-name",
+      "shows": "The same, with the key ID of the key that the app knows",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "T9JaisdXwwkz2HgJoLCeNM0fxSaVLyZ0ce5rgUrpCFzsYizHd2cr/yqKnYPyXE8rdMJL5xdi+Gh4muquSK7dDA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "spare-under-the-current-name",
+      "shows": "Signed with the spare, with the key ID of the current key",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "Vyg2bHfTzWERx2e/3Ac90/8druVbWzR+qq9/RvQ6MkKfhKd9iFhiMKe8xPJAYjz5fRdx6MBL6JJ3mOhpC0WPCw=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "changed-ledger-no",
+      "shows": "One field was changed after signing",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1043,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "pcDz9xWvenI9kYipxUvPs6m4SaiVvwOowj7GgcZs5yftOBm5VNowPYWgSxb0VFtmFIs+ywCiUZGj1bifg1dqAA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1043\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "changed-ledger-epoch",
+      "shows": "One field was changed after signing",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 2,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "pcDz9xWvenI9kYipxUvPs6m4SaiVvwOowj7GgcZs5yftOBm5VNowPYWgSxb0VFtmFIs+ywCiUZGj1bifg1dqAA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n2\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "changed-server-time",
+      "shows": "One field was changed after signing",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120458Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "pcDz9xWvenI9kYipxUvPs6m4SaiVvwOowj7GgcZs5yftOBm5VNowPYWgSxb0VFtmFIs+ywCiUZGj1bifg1dqAA=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120458Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "signature-of-another",
+      "shows": "The signature of another receipt",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "LLd14z2nAWyBUvS1k0x29ecsyioouYRhNKA/UK7R/F2vAwCEClLbnTHxj6TjeVoOtrIeeQYDY0udv0gZ8elUAg=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "one-bit-changed",
+      "shows": "One bit of the signature was changed",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "pcDz9xWvenI9kYipxUvPs6m4SaiVvwOowj7GgcZs5yftOBm5VNowPYWgSxb0VFtmFIs+ywCiUZGj1bifg1dqAQ=="
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "signature-cut-short",
+      "shows": "63 bytes are no signature",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": "pcDz9xWvenI9kYipxUvPs6m4SaiVvwOowj7GgcZs5yftOBm5VNowPYWgSxb0VFtmFIs+ywCiUZGj1bifg1dq"
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    },
+    {
+      "name": "signature-empty",
+      "shows": "Nor is nothing",
+      "receipt": {
+        "record_id": "f651bac7-2a52-55af-9966-4fb768d20f1d",
+        "rev": 1,
+        "payload_hash": "90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97",
+        "ledger_no": 1042,
+        "ledger_epoch": 1,
+        "server_time": "2027-03-08T05:46:09.120457Z",
+        "key_id": "21fe31dfa154a261",
+        "signature": ""
+      },
+      "signed_text": "census-receipt-v1\nf651bac7-2a52-55af-9966-4fb768d20f1d\n1\n90d9df4f48c508c9cf56aac81ea379149529a23e2dbf2c2a2ca545bb62514f97\n1042\n1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+      "fails": "signature"
+    }
+  ]
+}

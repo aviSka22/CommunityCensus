@@ -1,6 +1,5 @@
 """The server refuses to start on a bad setting, and says which one without its value."""
 
-import base64
 import os
 import subprocess
 import sys
@@ -9,7 +8,7 @@ from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, SecretStr
-from tools.keys.published import RFC_8032_SEEDS
+from tools.keys.published import PUBLISHED_KEYS, PublishedKey
 
 from app.core.config import (
     ConfigurationError,
@@ -167,10 +166,9 @@ def test_live_speaks_to_its_stores_over_tls_only() -> None:
     ]
 
 
-@pytest.mark.parametrize("seed", RFC_8032_SEEDS)
-def test_live_refuses_a_receipt_key_that_anyone_can_sign_with(seed: str) -> None:
-    """Its list also holds every fixed key that this repository uses for tests."""
-    setting = base64.b64encode(bytes.fromhex(seed)).decode()
+@pytest.mark.parametrize("key", PUBLISHED_KEYS, ids=lambda key: key.source)
+def test_live_refuses_a_receipt_key_that_anyone_can_sign_with(key: PublishedKey) -> None:
+    setting = key.setting().get_secret_value()
     given = {**STARTING_ENVIRONMENT, "RECEIPT_SIGNING_KEY": setting}
     assert_refused(
         start({**given, "ENVIRONMENT": "live"}),

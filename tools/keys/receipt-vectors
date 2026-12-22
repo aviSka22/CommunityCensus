@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Write the test receipts and the list of published test keys: data/reference/receipt/.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+PYTHONPATH=.. exec uv run --locked --quiet python -m tools.keys.receipt_vectors

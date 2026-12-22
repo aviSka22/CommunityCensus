@@ -30,6 +30,8 @@
 
 ## What follows from it
 
+- The signed text and the rule for key IDs, as built by S08, stand in [data/reference/receipt/README.md](../../data/reference/receipt/README.md), with receipts that the server and the phone both check themselves against. Neither ever changes: a later text gets another first line.
+- `RECEIPT_SIGNING_KEY` holds the seed of the current key, 32 bytes in base64. No server starts without it, and live refuses a key whose private half is published. `tools/keys/receipt-keypair` makes a pair, also from inside the image (`ops/runbooks/first-deploy.md`).
 - Until the nightly copy runs against real storage, the marker stays at zero and phones trim nothing. A stand-in marker exists only in development and test builds, and CI checks that a release build cannot use it.
 - After repeated pin failures with a working network, the app shows a local "update the app" screen.
 - Key names, holders and rotation steps are in `ops/secrets-inventory.md`. The repository holds names only.

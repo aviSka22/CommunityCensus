@@ -21,9 +21,14 @@ curl http://127.0.0.1:8000/v1/health/ready
 env $(../tools/dev/db-prepare) uv run python -m app.worker   # in a second window
 ```
 
-All settings are named in `ops/env/example.env` and declared in `server/app/core/config/settings.py`. The server says which setting is missing and stops. `API_DOCS_ENABLED=true` shows the routes at `/v1/docs`.
+All settings are named in `ops/env/development.env.example` and declared in `server/app/core/config/settings.py`. The server says which setting is missing and stops. `API_DOCS_ENABLED=true` shows the routes at `/v1/docs`.
 
-`db-up` starts an empty database server that holds synthetic data only. `db-up --fresh` throws it away and starts again. `db-prepare` makes the tables in it, by the two steps of a real host: `python -m migrations bootstrap` with the admin account, then `python -m migrations` with the release login. It prints the settings for the server, whose own login can do neither.
+`db-up` starts an empty database server that holds synthetic data only. `db-up --fresh` throws it away and starts again. `db-prepare` makes the tables in it, by the two steps of a real host: `python -m migrations bootstrap` with the admin account, then `python -m migrations` with the release login. It prints the settings for the server, whose own login can do neither. The keys among them are new each time, `RECEIPT_SIGNING_KEY` too, which signs the receipts. A phone app knows only the key it was built with, so keep one pair for as long as that build is in use:
+
+```
+tools/keys/receipt-keypair /tmp/receipt.key                       # prints the public half and its ID
+echo "RECEIPT_SIGNING_KEY=$(cat /tmp/receipt.key)" >> /tmp/settings   # after db-prepare > /tmp/settings
+```
 
 `tools/datadict/check` compares [data-dictionary](data-dictionary.md) with the tables.
 
