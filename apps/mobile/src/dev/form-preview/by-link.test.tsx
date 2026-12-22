@@ -2,15 +2,17 @@ import { act, screen } from '@testing-library/react-native';
 
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { openApp, press, signInOn, type } from '@/dev/whole-app';
+import { loadPages, openApp, press, signInOn, type } from '@/dev/whole-app';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection', () => mockWhole().collection);
+jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
 jest.mock('@/dev/form-preview/form-files');
+loadPages('(dev)/_layout.tsx', '(dev)/form-preview.tsx', '(dev)/gallery/index.tsx');
 
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const openAt = async (address: string) => {
