@@ -5,14 +5,16 @@
 #   entry worker               the worker
 #   entry migrate [bootstrap]  the database's structure, or its one preparation
 #   entry ops <command>        a command of the technical team
+#   entry forms <command>      one for the form: load, publish or withdraw a version (until S56)
 set -eu
 case "${1:-}" in
   api) exec python -m app ;;
   worker) exec python -m app.worker ;;
   migrate) shift && exec python -m migrations "$@" ;;
   ops) shift && exec python -m app.core.ops "$@" ;;
+  forms) shift && exec python -m app.modules.forms "$@" ;;
   *)
-    echo "usage: entry api | worker | migrate [bootstrap] | ops <command>" >&2
+    echo "usage: entry api | worker | migrate [bootstrap] | ops <command> | forms <command>" >&2
     exit 64
     ;;
 esac
