@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""The register's side of the tests in this folder: is every record of a phone accounted for?
+
+runner/register.ts starts it once, with the settings of the server that is tested, and it stays
+for as long as the tests run. It reads one question a line, as JSON, and writes one answer a line:
+
+  {"ask": "phone"}                                     a new member, signed in on a phone
+  {"ask": "switched_off", "member_id": ...}            what a leader does from S22
+  {"ask": "session_run_out", "member_id": ...}         what only time does
+  {"ask": "compare", "device_id": ..., "records": []}  what is not as it has to be on both sides
+  {"ask": "verify"}                                    the ledger and all bytes, from the first on
+"""
+
+import json
+import os
+import secrets
+import sys
+import uuid
+from typing import Any
+
+from app.core.actor import Actor, acting_as
+from app.core.config import CommandSettings, load
+from app.core.db import make_engine, transaction
+from app.core.instants import as_utc_text
+from app.core.settings import ConfigTable
+from app.modules.ledger.verify import verify_chain, verify_submissions
+from app.modules.people.add_member import add_member
+from app.modules.signin.devices import Findings, Held, Phone, bind_device
+from app.modules.signin.sessions import SessionService, no_roles, start_session
+from sqlalchemy import Engine, Row, text
+
+type Json = dict[str, Any]
+
+_RECEIPT = ("rev", "payload_hash", "ledger_no", "ledger_epoch", "key_id", "signature")
+_SENT = {"received", "held"}
+
+_CHANGES = {
+    "switched_off": text("UPDATE member SET state = 'switched_off' WHERE id = :id"),
+    "session_run_out": text("UPDATE session SET access_expires_at = now() WHERE member_id = :id"),
+}
+# A record that the server took twice would stand twice in one of the last three.
+_STORED = text("""
+    SELECT s.record_id, s.rev AS stored_rev, encode(sha256(s.payload), 'hex') AS bytes_hash,
+        r.rev, r.payload_hash, r.ledger_no, r.ledger_epoch, r.server_time, r.key_id, r.signature,
+        r.answer, r.hold_reason,
+        (SELECT count(*) FROM receipt_log l WHERE l.record_id = s.record_id) AS receipts,
+        (SELECT count(*) FROM household h WHERE h.id = s.record_id) AS households,
+        (SELECT count(*) FROM ledger_entry e
+         WHERE e.subject_id = s.record_id AND e.event_type = 'submission.received') AS entries
+    FROM submission s LEFT JOIN receipt_log r USING (record_id)
+    WHERE s.device_id = :device_id
+""")
+
+
+def new_phone(engine: Engine, sessions: SessionService) -> Json:
+    """What a phone keeps after a sign-in. No code by SMS is needed, so no limit on codes counts."""
+    mobile = f"0{secrets.randbelow(10**9):09}"
+    member_id = add_member(engine, mobile, "Synthetika Udaharane", "kn")
+    phone = Phone(uuid.uuid4(), "android", "14", "Synthetic One", "0.1.0", False)
+    with transaction(engine) as db:
+        device = bind_device(db, member_id, phone, Held(None, None, None), Findings())
+        tokens = start_session(db, sessions, member_id, device.id).tokens
+    return {
+        "install_id": str(phone.install_id),
+        "member_id": str(member_id),
+        "device_id": str(device.id),
+        "device_code": device.code,
+        "mobile": mobile,
+        "access_token": tokens.access_token,
+        "refresh_token": tokens.refresh_token,
+        "upload_credential": device.upload_credential,
+    }
+
+
+def compare(engine: Engine, device_id: str, records: list[Json]) -> Json:
+    """How many records of this phone the server holds, and whatever is not as it has to be."""
+    with transaction(engine) as db:
+        stored = {
+            str(row.record_id): row for row in db.execute(_STORED, {"device_id": device_id}).all()
+        }
+    problems = [
+        f"{record['id']} {problem}"
+        for record in records
+        for problem in _problems(record, stored.get(record["id"]))
+    ]
+    unknown = stored.keys() - {record["id"] for record in records}
+    problems += [f"{record_id} is not on the phone" for record_id in sorted(unknown)]
+    return {"stored": len(stored), "problems": problems}
+
+
+def _problems(record: Json, row: Row[Any] | None) -> list[str]:
+    is_sent = record["state"] in _SENT
+    if row is None:
+        return [f"is {record['state']} and not on the server"] if is_sent else []
+    found = [
+        f"stands {count} times in {where}"
+        for where in ("receipts", "households", "entries")
+        if (count := getattr(row, where)) != 1
+    ]
+    if record["revisions"].get(str(row.stored_rev)) != row.bytes_hash:
+        found.append("has other bytes on the server")
+    if not is_sent:
+        return found
+    if (record["state"], record["hold_reason"]) != (row.answer, row.hold_reason):
+        found.append(f"is {record['state']} and the server said {row.answer}")
+    given = {name: getattr(row, name) for name in _RECEIPT}
+    given |= {"record_id": str(row.record_id), "server_time": as_utc_text(row.server_time)}
+    if record["receipt"] != given:
+        found.append("has another receipt than the server gave")
+    return found
+
+
+def verify(engine: Engine) -> Json:
+    with transaction(engine) as db:
+        return {"broken_at": verify_chain(db), "wrong": verify_submissions(db)}
+
+
+def main() -> None:
+    settings = load(CommandSettings, os.environ)
+    if settings.environment == "live":
+        sys.exit("compare: synthetic members are never entered on live")
+    # The second reads the configuration while the first is in a transaction.
+    engine = make_engine(settings.database_url_app.get_secret_value(), pool_size=2)
+    sessions = SessionService(ConfigTable(engine), no_roles)
+    with acting_as(Actor("technical", label=settings.operator_id)):
+        for line in sys.stdin:
+            asked = json.loads(line)
+            match asked["ask"]:
+                case "phone":
+                    answer = new_phone(engine, sessions)
+                case ("switched_off" | "session_run_out") as change:
+                    with transaction(engine) as db:
+                        db.execute(_CHANGES[change], {"id": asked["member_id"]})
+                    answer = {}
+                case "compare":
+                    answer = compare(engine, asked["device_id"], asked["records"])
+                case "verify":
+                    answer = verify(engine)
+                case unknown:
+                    raise ValueError(unknown)
+            print(json.dumps(answer), flush=True)
+
+
+if __name__ == "__main__":
+    main()

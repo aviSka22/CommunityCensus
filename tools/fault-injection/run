@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The sync tests: the app's own store and sender on this machine against the real server, with
+# failures on both sides and between them (docs/stages/S09, tier 1).
+#
+#   tools/fault-injection/run                     on a fresh stack, thrown away at the end, as in CI
+#   tools/fault-injection/run --here [<file>...]  on the stack that is up: everything, or these files
+#
+# For --here: FAULT_SWITCHES_ENABLED=true ops/compose/stack up. It adds synthetic members to that
+# stack. KILL_SEED=<number> makes the kills of an earlier run again.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+folder="$(mktemp -d)"
+is_ours=
+finish() {
+  local result=$?
+  if [[ -n "$is_ours" ]]; then
+    if ((result)); then
+      ops/compose/stack run docker compose logs --no-color api |
+        grep --max-count=50 --invert-match '"level": "INFO"' >&2 || true
+    fi
+    ops/compose/stack down
+  fi
+  rm -rf "$folder"
+}
+trap finish EXIT
+
+if [[ "${1:-}" == --here ]]; then
+  shift
+else
+  is_ours=yes
+  ops/compose/stack down
+  FAULT_SWITCHES_ENABLED=true ops/compose/stack up
+fi
+[[ $# -gt 0 ]] || set -- tools/fault-injection/suite/*.test.ts
+
+set -a
+# shellcheck source=/dev/null
+. ~/.cache/communitycensus-stack/from-host.env
+set +a
+# In one process, a file after the other: they share the server, and some take it away.
+export OPERATOR_ID=sync-faults TMPDIR="$folder" NODE_COMPILE_CACHE="$folder/compiled"
+ops/compose/stack run \
+  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+  --import ./apps/mobile/src/storage/node/typescript.mjs --test --test-isolation=none "$@"

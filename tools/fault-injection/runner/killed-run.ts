@@ -1,0 +1,37 @@
+/**
+ * One run of the sender in a process of its own: the half of kills.test.ts that is killed.
+ *
+ *   killed-run.ts <the phone's folder> <its key store as JSON> [<number of a statement>]
+ *
+ * It says each part of the run as it begins. With a number it kills itself just before that
+ * statement on its storage, counted from 0 at the reply.
+ */
+import assert from 'node:assert/strict';
+import { writeSync } from 'node:fs';
+
+import { PhoneFolder } from '@/storage/node/phone';
+
+import { TestPhone } from './phone';
+
+const [, , folder = '', keys = '{}', last] = process.argv;
+const STANDARD_OUTPUT = 1;
+const say = (line: string) => writeSync(STANDARD_OUTPUT, `${line}\n`);
+
+const phone = new TestPhone(new PhoneFolder(folder));
+for (const [name, value] of Object.entries(JSON.parse(keys) as Record<string, string>)) {
+  phone.folder.keys.set(name, value);
+}
+await phone.start();
+
+let statements = 0;
+function beforeStatement(): void {
+  if (String(statements) === last) process.kill(process.pid, 'SIGKILL');
+  statements += 1;
+}
+phone.passed = (what) => {
+  say(what);
+  if (what === 'answered') phone.folder.fault = beforeStatement;
+};
+say('opened');
+assert.equal((await phone.sync()).ending, 'all_sent');
+say(`done ${statements}`);

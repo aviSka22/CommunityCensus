@@ -198,6 +198,40 @@ jobs:
         with:
           started: ${{ env.STARTED }}
 
+  # The app's own store and sender against the stack, while the network, the server or the phone
+  # fails (S09, tier 1). Kill tests say their seed, so that a failure can be made again.
+  sync-faults:
+    needs: repo-checks
+    if: needs.repo-checks.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: server/.python-version
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps/mobile
+      - run: uv sync --locked
+        working-directory: server
+      - run: tools/fault-injection/run
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
   contract:
     needs: repo-checks
     if: needs.repo-checks.outputs.code == 'true'

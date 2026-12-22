@@ -1,0 +1,9 @@
+{
+  "extends": "../../apps/mobile/tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "typeRoots": ["../../apps/mobile/node_modules/@types"],
+    "paths": { "@/*": ["../../apps/mobile/src/*"] }
+  },
+  "include": ["**/*.ts"]
+}

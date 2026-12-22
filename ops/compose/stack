@@ -5,6 +5,8 @@
 #   ops/compose/stack down              stop everything and throw it away, secrets included
 #   ops/compose/stack run <command...>  run a command with the stack's environment
 #
+# With FAULT_SWITCHES_ENABLED=true for up, a test can tell the server to fail (S09).
+#
 # It goes through the steps of a real server: ops/runbooks/first-deploy.md. Its folder is outside
 # the repository, because it holds secrets. It holds what a server keeps in
 # /etc/communitycensus/, and from-host.env with the same addresses as this machine sees them.
@@ -71,6 +73,7 @@ OFFSITE_ENDPOINT=http://$2
 OFFSITE_ACCESS_KEY=offsite
 OFFSITE_SECRET_KEY=$offsite
 BACKUP_PUBLIC_KEY=$public
+FAULT_SWITCHES_ENABLED=${FAULT_SWITCHES_ENABLED:-}
 ENV
   }
   local hash_key otp_key
