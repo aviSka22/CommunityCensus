@@ -38,6 +38,7 @@ SETS = Path(__file__).resolve().parents[2] / "server/tests/fixtures/requests"
 type Request = dict[str, Any]
 
 _VERIFY = "/v1/signin/otp/verify"
+_SIGN_IN_REQUIRED = 401
 _CODE = re.compile(r"\b[0-9]{6}\b")
 _OF_AN_ITEM = ("record_id", "answer", "reason", "original_answer", "hold_reason")
 _HAS_RECEIPT = {"received", "held", "already_held"}
@@ -167,12 +168,15 @@ class _Replay:
         headers, body = dict(request["headers"]), request["body"]
         if phone is not None:
             self._switch(phone, on=not _was_switched_off(request["answer"]["body"]))
+            # What had run out then is no secret of today, which would not be refused.
+            had_run_out = request["answer"]["status"] == _SIGN_IN_REQUIRED
+            given = dict.fromkeys(phone.given, HIDDEN) if had_run_out else phone.given
             if "session" in request["asked_with"]:
-                headers["authorization"] = f"Bearer {phone.given['access_token']}"
+                headers["authorization"] = f"Bearer {given['access_token']}"
             if "credential" in request["asked_with"]:
-                headers["x-upload-credential"] = phone.given["upload_credential"]
+                headers["x-upload-credential"] = given["upload_credential"]
             if isinstance(body, dict):
-                fresh = {**phone.given, "code": self._newest_code(phone.mobile)}
+                fresh = {**given, "code": self._newest_code(phone.mobile)}
                 body = {
                     part: fresh[part] if value == HIDDEN else value for part, value in body.items()
                 }

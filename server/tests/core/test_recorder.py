@@ -172,12 +172,17 @@ def test_an_older_app_is_answered_as_before(signed_in: tuple[App, str], folder: 
 def test_records_are_answered_and_stored_as_before(
     signed_in: tuple[App, str], folder: Path, engine: Engine
 ) -> None:
-    """Three households, the same three again, and one of a member who was switched off."""
+    """Three households, on a session that had run out and then on a new one, the same three
+    again, and one of a member who was switched off.
+    """
     app, _code = signed_in
     phone = Phone(
         uuid.UUID(app.kept["member_id"]), uuid.UUID(app.kept["device_id"]), app.kept["device_code"]
     )
     *three, last = (record.as_item() for record in format1_records(4, 9, phone))
+    run_out = app.post("sync/batch", {"items": three}, Authorization="Bearer cca_run_out")
+    assert run_out["error"]["code"] == "sign_in_required"
+    app.post("signin/refresh", {"refresh_token": app.kept["refresh_token"]})
     session = {"Authorization": f"Bearer {app.kept['access_token']}"}
     credential = {"X-Upload-Credential": app.kept["upload_credential"]}
     said = [app.post("sync/batch", {"items": three}, **session) for _ in range(2)]
@@ -191,15 +196,15 @@ def test_records_are_answered_and_stored_as_before(
     assert refused["error"]["code"] == "member_switched_off"
 
     result = replay(folder)
-    assert (result.requests, len(result.records), result.failures) == (6, 4, [])
+    assert (result.requests, len(result.records), result.failures) == (8, 4, [])
 
     # The receipt of then is for other bytes than those that are sent now.
-    sent = folder / "0003.json"
+    sent = folder / "0005.json"
     kept = json.loads(sent.read_text("utf-8"))
     kept["answer"]["body"]["items"][1]["receipt"]["payload_hash"] = "0" * 64
     sent.write_text(json.dumps(kept), "utf-8")
     assert replay(folder).failures == [
-        f"0003.json: {three[1]['record_id']} is stored with other bytes"
+        f"0005.json: {three[1]['record_id']} is stored with other bytes"
     ]
 
 
