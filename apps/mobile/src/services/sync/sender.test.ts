@@ -281,7 +281,7 @@ describe('no answer, or none to this request', () => {
     ]),
     ['a proxy that is broken', 'unreadable', replying(() => ({ detail: 'x' }), 502)],
     ['a server that fails', 'internal_error', refusedWith(500, 'internal_error')],
-    ['a server with no time', 'busy', refusedWith(503, 'busy')],
+    ['a server with no time', 'try_later', refusedWith(503, 'try_later')],
     ['too much at once', 'too_large', refusedWith(413, 'too_large')],
     [
       'a request that it does not understand',
@@ -325,6 +325,9 @@ describe('no answer, or none to this request', () => {
       const run = sender.runOnce(ANNA);
       let isOver = false;
       void run.then(() => (isOver = true));
+      // The server keeps a request waiting for 20 seconds at most, and a body has 60 to come: it is
+      // never the first to give up, and never still at it when the phone has long gone.
+      expect(TIME_LIMIT_MS).toBe(30_000);
       await jest.advanceTimersByTimeAsync(TIME_LIMIT_MS - 1);
       expect([isOver, server.stored.size]).toEqual([false, 2]);
       await jest.advanceTimersByTimeAsync(1);

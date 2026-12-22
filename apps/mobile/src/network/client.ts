@@ -65,7 +65,10 @@ export interface Client {
   ): Promise<Answer<M, R>>;
 }
 
-/** Village networks are slow. The sync engine waits as long (sync-protocol section 8). */
+/**
+ * Village networks are slow. The sync engine waits as long (sync-protocol section 8), and the server
+ * sets its own limits by it (section 6).
+ */
 export const TIME_LIMIT_MS = 30_000;
 
 /** The one way to the census server. Every error is a `ServerError` or a `NoAnswer`. */
