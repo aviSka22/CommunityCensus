@@ -82,15 +82,15 @@ def new_phone(engine: Engine, sessions: SessionService) -> Json:
 def hold_ledger(db: Connection, device_id: str) -> int:
     """From here on nothing can be stored, and what this phone has stored is a part of its batch.
     How many records?"""
+    asked = {"device_id": device_id}
     give_up_at = time.monotonic() + _LONGEST_WAIT_SECONDS
-    while time.monotonic() < give_up_at:
-        db.execute(_HOLD_LEDGER)
-        stored: int = db.execute(_STORED_SO_FAR, {"device_id": device_id}).scalar_one()
-        if stored:
-            return stored
-        db.rollback()
-        time.sleep(0.002)
-    sys.exit("compare: the server stored nothing of this phone")
+    # Only a question, so that it takes nothing away from the server.
+    while not db.execute(_STORED_SO_FAR, asked).scalar_one():
+        if time.monotonic() > give_up_at:
+            sys.exit("compare: the server stored nothing of this phone")
+    db.execute(_HOLD_LEDGER)
+    stored: int = db.execute(_STORED_SO_FAR, asked).scalar_one()
+    return stored
 
 
 def compare(engine: Engine, device_id: str, records: list[Json]) -> Json:
