@@ -34,6 +34,15 @@ _COLUMNS = (
 type Name = tuple[str, str]
 """In Kannada and in English."""
 
+# What the next version of the list changes, for the tests of an update. All three villages lie in
+# the hobli Sample Parijata of the taluk Mysuru: Kogilekoppa is gone, Bellipura has this name, and
+# the last one is new.
+_NEXT = {
+    "SYN-20870": {"status": "retired"},
+    "SYN-20871": {"name_en": "Muttinapura", "name_kn": "ಮುತ್ತಿನಪುರ"},
+}
+_NEW = {"name_en": "Navilukatte", "name_kn": "ನವಿಲುಕಟ್ಟೆ", "source_code": f"SYN-{ROWS + 1}"}
+
 # Trees, birds, stones and colours. Two end in a joiner, as names do that are written with the
 # sign that takes the vowel away.
 _BEGINNINGS: tuple[Name, ...] = (
@@ -76,6 +85,21 @@ def place_list() -> str:
     file.writerow(_COLUMNS)
     for number, (chance, *row) in enumerate(_rows(), start=1):
         file.writerow((*row, f"SYN-{number:05}", chance.new_id(), "active", 1))
+    return text.getvalue()
+
+
+def next_place_list(version: int) -> str:
+    """The same after one change of each kind. `VERSION` beside it has this number."""
+    rows = list(csv.DictReader(io.StringIO(place_list())))
+    for row in rows:
+        if row["source_code"] in _NEXT:
+            row.update(_NEXT[row["source_code"]], changed_in=str(version))
+            neighbour = row
+    new_id = Chance(f"places:{_SEED}:next").new_id()
+    text = io.StringIO()
+    file = csv.DictWriter(text, _COLUMNS, lineterminator="\n")
+    file.writeheader()
+    file.writerows([*rows, neighbour | _NEW | {"area_id": new_id}])
     return text.getvalue()
 
 

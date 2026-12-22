@@ -23,7 +23,7 @@ _LIST_ID = re.compile(r"(synthetic|karnataka)-[0-9]{1,3}")
 # The source code of every row of a made-up list, and of no other.
 _MADE_UP = re.compile(r"SYN-[0-9]+")
 
-COLUMNS: Mapping[str, tuple[str, ...]] = {
+_COLUMNS: Mapping[str, tuple[str, ...]] = {
     "area-ids.csv": ("level", "district_name", "taluk_name", "area_id", "changed_in"),
     "district-names.csv": (
         "district_name", "district_name_kn", "district_former_name", "district_former_name_kn",
@@ -105,12 +105,16 @@ class Row:
         return self["district_name"], self["taluk_name"]
 
 
+def columns_of(name: str) -> tuple[str, ...]:
+    return _COLUMNS["lower" if name.startswith("lower/") else name]
+
+
 def rows_of(files: Files, name: str) -> list[Row]:
     """The lines of a file as they stand. Raises for a file that cannot be read as one."""
     text = files(name)
     if text is None:
         raise RefusedPlacesError([f"{name} is missing"])
-    columns = COLUMNS["lower" if name.startswith("lower/") else name]
+    columns = columns_of(name)
     reader = csv.reader(io.StringIO(text, newline=""), strict=True)
     rows = []
     try:

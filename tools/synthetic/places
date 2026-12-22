@@ -1,25 +1,39 @@
 #!/usr/bin/env python3
 """Write the made-up list of places, `synthetic-1`, for development and test.
 
-    tools/synthetic/places
+    tools/synthetic/places                        into data/reference/places/, which git keeps out
+    tools/synthetic/places --next /tmp/places     into a new folder with all the other files, as the
+                                                  next version: a village added, one renamed, one
+                                                  retired. tools/load-places/load takes the folder.
 
-It goes to data/reference/places/lower/, which keeps it out of git. tools/load-places makes it by
-itself where it needs it.
+tools/load-places makes the list by itself where it needs it.
 """
 
+import argparse
+import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.synthetic.place_list import FILE, ROOT, place_list
+from tools.synthetic.place_list import FILE, ROOT, next_place_list, place_list
 
 
 def main() -> None:
-    path = ROOT / "data/reference/places" / FILE
+    options = argparse.ArgumentParser(prog="tools/synthetic/places", description=__doc__)
+    options.add_argument("--next", type=Path, metavar="FOLDER")
+    folder = options.parse_args().next
+    places = ROOT / "data/reference/places"
+    if folder is None:
+        path, text = places / FILE, place_list()
+    else:
+        shutil.copytree(places, folder)
+        version = int((places / "VERSION").read_text("utf-8")) + 1
+        (folder / "VERSION").write_text(f"{version}\n", "utf-8")
+        path, text = folder / FILE, next_place_list(version)
     path.parent.mkdir(exist_ok=True)
-    path.write_text(place_list(), "utf-8")
-    print(path.relative_to(ROOT))
+    path.write_text(text, "utf-8")
+    print(path)
 
 
 if __name__ == "__main__":

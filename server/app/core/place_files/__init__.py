@@ -4,7 +4,7 @@ Nothing here needs more than Python itself: the phone's list of places is built 
 on machines that have no more.
 """
 
-from app.core.place_files.changes import Changes, changes, unstamped
+from app.core.place_files.changes import Changes, changes, moved, unstamped
 from app.core.place_files.read import (
     BASE,
     IN_THIS_REPOSITORY,
@@ -29,6 +29,7 @@ __all__ = [
     "RefusedPlacesError",
     "changes",
     "in_folder",
+    "moved",
     "read_places",
     "unstamped",
 ]

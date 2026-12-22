@@ -15,46 +15,49 @@ class Changes:
     added: tuple[Area, ...]
     changed: tuple[Area, ...]
     """Another name, or another status."""
-    moved: tuple[Area, ...]
-    """Another level, or in another place. That is never one place."""
     left: tuple[Area, ...]
+    """No longer there. One that was retired before is no change."""
     added_aliases: tuple[Alias, ...]
     left_aliases: tuple[Alias, ...]
 
 
 def changes(before: PlaceList, now: PlaceList) -> Changes:
     was = {area.id: area for area in before.areas}
-    stay = {area.id: area for area in now.areas}
-    had = {alias.id: alias for alias in before.aliases}
-    keep = {alias.id: alias for alias in now.aliases}
-    both = [(was[area.id], area) for area in now.areas if area.id in was]
+    stay = {area.id for area in now.areas}
+    had = {alias.id for alias in before.aliases if not alias.retired}
+    keep = {alias.id for alias in now.aliases if not alias.retired}
     return Changes(
         added=tuple(area for area in now.areas if area.id not in was),
-        changed=tuple(new for old, new in both if new.shown != old.shown),
-        moved=tuple(
-            new for old, new in both if (new.level, new.parent_id) != (old.level, old.parent_id)
+        changed=tuple(
+            area for area in now.areas if area.id in was and area.shown != was[area.id].shown
         ),
-        left=tuple(area for area in before.areas if area.id not in stay),
-        added_aliases=tuple(alias for key, alias in keep.items() if key not in had),
-        left_aliases=tuple(alias for key, alias in had.items() if key not in keep),
+        left=tuple(area for area in before.areas if area.id not in stay and not area.retired),
+        added_aliases=tuple(it for it in now.aliases if it.id in keep and it.id not in had),
+        left_aliases=tuple(it for it in before.aliases if it.id in had and it.id not in keep),
     )
 
 
+def moved(before: PlaceList, now: PlaceList) -> list[str]:
+    """Each place that has another level, or lies in another place. That is never one place."""
+    was = {area.id: (area.level, area.parent_id) for area in before.areas}
+    return [
+        f"{_said(area)} changed its level or what it lies in. A place that moves is retired, and"
+        " added again as a new row"
+        for area in now.areas
+        if was.get(area.id, (area.level, area.parent_id)) != (area.level, area.parent_id)
+    ]
+
+
 def unstamped(before: PlaceList, now: PlaceList) -> list[str]:
-    """What a phone that has ``before`` would not be told, or would be told wrongly."""
+    """What a phone that has ``before`` would never be told of."""
     found = changes(before, now)
     faults = [
-        f"{_said(area)} changed its level or what it lies in. A place that moves is retired, and"
-        " added again with a new ID"
-        for area in found.moved
-    ]
-    faults += [
         f"{_said(area)} is new or changed, and not stamped"
         for area in (*found.added, *found.changed)
         if area.changed_in <= before.version
     ]
     faults += [
-        f"an alias of {alias.area_id} is new, and not stamped"
+        f"the other name {alias.id} of {alias.area_id} is new, and not stamped"
         for alias in found.added_aliases
         if alias.changed_in <= before.version
     ]
