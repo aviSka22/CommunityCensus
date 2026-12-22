@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S03, activity 14: the live server by script. The stack, deploy, smoke, nightly copy and restore check pass here (`tools/checks/stack-tests`). |
+| Stage and activity | S03, activity 13: the documents. A blank Ubuntu LTS server goes to a running system in one run, and the renewal timer keeps the key. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on b506d00. |
 
 ## Next action
 
-[S03](stages/S03-deployable-package-backup-scripts.md), activity 14: `ops/deploy/provision`, `ops/tls/renew`, `ops/timers/`, and a blank Ubuntu server in the `stack` job; then 13, the documents. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
+[S03](stages/S03-deployable-package-backup-scripts.md), activity 13: the provider checklist, the access policy, the secrets inventory, the first-deploy runbook, ADR-0030, `.claude/rules/ops.md`, FIELD-VERIFICATION; then the criteria from a clean clone. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
 
 ## Open defects
 

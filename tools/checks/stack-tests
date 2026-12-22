@@ -19,7 +19,8 @@ everything() {
   image="$(ops/image/build)"
   ops/compose/stack up "$image"
   eval "export $(tools/dev/db-up)"
-  (cd server && uv run --locked pytest tests/files tests/recovery)
+  # The blank server's tests are one group, which stays in order on one machine.
+  (cd server && uv run --locked pytest --dist loadgroup tests/files tests/recovery tests/blank)
   # These stop and replace parts of the stack, so they run one after another.
   (cd server && uv run --locked pytest --numprocesses 0 tests/stack)
   tools/scan/image-scan "$image"

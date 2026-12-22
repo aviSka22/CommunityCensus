@@ -20,7 +20,9 @@ def run(*words: str, fails: bool = False, given: str | None = None) -> str:
         words, check=False, cwd=ROOT, input=given, stdout=subprocess.PIPE, text=True,
         stderr=subprocess.STDOUT,
     )  # fmt: skip
-    assert (done.returncode != 0) == fails, done.stdout
+    # Not the whole result: its arguments can hold a throwaway secret, and this goes to a log.
+    failed = done.returncode != 0
+    assert failed == fails, done.stdout
     return done.stdout
 
 

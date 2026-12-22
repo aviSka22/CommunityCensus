@@ -2,6 +2,7 @@
 
 import hashlib
 import shutil
+import sys
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -15,6 +16,7 @@ from tools.synthetic.submissions import append_submissions
 from app.core.db import make_engine, transaction
 from app.modules.ledger import verify_chain, verify_submissions
 from migrations import frozen
+from migrations.__main__ import main
 from migrations.bootstrap import bootstrap
 from migrations.upgrade import (
     FOLDER,
@@ -209,3 +211,24 @@ def test_a_committed_revision_is_frozen(
     assert frozen.problems(revisions, [committed]) == []
     spoil(revisions)
     assert any(said in problem for problem in frozen.problems(revisions, [committed]))
+
+
+@pytest.mark.parametrize("step", ["bootstrap", "upgrade"])
+def test_a_wrong_address_is_said_in_one_sentence(
+    step: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hidden = "synthetic-hidden-word"
+    for name in ("ADMIN", "RELEASE", "APP"):
+        login = {"ADMIN": "postgres", "RELEASE": "census_release", "APP": "census_app"}[name]
+        address = f"postgresql://{login}:{hidden}@127.0.0.1:1/none"
+        monkeypatch.setenv(f"DATABASE_URL_{name}", address)
+    if step == "upgrade":
+        for name in ("ADMIN", "APP"):
+            monkeypatch.delenv(f"DATABASE_URL_{name}")
+    monkeypatch.setattr(sys, "argv", ["migrations", step])
+    assert main() == 2
+    said = capsys.readouterr()
+    assert said.err == (
+        "The database does not answer at the given address, or refuses this login.\n"
+    )
+    assert hidden not in said.out + said.err

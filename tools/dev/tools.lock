@@ -5,3 +5,4 @@ gitleaks | 8.30.1 | 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f24
 osv-scanner | 2.8.1 | 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f | osv-scanner_linux_amd64 | https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
 bundletool | 1.18.3 | a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29 | bundletool-all-1.18.3.jar | https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
 maestro | 2.14.0 | 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500 | maestro/bin/maestro | https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+pebble | 2.10.3 | 7e33cf3e426b67e9e647c44e8cc91683caa8ab331f7a99e5e27fcee291c4c7e2 | pebble-linux-amd64/linux/amd64/pebble | https://github.com/letsencrypt/pebble/releases/download/v2.10.3/pebble-linux-amd64.tar.gz

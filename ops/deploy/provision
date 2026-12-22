@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Take a blank Ubuntu LTS server to a running system. Safe to run again: it then does only what
+# is missing, and puts a newer package into service.
+#
+#   mkdir -p /opt/communitycensus && tar -xf <package> -C /opt/communitycensus
+#   sudo /opt/communitycensus/ops/deploy/provision test|live
+#
+# The package comes from ops/image/build --package. The first run makes the settings files in
+# /etc/communitycensus/ and names what a person must fill in; ops/runbooks/first-deploy.md says
+# where each value comes from. For the one preparation of the database, give its admin account as
+# DATABASE_URL_ADMIN in the environment of that run. It is never written down.
+set -euo pipefail
+readonly home=/opt/communitycensus settings=/etc/communitycensus
+environment="${1:-}"
+[[ "$environment" == test || "$environment" == live ]] || { sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "$0" >&2; exit 64; }
+
+fail() { printf 'provision: STOPPED: %s\n' "$*" >&2; exit 1; }
+changes=0
+changed() { changes=$((changes + 1)); printf 'provision: %s\n' "$*"; }
+
+[[ "$(id -u)" == 0 ]] || fail "run it with sudo"
+[[ "$(realpath "${BASH_SOURCE[0]}")" == "$home/ops/deploy/provision" ]] || fail "unpack the package in $home"
+if ! grep -q '^PRETTY_NAME="Ubuntu .*LTS"' /etc/os-release; then fail "this is no Ubuntu LTS"; fi
+
+# 1 The container runtime and the certificate tool, from Ubuntu, which also keeps them patched.
+missing=()
+for package in docker.io docker-compose-v2 certbot openssl unattended-upgrades; do
+  dpkg-query --show --showformat '${Status}' "$package" 2> /dev/null | grep -q 'ok installed' || missing+=("$package")
+done
+if [[ ${#missing[@]} -gt 0 ]]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update --quiet --quiet
+  apt-get install --quiet --quiet --yes --no-install-recommends "${missing[@]}" > /dev/null
+  changed "installed ${missing[*]}"
+fi
+
+# 2 The account that the containers run as. Nobody signs in with it.
+if ! getent passwd census > /dev/null; then
+  groupadd --gid 10001 census
+  useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin census
+  changed "made the service account"
+fi
+
+# 3 The settings. A file that exists is never changed.
+install --directory --mode 750 "$settings"
+install --directory --mode 750 --group census "$settings/tls"
+for file in server.env release.env host.env; do
+  [[ -e "$settings/$file" ]] && continue
+  (umask 077 && awk -v part="# == $file ==" '
+    /^# == / { inside = index($0, part) == 1; next }
+    inside' "$home/ops/env/$environment.env.example" > "$settings/$file")
+  changed "made $settings/$file, to be filled in"
+done
+chown root:root "$settings"/*.env && chmod 600 "$settings"/*.env
+
+# 4 The image of the package.
+image_name="$(< "$home/image-name")"
+if ! docker image inspect "$image_name" > /dev/null 2>&1; then
+  docker load --quiet --input "$home/image.tar" > /dev/null
+  changed "loaded $image_name"
+fi
+CENSUS_IMAGE="$(docker image inspect --format '{{.Id}}' "$image_name")"
+export CENSUS_IMAGE CENSUS_SETTINGS="$settings" COMPOSE_FILE="$home/ops/compose/live.yaml"
+export COMPOSE_PROJECT_NAME=communitycensus
+
+# 5 Is everything given? Looked at by the server's own code, before anything touches the database.
+wrong=()
+value() { sed -n "s/^$2=//p" "$settings/$1"; }
+[[ "$(value server.env ENVIRONMENT)" == "$environment" ]] || wrong+=("ENVIRONMENT in server.env is not $environment.")
+[[ -n "$(value release.env DATABASE_URL_RELEASE)" ]] || wrong+=("DATABASE_URL_RELEASE is missing in release.env.")
+for name in PUBLIC_NAME ACME_DIRECTORY ACME_CONTACT; do
+  [[ -n "$(value host.env "$name")" ]] || wrong+=("$name is missing in host.env.")
+done
+[[ -s "$settings/tls/key.pem" ]] || wrong+=("$settings/tls/key.pem is missing: the key of ops/tls/make-keys.")
+run_once() { docker compose --progress quiet run --rm --no-deps -T "$@"; }
+if ! said="$(run_once api ops settings check 2>&1)"; then wrong+=("$said"); fi
+[[ ${#wrong[@]} == 0 ]] || fail "$(printf '%s\n' "${wrong[@]}")"
+chown root:census "$settings/tls/key.pem" && chmod 640 "$settings/tls/key.pem"
+
+# 6 The database, once, with an account that is not kept.
+if [[ -n "${DATABASE_URL_ADMIN:-}" ]]; then
+  run_once --env-from-file "$settings/server.env" --env DATABASE_URL_ADMIN migrate migrate bootstrap
+fi
+unset DATABASE_URL_ADMIN
+
+# 7 The first certificate, and the timers that look after it from then on.
+if [[ ! -e "$settings/tls/certificate.pem" ]]; then
+  "$home/ops/tls/renew"
+  changed "got the first certificate"
+fi
+timers=()
+for unit in "$home"/ops/timers/*; do
+  name="$(basename "$unit")"
+  [[ "$name" != *.timer ]] || timers+=("$name")
+  cmp --quiet "$unit" "/etc/systemd/system/$name" && continue
+  install --mode 644 "$unit" "/etc/systemd/system/$name"
+  changed "installed $name"
+done
+systemctl daemon-reload
+systemctl enable --quiet --now docker.service "${timers[@]}"
+
+# 8 Migrate, replace, smoke test; the earlier image comes back if that fails.
+in_service() { docker compose ps --status running --quiet api worker | sort; }
+before="$(in_service)"
+"$home/ops/deploy/deploy" "$CENSUS_IMAGE"
+[[ "$(in_service)" == "$before" ]] || changed "put $image_name into service"
+
+printf 'provision: done, %d changes\n' "$changes"

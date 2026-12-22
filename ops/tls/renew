@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Get the server's first certificate, or a new one when under 30 days are left. Always over the
+# held key, because phones know the server by it. Run daily by ops/timers/.
+#
+#   ops/tls/renew
+#
+# Port 80 answers the certificate authority's question, and only while this runs. The API takes
+# the new certificate up by itself. When anything fails, the old one stays in use.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+settings="${CENSUS_SETTINGS:-/etc/communitycensus}"
+readonly days=30
+key="$settings/tls/key.pem" certificate="$settings/tls/certificate.pem"
+setting() { sed -n "s/^$1=//p" "$settings/host.env"; }
+name="$(setting PUBLIC_NAME)"
+
+if "$here/renew-check" "$key" "$certificate" "$name" > /dev/null 2>&1 &&
+  openssl x509 -in "$certificate" -noout -checkend $((days * 24 * 3600)) > /dev/null; then
+  echo "renew: more than $days days are left; nothing to do"
+  exit 0
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+openssl req -new -key "$key" -subj "/CN=$name" -addext "subjectAltName=DNS:$name" -out "$work/request.pem"
+certbot certonly --standalone --non-interactive --agree-tos \
+  --server "$(setting ACME_DIRECTORY)" --email "$(setting ACME_CONTACT)" \
+  --config-dir /var/lib/communitycensus/acme --work-dir "$work" --logs-dir "$work" \
+  --csr "$work/request.pem" --cert-path "$work/leaf.pem" --chain-path "$work/chain.pem" \
+  --fullchain-path "$work/full.pem"
+"$here/renew-check" "$key" "$work/full.pem" "$name"
+
+# Moved into place in one step, so that no reader ever finds half a file.
+install --owner root --group census --mode 640 "$work/full.pem" "$certificate.new"
+mv "$certificate.new" "$certificate"
+echo "renew: a new certificate, good until $(openssl x509 -in "$certificate" -noout -enddate | cut -d= -f2)"

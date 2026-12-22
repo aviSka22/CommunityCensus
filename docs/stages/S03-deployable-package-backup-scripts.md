@@ -264,7 +264,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [x] 11 Status and smoke
 - [x] 12 CI `stack` job and nightly schedule
 - [ ] 13 Documents
-- [ ] 14 Live compose file, `provision`, certificate renewal
+- [x] 14 Live compose file, `provision`, certificate renewal
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

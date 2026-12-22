@@ -8,6 +8,9 @@ import argparse
 import os
 import sys
 
+import psycopg
+import sqlalchemy.exc
+
 from app.core.config import BootstrapSettings, ConfigurationError, MigrationSettings, load
 from migrations.bootstrap import bootstrap
 from migrations.upgrade import NotPreparedError, known_revisions, upgrade
@@ -32,6 +35,15 @@ def main() -> int:
             sys.stdout.write(f"The database is at revision {known_revisions()[-1]}.\n")
     except (ConfigurationError, NotPreparedError) as error:
         sys.stderr.write(f"{error}\n")
+        return _REFUSED
+    except (psycopg.OperationalError, sqlalchemy.exc.OperationalError) as error:
+        cause = error.orig if isinstance(error, sqlalchemy.exc.OperationalError) else error
+        if getattr(cause, "sqlstate", None) is not None:
+            raise  # The database did answer, so this is something else.
+        # The driver's own text can hold the address.
+        sys.stderr.write(
+            "The database does not answer at the given address, or refuses this login.\n"
+        )
         return _REFUSED
     return 0
 

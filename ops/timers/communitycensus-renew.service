@@ -1,0 +1,8 @@
+[Unit]
+Description=Census server: renew the TLS certificate when it is near its end
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/communitycensus/ops/tls/renew
