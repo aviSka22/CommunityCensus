@@ -418,6 +418,8 @@ Rights: SELECT, INSERT, UPDATE
 
 The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30).
 
+A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
+
 ### `job`
 
 Work for the worker. Pruned once finished.

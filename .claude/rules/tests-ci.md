@@ -78,11 +78,12 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Where | Commands |
 | --- | --- |
 | `server/` | `uv sync --locked`; `uv run ruff check .`; `uv run ruff format --check .`; `uv run mypy`; `../tools/dev/db-up`; `uv run pytest` (also runs the tests in `tools/`). Three tests run short on a push and as long as their criteria say once a week and by hand: `CENSUS_LOCK_ORDER_SECONDS=600`, `CENSUS_SYNC_LOCK_ORDER_SECONDS=300`, `CENSUS_SYNC_RECORDS_PER_PHONE=1000` |
-| `apps/mobile/` | `npm ci`; `npm run lint`; `npm run format:check`; `npm run typecheck`; `npm test`; `npm run types:check`. `npm run doctor` and `npm run sdk-check` need Expo's servers |
+| `apps/mobile/` | `npm ci`; `npm run lint`; `npm run format:check`; `npm run typecheck`; `npm test`; `npm run types:check`. `npm run doctor` and `npm run sdk-check` need Expo's servers. Lint, format and types also cover `tools/fault-injection/` |
 | Contract | `tools/openapi/write-snapshot --check`; `tools/openapi/self-test`; `tools/openapi/check-breaking` |
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
 | Receipts | `tools/keys/receipt-vectors` writes `data/reference/receipt/` again; `tools/keys/receipt-keypair <new file>` |
 | Load | `tools/load/smoke`: about five minutes, on a database of its own (CI job `load-smoke`); its phones come from `tools/load/seed-phones` |
+| Sync | `tools/fault-injection/run`: every named test on a stack of its own (CI job `sync-faults`); `--here [<file>...]` on the stack that is up. `tools/fixtures/replay`: every kept set of requests (CI job `fixture-replay`); `tools/fixtures/record <new folder>` |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
 | Design and language | `tools/design/contrast`; `tools/i18n/check`, `report`, `export-review`, `mark-reviewed`; `tools/phone/production-bundle` |
 | Phone | `tools/phone/android-build`, `android-size`, `android-smoke`, `member-files` with `tools/checks/locked-files`; `no-cipher`; `tools/checks/backup-exclusion <apk>`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, the sign-in flows `entry-flows`, and those of the form `form-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |

@@ -12,5 +12,5 @@ A test build that is kept (`phase-1` and every later one) trusts exactly these t
 | `authority-key.pem` | Its private half (EC P-256), which signs the certificate of the test server of a run |
 
 - `tools/phone/job-server authority <folder> kept` starts from these keys instead of new ones.
-- Live does not start with this receipt key: its public half is in `data/reference/receipt/test-public-keys.json`, by way of `tools/keys/published.py`. No production build trusts either key; S29's release checks fail one that does.
+- Live does not start with this receipt key: its public half is in `data/reference/receipt/test-public-keys.json`, by way of `tools/keys/published.py`. No production build trusts either key: `apps/mobile/app.config.ts` refuses to make one that is given them, and S29's release checks fail one that does.
 - The files never change: a kept build could not be used with other keys. `tools/scan/allowed-secrets.json` allows the two private halves by their path and SHA-256, and the secret scan fails when one of them changes or stands anywhere else.
