@@ -4,17 +4,19 @@ import base64
 import dataclasses
 import hashlib
 import json
+import secrets
 import uuid
 from datetime import datetime
 
 import pytest
+from pydantic import SecretStr
 from tools.synthetic.format1_records import Record
 
 from app.core.db import transaction
 from app.core.routes.declaration import declaration_of
 from app.modules.ledger import verify_chain
 from app.modules.sync import erasure_hook, routes
-from app.modules.sync.receipts import Receipt
+from app.modules.sync.receipts import Receipt, ReceiptSigner
 from tests.sync.conftest import STORED_IN, Json, Sender, SyncWorld
 
 NOTHING = dict.fromkeys(STORED_IN, 0)
@@ -82,6 +84,21 @@ def test_a_repeated_batch_gets_the_very_same_receipts(sync_world: SyncWorld) -> 
     assert same == [True] * 20
     assert sync_world.counts() == before
     assert sync_world.audited() == []
+
+
+def test_a_new_signing_key_changes_no_receipt_that_was_given(
+    sync_world: SyncWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repeat gets what is written down. With the old key a second signing would look the same."""
+    sender = sync_world.senders[0]
+    before, after = sender.records(2)
+    (first,) = sender.answers(before)
+    spare = SecretStr(base64.b64encode(secrets.token_bytes(32)).decode())
+    monkeypatch.setattr(sync_world.app.state, "receipt_signer", ReceiptSigner(spare))
+    again, new = sender.answers(before, after)
+    assert again["receipt"] == first["receipt"]
+    assert sync_world.signs_for(again, before)
+    assert new["receipt"]["key_id"] != first["receipt"]["key_id"]
 
 
 def test_a_lost_reply_costs_nothing(sync_world: SyncWorld, monkeypatch: pytest.MonkeyPatch) -> None:
