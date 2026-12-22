@@ -55,6 +55,7 @@ export const PAGES: readonly Page[] = [
     ['welcome', ['ready'], 'not-chosen'],
     ['mobile', ['ready', 'offline'], 'default'],
     ['mobile', ['ready'], 'refused'],
+    ['mobile', ['ready'], 'sending'],
     ['otp', ['ready', 'offline'], 'default'],
     ['otp', ['ready'], 'checking'],
     ['otp', ['ready'], 'refused'],

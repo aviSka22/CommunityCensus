@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# The census server of a phone job, on the job's own machine and with synthetic members. The same
+# for the emulator and for the iPhone simulator, whose machine has no containers.
+#
+#   tools/phone/job-server authority out/server   its test authority, before the app is built
+#   tools/phone/job-server start out/server       a new database, three members, the API over TLS
+#   tools/phone/job-server code out/server 2      the newest code of the second member
+#   tools/phone/job-server stop out/server
+#
+# The app is built with API_BASE_URL=https://localhost:8443 and
+# TEST_AUTHORITY=<folder>/authority.pem. <folder>/members holds the three numbers, one a line.
+# Everything in the folder is made anew for the job and is worth nothing after it.
+set -euo pipefail
+command="${1:?usage: tools/phone/job-server authority|start|code|stop <folder>}"
+folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly command folder root port=8443
+
+fail() { echo "job-server: $*" >&2; exit 1; }
+
+# One authority, and a certificate of it for this machine's own name.
+make_authority() {
+  umask 077
+  cat >"$folder/openssl.cnf" <<'CNF'
+[req]
+distinguished_name = name
+prompt = no
+[name]
+CN = Community Census test authority
+[authority]
+basicConstraints = critical, CA:TRUE, pathlen:0
+keyUsage = critical, keyCertSign
+subjectKeyIdentifier = hash
+[server]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost, IP:127.0.0.1
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+CNF
+  "$root/ops/tls/make-keys" "$folder/keys" >/dev/null
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$folder/authority-key.pem" \
+    2>/dev/null
+  openssl req -x509 -new -sha256 -key "$folder/authority-key.pem" -days 30 \
+    -config "$folder/openssl.cnf" -extensions authority -out "$folder/authority.pem"
+  openssl req -new -sha256 -key "$folder/keys/key.pem" -subj /CN=localhost \
+    -config "$folder/openssl.cnf" -out "$folder/request.pem"
+  openssl x509 -req -sha256 -in "$folder/request.pem" -days 30 -CA "$folder/authority.pem" \
+    -CAkey "$folder/authority-key.pem" -set_serial 1 -extfile "$folder/openssl.cnf" \
+    -extensions server -out "$folder/certificate.pem" 2>/dev/null
+  # Nobody can make another certificate that the app would trust.
+  rm "$folder/authority-key.pem" "$folder/request.pem"
+}
+
+# The settings as this shell's own, for the program that takes its place.
+use_settings() {
+  set -a
+  # shellcheck source=/dev/null
+  . "$folder/settings"
+  set +a
+}
+with_settings() { (use_settings && exec "$@"); }
+
+ask() { curl --silent --noproxy '*' --output /dev/null "$@" "https://localhost:$port/v1/health/ready"; }
+
+start() {
+  [[ -f "$folder/authority.pem" ]] || fail "make the authority first"
+  if ask --insecure; then fail "something else answers on port $port"; fi
+  umask 077
+  "$root/tools/dev/db-prepare" --fresh communitycensus_phone >"$folder/settings"
+  printf 'API_PORT=%s\nTLS_KEY_FILE=%s\nTLS_CERT_FILE=%s\nOPERATOR_ID=phone-job\n' \
+    "$port" "$folder/keys/key.pem" "$folder/certificate.pem" >>"$folder/settings"
+
+  # The heads of three synthetic households. Their numbers are no one's: they begin with 0.
+  "$root/tools/synthetic/generate" --seed 5 --count 3 | python3 -c '
+import json, sys
+for line in sys.stdin:
+    home = json.loads(line)
+    print(home["mobile"], home["members"][0]["name_en"])' >"$folder/people"
+  cut -d " " -f 1 "$folder/people" >"$folder/members"
+  while read -r mobile name; do
+    with_settings "$root/tools/people/add-member" --mobile "$mobile" --name "$name" \
+      --language kn >/dev/null </dev/null
+  done <"$folder/people"
+
+  # "exec", so that the number kept is the server's own and not that of a shell around it.
+  (cd "$root/server" && use_settings &&
+    exec nohup uv run --locked --quiet python -m app >"$folder/api.log" 2>&1 </dev/null) &
+  echo $! >"$folder/api.pid"
+  for _ in $(seq 60); do
+    if ask --fail --cacert "$folder/authority.pem"; then return; fi
+    sleep 1
+  done
+  tail -n 40 "$folder/api.log" >&2
+  fail "the API did not answer within 60 seconds"
+}
+
+code_of() {
+  with_settings "$root/tools/ops/otp-peek" --mobile "$(sed -n "${1:?which member}p" "$folder/members")"
+}
+
+stop() {
+  [[ -f "$folder/api.pid" ]] || return 0
+  kill "$(<"$folder/api.pid")" 2>/dev/null || true
+  for _ in $(seq 20); do
+    if ! ask --insecure; then rm "$folder/api.pid"; return; fi
+    sleep 0.5
+  done
+  fail "the API did not stop"
+}
+
+case "$command" in
+  authority) make_authority ;;
+  start) stop; start ;;
+  code) code_of "${3:-}" ;;
+  stop) stop ;;
+  *) fail "unknown command $command" ;;
+esac

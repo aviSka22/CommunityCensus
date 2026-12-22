@@ -3,6 +3,7 @@
 # Safe to run again. It goes through the same two steps as a real host.
 #
 #   tools/dev/db-prepare                                  prints the settings to start with
+#   tools/dev/db-prepare --fresh name                     the same, on a new database of its own
 #   env $(../tools/dev/db-prepare) uv run python -m app   prepares it and starts the API
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
@@ -11,17 +12,22 @@ admin="$(../tools/dev/db-up)"
 admin="${admin#*=}"
 host="${admin#*@}"
 host="${host%/*}"
-readonly name=communitycensus admin host
+fresh=
+if [[ "${1:-}" == --fresh ]]; then fresh=yes name="${2:?a name}"; else name=communitycensus; fi
+readonly name fresh admin host
 
 python=(uv run --locked --quiet python)
-"${python[@]}" - "$admin" "$name" <<'PYTHON'
+"${python[@]}" - "$admin" "$name" "$fresh" <<'PYTHON'
 import sys
 
 import psycopg
 from psycopg import sql
 
-address, name = sys.argv[1:]
+address, name, fresh = sys.argv[1:]
 with psycopg.connect(address, autocommit=True) as admin:
+    if fresh:
+        drop = "DROP DATABASE IF EXISTS {} WITH (FORCE)"
+        admin.execute(sql.SQL(drop).format(sql.Identifier(name)))
     if not admin.execute("SELECT FROM pg_database WHERE datname = %s", (name,)).rowcount:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
 PYTHON

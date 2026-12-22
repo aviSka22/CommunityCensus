@@ -1,0 +1,5 @@
+# Another member signs in on the same phone, and has a session, a code and a credential too.
+appId: ${APP_ID}
+---
+- runFlow: ../parts/enter-code.yaml
+- runFlow: ../parts/holds-a-sign-in.yaml

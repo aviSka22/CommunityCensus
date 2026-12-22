@@ -33,7 +33,7 @@ export function MobileNumberPage({ fixture }: CapturedScreenProps) {
           ? { key: 'error.otp_address_limit', values: { wait: waitWords(3000) } }
           : undefined
       }
-      busy={false}
+      busy={fixture === 'sending'}
       offline={false}
       onSend={nothing}
       onBack={nothing}

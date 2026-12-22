@@ -52,11 +52,24 @@ as_database_user() {
 }
 
 start_native() {
-  local bin="/usr/lib/postgresql/$major/bin"
+  local bin share packages postgis
+  local -a locale
+  if [[ "$(uname -s)" == Darwin ]]; then
+    local brew
+    brew="$(brew --prefix)"
+    bin="$brew/opt/postgresql@$major/bin" share="$brew/share/postgresql@$major"
+    packages="postgresql@$major and postgis" postgis=postgis
+    # PostgreSQL's own rules for letters, because a Mac's differ from Linux's.
+    locale=(--locale C --locale-provider builtin --builtin-locale C.UTF-8)
+  else
+    bin="/usr/lib/postgresql/$major/bin" share="/usr/share/postgresql/$major"
+    packages="postgresql-$major and postgresql-$major-postgis-3" postgis="postgresql-$major-postgis-3"
+    locale=(--locale C.UTF-8)
+  fi
   [[ -x "$bin/initdb" ]] ||
-    fail "no container runtime is running and PostgreSQL $major is not installed; start a container runtime, or install postgresql-$major and postgresql-$major-postgis-3"
-  [[ -f "/usr/share/postgresql/$major/extension/postgis.control" ]] ||
-    fail "PostgreSQL $major is installed without PostGIS; install postgresql-$major-postgis-3"
+    fail "no container runtime is running and PostgreSQL $major is not installed; start a container runtime, or install $packages"
+  [[ -f "$share/extension/postgis.control" ]] ||
+    fail "PostgreSQL $major is installed without PostGIS; install $postgis"
   if [[ -d "$native_home/data" ]] && "$fresh"; then
     as_database_user "$bin/pg_ctl" --pgdata "$native_home/data" --mode immediate stop >/dev/null 2>&1 || true
     as_database_user rm -rf "$native_home/data"
@@ -65,7 +78,7 @@ start_native() {
     mkdir -p "$native_home"
     if [[ "$(id -u)" == 0 ]]; then chown postgres "$native_home"; fi
     as_database_user "$bin/initdb" --pgdata "$native_home/data" --username postgres \
-      --auth trust --encoding UTF8 --locale C.UTF-8 >/dev/null
+      --auth trust --encoding UTF8 "${locale[@]}" >/dev/null
   fi
   if ! as_database_user "$bin/pg_ctl" --pgdata "$native_home/data" status >/dev/null; then
     say "starting PostgreSQL $major from the system package"

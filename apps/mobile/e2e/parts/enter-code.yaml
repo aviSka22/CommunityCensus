@@ -1,0 +1,13 @@
+# On the code screen: type CODE, and wait until the app is open.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'otp-code'
+- eraseText: 6
+- inputText: ${CODE}
+- tapOn:
+    id: 'check-code'
+- extendedWaitUntil:
+    visible:
+      id: 'landing'
+    timeout: 30000

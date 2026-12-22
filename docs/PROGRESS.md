@@ -15,7 +15,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | Current phase and stage | Phase 1, [S05](stages/S05-welcome-otp-sessions.md), IN PROGRESS; S01 to S04 are IMPLEMENTED and wait only for CI. The desktop stages come after S57 and reach live data only at G4. |
 | Stages | 70 of 70 written to the template: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
 | Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S05. IMPLEMENTED: S01, S02, S03, S04. |
-| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. The container image, the deploy, copy and restore commands, from S03. The design system, both languages, the gallery and the screenshot harness, from S04. The four sign-in routes, sessions, the SMS providers and the member-entry script, from S05. No screen of the census itself yet. |
+| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. The container image, the deploy, copy and restore commands, from S03. The design system, both languages, the gallery and the screenshot harness, from S04. The four sign-in routes, sessions, the SMS providers and the member-entry script; on the phone the network client, the sign-in service, the start-up gates and the four entry screens, from S05. No screen of the census itself yet. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
 
@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S05, activity 13: the gates and the four screens are built and tested in the session; flows, the job server and documents are left. |
+| Stage and activity | S05: all 13 activities are written and tested in the session; the criteria are being checked from a clean clone. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 8cd217f. |
 
 ## Next action
 
-[S05](stages/S05-welcome-otp-sessions.md), activity 13. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 (A10 to A13, A15, A18 to A22) come first.
+[S05](stages/S05-welcome-otp-sessions.md): check the criteria from a clean clone and record them, then [S06](stages/S06-encrypted-store-record-bytes.md). If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 (A10 to A13, A15, A18 to A22) come first.
 
 ## Open defects
 

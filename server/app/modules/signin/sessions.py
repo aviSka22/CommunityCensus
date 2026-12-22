@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.core import audit
 from app.core.actor import Actor, acting_as
 from app.core.errors import ApiError
-from app.core.routes.session_state import IDLE_DAYS, STATE_COLUMNS, refusal_of
+from app.core.routes.session_state import IDLE_DAYS, SESSION, refusal_of, with_state
 from app.core.settings import ConfigTable
 from app.core.tokens import ACCESS, REFRESH, new_token, token_hash
 
@@ -42,17 +42,12 @@ _ADD = text("""
     VALUES (:id, :member_id, :device_id, :access_hash,
             now() + make_interval(mins => :minutes), ARRAY[:refresh_hash])
 """)
-_OF_REFRESH_TOKEN = text(f"""
-    SELECT s.id, s.member_id, s.device_id, s.refresh_used_hash, s.refresh_pending,
-           s.refresh_retired, {STATE_COLUMNS}
-    FROM session s
-    JOIN member m ON m.id = s.member_id
-    JOIN device d ON d.id = s.device_id
-    WHERE s.refresh_used_hash = :hash
-       OR s.refresh_pending @> ARRAY[CAST(:hash AS text)]
-       OR s.refresh_retired @> ARRAY[CAST(:hash AS text)]
-    FOR UPDATE OF s
-""")  # noqa: S608 - joined from texts of this program only
+_OF_REFRESH_TOKEN = with_state(
+    "s.id, s.member_id, s.device_id, s.refresh_used_hash, s.refresh_pending, s.refresh_retired",
+    """(s.refresh_used_hash = :hash
+        OR s.refresh_pending @> ARRAY[CAST(:hash AS text)]
+        OR s.refresh_retired @> ARRAY[CAST(:hash AS text)])""",
+).with_for_update(of=SESSION)
 _RENEW = text("""
     UPDATE session
     SET access_hash = :access_hash, access_expires_at = now() + make_interval(mins => :minutes),

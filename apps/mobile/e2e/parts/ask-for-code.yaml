@@ -1,0 +1,14 @@
+# On Mobile number: ask for a code for MOBILE, and wait until it can be typed.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'mobile-number'
+- eraseText: 10
+- inputText: ${MOBILE}
+- tapOn:
+    id: 'send-code'
+- extendedWaitUntil:
+    visible:
+      id: 'otp'
+    timeout: 30000
+- assertVisible: '.*${MOBILE}.*'

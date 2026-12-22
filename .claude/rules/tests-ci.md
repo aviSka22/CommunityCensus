@@ -83,7 +83,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
 | Design and language | `tools/design/contrast`; `tools/i18n/check`, `report`, `export-review`, `mark-reviewed`; `tools/phone/production-bundle` |
-| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/phone/ios-smoke`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
+| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/phone/ios-smoke`; the server of a phone job `tools/phone/job-server`, and the sign-in flows `entry-flows`; the screenshot matrix `tools/phone/screens` and `screen-keys` (`ui-i18n.md` says how to add a page) |
 
 - "Changed" and "fell" always mean against the last green commit of the build branch (`tools/checks/last-green`), never the last push.
 - Outside programs are pinned with their hash in `tools/dev/tools.lock`; Actions by commit; the database image by digest in `tools/dev/db-image`.
@@ -91,6 +91,8 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 ## Conventions added during implementation
 
 - A component test draws with `renderIn(cell, element)` from `apps/mobile/src/dev/render.tsx`, which sets the language, theme, text size, phone scale and a 320 by 568 window. React Native's own test setup reports a phone scale of 2 (S04).
+- `src/dev/phone.ts` is a phone in memory: its key store, its first-run marker and the server's answers. `src/navigation/start.test.tsx` opens the whole app on it, at any address (S05).
+- A Maestro flow cannot read a file, so a flow that needs a code is cut in two, and `entry-flows` reads the code between them. Test pages are opened by link: `e2e/parts/open.yaml` (S05).
 - Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`.
 - A test that needs the database fails when there is none; it is never skipped (`server/tests/db/conftest.py`).
 - `marked_values` and `log_capture` (`server/tests/conftest.py`) prove that a route logs no content; `standard_error` checks the error shape.

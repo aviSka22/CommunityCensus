@@ -1,0 +1,14 @@
+# The link to PAGE, which starts the app anew, leads to Welcome: what is seen is where it led.
+appId: ${APP_ID}
+---
+- stopApp
+- runFlow:
+    file: open.yaml
+    env:
+      PAGE: ${PAGE}
+- extendedWaitUntil:
+    visible:
+      id: 'welcome'
+    timeout: 60000
+- assertNotVisible:
+    id: 'mobile'

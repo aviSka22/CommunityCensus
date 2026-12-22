@@ -1,0 +1,6 @@
+# With the code that was sent: the app opens, holds the sign-in, and opens again after a restart.
+appId: ${APP_ID}
+---
+- runFlow: ../parts/enter-code.yaml
+- runFlow: ../parts/holds-a-sign-in.yaml
+- takeScreenshot: signed-in

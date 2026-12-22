@@ -11,6 +11,9 @@ let mockInfo: AppInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/services/app-info', () => ({ readAppInfo: () => mockInfo }));
+jest.mock('@/services/auth', () => ({
+  auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
+}));
 jest.mock('@/dev/toolchain-check/phone-parts', () => ({
   phoneParts: {
     readCipherVersion: () => Promise.resolve(''),
@@ -35,6 +38,9 @@ describe('the toolchain screen', () => {
       expect(await screen.findByTestId(`check-${id}`)).toBeOnTheScreen();
     }
     expect(screen.getByText('Database cipher: no cipher: failed')).toBeOnTheScreen();
+    expect(screen.getByText('Session: held')).toBeOnTheScreen();
+    expect(screen.getByText('Device code: held')).toBeOnTheScreen();
+    expect(screen.getByText('Upload credential: none')).toBeOnTheScreen();
   });
 
   it('leads to the gallery in a test build', async () => {

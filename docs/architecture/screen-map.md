@@ -26,9 +26,10 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
 | Welcome and language (with text size, PA-39) | All | First start | W | S05; text size added in S25 |
-| Mobile number | All | Welcome | N | S05 |
+| Mobile number | All | Welcome; Sign in again, from inside the app | N | S05 |
 | OTP | All | Mobile number | N | S05 |
 | This number is not invited | All | Mobile number or OTP | N | S05 |
+| + The app could not open (the phone's key store does not answer; Try again) | All | Start | W | S05 |
 | Profile set-up (name, optional photo) | All | First sign-in | N | S25 |
 | Set PIN (only on a phone with no screen lock) | All | Onboarding; Forgot PIN | W | S19 |
 | Why we ask for location | All | Before the first form | W | S15 |

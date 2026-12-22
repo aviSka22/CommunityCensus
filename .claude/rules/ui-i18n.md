@@ -71,6 +71,8 @@ Every screen, before its stage is TESTED:
 
 **To add a text:** the key goes in `en.json` and `kn.json`, sorted; a fixed term goes in `glossary.json` and is the key `glossary.<id>`. Record states and answer words are glossary terms. `tools/i18n/check` finds a key that is missing, empty or used in the code but not in the files, and a character that the fonts lack. A changed Kannada text awaits review again by itself; `tools/i18n/report` counts.
 
+**To write a screen:** a view that takes everything by its props, and beside it the component that joins it to its service. The view is what the matrix and the tests draw (S05).
+
 **To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply and whether leaders use it. Nothing else changes.
 
 - The route `capture?screen=&state=&fixture=&language=&theme=&textSize=` forces a state through `ForcedStateContext`. It, the gallery and the probe are in test builds only (`metro.config.js`).

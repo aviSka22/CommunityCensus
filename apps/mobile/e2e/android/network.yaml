@@ -3,6 +3,10 @@
 appId: ${APP_ID}
 ---
 - launchApp
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: toolchain
 - extendedWaitUntil:
     visible:
       id: "check-network"

@@ -42,6 +42,16 @@ npx expo run:android          # or: npx expo run:ios
 npm start
 ```
 
+To sign in on a development build, start the server and enter a synthetic member. On an emulator the address is `http://10.0.2.2:8000`:
+
+```
+tools/dev/db-prepare > /tmp/settings
+(set -a; . /tmp/settings; cd server; uv run python -m app)
+(set -a; . /tmp/settings; OPERATOR_ID=me tools/people/add-member --mobile 0912345678 --name 'Synthetika Udaharane' --language kn)
+API_BASE_URL=http://10.0.2.2:8000 npx expo run:android       # in apps/mobile
+(set -a; . /tmp/settings; tools/ops/otp-peek --mobile 0912345678)
+```
+
 The variant comes from `APP_VARIANT`: `development` (the default), `preview` or `production`. The folders `android/` and `ios/` are made by Expo from `app.config.ts` and are never edited or committed.
 
 ## After a change to a route

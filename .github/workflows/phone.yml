@@ -9,7 +9,8 @@ on:
       - "apps/mobile/**"
       - "data/reference/forms/**" # their texts are drawn by the app
       - "tools/phone/**"
-      - "tools/dev/tools.lock"
+      - "tools/dev/**"
+      - "server/app/modules/signin/**" # the flows sign in on a real server
       - ".github/workflows/phone.yml"
       - "docs/test-records/stage-close.md"
   schedule:
@@ -22,6 +23,9 @@ concurrency:
 
 permissions:
   contents: read
+
+env:
+  UV_VERSION: "0.11.32"
 
 defaults:
   run:
@@ -52,9 +56,18 @@ jobs:
         with:
           path: ~/.cache/communitycensus-tools
           key: phone-${{ runner.os }}-${{ hashFiles('tools/dev/tools.lock') }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: "**/uv.lock"
       - run: npm ci --no-audit --no-fund
         working-directory: apps/mobile
+      - name: The test authority of this run
+        run: tools/phone/job-server authority out/server
       - name: Build the preview variant
+        env:
+          API_BASE_URL: https://localhost:8443
+          TEST_AUTHORITY: ${{ github.workspace }}/out/server/authority.pem
         run: tools/phone/android-build preview out/android
       - name: Build the development variant
         run: tools/phone/android-build development out/android
@@ -74,7 +87,7 @@ jobs:
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            tools/phone/android-smoke out/android
+            tools/phone/android-smoke out/android out/server
             tools/phone/screens small org.example.communitycensus.preview out/screens
       - name: The newest stable image
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -84,7 +97,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            tools/phone/android-smoke out/android
+            tools/phone/android-smoke out/android out/server
             tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -132,10 +145,19 @@ jobs:
             ~/.cache/communitycensus-tools
             ~/Library/Caches/CocoaPods
           key: phone-${{ runner.os }}-${{ hashFiles('tools/dev/tools.lock', 'apps/mobile/package-lock.json') }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: "**/uv.lock"
       - run: npm ci --no-audit --no-fund
         working-directory: apps/mobile
-      - name: Build, install and smoke flow
-        run: tools/phone/ios-smoke 'iPhone 17' out/ios
+      # This machine runs no containers. The job's server holds synthetic data and is thrown away.
+      - name: A database for the job's server
+        run: brew install --quiet postgresql@18 postgis
+      - name: The test authority of this run
+        run: tools/phone/job-server authority out/server
+      - name: Build, install and flows
+        run: tools/phone/ios-smoke 'iPhone 17' out/ios out/server
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

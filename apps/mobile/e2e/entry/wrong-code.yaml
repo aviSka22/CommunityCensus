@@ -1,0 +1,17 @@
+# A wrong code says how many tries are left and lets nobody in; the right one still does.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'otp-code'
+- inputText: ${WRONG}
+- tapOn:
+    id: 'check-code'
+- extendedWaitUntil:
+    visible:
+      id: 'question-error'
+      text: '.*4 more times.*'
+    timeout: 30000
+- assertVisible:
+    id: 'otp'
+- takeScreenshot: wrong-code
+- runFlow: ../parts/enter-code.yaml

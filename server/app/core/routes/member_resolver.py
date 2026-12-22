@@ -1,22 +1,17 @@
 """Who a member's request comes from: one indexed read of session, member and phone."""
 
 from fastapi import Request
-from sqlalchemy import text
 
 from app.core.errors import ApiError
 from app.core.routes.callers import Caller
-from app.core.routes.session_state import IDLE_DAYS, STATE_COLUMNS, refusal_of
+from app.core.routes.session_state import IDLE_DAYS, refusal_of, with_state
 from app.core.tokens import ACCESS, token_hash
 
 _SCHEME = "bearer"
-_FIND = text(f"""
-    SELECT s.id, s.member_id, s.device_id, s.access_expires_at <= now() AS access_is_over,
-           {STATE_COLUMNS}
-    FROM session s
-    JOIN member m ON m.id = s.member_id
-    JOIN device d ON d.id = s.device_id
-    WHERE s.access_hash = :access_hash
-""")  # noqa: S608 - joined from texts of this program only
+_FIND = with_state(
+    "s.id, s.member_id, s.device_id, s.access_expires_at <= now() AS access_is_over",
+    "s.access_hash = :access_hash",
+)
 
 
 def member_of(request: Request) -> Caller:

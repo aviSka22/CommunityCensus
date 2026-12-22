@@ -5,11 +5,10 @@ appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
-- scrollUntilVisible:
-    element:
-      id: 'open-gallery'
-- tapOn:
-    id: 'open-gallery'
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: gallery
 - scrollUntilVisible:
     element:
       id: 'open-actions'
@@ -39,11 +38,10 @@ appId: ${APP_ID}
 - takeScreenshot: switch-2-english-dark-large
 - stopApp
 - launchApp
-- scrollUntilVisible:
-    element:
-      id: 'open-gallery'
-- tapOn:
-    id: 'open-gallery'
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: gallery
 - extendedWaitUntil:
     visible:
       id: 'turn-language'

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Sign in on a running phone, against the job server: the flows of apps/mobile/e2e/entry/. A flow
+# cannot read a code from a file, so they run in pieces, and the code is read between them.
+#
+#   tools/phone/entry-flows org.example.communitycensus.preview out/server out/android/maestro
+set -euo pipefail
+app_id="$1"
+server="$(cd "$2" && pwd)"
+debug="$(mkdir -p "$3" && cd "$3" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly app_id server debug root
+
+maestro="$("$root/tools/dev/fetch-tool" maestro)"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+piece="$(mktemp -d)"
+trap 'rm -rf "$piece"' EXIT
+
+mobile() { sed -n "$1p" "$server/members"; }
+code() { "$root/tools/phone/job-server" code "$server" "$1"; }
+
+# flows "NAME=value NAME=value" first.yaml second.yaml: one after the other, as one run.
+flows() {
+  local given=(--env "APP_ID=$app_id") flow
+  for flow in $1; do given+=(--env "$flow"); done
+  shift
+  printf 'appId: %s\n---\n' "$app_id" >"$piece/run.yaml"
+  for flow in "$@"; do printf -- '- runFlow: %s\n' "$root/apps/mobile/e2e/$flow" >>"$piece/run.yaml"; done
+  "$maestro" test "${given[@]}" --debug-output "$debug" "$piece/run.yaml"
+}
+
+flows "MOBILE=$(mobile 1)" \
+  entry/first-run.yaml entry/language-switch.yaml entry/not-invited.yaml parts/ask-for-code.yaml
+right="$(code 1)"
+flows "CODE=$right MOBILE=$(mobile 2)" \
+  entry/sign-in.yaml parts/sign-in-again.yaml parts/ask-for-code.yaml
+right="$(code 2)"
+flows "CODE=$right MOBILE=$(mobile 3)" \
+  entry/second-member.yaml parts/sign-in-again.yaml parts/ask-for-code.yaml
+right="$(code 3)"
+wrong=000000
+if [[ "$right" == "$wrong" ]]; then wrong=111111; fi
+flows "CODE=$right WRONG=$wrong" entry/wrong-code.yaml

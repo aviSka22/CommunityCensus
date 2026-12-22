@@ -1,0 +1,21 @@
+# The language is applied at once, with no restart, and is kept over one.
+appId: ${APP_ID}
+---
+- tapOn: 'English'
+- assertVisible: 'Choose your language'
+- assertNotVisible: 'ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ'
+- tapOn: 'ಕನ್ನಡ'
+- assertVisible: 'ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ'
+- assertNotVisible: 'Choose your language'
+- tapOn: 'English'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Choose your language'
+    timeout: 60000
+- tapOn:
+    id: 'continue'
+- extendedWaitUntil:
+    visible:
+      id: 'mobile'
+    timeout: 10000

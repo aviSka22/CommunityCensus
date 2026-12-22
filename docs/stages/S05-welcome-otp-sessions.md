@@ -212,6 +212,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 ## Handoff
 
 - **S06** receives `member.current`, the device code, the sign-in event and the first-run marker file to own. **S07** replaces the placeholder landing. **S08** receives `device.upload_credential_hash`, `binding_state`, `member.state` and `frozen` for the hold rules, and `former_ids` for its member check (PA-51).
+- **S09**'s self-check screen links the toolchain page and the gallery, which have no button of their own any more, so that a person can open them (FV-S01-01, FV-S04-02, FV-S04-03).
 - **S09** and **S18** receive the network client, the "Sign in again" entry and the session store. **S19** receives the end route and the rule that only tokens are removed at sign-out.
 - **S22** receives the session read and the five answers. **S24** receives the OTP routes, `otp_code`, the provider interface, the limit rows, the script and the rule that a conversion uses the member ID the phone sends when the server does not know it (PA-51). **S26** adds the notices, the absolute limit and pinning on this client.
 - Stand-ins left in place: the `standin` SMS adapter (real sender before G1); placeholder name and SMS wording (D17); Kannada awaiting review (OQ-16).
@@ -244,7 +245,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [x] 10 Root navigator and gates
 - [x] 11 Sign-in event
 - [x] 12 The four screens
-- [ ] 13 Wording, tests, flows, documents
+- [x] 13 Wording, tests, flows, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -271,6 +272,18 @@ Engineering choices made here, each open to change:
 - A test build can be given another server (`API_BASE_URL`) and one test authority (`TEST_AUTHORITY`) when it is built. A production build takes neither.
 - An unknown link opens the app and its gates, and the router's own list of pages is switched off. The toolchain check of S01 moved to a page of its own that only test builds have; so has the gallery's button. These test pages stand outside the gates.
 - A refused act is said beside its field and not on an error page, so `ScreenStates` no longer asks every screen for one.
+
+What the session saw, in a browser like S04's and not on a phone, in Kannada, Light, at Normal and at 200 percent on 320 points. The five points are in this order: right screen; nothing overlapping or hidden; every glyph drawn; main button visible; wording as this stage says.
+
+| Screen | Normal | 200 percent |
+| --- | --- | --- |
+| Welcome and language, also with no choice made | pass, pass, pass, pass, pass | the same, after a repair: the mark doubled with the text and pushed the languages off a small phone; it now keeps its size |
+| Mobile number, also offline, refused and sending | pass, pass, pass, pass, pass | the same |
+| OTP, also checking and refused | pass, pass, pass, pass, pass | the same, after a repair: the word for "Checking" was one long word that reached the edge of its button; it is now two words |
+| This number is not invited | pass, pass, pass, pass, pass | the same |
+| The app could not open | pass, pass, pass, pass, pass | the same |
+
+This does not replace the look at the emulator's pictures (A11), which waits for CI.
 
 Session log (newest first):
 

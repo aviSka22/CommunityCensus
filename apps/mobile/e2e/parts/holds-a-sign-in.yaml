@@ -1,0 +1,25 @@
+# The key store of the phone holds what a sign-in leaves there. Ends in the app again.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: open.yaml
+    env:
+      PAGE: toolchain
+- scrollUntilVisible:
+    element:
+      id: 'held-upload'
+- assertVisible:
+    id: 'held-session'
+    text: 'Session: held'
+- assertVisible:
+    id: 'held-device'
+    text: 'Device code: held'
+- assertVisible:
+    id: 'held-upload'
+    text: 'Upload credential: held'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'landing'
+    timeout: 30000

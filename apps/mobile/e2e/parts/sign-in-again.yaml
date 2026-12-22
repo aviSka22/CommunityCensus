@@ -1,0 +1,9 @@
+# From inside the app to Mobile number.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'sign-in-again'
+- extendedWaitUntil:
+    visible:
+      id: 'mobile'
+    timeout: 10000

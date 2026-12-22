@@ -4,11 +4,10 @@ appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
-- scrollUntilVisible:
-    element:
-      id: 'open-gallery'
-- tapOn:
-    id: 'open-gallery'
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: gallery
 - runFlow:
     file: ../parts/gallery-page.yaml
     env:

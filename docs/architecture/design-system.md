@@ -51,7 +51,7 @@ Each has a stated purpose, works in both languages, both themes and every text s
 
 | Group | Components |
 | --- | --- |
-| Structure | Screen scaffold (safe areas, keyboard, sticky main action, slots for the offline strip and the practice banner), top bar, tab bar, step header, card, list row, bottom sheet, dialog |
+| Structure | The app's mark with its name (a placeholder until D17; it does not grow with the text), screen scaffold (safe areas, keyboard, sticky main action, slots for the offline strip and the practice banner), top bar, tab bar, step header, card, list row, bottom sheet, dialog |
 | Actions | Main button, secondary button, text button, warning button, risky-action sheet (reason, what will change, step-up proof) |
 | Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |

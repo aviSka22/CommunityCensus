@@ -1,0 +1,43 @@
+# A fresh install: Welcome comes first, with the mark, the name and the two languages, and until
+# one is chosen neither Continue nor a link leads anywhere else.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible:
+      id: 'welcome'
+    timeout: 60000
+- assertVisible:
+    id: 'app-mark'
+- assertVisible: 'Community Census'
+- assertVisible: 'ಕನ್ನಡ'
+- assertVisible: 'English'
+- takeScreenshot: first-run
+- tapOn:
+    id: 'continue'
+- assertVisible:
+    id: 'question-error'
+- assertVisible:
+    id: 'welcome'
+- runFlow:
+    file: ../parts/link-to-welcome.yaml
+    env:
+      PAGE: 'mobile'
+- runFlow:
+    file: ../parts/link-to-welcome.yaml
+    env:
+      PAGE: 'otp'
+- runFlow:
+    file: ../parts/link-to-welcome.yaml
+    env:
+      PAGE: 'not-invited'
+- runFlow:
+    file: ../parts/link-to-welcome.yaml
+    env:
+      PAGE: '/'
+- runFlow:
+    file: ../parts/link-to-welcome.yaml
+    env:
+      PAGE: 'no-such-page'

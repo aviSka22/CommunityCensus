@@ -32,7 +32,7 @@
   "entry.notInvited.another": "ಬೇರೆ ಸಂಖ್ಯೆಯನ್ನು ಪ್ರಯತ್ನಿಸಿ",
   "entry.notInvited.title": "ಈ ಸಂಖ್ಯೆಗೆ ಆಹ್ವಾನ ಇಲ್ಲ",
   "entry.notInvited.what_to_do": "ಆಹ್ವಾನಕ್ಕಾಗಿ ನಿಮ್ಮ ನಾಯಕರನ್ನು ಕೇಳಿ. ಸಂಚಾಲಕರು ನಿಮ್ಮನ್ನು ಸೇರಿಸಿದ್ದರೆ, ನಾಯಕರ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯಿರಿ.",
-  "entry.otp.checking": "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ",
+  "entry.otp.checking": "ಪರಿಶೀಲನೆ ನಡೆಯುತ್ತಿದೆ",
   "entry.otp.label": "ಎಸ್ಎಂಎಸ್‌ನಲ್ಲಿ ಬಂದ ಆರು ಅಂಕಿಗಳು",
   "entry.otp.new_code": "ಹೊಸ ಕೋಡ್ ಕಳುಹಿಸಿ",
   "entry.otp.new_code_later": "{{wait}} ನಂತರ ಹೊಸ ಕೋಡ್ ಪಡೆಯಬಹುದು.",

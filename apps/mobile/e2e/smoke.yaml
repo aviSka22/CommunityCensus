@@ -7,6 +7,10 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: 'Community Census'
     timeout: 60000
+- runFlow:
+    file: parts/open.yaml
+    env:
+      PAGE: toolchain
 - extendedWaitUntil:
     visible:
       id: 'check-keystore'

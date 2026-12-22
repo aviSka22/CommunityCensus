@@ -1,0 +1,10 @@
+# Open the page PAGE of the app by its link. An iPhone asks once whether it may.
+appId: ${APP_ID}
+---
+- openLink: '${APP_ID}://${PAGE}'
+- runFlow:
+    when:
+      platform: iOS
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'

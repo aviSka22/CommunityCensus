@@ -8,21 +8,24 @@ import math
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, bindparam, column, extract, func, select, table, text
 from sqlalchemy.orm import Session
 
 from app.core.settings import ConfigTable
 
 _QUARTER, _HOUR, _DAY = 15 * 60, 60 * 60, 24 * 60 * 60
 
-_OF_PHONE = "o.install_id = :install_id"
-_OF_NUMBER = "o.mobile_key = :mobile_key"
-_OF_ADDRESS = """
+_CODE = table("otp_code", column("mobile_key"), column("created_at")).alias("o")
+_OF_PHONE = text("o.install_id = :install_id")
+_OF_NUMBER = text("o.mobile_key = :mobile_key")
+_OF_ADDRESS = text("""
     o.address_key = :address_key AND NOT EXISTS (
         SELECT FROM otp_code u
         WHERE u.mobile_key = o.mobile_key AND u.state = 'used'
           AND u.created_at > now() - make_interval(secs => :seconds))
-"""
+""")
+_IN_WINDOW = text("o.created_at > now() - make_interval(secs => :seconds)")
+_WINDOW = func.make_interval(text("secs => :seconds"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +43,7 @@ class Limit:
 
     setting: str
     answer: str
-    rows: str
+    rows: TextClause
     seconds: int
     numbers: bool = False
 
@@ -82,15 +85,20 @@ def _wait(db: Session, limit: Limit, most: int, asker: Asker) -> int | None:
 
     A number that was asked for before is not one more different number.
     """
-    grouped = "AND o.mobile_key <> :mobile_key GROUP BY o.mobile_key" if limit.numbers else ""
-    at = "max(o.created_at)" if limit.numbers else "o.created_at"
+    asked_at = func.max(_CODE.c.created_at) if limit.numbers else _CODE.c.created_at
+    of_the_oldest = (
+        select(extract("epoch", asked_at + _WINDOW - func.now()))
+        .select_from(_CODE)
+        .where(limit.rows, _IN_WINDOW)
+        .order_by(asked_at.desc())
+        .offset(bindparam("skipped"))
+        .limit(1)
+    )
+    if limit.numbers:
+        another = text("o.mobile_key <> :mobile_key")
+        of_the_oldest = of_the_oldest.where(another).group_by(_CODE.c.mobile_key)
     seconds = db.execute(
-        text(f"""
-            SELECT extract(epoch FROM {at} + make_interval(secs => :seconds) - now())
-            FROM otp_code o
-            WHERE {limit.rows} AND o.created_at > now() - make_interval(secs => :seconds) {grouped}
-            ORDER BY {at} DESC OFFSET :skipped LIMIT 1
-        """),  # noqa: S608 - joined from the texts above only
+        of_the_oldest,
         {
             "mobile_key": asker.mobile_key,
             "install_id": asker.install_id,

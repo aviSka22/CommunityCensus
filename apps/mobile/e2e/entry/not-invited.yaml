@@ -1,0 +1,19 @@
+# A number that nobody entered: one sentence, and the way back to another number.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'mobile-number'
+- inputText: '0999999999'
+- tapOn:
+    id: 'send-code'
+- extendedWaitUntil:
+    visible:
+      id: 'not-invited'
+    timeout: 30000
+- assertVisible: 'Ask your leader for an invitation.*'
+- tapOn:
+    id: 'another-number'
+- extendedWaitUntil:
+    visible:
+      id: 'mobile'
+    timeout: 10000
