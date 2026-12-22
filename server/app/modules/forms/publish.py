@@ -56,9 +56,14 @@ _COLUMN_OF: Mapping[str, str | None] = {
 
 _LAST = text("SELECT definition_text FROM form_version ORDER BY version_no DESC LIMIT 1")
 _NOTICES = text("SELECT version, text_kn, text_en FROM consent_notice")
-_VERSION = "SELECT version_no, status, starts_at, definition_hash FROM form_version WHERE "
-_BY_NUMBER = text(f"{_VERSION} version_no = :version_no")
-_BY_HASH = text(f"{_VERSION} definition_hash = :hash")
+_BY_NUMBER = text("""
+    SELECT version_no, status, starts_at, definition_hash FROM form_version
+    WHERE version_no = :version_no
+""")
+_BY_HASH = text("""
+    SELECT version_no, status, starts_at, definition_hash FROM form_version
+    WHERE definition_hash = :hash
+""")
 _OTHER_IN_USE = text("""
     SELECT EXISTS (
         SELECT FROM form_version
