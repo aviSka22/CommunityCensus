@@ -77,3 +77,12 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - **What was read** by a native speaker stands in `apps/mobile/src/i18n/review.json` under `form:<name of the wording>` (`labels.py` gives the names), what the lawyer passed in `legal-review.json`. The server reads both from the image.
 - **`GET /v1/reference/forms`** gives each changed version as it stands now, always with its text. A phone that learns that its member is in the test group begins again from marker 0; on `bad_marker` too. S14's lists follow the same pattern.
 - **A record that names no form version, or one that is not loaded**, is held as `unreadable` with the code `form_version_unknown` (`is_loaded`, asked in `batch.py` before the first lock). A test that sends records calls `load_form(database)` first; `sync_world` does.
+
+**The versions of the form on the phone (S10)**: `src/services/form-engine/definitions/` keeps them, `src/services/reference/` asks the server for them.
+
+- **`localStore.forms()`** is what the open file holds, and never null. Where no file is open, or a file could not be changed or read, it is the form in the app: neither a step nor a question to the server that fails keeps anybody from collecting.
+- **Which version**: `usableVersion(localStore.forms(), now)` for a form that is begun, `forms().get(number)` for one that was begun before, whatever became of that version. Nothing else chooses.
+- **`bundled.ts`** is version 1 as text. `tools/phone/bundled-form <file>` writes it, nobody by hand; a test compares it with the file.
+- **A page from the server** is stored whole or not at all: each text against its hash, then every row and the marker in one transaction.
+- **A question for reference data** is a function in `FETCHES` (`services/reference/index.ts`). It asks in the name of the member whose file is open, keeps each page as it comes, and never rejects. The list runs once for each opening of a file, one after the other, after the households have been sent (PA-33). S14 adds its own; S17 moves the list into the check-in.
+- **In tests** the server is `FakeForms` (`definitions/testing.ts`), for the whole app `phone.reference`. A test of the whole app calls `loadPages()` (`dev/whole-app.ts`) outside its tests and below its mocks, because loading the pages for the first time can take longer than a test may, and waits with `until(…)`, which ends with its test; a loop that waits by itself goes on beside the next one. On the emulator: `tools/phone/form-version-flow`, after `entry-flows`.

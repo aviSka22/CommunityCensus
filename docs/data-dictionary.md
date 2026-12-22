@@ -764,6 +764,6 @@ One row: how far the phone has asked for the versions of the form (S10).
 | `revision` | Every delete, every change, a row that replaces another |
 | `receipt` | Every delete, every change, a row that replaces another |
 | `form_definition` | Every delete |
-| `form_state` | A second row |
+| `form_state` | A second row; a `test_group` that is neither 0 nor 1 |
 
 Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).
