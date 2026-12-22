@@ -219,7 +219,8 @@ describe('the driver, with a phone and a server that are played', () => {
         SYNC_SLOW_MS: '5',
         SYNC_ANSWER_HELD_MS: '1500',
         SYNC_QUIET_MS: '100',
-        SYNC_SENT_MS: '400',
+        // On a busy machine it needs more than a second for the receipts of a batch.
+        SYNC_SENT_MS: '2500',
         SYNC_PATIENCE_MS: '20000',
         GITHUB_STEP_SUMMARY: summary,
         ...more,

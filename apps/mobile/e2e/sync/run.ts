@@ -165,6 +165,10 @@ async function sendTheRest(run: Run, app: App): Promise<Both> {
   await relay.open(AT_ONCE);
   tap(spot);
   await until('Sync now has asked the server', async () => (await relay.passed()) > passed);
+  // A slow phone rests between two batches. What it has left behind in the end is told below.
+  const last = Date.now() + PATIENCE_MS;
+  const stored = async () => (await run.server.holds()).stored - run.before;
+  while ((await stored()) < run.entered && Date.now() < last) await pause(50);
   await relay.quiet(SENT_MS);
   await relay.shut();
   const both = await look(run, app);
