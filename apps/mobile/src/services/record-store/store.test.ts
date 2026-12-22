@@ -13,6 +13,8 @@ import {
   openStoreOn,
   PHONE,
   PLACE,
+  rowsIn,
+  rowsOf,
   saveAny,
   syntheticHouseholds,
   type SyntheticHousehold,
@@ -234,7 +236,7 @@ describe('Save', () => {
     const { draftId, final } = await fillIn(store, household);
     const before = await store.getDraft(draftId);
     const wrong: FinalAnswers[] = [
-      { ...final, answers: { q1: 1.5 } },
+      { ...final, answers: { ...final.answers, q1: 1.5 } },
       { ...final, persons: {} },
       // Somebody whom the draft does not hold would be left out of the record.
       { ...final, persons: { ...final.persons, [draftId]: {} } },
@@ -249,6 +251,33 @@ describe('Save', () => {
     expect(await store.listRecords()).toEqual([]);
     // The next one takes the first number all the same.
     expect((await store.save(draftId, final)).reference).toBe('K7FM-0001');
+  });
+});
+
+describe('Save without the consent of the family', () => {
+  const [AGREES, NOTICE] = ['consent_count', 'notice_version'];
+  const without = (from: object, key: string) =>
+    Object.fromEntries(Object.entries(from).filter(([name]) => name !== key));
+
+  it.each<[string, (final: FinalAnswers) => object]>([
+    ['nobody was asked', ({ answers }) => ({ answers: without(answers, AGREES) })],
+    ['there is no answer', ({ answers }) => ({ answers: { ...answers, [AGREES]: null } })],
+    ['the answer is no', ({ answers }) => ({ answers: { ...answers, [AGREES]: 'no' } })],
+    ['no notice is named', ({ consent }) => ({ consent: without(consent, NOTICE) })],
+    ['the notice has no number', ({ consent }) => ({ consent: { ...consent, [NOTICE]: 0 } })],
+  ])('is refused where %s, and changes nothing', async (_what, change) => {
+    const { store, member } = await openStoreOn(new PhoneFolder());
+    const { draftId, final } = await fillIn(store, household);
+    const everything = async () => [await rowsIn(member, 'draft'), await rowsOf(member)];
+    const before = await everything();
+    const wrong = { ...final, ...change(final) };
+    await expect(store.save(draftId, wrong)).rejects.toEqual(trouble('consent_missing'));
+    expect(await everything()).toEqual(before);
+    // The same form is saved as soon as nothing is missing.
+    const saved = await store.save(draftId, final);
+    expect(saved.reference).toBe('K7FM-0001');
+    // The second of two taps is told of the record, whatever it brings.
+    expect(await store.save(draftId, wrong)).toEqual(saved);
   });
 });
 
