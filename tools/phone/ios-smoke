@@ -19,6 +19,8 @@ cd "$root/apps/mobile"
 export APP_VARIANT=preview NODE_ENV=production
 export API_BASE_URL=https://localhost:8443 TEST_AUTHORITY="$server/authority.pem"
 rm -rf ios
+# A new simulator takes minutes to set itself up. It does so while the app is built.
+xcrun simctl boot "$device" || true
 node_modules/.bin/expo prebuild --platform ios --no-install
 (cd ios && pod install)
 
@@ -29,8 +31,7 @@ xcodebuild -workspace "ios/$workspace" -scheme "${workspace%.xcworkspace}" \
   -derivedDataPath "$out/build" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
   CODE_SIGNING_REQUIRED=NO -quiet build
 
-xcrun simctl boot "$device" || true
-xcrun simctl bootstatus "$device" -b
+xcrun simctl bootstatus "$device" -b >/dev/null
 # An iPhone app cannot carry an authority of its own, so this simulator is told of it.
 xcrun simctl keychain "$device" add-root-cert "$server/authority.pem"
 xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulator/*.app
@@ -39,6 +40,7 @@ maestro="$("$root/tools/dev/fetch-tool" maestro)"
 
 # What tools/phone/explain-failure says for Android. A job holds synthetic data only.
 explain() {
+  set +e
   echo "== On the screen"
   "$maestro" hierarchy 2>/dev/null |
     grep -oE '"(text|accessibilityText|resource-id)" ?: ?"[^"]+"' | sort -u | head -60
@@ -51,6 +53,9 @@ explain() {
 }
 trap explain ERR
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+# How long Maestro may take to put its own helper on the simulator, in milliseconds. It is no limit
+# of a flow. Its own default was not enough on GitHub's Mac.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
 "$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" \
   e2e/smoke.yaml e2e/ios/gallery.yaml
 

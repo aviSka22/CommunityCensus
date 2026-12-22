@@ -195,7 +195,8 @@ jobs:
 
   ios-simulator:
     runs-on: macos-26
-    timeout-minutes: 60
+    # The first run that reached the flows had used 45 minutes by then.
+    timeout-minutes: 90
     env:
       # The exact version is not to be had for these Macs. Here the server is only the other side
       # of the flows; its own tests run on the exact one.
