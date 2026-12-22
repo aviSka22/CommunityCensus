@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { choose, renderIn } from '@/dev/render';
@@ -16,7 +16,9 @@ import { SuccessState } from '../states/SuccessState';
 import { MainButton } from './actions/buttons';
 import { RiskyActionSheet } from './actions/RiskyActionSheet';
 import { ChoiceRows, TickRows, type Option } from './choices/ChoiceRow';
+import { ChosenField } from './choices/ChosenField';
 import { SearchPicker } from './choices/SearchPicker';
+import { ShortChips } from './choices/ShortChips';
 import { DateOrAgeField, NO_DATE_OR_AGE } from './entry/DateOrAgeField';
 import { NumberField } from './entry/NumberField';
 import { OtpField } from './entry/OtpField';
@@ -28,6 +30,7 @@ import { AreaShapes } from './map/AreaShapes';
 import { initialsOf } from './people/initials';
 import { MemberCard } from './records/MemberCard';
 import { RecordComparison } from './records/RecordComparison';
+import { ReviewRow } from './records/ReviewRow';
 
 const nothing = () => undefined;
 
@@ -68,6 +71,40 @@ describe('status', () => {
     // @ts-expect-error: the type check is the test; `tsc` fails if this ever compiles.
     const pill = <StatusPill tone="success" />;
     expect(pill).toBeTruthy();
+  });
+});
+
+describe('takes no tap right after another, for the page has moved under it:', () => {
+  const pressed = jest.fn();
+  const rows = { label: 'gallery.days', options: DAYS, value: null, onChange: pressed } as const;
+
+  it.each<[string, 'radio' | 'button', ReactElement]>([
+    ['a row with an answer', 'radio', <ChoiceRows key="row" {...rows} />],
+    ['a chip', 'radio', <ShortChips key="chip" {...rows} />],
+    [
+      'the field that opens a list',
+      'button',
+      <ChosenField key="field" label="gallery.days" chosen={undefined} onPress={pressed} />,
+    ],
+    [
+      'an answer on Review',
+      'button',
+      <ReviewRow key="review" question="gallery.name" answer={{ text: 'x' }} onChange={pressed} />,
+    ],
+    [
+      'the head of a card, which would fold again',
+      'button',
+      <MemberCard key="card" summary={[]} open={false} complete onToggle={pressed}>
+        {null}
+      </MemberCard>,
+    ],
+  ])('%s', async (_, role, row) => {
+    pressed.mockClear();
+    await renderIn({}, row);
+    jest.spyOn(performance, 'now').mockReturnValue((now += SECOND_TAP_MS));
+    const [first] = screen.getAllByRole(role);
+    for (let taps = 0; taps < 2; taps += 1) await userEvent.press(first as never);
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -309,22 +346,6 @@ describe('figures and records', () => {
     expect(screen.queryByLabelText('Age in years')).toBeNull();
     await rerender(card(true));
     expect(screen.getByLabelText('Age in years')).toBeOnTheScreen();
-  });
-
-  it('the card of a person that is tapped twice in a hurry opens, and does not fold again', async () => {
-    const toggled = jest.fn();
-    await renderIn(
-      {},
-      <MemberCard summary={[{ text: 'Uma' }]} open={false} complete onToggle={toggled}>
-        {null}
-      </MemberCard>,
-    );
-    now += SECOND_TAP_MS;
-    jest.spyOn(performance, 'now').mockReturnValue(now);
-    const head = screen.getByRole('button', { name: 'Uma, complete' });
-    await userEvent.press(head);
-    await userEvent.press(head);
-    expect(toggled).toHaveBeenCalledTimes(1);
   });
 
   it('two records mark a difference in words, in both of them', async () => {
