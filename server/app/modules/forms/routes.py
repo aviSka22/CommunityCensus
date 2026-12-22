@@ -1,6 +1,6 @@
 """The form versions that a phone has not seen yet."""
 
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import Query, Request
@@ -67,6 +67,11 @@ class FormChanges(BaseModel):
     versions: list[FormVersion]
 
 
+def _whole_second(moment: datetime) -> datetime:
+    """In UTC. JavaScript need not read a time with the six decimals that the database keeps."""
+    return moment.astimezone(UTC).replace(microsecond=0)
+
+
 @router.get(
     "/forms",
     responses={
@@ -97,7 +102,7 @@ def form_versions(
             FormVersion(
                 version_no=version.version_no,
                 status=version.status,
-                starts_at=version.starts_at and version.starts_at.astimezone(UTC),
+                starts_at=version.starts_at and _whole_second(version.starts_at),
                 definition_hash=version.definition_hash,
                 change_seq=version.change_seq,
                 definition_text=version.definition_text,

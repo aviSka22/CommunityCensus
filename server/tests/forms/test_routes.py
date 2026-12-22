@@ -101,7 +101,8 @@ def versions(count: int) -> Iterator[bytes]:
 
 
 def test_the_first_version_comes_byte_for_byte(phone: Phone, forms: Forms) -> None:
-    forms.load_base()
+    # A clock has more decimals than a phone reads.
+    forms.later(microseconds=123_456).load_base()
     answer = phone.ask()
     assert answer.status_code == 200
     (version,) = answer.json()["versions"]
