@@ -98,6 +98,12 @@ _ENTRIES = (
         en="This cannot be done here.",
     ),
     ErrorEntry(
+        code="list_mismatch",
+        status=409,
+        kn="ಈ ಫೋನ್‌ನಲ್ಲಿ ಮತ್ತು ಸರ್ವರ್‌ನಲ್ಲಿ ಇರುವ ಸ್ಥಳಗಳ ಪಟ್ಟಿಗಳು ಬೇರೆ ಬೇರೆ. ನೀವು ಕೆಲಸ ಮುಂದುವರಿಸಬಹುದು.",
+        en="This phone and the server have different lists of places. You can go on working.",
+    ),
+    ErrorEntry(
         code="repeat_key_reused",
         status=409,
         kn="ಈ ವಿನಂತಿಯನ್ನು ಈಗಾಗಲೇ ಬೇರೆ ವಿವರಗಳೊಂದಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
