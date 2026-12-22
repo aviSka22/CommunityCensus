@@ -77,6 +77,10 @@ export interface FormStepProps extends Pick<
   /** Nothing holds the member here any more. `passed` are those that were passed just now. */
   readonly onNext: (passed: readonly SoftProblem[]) => void;
   readonly nextWords?: Words;
+  /** What Next began is under way, and it cannot be pressed again. */
+  readonly nextBusy?: boolean;
+  /** Where Next is another act, such as Save. */
+  readonly nextID?: string;
   /** Draws the cards of the people, where the page asks about them. */
   readonly children?: (people: PeopleOnPage) => ReactNode;
   /** A question of this person has to come into sight, so the card has to be open. */
@@ -108,6 +112,8 @@ function Page({
   passed,
   onNext,
   nextWords = 'common.next',
+  nextBusy = false,
+  nextID = 'next',
   children,
   onShow,
   ...screen
@@ -245,7 +251,7 @@ function Page({
       {...screen}
       action={
         screen.state === 'error' ? undefined : (
-          <MainButton words={nextWords} onPress={next} testID="next" />
+          <MainButton words={nextWords} busy={nextBusy} onPress={next} testID={nextID} />
         )
       }
       testID={`step-${page}`}

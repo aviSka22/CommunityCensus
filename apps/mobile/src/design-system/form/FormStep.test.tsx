@@ -600,6 +600,21 @@ describe('a page', () => {
     expect(screen.getAllByRole('radio')[0]).toHaveAccessibleName('Sub-community 04');
   });
 
+  it('can end in another act than Next, which takes no second tap while it is under way', async () => {
+    const { next } = await draw(VERSION_1, FAMILY, 'review', {
+      nextWords: 'glossary.save',
+      nextID: 'save',
+    });
+    expect(screen.queryByTestId('next')).toBeNull();
+    await press('save');
+    expect(next).toHaveBeenCalledTimes(1);
+    await act(() => screen.unmount());
+    const { next: again } = await draw(VERSION_1, FAMILY, 'review', { nextBusy: true });
+    expect(screen.getByTestId('next')).toBeBusy();
+    await press('next');
+    expect(again).not.toHaveBeenCalled();
+  });
+
   it('can also ask a part of what is asked of a person', async () => {
     const start = draftOf({ respondent: 'p1' }, person('p1', { relation: 'head' }));
     const { next } = await draw(ALL_TYPES, start, 'members', {

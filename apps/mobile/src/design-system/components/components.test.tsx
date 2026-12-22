@@ -289,6 +289,26 @@ describe('what is read aloud by itself', () => {
   });
 });
 
+it('a success says its lines, then the reference, and then what comes next', async () => {
+  await renderIn(
+    {},
+    <SuccessState
+      words={{ text: 'Saved' }}
+      lines={[{ text: 'Thank you' }, { text: 'Three so far' }]}
+      reference="K7M2-QD"
+      detail={{ text: 'Sent later' }}
+    />,
+  );
+  expect(screen.getAllByText(/./).map(({ children }) => children[0])).toEqual([
+    'Saved',
+    'Thank you',
+    'Three so far',
+    'Reference',
+    'K7M2-QD',
+    'Sent later',
+  ]);
+});
+
 describe('actions', () => {
   it('a busy button cannot be pressed a second time', async () => {
     const pressed = jest.fn();
