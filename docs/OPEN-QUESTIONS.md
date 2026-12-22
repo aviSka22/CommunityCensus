@@ -169,7 +169,7 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | A place to sync named in each taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") | Committee | None needed for engineering | G1 for the pilot taluks; G2 for the first wave, then each taluk as it is brought in |
 | Field dates clear of the national census: no field work from 9 to 28 February 2027 (Part 17) | Committee, the owner | None needed for engineering | G1 for the pilot dates; G2 for the order of waves |
 | A second technical person (a release reviewer and someone who can restore alone); until one is named, the one maintainer approves with a written reason (PA-49) | Avi | The written runbooks | G2 |
-| CI minutes and a spending limit for the private repository (PA-48) | Avi | The free allowance | Before S01 |
+| CI minutes and a spending limit, if the repository is private again (PA-48; public since 2026-12-22) | Avi | The free allowance | Before S01 |
 | The technical person who runs the pilot's morning check (S32) | Avi | None needed for engineering | G1 |
 | A named contact in the organisation who receives server-down, certificate and spending alerts (PA-50) | Committee | A test address | G2 |
 | An outside security tester | Avi | The scripted attacks of S52, and of S70 for the desktop | G2; again at G4 for the desktop (S70) |

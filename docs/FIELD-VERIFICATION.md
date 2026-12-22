@@ -36,7 +36,7 @@ Rows were first drawn from the stage files on 2026-12-20 and placed again by the
 | IN-G1-12 | The pilot's dates are clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17) |  |  |  |
 | IN-G1-13 | The organisation's build service account with two named holders, if a build service is used (CI builds by the local path; no update service is taken: PA-46) |  |  |  |
 | IN-G1-14 | OQ-28 was answered by the owner on 2026-12-22 (PA-47: a file that cannot be opened is set aside and collection carries on); what the answer needs built in S06, S16 and S17 is TESTED |  |  |  |
-| IN-G1-15 | CI minutes and a spending limit set for the private repository, and the build branch made the default branch (PA-48) |  |  |  |
+| IN-G1-15 | CI minutes and a spending limit set, should the repository be private again (public since 2026-12-22, when its minutes cost nothing), and the build branch made the default branch (PA-48) |  |  |  |
 | IN-G1-16 | The technical person who runs the pilot's morning check is named (S32) |  |  |  |
 
 ### Checks from the stage files
