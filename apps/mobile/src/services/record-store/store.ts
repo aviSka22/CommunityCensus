@@ -5,7 +5,9 @@ import { verifyHashes } from '@/storage/verify-hashes';
 
 import { hashOf } from './hash';
 import { move } from './moves';
+import { readStatus, writeStatus } from './phone-status';
 import { nextCount, referenceOf } from './reference';
+import { createSending, type Sending } from './sending';
 import { BYTE_FORMAT, NotRecordable, recordBytes, tidyText } from './serialise';
 import type {
   Answer,
@@ -40,8 +42,8 @@ export class RecordStoreError extends Error {
   }
 }
 
-/** A draft came or went or changed, or a record was saved or changed its state. */
-export type Changed = 'drafts' | 'records';
+/** A draft came, went or changed. A record came or changed its state. `saved` is told last. */
+export type Changed = 'drafts' | 'records' | 'saved';
 
 export interface RecordStoreParts {
   readonly member: OpenMember;
@@ -55,6 +57,8 @@ export interface RecordStoreParts {
 }
 
 export interface RecordStore {
+  /** Whose households these are. */
+  readonly memberId: string;
   createDraft(formVersion: number, step: string): Promise<Draft>;
   /** Of the household, or of one person in the draft. */
   putAnswer(draftId: string, personId: string | null, code: string, answer: Answer): Promise<void>;
@@ -85,10 +89,13 @@ export interface RecordStore {
   listRecords(): Promise<readonly SavedRecord[]>;
   /** Saved households without a receipt. */
   countWaiting(): Promise<number>;
+  countByState(): Promise<Readonly<Record<SavedRecord['state'], number>>>;
   readRevision(recordId: string, rev: number): Promise<Revision | null>;
   verifyAllHashes(): ReturnType<typeof verifyHashes>;
   /** The place of the last household saved. */
   lastPlace(): Promise<Place | null>;
+  /** For the sender, and for nobody else. */
+  readonly sending: Sending;
   subscribe(listener: (what: Changed) => void): () => void;
 }
 
@@ -124,21 +131,6 @@ const asDraft = ({ baseRev: _baseRev, answers, place, ...row }: DraftRow): Draft
   ...(JSON.parse(answers) as Given),
   place: place === null ? null : (JSON.parse(place) as Place),
 });
-
-async function readStatus(from: Pick<Transaction, 'all'>, key: string): Promise<string | null> {
-  const [row] = await from.all<{ value: string }>(
-    'SELECT value FROM phone_status WHERE key = ?',
-    key,
-  );
-  return row?.value ?? null;
-}
-
-const writeStatus = (to: Transaction, key: string, value: string): Promise<void> =>
-  to.run(
-    'INSERT INTO phone_status (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
-    key,
-    value,
-  );
 
 /** The households of one member on this phone. It runs without a phone: every part is given. */
 export async function openRecordStore(parts: RecordStoreParts): Promise<RecordStore> {
@@ -282,6 +274,8 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
   });
 
   return {
+    memberId,
+
     async createDraft(formVersion, step) {
       move(null, 'draft');
       const recordId = random.uuid();
@@ -373,6 +367,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
         await member.noteWaiting().catch(() => undefined);
         tell('drafts');
         tell('records');
+        tell('saved');
       }
       return saved;
     },
@@ -384,6 +379,14 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     listRecords: () =>
       database.all<SavedRecord>(`${RECORDS} ORDER BY first_saved_at DESC, rowid DESC`),
     countWaiting: () => countWaiting(database),
+    async countByState() {
+      const rows = await database.all<{ state: SavedRecord['state']; count: number }>(
+        'SELECT state, count(*) AS count FROM record GROUP BY state',
+      );
+      const counts = { saved: 0, received: 0, held: 0, secured: 0, trimmed: 0 };
+      for (const { state, count } of rows) counts[state] = count;
+      return counts;
+    },
     async readRevision(recordId, rev) {
       const [row] = await database.all<Revision>(
         `${REVISIONS} WHERE record_id = ? AND rev = ?`,
@@ -397,6 +400,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
       const place = await readStatus(database, 'last_place');
       return place === null ? null : (JSON.parse(place) as Place);
     },
+    sending: createSending({ member, now, write, tell }),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

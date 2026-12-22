@@ -26,10 +26,14 @@ export const MOVES: readonly Move[] = [
   { from: 'secured', to: 'saved', trigger: 'A signed resend instruction or held list' },
 ];
 
-/** The moves that this build knows how to make. S09, S16 and S17 add theirs. */
+/** The moves that this build knows how to make. S16 and S17 add theirs. */
 const MADE_HERE: readonly (readonly [State | null, State])[] = [
   [null, 'draft'],
   ['draft', 'saved'],
+  ['saved', 'sending'],
+  ['sending', 'saved'],
+  ['sending', 'received'],
+  ['sending', 'held'],
 ];
 
 export class MoveRefused extends Error {

@@ -13,6 +13,7 @@ import {
   openStoreOn,
   PHONE,
   PLACE,
+  saveAny,
   syntheticHouseholds,
   type SyntheticHousehold,
 } from './testing';
@@ -114,7 +115,7 @@ describe('Save', () => {
     store.subscribe((what) => changes.push(what));
     const saved = await store.save(draftId, final);
     expect(saved).toMatchObject({ recordId: draftId, rev: 1, reference: 'K7FM-0001' });
-    expect(changes).toEqual(['drafts', 'records']);
+    expect(changes).toEqual(['drafts', 'records', 'saved']);
 
     // Nothing of it was only in memory.
     expect(() => phone.kill()).toThrow(Killed);
@@ -260,32 +261,27 @@ describe('a fault during Save', () => {
 describe('the reference', () => {
   const numbers = async (store: RecordStore) =>
     (await store.listRecords()).map(({ reference }) => Number(reference.slice(5))).reverse();
-  const saveOne = async (store: RecordStore) => {
-    const { recordId } = await store.createDraft(1, 'meeting');
-    await store.putPlace(recordId, PLACE);
-    await store.save(recordId, finalOf({}));
-  };
 
   it('never repeats when the app is killed between the reservation and Save', async () => {
     const phone = new PhoneFolder();
     let { store, index } = await openStoreOn(phone);
-    for (let time = 0; time < 10; time += 1) await saveOne(store);
+    for (let time = 0; time < 10; time += 1) await saveAny(store);
     expect(index.of(ANNA).refReservedTo).toBe(10);
     phone.fault = (step) => {
       if (step.includes('INSERT INTO record')) phone.kill();
     };
-    await expect(saveOne(store)).rejects.toThrow();
+    await expect(saveAny(store)).rejects.toThrow();
     phone.fault = () => undefined;
     ({ store, index } = await openStoreOn(phone));
     expect(index.of(ANNA).refReservedTo).toBe(20);
-    await saveOne(store);
+    await saveAny(store);
     expect(await numbers(store)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 
   it('goes on above what was reserved in a new file of the same member, with one gap', async () => {
     const phone = new PhoneFolder();
     let { store } = await openStoreOn(phone);
-    for (let time = 0; time < 3; time += 1) await saveOne(store);
+    for (let time = 0; time < 3; time += 1) await saveAny(store);
     expect(() => phone.kill()).toThrow(Killed);
     phone.keys.delete(`dbkey.${ANNA}`);
     // Killed once more, between the new file's first reservation and its first Save.
@@ -293,11 +289,11 @@ describe('the reference', () => {
     phone.fault = (step) => {
       if (step.includes('INSERT INTO record')) phone.kill();
     };
-    await expect(saveOne(store)).rejects.toThrow();
+    await expect(saveAny(store)).rejects.toThrow();
     phone.fault = () => undefined;
     ({ store } = await openStoreOn(phone));
-    await saveOne(store);
-    await saveOne(store);
+    await saveAny(store);
+    await saveAny(store);
     // 4 to 10 were reserved for the first file and are the one gap.
     expect(await numbers(store)).toEqual([11, 12]);
   });

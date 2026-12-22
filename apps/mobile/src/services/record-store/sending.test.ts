@@ -1,0 +1,286 @@
+/** @jest-environment node */
+import { currentName, type OpenMember } from '@/storage/member-files';
+import { STEPS } from '@/storage/migrations/steps';
+import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
+
+import { MoveRefused } from './moves';
+import type { Outgoing, Taken } from './sending';
+import { RecordStoreError, type Changed, type RecordStore } from './store';
+import {
+  ANNA,
+  openStoreOn,
+  rowsOf,
+  saveChange,
+  saveOne,
+  syntheticHouseholds,
+  type SyntheticHousehold,
+} from './testing';
+import type { VerifiedReceipt } from './types';
+
+const households = syntheticHouseholds(4);
+const [household] = households as [SyntheticHousehold];
+
+/** As the checks of the sender would let it through. */
+const receiptFor = ({ recordId, rev, hash }: Outgoing, ledgerNo = 1042) =>
+  ({
+    record_id: recordId,
+    rev,
+    payload_hash: hash,
+    ledger_no: ledgerNo,
+    ledger_epoch: 1,
+    server_time: '2027-03-08T06:12:49.120000Z',
+    key_id: '21fe31dfa154a261',
+    signature: 'c2lnbmVk',
+  }) as VerifiedReceipt;
+const RECEIVED: Taken = { to: 'received', answer: 'received', holdReason: null };
+const HELD: Taken = { to: 'held', answer: 'held', holdReason: 'member_inactive' };
+
+async function phoneWith(count: number, phone = new PhoneFolder(), steps = STEPS) {
+  const opened = await openStoreOn(phone, ANNA, steps);
+  const saved: Outgoing[] = [];
+  for (const one of households.slice(0, count)) {
+    const { recordId, rev, hash, bytes } = await saveOne(opened.store, one);
+    saved.push({ recordId, rev, hash, bytes });
+  }
+  return { ...opened, phone, saved, first: saved[0] as Outgoing };
+}
+
+describe('what waits to be sent', () => {
+  it('comes the oldest first, each in the bytes of its newest revision', async () => {
+    const { store, member, saved } = await phoneWith(4);
+    const [first, second, third, fourth] = saved as [Outgoing, Outgoing, Outgoing, Outgoing];
+    // The clock of a phone can go back, so the last one saved can be the oldest.
+    await member.database.write((transaction) =>
+      transaction.run(
+        "UPDATE record SET first_saved_at = '2027-03-01T05:46:03Z' WHERE id = ?",
+        fourth.recordId,
+      ),
+    );
+    const changed = await saveChange(member, second.recordId);
+    expect(changed.rev).toBe(2);
+    expect(await store.sending.pick(20)).toEqual([fourth, first, changed, third]);
+    expect(await store.sending.pick(2)).toEqual([fourth, first]);
+  });
+
+  it('is only what has no receipt, and picking it writes nothing', async () => {
+    const { store, member, saved } = await phoneWith(4);
+    const [first, second, third, fourth] = saved as [Outgoing, Outgoing, Outgoing, Outgoing];
+    const before = await rowsOf(member);
+    expect(await store.sending.pick(20)).toHaveLength(4);
+    expect(await rowsOf(member)).toEqual(before);
+    await store.sending.keep(receiptFor(first, 1), RECEIVED);
+    await store.sending.keep(receiptFor(second, 2), HELD);
+    await member.database.write((transaction) =>
+      transaction.run("UPDATE record SET state = 'secured' WHERE id = ?", third.recordId),
+    );
+    expect(await store.sending.pick(20)).toEqual([fourth]);
+    expect(await store.countByState()).toEqual({
+      ...{ saved: 1, received: 1, held: 1, secured: 1, trimmed: 0 },
+    });
+  });
+});
+
+describe('a receipt that passed the checks', () => {
+  it('is stored with the state that it proves', async () => {
+    const { store, member, saved } = await phoneWith(2);
+    const [first, second] = saved as [Outgoing, Outgoing];
+    await store.sending.keep(receiptFor(first, 1042), RECEIVED);
+    await store.sending.keep(receiptFor(second, 1043), HELD);
+    const { records, receipts, attempts } = await rowsOf(member);
+    expect(records).toMatchObject([
+      { state: 'received', received_rev: 1, hold_reason: null, change_not_sent: 0 },
+      { state: 'held', received_rev: 1, hold_reason: 'member_inactive', change_not_sent: 0 },
+    ]);
+    expect(receipts).toEqual([
+      { ...receiptFor(first, 1042), answer: 'received', stored_at: '2027-03-08T05:46:03Z' },
+      { ...receiptFor(second, 1043), answer: 'held', stored_at: '2027-03-08T05:46:03Z' },
+    ]);
+    expect(attempts).toMatchObject([{ last_answer: 'received' }, { last_answer: 'held' }]);
+    expect((await store.verifyAllHashes()).wrong).toEqual([]);
+  });
+
+  it('says so when it is for less than what the phone holds by now', async () => {
+    const { store, member, first } = await phoneWith(1);
+    expect(await store.sending.pick(20)).toEqual([first]);
+    // The request is on its way, and the member saves a change.
+    const change = await saveChange(member, first.recordId);
+    await store.sending.keep(receiptFor(first), RECEIVED);
+    expect((await rowsOf(member)).records).toMatchObject([
+      { state: 'received', latest_rev: 2, received_rev: 1, change_not_sent: 1 },
+    ]);
+    const kept = await store.readRevision(first.recordId, 2);
+    expect(kept).toMatchObject({ hash: change.hash, bytes: change.bytes });
+  });
+
+  it('changes nothing where the household is not one that waits', async () => {
+    const { store, member, first } = await phoneWith(1);
+    await store.sending.keep(receiptFor(first), HELD);
+    const before = await rowsOf(member);
+    for (const [ledgerNo, taken] of [
+      [1042, HELD],
+      [1043, HELD],
+      [1043, RECEIVED],
+    ] as const) {
+      await expect(store.sending.keep(receiptFor(first, ledgerNo), taken)).rejects.toThrow(
+        MoveRefused,
+      );
+    }
+    expect(await rowsOf(member)).toEqual(before);
+  });
+
+  it('changes nothing where it is for something that is not here', async () => {
+    const { store, member, saved } = await phoneWith(2);
+    const [first, second] = saved as [Outgoing, Outgoing];
+    const before = await rowsOf(member);
+    for (const other of [
+      { ...first, recordId: 'none' },
+      { ...first, rev: 2 },
+      { ...first, hash: second.hash },
+      { ...first, recordId: second.recordId },
+    ]) {
+      await expect(store.sending.keep(receiptFor(other), RECEIVED)).rejects.toThrow();
+    }
+    expect(await rowsOf(member)).toEqual(before);
+  });
+
+  it('goes with the state or not at all, whichever step is the last', async () => {
+    const steps: string[] = [];
+    const whole = await phoneWith(1);
+    whole.phone.fault = (step) => void steps.push(step);
+    await whole.store.sending.keep(receiptFor(whole.first), RECEIVED);
+    const commit = steps.indexOf(`${currentName(ANNA)}: COMMIT`);
+    expect(commit).toBe(steps.length - 1);
+    expect(commit).toBeGreaterThan(3);
+
+    for (const code of [null, 10, 13]) {
+      for (let at = 0; at <= commit; at += 1) {
+        const { store, member, phone, first } = await phoneWith(1);
+        const before = await rowsOf(member);
+        let step = -1;
+        phone.fault = () => {
+          step += 1;
+          if (step !== at) return;
+          if (code === null) phone.kill();
+          else failing(/./, code)(steps[at] ?? '');
+        };
+        await expect(store.sending.keep(receiptFor(first), RECEIVED)).rejects.toThrow(
+          code === null ? Killed : RecordStoreError,
+        );
+        phone.fault = () => undefined;
+        const after = code === null ? await openStoreOn(phone) : { store, member };
+        expect(await rowsOf(after.member)).toEqual(before);
+        // It is asked for again, and the same receipt comes back.
+        expect(await after.store.sending.pick(20)).toEqual([first]);
+        await after.store.sending.keep(receiptFor(first), { ...RECEIVED, answer: 'already_held' });
+        expect((await rowsOf(after.member)).receipts).toHaveLength(1);
+      }
+    }
+  });
+});
+
+describe('an attempt that failed', () => {
+  const row = async ({ database }: OpenMember) =>
+    (await database.all<Record<string, unknown>>('SELECT * FROM sync_attempt'))[0];
+  const busy = { code: 'busy', countsAgainstIt: false };
+  const refused = { code: 'too_large', countsAgainstIt: true };
+
+  it('leaves the household as it was, and is written down', async () => {
+    const { store, member, first } = await phoneWith(1);
+    const before = await rowsOf(member);
+    await store.sending.noteFailure([first.recordId], refused);
+    expect(await rowsOf(member)).toEqual({
+      ...before,
+      attempts: [
+        {
+          record_id: first.recordId,
+          attempts: 1,
+          consecutive_failures: 1,
+          last_attempt_at: '2027-03-08T05:46:03Z',
+          next_attempt_at: null,
+          last_answer: 'too_large',
+        },
+      ],
+    });
+  });
+
+  it('counts in a row only where it was the household’s own', async () => {
+    const { store, member, first } = await phoneWith(1);
+    const seen: unknown[] = [];
+    for (const failure of [busy, refused, refused, busy, refused]) {
+      await store.sending.noteFailure([first.recordId], failure);
+      const { attempts, consecutive_failures, last_answer } = (await row(member)) ?? {};
+      seen.push([attempts, consecutive_failures, last_answer]);
+    }
+    expect(seen).toEqual([
+      [1, 0, 'busy'],
+      [2, 1, 'too_large'],
+      [3, 2, 'too_large'],
+      [4, 2, 'busy'],
+      [5, 3, 'too_large'],
+    ]);
+    await store.sending.keep(receiptFor(first), RECEIVED);
+    expect(await row(member)).toMatchObject({
+      attempts: 6,
+      consecutive_failures: 0,
+      last_answer: 'received',
+    });
+  });
+
+  it('is counted apart where a receipt failed a check', async () => {
+    const { store, member, saved } = await phoneWith(3);
+    const ids = saved.map(({ recordId }) => recordId);
+    await store.sending.noteFailure(ids, busy);
+    expect((await rowsOf(member)).status).not.toHaveProperty('failed_receipts');
+    const failure = { code: 'receipt_signature', countsAgainstIt: true, isReceipt: true };
+    await store.sending.noteFailure(ids.slice(0, 1), failure);
+    await store.sending.noteFailure(ids.slice(1, 2), failure);
+    const { status, attempts, records } = await rowsOf(member);
+    expect(status).toMatchObject({ failed_receipts: '2' });
+    expect(attempts).toHaveLength(3);
+    expect(new Set(records.map(({ state }) => state))).toEqual(new Set(['saved']));
+  });
+});
+
+it('sends from a file of the first structure too, and writes no attempts there', async () => {
+  const { store, member, saved } = await phoneWith(2, new PhoneFolder(), STEPS.slice(0, 1));
+  expect(member.structure).toBe(1);
+  const [first, second] = saved as [Outgoing, Outgoing];
+  const failure = { code: 'receipt_rev', countsAgainstIt: true, isReceipt: true };
+  await store.sending.noteFailure([first.recordId, second.recordId], failure);
+  await store.sending.keep(receiptFor(first), RECEIVED);
+  await store.sending.noteRun('some_left');
+  const { records, status } = await rowsOf(member);
+  expect(records.map(({ state }) => state)).toEqual(['received', 'saved']);
+  expect(status).toMatchObject({ failed_receipts: '2', last_sync_result: 'some_left' });
+});
+
+it('knows what a receipt is checked against, and the epoch that the phone goes by', async () => {
+  const { store, member, first } = await phoneWith(1);
+  const change = await saveChange(member, first.recordId);
+  const revisions = [first, change].map(({ rev, hash }) => ({ rev, hash }));
+  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ledgerEpoch: 1 });
+  await member.database.write((transaction) =>
+    transaction.run("INSERT INTO phone_status (key, value) VALUES ('ledger_epoch', '3')"),
+  );
+  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ledgerEpoch: 3 });
+  expect(await store.sending.known('none')).toEqual({ revisions: [], ledgerEpoch: 3 });
+});
+
+it('tells after a request what waits now, and how a run ended', async () => {
+  const { store, member, index, first } = await phoneWith(2);
+  const waiting = () => index.of(ANNA).files.map((file) => file.waiting);
+  const told: Changed[] = [];
+  const stop = (store as RecordStore).subscribe((what) => told.push(what));
+  await store.sending.keep(receiptFor(first), RECEIVED);
+  expect([waiting(), told]).toEqual([[2], []]);
+  await store.sending.noteRequest();
+  expect([waiting(), told]).toEqual([[1], ['records']]);
+  stop();
+  for (const ending of ['some_left', 'all_sent'] as const) {
+    await store.sending.noteRun(ending);
+    expect((await rowsOf(member)).status).toMatchObject({
+      last_sync_at: '2027-03-08T05:46:03Z',
+      last_sync_result: ending,
+    });
+  }
+});

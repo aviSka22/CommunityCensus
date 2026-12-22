@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
+import type { OpenMember } from '@/storage/member-files';
 import type { Step } from '@/storage/migrations/runner';
 import { STEPS } from '@/storage/migrations/steps';
 import { nodeRandom, nodeSha256 } from '@/storage/node';
 import { mustBeOpen, type PhoneFolder } from '@/storage/node/phone';
 
+import type { Outgoing } from './sending';
 import { openRecordStore, type RecordStore } from './store';
-import type { Answers, FinalAnswers, Place } from './types';
+import type { Answers, FinalAnswers, Place, Saved } from './types';
 
 /** For the tests of this service and of those above it. */
 export const ANNA = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
@@ -98,5 +101,51 @@ export async function fillIn(
       draft.answers,
       Object.fromEntries(draft.persons.map(({ id, answers }) => [id, answers])),
     ),
+  };
+}
+
+/** Saves a filled-in form. The same household gives another record each time. */
+export async function saveOne(store: RecordStore, household: SyntheticHousehold): Promise<Saved> {
+  const { draftId, final } = await fillIn(store, household);
+  return store.save(draftId, final);
+}
+
+/** A household that says nothing but its place, where what it says does not matter. */
+export async function saveAny(store: RecordStore): Promise<Saved> {
+  const { recordId } = await store.createDraft(1, 'meeting');
+  await store.putPlace(recordId, PLACE);
+  return store.save(recordId, finalOf({}));
+}
+
+/** A change saved as the next revision. No screen of this build makes one yet. */
+export async function saveChange(member: OpenMember, recordId: string): Promise<Outgoing> {
+  return member.database.write(async (transaction) => {
+    const [{ rev = 0 } = {}] = await transaction.all<{ rev: number }>(
+      'UPDATE record SET latest_rev = latest_rev + 1 WHERE id = ? RETURNING latest_rev AS rev',
+      recordId,
+    );
+    const bytes = new TextEncoder().encode(JSON.stringify({ record_id: recordId, rev }));
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    await transaction.run(
+      `INSERT INTO revision (record_id, rev, bytes, hash, form_version, saved_at)
+       VALUES (?, ?, ?, ?, 1, '2027-03-08T05:50:00Z')`,
+      recordId,
+      rev,
+      bytes,
+      hash,
+    );
+    return { recordId, rev, hash, bytes };
+  });
+}
+
+/** Everything that sending may touch, as it stands on the storage. */
+export async function rowsOf({ database, structure }: OpenMember) {
+  const all = (table: string) => database.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
+  return {
+    records: await all('record'),
+    revisions: await all('revision'),
+    receipts: await all('receipt'),
+    attempts: structure < 2 ? [] : await all('sync_attempt'),
+    status: Object.fromEntries((await all('phone_status')).map(({ key, value }) => [key, value])),
   };
 }

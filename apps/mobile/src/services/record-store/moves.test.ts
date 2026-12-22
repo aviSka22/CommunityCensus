@@ -24,7 +24,7 @@ describe('the move table', () => {
     expect(STATES.filter((to) => isAllowed('trimmed', to))).toEqual([]);
   });
 
-  it('makes a draft and saves it, and refuses every other move so far', () => {
+  it('makes a draft, saves it and sends it, and refuses every other move so far', () => {
     const made = PAIRS.filter(([from, to]) => {
       try {
         return move(from, to) === to;
@@ -36,6 +36,10 @@ describe('the move table', () => {
     expect(made).toEqual([
       [null, 'draft'],
       ['draft', 'saved'],
+      ['saved', 'sending'],
+      ['sending', 'saved'],
+      ['sending', 'received'],
+      ['sending', 'held'],
     ]);
   });
 });
