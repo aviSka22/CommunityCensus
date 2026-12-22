@@ -98,7 +98,7 @@ def test_a_switch_is_used_up_by_the_requests_of_every_process(
             said += [answer["answer"] for answer in sender.answers(record)]
     assert said == ["try_later", "try_later", "received"]
     # One line for the act of setting them, and none for a request that used one up.
-    assert world.client.delete(FAULTS).status_code == 204
+    assert one.delete(FAULTS).status_code == 204
     audited = "SELECT action, detail FROM audit_event WHERE action = 'test.faults_set' ORDER BY id"
     assert world.rows(audited) == [
         ("test.faults_set", {"switches": 1}),
@@ -170,10 +170,9 @@ def test_an_error_stores_nothing(
     before = world.counts()
     switch(world, {"name": name, "count": 1})
     failed = sender.send(*records)
-    after = world.counts()
+    after, audited = world.counts(), world.audited()
     assert (failed.status_code, standard_error(failed.json())["code"]) == (500, "internal_error")
-    # The act of setting the switch is all that was written.
-    assert after == before | {"audit_event": before["audit_event"] + 1}
+    assert (after, audited) == (before, [])
     assert [answer["answer"] for answer in sender.answers(*records)] == ["received"] * 20
 
 
@@ -184,7 +183,7 @@ def test_a_busy_server_stores_nothing_and_says_when_to_come_back(world: SyncWorl
     answers = sender.answers(*sender.records(2))
     wait = {"answer": "try_later", "reason": "busy", "retry_after_seconds": 30}
     assert [answer | wait for answer in answers] == answers
-    assert world.counts() == before | {"audit_event": before["audit_event"] + 1}
+    assert (world.counts(), world.audited()) == (before, [])
 
 
 def test_a_reply_that_is_lost_leaves_every_record_stored(world: SyncWorld) -> None:
