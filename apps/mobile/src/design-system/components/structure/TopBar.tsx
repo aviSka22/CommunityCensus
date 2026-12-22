@@ -32,7 +32,7 @@ export function TopBar({ title, onBack, trailing }: TopBarProps) {
               </View>
             </AppPressable>
           )}
-          {trailing}
+          <View style={styles.trailing}>{trailing}</View>
         </View>
       )}
       <View style={styles.title}>
@@ -45,5 +45,6 @@ export function TopBar({ title, onBack, trailing }: TopBarProps) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
   back: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingRight: space.sm },
+  trailing: { flexShrink: 1 },
   title: { paddingVertical: space.sm },
 });

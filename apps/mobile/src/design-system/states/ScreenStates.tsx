@@ -1,10 +1,8 @@
 import { useContext, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { Banner } from '../components/feedback/Banner';
 import { EmptyState, type EmptyStateProps } from '../components/feedback/EmptyState';
 import { Screen, type ScreenProps } from '../components/structure/Screen';
-import { space } from '../tokens';
 
 import { ErrorState, type ErrorStateProps } from './ErrorState';
 import { ForcedStateContext, type ShownState } from './forced-state';
@@ -61,19 +59,15 @@ export function ScreenStates({
   return (
     <Screen {...screen} strip={offline ? <OfflineStrip /> : undefined}>
       {tooOld === undefined ? null : (
-        <View style={styles.tooOld}>
-          <Banner
-            kind="waiting"
-            words="state.too_old"
-            detail="state.too_old_safe"
-            action={{ words: 'state.update', onPress: tooOld.onUpdate }}
-            testID="state-too-old"
-          />
-        </View>
+        <Banner
+          kind="waiting"
+          words="state.too_old"
+          detail="state.too_old_safe"
+          action={{ words: 'state.update', onPress: tooOld.onUpdate }}
+          testID="state-too-old"
+        />
       )}
       {content()}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({ tooOld: { paddingBottom: space.lg } });

@@ -63,7 +63,7 @@ it('shows all 38 components and the 5 state pieces', () => {
   expect(states).toHaveLength(5);
 });
 
-describe.each(matrix)('in $language, $theme, $textSize', (cell) => {
+describe.each(matrix)('in $language, $theme, $textSize, phone at $phoneScale', (cell) => {
   it.each(PAGES)('%s is drawn, named and large enough to press', async (page) => {
     await renderIn(cell, <GalleryPageScreen page={page} onBack={nothing} />);
 

@@ -53,4 +53,6 @@ export function AppearanceBar() {
   );
 }
 
-const styles = StyleSheet.create({ bar: { flexDirection: 'row', flexWrap: 'wrap' } });
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
+});

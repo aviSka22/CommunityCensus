@@ -16,10 +16,7 @@ export function SampleScreen() {
     <ScreenStates
       state="ready"
       offline={false}
-      empty={{
-        words: 'gallery.sample_empty',
-        action: { words: 'gallery.sample_action', onPress: nothing },
-      }}
+      empty={{ words: 'gallery.sample_empty' }}
       error={{ what: 'gallery.sample_error', onRetry: nothing }}
       top={<TopBar title="gallery.sample" onBack={nothing} />}
       action={<MainButton words="gallery.sample_action" icon="add" onPress={nothing} />}

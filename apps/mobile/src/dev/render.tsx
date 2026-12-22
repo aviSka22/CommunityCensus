@@ -1,5 +1,6 @@
 import { act, render } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import { Dimensions } from 'react-native';
 import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
 
 import { AppearanceProvider } from '@/design-system/theme/appearance';
@@ -8,15 +9,23 @@ import { devicePreferences, type Preferences } from '@/storage/device-prefs';
 
 export interface Cell extends Preferences {
   readonly language: Language;
+  /** The phone's own text scale. */
+  readonly phoneScale: number;
 }
 
 const LANGUAGES = ['kn', 'en'] as const;
 const THEMES = ['light', 'dark'] as const;
 const TEXT_SIZES = ['normal', 'large', 'extraLarge'] as const;
 
-/** The 12 cells that every component is tested in: 2 languages, 2 themes, 3 text sizes. */
+/**
+ * The 16 cells that every component is tested in, the same as the screenshot matrix: 2 languages,
+ * 2 themes and 3 text sizes, and the largest size once more at 200 percent.
+ */
 export const matrix: readonly Cell[] = LANGUAGES.flatMap((language) =>
-  THEMES.flatMap((theme) => TEXT_SIZES.map((textSize) => ({ language, theme, textSize }))),
+  THEMES.flatMap((theme) => [
+    ...TEXT_SIZES.map((textSize) => ({ language, theme, textSize, phoneScale: 1 })),
+    { language, theme, textSize: 'extraLarge' as const, phoneScale: 2 },
+  ]),
 );
 
 export function choose(cell: Partial<Preferences>): void {
@@ -39,8 +48,16 @@ function App({ children }: { children: ReactNode }) {
   );
 }
 
+/** The phone's own text scale. React Native's test setup would report 2. */
+export function scalePhone(fontScale: number): void {
+  Dimensions.set({ window: { ...SMALL_PHONE.frame, scale: 2, fontScale } });
+}
+
 /** Draws an element as it stands in the app, in one cell. */
-export async function renderIn(cell: Partial<Preferences>, element: ReactElement) {
-  await act(() => choose(cell));
+export async function renderIn({ phoneScale = 1, ...cell }: Partial<Cell>, element: ReactElement) {
+  await act(() => {
+    scalePhone(phoneScale);
+    choose(cell);
+  });
   return render(element, { wrapper: App });
 }

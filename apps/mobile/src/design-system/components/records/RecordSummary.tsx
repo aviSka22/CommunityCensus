@@ -63,5 +63,5 @@ const styles = StyleSheet.create({
     borderWidth: shape.border,
     borderRadius: shape.radius,
   },
-  status: { gap: space.xs, paddingTop: space.xs },
+  status: { gap: space.sm, paddingTop: space.xs },
 });

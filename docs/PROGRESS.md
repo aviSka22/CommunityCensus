@@ -35,7 +35,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S04, activity 18: the screenshot harness. The gallery is drawn in a browser first, to look at it; that counts for nothing in the criteria. |
+| Stage and activity | S04, activity 18: the screenshot harness. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 766aa5d. |
 
 ## Next action

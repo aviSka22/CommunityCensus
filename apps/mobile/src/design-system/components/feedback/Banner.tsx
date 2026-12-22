@@ -28,15 +28,19 @@ export interface BannerProps {
 
 /** Stays until what it says is no longer so. */
 export function Banner({ kind, words, detail, action, testID }: BannerProps) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const { icon, tone } = MESSAGE[kind];
   return (
     <View
       testID={testID}
-      style={[styles.banner, { backgroundColor: color.surface, borderColor: color[tone] }]}
+      style={[
+        styles.banner,
+        stacks ? styles.stacked : styles.sideBySide,
+        { backgroundColor: color.surface, borderColor: color[tone] },
+      ]}
     >
       <Icon name={icon} tone={tone} />
-      <View style={styles.words}>
+      <View style={[styles.words, !stacks && styles.beside]}>
         <AppText words={words} role="labelStrong" live="polite" />
         {detail === undefined ? null : <AppText words={detail} />}
         {action === undefined ? null : (
@@ -51,13 +55,15 @@ export function Banner({ kind, words, detail, action, testID }: BannerProps) {
 
 const styles = StyleSheet.create({
   banner: {
-    flexDirection: 'row',
-    gap: space.md,
     padding: space.md,
     borderWidth: shape.border,
     borderRadius: shape.radius,
   },
-  words: { flex: 1, gap: space.xs },
+  sideBySide: { flexDirection: 'row', gap: space.md },
+  // The longest words of the messages need the whole width at 200 percent.
+  stacked: { gap: space.xs },
+  words: { gap: space.xs },
+  beside: { flex: 1 },
   // The words of the button stand in line with the words above it.
   action: { alignItems: 'flex-start', marginLeft: -space.sm },
 });

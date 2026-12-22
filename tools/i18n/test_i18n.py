@@ -4,9 +4,12 @@ import csv
 import json
 import shutil
 import subprocess
+import unicodedata
 from pathlib import Path
 
 import pytest
+from fontTools.pens.areaPen import AreaPen
+from fontTools.ttLib import TTFont
 
 from tools.i18n import review
 from tools.i18n.texts import APP, GLOSSARY, ROOT, Text, problems, read_texts
@@ -176,3 +179,21 @@ def test_every_source_in_the_list_is_read() -> None:
     assert {text.source for text in texts} == {"app", "glossary", "phone_prompts", "server_errors"}
     assert len({text.id for text in texts}) == len(texts)
     assert "server_errors:not_found" in {text.id for text in texts}
+
+
+def test_every_letter_and_digit_is_heavier_in_the_semibold_font() -> None:
+    """The released file has its Latin letters in the regular weight; `semibold.py` mends that."""
+    ink: list[dict[str, float]] = []
+    for weight in ("Regular", "SemiBold"):
+        with TTFont(APP / f"assets/fonts/NotoSansKannada-{weight}.ttf") as font:
+            glyphs, areas = font.getGlyphSet(), {}
+            for code, name in font.getBestCmap().items():
+                if unicodedata.category(chr(code)) in {"Lu", "Ll", "Lo", "Nd"}:
+                    pen = AreaPen(glyphs)
+                    glyphs[name].draw(pen)
+                    areas[chr(code)] = abs(pen.value)
+            ink.append(areas)
+    regular, semibold = ink
+    assert regular.keys() == semibold.keys()
+    assert len(regular) > 250
+    assert [letter for letter in regular if semibold[letter] < 1.1 * regular[letter]] == []

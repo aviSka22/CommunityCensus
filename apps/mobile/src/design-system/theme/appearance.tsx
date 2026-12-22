@@ -12,6 +12,8 @@ export interface AppearanceValue {
   readonly color: Palette;
   /** What a text size is multiplied by, in the page and in the tab and top bars. */
   readonly textScale: { readonly page: number; readonly bar: number };
+  /** Above the largest in-app size: what stands side by side does not fit a 320-wide phone. */
+  readonly stacks: boolean;
   /** The length of a movement: 0 when the phone asks for none. */
   readonly motionMs: number;
 }
@@ -69,18 +71,19 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     SystemUI.setBackgroundColorAsync(colors[theme].background).catch(() => undefined);
   }, [theme]);
 
-  const value = useMemo<AppearanceValue>(
-    () => ({
+  const value = useMemo<AppearanceValue>(() => {
+    const page = totalScale(textSize, fontScale, scale.maxTotal);
+    return {
       theme,
       color: colors[theme],
       textScale: {
-        page: totalScale(textSize, fontScale, scale.maxTotal),
+        page,
         bar: totalScale(textSize, fontScale, scale.maxBars),
       },
+      stacks: page > scale.extraLarge,
       motionMs: reduced ? 0 : motion.ms,
-    }),
-    [theme, textSize, fontScale, reduced],
-  );
+    };
+  }, [theme, textSize, fontScale, reduced]);
   return (
     <AppearanceContext value={value}>
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />

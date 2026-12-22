@@ -41,5 +41,6 @@
 ## Found and chosen in S04 (engineering defaults)
 
 - **One family.** The two files of Noto Sans Kannada hold every character of both language files, all of ASCII and the signs the formats use; `tools/i18n/check` proves it on every run. So all text is in Noto Sans Kannada, and Noto Sans is not shipped: two font files instead of four. A character it lacks, in a name typed in another script, is drawn in the phone's own font. The deepest conjuncts measured fit a line of 1.5 times the size.
+- **Latin letters of the semibold file.** The font project draws them in the regular weight only (release 2.006), so an English heading had none. `tools/i18n/semibold.py` takes them from Noto Sans SemiBold (`@expo-google-fonts/noto-sans` 0.4.2), which the licence allows; a test compares the ink of every letter in both files.
 - **Icons.** Material Symbols Outlined, weight 400, 24 points (Apache 2.0), as paths in `icons/paths.ts`, named by job.
 - **Column.** At most 600 wide, centred, on anything wider.

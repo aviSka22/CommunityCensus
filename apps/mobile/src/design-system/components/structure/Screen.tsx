@@ -60,7 +60,9 @@ export function Screen({
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
           >
-            <AdaptiveColumn>{children}</AdaptiveColumn>
+            <AdaptiveColumn>
+              <View style={styles.pieces}>{children}</View>
+            </AdaptiveColumn>
           </ScrollView>
         ) : (
           <View style={styles.fill}>{children}</View>
@@ -83,6 +85,7 @@ export function Screen({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { flexGrow: 1, paddingVertical: space.lg },
+  pieces: { gap: space.md },
   action: { borderTopWidth: shape.border },
   actionInside: { paddingVertical: space.md, gap: space.sm },
   tabs: { borderTopWidth: shape.border },

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Words } from '@/i18n';
 
 import { Question, type QuestionProps } from '../../base/Question';
+import { useAppearance } from '../../theme/appearance';
 import { space } from '../../tokens';
 import { NumberField } from './NumberField';
 
@@ -33,6 +34,7 @@ const PARTS = [
  * empty. The phone's own date picker is not used: it follows the phone's language.
  */
 export function DateOrAgeField({ value, onChange, onLeave, required, error }: DateOrAgeFieldProps) {
+  const { stacks } = useAppearance();
   return (
     <View style={styles.field}>
       <NumberField
@@ -48,7 +50,7 @@ export function DateOrAgeField({ value, onChange, onLeave, required, error }: Da
       <Question label="date.birth" hint="date.birth_hint">
         <View style={styles.parts}>
           {PARTS.map(({ part, label, maxLength }) => (
-            <View key={part} style={styles.part}>
+            <View key={part} style={[styles.part, stacks ? styles.twoInARow : styles.threeInARow]}>
               <NumberField
                 label={label}
                 maxLength={maxLength}
@@ -68,5 +70,7 @@ export function DateOrAgeField({ value, onChange, onLeave, required, error }: Da
 const styles = StyleSheet.create({
   field: { gap: space.lg },
   parts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  part: { flexGrow: 1, flexBasis: '30%' },
+  part: { flexGrow: 1 },
+  threeInARow: { flexBasis: '30%' },
+  twoInARow: { flexBasis: '45%' },
 });
