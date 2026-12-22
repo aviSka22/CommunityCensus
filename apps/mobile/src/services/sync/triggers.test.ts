@@ -133,11 +133,21 @@ it('starts none where nobody is signed in, or the gate is closed', async () => {
   expect(sender.state().last).toBeNull();
 });
 
-it('never starts one by what a run itself has done', async () => {
-  const { anna, server, triggers, front, show, quiet, asked } = await appWithOne();
+it('sends for nobody while the households of somebody else are open', async () => {
+  const { sender, anna, show, asked } = await appWithOne();
+  show(anna.store);
+  expect(await sender.runOnce(BINA)).toBeNull();
+  expect(asked()).toBe(0);
+  expect(await sender.runOnce(ANNA)).toMatchObject({ received: 1 });
+});
+
+it('never starts one by what a run itself has done, or by a gate that opens nothing new', async () => {
+  const { anna, server, triggers, gate, front, show, quiet, asked } = await appWithOne();
   server.instead = () => ({ answer: 'try_later', reason: 'busy' });
   triggers.start();
   show(anna.store);
+  await quiet();
+  gate.ring();
   await quiet();
   expect(asked()).toBe(1);
   for (let time = 2; time <= 5; time += 1) {
@@ -167,6 +177,25 @@ describe('a member who signs in during a run', () => {
     // Anna's household is at the server, and still waits for its receipt in her file.
     const again = await openStoreOn(phone);
     expect((await rowsOf(again.member)).records).toMatchObject([{ state: 'saved' }]);
+  });
+
+  it('is followed from then on, and the one before no longer', async () => {
+    const { phone, anna, server, who, triggers, show, quiet, asked } = await appWithOne();
+    const bina = await openStoreOn(phone, BINA);
+    triggers.start();
+    show(anna.store);
+    await quiet();
+    who.signIn(BINA);
+    show(bina.store);
+    await quiet();
+    expect(asked()).toBe(1);
+    server.instead = () => ({ answer: 'try_later', reason: 'busy' });
+    await saveAny(bina.store);
+    await quiet();
+    expect(asked()).toBe(2);
+    await saveAny(anna.store);
+    await quiet();
+    expect(asked()).toBe(2);
   });
 
   it('has one too when they are the same member, whose session was over', async () => {
