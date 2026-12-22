@@ -63,7 +63,10 @@ def ids_of(database: sqlite3.Connection, query: str, given: dict[str, object]) -
 
 
 def plan_of(database: sqlite3.Connection, query: str, given: dict[str, object]) -> str:
-    return " ".join(row[3] for row in database.execute(f"EXPLAIN QUERY PLAN {query}", given))
+    # There is no other way to ask for a plan, and each query is a constant of this file.
+    asked = f"EXPLAIN QUERY PLAN {query}"
+    plan = database.execute(asked, given)  # nosemgrep: sqlalchemy-execute-raw-query
+    return " ".join(row[3] for row in plan)
 
 
 def named(places: PlaceList, level: str, name_en: str) -> Area:
@@ -210,7 +213,9 @@ def test_the_data_dictionary_describes_its_tables(database: sqlite3.Connection) 
         table: [
             # SQLite calls the row number of a table a column that may be empty. It never is.
             (name, kind.lower(), "no" if must or is_key else "yes")
-            for _, name, kind, must, _, is_key in database.execute(f"PRAGMA table_info({table})")
+            for name, kind, must, is_key in database.execute(
+                'SELECT name, type, "notnull", pk FROM pragma_table_info(?)', (table,)
+            )
         ]
         for table in tables
     }
