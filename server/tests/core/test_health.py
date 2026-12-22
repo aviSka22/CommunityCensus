@@ -24,7 +24,7 @@ def test_live_answers_while_the_process_runs(client: TestClient) -> None:
 def test_ready_lists_every_check(database_client: TestClient) -> None:
     answer = database_client.get("/v1/health/ready")
     assert answer.status_code == 200
-    names = ("database", "schema", "logins", "ledger_head", "config")
+    names = ("database", "schema", "logins", "ledger_head", "config", "file_store")
     checks = [{"name": name, "ok": True} for name in names]
     assert answer.json() == {"status": "ok", "checks": checks}
 

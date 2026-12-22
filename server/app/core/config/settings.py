@@ -31,6 +31,7 @@ def _is_http(address: str | None) -> str | None:
 _HTTP = AfterValidator(_is_http)
 # A person's own account name; the audit trail keeps it.
 _ACCOUNT_NAME = Field(pattern=r"^[a-z][a-z0-9._-]{1,62}$")
+_REGION = "us-east-1"
 # An optional secret is empty when it is not set, so that a secret is always a SecretStr.
 _NOT_SET = SecretStr("")
 
@@ -97,15 +98,18 @@ class Settings(Declaring):
     file_store_kind: Annotated[FileStoreKind, Declared("FILE_STORE_KIND", required=True)]
     file_store_bucket: Annotated[str, Declared("FILE_STORE_BUCKET", required=True)]
     file_store_endpoint: Annotated[str | None, Declared("FILE_STORE_ENDPOINT"), _HTTP] = None
+    # As the provider names it. Stores that have no regions take this one.
+    file_store_region: Annotated[str, Declared("FILE_STORE_REGION")] = _REGION
     file_store_access_key: Annotated[SecretStr, Declared("FILE_STORE_ACCESS_KEY", secret=True)] = (
         _NOT_SET
     )
     file_store_secret_key: Annotated[SecretStr, Declared("FILE_STORE_SECRET_KEY", secret=True)] = (
         _NOT_SET
     )
-    # Without a bucket there is no nightly copy. With one, the five below are needed too.
+    # Without a bucket there is no nightly copy. With one, the five others are needed too.
     offsite_bucket: Annotated[str | None, Declared("OFFSITE_BUCKET")] = None
     offsite_endpoint: Annotated[str | None, Declared("OFFSITE_ENDPOINT"), _HTTP] = None
+    offsite_region: Annotated[str, Declared("OFFSITE_REGION")] = _REGION
     offsite_access_key: Annotated[SecretStr, Declared("OFFSITE_ACCESS_KEY", secret=True)] = _NOT_SET
     offsite_secret_key: Annotated[SecretStr, Declared("OFFSITE_SECRET_KEY", secret=True)] = _NOT_SET
     backup_public_key: Annotated[

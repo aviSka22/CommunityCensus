@@ -257,7 +257,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [x] 4 TLS key, spare and renew check
 - [ ] 5 Deploy script
 - [ ] 6 File-store interface and adapters
-- [ ] 7 Migration for `backup_run`
+- [x] 7 Migration for `backup_run`
 - [ ] 8 Nightly copy
 - [ ] 9 Restore-and-verify
 - [ ] 10 Schedule and worker job

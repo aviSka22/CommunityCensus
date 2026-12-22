@@ -13,6 +13,7 @@ from app.core import health
 from app.core.config import Settings, load_settings
 from app.core.db import checks, make_engine
 from app.core.errors import ErrorResponse, install_error_handlers
+from app.core.files import FileStore, make_file_store
 from app.core.request import RequestMiddleware, declare_client_headers, route_templates
 from app.core.routes import check_served_routes, closed
 from app.core.settings import ConfigTable
@@ -58,10 +59,16 @@ def _add_readiness_checks(app: FastAPI, settings: Settings) -> None:
     readiness.add("logins", lambda: not checks.login_problems(engine, live=live), needs="database")
     readiness.add("ledger_head", lambda: checks.ledger_head_fits(engine), needs="schema")
     readiness.add("config", app.state.config_table.complete, needs="schema")
+    readiness.add("file_store", app.state.file_store.answers)
 
 
-def create_app(settings: Settings | None = None, *, extra: Sequence[APIRouter] = ()) -> FastAPI:
-    """Opens no connection. ``extra`` holds routers that exist in tests only.
+def create_app(
+    settings: Settings | None = None,
+    *,
+    extra: Sequence[APIRouter] = (),
+    file_store: FileStore | None = None,
+) -> FastAPI:
+    """Opens no connection. ``extra`` and ``file_store`` are for tests only.
 
     Refuses to build with a ``ConfigurationError`` or a ``RouteRefusedError``.
     """
@@ -81,6 +88,7 @@ def create_app(settings: Settings | None = None, *, extra: Sequence[APIRouter] =
         settings.database_url_app.get_secret_value(), pool_size=settings.db_pool_api
     )
     app.state.config_table = ConfigTable(app.state.engine)
+    app.state.file_store = file_store or make_file_store(settings)
     # Both are closed until the stage that can tell who is calling (S05, S08).
     app.state.resolvers = {"member": closed, "device-upload": closed}
     _add_readiness_checks(app, settings)

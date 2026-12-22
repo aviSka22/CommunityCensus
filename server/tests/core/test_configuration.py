@@ -16,6 +16,7 @@ from app.core.config import (
     declared_settings,
     load_settings,
 )
+from app.core.files import LocalFileStore, make_file_store
 from tests.conftest import STARTING_ENVIRONMENT
 
 SERVER_FOLDER = Path(__file__).resolve().parents[2]
@@ -135,7 +136,7 @@ def test_a_local_file_store_is_for_development_only(environment: str) -> None:
         "FILE_STORE_BUCKET": "/files",
     }
     if environment == "development":
-        assert load_settings(given).file_store_kind == "local"
+        assert isinstance(make_file_store(load_settings(given)), LocalFileStore)
     else:
         with pytest.raises(ConfigurationError, match="FILE_STORE_KIND may be local in development"):
             load_settings(given)

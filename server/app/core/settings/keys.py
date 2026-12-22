@@ -48,6 +48,8 @@ _KEYS = (
     Key("worker.stale_lock_minutes", default=15, least=1, most=1440),
     Key("audit.checkpoint_seconds", default=300, least=1, most=_DAY, schedule="audit.checkpoint"),
     Key("repeat_key.min_length", default=8, least=8, most=64),
+    Key("files.link_seconds", default=300, least=10, most=3600),
+    Key("backup.scratch_factor", default=2, least=1, most=10),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

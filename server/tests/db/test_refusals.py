@@ -5,7 +5,7 @@ import uuid
 import psycopg
 import pytest
 from psycopg import errors, sql
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 from tools.synthetic.submissions import append_submissions
 
 from app.core import audit
@@ -14,7 +14,7 @@ from app.core.db import transaction
 from app.worker.jobs.audit_checkpoint import write_checkpoint
 from tests.db.conftest import Logins
 
-APPEND_ONLY = ("submission", "ledger_entry", "audit_event", "audit_checkpoint")
+APPEND_ONLY = ("submission", "ledger_entry", "audit_event", "audit_checkpoint", "backup_run")
 MAY_UPDATE = {
     "ledger_head", "household", "person", "member", "device", "idempotency_key", "config", "job",
     "job_schedule",
@@ -25,6 +25,7 @@ A_COLUMN = {
     "ledger_entry": "content_hash",
     "audit_event": "action",
     "audit_checkpoint": "rows_hash",
+    "backup_run": "result",
 }
 APPEND_ONLY_REFUSED = "CC001"
 LEDGER_HEAD_REFUSED = "CC002"
@@ -39,6 +40,12 @@ def stored(engine: Engine) -> None:
         audit.write(db, "retention.pruned", detail={"job": 1})
     with transaction(engine) as db:
         assert write_checkpoint(db) == 1
+        db.execute(
+            text("""
+                INSERT INTO backup_run (id, kind, environment, started_at, finished_at, result)
+                VALUES (gen_random_uuid(), 'nightly_copy', 'test', now(), now(), 'failed')
+            """)
+        )
 
 
 def refusal(connection: psycopg.Connection, statement: str) -> str | None:
@@ -59,7 +66,7 @@ def changes_of(table: str) -> list[str]:
     ]
 
 
-def test_there_are_thirteen_tables(two_logins: Logins) -> None:
+def test_every_table_is_listed_here(two_logins: Logins) -> None:
     found = two_logins.admin.execute("""
         SELECT c.relname FROM pg_class c
         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
@@ -67,7 +74,7 @@ def test_there_are_thirteen_tables(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 13
+    assert len(TABLES) == 14
 
 
 @pytest.mark.usefixtures("stored")

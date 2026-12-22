@@ -5,6 +5,7 @@ import json
 import logging
 import secrets
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
@@ -14,6 +15,7 @@ from sqlalchemy import Engine
 
 from app.core.config import Settings, load_settings
 from app.core.db import make_engine
+from app.core.files import FileStore, LocalFileStore
 from app.core.logging import JsonFormatter
 from app.main import create_app
 from tests.databases import CensusDatabase, bootstrap_alone, new_database, prepare
@@ -25,7 +27,7 @@ STARTING_ENVIRONMENT = {
     # Nothing answers there. A test that stores files has a store of its own.
     "FILE_STORE_KIND": "s3",
     "FILE_STORE_BUCKET": "files",
-    "FILE_STORE_ENDPOINT": "https://store.example",
+    "FILE_STORE_ENDPOINT": "https://127.0.0.1:1",
     "FILE_STORE_ACCESS_KEY": secrets.token_hex(8),
     "FILE_STORE_SECRET_KEY": secrets.token_hex(16),
 }
@@ -101,9 +103,16 @@ def database_settings(database: CensusDatabase) -> Settings:
 
 
 @pytest.fixture
-def database_client(database_settings: Settings) -> Iterator[TestClient]:
-    """The application on a real database."""
-    with TestClient(create_app(database_settings)) as test_client:
+def file_store(tmp_path: Path) -> FileStore:
+    folder = tmp_path / "files"
+    folder.mkdir()
+    return LocalFileStore(folder)
+
+
+@pytest.fixture
+def database_client(database_settings: Settings, file_store: FileStore) -> Iterator[TestClient]:
+    """The application on a real database, with its files in a folder."""
+    with TestClient(create_app(database_settings, file_store=file_store)) as test_client:
         yield test_client
 
 

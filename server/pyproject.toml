@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.3,<4",
     "sqlalchemy>=2.1,<2.2",
     "uvicorn>=0.58,<0.59",
+    "boto3>=1.43,<2",
 ]
 
 [dependency-groups]
@@ -19,6 +20,7 @@ dev = [
     "pytest>=9.2,<10",
     "pytest-xdist>=3.8,<4",
     "ruff>=0.17,<0.18",
+    "types-boto3[s3]>=1.43,<2",
 ]
 
 [tool.uv]

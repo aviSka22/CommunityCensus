@@ -279,6 +279,24 @@ Rights: SELECT, INSERT, UPDATE
 | `enabled` | boolean | no | |
 | `last_slot` | timestamp with time zone | yes | The slot last queued, so none is queued twice |
 
+### `backup_run`
+
+One row at the end of every run of a backup or a restore check (S03). Added only. A verified row of a nightly copy always names its checksum and its manifest, because the secured marker (S17) trusts it. The manifest itself is the authority on what a copy holds.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | The run, as in the object keys and the manifest |
+| `kind` | text | no | `nightly_copy` or `restore_verify`; S44 adds more |
+| `environment` | text | no | `development`, `test` or `live` |
+| `started_at` | timestamp with time zone | no | |
+| `finished_at` | timestamp with time zone | no | |
+| `result` | text | no | `verified` or `failed` |
+| `checksum` | text | yes | SHA-256 of the stored, encrypted file. Empty when the run failed before it was stored |
+| `manifest_key` | text | yes | Where the manifest lies in the off-site store. Empty when none was written |
+| `detail` | jsonb | no | Codes and numbers only: the step that failed and its code, or the epoch, the highest ledger number and the size |
+
 ## What the database itself refuses
 
 | Trigger | Table | Refuses |
@@ -287,6 +305,7 @@ Rights: SELECT, INSERT, UPDATE
 | `submission_only_erasure` | `submission` | Every UPDATE but the one of the erasure function |
 | `ledger_entry_append_only` | `ledger_entry` | UPDATE, DELETE and TRUNCATE |
 | `audit_event_append_only` | `audit_event` | UPDATE, DELETE and TRUNCATE |
+| `backup_run_append_only` | `backup_run` | UPDATE, DELETE and TRUNCATE |
 | `audit_checkpoint_append_only` | `audit_checkpoint` | UPDATE, DELETE and TRUNCATE |
 | `ledger_head_moves_by_one` | `ledger_head` | A number that does not rise by exactly one, and an epoch that falls |
 | `ledger_head_one_row` | `ledger_head` | A second row, DELETE and TRUNCATE |

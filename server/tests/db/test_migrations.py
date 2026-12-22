@@ -119,6 +119,10 @@ def test_records_stored_under_the_first_revision_survive_every_later_one() -> No
         engine.dispose()
 
 
+# The file of the newest revision, which nothing else is built on.
+NEWEST = max(path.name for path in (FOLDER / "versions").glob("0*.py"))
+
+
 @pytest.fixture
 def revisions(tmp_path: Path) -> Path:
     """A copy of the migrations, whose lock file counts as committed."""
@@ -174,12 +178,12 @@ def rename(folder: Path) -> None:
 
 
 def delete(folder: Path) -> None:
-    (folder / "versions" / "0003_operations.py").unlink()
+    (folder / "versions" / NEWEST).unlink()
 
 
 def delete_with_its_line(folder: Path) -> None:
     delete(folder)
-    kept = [line for line in lock_of(folder).splitlines(keepends=True) if "0003" not in line]
+    kept = [line for line in lock_of(folder).splitlines(keepends=True) if NEWEST not in line]
     (folder / frozen.LOCK).write_text("".join(kept), "utf-8")
 
 
@@ -193,8 +197,8 @@ def second_head(folder: Path) -> None:
         (edit, "0002_register.py was changed after"),
         (edit_with_its_line, "the committed line of 0002_register.py was changed"),
         (rename, "0002_register.py is in versions.lock and its file is gone"),
-        (delete, "0003_operations.py is in versions.lock and its file is gone"),
-        (delete_with_its_line, "the committed line of 0003_operations.py was changed or removed"),
+        (delete, f"{NEWEST} is in versions.lock and its file is gone"),
+        (delete_with_its_line, f"the committed line of {NEWEST} was changed or removed"),
         (second_head, "there must be one head, and there are 2"),
     ],
 )

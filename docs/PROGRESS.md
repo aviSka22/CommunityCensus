@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S03, activity 6: the file store. Activities 3 and 5 follow 7 and 11, which the stack needs. |
+| Stage and activity | S03, activity 11: `ops status`, then the smoke test and the stack. The file store (6) is written; its tests on the S3 adapter need the stack. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on b506d00. |
 
 ## Next action
 
-[S03](stages/S03-deployable-package-backup-scripts.md), activity 6: `server/app/core/files/`; then 7, 11, 3, 5, 8, 9, 10, 12, 14, 13. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
+[S03](stages/S03-deployable-package-backup-scripts.md), activity 11: `server/app/core/ops/{status,cli}.py` and `ops/smoke/run`; then 3, 5, the tests of 6, 8, 9, 10, 12, 14, 13. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
 
 ## Open defects
 

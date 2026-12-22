@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 from app.core.config import Settings, load_settings
+from app.core.files import FileStore
 from app.main import create_app
 from app.start import settings_or_refusal
 from migrations.upgrade import known_revisions
@@ -104,12 +105,12 @@ def not_ready(client: TestClient, standard_error: ErrorBodyCheck, log: LogCaptur
 
 
 def test_a_database_older_than_the_code_is_not_ready(
-    standard_error: ErrorBodyCheck, log_capture: LogCapture
+    file_store: FileStore, standard_error: ErrorBodyCheck, log_capture: LogCapture
 ) -> None:
     with new_database() as database:
         prepare(database, known_revisions()[-2])
         settings = load_settings({**STARTING_ENVIRONMENT, "DATABASE_URL_APP": database.app})
-        with TestClient(create_app(settings)) as client:
+        with TestClient(create_app(settings, file_store=file_store)) as client:
             assert not_ready(client, standard_error, log_capture) == ["schema"]
 
 
@@ -140,13 +141,28 @@ def test_each_check_is_named_in_the_log(
 
 
 def test_a_database_that_went_away(
-    settings: Settings, standard_error: ErrorBodyCheck, log_capture: LogCapture
+    file_store: FileStore, standard_error: ErrorBodyCheck, log_capture: LogCapture
 ) -> None:
     hidden = "synthetic-hidden-word"
     address = f"postgresql://census_app:{hidden}@127.0.0.1:1/none"
     away = load_settings({**STARTING_ENVIRONMENT, "DATABASE_URL_APP": address})
-    with TestClient(create_app(away)) as client:
+    with TestClient(create_app(away, file_store=file_store)) as client:
         assert not_ready(client, standard_error, log_capture) == ["database"]
         assert client.get("/v1/health/live").status_code == 200
     assert hidden not in log_capture.text
     assert "127.0.0.1" not in log_capture.text
+
+
+def test_a_file_store_that_went_away(
+    database: CensusDatabase, standard_error: ErrorBodyCheck, log_capture: LogCapture
+) -> None:
+    away = load_settings(
+        {
+            **STARTING_ENVIRONMENT,
+            "DATABASE_URL_APP": database.app,
+            "FILE_STORE_ENDPOINT": "http://127.0.0.1:1",
+        }
+    )
+    with TestClient(create_app(away)) as client:
+        assert not_ready(client, standard_error, log_capture) == ["file_store"]
+    assert away.file_store_secret_key.get_secret_value() not in log_capture.text
