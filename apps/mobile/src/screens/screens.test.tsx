@@ -14,6 +14,8 @@ jest.mock('expo-network', () => ({
   getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
 }));
 jest.mock('expo-router', () => ({ useRouter: () => ({}) }));
+// The views are given everything; what joins them to the phone is not part of a page.
+jest.mock('@/services/local-store', () => ({ localStore: { subscribe: jest.fn() } }));
 
 interface Host {
   readonly props: Readonly<Record<string, unknown>>;

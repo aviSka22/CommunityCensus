@@ -18,11 +18,21 @@ export interface BottomSheetProps {
   readonly children: ReactNode;
   /** Stays in sight while the content scrolls. */
   readonly action?: ReactNode;
+  /** Its action is the one way on, so no Close stands beside the title. */
+  readonly hasOneButton?: boolean;
   readonly testID?: string;
 }
 
 /** Closed by a button in words, never only by a tap outside or a swipe. */
-export function BottomSheet({ open, title, onClose, children, action, testID }: BottomSheetProps) {
+export function BottomSheet({
+  open,
+  title,
+  onClose,
+  children,
+  action,
+  hasOneButton = false,
+  testID,
+}: BottomSheetProps) {
   const { color } = useAppearance();
   const insets = useSafeAreaInsets();
   return (
@@ -53,7 +63,9 @@ export function BottomSheet({ open, title, onClose, children, action, testID }: 
               <View style={styles.title}>
                 <AppText words={title} role="heading" header />
               </View>
-              <TextButton words="common.close" icon="close" onPress={onClose} testID="close" />
+              {hasOneButton ? null : (
+                <TextButton words="common.close" icon="close" onPress={onClose} testID="close" />
+              )}
             </View>
           </AdaptiveColumn>
           <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled">

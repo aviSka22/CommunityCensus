@@ -1,0 +1,105 @@
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import { useSyncExternalStore } from 'react';
+
+import type { Auth } from '@/services/auth/auth';
+import { tenDigits } from '@/services/auth/mobile';
+import * as fixedForm from '@/services/collection/fixed-form';
+import { createCollection, type Collection } from '@/services/collection/flow';
+import { isGiven } from '@/services/collection/hard-checks';
+import { createTiming, MARKS, median } from '@/services/collection/timing';
+import type { LocalStore } from '@/services/local-store/local-store';
+
+import { ANNA, sentCode, signedIn, type Phone } from './phone';
+
+/** What the app that is open now is made of. */
+export interface Running {
+  auth: Auth;
+  store: LocalStore;
+  collection: Collection;
+}
+export const running = {} as Running;
+
+const useFollowed = <State>(followed: {
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly state: () => State;
+}): State => useSyncExternalStore(followed.subscribe, followed.state, followed.state);
+
+/**
+ * In place of the modules that hold the app's one sign-in, store and form, which need a phone. A
+ * test names each: `jest.mock('@/services/auth', () => jest.requireActual('@/dev/whole-app').auth)`.
+ */
+export const auth = {
+  tenDigits,
+  get auth() {
+    return running.auth;
+  },
+  useAuth: () => useFollowed(running.auth),
+};
+export const localStore = {
+  get localStore() {
+    return running.store;
+  },
+  useLocalStore: () => useFollowed(running.store),
+};
+export const collection = Object.assign(
+  {
+    get collection() {
+      return running.collection;
+    },
+    useCollection: () => useFollowed(running.collection),
+  },
+  fixedForm,
+  { isGiven, MARKS, median },
+);
+type Hear = (state: { readonly isConnected: boolean }) => void;
+const hearing = new Set<Hear>();
+/** In place of `expo-network`. */
+export const network = {
+  addNetworkStateListener: (hear: Hear) => {
+    hearing.add(hear);
+    return { remove: () => hearing.delete(hear) };
+  },
+  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+};
+/** The phone finds a network, or loses it. */
+export const connect = (isConnected: boolean) =>
+  act(() => hearing.forEach((hear) => hear({ isConnected })));
+
+/** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
+export function assemble(phone: Phone): Running {
+  running.auth = phone.start();
+  running.store = phone.startStore(running.auth);
+  running.collection = createCollection({
+    records: () => running.store.records(),
+    freeBytes: () => phone.disk.freeBytes,
+    clock: { now: () => new Date() },
+    timing: createTiming(() => performance.now()),
+  });
+  running.store.subscribe(running.collection.followMember);
+  return running;
+}
+
+/** The whole app, opened at an address on this phone. */
+export async function openApp(phone: Phone, initialUrl = '/') {
+  const { store } = assemble(phone);
+  const app = await renderRouter('./app', { initialUrl });
+  // The files are real ones, so the first gate takes as long as they do.
+  await act(() => store.check());
+  return app;
+}
+
+/** A member has signed in on this phone, and the app is closed. */
+export async function signInOn(phone: Phone, member: string, mobile = ANNA, more: object = {}) {
+  const { auth: signIn, store } = assemble(phone);
+  await store.check();
+  phone.replies = [sentCode, signedIn(member, more)];
+  await signIn.requestCode(mobile);
+  await signIn.verifyCode('123456');
+  phone.sent.length = 0;
+  return phone;
+}
+
+export const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+export const press = (testID: string) => user.press(screen.getByTestId(testID));
+export const type = (testID: string, text: string) => user.type(screen.getByTestId(testID), text);

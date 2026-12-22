@@ -217,9 +217,9 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 
 ## Progress notes
 
-- [ ] 1 Fixed form description
-- [ ] 2 Fixed place list
-- [ ] 3 Collection flow service
+- [x] 1 Fixed form description
+- [x] 2 Fixed place list
+- [x] 3 Collection flow service
 - [ ] 4 Minimal Home
 - [ ] 5 Consent notice
 - [ ] 6 Place

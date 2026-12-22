@@ -1,72 +1,29 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 
-import { choose } from '@/dev/render';
 import { ANNA, BELA, Phone, refusal, sentCode, signedIn } from '@/dev/phone';
-import type { Auth } from '@/services/auth/auth';
-import type { LocalStore } from '@/services/local-store/local-store';
+import { choose } from '@/dev/render';
+import {
+  assemble,
+  connect,
+  openApp as open,
+  press,
+  running,
+  signInOn,
+  type,
+  user,
+} from '@/dev/whole-app';
 
-let mockAuth: Auth;
-let mockStore: LocalStore;
-let mockHear: (state: { isConnected: boolean }) => void;
+const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
+jest.mock('@/services/auth', () => mockWhole().auth);
+jest.mock('@/services/local-store', () => mockWhole().localStore);
+jest.mock('@/services/collection', () => mockWhole().collection);
+jest.mock('expo-network', () => mockWhole().network);
 
-jest.mock('@/services/auth', () => {
-  const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
-  const { tenDigits } =
-    jest.requireActual<typeof import('@/services/auth/mobile')>('@/services/auth/mobile');
-  return {
-    tenDigits,
-    get auth() {
-      return mockAuth;
-    },
-    useAuth: () => useSyncExternalStore(mockAuth.subscribe, mockAuth.state, mockAuth.state),
-  };
-});
-jest.mock('@/services/local-store', () => {
-  const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
-  return {
-    get localStore() {
-      return mockStore;
-    },
-    useLocalStore: () =>
-      useSyncExternalStore(mockStore.subscribe, mockStore.state, mockStore.state),
-  };
-});
-jest.mock('expo-network', () => ({
-  addNetworkStateListener: (hear: typeof mockHear) => {
-    mockHear = hear;
-    return { remove: () => undefined };
-  },
-  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
-}));
-
-/** The whole app, opened at an address on this phone. */
-async function open(phone: Phone, initialUrl = '/') {
-  mockAuth = phone.start();
-  mockStore = phone.startStore(mockAuth);
-  const app = await renderRouter('./app', { initialUrl });
-  // The files are real ones, so the first gate takes as long as they do.
-  await act(() => mockStore.check());
-  return app;
-}
-
-const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-const press = (testID: string) => user.press(screen.getByTestId(testID));
-const type = (testID: string, text: string) => user.type(screen.getByTestId(testID), text);
 const go = (address: '/' | '/mobile' | '/otp' | '/not-invited') =>
   act(() => router.navigate(address));
-
-async function signedInPhone(member = 'anna', mobile = ANNA) {
-  const phone = new Phone();
-  const auth = phone.start();
-  await phone.startStore(auth).check();
-  phone.replies = [sentCode, signedIn(member)];
-  await auth.requestCode(mobile);
-  await auth.verifyCode('123456');
-  phone.sent.length = 0;
-  return phone;
-}
+const signedInPhone = () => signInOn(new Phone(), 'anna');
 
 beforeEach(() => act(() => choose({ language: 'kn', languageChosen: 'no' })));
 
@@ -130,7 +87,7 @@ describe('signing in', () => {
     expect(phone.sent).toHaveLength(1);
     await press('check-code');
     expect(app.getPathname()).toBe('/');
-    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
     expect(router.canGoBack()).toBe(false);
   });
 
@@ -204,7 +161,7 @@ describe('signing in', () => {
   it('says that there is no network, asks nothing and keeps what was typed', async () => {
     const phone = new Phone();
     await open(phone, '/mobile');
-    await act(() => mockHear({ isConnected: false }));
+    await connect(false);
     expect(screen.getByText('No network. This step needs it.')).toBeOnTheScreen();
     await type('mobile-number', ANNA);
     await press('send-code');
@@ -222,7 +179,7 @@ describe('a member who is signed in', () => {
     phone.keys.delete('session.anna');
     const app = await open(phone);
     expect(app.getPathname()).toBe('/');
-    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
     expect(phone.sent).toHaveLength(0);
   });
 
@@ -251,7 +208,7 @@ describe('the first gate', () => {
   beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
   const pressAgain = async (testID: 'retry' | 'carry-on') => {
     await press(testID);
-    await act(() => mockStore.check());
+    await act(() => running.store.check());
   };
 
   it.each(['/', '/mobile', '/otp', '/welcome', '/no-such-page'])(
@@ -264,11 +221,11 @@ describe('the first gate', () => {
       expect(screen.getByTestId('state-error')).toHaveTextContent(
         /^This app cannot protect records on this phone, so it will not collect\.Nothing on this/,
       );
-      expect(screen.queryByTestId('landing')).toBeNull();
+      expect(screen.queryByTestId('home')).toBeNull();
       expect(screen.queryByTestId('welcome')).toBeNull();
       await pressAgain('retry');
       expect(screen.getByTestId('encryption-gate')).toBeOnTheScreen();
-      expect(mockStore.records()).toBeNull();
+      expect(running.store.records()).toBeNull();
     },
   );
 
@@ -288,7 +245,7 @@ describe('the first gate', () => {
       phone.silent = null;
       await pressAgain('retry');
       expect(app.getPathname()).toBe('/');
-      expect(screen.getByTestId('landing')).toBeOnTheScreen();
+      expect(screen.getByTestId('home')).toBeOnTheScreen();
     },
   );
 
@@ -300,22 +257,21 @@ describe('the first gate', () => {
       /could not be opened\.It has been kept\. You can carry on\. Your leader will be told\.$/,
     );
     await press('carry-on');
-    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
     await app.unmount();
     await open(phone);
-    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
   });
 
   it('looks before it shows anything else', async () => {
     const phone = await signedInPhone();
-    mockAuth = phone.start();
-    const store = phone.startStore(mockAuth);
-    mockStore = { ...store, check: () => Promise.resolve() };
+    const { store } = assemble(phone);
+    running.store = { ...store, check: () => Promise.resolve() };
     await renderRouter('./app', { initialUrl: '/' });
     expect(screen.getByRole('header', { name: 'Community Census' })).toBeOnTheScreen();
     expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeOnTheScreen();
-    expect(screen.queryByTestId('landing')).toBeNull();
+    expect(screen.queryByTestId('home')).toBeNull();
     await act(() => store.check());
-    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
   });
 });

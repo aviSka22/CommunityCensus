@@ -1,1 +1,1 @@
-export { LandingScreen as default } from '@/screens/Landing';
+export { HomeScreen as default } from '@/screens/home/Home';

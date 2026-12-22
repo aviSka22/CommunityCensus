@@ -34,6 +34,7 @@ describe('the production variant', () => {
   it('has no gallery route and no capture route', () => {
     expect(filesIn('production', 'app')).toEqual([
       'app/(app)/_layout.tsx',
+      'app/(app)/household.tsx',
       'app/(app)/index.tsx',
       'app/(entry)/_layout.tsx',
       'app/(entry)/mobile.tsx',

@@ -23,10 +23,10 @@ const galleryPage = (page: string): Page => ({
 });
 
 /**
- * The screens before a member is in (S05). A refused act stands beside its field on the ready
- * screen, so it is a fixture and is taken in all 16 cells too.
+ * The app's own screens. A refused act stands beside its field on the ready screen, so it is a
+ * fixture and is taken in all 16 cells too.
  */
-const entryPages = (pages: readonly (readonly [string, Page['states'], string])[]): Page[] =>
+const ownPages = (pages: readonly (readonly [string, Page['states'], string])[]): Page[] =>
   pages.map(([screen, states, fixture]) => ({ screen, states, fixture, leaders: false }));
 
 export const PAGES: readonly Page[] = [
@@ -50,7 +50,7 @@ export const PAGES: readonly Page[] = [
     'formats',
     'layout',
   ].map(galleryPage),
-  ...entryPages([
+  ...ownPages([
     // The first gate (S06): its look, and what it says.
     ['encryption-gate', ['ready'], 'checking'],
     ['encryption-gate', ['ready'], 'no_cipher'],
@@ -67,6 +67,33 @@ export const PAGES: readonly Page[] = [
     ['otp', ['ready'], 'checking'],
     ['otp', ['ready'], 'refused'],
     ['not-invited', ['ready'], 'default'],
+    // Home and the form (S07). The fixture of an error says what went wrong.
+    ['home', ['ready', 'loading', 'error', 'offline'], 'many'],
+    ['home', ['ready'], 'one'],
+    ['home', ['empty'], 'none'],
+    ['home', ['ready'], 'declined'],
+    ['low-space', ['ready'], 'default'],
+    ['meeting', ['ready', 'offline'], 'new'],
+    ['meeting', ['ready'], 'missing'],
+    ['meeting', ['error'], 'not-started'],
+    ['consent', ['ready', 'loading', 'offline'], 'new'],
+    ['consent', ['ready'], 'missing'],
+    ['consent', ['ready'], 'declined'],
+    ['consent', ['error'], 'not-started'],
+    ['consent', ['error'], 'not-erased'],
+    ['place', ['ready', 'loading', 'offline'], 'new'],
+    ['place', ['ready'], 'missing'],
+    ['place', ['ready'], 'remembered'],
+    ['place', ['error'], 'not-kept'],
+    ['household', ['ready', 'loading', 'offline'], 'new'],
+    ['household', ['ready'], 'missing'],
+    ['household', ['ready'], 'changing'],
+    ['household', ['error'], 'not-kept'],
+    ['review', ['ready', 'loading', 'offline'], 'filled'],
+    ['review', ['ready'], 'saving'],
+    ['review', ['error'], 'full'],
+    ['review', ['error'], 'not-saved'],
+    ['saved', ['ready', 'offline'], 'default'],
   ]),
   {
     screen: 'sample',

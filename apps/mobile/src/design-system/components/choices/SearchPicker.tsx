@@ -23,6 +23,8 @@ export interface SearchPickerProps<Id extends string> extends QuestionProps {
   readonly found: readonly Option<Id>[];
   /** Shown first while nothing is typed. */
   readonly recent?: readonly Option<Id>[];
+  /** Said where the list is empty. The usual words ask for fewer letters. */
+  readonly nothing?: Words;
   /** For a screen whose one purpose is this choice. */
   readonly startOpen?: boolean;
   readonly testID?: string;
@@ -54,6 +56,7 @@ export function SearchPicker<Id extends string>({
   onSearch,
   found,
   recent = [],
+  nothing = 'picker.nothing',
   startOpen = false,
   testID,
   ...question
@@ -118,7 +121,7 @@ export function SearchPicker<Id extends string>({
             ListEmptyComponent={
               <AdaptiveColumn>
                 <View style={styles.line}>
-                  <AppText words="picker.nothing" live="polite" />
+                  <AppText words={nothing} live="polite" />
                 </View>
               </AdaptiveColumn>
             }

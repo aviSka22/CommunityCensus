@@ -11,7 +11,9 @@ import { AppMark } from '@/design-system/components/structure/AppMark';
 import { BottomSheet } from '@/design-system/components/structure/BottomSheet';
 import { Card } from '@/design-system/components/structure/Card';
 import { Dialog } from '@/design-system/components/structure/Dialog';
+import { InSight } from '@/design-system/components/structure/InSight';
 import { ListRow } from '@/design-system/components/structure/ListRow';
+import { Questions } from '@/design-system/components/structure/Questions';
 import { StepHeader } from '@/design-system/components/structure/StepHeader';
 import { TabBar, type Tab } from '@/design-system/components/structure/TabBar';
 import { TopBar } from '@/design-system/components/structure/TopBar';
@@ -62,6 +64,21 @@ export function StructurePage() {
           extra={<StatusPill status="sent" />}
           onPress={nothing}
         />
+      </Example>
+      <Example name="Questions">
+        <Questions>
+          <AppText words="gallery.where" role="question" />
+          <AppText words="gallery.days" role="question" />
+        </Questions>
+      </Example>
+      <Example name="InSight">
+        <Kept<object | null> first={null}>
+          {(look, bring) => (
+            <InSight look={look}>
+              <SecondaryButton words="gallery.where" onPress={() => bring({})} testID="bring" />
+            </InSight>
+          )}
+        </Kept>
       </Example>
     </>
   );

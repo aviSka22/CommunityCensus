@@ -5,6 +5,6 @@ appId: ${APP_ID}
     clearState: false
 - extendedWaitUntil:
     visible:
-      id: 'landing'
+      id: 'home'
     timeout: 60000
 - stopApp

@@ -73,17 +73,20 @@ export interface ChoiceRowsProps<Id extends string> extends QuestionProps {
   /** Null until the member chooses. A preset is an ordinary value (PA-39). */
   readonly value: Id | null;
   readonly onChange: (id: Id) => void;
+  /** Of the group: two questions on a page can have the same answers. */
+  readonly testID?: string;
 }
 
 export function ChoiceRows<Id extends string>({
   options,
   value,
   onChange,
+  testID,
   ...question
 }: ChoiceRowsProps<Id>) {
   return (
     <Question {...question}>
-      <View accessibilityRole="radiogroup" style={styles.rows}>
+      <View accessibilityRole="radiogroup" testID={testID} style={styles.rows}>
         {options.map(({ id, words }) => (
           <ChoiceRow
             key={id}

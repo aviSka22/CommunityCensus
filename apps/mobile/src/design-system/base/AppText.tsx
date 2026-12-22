@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useRef } from 'react';
 import { StyleSheet, Text, type TextInstance, type TextLayoutEvent } from 'react-native';
 
-import { useLanguage, useSay, type Words } from '@/i18n';
+import { translate, useLanguage, type Language, type Words } from '@/i18n';
 
 import { useAppearance } from '../theme/appearance';
 import { fontFamily, lineHeight, type, type TextRole, type TextTone } from '../tokens';
@@ -10,6 +10,8 @@ import { MeasureContext } from './measure';
 
 export interface AppTextProps {
   readonly words: Words;
+  /** Shown and read in this language, whatever the member chose. Only the consent notice needs it. */
+  readonly language?: Language;
   readonly role?: TextRole;
   /** `background` is for the words on a filled control. */
   readonly tone?: TextTone | 'background';
@@ -29,6 +31,7 @@ export interface AppTextProps {
  */
 export function AppText({
   words,
+  language: fixed,
   role = 'body',
   tone = 'text',
   align = 'start',
@@ -38,8 +41,9 @@ export function AppText({
   testID,
 }: AppTextProps) {
   const { color, textScale } = useAppearance();
-  const language = useLanguage();
-  const shown = useSay()(words);
+  const chosen = useLanguage();
+  const language = fixed ?? chosen;
+  const shown = translate(language, words);
   const element = useRef<TextInstance>(null);
   const id = useId();
   const measure = useContext(MeasureContext);

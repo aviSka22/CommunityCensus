@@ -76,6 +76,21 @@ describe('a draft', () => {
     expect((await store.listDrafts()).map((draft) => draft.recordId)).toEqual([peopled, answered]);
   });
 
+  it('of a family that does not agree is erased with every answer, and nothing else is', async () => {
+    const { store } = await openStoreOn(new PhoneFolder());
+    const { draftId } = await fillIn(store, household);
+    const { recordId: other } = await store.createDraft(1, 'meeting');
+    const { draftId: saved, final } = await fillIn(store, another);
+    await store.save(saved, final);
+    await store.forgetDeclined(draftId);
+    // A record is never in reach of it, nor is an ID that names nothing.
+    await store.forgetDeclined(saved);
+    await store.forgetDeclined('none');
+    expect((await store.listDrafts()).map((draft) => draft.recordId)).toEqual([other]);
+    expect((await store.listRecords()).map(({ id }) => id)).toEqual([saved]);
+    expect(await store.readRevision(saved, 1)).not.toBeNull();
+  });
+
   it('that is not there takes no answer', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
     const { recordId } = await store.createDraft(1, 'meeting');

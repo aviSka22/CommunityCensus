@@ -76,6 +76,8 @@ export interface RecordStore {
   listDrafts(): Promise<readonly Draft[]>;
   /** Only a draft with no answer and no person in it. Says whether it is gone. */
   eraseEmptyDraft(draftId: string): Promise<boolean>;
+  /** The family does not agree to be counted, so nothing about it stays, whatever was written. */
+  forgetDeclined(draftId: string): Promise<void>;
   /** Once this returns the household is on the storage for good, and its draft is closed. */
   save(draftId: string, final: FinalAnswers): Promise<Saved>;
   getRecord(recordId: string): Promise<SavedRecord | null>;
@@ -349,6 +351,14 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
       });
       if (isErased) tell('drafts');
       return isErased;
+    },
+
+    async forgetDeclined(draftId) {
+      // Never the change of a household that is saved: that one was counted.
+      await write((transaction) =>
+        transaction.run('DELETE FROM draft WHERE record_id = ? AND base_rev = 0', draftId),
+      );
+      tell('drafts');
     },
 
     async save(draftId, final) {

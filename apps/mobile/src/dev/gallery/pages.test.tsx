@@ -19,7 +19,16 @@ const PAGES = Object.keys(GALLERY) as GalleryPageId[];
 
 /** The inventory: the 38 components of S04, the app's mark of S05, and 5 screen-state pieces, on the page that shows each. */
 const INVENTORY: Partial<Record<GalleryPageId, readonly string[]>> = {
-  structure: ['AppMark', 'TopBar', 'TabBar', 'StepHeader', 'Card', 'ListRow'],
+  structure: [
+    'AppMark',
+    'TopBar',
+    'TabBar',
+    'StepHeader',
+    'Card',
+    'ListRow',
+    'Questions',
+    'InSight',
+  ],
   sheet: ['BottomSheet'],
   dialog: ['Dialog'],
   actions: ['MainButton', 'SecondaryButton', 'TextButton', 'WarningButton'],
@@ -56,10 +65,10 @@ const controls = (): Host[] =>
 
 const spokenNames = () => controls().map(({ props }) => props['accessibilityLabel']);
 
-it('shows all 39 components and the 5 state pieces', () => {
+it('shows all 41 components and the 5 state pieces', () => {
   const { states = [], ...components } = INVENTORY;
   // `Screen`, the scaffold, is what every page stands in.
-  expect(new Set(['Screen', ...Object.values(components).flat()]).size).toBe(39);
+  expect(new Set(['Screen', ...Object.values(components).flat()]).size).toBe(41);
   expect(states).toHaveLength(5);
 });
 

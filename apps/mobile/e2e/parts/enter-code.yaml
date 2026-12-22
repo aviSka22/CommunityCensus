@@ -9,5 +9,5 @@ appId: ${APP_ID}
     id: 'check-code'
 - extendedWaitUntil:
     visible:
-      id: 'landing'
+      id: 'home'
     timeout: 30000

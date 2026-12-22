@@ -10,4 +10,4 @@ appId: ${APP_ID}
       id: 'welcome'
     timeout: 60000
 - assertNotVisible:
-    id: 'landing'
+    id: 'home'

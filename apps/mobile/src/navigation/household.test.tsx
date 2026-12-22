@@ -1,0 +1,433 @@
+import { act, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { renderRouter } from 'expo-router/testing-library';
+
+import { Phone } from '@/dev/phone';
+import { choose } from '@/dev/render';
+import { openApp, press, running, signInOn, type, user } from '@/dev/whole-app';
+import { find, list } from '@/services/places';
+import { syntheticHouseholds } from '@/services/record-store/testing';
+import type { RecordStore } from '@/services/record-store/store';
+import { StorageError } from '@/storage/ports';
+
+const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
+jest.mock('@/services/auth', () => mockWhole().auth);
+jest.mock('@/services/local-store', () => mockWhole().localStore);
+jest.mock('@/services/collection', () => mockWhole().collection);
+jest.mock('expo-network', () => mockWhole().network);
+
+const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
+const [family] = syntheticHouseholds(1);
+if (family === undefined) throw new Error('The generator gave no household.');
+const HEAD = family.members[0]?.name_kn ?? '';
+const MOBILE = family.mobile;
+
+async function openHome(phone?: Phone) {
+  const signedInPhone =
+    phone ?? (await signInOn(new Phone(), ANNA_ID, undefined, { device_id: ANNA_ID }));
+  return { phone: signedInPhone, app: await openApp(signedInPhone) };
+}
+const records = (): RecordStore => {
+  const store = running.store.records();
+  if (store === null) throw new Error('No store is open.');
+  return store;
+};
+const stored = async () => ({
+  drafts: (await records().listDrafts()).length,
+  records: (await records().listRecords()).length,
+});
+/** One answer of one question: several questions on a page have a Yes. */
+const answer = (code: string, option: string) =>
+  user.press(within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`));
+
+async function pickPlace(...choices: (readonly [level: string, name: string])[]) {
+  for (const [level, name] of choices) {
+    await press(`place-${level}`);
+    await user.press(screen.getByRole('radio', { name }));
+  }
+}
+const FIRST_VILLAGE = [
+  ['district', 'Sample district 1'],
+  ['taluk', 'Sample taluk 1'],
+  ['hobli', 'Sample hobli 1'],
+  ['village', 'Sample village 1'],
+] as const;
+
+async function meetAndAgree(atHome = 'yes') {
+  await press(`choice-${atHome}`);
+  await press('next');
+  await answer('consent_count', 'yes');
+  await answer('consent_contact', 'no');
+  await press('next');
+}
+async function fillHousehold() {
+  await press('choice-sc04');
+  await type('field-head_name', HEAD);
+  await type('field-mobile', MOBILE);
+  await press('choice-bpl');
+  await press('next');
+}
+/** From Home to Review. The first household of a phone has no place to start from. */
+async function fillIn({ isFirst = true, atHome = 'yes' } = {}) {
+  await meetAndAgree(atHome);
+  if (isFirst) await pickPlace(...FIRST_VILLAGE);
+  await press('next');
+  await fillHousehold();
+  expect(screen.getByTestId('step-review')).toBeOnTheScreen();
+}
+
+beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
+
+describe('a household', () => {
+  it('goes from Home through four steps to its reference, and is counted', async () => {
+    const { app } = await openHome();
+    expect(screen.getByText('No families yet')).toBeOnTheScreen();
+    await press('add-household');
+    expect(app.getPathname()).toBe('/household');
+    expect(screen.getByText('Step 1 of 4')).toBeOnTheScreen();
+    // Nothing is chosen in advance.
+    for (const row of screen.getAllByRole('radio')) expect(row).not.toBeChecked();
+    await meetAndAgree();
+    expect(screen.getByText('Step 2 of 4')).toBeOnTheScreen();
+    await pickPlace(...FIRST_VILLAGE);
+    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
+    await press('next');
+    expect(screen.getByText('Step 3 of 4')).toBeOnTheScreen();
+    await fillHousehold();
+    expect(screen.getByText('Step 4 of 4')).toBeOnTheScreen();
+    const row = (code: string) => screen.getByTestId(`review-${code}`);
+    expect(row('at_home')).toHaveAccessibleName('Meeting place, At their home, Change');
+    expect(row('consent_contact')).toHaveAccessibleName(/, No, Change$/);
+    expect(row('place')).toHaveTextContent(
+      /Sample village 1, Sample hobli 1, Sample taluk 1, Sample district 1/,
+    );
+    expect(row('sub_community')).toHaveAccessibleName('Sub-community, Sub-community 4, Change');
+    expect(row('head_name')).toHaveTextContent(new RegExp(HEAD));
+    expect(row('mobile')).toHaveTextContent(new RegExp(MOBILE));
+    expect(row('ration_card')).toHaveAccessibleName('Ration card, BPL, Change');
+    expect(row('land')).toHaveAccessibleName(/, Not answered, Change$/);
+    expect(screen.queryByTestId('review-sub_community_other')).toBeNull();
+    await press('save');
+    expect(screen.getByText('Saved on this phone')).toBeOnTheScreen();
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
+    await press('done');
+    expect(app.getPathname()).toBe('/');
+    expect(screen.getByTestId('home-count')).toHaveTextContent('1 family on this phone');
+    expect(router.canGoBack()).toBe(false);
+    expect(await stored()).toEqual({ drafts: 0, records: 1 });
+  });
+
+  it('shows the tick only when the store has answered, and one record for two taps', async () => {
+    await openHome();
+    await press('add-household');
+    await fillIn();
+    const store = records();
+    const { save } = store;
+    const calls = jest.spyOn(store, 'save').mockImplementation(async (...given) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return save(...given);
+    });
+    await press('save');
+    await press('save');
+    await act(() => jest.advanceTimersByTimeAsync(1900));
+    expect(screen.queryByTestId('state-success')).toBeNull();
+    expect(screen.queryByTestId('reference')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled();
+    await act(() => jest.advanceTimersByTimeAsync(200));
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
+    expect(calls).toHaveBeenCalledTimes(1);
+    calls.mockRestore();
+    expect(await stored()).toEqual({ drafts: 0, records: 1 });
+  });
+
+  it('starts the next one with the place of the last, which can be changed', async () => {
+    const { app } = await openHome();
+    await press('add-household');
+    await fillIn();
+    await press('save');
+    await press('add-next');
+    expect(app.getPathname()).toBe('/household');
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    await meetAndAgree();
+    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
+    await press('change-place');
+    await pickPlace(['village', 'Sample village 3']);
+    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 3');
+    await press('next');
+    await fillHousehold();
+    await press('save');
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0002');
+    const villages = (await records().listRecords()).map(
+      ({ villageId }) => find(villageId)?.names.en,
+    );
+    expect(villages).toEqual(['Sample village 3', 'Sample village 1']);
+  });
+
+  it('never keeps the old place under a new one that is only half chosen', async () => {
+    await openHome();
+    await press('add-household');
+    await fillIn();
+    await press('save');
+    await press('add-next');
+    await meetAndAgree();
+    await press('change-place');
+    await pickPlace(['district', 'Sample district 2']);
+    await press('next');
+    expect(screen.getByTestId('step-place')).toBeOnTheScreen();
+    expect(screen.getByText('Choose the place of the family.')).toBeOnTheScreen();
+    const [taluk] = list('taluk', list('district', null)[1]?.id ?? null);
+    const [hobli] = list('hobli', taluk?.id ?? null);
+    const [village] = list('village', hobli?.id ?? null);
+    await pickPlace(
+      ['taluk', taluk?.names.en ?? ''],
+      ['hobli', hobli?.names.en ?? ''],
+      ['village', village?.names.en ?? ''],
+    );
+    await press('next');
+    await fillHousehold();
+    await press('save');
+    expect((await records().listRecords())[0]?.villageId).toBe(village?.id);
+  });
+
+  it.each([
+    ['At their home', 'yes'],
+    ['Somewhere else', 'no'],
+  ])('asks first where the family is met: %s is saved as %s', async (place, atHome) => {
+    await openHome();
+    await press('add-household');
+    expect(
+      within(screen.getByTestId('step-meeting')).getByText('Where are you meeting this family?'),
+    ).toBeOnTheScreen();
+    for (const row of screen.getAllByRole('radio')) expect(row).not.toBeChecked();
+    await fillIn({ atHome });
+    expect(screen.getByTestId('review-at_home')).toHaveAccessibleName(
+      `Meeting place, ${place}, Change`,
+    );
+    // The question stands in place of the tick that Review once had (PA-39).
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    await press('save');
+    const [saved] = await records().listRecords();
+    const revision = await records().readRevision(saved?.id ?? '', 1);
+    expect(JSON.parse(new TextDecoder().decode(revision?.bytes))).toMatchObject({
+      at_home: atHome,
+    });
+  });
+
+  it('is counted on Home after each of 20 saves, as the store counts it', async () => {
+    await openHome();
+    for (let count = 1; count <= 20; count += 1) {
+      await press('add-household');
+      await fillIn({ isFirst: count === 1 });
+      await press('save');
+      await press('done');
+      expect(await records().countWaiting()).toBe(count);
+      expect(screen.getByTestId('home-count')).toHaveTextContent(
+        count === 1 ? '1 family on this phone' : `${count} families on this phone`,
+      );
+    }
+  }, 120_000);
+});
+
+describe('leaving and coming back', () => {
+  it('goes back a step at a time, by the button and by the phone, and then Home', async () => {
+    const { app } = await openHome();
+    await press('add-household');
+    await fillIn();
+    await act(() => router.back());
+    expect(screen.getByTestId('step-household')).toBeOnTheScreen();
+    await press('back');
+    expect(screen.getByTestId('step-place')).toBeOnTheScreen();
+    await act(() => router.back());
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    await press('back');
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    expect(app.getPathname()).toBe('/household');
+    await act(() => router.back());
+    expect(app.getPathname()).toBe('/');
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
+    expect(await stored()).toEqual({ drafts: 1, records: 0 });
+  });
+
+  it('opens the unfinished family at its step after the app was ended', async () => {
+    const { phone, app } = await openHome();
+    await press('add-household');
+    await meetAndAgree();
+    await pickPlace(...FIRST_VILLAGE);
+    await press('next');
+    await type('field-head_name', HEAD);
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    await app.unmount();
+    await openHome(phone);
+    await press('add-household');
+    expect(screen.getByTestId('step-household')).toBeOnTheScreen();
+    expect(screen.getByTestId('field-head_name')).toHaveDisplayValue(HEAD);
+  });
+
+  it('opens one form for two quick taps, and none for a link', async () => {
+    const { app } = await openHome();
+    await act(() => {
+      void running.collection.start();
+      router.push('/household');
+      router.push('/household');
+    });
+    expect(screen.getAllByTestId('step-meeting')).toHaveLength(1);
+    await press('back');
+    expect(app.getPathname()).toBe('/');
+    await act(() => router.push('/household'));
+    expect(app.getPathname()).toBe('/');
+    expect(await stored()).toEqual({ drafts: 0, records: 0 });
+  });
+
+  it('changes one answer from Review and is back there', async () => {
+    await openHome();
+    await press('add-household');
+    await fillIn();
+    await press('review-land');
+    expect(screen.getByTestId('step-household')).toBeOnTheScreen();
+    await press('choice-upto_1_acre');
+    await user.press(screen.getByRole('button', { name: 'Back to review' }));
+    expect(screen.getByTestId('review-land')).toHaveAccessibleName(/, Up to 1 acre, Change$/);
+    await press('review-at_home');
+    await press('choice-no');
+    await press('back');
+    expect(screen.getByTestId('review-at_home')).toHaveAccessibleName(/, Somewhere else, Change$/);
+  });
+});
+
+describe('a family that does not agree', () => {
+  it('leaves nothing on the phone, and the member is told so', async () => {
+    const { app } = await openHome();
+    await press('add-household');
+    await press('choice-yes');
+    await press('next');
+    await answer('consent_count', 'no');
+    expect(screen.queryByText(/^May we contact/)).toBeNull();
+    // The button says what it does.
+    await user.press(screen.getByRole('button', { name: 'End without recording' }));
+    expect(app.getPathname()).toBe('/');
+    expect(screen.getByTestId('nothing-stored')).toHaveTextContent(
+      'Nothing about that family was stored.',
+    );
+    expect(screen.getByText('No families yet')).toBeOnTheScreen();
+    expect(await stored()).toEqual({ drafts: 0, records: 0 });
+    await press('add-household');
+    await press('back');
+    expect(screen.queryByTestId('nothing-stored')).toBeNull();
+  });
+});
+
+describe('the consent notice', () => {
+  it.each(['kn', 'en'] as const)('shows Kannada first when the app speaks %s', async (language) => {
+    await act(() => choose({ language }));
+    await openHome();
+    await press('add-household');
+    await press('choice-yes');
+    await press('next');
+    const lines = screen.getAllByTestId(/^notice-/);
+    expect(lines).toHaveLength(language === 'kn' ? 6 : 12);
+    lines.forEach((line, at) => {
+      expect(line).toHaveTextContent(at < 6 ? /[\u0C80-\u0CFF]/ : /^[ -~]+$/);
+      expect(line.props['accessibilityLanguage']).toBe(at < 6 ? 'kn' : 'en');
+    });
+  });
+});
+
+describe('an answer that is missing or wrong', () => {
+  it.each([
+    ['en', 'Choose one answer.', 'Write the answer first.', 'A mobile number has ten digits.'],
+    ['kn', 'ಒಂದು ಉತ್ತರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.', 'ಮೊದಲು ಉತ್ತರ ಬರೆಯಿರಿ.', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಹತ್ತು ಅಂಕಿಗಳು ಇರಬೇಕು.'],
+  ] as const)(
+    'holds Next, with the reason beside the question, in %s',
+    async (language, choice, text, digits) => {
+      await openHome();
+      await press('add-household');
+      await press('next');
+      expect(screen.getByText('Choose one answer.')).toBeOnTheScreen();
+      await meetAndAgree();
+      await press('next');
+      expect(screen.getByText('Choose the place of the family.')).toBeOnTheScreen();
+      await pickPlace(...FIRST_VILLAGE);
+      await press('next');
+      await act(() => choose({ language }));
+      await press('next');
+      expect(screen.getAllByText(choice)).toHaveLength(2);
+      expect(screen.getAllByText(text)).toHaveLength(2);
+      for (const wrong of [MOBILE.slice(0, 9), `${MOBILE}1`]) {
+        await user.clear(screen.getByTestId('field-mobile'));
+        await type('field-mobile', wrong);
+        expect(screen.getByText(digits)).toBeOnTheScreen();
+        await press('next');
+        expect(screen.getByText(digits)).toBeOnTheScreen();
+        expect(screen.getByTestId('step-household')).toBeOnTheScreen();
+      }
+    },
+  );
+});
+
+describe('a phone in trouble', () => {
+  it('warns of little space before the form, once for each, and never stops it', async () => {
+    const { phone, app } = await openHome();
+    phone.disk.freeBytes = 31_900_000;
+    await press('add-household');
+    expect(app.getPathname()).toBe('/');
+    const sheet = within(screen.getByTestId('low-space'));
+    expect(sheet.getByText(/^31 MB is left\. Saved families are safe\./)).toBeOnTheScreen();
+    expect(sheet.getAllByRole('button')).toHaveLength(1);
+    await user.press(sheet.getByRole('button', { name: 'Continue' }));
+    expect(app.getPathname()).toBe('/household');
+    await fillIn();
+    await press('save');
+    await press('add-next');
+    expect(screen.getByTestId('low-space')).toBeOnTheScreen();
+    await press('continue-anyway');
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+  });
+
+  it('says at Save that it is full, and keeps every answer', async () => {
+    const { phone } = await openHome();
+    await press('add-household');
+    await fillIn();
+    const [before] = await records().listDrafts();
+    phone.disk.fault = (step) => {
+      if (/: (INSERT|UPDATE|DELETE)/.test(step)) throw new StorageError(13);
+    };
+    await press('save');
+    expect(screen.getByTestId('state-error')).toHaveTextContent(
+      /^This phone is full\.Your answers are kept as a draft\. Free some space and try again\./,
+    );
+    expect(screen.queryByTestId('save')).toBeNull();
+    expect(await records().listDrafts()).toEqual([before]);
+    phone.disk.fault = () => undefined;
+    await press('retry');
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
+  });
+
+  it('says that no form could be opened, and opens it when tried again', async () => {
+    const { phone } = await openHome();
+    phone.disk.fault = (step) => {
+      if (step.includes('INSERT')) throw new StorageError(10);
+    };
+    await press('add-household');
+    expect(screen.getByTestId('state-error')).toHaveTextContent(
+      /^Could not start a new family\.Nothing was lost\./,
+    );
+    phone.disk.fault = () => undefined;
+    await press('retry');
+    expect(screen.getByTestId('step-meeting')).toHaveTextContent(/Where are you meeting/);
+  });
+
+  it('says on Home that the records could not be read, and reads them again', async () => {
+    const { app } = await openHome();
+    await app.unmount();
+    running.store = { ...running.store, check: () => Promise.resolve() };
+    const counting = jest.spyOn(records(), 'countWaiting').mockRejectedValue(new StorageError(10));
+    await renderRouter('./app', { initialUrl: '/' });
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
+    expect(screen.getByTestId('state-error')).toHaveTextContent(
+      /^Could not read this phone's records\.Nothing is lost\./,
+    );
+    counting.mockRestore();
+    await press('retry');
+    expect(screen.getByText('No families yet')).toBeOnTheScreen();
+  });
+});

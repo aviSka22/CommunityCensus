@@ -5,6 +5,16 @@ import { nothing } from '../gallery/Example';
 import { GALLERY, type GalleryPageId } from '../gallery/pages';
 
 import {
+  ConsentPage,
+  HomePage,
+  HouseholdPage,
+  LowSpacePage,
+  MeetingPage,
+  PlacePage,
+  ReviewPage,
+  SavedPage,
+} from './CollectionPages';
+import {
   EncryptionGatePage,
   MobileNumberPage,
   NotInvitedPage,
@@ -39,6 +49,14 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   mobile: MobileNumberPage,
   otp: OtpPage,
   'not-invited': NotInvitedPage,
+  home: HomePage,
+  meeting: MeetingPage,
+  consent: ConsentPage,
+  place: PlacePage,
+  household: HouseholdPage,
+  review: ReviewPage,
+  saved: SavedPage,
+  'low-space': LowSpacePage,
   sample: SampleScreen,
   planted: PlantedFaults,
 };
