@@ -17,7 +17,7 @@ _MEMBER = text("""
 """)
 _PHONE = text("""
     INSERT INTO device (id, member_id, install_id, device_code)
-    VALUES (:id, :member_id, :id, :device_code)
+    VALUES (:id, :member_id, :install_id, :device_code)
 """)
 
 
@@ -26,13 +26,28 @@ def mobile_of(member_id: uuid.UUID) -> str:
     return f"0{member_id.int % 10**9:09}"
 
 
-def add_member(db: Session, member_id: uuid.UUID, *, phone: uuid.UUID | None = None) -> None:
+def add_member(
+    db: Session,
+    member_id: uuid.UUID,
+    *,
+    phone: uuid.UUID | None = None,
+    mobile: str | None = None,
+    install_id: uuid.UUID | None = None,
+) -> None:
     """The member, and their phone if one is given. For a member who exists it does nothing."""
     if db.execute(_KNOWN, {"id": member_id}).scalar_one():
         return
-    db.execute(_MEMBER, {"id": member_id, "mobile": mobile_of(member_id)})
+    db.execute(_MEMBER, {"id": member_id, "mobile": mobile or mobile_of(member_id)})
     if phone is not None:
         code = "".join(
             ALPHABET[phone.int // len(ALPHABET) ** place % len(ALPHABET)] for place in range(LENGTH)
         )
-        db.execute(_PHONE, {"id": phone, "member_id": member_id, "device_code": code})
+        db.execute(
+            _PHONE,
+            {
+                "id": phone,
+                "member_id": member_id,
+                "install_id": install_id or phone,
+                "device_code": code,
+            },
+        )

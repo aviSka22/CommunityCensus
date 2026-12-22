@@ -1,0 +1,194 @@
+"""Requests are kept without their secrets, and an older app's requests are answered as before."""
+
+import gzip
+import json
+import re
+import subprocess
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from tools.fixtures.replay import UnusableSetError, replay
+
+from app.core.actor import Actor, acting_as
+from app.core.config import load_settings
+from app.core.files import FileStore
+from app.main import create_app
+from app.modules.people.add_member import add_member
+from app.modules.signin.sms.standin import Standin
+from tests.conftest import STARTING_ENVIRONMENT, system_environment
+from tests.databases import CensusDatabase
+
+ROOT = Path(__file__).parents[3]
+MOBILE = "0912345678"
+SECRETS = ("access_token", "refresh_token", "upload_credential")
+
+
+class App:
+    """What an app sends of itself, and what it keeps of the answers."""
+
+    def __init__(self, client: TestClient) -> None:
+        self._client = client
+        self.install_id = str(uuid.uuid4())
+        self.kept: dict[str, Any] = {}
+
+    def post(self, path: str, body: dict[str, Any], **headers: str) -> dict[str, Any]:
+        answer = self._client.post(
+            f"/v1/{path}",
+            json=body,
+            headers={
+                "X-App-Version": "1.0.0",
+                "X-Platform": "android",
+                "X-Install-Id": self.install_id,
+                "Idempotency-Key": str(uuid.uuid4()),
+                **headers,
+            },
+        )
+        given: dict[str, Any] = answer.json()
+        self.kept |= given
+        return given
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    return tmp_path / "requests"
+
+
+@pytest.fixture
+def client(
+    database: CensusDatabase, file_store: FileStore, folder: Path, tmp_path: Path
+) -> Iterator[TestClient]:
+    settings = load_settings(
+        {
+            **STARTING_ENVIRONMENT,
+            "DATABASE_URL_APP": database.app,
+            "OTP_PROVIDER": "standin",
+            "OTP_STANDIN_OUTBOX_DIR": str(tmp_path),
+            "REQUEST_RECORDER_DIR": str(folder),
+        }
+    )
+    with TestClient(create_app(settings, file_store=file_store)) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def signed_in(client: TestClient, engine: Engine) -> tuple[App, str]:
+    """An app that signed in and renewed its session, and the code that it used."""
+    assert isinstance(client.app, FastAPI)
+    with acting_as(Actor("technical", label="synthetic.operator")):
+        add_member(engine, MOBILE, "Synthetika Udaharane", "kn")
+    settings = client.app.state.settings
+    app = App(client)
+    app.post("signin/otp/request", {"mobile": MOBILE})
+    message = Standin(settings.otp_standin_outbox_dir, settings.identifier_hash_key).newest(MOBILE)
+    code = re.search(r"\b[0-9]{6}\b", message or "")
+    assert code is not None
+    app.post(
+        "signin/otp/verify",
+        {
+            "mobile": MOBILE,
+            "code": code[0],
+            "language": "kn",
+            "has_upload_credential": False,
+            "platform": "android",
+            "os_version": "14",
+            "model": "Synthetic One",
+        },
+    )
+    return app, code[0]
+
+
+def kept_in(folder: Path) -> list[dict[str, Any]]:
+    return [json.loads(file.read_text("utf-8")) for file in sorted(folder.iterdir())]
+
+
+def test_a_request_is_kept_without_a_secret(signed_in: tuple[App, str], folder: Path) -> None:
+    app, code = signed_in
+    seen = {code} | {app.kept[name] for name in SECRETS}
+    app.post(
+        "signin/refresh",
+        {"refresh_token": app.kept["refresh_token"]},
+        **{
+            "Authorization": f"Bearer {app.kept['access_token']}",
+            "X-Upload-Credential": app.kept["upload_credential"],
+            "X-Made-Up": "synthetic",
+        },
+    )
+    seen |= {app.kept[name] for name in SECRETS}
+    assert len(seen) == 6
+    assert [file.name for file in sorted(folder.iterdir())] == [
+        "0001.json", "0002.json", "0003.json"
+    ]  # fmt: skip
+    text = "".join(file.read_text("utf-8") for file in folder.iterdir())
+    assert not [secret for secret in seen if secret in text]
+    asked, verified, renewed = kept_in(folder)
+    assert asked["body"] == {"mobile": MOBILE}
+    assert asked["asked_with"] == []
+    assert asked["answer"]["status"] == 202
+    assert verified["body"]["code"] == "[secret]"
+    assert verified["answer"]["body"]["device_id"] == app.kept["device_id"]
+    assert renewed["path"] == "/v1/signin/refresh"
+    assert renewed["asked_with"] == ["session", "credential"]
+    assert sorted(renewed["headers"]) == [
+        "idempotency-key", "x-app-version", "x-install-id", "x-platform"
+    ]  # fmt: skip
+
+
+def test_only_what_an_app_sends_is_kept(client: TestClient, folder: Path) -> None:
+    client.get("/v1/health/live")
+    assert kept_in(folder) == []
+    client.get("/v1/health/live", headers={"X-App-Version": "1.0.0"})
+    assert [request["path"] for request in kept_in(folder)] == ["/v1/health/live"]
+
+
+def test_a_packed_request_is_kept_unpacked(client: TestClient, folder: Path) -> None:
+    client.post(
+        "/v1/signin/refresh",
+        content=gzip.compress(b'{"refresh_token": "ccr_synthetic"}'),
+        headers={"X-App-Version": "1.0.0", "Content-Encoding": "gzip"},
+    )
+    assert kept_in(folder)[0]["body"] == {"refresh_token": "[secret]"}
+
+
+def test_no_other_server_has_the_recorder(app: FastAPI) -> None:
+    assert "RequestRecorder" not in str(app.user_middleware)
+    assert "RequestMiddleware" in str(app.user_middleware)
+
+
+def test_an_older_app_is_answered_as_before(signed_in: tuple[App, str], folder: Path) -> None:
+    app, _code = signed_in
+    app.post("signin/refresh", {"refresh_token": app.kept["refresh_token"]})
+    another = {"X-Install-Id": str(uuid.uuid4())}
+    app.post("signin/refresh", {"refresh_token": "ccr_nobody"}, **another)
+    result = replay(folder)
+    assert (result.requests, result.failures) == (4, [])
+
+
+def change(file: Path, status: int) -> None:
+    kept = json.loads(file.read_text("utf-8"))
+    kept["answer"]["status"] = status
+    file.write_text(json.dumps(kept), "utf-8")
+
+
+def test_a_changed_answer_fails_the_replay(signed_in: tuple[App, str], folder: Path) -> None:
+    change(folder / "0001.json", 200)
+    done = subprocess.run(
+        [ROOT / "tools/fixtures/replay", folder],
+        env=system_environment(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 1, done.stderr
+    assert "FAIL: requests: 2 requests, 0 records, 1 failures" in done.stdout
+    assert "0001.json: answered (202, []), was (200, [])" in done.stdout
+
+
+def test_a_set_without_requests_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(UnusableSetError, match="there is no request in it"):
+        replay(tmp_path)

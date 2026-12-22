@@ -20,6 +20,7 @@ _WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 _LONGEST_TEXT = 200
 # The access token, the refresh token and the upload credential begin like this (S05).
 _TOKEN = re.compile(r"cc[aru]_[A-Za-z0-9_-]*")
+HIDDEN = "[secret]"
 
 
 def is_denied(key: str) -> bool:
@@ -39,4 +40,8 @@ def _redact(value: object) -> object:
         return [_redact(item) for item in value]
     if value is None or isinstance(value, bool | int | float):
         return value
-    return _TOKEN.sub("[secret]", str(value))[:_LONGEST_TEXT]
+    return hide_tokens(str(value))[:_LONGEST_TEXT]
+
+
+def hide_tokens(text: str) -> str:
+    return _TOKEN.sub(HIDDEN, text)

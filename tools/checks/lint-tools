@@ -7,7 +7,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
 mapfile -t python_commands < <(git grep -l --untracked '^#!/usr/bin/env python3' -- ../tools ../ops)
 mapfile -t shell_commands < <(git grep -lE --untracked '^#!(/usr/bin/env bash|/bin/sh)' -- ../tools ../ops)
 mapfile -t python_files < <(
-  git ls-files --cached --others --exclude-standard -- '../tools/*.py' | grep -v /fixtures/
+  # A tool's own fixtures are not code of ours. The folder tools/fixtures/ is a tool.
+  git ls-files --cached --others --exclude-standard -- '../tools/*.py' | grep -v 'tools/.*/fixtures/'
 )
 readonly python=("${python_files[@]}" "${python_commands[@]}")
 

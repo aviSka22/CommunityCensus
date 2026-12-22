@@ -83,9 +83,17 @@ def test_refuses_a_value_of_the_wrong_type(name: str, wrong: str) -> None:
     assert_refused(result, name, wrong, SECRET_VALUE)
 
 
-def test_refuses_a_development_only_setting_on_live() -> None:
-    environ = {**STARTING_ENVIRONMENT, "ENVIRONMENT": "live", "API_DOCS_ENABLED": "true"}
-    assert_refused(start(environ), "API_DOCS_ENABLED is not for live", "true")
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("API_DOCS_ENABLED", "true"),
+        ("FAULT_SWITCHES_ENABLED", "true"),
+        ("REQUEST_RECORDER_DIR", "/synthetic-folder"),
+    ],
+)
+def test_refuses_a_development_only_setting_on_live(name: str, value: str) -> None:
+    environ = {**STARTING_ENVIRONMENT, "ENVIRONMENT": "live", name: value}
+    assert_refused(start(environ), f"{name} is not for live", value)
 
 
 def test_allows_a_development_only_setting_off_live() -> None:

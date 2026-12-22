@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Ask the server of today what older apps asked, and check that it answers as it did then.
+#
+#   tools/fixtures/replay                                    every set that is kept
+#   tools/fixtures/replay server/tests/fixtures/requests/phase-1
+#
+# A set holds the requests of one build of the app, as app/core/testing/recorder.py kept them.
+# Needs the database of tools/dev/db-up; each set gets an empty one there.
+set -euo pipefail
+folders=()
+for folder in "$@"; do folders+=("$(realpath "$folder")"); done
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+export PYTHONPATH="$PWD/.."
+exec uv run --locked --quiet python -m tools.fixtures.replay "${folders[@]}"

@@ -177,6 +177,14 @@ class Settings(Declaring):
     image_digest: Annotated[str | None, Declared("IMAGE_DIGEST")] = None
     log_level: Annotated[LogLevel, Declared("LOG_LEVEL")] = "INFO"
     api_docs_enabled: Annotated[bool, Declared("API_DOCS_ENABLED", development_only=True)] = False
+    # The test route that makes sending fail on purpose (app/modules/sync/faults.py).
+    fault_switches_enabled: Annotated[
+        bool, Declared("FAULT_SWITCHES_ENABLED", development_only=True)
+    ] = False
+    # The folder where every request is kept without its secrets (app/core/testing/recorder.py).
+    request_recorder_dir: Annotated[
+        Path | None, Declared("REQUEST_RECORDER_DIR", development_only=True)
+    ] = None
 
     @classmethod
     def disagreements(cls, given: Mapping[str, str]) -> list[str]:

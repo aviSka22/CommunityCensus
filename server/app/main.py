@@ -17,6 +17,7 @@ from app.core.files import FileStore, make_file_store
 from app.core.request import RequestMiddleware, declare_client_headers, route_templates
 from app.core.routes import check_served_routes, member_of
 from app.core.settings import ConfigTable
+from app.core.testing import RequestRecorder
 from app.modules.signin import routes as signin
 from app.modules.signin.otp import OtpService
 from app.modules.signin.sessions import SessionService, no_roles
@@ -112,5 +113,7 @@ def create_app(
     app.include_router(_version_one(extra))
     check_served_routes(app, live=settings.environment == "live")
     app.state.route_templates = route_templates(app)
+    if settings.request_recorder_dir is not None:
+        app.add_middleware(RequestRecorder, folder=settings.request_recorder_dir)
     app.add_middleware(RequestMiddleware, templates=app.state.route_templates)
     return app
