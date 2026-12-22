@@ -1,5 +1,7 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+import publishedKeys from '../../data/reference/receipt/test-public-keys.json';
+
 import {
   APP_SLUG,
   IDENTITY,
@@ -159,7 +161,12 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
     extra: {
       variant,
       apiBaseUrl: readApiBaseUrl(variant, process.env.API_BASE_URL),
-      receiptKeys: readReceiptKeys(variant, process.env.RECEIPT_PUBLIC_KEYS, productionKeys),
+      receiptKeys: readReceiptKeys(
+        variant,
+        process.env.RECEIPT_PUBLIC_KEYS,
+        productionKeys,
+        publishedKeys,
+      ),
     },
   };
   const testAuthority = process.env.TEST_AUTHORITY || undefined;

@@ -32,18 +32,24 @@ function readKey(said: unknown): ReceiptKey {
 /**
  * Whose receipts a build believes: the key that signs now and the spare (S09). A test build is
  * told by RECEIPT_PUBLIC_KEYS. The real app goes by the file in this folder alone, which stays
- * empty until gate G1. A build without a key marks nothing as sent.
+ * empty until gate G1, and never holds one of the published test keys, whose private half anyone can
+ * read. A build without a key marks nothing as sent.
  */
 export function readReceiptKeys(
   variant: Variant,
   given: string | undefined,
   production: readonly unknown[],
+  published: readonly { readonly key_id: string }[],
 ): readonly ReceiptKey[] {
   if (variant === 'production') {
     if (given !== undefined && given !== '') {
       throw new Error('RECEIPT_PUBLIC_KEYS is for test builds only.');
     }
-    return production.map(readKey);
+    const keys = production.map(readKey);
+    if (keys.some(({ key_id }) => published.some((one) => one.key_id === key_id))) {
+      throw new Error('receipt-keys.production.json holds a published test key.');
+    }
+    return keys;
   }
   if (given === undefined || given === '') return [];
   let said: unknown;
