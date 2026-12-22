@@ -55,6 +55,16 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+/** What does not matter to a test. */
+const PLAIN = {
+  title: 'gallery.title',
+  state: 'ready',
+  offline: false,
+  today: TODAY,
+  passed: [],
+  onNext: () => undefined,
+} as const satisfies Partial<FormStepProps>;
+
 interface Filled {
   readonly next: jest.Mock;
   readonly show: jest.Mock;
@@ -81,15 +91,11 @@ async function draw(
       setGiven((before) => (draft = answered(before, id, code, answer)));
     return (
       <FormStep
+        {...PLAIN}
         page={step}
-        title="gallery.title"
-        state="ready"
-        offline={false}
         step={step}
         definition={definition}
         given={given}
-        today={TODAY}
-        passed={[]}
         onAnswer={keep}
         onNext={next}
         onShow={show}
@@ -248,6 +254,17 @@ describe('a check of the form', () => {
     expect(errors()).toEqual([]);
   });
 
+  it('comes after the screen was told, which writes what was typed', async () => {
+    const left = jest.fn();
+    await draw(VERSION_1, FAMILY, 'household', { onLeave: left });
+    await fireEvent(screen.getByTestId('field-mobile'), 'blur');
+    expect(left.mock.calls).toEqual([[question(VERSION_1, 'mobile'), null]]);
+    left.mockClear();
+    await draw(VERSION_1, FAMILY, 'members', { onLeave: left });
+    await fireEvent(within(screen.getByTestId('card-p1')).getByTestId('field-name'), 'blur');
+    expect(left.mock.calls).toEqual([[question(VERSION_1, 'name'), 'p1']]);
+  });
+
   it('does not ask for an answer that was not given yet', async () => {
     await draw(VERSION_1, draftOf({}), 'household');
     await fireEvent(screen.getByTestId('field-mobile'), 'blur');
@@ -290,19 +307,14 @@ describe('after an answer of one tap', () => {
       const [given, setGiven] = useState(answered(FAMILY, null, 'sub_community', null));
       return (
         <FormStep
+          {...PLAIN}
           page="household"
-          title="gallery.title"
-          state="ready"
-          offline={false}
           step="household"
           definition={VERSION_1}
           given={given}
-          today={TODAY}
-          passed={[]}
           onAnswer={({ code }, id, answer) => {
             arrives = () => setGiven((before) => answered(before, id, code, answer));
           }}
-          onNext={() => undefined}
         />
       );
     }
@@ -328,6 +340,41 @@ describe('after an answer of one tap', () => {
     await userEvent.press(first.getByTestId('choice-female'));
     // Name, age and "lives here" stand already.
     expect(mockLooks).toEqual(['p1 gender', 'p1 marital_status']);
+  });
+
+  it('and not once more when a card is folded and opened again', async () => {
+    let setOpen: (open: boolean) => void = () => undefined;
+    function Folding() {
+      const [given, setGiven] = useState(draftOf({}, person('p1', { name: 'Uma' })));
+      const [open, set] = useState(true);
+      setOpen = set;
+      return (
+        <FormStep
+          {...PLAIN}
+          page="members"
+          step="members"
+          asks={({ code }) => code === 'name' || code === 'relation'}
+          definition={VERSION_1}
+          given={given}
+          onAnswer={({ code }, id, answer) =>
+            setGiven((before) => answered(before, id, code, answer))
+          }
+        >
+          {({ members, field }) =>
+            open ? members.map(({ id, questions }) => questions.map((one) => field(one, id))) : null
+          }
+        </FormStep>
+      );
+    }
+    await renderIn({ language: 'en' }, <Folding />);
+    await press('next');
+    await press('field-relation');
+    await press('choice-head');
+    expect(mockLooks).toEqual(['p1 relation']);
+    await act(() => setOpen(false));
+    await act(() => setOpen(true));
+    expect(screen.getByTestId('field-relation')).toBeOnTheScreen();
+    expect(mockLooks).toEqual(['p1 relation']);
   });
 
   it('and the second tap of a double tap answers nothing there', async () => {
@@ -597,17 +644,12 @@ describe('a page', () => {
   it('begins without a problem shown, whatever the page before it showed', async () => {
     const page = (name: string) => (
       <FormStep
+        {...PLAIN}
         page={name}
-        title="gallery.title"
-        state="ready"
-        offline={false}
         step="household"
         definition={VERSION_1}
         given={draftOf({})}
-        today={TODAY}
-        passed={[]}
         onAnswer={() => undefined}
-        onNext={() => undefined}
       />
     );
     const { rerender } = await renderIn({ language: 'en' }, page('household'));
