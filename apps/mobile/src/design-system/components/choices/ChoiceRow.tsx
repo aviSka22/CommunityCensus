@@ -114,17 +114,19 @@ export interface TickRowsProps<Id extends string> extends QuestionProps {
   readonly options: readonly Option<Id>[];
   readonly value: readonly Id[];
   readonly onChange: (ids: readonly Id[]) => void;
+  readonly testID?: string;
 }
 
 export function TickRows<Id extends string>({
   options,
   value,
   onChange,
+  testID,
   ...question
 }: TickRowsProps<Id>) {
   return (
     <Question {...question}>
-      <View style={styles.rows}>
+      <View collapsable={false} testID={testID} style={styles.rows}>
         {options.map(({ id, words }) => {
           const marked = value.includes(id);
           return (

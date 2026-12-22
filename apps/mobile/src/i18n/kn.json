@@ -110,6 +110,7 @@
   "format.time_am": "ಪೂರ್ವಾಹ್ನ {{time}}",
   "format.time_pm": "ಅಪರಾಹ್ನ {{time}}",
   "gallery.age": "{{age}} ವರ್ಷ",
+  "gallery.age_or_birth": "ವಯಸ್ಸು ಅಥವಾ ಹುಟ್ಟಿದ ದಿನಾಂಕ",
   "gallery.alerts": "ದಾಖಲೆ ಕಳುಹಿಸಿದಾಗ ತಿಳಿಸಿ",
   "gallery.area": "ಮಾದರಿ ಪ್ರದೇಶ {{number}}",
   "gallery.change_entries": "ನೀವು ಇನ್ನು ಕುಟುಂಬಗಳನ್ನು ಸೇರಿಸಲು ಆಗುವುದಿಲ್ಲ.",

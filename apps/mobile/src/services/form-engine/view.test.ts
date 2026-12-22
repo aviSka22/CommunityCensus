@@ -118,11 +118,23 @@ describe('conditions', () => {
     expect(ofPerson(ALL_TYPES, {}, { q006: 'yes' })).toContain('q007');
     expect(ofPerson(ALL_TYPES, {}, { q006: 'yes' })).not.toContain('q008');
     expect(ofPerson(ALL_TYPES, { q007: 'yes' }, { q006: 'yes' })).toContain('q008');
-    // One person's answer asks nothing of another.
+    // One person's answer asks nothing of another, also where that one was not asked the first.
     const two = given({ q006: 'yes' }, person('p1', { q007: 'yes' }), person('p2'));
     const [first, second] = buildView(ALL_TYPES, two, TODAY).members;
     expect(first?.questions.map(({ code }) => code)).toContain('q008');
     expect(second?.questions.map(({ code }) => code)).not.toContain('q008');
+    const classOfAnyAge: FormDefinition = {
+      ...VERSION_1,
+      questions: VERSION_1.questions.map(({ ask_age: ages, ...rest }) =>
+        rest.code === 'study_class' || ages === undefined ? rest : { ...rest, ask_age: ages },
+      ),
+    };
+    const pupil = person('p1', { birth: { age: 10 }, studying: 'yes' });
+    const family = given({}, pupil, person('p2', { birth: { age: 60 } }));
+    const codes = buildView(classOfAnyAge, family, TODAY).members.map(({ questions }) =>
+      questions.some(({ code }) => code === 'study_class'),
+    );
+    expect(codes).toEqual([true, false]);
   });
 
   it('takes a question that is hidden as not answered, although the draft keeps its answer', () => {

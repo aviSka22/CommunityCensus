@@ -15,6 +15,8 @@ export interface QuestionProps {
   readonly hint?: Words;
   /** What is wrong and what to do, in words. */
   readonly error?: Words;
+  /** The page itself reads the error aloud: of several that appear at once, only the first. */
+  readonly errorIsSpoken?: boolean;
 }
 
 /**
@@ -26,6 +28,7 @@ export function Question({
   required = false,
   hint,
   error,
+  errorIsSpoken = false,
   children,
 }: QuestionProps & { children: ReactNode }) {
   return (
@@ -39,7 +42,12 @@ export function Question({
       {error === undefined ? null : (
         <View style={styles.error}>
           <Icon name="error" tone="error" />
-          <AppText words={error} tone="error" live="assertive" testID="question-error" />
+          <AppText
+            words={error}
+            tone="error"
+            live={errorIsSpoken ? undefined : 'assertive'}
+            testID="question-error"
+          />
         </View>
       )}
     </View>

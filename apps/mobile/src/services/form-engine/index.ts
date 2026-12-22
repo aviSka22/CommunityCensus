@@ -20,6 +20,7 @@ export {
 export { finalAnswers } from './final-answers';
 export { presets, type Presets } from './presets';
 export {
+  CORE,
   STEPS,
   type FormDefinition,
   type Given,

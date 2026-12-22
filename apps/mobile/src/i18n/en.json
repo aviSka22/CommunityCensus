@@ -110,6 +110,7 @@
   "format.time_am": "{{time}} AM",
   "format.time_pm": "{{time}} PM",
   "gallery.age": "{{age}} years",
+  "gallery.age_or_birth": "Age or date of birth",
   "gallery.alerts": "Tell me when entries are sent",
   "gallery.area": "Sample area {{number}}",
   "gallery.change_entries": "You can no longer add families.",

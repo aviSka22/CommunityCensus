@@ -16,6 +16,7 @@ import { fontFamily, lineHeight, shape, size, space, type } from '../../tokens';
 export interface FieldProps extends QuestionProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
+  readonly onEnter?: () => void;
   /** Where a check of the form of the answer runs. */
   readonly onLeave?: () => void;
   readonly testID?: string;
@@ -36,6 +37,7 @@ interface AnyFieldProps extends FieldProps {
 export function AnyField({
   value,
   onChange,
+  onEnter,
   onLeave,
   testID,
   inputRef,
@@ -60,7 +62,10 @@ export function AnyField({
         allowFontScaling={false}
         value={value}
         onChangeText={onChange}
-        onFocus={() => setActive(true)}
+        onFocus={() => {
+          setActive(true);
+          onEnter?.();
+        }}
         onBlur={() => {
           setActive(false);
           onLeave?.();

@@ -56,7 +56,9 @@ export function EntryPage() {
       </Example>
       <Example name="DateOrAgeField">
         <Kept first={{ ...NO_DATE_OR_AGE, age: '67' }}>
-          {(value, keep) => <DateOrAgeField required value={value} onChange={keep} />}
+          {(value, keep) => (
+            <DateOrAgeField label="gallery.age_or_birth" required value={value} onChange={keep} />
+          )}
         </Kept>
       </Example>
     </>

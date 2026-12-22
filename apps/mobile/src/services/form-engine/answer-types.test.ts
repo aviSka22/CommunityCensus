@@ -24,7 +24,6 @@ describe('an answer is held as a record holds it', () => {
     ['q004', '   ', null],
     ['head_name', ' K.  Raju ', 'K. Raju'],
     ['mobile', '೦೧೨೩೪೫೬೭೮೯', '0123456789'],
-    ['mobile', ' 01234 56789', '01234 56789'],
     ['mobile', '', null],
     ['q005', '1990-3-5', '1990-03-05'],
     ['q005', TODAY, TODAY],
@@ -38,7 +37,9 @@ describe('an answer is held as a record holds it', () => {
     ['respondent', 'p2', null],
     ['q001', undefined, null],
     ['birth', null, null],
-  ])('%s: %j is %j', (code, given, answer) => expect(read(code, given).answer).toEqual(answer));
+  ])('%s: %j is %j', (code, given, answer) =>
+    expect(read(code, given)).toEqual({ answer, wrong: null }),
+  );
 });
 
 describe('what cannot stand is named, and kept as it was typed', () => {

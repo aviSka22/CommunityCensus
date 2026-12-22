@@ -13,12 +13,13 @@ export function ShortChips<Id extends string>({
   options,
   value,
   onChange,
+  testID,
   ...question
 }: ChoiceRowsProps<Id>) {
   const { color } = useAppearance();
   return (
     <Question {...question}>
-      <View accessibilityRole="radiogroup" style={styles.chips}>
+      <View accessibilityRole="radiogroup" collapsable={false} testID={testID} style={styles.chips}>
         {options.map(({ id, words }) => {
           const chosen = id === value;
           return (

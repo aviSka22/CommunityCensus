@@ -199,7 +199,10 @@ describe('fields', () => {
 
   it('age stands before the date of birth, and each part is given by itself', async () => {
     const given = jest.fn();
-    await renderIn({}, <DateOrAgeField value={NO_DATE_OR_AGE} onChange={given} />);
+    await renderIn(
+      {},
+      <DateOrAgeField label="gallery.age_or_birth" value={NO_DATE_OR_AGE} onChange={given} />,
+    );
     const labels = ['age', 'day', 'month', 'year'];
     const order = screen
       .getAllByTestId(/^(age|day|month|year)$/)
