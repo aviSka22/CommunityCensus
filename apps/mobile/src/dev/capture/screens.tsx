@@ -4,6 +4,13 @@ import { GalleryPageScreen } from '../gallery/GalleryScreen';
 import { nothing } from '../gallery/Example';
 import { GALLERY, type GalleryPageId } from '../gallery/pages';
 
+import {
+  MobileNumberPage,
+  NotInvitedPage,
+  OtpPage,
+  StartFailedPage,
+  WelcomePage,
+} from './EntryPages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
 
@@ -27,6 +34,11 @@ const galleryScreens = Object.fromEntries(
  */
 export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>>> = {
   ...galleryScreens,
+  welcome: WelcomePage,
+  mobile: MobileNumberPage,
+  otp: OtpPage,
+  'not-invited': NotInvitedPage,
+  'start-failed': StartFailedPage,
   sample: SampleScreen,
   planted: PlantedFaults,
 };

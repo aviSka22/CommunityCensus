@@ -7,6 +7,7 @@ import {
   WarningButton,
 } from '@/design-system/components/actions/buttons';
 import { StatusPill } from '@/design-system/components/feedback/StatusPill';
+import { AppMark } from '@/design-system/components/structure/AppMark';
 import { BottomSheet } from '@/design-system/components/structure/BottomSheet';
 import { Card } from '@/design-system/components/structure/Card';
 import { Dialog } from '@/design-system/components/structure/Dialog';
@@ -30,6 +31,9 @@ export const SAMPLE_TABS: readonly Tab<TabId>[] = [
 export function StructurePage() {
   return (
     <>
+      <Example name="AppMark">
+        <AppMark />
+      </Example>
       <Example name="TopBar">
         <TopBar title="gallery.long" onBack={nothing} />
       </Example>

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bundle the production variant and fail when a part of the test builds is in it: the gallery,
-# the capture route or the layout probe (S04). The preview variant, bundled the same way, must
-# hold every one of them; otherwise this looks for the wrong words.
+# the capture route, the layout probe or the toolchain check. The preview variant, bundled the
+# same way, must hold every one of them; otherwise this looks for the wrong words.
 #
 #   tools/phone/production-bundle
 set -euo pipefail
@@ -9,7 +9,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../apps/mobile"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 readonly out
-readonly test_only=(astray no-such-capture conjunct-card example-)
+readonly test_only=(astray no-such-capture conjunct-card example- toolchain-check)
 export NODE_ENV=production EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
 
 for variant in production preview; do

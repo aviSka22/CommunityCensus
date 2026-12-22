@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S05, activity 10: the server half, the network client and the sign-in service are built and tested. |
+| Stage and activity | S05, activity 13: the gates and the four screens are built and tested in the session; flows, the job server and documents are left. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 8cd217f. |
 
 ## Next action
 
-[S05](stages/S05-welcome-otp-sessions.md), activity 10. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 (A10 to A13, A15, A18 to A22) come first.
+[S05](stages/S05-welcome-otp-sessions.md), activity 13. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16) and S04 (A10 to A13, A15, A18 to A22) come first.
 
 ## Open defects
 

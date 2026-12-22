@@ -6,11 +6,15 @@
  */
 export const PREFERENCES = {
   language: ['kn', 'en'],
+  /** Whether the language is the member's choice yet: until it is, only Welcome opens (S05). */
+  languageChosen: ['no', 'yes'],
   theme: ['light', 'dark', 'phone'],
   textSize: ['normal', 'large', 'extraLarge'],
 } as const satisfies Readonly<Record<string, readonly [string, ...string[]]>>;
 
 export type PreferenceKey = keyof typeof PREFERENCES;
+/** How the app looks and speaks. */
+export type Appearance = Pick<Preferences, 'language' | 'theme' | 'textSize'>;
 export type Preferences = { readonly [K in PreferenceKey]: (typeof PREFERENCES)[K][number] };
 
 export const DEFAULTS = Object.fromEntries(

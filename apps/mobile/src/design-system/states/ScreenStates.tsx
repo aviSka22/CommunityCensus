@@ -1,5 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 
+import type { Words } from '@/i18n';
+
 import { Banner } from '../components/feedback/Banner';
 import { EmptyState, type EmptyStateProps } from '../components/feedback/EmptyState';
 import { Screen, type ScreenProps } from '../components/structure/Screen';
@@ -30,8 +32,11 @@ export interface ScreenStatesProps extends Omit<ScreenProps, 'strip'> {
   readonly state: ScreenState;
   /** Where there is nothing to show yet. Left out only where that cannot be. */
   readonly empty?: EmptyStateProps;
-  readonly error: ErrorStateProps;
+  /** Left out only where the screen loads nothing, and a refused act is said beside its field. */
+  readonly error?: ErrorStateProps;
   readonly offline: boolean;
+  /** For a screen that needs the network. The usual words say that collecting goes on. */
+  readonly offlineWords?: Words;
   /** Set where an old app stops something: new entries only, never sending (PA-34). */
   readonly tooOld?: { readonly onUpdate: () => void };
 }
@@ -42,6 +47,7 @@ export function ScreenStates({
   empty,
   error,
   offline: isOffline,
+  offlineWords,
   tooOld: isTooOld,
   children,
   ...screen
@@ -52,12 +58,12 @@ export function ScreenStates({
 
   function content(): ReactNode {
     if (state === 'loading') return <LoadingState />;
-    if (state === 'error') return <ErrorState {...error} />;
+    if (state === 'error' && error !== undefined) return <ErrorState {...error} />;
     if (state === 'empty' && empty !== undefined) return <EmptyState {...empty} />;
     return children;
   }
   return (
-    <Screen {...screen} strip={offline ? <OfflineStrip /> : undefined}>
+    <Screen {...screen} strip={offline ? <OfflineStrip words={offlineWords} /> : undefined}>
       {tooOld === undefined ? null : (
         <Banner
           kind="waiting"

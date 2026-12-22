@@ -9,9 +9,15 @@ export { MISSING_MARK, markMissingText, translate } from './translate';
 export type { Language, TextKey, Words } from './translate';
 export { formatterFor, type Formatter } from './format';
 
-/** Applies at once, with no restart, and is remembered by the phone. */
+/** The member's choice. It applies at once, with no restart, and is remembered by the phone. */
 export function setLanguage(language: Language): void {
   devicePreferences.set('language', language);
+  devicePreferences.set('languageChosen', 'yes');
+}
+
+/** False only before the first choice, while Kannada stands in. */
+export function useLanguageChosen(): boolean {
+  return usePreference('languageChosen') === 'yes';
 }
 
 /** For a service. A screen follows the language with `useLanguage`. */

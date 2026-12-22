@@ -27,11 +27,22 @@ function filesIn(variant: string, folder: string): string[] {
     .sort();
 }
 
-const TEST_ONLY = /^(app\/\(dev\)|src\/dev\/(gallery|capture)|src\/design-system\/probe)\//;
+const TEST_ONLY =
+  /^(app\/\(dev\)|src\/dev\/(gallery|capture|toolchain-check)|src\/design-system\/probe)\//;
 
 describe('the production variant', () => {
   it('has no gallery route and no capture route', () => {
-    expect(filesIn('production', 'app')).toEqual(['app/_layout.tsx', 'app/index.tsx']);
+    expect(filesIn('production', 'app')).toEqual([
+      'app/(app)/_layout.tsx',
+      'app/(app)/index.tsx',
+      'app/(entry)/_layout.tsx',
+      'app/(entry)/mobile.tsx',
+      'app/(entry)/not-invited.tsx',
+      'app/(entry)/otp.tsx',
+      'app/(entry)/welcome.tsx',
+      'app/+not-found.tsx',
+      'app/_layout.tsx',
+    ]);
     expect(filesIn('production', 'src').filter((file) => TEST_ONLY.test(file))).toEqual([]);
   });
 
@@ -42,6 +53,7 @@ describe('the production variant', () => {
       'app/(dev)/capture.tsx',
       'app/(dev)/gallery/[page].tsx',
       'app/(dev)/gallery/index.tsx',
+      'app/(dev)/toolchain.tsx',
     ]);
     expect(filesIn(variant, 'src').some((file) => file.includes('design-system/probe'))).toBe(true);
   });

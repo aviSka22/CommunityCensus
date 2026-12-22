@@ -3,7 +3,7 @@ import { screen, userEvent } from '@testing-library/react-native';
 import { renderIn } from '@/dev/render';
 import type { AppInfo } from '@/services/app-info';
 
-import { PlaceholderScreen } from './PlaceholderScreen';
+import { ToolchainScreen } from './ToolchainScreen';
 
 const mockPush = jest.fn();
 const mockBuild = { buildNumber: '7', apiBaseUrl: 'https://api.test.example.org' };
@@ -24,10 +24,10 @@ jest.mock('expo-network', () => ({
   getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
 }));
 
-describe('placeholder screen', () => {
+describe('the toolchain screen', () => {
   it('shows the name, the build and the six lines in a test build', async () => {
     mockInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
-    await renderIn({ language: 'kn' }, <PlaceholderScreen />);
+    await renderIn({ language: 'kn' }, <ToolchainScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.getByText('preview: 0.1.0 (7)')).toBeOnTheScreen();
     expect(await screen.findByText('Network: on: ok')).toBeOnTheScreen();
@@ -37,18 +37,9 @@ describe('placeholder screen', () => {
     expect(screen.getByText('Database cipher: no cipher: failed')).toBeOnTheScreen();
   });
 
-  it('shows no test lines in a production build', async () => {
-    mockInfo = { variant: 'production', version: '1.0.0', ...mockBuild };
-    await renderIn({ language: 'kn' }, <PlaceholderScreen />);
-    expect(screen.getByText('Community Census')).toBeOnTheScreen();
-    expect(screen.queryByTestId('check-cipher')).toBeNull();
-    expect(screen.queryByTestId('build-line')).toBeNull();
-    expect(screen.queryByTestId('open-gallery')).toBeNull();
-  });
-
   it('leads to the gallery in a test build', async () => {
     mockInfo = { variant: 'development', version: '0.1.0', ...mockBuild };
-    await renderIn({ language: 'kn' }, <PlaceholderScreen />);
+    await renderIn({ language: 'kn' }, <ToolchainScreen />);
     await userEvent.press(screen.getByRole('button', { name: 'ಗ್ಯಾಲರಿ ತೆರೆಯಿರಿ' }));
     expect(mockPush).toHaveBeenCalledWith('/gallery');
   });

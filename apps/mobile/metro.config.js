@@ -3,7 +3,8 @@ const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 /**
- * What only a test build holds: the gallery, the capture route and the layout probe. For a
+ * What only a test build holds: the gallery, the capture route, the toolchain check and the
+ * layout probe. For a
  * production build these folders do not exist, so no route leads to them, and code of the app
  * that imports one of them by mistake does not build at all.
  */
@@ -11,6 +12,7 @@ const TEST_BUILDS_ONLY = [
   'app/(dev)',
   'src/dev/capture',
   'src/dev/gallery',
+  'src/dev/toolchain-check',
   'src/design-system/probe',
 ];
 

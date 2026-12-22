@@ -22,6 +22,13 @@ const galleryPage = (page: string): Page => ({
   leaders: false,
 });
 
+/**
+ * The screens before a member is in (S05). A refused act stands beside its field on the ready
+ * screen, so it is a fixture and is taken in all 16 cells too.
+ */
+const entryPages = (pages: readonly (readonly [string, Page['states'], string])[]): Page[] =>
+  pages.map(([screen, states, fixture]) => ({ screen, states, fixture, leaders: false }));
+
 export const PAGES: readonly Page[] = [
   { screen: 'planted', states: ['ready'], fixture: 'default', leaders: false, planted: true },
   ...[
@@ -43,6 +50,17 @@ export const PAGES: readonly Page[] = [
     'formats',
     'layout',
   ].map(galleryPage),
+  ...entryPages([
+    ['welcome', ['ready'], 'default'],
+    ['welcome', ['ready'], 'not-chosen'],
+    ['mobile', ['ready', 'offline'], 'default'],
+    ['mobile', ['ready'], 'refused'],
+    ['otp', ['ready', 'offline'], 'default'],
+    ['otp', ['ready'], 'checking'],
+    ['otp', ['ready'], 'refused'],
+    ['not-invited', ['ready'], 'default'],
+    ['start-failed', ['ready'], 'default'],
+  ]),
   {
     screen: 'sample',
     states: ['ready', 'loading', 'empty', 'error', 'offline', 'too_old'],

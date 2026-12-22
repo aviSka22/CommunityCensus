@@ -1,0 +1,57 @@
+import { screen } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
+
+import { ForcedStateContext } from '@/design-system/states/forced-state';
+import { size } from '@/design-system/tokens';
+import { SCREENS } from '@/dev/capture/screens';
+import { matrix, renderIn } from '@/dev/render';
+import { translate } from '@/i18n';
+
+import { PAGES } from '../../e2e/screens/pages';
+
+jest.mock('expo-network', () => ({
+  addNetworkStateListener: () => ({ remove: () => undefined }),
+  getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
+}));
+jest.mock('expo-router', () => ({ useRouter: () => ({}) }));
+
+interface Host {
+  readonly props: Readonly<Record<string, unknown>>;
+}
+
+/** The app's own screens, each in the states and with the content of the screenshot matrix. */
+const OWN = PAGES.filter(
+  ({ screen: name, planted }) => !planted && name !== 'sample' && !name.startsWith('gallery-'),
+).flatMap((page) => page.states.map((state) => ({ ...page, name: page.screen, state })));
+
+/** Everything that can be pressed, filled in or switched. */
+const controls = () =>
+  screen.container.queryAll(
+    ({ props }: Host) => typeof props['onClick'] === 'function' || 'onChangeText' in props,
+  ) as unknown as Host[];
+
+describe.each(matrix)('in $language, $theme, $textSize, phone at $phoneScale', (cell) => {
+  it.each(OWN)(
+    '$name, $state ($fixture): worded, named and large enough to press',
+    async (page) => {
+      const Page = SCREENS[page.name];
+      if (Page === undefined) throw new Error(page.name);
+      await renderIn(
+        cell,
+        <ForcedStateContext value={page.state}>
+          <Page fixture={page.fixture} />
+        </ForcedStateContext>,
+      );
+      expect(translate.missing.size).toBe(0);
+      expect(controls().length).toBeGreaterThan(0);
+      for (const { props } of controls()) {
+        expect(props['accessibilityLabel']).toMatch(/\S/);
+        const style = StyleSheet.flatten<ViewStyle>(props['style'] as ViewStyle) ?? {};
+        expect(style.minHeight).toBeGreaterThanOrEqual(size.touchMin);
+        if ('onChangeText' in props) continue;
+        expect(props['accessibilityRole']).toBeTruthy();
+        expect(style.minWidth).toBeGreaterThanOrEqual(size.touchMin);
+      }
+    },
+  );
+});

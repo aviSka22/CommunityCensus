@@ -20,11 +20,17 @@ describe('the cells', () => {
       expect(ready.filter(({ phoneScale }) => phoneScale === 1)).toHaveLength(12);
       expect(ready.filter(({ phoneScale }) => phoneScale === 2)).toHaveLength(4);
     }
-    expect(shots.filter(({ state }) => state !== 'ready').map(nameOf)).toEqual(
-      ['loading', 'empty', 'error', 'offline', 'too_old'].map(
-        (state) => `sample.${state}.default.kn.light.extraLarge.100`,
+    const others = shots.filter(({ state }) => state !== 'ready').map(nameOf);
+    expect(others).toEqual(
+      real.flatMap(({ screen, fixture, states }) =>
+        states
+          .filter((state) => state !== 'ready')
+          .map((state) => `${screen}.${state}.${fixture}.kn.light.extraLarge.100`),
       ),
     );
+    for (const state of ['loading', 'empty', 'error', 'offline', 'too_old']) {
+      expect(others).toContain(`sample.${state}.default.kn.light.extraLarge.100`);
+    }
   });
 
   it('take a leaders’ page on the small phone, and no other page of the app', () => {

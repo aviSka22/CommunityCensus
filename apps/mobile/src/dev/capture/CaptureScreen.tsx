@@ -8,12 +8,12 @@ import {
   SHOWN_STATES,
   type ShownState,
 } from '@/design-system/states/forced-state';
-import { devicePreferences, usePreference, type Preferences } from '@/storage/device-prefs';
+import { devicePreferences, usePreference, type Appearance } from '@/storage/device-prefs';
 
 import { SCREENS } from './screens';
 
 /** The parts of a page's address. All of them are always given. */
-export interface Capture extends Preferences {
+export interface Capture extends Appearance {
   readonly screen: string;
   readonly state: ShownState;
   readonly fixture: string;

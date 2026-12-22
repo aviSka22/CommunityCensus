@@ -5,9 +5,9 @@ import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
 
 import { AppearanceProvider } from '@/design-system/theme/appearance';
 import type { Language } from '@/i18n';
-import { devicePreferences, type Preferences } from '@/storage/device-prefs';
+import { devicePreferences, type Appearance, type Preferences } from '@/storage/device-prefs';
 
-export interface Cell extends Preferences {
+export interface Cell extends Appearance {
   readonly language: Language;
   /** The phone's own text scale. */
   readonly phoneScale: number;

@@ -22,7 +22,8 @@ export type Words =
   | TextKey
   | {
       readonly key: TextKey;
-      readonly values?: Readonly<Record<string, string>>;
+      /** What fills a placeholder can be words of its own, such as a length of time. */
+      readonly values?: Readonly<Record<string, string | Exclude<Words, string>>>;
       /** Chooses the plural form, and fills {{count}}. */
       readonly count?: number;
     }
@@ -63,7 +64,13 @@ export function createTranslator(
 
   const translate = (language: Language, words: Words): string => {
     if (typeof words === 'object' && 'text' in words) return words.text;
-    const { key, values, count } = typeof words === 'string' ? { key: words } : words;
+    const { key, values: given, count } = typeof words === 'string' ? { key: words } : words;
+    const values = Object.fromEntries(
+      Object.entries(given ?? {}).map(([name, value]) => [
+        name,
+        typeof value === 'string' ? value : translate(language, value),
+      ]),
+    );
     const form = (spoken: Language) =>
       count === undefined ? key : `${key}_${pluralForm[spoken](count)}`;
     const filled = count === undefined ? { ...values } : { ...values, count: formatNumber(count) };

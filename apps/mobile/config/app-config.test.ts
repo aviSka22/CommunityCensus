@@ -29,7 +29,7 @@ interface ResolvedConfig extends Record<string, unknown> {
   orientation: string;
   android: { package: string; versionCode: number };
   ios: { bundleIdentifier: string; buildNumber: string };
-  extra: { apiBaseUrl: string };
+  extra: { apiBaseUrl: string; router: Record<string, unknown> };
   _internal: {
     modResults: {
       android: {
@@ -149,6 +149,10 @@ describe('the three variants', () => {
       'NSLocationWhenInUseUsageDescription',
       'NSPhotoLibraryUsageDescription',
     ]);
+  });
+
+  it.each(VARIANTS)('%s: the router adds no page of its own', (variant) => {
+    expect(resolved[variant].extra.router).toMatchObject({ sitemap: false });
   });
 
   it('keep the developer launcher text and local network out of test and real builds', () => {

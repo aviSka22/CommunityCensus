@@ -241,9 +241,9 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [x] 7 Member resolver
 - [x] 8 Network client
 - [x] 9 Session store and first-run rule
-- [ ] 10 Root navigator and gates
+- [x] 10 Root navigator and gates
 - [x] 11 Sign-in event
-- [ ] 12 The four screens
+- [x] 12 The four screens
 - [ ] 13 Wording, tests, flows, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
@@ -264,6 +264,13 @@ Engineering choices made here, each open to change:
 - A second `POST /v1/signin/end` answers `session_expired`: the gate refuses an ended session before the route is reached. It changes nothing, so the phone takes it as done.
 - A refresh token that fell out of `refresh_pending` (more than 10 lost replies) is forgotten, not retired: it opens nothing and ends nothing.
 - A phone that sends the IDs of another number is not believed about its device ID or code either.
+- The phone keeps one more entry, `members.here`: the members who signed in on it, so that a number finds its own IDs again. Every entry names the installation that wrote it, and one of an earlier installation reads as absent.
+- Until everything is held, the member is not signed in: `member.current` is written last, after the sign-in event's handlers. An act whose answer was lost is repeated with its own key.
+- No app lock stands among the start-up gates. Activity 10 names one (S19), but PA-36 took it away, and it wins.
+- When the key store does not answer, the app says so and offers to try again. It never takes silence for "nobody is signed in".
+- A test build can be given another server (`API_BASE_URL`) and one test authority (`TEST_AUTHORITY`) when it is built. A production build takes neither.
+- An unknown link opens the app and its gates, and the router's own list of pages is switched off. The toolchain check of S01 moved to a page of its own that only test builds have; so has the gallery's button. These test pages stand outside the gates.
+- A refused act is said beside its field and not on an error page, so `ScreenStates` no longer asks every screen for one.
 
 Session log (newest first):
 

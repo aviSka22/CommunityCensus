@@ -21,6 +21,7 @@ describe('device preferences', () => {
   it('begins in Kannada, light, at the normal size', () => {
     expect(openPreferences(new Files()).all()).toEqual({
       language: 'kn',
+      languageChosen: 'no',
       theme: 'light',
       textSize: 'normal',
     });
@@ -32,7 +33,7 @@ describe('device preferences', () => {
     store.set('language', 'en');
     store.set('theme', 'phone');
     store.set('textSize', 'extraLarge');
-    expect(openPreferences(files).all()).toEqual({
+    expect(openPreferences(files).all()).toMatchObject({
       language: 'en',
       theme: 'phone',
       textSize: 'extraLarge',

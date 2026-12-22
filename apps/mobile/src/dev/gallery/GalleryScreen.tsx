@@ -1,33 +1,13 @@
-import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
-import { useEffect, useState } from 'react';
-
 import { ListRow } from '@/design-system/components/structure/ListRow';
 import { Screen } from '@/design-system/components/structure/Screen';
 import { TopBar } from '@/design-system/components/structure/TopBar';
 import { LayoutProbe } from '@/design-system/probe/LayoutProbe';
 import { ErrorState } from '@/design-system/states/ErrorState';
 import { OfflineStrip } from '@/design-system/states/OfflineStrip';
+import { useOffline } from '@/services/network-state';
 
 import { AppearanceBar } from './AppearanceBar';
 import { GALLERY, type GalleryPageId } from './pages';
-
-function useOffline(): boolean {
-  const [offline, setOffline] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    const hear = (connected: boolean | undefined) => mounted && setOffline(connected === false);
-    const subscription = addNetworkStateListener((state) => hear(state.isConnected));
-    getNetworkStateAsync().then(
-      (state) => hear(state.isConnected),
-      () => undefined,
-    );
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
-  return offline;
-}
 
 const strip = (offline: boolean) =>
   offline ? <OfflineStrip words="gallery.offline" /> : undefined;

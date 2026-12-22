@@ -17,9 +17,9 @@ jest.mock('expo-network', () => ({
 
 const PAGES = Object.keys(GALLERY) as GalleryPageId[];
 
-/** The inventory of S04: 38 components and 5 screen-state pieces, on the page that shows each. */
+/** The inventory: the 38 components of S04, the app's mark of S05, and 5 screen-state pieces, on the page that shows each. */
 const INVENTORY: Partial<Record<GalleryPageId, readonly string[]>> = {
-  structure: ['TopBar', 'TabBar', 'StepHeader', 'Card', 'ListRow'],
+  structure: ['AppMark', 'TopBar', 'TabBar', 'StepHeader', 'Card', 'ListRow'],
   sheet: ['BottomSheet'],
   dialog: ['Dialog'],
   actions: ['MainButton', 'SecondaryButton', 'TextButton', 'WarningButton'],
@@ -56,10 +56,10 @@ const controls = (): Host[] =>
 
 const spokenNames = () => controls().map(({ props }) => props['accessibilityLabel']);
 
-it('shows all 38 components and the 5 state pieces', () => {
+it('shows all 39 components and the 5 state pieces', () => {
   const { states = [], ...components } = INVENTORY;
   // `Screen`, the scaffold, is what every page stands in.
-  expect(new Set(['Screen', ...Object.values(components).flat()]).size).toBe(38);
+  expect(new Set(['Screen', ...Object.values(components).flat()]).size).toBe(39);
   expect(states).toHaveLength(5);
 });
 

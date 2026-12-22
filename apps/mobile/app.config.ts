@@ -74,7 +74,8 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
       },
     },
     plugins: [
-      ['expo-router', { root: './app' }],
+      // The router's own list of every page is no screen of the app.
+      ['expo-router', { root: './app', sitemap: false }],
       [
         'expo-build-properties',
         {
