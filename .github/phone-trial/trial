@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# For a few hours only: takes the network away and gives it back, starts Maestro at once, and says
-# where Maestro stands when it does not begin.
+# For a few hours only: starts Maestro again and again, and says where it stands when it does not
+# begin. The network is left alone: the first trial hung without it.
 #
 #   .github/phone-trial/trial old out/android
 set -uo pipefail
@@ -9,16 +9,6 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 app=org.example.communitycensus.preview
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
-
-line() {
-  adb shell uiautomator dump /data/local/tmp/window.xml >/dev/null 2>&1
-  adb shell cat /data/local/tmp/window.xml | tr '>' '\n' | grep -oE 'text="Network: [a-z]+' | head -1
-}
-until_says() {
-  local from=$SECONDS
-  until [[ "$(line)" == *"$1"* ]]; do ((SECONDS - from > 20)) && echo "  never $1" && return; done
-  echo "  $1 after $((SECONDS - from)) s"
-}
 
 # A new connection to the emulator's own port, as Maestro makes one. `adb` itself keeps an old one.
 greet() {
@@ -37,53 +27,43 @@ except OSError as error:
 PY
 }
 
-# start <flow> <file for its words>: true when the flow has begun within a minute.
-start() {
+# Where a Maestro stands that has not begun, and then its end.
+examine() {
+  echo "  HANGS with $1. Its words so far:"
+  cut -c1-200 "$2"
+  greet
+  adb devices -l
+  adb shell ps | grep -iE "maestro|adbd|uiautomator|app_process" | cut -c1-120
+  adb forward --list
+  sudo ss -tanp | grep -E ":(5554|5555|5037|7001)\b" | head -20
+  "$JAVA_HOME/bin/jstack" "$started" | grep -vE "^\s+- (locked|None)" |
+    awk 'BEGIN{RS="";ORS="\n\n"} /maestro|dadb|okio|grpc|"main"/' | cut -c1-170 | head -150
+  find "$builds/trial" "$HOME/.maestro" -name "maestro.log" -mmin -5 -print -exec tail -25 {} \; | cut -c1-220
+  adb logcat -d -t 60 | grep -iE "maestro|instrument|package" | cut -c1-200
+  kill -9 "$started"
+}
+
+# run <flow>: one start of Maestro, to its end, or for a minute when it does not begin.
+run() {
+  local words from=$SECONDS
+  words="$(mktemp)"
   "$maestro" test --env "APP_ID=$app" --debug-output "$builds/trial" "$root/apps/mobile/e2e/$1" \
-    >"$2" 2>&1 &
+    >"$words" 2>&1 &
   started=$!
-  local from=$SECONDS
-  while kill -0 "$started" 2>/dev/null; do
-    grep -q "Running on" "$2" && echo "  Maestro began after $((SECONDS - from)) s" && return 0
-    ((SECONDS - from > 60)) && return 1
+  while kill -0 "$started" 2>/dev/null && ! grep -q "Running on" "$words"; do
+    ((SECONDS - from > 60)) && examine "$1" "$words" && return 1
     sleep 1
   done
-  echo "  Maestro ended after $((SECONDS - from)) s" && return 0
+  echo "  began after $((SECONDS - from)) s"
+  wait "$started" || { echo "  ended with $?" && tail -4 "$words" | cut -c1-160; }
 }
 
 adb install -r "$builds/preview-emulator.apk"
-adb shell ip addr show | grep -E "inet |state" | cut -c1-120
-greet
-for round in $(seq 1 14); do
+hangs=0
+for round in $(seq 1 60); do
+  ((SECONDS > 2100)) && break
   echo "== round $round"
-  words="$(mktemp)"
-  start android/network.yaml "$words" || echo "  hangs before the network was touched"
-  wait "$started"
-  "$root/tools/phone/airplane" on
-  until_says off
-  "$root/tools/phone/airplane" off
-  until_says on
-  greet
-  if ((round % 2)); then flow=android/gallery.yaml; else flow=android/network.yaml; fi
-  if start "$flow" "$words"; then
-    wait "$started"
-    tail -3 "$words" | cut -c1-160
-  else
-    echo "  HANGS with $flow. Its words so far:"
-    cat "$words" | cut -c1-200
-    greet
-    adb devices -l
-    adb shell ip addr show | grep -E "inet |state" | cut -c1-120
-    adb shell ps | grep -iE "maestro|adbd|uiautomator|app_process" | cut -c1-120
-    java="$(pgrep -f 'maestro.cli' | head -1)"
-    echo "  java is $java"
-    "$JAVA_HOME/bin/jstack" "$java" | grep -vE "^\s+- (locked|None)" |
-      awk 'BEGIN{RS="";ORS="\n\n"} /maestro|dadb|okio|grpc|"main"/' | cut -c1-170 | head -150
-    find "$builds/trial" "$HOME/.maestro" -name "maestro.log" -mmin -5 -print -exec tail -25 {} \; | cut -c1-220
-    pkill -f 'maestro.cli'
-    wait "$started"
-    echo "  once more:"
-    if start "$flow" "$words"; then wait "$started"; else echo "  HANGS again"; pkill -f 'maestro.cli'; fi
-  fi
+  run android/network.yaml || { hangs=$((hangs + 1)) && echo "  once more:" && run android/network.yaml; }
+  ((hangs >= 4)) && break
 done
-exit 0
+echo "$hangs starts hung in $round rounds"
