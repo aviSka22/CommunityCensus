@@ -12,37 +12,50 @@ permissions:
 
 jobs:
   start:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { api: "37.2", off: -feature -ReadColorBufferDma }
-          - { api: "37.2", off: -feature -GLDirectMem }
-          - { api: "37.2", off: -feature -HasSharedSlotsHostMemoryAllocator }
-          - {
-              api: "37.2",
-              off: "-feature -GLDirectMem,-HasSharedSlotsHostMemoryAllocator",
-            }
-          - { api: "37.0", off: -feature -HasSharedSlotsHostMemoryAllocator }
-          - { api: "36.1", off: "" }
+          - name: keys of its own, so no bar at the bottom
+            before: printf 'hw.mainKeys=yes\n' >>"$HOME/.android/avd/test.avd/config.ini"
+          - name: emulator 13823996
+            build: "13823996"
+          - name: emulator 13823996 with Android 16
+            build: "13823996"
+            api: "36.1"
+          - name: emulator 14214601
+            build: "14214601"
+          - name: canary emulator
+            before: yes | sdkmanager --install emulator --channel=3 >/dev/null
+          - name: swangle
+            gpu: swangle_indirect
+          - name: no sampling of the bar's background
+            after: adb shell setprop debug.sf.region_sampling_period_ns 900000000000000
+          - name: what there is
+            before: cat "$ANDROID_HOME/emulator/source.properties"; sdkmanager --list --channel=3 | grep -iE '^ *emulator|system-images;android-3[67].*x86_64'
     steps:
       - run: |
+          grep Revision "$ANDROID_HOME/emulator/source.properties" || true
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: ${{ matrix.api }}
+          api-level: ${{ matrix.api || '37.2' }}
           arch: x86_64
           target: google_apis
           ram-size: 4096M
           cores: 4
-          emulator-boot-timeout: 240
-          emulator-options: -no-window -gpu swiftshader_indirect ${{ matrix.off }} -no-snapshot -noaudio -no-boot-anim -show-kernel
+          emulator-build: ${{ matrix.build }}
+          pre-emulator-launch-script: ${{ matrix.before }}
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -show-kernel
           script: |
+            ${{ matrix.after || 'true' }}
             sleep 90
-            adb logcat -b crash -d -v brief | grep -v "Bluetooth" | head -60
+            adb logcat -b crash -d -v brief | grep -E "Abort message|Cmdline" | head -40
             adb shell getprop sys.boot_completed
             adb exec-out screencap -p | wc -c
