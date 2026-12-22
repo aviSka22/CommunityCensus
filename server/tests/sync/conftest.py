@@ -1,5 +1,7 @@
 """A server that receives records, and five members whose phones send them."""
 
+import base64
+import json
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -8,16 +10,18 @@ from typing import Any
 import httpx2
 import psycopg
 import pytest
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
-from tools.synthetic.format1_records import Phone, Record, format1_records
+from tools.synthetic.format1_records import Phone, Record, format1_record
 
 from app.core.actor import Actor, acting_as
 from app.core.config import Settings
 from app.core.db import transaction
 from app.core.files import FileStore
-from app.core.receipt_key import public_half, receipt_key
+from app.core.receipt_key import key_id_of, public_half, receipt_key
 from app.core.settings.change import change
 from app.main import create_app
 from app.modules.people.add_member import add_member
@@ -30,11 +34,14 @@ from tests.databases import CensusDatabase
 OPERATOR = Actor("technical", label="synthetic.operator")
 NAME = "Synthetika Udaharane"
 MEMBERS = 5
-SEED = 8
 # Every table that an arrival may write.
 STORED_IN = (
     "submission", "ledger_entry", "receipt_log", "household", "household_version", "person",
-    "person_version", "audit_event",
+    "person_version",
+)  # fmt: skip
+# What the signature stands for, in the order of the signed text.
+_SIGNED = (
+    "record_id", "rev", "payload_hash", "ledger_no", "ledger_epoch", "server_time", "key_id",
 )  # fmt: skip
 
 type Json = dict[str, Any]
@@ -57,14 +64,19 @@ class Sender:
 
     @property
     def alone(self) -> dict[str, str]:
-        """The upload credential and nothing else."""
+        """The upload credential, without a session."""
         return {"X-Upload-Credential": self.credential}
 
+    def record(self, number: int, **changes: Any) -> Record:  # noqa: ANN401
+        """Household ``number`` of this phone. No other phone has it."""
+        record = format1_record(self.phone.member_id.int, number, self.phone, **changes)
+        self.world.sent.append(record)
+        return record
+
     def records(self, count: int) -> list[Record]:
-        """New households. No two senders have one in common."""
-        seed = SEED + self.phone.member_id.int
+        """New households."""
         first, self.made = self.made, self.made + count
-        return list(format1_records(count, seed, self.phone, start=first))
+        return [self.record(number) for number in range(first, self.made)]
 
     def send(
         self, *records: Record | Json, headers: dict[str, str] | None = None
@@ -76,12 +88,12 @@ class Sender:
         )
 
     def answers(self, *records: Record | Json, headers: dict[str, str] | None = None) -> list[Json]:
-        """One for each record, in their order, or the test fails."""
+        """One for each record and in their order, or the test fails."""
         answer = self.send(*records, headers=headers)
         assert answer.status_code == 200, answer.text
         items: list[Json] = answer.json()["items"]
         sent = [
-            record.as_item()["record_id"] if isinstance(record, Record) else record["record_id"]
+            str(record.record_id) if isinstance(record, Record) else record["record_id"]
             for record in records
         ]
         assert [item["record_id"] for item in items] == sent
@@ -98,6 +110,7 @@ class SyncWorld:
     public_key: bytes
     log: LogCapture
     senders: list[Sender] = field(default_factory=list)
+    sent: list[Record] = field(default_factory=list)
 
     def rows(self, query: str, **given: object) -> list[tuple[Any, ...]]:
         with transaction(self.engine) as db:
@@ -108,7 +121,7 @@ class SyncWorld:
         return row
 
     def counts(self) -> dict[str, int]:
-        """How many rows each table holds."""
+        """How many rows each table holds that an arrival writes."""
         return {
             table: count
             for table in STORED_IN
@@ -123,6 +136,7 @@ class SyncWorld:
         )
 
     def set(self, key: str, value: int) -> None:
+        """Seen by the server at once: it reads the table again."""
         with acting_as(OPERATOR):
             change(self.engine, key, value)
         self.app.state.config_table._refresh()
@@ -132,14 +146,15 @@ class SyncWorld:
         with psycopg.connect(self.database.admin) as admin:
             return admin.execute(statement.encode(), given).rowcount
 
-    def sender(self, mobile: str) -> Sender:
+    def sender(self, number: int) -> Sender:
         """A new member, signed in on a phone of their own."""
         with acting_as(OPERATOR):
-            member_id = add_member(self.engine, mobile, NAME, "kn")
-        return self.sign_in(member_id, uuid.uuid4())
+            member_id = add_member(self.engine, f"09{number:08}", NAME, "kn")
+        return self.sign_in(member_id)
 
-    def sign_in(self, member_id: uuid.UUID, install_id: uuid.UUID) -> Sender:
-        """As the routes of the sign-in do it, without the code by SMS."""
+    def sign_in(self, member_id: uuid.UUID) -> Sender:
+        """On a new phone, as the routes do it, but without the code by SMS."""
+        install_id = uuid.uuid4()
         facts = PhoneFacts(install_id, "android", "14", "Synthetic One", "1.4.2", False)
         with transaction(self.engine) as db:
             device = bind_device(db, member_id, facts, Held(None, None, None), Findings())
@@ -153,6 +168,22 @@ class SyncWorld:
             device.upload_credential,
         )
 
+    def signs_for(self, answer: Json, record: Record) -> bool:
+        """The check of a phone, from the words of the answer alone."""
+        receipt = answer["receipt"]
+        signed = "\n".join(["census-receipt-v1", *(str(receipt[name]) for name in _SIGNED)])
+        try:
+            Ed25519PublicKey.from_public_bytes(self.public_key).verify(
+                base64.b64decode(receipt["signature"], validate=True), signed.encode()
+            )
+        except InvalidSignature:
+            return False
+        return (receipt["record_id"], receipt["rev"], receipt["payload_hash"]) == (
+            str(record.record_id),
+            record.rev,
+            record.payload_hash,
+        ) and receipt["key_id"] == key_id_of(self.public_key)
+
 
 @pytest.fixture
 def sync_world(
@@ -163,13 +194,32 @@ def sync_world(
     log_capture: LogCapture,
 ) -> Iterator[SyncWorld]:
     """Five members, each signed in on a phone. After every test the log and the audit trail are
-    searched for what the phones sent and hold.
+    searched for what the phones hold and for what the families said.
     """
     app = create_app(database_settings, file_store=file_store)
     key = public_half(receipt_key(database_settings.receipt_signing_key))
     with TestClient(app) as client:
         world = SyncWorld(app, client, engine, database, key, log_capture)
-        world.senders = [world.sender(f"09{number:08}") for number in range(MEMBERS)]
+        world.senders = [world.sender(number) for number in range(MEMBERS)]
         yield world
-        kept = [value for one in world.senders for value in (one.token, one.credential)]
-        assert [value for value in kept if value in log_capture.text] == []
+        secret = {word for sender in world.senders for word in (sender.token, sender.credential)}
+        secret |= {word for record in world.sent[:200] for word in _words_of(record)}
+        (audited,) = world.one(
+            "SELECT string_agg(concat_ws(' ', subject_type, reason_code, detail::text), ' ')"
+            " FROM audit_event"
+        )
+        assert [word for word in secret if word in world.log.text or word in (audited or "")] == []
+
+
+def _words_of(record: Record) -> Iterator[str]:
+    """What a family said that may stand nowhere but in the register, and the bytes themselves."""
+    yield base64.b64encode(record.payload).decode()[:60]
+    try:
+        content = json.loads(record.payload)
+        spoken = [content["answers"], *(person["answers"] for person in content["persons"])]
+    except (ValueError, KeyError):
+        return
+    for answers in spoken:
+        for code in ("head_name", "name", "mobile", "own_mobile"):
+            if isinstance(answers.get(code), str):
+                yield answers[code]
