@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reference/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changed Places
+         * @description The places and other names that changed, so that a phone asks for no more than that.
+         */
+        get: operations["changed_places"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/signin/end": {
         parameters: {
             query?: never;
@@ -197,6 +217,7 @@ export interface components {
              * @example frozen
              * @example internal_error
              * @example invalid_request
+             * @example list_mismatch
              * @example member_switched_off
              * @example method_not_allowed
              * @example not_allowed
@@ -385,6 +406,97 @@ export interface components {
              * @enum {string}
              */
             platform: "android" | "ios";
+        };
+        /**
+         * Place
+         * @description A place as it is now. The four other IDs are what it lies in, and never change.
+         */
+        Place: {
+            /** Changed In */
+            changed_in: number;
+            /** District Id */
+            district_id: string | null;
+            /** Hobli Id */
+            hobli_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "state" | "district" | "taluk" | "hobli" | "village" | "ward";
+            /** Name En */
+            name_en: string;
+            /** Name Kn */
+            name_kn: string;
+            /**
+             * Parent Id
+             * @description The nearest of them. None for the state
+             */
+            parent_id: string | null;
+            /**
+             * Status
+             * @description A retired place is not offered any more. Its name stays, for earlier records
+             * @enum {string}
+             */
+            status: "active" | "retired";
+            /** Taluk Id */
+            taluk_id: string | null;
+        };
+        /**
+         * PlaceAlias
+         * @description Another name by which a place is found. It is never shown.
+         */
+        PlaceAlias: {
+            /** Alias */
+            alias: string;
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /** Changed In */
+            changed_in: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "retired";
+        };
+        /**
+         * PlaceChanges
+         * @description One page of what changed. A phone puts the pages aside and applies them all at once.
+         */
+        PlaceChanges: {
+            /** Aliases */
+            aliases: components["schemas"]["PlaceAlias"][];
+            /**
+             * Areas
+             * @description In the order of their changes, so a place can come before the one it lies in. One that changed between two pages comes twice: the later one counts
+             */
+            areas: components["schemas"]["Place"][];
+            /** Has More */
+            has_more: boolean;
+            /** List Id */
+            list_id: string;
+            /**
+             * Next After
+             * @description Send it as `after` for the next page
+             */
+            next_after: string | null;
+            /**
+             * Version
+             * @description What the phone has once all pages are applied. The number on the last page counts: a load between two pages raises it
+             */
+            version: number;
         };
         /**
          * ReadyAnswer
@@ -755,6 +867,107 @@ export interface operations {
             };
             /** @description This caller may not do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The database is out of reach */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changed_places: {
+        parameters: {
+            query: {
+                /** @description The list that the phone has */
+                list_id: string;
+                /** @description The version of it that the phone has */
+                since: number;
+                /** @description `next_after` of the page before, on every page but the first */
+                after?: string | null;
+                /** @description Of places and other names together */
+                limit?: number | null;
+            };
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceChanges"];
+                };
+            };
+            /** @description The phone is ahead of this server, or its place in the pages is not one that this server gave. It keeps its list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This server has another list. The phone keeps its own */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
