@@ -1,6 +1,6 @@
 /** @jest-environment node */
-import type { FormDefinition } from '@/services/form-engine';
-import { HIDES_MANDATORY } from '@/services/form-engine/testing';
+import type { FormDefinition, Question } from '@/services/form-engine';
+import { HIDES_MANDATORY, VERSION_1 } from '@/services/form-engine/testing';
 import type { Answer, Answers } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
@@ -171,6 +171,35 @@ describe('a change from Review', () => {
       expect(flow.state().stage).toBe('saved');
     });
   });
+});
+
+it('a question that stands on Review itself holds the household there until it is answered', async () => {
+  const app = await appOn(new PhoneFolder());
+  const { flow, store, world } = app;
+  const asked: Question = {
+    code: 'q001',
+    scope: 'household',
+    step: 'review',
+    type: 'yes_no',
+    core: false,
+    mandatory: true,
+    label: { kn: 'ಮಾದರಿ', en: 'Sample' },
+  };
+  const definition = { ...VERSION_1, version_no: 2, questions: [...VERSION_1.questions, asked] };
+  const startsAt = '2027-01-01T00:00:00Z';
+  world.versions = [{ versionNo: 2, status: 'published', startsAt, definition }];
+  await fillUpTo(app, 'review', familyOf(1));
+  await flow.save();
+  expect(flow.state()).toMatchObject({ page: 'review', look: { at: 'q001', person: null } });
+  expect(problemsOf(flow)).toEqual([['q001', null, 'mandatory_missing']]);
+  // Nothing is being changed: Back leads to the page before, as it always does.
+  flow.back();
+  await quiet();
+  expect(flow.state()).toMatchObject({ page: 'respondent', isChanging: false });
+  await flow.next();
+  flow.answer('q001', 'yes');
+  await flow.save();
+  expect((await lastSaved(store)).answers).toMatchObject({ q001: 'yes' });
 });
 
 describe('a hard check', () => {

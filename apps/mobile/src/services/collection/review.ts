@@ -94,7 +94,7 @@ export function createReviewing(desk: Desk): Reviewing {
       const { atHome } = state();
       for (const page of PAGES) {
         const problems = problemsOn(page, state(), lookups);
-        if (problems.length > 0) return reviewing.stopAt(page, problems, true);
+        if (problems.length > 0) return reviewing.stopAt(page, problems, page !== 'review');
       }
       // The family has changed its mind, and the member came back here without going on from there.
       if (isRefused(state()) || atHome === null || consentAt === null) {
