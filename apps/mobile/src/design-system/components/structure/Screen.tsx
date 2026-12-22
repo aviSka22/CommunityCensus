@@ -1,10 +1,12 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
   type ScrollViewInstance,
+  type ScrollViewProps,
   type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,7 +21,7 @@ export interface ScreenProps {
   /** The practice banner, above everything else. */
   readonly banner?: ReactNode;
   readonly top?: ReactNode;
-  /** The offline strip, under the top bar. */
+  /** The offline strip, under the top bar. It scrolls away with the page. */
   readonly strip?: ReactNode;
   /** The one main action. It stays above the keyboard and above the tab bar. */
   readonly action?: ReactNode;
@@ -28,6 +30,36 @@ export interface ScreenProps {
   readonly scrolls?: boolean;
   readonly children: ReactNode;
   readonly testID?: string;
+}
+
+/**
+ * Where the strip stands. At 200 percent it is as high as the page of a small phone, so it is a
+ * part of what scrolls. When the network goes, it comes where the page stands, to be seen, and
+ * goes to its place at the top when the page moves.
+ */
+function useStrip(isThere: boolean, scroll: RefObject<ScrollViewInstance | null>) {
+  const stands = useRef(0);
+  const came = useRef(0);
+  const height = useRef(0);
+  const [stripAt, setStripAt] = useState(0);
+  useLayoutEffect(() => {
+    if (isThere) {
+      came.current = stands.current;
+      setStripAt(stands.current);
+    } else if (stands.current !== came.current) {
+      // It goes from above what the member reads, which stays where it is.
+      scroll.current?.scrollTo({ y: stands.current - height.current, animated: false });
+    }
+  }, [isThere, scroll]);
+  const onScroll: ScrollViewProps['onScroll'] = ({ nativeEvent }) => {
+    const { y } = nativeEvent.contentOffset;
+    if (y !== stands.current) setStripAt(0);
+    stands.current = y;
+  };
+  const onLayout = ({ nativeEvent }: LayoutChangeEvent) => {
+    height.current = nativeEvent.layout.height;
+  };
+  return { stripAt, onScroll, onLayout };
 }
 
 /** The frame of every screen: safe areas, keyboard, the slots, and the centred column. */
@@ -46,19 +78,21 @@ export function Screen({
   const below = { paddingBottom: insets.bottom };
   const line = { borderColor: color.border };
   const scroll = useRef<ScrollViewInstance>(null);
-  const content = useRef<ViewInstance>(null);
+  const page = useRef<ViewInstance>(null);
   const sight = useMemo<Sight>(
     () => ({
       bring(piece) {
-        if (content.current === null) return;
-        piece.measureLayout(content.current, (_x, y) => {
+        if (page.current === null) return;
+        piece.measureLayout(page.current, (_x, y) => {
           // The gap above it is the one at the top of the page.
-          scroll.current?.scrollTo({ y, animated: false });
+          scroll.current?.scrollTo({ y: y - space.lg, animated: false });
         });
       },
     }),
     [],
   );
+  const hasStrip = strip !== undefined;
+  const { stripAt, onScroll, onLayout } = useStrip(hasStrip, scroll);
 
   return (
     <View
@@ -75,7 +109,7 @@ export function Screen({
     >
       {banner}
       {top}
-      {strip}
+      {scrolls ? null : strip}
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         {scrolls ? (
           <ScrollView
@@ -83,12 +117,23 @@ export function Screen({
             style={styles.fill}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
+            onScroll={onScroll}
           >
-            <AdaptiveColumn>
-              <View ref={content} style={styles.pieces}>
-                <SightContext value={sight}>{children}</SightContext>
-              </View>
-            </AdaptiveColumn>
+            <View ref={page}>
+              {hasStrip ? (
+                <View
+                  onLayout={onLayout}
+                  style={[styles.strip, { transform: [{ translateY: stripAt }] }]}
+                >
+                  {strip}
+                </View>
+              ) : null}
+              <AdaptiveColumn>
+                <View style={styles.pieces}>
+                  <SightContext value={sight}>{children}</SightContext>
+                </View>
+              </AdaptiveColumn>
+            </View>
           </ScrollView>
         ) : (
           <View style={styles.fill}>{children}</View>
@@ -110,8 +155,10 @@ export function Screen({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { flexGrow: 1, paddingVertical: space.lg },
-  pieces: { gap: space.md },
+  content: { flexGrow: 1 },
+  // Drawn over the page while it is not in its place.
+  strip: { zIndex: 1 },
+  pieces: { gap: space.md, paddingVertical: space.lg },
   action: { borderTopWidth: shape.border },
   actionInside: { paddingVertical: space.md, gap: space.sm },
   tabs: { borderTopWidth: shape.border },

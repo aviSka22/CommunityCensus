@@ -302,7 +302,7 @@ What the session saw, in a browser like S04's and not on a phone, in Kannada, Li
 
 This does not replace the look at the emulator's pictures (A13), which waits for CI.
 
-One fault is open; no cell of the matrix shows it. The strip that says there is no network is fixed under the top bar (S04's `Screen`), and at 200 percent it takes five lines. On 320 by 568 it leaves 106 points for a page of the form, 58 for Home and none for Saved, whose reference can then not be seen; on a phone of 360 by 640, less its two bars, Saved keeps 24. Proposed: the strip scrolls away with the page.
+One fault was open when the stage was joined, and is repaired (DEF-11). The strip that says there is no network was fixed under the top bar (S04's `Screen`), and at 200 percent it takes five lines. On 320 by 568 it left 106 points for a page of the form, 58 for Home (none since S09 gave it a second button) and none for Saved, whose reference could then not be seen. The strip is now the first thing of what scrolls. In a browser that leaves 362 points for a page of the form, 184 for Home and 232 for Saved, and the reference is seen. No phone has shown it yet.
 
 For the speed on the reference phone (S12, S21): each typed letter draws the whole household page anew, 49 rows. In a browser on this busy machine a letter took 23 ms (the middle one of 20), and 81 ms with the processor slowed six times. Rows that are drawn only when their own question changes would spare that. Not measured on a phone.
 
