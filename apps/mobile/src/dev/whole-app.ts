@@ -12,7 +12,6 @@ import { tenDigits } from '@/services/auth/mobile';
 import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
-import { VERSION_1 } from '@/services/form-engine/testing';
 import type { LocalStore } from '@/services/local-store/local-store';
 import { progressOf } from '@/services/sending/progress';
 import type { TrustedKeys } from '@/services/sync/keys';
@@ -97,8 +96,6 @@ const front = new Set<() => void>();
 /** The app was behind another one. */
 export const bringToFront = () => act(() => front.forEach((listener) => listener()));
 
-const FORM = { versionNo: 1, status: 'published', startsAt: null, definition: VERSION_1 } as const;
-
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
 let step: Promise<unknown> = Promise.resolve();
@@ -121,7 +118,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.store = phone.startStore(running.auth);
   running.collection = createCollection({
     records: () => running.store.records(),
-    forms: () => ({ versions: () => [FORM], get: () => FORM }),
+    forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
     clock: { now: () => new Date() },
     random: nodeRandom,
