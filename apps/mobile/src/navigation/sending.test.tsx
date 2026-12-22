@@ -87,6 +87,31 @@ describe('Home', () => {
     expect(await records().countWaiting()).toBe(0);
   });
 
+  it('never calls families sent that are in a file that was set aside', async () => {
+    const { phone, server, app } = await homeWith(2);
+    await app.unmount();
+    // At the next start the key store has lost the key of the file (PA-47).
+    phone.keys.delete(`dbkey.${ANNA}`);
+    await openApp(phone, '/', server.keys);
+    await press('carry-on');
+    await settle();
+    // Nothing is in the new file yet, and yet this is no phone without a family.
+    expect(count()).toHaveTextContent('2 families on this phone');
+    expect(status()).toHaveTextContent('2 families not yet sent');
+    await save(1);
+    await settle();
+    expect(server.stored.size).toBe(1);
+    expect(count()).toHaveTextContent('3 families on this phone');
+    expect(status()).toHaveTextContent('2 families not yet sent');
+    // One that waits in the new file is counted once, beside them.
+    phone.census = null;
+    await connect(false);
+    await save(1);
+    await settle();
+    expect(count()).toHaveTextContent('4 families on this phone');
+    expect(status()).toHaveTextContent('3 families not yet sent');
+  });
+
   it('has neither the line nor the button while there is no family', async () => {
     await homeWith(0);
     expect(screen.getByText('No families yet')).toBeOnTheScreen();

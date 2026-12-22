@@ -54,6 +54,8 @@ export interface LocalStore {
   carryOn(): Promise<void>;
   /** The households of who is signed in. Null at a closed gate, and where nobody is. */
   readonly records: () => RecordStore | null;
+  /** How many of theirs wait in files that were set aside, as last counted (PA-47). */
+  readonly keptWaiting: () => number;
 }
 
 /** One member's file, open or not. */
@@ -190,5 +192,11 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     },
 
     records: () => (state.protection === 'open' ? (current?.records ?? null) : null),
+
+    keptWaiting() {
+      if (phone === null || current === null) return 0;
+      const { files: known } = phone.index.of(current.memberId);
+      return known.reduce((sum, { kept, waiting }) => sum + (kept === null ? 0 : waiting), 0);
+    },
   };
 }

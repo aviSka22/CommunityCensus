@@ -11,14 +11,18 @@ export type Counted =
   | {
       readonly state: 'ready';
       readonly all: number;
-      /** Those of them that are not yet at the server. */
+      /**
+       * Those of them that are not yet at the server. They count also in a file that was set aside:
+       * the member saved them, and nothing may call them sent.
+       */
       readonly waiting: number;
     };
 
-async function count(records: RecordStore | null): Promise<Counted> {
+async function count(records: RecordStore | null, kept: number): Promise<Counted> {
   try {
     if (records === null) return { state: 'error' };
-    const { saved: waiting, received, held, secured, trimmed } = await records.countByState();
+    const { saved, received, held, secured, trimmed } = await records.countByState();
+    const waiting = saved + kept;
     return { state: 'ready', all: waiting + received + held + secured + trimmed, waiting };
   } catch {
     return { state: 'error' };
@@ -35,7 +39,7 @@ export function useCounted(): Counted & { readonly readAgain: () => void } {
   const [counted, setCounted] = useState<Counted>({ state: 'loading' });
   const read = useCallback(
     () =>
-      void count(records).then((now) => {
+      void count(records, localStore.keptWaiting()).then((now) => {
         // Someone else may have signed in meanwhile. Their own count is on its way.
         if (localStore.records() === records) setCounted(now);
       }),

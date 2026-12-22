@@ -36,7 +36,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S09: both halves are joined; the self-check screen (activity 11), the flows on emulators (9) and the gate run (12) are being built, and the part that decides what counts as sent is being reviewed by somebody who did not write it. At the same time, in worktrees: S10 to S14 of Phase 2. |
+| Stage and activity | S09: both halves are joined; the self-check screen (activity 11), the flows on emulators (9) and the gate run (12) are being built, and the part that decides what counts as sent was reviewed by somebody who did not write it: no path loses a saved household or calls one sent without a receipt that passed every check; one wrong line on Home is repaired (DEF-12). At the same time, in worktrees: S10 to S14 of Phase 2. |
 | Last green commit and CI run | `ci.yml`: 5d18adf, run 51161790988, all nine jobs. `phone.yml`: none yet. Run 51149152528 (a13739d): on API 24 the app starts, and cipher, writer, backup, hash, record bytes, signature and key store answer ok; the smoke flow stopped at the line about the fonts, two other flows where the network goes. Both were faults of the check and not of the app (8161d17, 3b4acce); the next run has to show it. The image of API 37.2 now keeps its display (ADR-0028), and had too little room for the app (70122a6). With room it passes the smoke flow and follows the network; at 200 percent the probe counts cut texts, most of them spaces at the end of a line (5d18adf), those of the records and Saved pages not yet explained (run 51154938175). The iPhone job is green: a13739d, run 51149152528. |
 
 ## Next action
@@ -64,6 +64,7 @@ Fixed:
   - DEF-07, severity 3, S06: an empty folder listing set a healthy file aside; its records were safe. df88eaa.
   - DEF-08, severity 3, S04: VoiceOver announced no problem, trouble or tick on iPhone. 5fb4189; no iPhone has spoken it yet.
   - DEF-10, severity 1 by its words, S07: a sign-in during Save made a record with every answer empty and closed its draft. 3709978.
+- DEF-12, severity 2, S09, found by the independent review of the sender: Home said "All sent", or "No families yet", while families waited in a file that had been set aside (PA-47). The families were safe and stay counted now; S16 sends them. "never calls families sent that are in a file that was set aside" in `src/navigation/sending.test.tsx`. Fixed in the commit that adds this line.
 
 ## Waiting for the owner
 
