@@ -297,14 +297,14 @@ Results. A<n> counts the [A] criteria from the top. `open` waits for CI; its lin
 - A9 | pass | Every library is in the lockfile; `expo-doctor` 20 of 20, the version check "up to date": 0 problems | `ci.yml`, job `mobile` | e230897 | 51101993542 | 2026-12-22
 - A10 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
 - A11 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
-- A12 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A12 | pass | Both installed on one emulator (API 24); `org.example.communitycensus.dev` and `org.example.communitycensus.preview` listed | `phone.yml`, `tools/phone/android-smoke` | 2d428e7 | 51114863109 | 2026-12-22
 - A13 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
 - A14 | pass | In neither; the fixture that adds it fails the check | `npm test`, `config/checks/update-client.test.ts` | 15247c3 | none | 2026-12-22
 - A15 | pass | 2 of 2 rejected | `npm test`, `eslint/boundaries.test.ts` | 15247c3 | none | 2026-12-22
 - A16 | pass | Identical bytes for one seed; 10,000 of 10,000 numbers synthetic | `uv run pytest ../tools/synthetic` | 15247c3 | none | 2026-12-22
 - A17 | pass | 0 secrets in the files and in the whole history; 0 high or critical advisories (9 medium noted, 2 lockfiles, database of the day); 0 high findings by 180 rules; dummy key found | `tools/scan/secret-scan`; `dependency-scan --offline`; `code-scan` | 15247c3 | none | 2026-12-22
 - A18 | pass | One test that fails on purpose: 1 failed, 453 passed, job `server` and the run red, the other five jobs green. The next commit took the test back | `ci.yml` on push: https://github.com/aviSka22/CommunityCensus/actions/runs/51103011991 | 9b881cd | 51103011991 | 2026-12-22
-- A19 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A19 | pass | Baseline of the preview variant: 15.1 MB on arm64-v8a, 13.5 MB on armeabi-v7a | `phone.yml`, `tools/phone/android-size` | 2d428e7 | 51114863109 | 2026-12-22
 - A20 | pass | 4 of 4 | `uv run pytest -c pyproject.toml ../tools/checks` | 15247c3 | none | 2026-12-22
 - A21 | pass | 2 of 2 | `uv run pytest -c pyproject.toml ../tools/checks` | 15247c3 | none | 2026-12-22
 - A22 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" (billing and the default branch) | 15247c3 | none | 2026-12-22

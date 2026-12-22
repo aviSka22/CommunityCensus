@@ -37,11 +37,11 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S07, activities 11 and 12. At the same time, in worktrees: S08 (three agents), the phone's half of S09, an independent review of S06 and S07, and the work packages of Phase 2. |
-| Last green commit and CI run | `ci.yml`: 8be8400, run 51103927090, all six jobs. `phone.yml`: none yet. Its first run (51082650337): the Android preview variant built, the development variant stopped at an error of the Android checker, now repaired; GitHub had no free Mac for the iPhone job. |
+| Last green commit and CI run | `ci.yml`: 2d428e7, run 51114863199, all six jobs. `phone.yml`: none yet. Run 51114863109: both Android variants build, install and start on API 24, and the three flows of the smoke test do not find their texts; `tools/phone/explain-failure` now writes the reason into the log. The iPhone job has found no free Mac at GitHub, twice. |
 
 ## Next action
 
-[S07](stages/S07-core-form-save.md), activity 11: the records and drafts lines of the toolchain check, the timing marks in the run summary, the fixture `phase1-households-20`, and the flows `core-form-offline-20`, `kill-during-save`, `double-tap-save`, `decline` and `place-kept`. CI runs again: its first green run, S01 activities 7 and 17 and the open criteria of S01 (A10 to A13, A19, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A14, A16, A18, and the rest of activity 1) come first.
+[S07](stages/S07-core-form-save.md), activity 11: the records and drafts lines of the toolchain check, the timing marks in the run summary, the fixture `phase1-households-20`, and the flows `core-form-offline-20`, `kill-during-save`, `double-tap-save`, `decline` and `place-kept`. CI runs again: its first green run, S01 activities 7 and 17 and the open criteria of S01 (A10, A11, A13, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A16, A18, and the rest of activity 1) come first.
 
 ## Open defects
 
@@ -68,6 +68,7 @@ Never archived. Everything a session could not finish alone goes here, and work 
 | What | Needed before | Until then | Where |
 | --- | --- | --- | --- |
 | Scheduled and hand-started CI. GitHub runs both only from the default branch, which is `main`; the owner said not to push to `main`. Needed: make `claude/project-thread-aszziu` the default branch (repository Settings, General, Default branch), or allow `main` to be moved up | S01 A22, S03 A14, then the nightly suites of every stage | The same suites run on pushes to the build branch; the nightly and hand-started runs are recorded as waiting | Part A, row 5; ROADMAP rule 5 |
+| Access to the pictures of the phone jobs. GitHub keeps them on addresses under `blob.core.windows.net`, which this environment's network does not allow. Needed: the environment's network settings, allowed hosts, `*.blob.core.windows.net` | S04 A18 to A22: the session's look at the Kannada pictures of the emulator | The jobs write what a phone shows into their log; the look is done in a browser here | `tools/phone/explain-failure` |
 | The terms of use of the Karnataka boundary files. The owner made the repository public on 2026-12-22, so `data/boundaries/` can now be downloaded by anyone, and nothing supplied with the files says whether they may be passed on (OQ-14). Needed: the terms from KGIS, or the owner's word to keep them public or not. A session removes nothing from the history by itself | Best now; G2 at the latest | The files stay as supplied | OQ-14; `data/boundaries/PROVENANCE.md` |
 | The notice's desk purposes and the frozen list content (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
 | OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | Part A |

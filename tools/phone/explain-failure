@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# After a flow has failed on a running emulator: say in the job's log what the phone shows and what
+# the app and the system complained about. The pictures are in the job's artifact; the log can be
+# read without it.
+#
+#   tools/phone/explain-failure <application id>
+#
+# A job holds synthetic data only, so the texts on its screen may stand in a log.
+set -uo pipefail
+app="$1"
+
+echo "== In front"
+adb shell dumpsys window windows | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' || echo "nothing"
+echo "== The app's process"
+adb shell ps | tr -d '\r' | grep -F "$app" || echo "not running"
+echo "== On the screen"
+adb shell uiautomator dump /data/local/tmp/window.xml >/dev/null 2>&1
+adb shell cat /data/local/tmp/window.xml | grep -oE '(text|content-desc|resource-id)="[^"]+"' | head -60
+echo "== Complaints of the app, and of the system about it"
+adb logcat -d -v time '*:E' 'ReactNativeJS:V' 'ReactNative:W' 'ActivityManager:W' |
+  tr -d '\r' | grep -vE 'libprocessgroup|audio|Bluetooth|Wifi|netmgr' | tail -90 | cut -c1-300
