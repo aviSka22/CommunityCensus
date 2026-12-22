@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
-import { openStoreOn } from '@/services/record-store/testing';
+import { isFormatOne, openStoreOn } from '@/services/record-store/testing';
 import type { RecordContent } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
@@ -19,7 +19,7 @@ async function startOn(phone: PhoneFolder) {
 }
 
 describe('the form that is filled for the flows', () => {
-  it('takes each of the 20 households, and saves what they answered', async () => {
+  it('takes each of the 20 households, and saves what they answered in format 1', async () => {
     const { store, form } = await startOn(new PhoneFolder());
     for (let number = 0; number < 20; number += 1) {
       const household = givenHousehold(number);
@@ -29,7 +29,10 @@ describe('the form that is filled for the flows', () => {
       const [saved] = await store.listRecords();
       const { bytes } = (await store.readRevision(saved?.id ?? '', 1)) ?? {};
       const content = JSON.parse(new TextDecoder().decode(bytes)) as RecordContent;
+      expect(isFormatOne(content)).toBe(true);
       expect(content).toMatchObject({
+        form_version: 1,
+        consent: { notice_version: 1 },
         at_home: household.atHome,
         place: household.place,
         answers: household.answers,

@@ -1,11 +1,13 @@
 /** @jest-environment node */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import Ajv2020 from 'ajv/dist/2020';
-
 import { list } from '@/services/places';
-import { ANNA, BINA, NOW, openStoreOn, syntheticHouseholds } from '@/services/record-store/testing';
+import {
+  ANNA,
+  BINA,
+  isFormatOne,
+  NOW,
+  openStoreOn,
+  syntheticHouseholds,
+} from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Place } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
@@ -13,15 +15,6 @@ import { StorageError } from '@/storage/ports';
 
 import { createCollection, LOW_SPACE_BYTES, TYPING_PAUSE_MS } from './flow';
 import { createTiming } from './timing';
-
-const isFormatOne = new Ajv2020().compile(
-  JSON.parse(
-    readFileSync(
-      join(__dirname, '../../../../../data/reference/record-format/format-1.schema.json'),
-      'utf8',
-    ),
-  ) as object,
-);
 
 /** The first or the last place on every level of the fixed list. */
 function placeAt(end: 0 | -1): Place {
