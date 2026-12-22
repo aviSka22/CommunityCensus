@@ -1,11 +1,12 @@
 import { act, screen } from '@testing-library/react-native';
+import { ScrollView, View } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { answer, chosen, draw, openForm, press } from '@/dev/form-on-phone';
-import { renderIn } from '@/dev/render';
+import { renderIn, type Cell } from '@/dev/render';
 import { familyOf, fillUpTo, HERE, lastSaved, quiet, THERE } from '@/services/collection/testing';
 
-import { SavedView } from './Saved';
+import { SavedView, type SavedViewProps } from './Saved';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: () => undefined }),
@@ -26,6 +27,15 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const ONE = familyOf(1);
+/** The page by itself. */
+const drawSaved = (cell: Partial<Cell>, saved: Partial<SavedViewProps>) => {
+  const none = () => undefined;
+  const given = { saved: { reference: 'K7FM-0001', ownCount: 1 }, offline: false, ...saved };
+  return renderIn(
+    { language: 'en', ...cell },
+    <SavedView {...given} onNext={none} onDone={none} />,
+  );
+};
 
 describe('Saved', () => {
   it.each([
@@ -105,17 +115,22 @@ describe('Saved', () => {
   });
 
   it('says nothing of a count that could not be read, and that the household is safe', async () => {
-    const none = () => undefined;
-    await renderIn(
-      { language: 'en' },
-      <SavedView
-        saved={{ reference: 'K7FM-0001', ownCount: null }}
-        offline={false}
-        onNext={none}
-        onDone={none}
-      />,
-    );
+    await drawSaved({}, { saved: { reference: 'K7FM-0001', ownCount: null } });
     expect(screen.getByText('Saved on this phone')).toBeOnTheScreen();
     expect(screen.queryByText(/^You have added/)).toBeNull();
+  });
+
+  it.each([
+    { size: 'the largest in-app size', phoneScale: 1, moves: 0 },
+    { size: '200 percent', phoneScale: 2, moves: 1 },
+  ])('opens on its own words, below the strip, at $size', async ({ phoneScale, moves }) => {
+    // Nothing is laid out in a test, so the words are told where they stand. Where exactly the
+    // page goes from there is the business of its frame.
+    const measureLayout = View.prototype.measureLayout as jest.Mock;
+    measureLayout.mockImplementation((_page, tell: (x: number, y: number) => void) => tell(0, 500));
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    await drawSaved({ textSize: 'extraLarge', phoneScale }, { offline: true });
+    expect(scrollTo).toHaveBeenCalledTimes(moves);
   });
 });
