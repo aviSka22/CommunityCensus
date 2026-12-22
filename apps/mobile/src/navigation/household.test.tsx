@@ -135,7 +135,10 @@ describe('a household', () => {
     });
     await press('save');
     await user.press(screen.getByTestId('save'));
-    await act(() => jest.advanceTimersByTimeAsync(1700));
+    // Nor does a row of Review lead away: the answer would change under the tick.
+    await press('review-land');
+    expect(screen.getByTestId('step-review')).toBeOnTheScreen();
+    await act(() => jest.advanceTimersByTimeAsync(1200));
     expect(screen.queryByTestId('state-success')).toBeNull();
     expect(screen.queryByTestId('reference')).toBeNull();
     expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled();

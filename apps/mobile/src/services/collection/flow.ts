@@ -259,6 +259,7 @@ export function createCollection(parts: CollectionParts): Collection {
         atHome,
       });
       form = null;
+      dropUnwritten();
       set({ ...CLOSED, stage: 'saved', reference });
     } catch (error) {
       timing.forget();
@@ -268,6 +269,8 @@ export function createCollection(parts: CollectionParts): Collection {
 
   /** From Review to one question. The draft stays at Review: that is where it opens again. */
   function change(page: Page, code: string): void {
+    // While it is being saved, an answer could only change under the tick.
+    if (state.stage !== 'form') return;
     timing.begin('step');
     set({ page, problems: {}, look: { at: code }, isChanging: true });
   }

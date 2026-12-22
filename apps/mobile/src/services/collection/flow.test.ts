@@ -169,6 +169,34 @@ describe('a household from the first question to the tick', () => {
     expect(record?.headName).toBe('\u0C95\u0CCB\u0CB2\u0CBE\u0CB0');
   });
 
+  it('takes no change while it is being saved, and leaves the next form in order', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await fillUpTo(app, 'review');
+    const { save } = store;
+    let during = flow.state();
+    jest.spyOn(store, 'save').mockImplementation(async (...given) => {
+      const saving = save(...given);
+      // A row of Review is tapped while Save is under way.
+      flow.change('household', 'land');
+      during = flow.state();
+      // An answer that comes all the same finds the draft gone.
+      flow.choose('land', 'upto_2_acres');
+      return saving;
+    });
+    await flow.save();
+    await quiet();
+    expect(during).toMatchObject({ stage: 'saving', page: 'review' });
+    expect(flow.state().stage).toBe('saved');
+    const [record] = await store.listRecords();
+    expect(await contentOf(store, record?.id ?? '')).toMatchObject({ answers: { land: null } });
+
+    await flow.start();
+    flow.meetAt('yes');
+    await flow.next();
+    expect(flow.state()).toMatchObject({ page: 'consent', trouble: null });
+  });
+
   it('is one record after two taps on Save', async () => {
     const app = await appOn(new PhoneFolder());
     for (let time = 1; time <= 20; time += 1) {
