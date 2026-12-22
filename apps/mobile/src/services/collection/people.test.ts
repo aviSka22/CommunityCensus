@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { person, question, TODAY, VERSION_1 } from '@/services/form-engine/testing';
 
-import { leftOut, whoCanAnswer } from './people';
+import { givenOf, leftOut, presetRespondent, whoCanAnswer } from './people';
 
 const aged = (id: string, age: number) => person(id, { birth: { age } });
 const idsOf = (persons: readonly { readonly id: string }[]) => persons.map(({ id }) => id);
@@ -32,4 +32,49 @@ it('only the first person is offered to be the head', () => {
   expect(notOffered(relation, 'p1')).toEqual([]);
   expect(notOffered(relation, 'p2')).toEqual(['head']);
   expect(notOffered(question(VERSION_1, 'gender'), 'p2')).toEqual([]);
+});
+
+describe('who answers', () => {
+  const family = (respondent: string | null, headIsAged: number, otherIsAged = 45) => ({
+    answers: { respondent },
+    persons: [
+      person('p1', { relation: 'head', name: 'Sample', birth: { age: headIsAged } }),
+      aged('p2', otherIsAged),
+    ],
+  });
+  const answering = (content: ReturnType<typeof family>) =>
+    givenOf(content, TODAY).answers['respondent'];
+  const chosen = (content: ReturnType<typeof family>) => {
+    const { answers, presets = [] } = presetRespondent(TODAY)(content);
+    return [answers['respondent'], presets];
+  };
+
+  it('is nobody any more who has gone, or who is a child beside a grown-up', () => {
+    expect(answering(family('p2', 40))).toBe('p2');
+    expect(answering(family('p2', 40, 4))).toBeNull();
+    expect(answering(family('p3', 40))).toBeNull();
+    // Where nobody is 18, everyone can (D3).
+    expect(answering(family('p2', 16, 4))).toBe('p2');
+  });
+
+  it('is the head of 18 or over in advance, and never instead of somebody who can', () => {
+    expect(chosen(family(null, 18))).toEqual(['p1', ['respondent']]);
+    expect(chosen(family('p3', 18))).toEqual(['p1', ['respondent']]);
+    expect(chosen(family('p2', 18))).toEqual(['p2', []]);
+    expect(chosen(family(null, 17))).toEqual([null, []]);
+  });
+
+  it('is written down for no reason when nothing changes', () => {
+    const settled = family('p2', 40);
+    expect(presetRespondent(TODAY)(settled)).toBe(settled);
+  });
+});
+
+it('the name of the head is given to both questions that ask for it', () => {
+  const head = person('p1', { relation: 'head', name: 'Sample' });
+  expect(givenOf({ answers: {}, persons: [head] }, TODAY).answers).toMatchObject({
+    head_name: 'Sample',
+  });
+  const nobody = { answers: { head_name: ' ' }, persons: [] };
+  expect(givenOf(nobody, TODAY).answers).toEqual({ head_name: ' ', respondent: null });
 });

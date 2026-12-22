@@ -63,11 +63,11 @@ export interface Desk {
   show(content: DraftContent, change?: Partial<CollectionState>): void;
   /** The day in India, which also moves on while a form is open. */
   today(): string;
-  /** Written down as soon as what came before it is. Only the newest of each `what` is. */
+  /** Written down as soon as all that came before it is. Only the newest of each `what` is. */
   keep(what: string, write: Write): void;
   /**
-   * Shown at once, and written down at once: `kept`, where the storage is told something else. An
-   * act that changes nothing gives back what it was given, and is not written.
+   * Shown at once, and written down at once, with what was still being typed: `kept`, where the
+   * storage is told something else. An act that gives back what it was given is not written.
    */
   act(what: string, act: Act, kept?: Act): void;
   /** Shown at once, and written down after the pause, or when the pause is ended. */
@@ -106,6 +106,8 @@ export function createDesk(parts: CollectionParts): Desk {
         try {
           await write();
         } catch (error) {
+          // Dropped meanwhile: the form is saved or gone, and nobody waits for this any more.
+          if (!unwritten.has(what)) return true;
           set({ trouble: { at: what === DECLINE ? 'decline' : 'answer', isFull: isFull(error) } });
           return false;
         }
@@ -115,6 +117,18 @@ export function createDesk(parts: CollectionParts): Desk {
       return true;
     });
     return writing;
+  }
+
+  const endPauses = () => [...pauses.keys()].forEach((what) => desk.endPause(what));
+
+  /** An answer takes the problem of its own question away, and whoever goes takes theirs. */
+  function showAct(what: string, changed: DraftContent): void {
+    const isHere = (id: string | null) =>
+      id === null || changed.persons.some((one) => one.id === id);
+    const problems = state.problems.filter(
+      ({ question, person }) => keyOf(question, person) !== what && isHere(person),
+    );
+    desk.show(changed, { problems });
   }
 
   const desk: Desk = {
@@ -138,17 +152,20 @@ export function createDesk(parts: CollectionParts): Desk {
     keep(what, write) {
       if (desk.form === null) return;
       const { records, draftId } = desk.form;
+      // Behind all that came before it: the storage gets the acts in the order they were done in.
+      unwritten.delete(what);
       unwritten.set(what, () => write(records, draftId));
       void writeDown();
     },
     act(what, act, kept = act) {
       const changed = act(content);
       if (changed === content) return;
-      desk.show(changed, { problems: [] });
+      endPauses();
+      showAct(what, changed);
       desk.keep(what, (records, draftId) => records.updateDraft(draftId, kept));
     },
     type(what, act) {
-      desk.show(act(content), { problems: [] });
+      showAct(what, act(content));
       clearTimeout(pauses.get(what)?.timer);
       pauses.set(what, { act, timer: setTimeout(() => desk.endPause(what), TYPING_PAUSE_MS) });
     },
@@ -160,7 +177,7 @@ export function createDesk(parts: CollectionParts): Desk {
       desk.keep(what, (records, draftId) => records.updateDraft(draftId, pause.act));
     },
     settle() {
-      for (const what of [...pauses.keys()]) desk.endPause(what);
+      endPauses();
       return writeDown();
     },
     dropUnwritten() {

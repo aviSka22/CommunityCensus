@@ -104,7 +104,7 @@ export interface Collection {
   save(passed?: readonly SoftProblem[]): Promise<void>;
   /** After trouble. */
   tryAgain(): Promise<void>;
-  /** The member leaves the form, or the screen after it. A draft stays, unless it is empty. */
+  /** The member leaves the form, or the screen after it. A draft stays if it holds a family. */
   close(): Promise<void>;
 }
 

@@ -54,15 +54,16 @@ export function createCollection(parts: CollectionParts): Collection {
 
   async function open(): Promise<void> {
     set({ ...CLOSED, stage: 'opening' });
+    const records = parts.records();
+    /** Another member has signed in while this one's file was read. */
+    const isLeft = () => records !== parts.records();
     try {
-      const records = parts.records();
       if (records === null) throw new Error('No store is open.');
       const { draft, definition } =
         (wantsNew ? null : await unfinishedIn(records)) ?? (await newIn(records));
       const place = draft.place ?? (await remembered(records));
       const lastSubCommunity = await records.lastSubCommunity();
-      // Another member has signed in while this one's file was read.
-      if (records !== parts.records()) return set(CLOSED);
+      if (isLeft()) return set(CLOSED);
       const { recordId: draftId, atHome, step, answers, persons, presets } = draft;
       const headId = random.uuid();
       desk.form = { records, draftId, definition, headId };
@@ -72,7 +73,7 @@ export function createCollection(parts: CollectionParts): Collection {
       desk.enter(isPage(step) ? step : 'meeting', { stage: 'form' });
     } catch (error) {
       timing.forget();
-      set({ trouble: { at: 'start', isFull: isFull(error) } });
+      set(isLeft() ? CLOSED : { trouble: { at: 'start', isFull: isFull(error) } });
     }
   }
 
@@ -103,8 +104,11 @@ export function createCollection(parts: CollectionParts): Collection {
     // What still cannot be written was told, and is not in the draft.
     await settle();
     if (desk.form !== left) return;
-    // Back does what the button does: the family said No, and nothing of it stays.
-    if (left !== null && state().trouble === null && isRefused(state())) return forget(desk, left);
+    // Back does what the button does: the family said No, and nothing of it stays. A phone that
+    // cannot erase says so once, and then lets the member leave.
+    if (left !== null && isRefused(state()) && state().trouble?.at !== 'decline') {
+      return forget(desk, left);
+    }
     const isEmpty = state().atHome === null;
     desk.form = null;
     desk.dropUnwritten();
