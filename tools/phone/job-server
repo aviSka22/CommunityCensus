@@ -8,17 +8,21 @@
 #                                                 every build that is kept trusts (PA-49)
 #   tools/phone/job-server start out/server       a new database, three members, the API over TLS
 #   tools/phone/job-server code out/server 2      the newest code of the second member
+#   tools/phone/job-server ask out/server         answers what the server holds, one question a line
+#                                                 (tools/fault-injection/compare says which)
 #   tools/phone/job-server stop out/server
 #
 # The app is built with API_BASE_URL=https://localhost:8443 and
 # TEST_AUTHORITY=<folder>/authority.pem, and with RECEIPT_PUBLIC_KEYS as the list of what is in
 # <folder>/receipt-public.json. <folder>/members holds the three numbers, one a line.
+# JOB_SERVER_PORT puts the server elsewhere: the sync flows have a road of their own between the
+# phone and the server, and the road takes the port that the app knows.
 # Everything else in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
-command="${1:?usage: tools/phone/job-server authority|start|code|stop <folder>}"
+command="${1:?usage: tools/phone/job-server authority|start|code|ask|stop <folder>}"
 folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-readonly command folder root port=8443
+readonly command folder root port="${JOB_SERVER_PORT:-8443}"
 
 fail() { echo "job-server: $*" >&2; exit 1; }
 
@@ -78,7 +82,7 @@ start() {
   [[ -f "$folder/authority.pem" ]] || fail "make the authority first"
   if ask --insecure; then fail "something else answers on port $port"; fi
   umask 077
-  "$root/tools/dev/db-prepare" --fresh communitycensus_phone >"$folder/settings"
+  "$root/tools/dev/db-prepare" --fresh "communitycensus_phone_$port" >"$folder/settings"
   printf 'API_PORT=%s\nTLS_KEY_FILE=%s\nTLS_CERT_FILE=%s\nOPERATOR_ID=phone-job\n' \
     "$port" "$folder/keys/key.pem" "$folder/certificate.pem" >>"$folder/settings"
   # In the place of the key that db-prepare made: the app was built with this one's public half.
@@ -112,6 +116,13 @@ code_of() {
   with_settings "$root/tools/ops/otp-peek" --mobile "$(sed -n "${1:?which member}p" "$folder/members")"
 }
 
+answer_questions() {
+  cd "$root/tools/fault-injection"
+  use_settings
+  PYTHONPATH="$root/server" \
+    exec uv run --locked --quiet --project "$root/server" python compare
+}
+
 stop() {
   [[ -f "$folder/api.pid" ]] || return 0
   kill "$(<"$folder/api.pid")" 2>/dev/null || true
@@ -126,6 +137,7 @@ case "$command" in
   authority) make_authority "${3:-new}" ;;
   start) stop; start ;;
   code) code_of "${3:-}" ;;
+  ask) answer_questions ;;
   stop) stop ;;
   *) fail "unknown command $command" ;;
 esac
