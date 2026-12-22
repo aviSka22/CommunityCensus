@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
@@ -130,6 +133,19 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
     },
   });
   return running;
+}
+
+/**
+ * Loads the pages of the app, and those of a test build that are named. On a machine that does it
+ * for the first time this takes longer than a test may, so a test file calls it outside its tests,
+ * where no limit runs, and below its mocks.
+ */
+export function loadPages(...ofTestBuilds: readonly string[]): void {
+  const folder = join(__dirname, '../../app');
+  const pages = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(
+    (file) => file.endsWith('.tsx') && !file.startsWith('(dev)'),
+  );
+  for (const file of [...pages, ...ofTestBuilds]) jest.requireActual(join(folder, file));
 }
 
 /** The whole app, opened at an address on this phone. */

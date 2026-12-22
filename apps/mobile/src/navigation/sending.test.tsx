@@ -5,6 +5,7 @@ import { choose } from '@/dev/render';
 import {
   bringToFront,
   connect,
+  loadPages,
   openApp,
   press,
   running,
@@ -22,6 +23,7 @@ jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection', () => mockWhole().collection);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+loadPages();
 
 /** A phone where Anna is signed in, and a server that knows her. */
 async function phoneAndServer() {
