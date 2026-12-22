@@ -86,7 +86,8 @@ export function ChoiceRows<Id extends string>({
 }: ChoiceRowsProps<Id>) {
   return (
     <Question {...question}>
-      <View accessibilityRole="radiogroup" testID={testID} style={styles.rows}>
+      {/* Without `collapsable` the rows stand beside this group on Android, and not in it. */}
+      <View accessibilityRole="radiogroup" collapsable={false} testID={testID} style={styles.rows}>
         {options.map(({ id, words }) => (
           <ChoiceRow
             key={id}

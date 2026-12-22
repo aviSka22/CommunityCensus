@@ -79,6 +79,20 @@ describe('choices', () => {
     expect(chosen).toHaveBeenCalledWith('tuesday');
   });
 
+  it('one answer: the rows stay inside their group on Android, where the flows look', async () => {
+    await renderIn(
+      {},
+      <ChoiceRows
+        label="gallery.days"
+        options={DAYS}
+        value={null}
+        onChange={nothing}
+        testID="field-day"
+      />,
+    );
+    expect(screen.getByTestId('field-day')).toHaveProp('collapsable', false);
+  });
+
   it('several answers: a press adds one and takes one away', async () => {
     const changed = jest.fn();
     await renderIn(
