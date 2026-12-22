@@ -135,3 +135,15 @@ export function usableVersion(store: DefinitionStore, now: Date): UsableVersion 
   if (version === undefined) throw new Error('No version of the form is understood.');
   return version;
 }
+
+/**
+ * The versions that are newer than the one in use because this build does not know all that they
+ * ask. They wait for a newer app, and the self-check screen says so.
+ */
+export function newerNotUnderstood(store: DefinitionStore, now: Date): readonly number[] {
+  const used = usableVersion(store, now).versionNo;
+  return store
+    .versions()
+    .filter((version) => version.versionNo > used && !isUnderstood(version))
+    .map(({ versionNo }) => versionNo);
+}

@@ -20,6 +20,7 @@ interface World {
   readonly keys: readonly string[];
   readonly open: readonly number[];
   readonly taken: Readonly<Record<Mark, readonly number[]>>;
+  readonly preview: readonly number[];
   readonly byState: Readonly<Record<SavedRecord['state'], number>>;
   readonly looked: number;
   readonly wrong: number;
@@ -35,6 +36,7 @@ const ONE: World = {
   // The first of the eleven is too old to count, so the middle is 2050 and not 2000.
   open: [100, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500],
   taken: { add_household: [310], step: [90, 70], save: [60, 40, 50] },
+  preview: [30, 10, 20, 40],
   byState: { saved: 1, received: 13, held: 2, secured: 3, trimmed: 4 },
   looked: 24,
   wrong: 0,
@@ -46,6 +48,7 @@ const ANOTHER: World = {
   keys: [],
   open: [],
   taken: { add_household: [], step: [120], save: [80, 90] },
+  preview: [],
   byState: { saved: 5, received: 6, held: 7, secured: 8, trimmed: 9 },
   looked: 35,
   wrong: 1,
@@ -64,6 +67,9 @@ jest.mock('expo-router', () => ({
 jest.mock('@/services/app-info', () => ({
   readAppInfo: () => mockWorld.info,
   readReceiptKeys: () => mockWorld.keys.map((key_id) => ({ key_id })),
+}));
+jest.mock('@/dev/form-preview/step-timing', () => ({
+  stepTiming: { taken: () => ({ step: mockWorld.preview }) },
 }));
 jest.mock('@/services/app-open', () => ({ appOpen: { taken: () => mockWorld.open } }));
 jest.mock('@/services/auth', () => ({
@@ -184,6 +190,7 @@ describe('the self-check screen', () => {
       'timings-add_household': '310 ms (1)',
       'timings-step': '80 ms (2)',
       'timings-save': '50 ms (3)',
+      'timings-preview_step': '25 ms (4)',
       'records-all': '23',
       'records-saved': '1',
       'records-received': '13',

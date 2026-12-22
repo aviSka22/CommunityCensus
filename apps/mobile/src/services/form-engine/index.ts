@@ -30,6 +30,7 @@ export {
   type Step,
 } from './types';
 export {
+  newerNotUnderstood,
   understands,
   usableVersion,
   type DefinitionStore,

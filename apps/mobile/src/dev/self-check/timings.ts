@@ -1,3 +1,4 @@
+import { stepTiming } from '@/dev/form-preview/step-timing';
 import { appOpen } from '@/services/app-open';
 import { collection, MARKS, median, type Mark } from '@/services/collection';
 
@@ -16,7 +17,7 @@ const timeOf = (taken: readonly number[]): string => {
 export const timingForLog = (taken: Readonly<Record<Mark, readonly number[]>>) =>
   MARKS.map((mark) => `timing ${mark} ${taken[mark].length} ${median(taken[mark]) ?? '-'}`);
 
-/** How long four things take on this phone, and in brackets how often each was timed. */
+/** How long five things take on this phone, and in brackets how often each was timed. */
 export const timingsSection: Section = {
   id: 'timings',
   title: 'self_check.timings',
@@ -33,6 +34,12 @@ export const timingsSection: Section = {
         value: timeOf(taken[mark]),
         ok: null,
       })),
+      {
+        id: 'preview_step',
+        words: 'self_check.time_preview_step',
+        value: timeOf(stepTiming.taken().step),
+        ok: null,
+      },
     ]);
   },
 };

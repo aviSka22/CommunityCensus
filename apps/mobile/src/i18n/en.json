@@ -313,6 +313,7 @@
   "self_check.stopped": "Why it stopped",
   "self_check.time_add_household": "Add household",
   "self_check.time_open": "From the start of the app to Home",
+  "self_check.time_preview_step": "Form preview, one step to the next",
   "self_check.time_save": "Save",
   "self_check.time_step": "One step of the form to the next",
   "self_check.time_verify": "Time for one signature (Ed25519), the median",

@@ -11,7 +11,7 @@ import hidesMandatory from './fixtures/form-condition-hides-mandatory.json';
 import mandatoryChange from './fixtures/form-mandatory-change-v2.json';
 import newerFormat from './fixtures/form-newer-format.json';
 import { QUESTION_TYPES, type FormDefinition } from './types';
-import { understands, usableVersion, type StoredVersion } from './understand';
+import { newerNotUnderstood, understands, usableVersion, type StoredVersion } from './understand';
 
 const FORMS = join(__dirname, '../../../../../data/reference/forms');
 const read = (file: string) => JSON.parse(readFileSync(join(FORMS, file), 'utf8')) as unknown;
@@ -171,6 +171,15 @@ describe('the version for a new form', () => {
       used(version(1), version(2), version(at + 3, definition)),
     );
     expect(opened).toEqual([2, 2, 2, 2]);
+  });
+
+  it('leaves the newer ones that wait for a newer app to be told of', () => {
+    const waiting = (...versions: StoredVersion[]) =>
+      newerNotUnderstood({ versions: () => versions }, NOW);
+    expect(waiting(version(1), version(2))).toEqual([]);
+    expect(waiting(version(4, newerFormat), version(1, newerFormat), version(2))).toEqual([4]);
+    // One that is understood and has not begun waits for its day, not for an app.
+    expect(waiting(version(1), version(2, undefined, '2030-01-01T00:00:00Z'))).toEqual([]);
   });
 
   it('is the oldest one on a phone whose clock is years behind, or with everything withdrawn', () => {

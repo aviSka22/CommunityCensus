@@ -58,14 +58,13 @@ export function QuestionPage() {
 export function SoftChecksPage() {
   const language = useLanguage();
   const [open, setOpen] = useState(true);
-  const [head, ...others] = Array.from({ length: 16 }, (_, at) => person(`p${at + 1}`));
   const name = nameOf(heads[0], language);
   const family = {
     ...FAMILY,
     persons: [
       person('p1', { name, relation: 'head', birth: { age: 12 } }),
       person('p2', { name }),
-      ...others.slice(1),
+      ...Array.from({ length: 14 }, (_, at) => person(`p${at + 3}`)),
     ],
   };
   const { soft } = checkAll(VERSION_1, family, TODAY, () => true);

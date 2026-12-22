@@ -9,7 +9,7 @@ import { FormList, FAMILIES } from './FormList';
 import { FormPreview, type FormPreviewProps } from './FormPreview';
 import { formFiles } from './form-files';
 import { everythingAsked, formNamed, formNames } from './forms';
-import { stepLine, stepTiming } from './step-timing';
+import { stepTiming } from './step-timing';
 
 jest.mock('./form-files');
 jest.mock('expo-network', () => ({
@@ -175,9 +175,5 @@ describe('a form that is filled in', () => {
     await waitFor(() => expect(stepTiming.taken().step).toHaveLength(before + 1));
     await press('back');
     await waitFor(() => expect(stepTiming.taken().step).toHaveLength(before + 2));
-    expect(stepLine()).toEqual([
-      'timing-preview-step',
-      expect.stringMatching(/^Form preview, step: \d+ ms, median of \d+$/),
-    ]);
   });
 });

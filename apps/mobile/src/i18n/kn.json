@@ -313,6 +313,7 @@
   "self_check.stopped": "ನಿಂತ ಕಾರಣ",
   "self_check.time_add_household": "ಕುಟುಂಬ ಸೇರಿಸಿ",
   "self_check.time_open": "ಆಪ್ ಆರಂಭದಿಂದ ಮುಖ್ಯ ಪುಟದವರೆಗೆ",
+  "self_check.time_preview_step": "ಫಾರ್ಮ್ ಮುನ್ನೋಟ, ಒಂದು ಹಂತದಿಂದ ಮುಂದಿನ ಹಂತಕ್ಕೆ",
   "self_check.time_save": "ಉಳಿಸಿ",
   "self_check.time_step": "ಒಂದು ಹಂತದಿಂದ ಮುಂದಿನ ಹಂತಕ್ಕೆ",
   "self_check.time_verify": "ಒಂದು ಸಹಿ (Ed25519) ಪರಿಶೀಲಿಸುವ ಸಮಯ, ಮಧ್ಯಮ",
