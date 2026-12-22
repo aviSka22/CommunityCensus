@@ -27,17 +27,20 @@ function newFolder(from?: string): string {
  * of every step before it is done, by name, and what it throws is what happens.
  */
 export class PhoneFolder {
-  folder = newFolder();
+  folder: string;
   readonly keys = new Map<string, string>();
   freeBytes = 1e12;
   hasCipher = true;
   fault: (step: string) => void = () => undefined;
   #isDead = false;
 
+  constructor(folder = newFolder()) {
+    this.folder = folder;
+  }
+
   /** Another phone in the same state. */
   twin(): PhoneFolder {
-    const twin = new PhoneFolder();
-    twin.folder = newFolder(this.folder);
+    const twin = new PhoneFolder(newFolder(this.folder));
     for (const [name, value] of this.keys) twin.keys.set(name, value);
     return twin;
   }

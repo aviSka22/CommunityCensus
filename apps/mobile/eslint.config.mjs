@@ -4,6 +4,7 @@ import prettierConfig from 'eslint-config-prettier';
 
 import boundaries from './eslint/boundaries.mjs';
 import designSystem from './eslint/design-system.mjs';
+import keptRecords from './eslint/kept-records.mjs';
 
 export default defineConfig([
   globalIgnores([
@@ -34,5 +35,6 @@ export default defineConfig([
   { files: ['e2e/screens/run.ts'], rules: { 'no-console': 'off' } },
   ...boundaries,
   ...designSystem,
+  ...keptRecords,
   prettierConfig,
 ]);

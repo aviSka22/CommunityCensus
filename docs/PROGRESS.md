@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S06, activities 2 to 7 done; activity 1 recorded from the libraries' source, its run on the emulator and simulator waits for CI |
+| Stage and activity | S06, activity 10: the gate that opens no collection without a cipher, and its screen. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 94c4e2e. |
 
 ## Next action
 
-[S06](stages/S06-encrypted-store-record-bytes.md), activity 8: the record store service and the move table; then 9 and 10. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22) and S05 (A1, A11, A12) come first.
+[S06](stages/S06-encrypted-store-record-bytes.md), activity 10: the encryption gate and its screen; then 11. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22) and S05 (A1, A11, A12) come first.
 
 ## Open defects
 

@@ -1,3 +1,5 @@
+import type { State } from './moves';
+
 /** The answer to one question, by the type of the question (data/reference/record-format). */
 export type Answer =
   | string
@@ -58,4 +60,57 @@ export interface RecordContent {
   readonly location: Location;
   readonly flags: readonly string[];
   readonly at_home: YesOrNo;
+}
+
+/** An unfinished form. The app never removes one by itself. */
+export interface Draft {
+  readonly recordId: string;
+  readonly formVersion: number;
+  /** Where the form reopens. */
+  readonly step: string;
+  readonly answers: Answers;
+  readonly persons: readonly Person[];
+  readonly place: Place | null;
+  /** The answer to the first question of all, "Where are you meeting this family?" (PA-39). */
+  readonly atHome: YesOrNo | null;
+  /** The time of the first answer to the notice. */
+  readonly consentAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** What the caller of Save adds: the answers as they are to be kept, and what the form decided. */
+export interface FinalAnswers {
+  readonly answers: Answers;
+  /** By the person's ID. The draft gives the persons and their order. */
+  readonly persons: Readonly<Record<string, Answers>>;
+  readonly consent: { readonly at: string; readonly notice_version: number };
+  readonly flags: readonly string[];
+  readonly atHome: YesOrNo;
+}
+
+export interface Revision {
+  readonly recordId: string;
+  readonly rev: number;
+  readonly bytes: Uint8Array;
+  readonly hash: string;
+  readonly formVersion: number;
+  readonly savedAt: string;
+}
+
+/** What Save gives back: the same however often it is asked. */
+export interface Saved extends Revision {
+  readonly reference: string;
+}
+
+/** What a list shows of a saved household without reading its bytes. */
+export interface SavedRecord {
+  readonly id: string;
+  readonly reference: string;
+  readonly state: Exclude<State, 'draft' | 'sending'>;
+  readonly latestRev: number;
+  readonly headName: string | null;
+  readonly villageId: string;
+  readonly firstSavedAt: string;
+  readonly lastSavedAt: string;
 }

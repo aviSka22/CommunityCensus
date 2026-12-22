@@ -1,0 +1,23 @@
+/**
+ * Lets Node itself run the headless parts of the app: `node --import <this file> <a .ts file>`.
+ * Node leaves out the types; this finds the files as the app's own imports name them.
+ */
+import { existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const SOURCE = new URL('../../', import.meta.url);
+const ENDINGS = ['', '.ts', '/index.ts'];
+
+registerHooks({
+  resolve(name, context, next) {
+    if (!/^(@\/|\.\.?\/)/.test(name)) return next(name, context);
+    const wanted = name.startsWith('@/')
+      ? new URL(name.slice(2), SOURCE)
+      : new URL(name, context.parentURL);
+    const ending = ENDINGS.find(
+      (one) => /\.\w+$/.test(wanted.href + one) && existsSync(fileURLToPath(wanted.href + one)),
+    );
+    return next(ending === undefined ? name : wanted.href + ending, context);
+  },
+});

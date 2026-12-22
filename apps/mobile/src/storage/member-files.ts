@@ -16,11 +16,21 @@ export interface MemberFilesParts extends RunnerParts {
   readonly index: DeviceIndex;
 }
 
+/** What the phone keeps, outside a member's file, of the numbers in their references. */
+export interface ReservedReferences {
+  /** A new file's numbers begin above this one. */
+  readonly usedTo: number;
+  reservedTo(): number | null;
+  /** On the storage when it returns. */
+  reserveTo(count: number): Promise<void>;
+}
+
 export interface OpenMember {
   readonly database: Database;
   readonly structure: number;
-  /** A new file's references begin above this one. */
-  readonly referencesUsedTo: number;
+  readonly references: ReservedReferences;
+  /** Counts the records without a receipt, and writes the count where it is read without a key. */
+  noteWaiting(): Promise<void>;
 }
 
 /**
@@ -32,8 +42,6 @@ export type OpenedMember = OpenMember | 'no_answer' | 'newer';
 export interface MemberFiles {
   open(memberId: string): Promise<OpenedMember>;
 }
-
-const WAITING = "SELECT count(*) AS waiting FROM record WHERE state = 'saved'";
 
 /** More households than one file of one collector will hold. */
 const REFERENCES_OF_A_FILE = 10_000;
@@ -143,10 +151,21 @@ export function createMemberFiles(parts: MemberFilesParts): MemberFiles {
         void index
           .change(memberId, (here) => withFile(here, fileNo, { saidCorrupt: true }))
           .catch(() => undefined);
+      const database = createDatabase(connection, noteCorrupt);
+      const reservedTo = () => index.of(memberId).refReservedTo;
       return {
-        database: createDatabase(connection, noteCorrupt),
+        database,
         structure,
-        referencesUsedTo: index.of(memberId).refReservedTo ?? (fileNo - 1) * REFERENCES_OF_A_FILE,
+        references: {
+          usedTo: reservedTo() ?? (fileNo - 1) * REFERENCES_OF_A_FILE,
+          reservedTo,
+          reserveTo: (count) =>
+            index.change(memberId, (here) => ({ ...here, refReservedTo: count })),
+        },
+        async noteWaiting() {
+          const now = await countWaiting(database);
+          await index.change(memberId, (here) => withFile(here, fileNo, { waiting: now }));
+        },
       };
     } catch (error) {
       if (connection !== null) await closeUntouched(files, connection, name, before);
@@ -198,7 +217,10 @@ export function createMemberFiles(parts: MemberFilesParts): MemberFiles {
   };
 }
 
-async function countWaiting(connection: Connection): Promise<number> {
-  const [row] = await connection.all<{ waiting: number }>(WAITING);
+/** Saved records without a receipt. */
+export async function countWaiting(file: Pick<Connection, 'all'>): Promise<number> {
+  const [row] = await file.all<{ waiting: number }>(
+    "SELECT count(*) AS waiting FROM record WHERE state = 'saved'",
+  );
   return row?.waiting ?? 0;
 }

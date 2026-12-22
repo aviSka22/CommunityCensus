@@ -271,8 +271,8 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [x] 5 First-run marker and backup exclusion
 - [x] 6 Schema version 1 and the migration runner
 - [x] 7 Byte format 1, code file, vectors, decision record
-- [ ] 8 Record store service and the move table
-- [ ] 9 Device index
+- [x] 8 Record store service and the move table
+- [x] 9 Device index
 - [ ] 10 The gate and its screen
 - [ ] 11 Tests, rules file, documents
 - [ ] tests written and run; actual results recorded below

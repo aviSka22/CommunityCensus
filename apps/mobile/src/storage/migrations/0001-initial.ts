@@ -1,15 +1,16 @@
 import type { Step } from './runner';
 
 /** An insert that replaces a row removes the old one, and no other trigger is asked. */
-const neverReplaced = (table: string, ...key: readonly string[]) =>
+const neverReplaced = (table: string, sameRow: string) =>
   `CREATE TRIGGER ${table}_never_replaced BEFORE INSERT ON ${table}
-   WHEN EXISTS (SELECT 1 FROM ${table} WHERE ${key.map((one) => `${one} = NEW.${one}`).join(' AND ')})
+   WHEN EXISTS (SELECT 1 FROM ${table} WHERE ${sameRow})
    BEGIN SELECT RAISE(ABORT, 'never replaced'); END`;
 const neverDeleted = (table: string) =>
   `CREATE TRIGGER ${table}_never_deleted BEFORE DELETE ON ${table}
    BEGIN SELECT RAISE(ABORT, 'never deleted'); END`;
-const neverUpdated = (table: string) =>
-  `CREATE TRIGGER ${table}_never_updated BEFORE UPDATE ON ${table}
+const neverUpdated = (table: string, ...columns: readonly string[]) =>
+  `CREATE TRIGGER ${table}_never_updated
+   BEFORE UPDATE ${columns.length > 0 ? `OF ${columns.join(', ')} ` : ''}ON ${table}
    BEGIN SELECT RAISE(ABORT, 'never changed'); END`;
 
 /** The columns are described in docs/data-dictionary.md, "Phone database". */
@@ -46,7 +47,8 @@ export const initial: Step = {
     ) STRICT`,
     'CREATE INDEX record_by_state ON record (state, first_saved_at)',
     neverDeleted('record'),
-    neverReplaced('record', 'id'),
+    neverUpdated('record', 'id', 'reference'),
+    neverReplaced('record', 'id = NEW.id OR reference = NEW.reference'),
     `CREATE TABLE revision (
       record_id TEXT NOT NULL,
       rev INTEGER NOT NULL,
@@ -58,7 +60,7 @@ export const initial: Step = {
     ) STRICT`,
     neverUpdated('revision'),
     neverDeleted('revision'),
-    neverReplaced('revision', 'record_id', 'rev'),
+    neverReplaced('revision', 'record_id = NEW.record_id AND rev = NEW.rev'),
     `CREATE TABLE receipt (
       record_id TEXT NOT NULL,
       rev INTEGER NOT NULL,
@@ -74,7 +76,11 @@ export const initial: Step = {
     ) STRICT`,
     neverUpdated('receipt'),
     neverDeleted('receipt'),
-    neverReplaced('receipt', 'record_id', 'ledger_epoch', 'ledger_no'),
+    neverReplaced(
+      'receipt',
+      `record_id = NEW.record_id AND ledger_epoch = NEW.ledger_epoch
+       AND ledger_no = NEW.ledger_no`,
+    ),
     'CREATE TABLE phone_status (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT',
   ],
 };

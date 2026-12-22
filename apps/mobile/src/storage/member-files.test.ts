@@ -197,7 +197,7 @@ describe.each(kinds)('a file that will not open: %s', (kind) => {
     const keysBefore = new Map(phone.keys);
     const { index, opened } = await restart(phone);
     const fresh = mustBeOpen(opened);
-    expect(fresh.referencesUsedTo).toBe(10);
+    expect(fresh.references.usedTo).toBe(10);
     await putRecord(fresh.database, 'four');
     const after = phone.look();
     expect(after[KEPT]).toBe(before[FILE]);
@@ -335,7 +335,7 @@ describe('a file that is kept aside', () => {
     const { index, opened } = await restart(phone);
     const current = mustBeOpen(opened);
     expect(await idsIn(current.database)).toEqual(['four']);
-    expect(current.referencesUsedTo).toBe(10_000);
+    expect(current.references.usedTo).toBe(10_000);
     expect(index.of(ANNA).files.map(({ fileNo, kept }) => [fileNo, kept !== null])).toEqual([
       [1, true],
       [2, false],
