@@ -32,7 +32,7 @@ export function networkRules({ variant, testAuthority }: NetworkTrust): string |
 `;
   }
   if (variant === 'development') {
-    const hosts = DEVELOPERS_MACHINE.map((host) => `    <domain>${host}</domain>`).join('\n');
+    const hosts = DEVELOPERS_MACHINE.map((host) => `    <domain includeSubdomains="false">${host}</domain>`).join('\n');
     return `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
   <domain-config cleartextTrafficPermitted="true">

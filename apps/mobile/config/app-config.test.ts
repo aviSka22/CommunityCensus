@@ -232,7 +232,11 @@ describe('what a build may talk to', () => {
     expect(rulesOf('production')).toBeUndefined();
 
     const development = networkRules({ variant: 'development', testAuthority: undefined });
-    expect(development?.match(/<domain>[^<]+/g)).toEqual(['<domain>10.0.2.2', '<domain>localhost']);
+    // Android's own checker refuses a release build whose addresses do not say this.
+    expect(development?.match(/<domain[^<]+/g)).toEqual([
+      '<domain includeSubdomains="false">10.0.2.2',
+      '<domain includeSubdomains="false">localhost',
+    ]);
     const preview = networkRules({ variant: 'preview', testAuthority: 'authority.pem' });
     expect(preview).toContain('cleartextTrafficPermitted="false"');
     expect(preview?.match(/src="[^"]+"/g)).toEqual(['src="system"', 'src="@raw/test_authority"']);

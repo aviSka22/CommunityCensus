@@ -37,7 +37,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S07, activities 11 and 12. At the same time, in worktrees: S08 (three agents), the phone's half of S09, an independent review of S06 and S07, and the work packages of Phase 2. |
-| Last green commit and CI run | `ci.yml`: e230897, run 51101993542, all six jobs. `phone.yml`: none yet, its first run is under way. |
+| Last green commit and CI run | `ci.yml`: 8be8400, run 51103927090, all six jobs. `phone.yml`: none yet. Its first run (51082650337): the Android preview variant built, the development variant stopped at an error of the Android checker, now repaired; GitHub had no free Mac for the iPhone job. |
 
 ## Next action
 

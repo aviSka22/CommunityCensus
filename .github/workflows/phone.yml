@@ -56,6 +56,9 @@ jobs:
         with:
           path: ~/.cache/communitycensus-tools
           key: phone-${{ runner.os }}-${{ hashFiles('tools/dev/tools.lock') }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: server/.python-version
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -207,6 +210,9 @@ jobs:
             ~/.cache/communitycensus-tools
             ~/Library/Caches/CocoaPods
           key: phone-${{ runner.os }}-${{ hashFiles('tools/dev/tools.lock', 'apps/mobile/package-lock.json') }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: server/.python-version
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
