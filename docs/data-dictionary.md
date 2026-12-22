@@ -1,6 +1,6 @@
 # Data dictionary
 
-The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
+The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. "Places file" is the list of places that the app carries. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
 - Every time is stored with its zone and set by the server, except `collected_at` and `consent_at`, which are the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
@@ -633,6 +633,92 @@ Neither may ever change: every stored entry is verified by it.
 | `already_counted_check` | Over 7 days old (table from a later stage) |
 
 The stage that creates one of the last three grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
+
+## Places file
+
+`places.db`, which the app carries and copies beside the members' files (S14): one unencrypted SQLite file at **format 1** (`PRAGMA user_version`). It holds no personal data. `tools/load-places/build-bundle` writes it from `data/reference/places/`, the same bytes every time; it is never committed or edited by hand. Its size for the 30,000 made-up places is 10.3 MB, about 3 MB of the download. Every table is `STRICT`.
+
+A place's ID stands once, in `place.id`, as the 16 bytes of the UUID. Every other column names a place by its row number. A row number means something only inside one file, so none ever leaves it (PA-49).
+
+### Places: `place`
+
+Every place of the list, the retired ones too.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `row_id` | integer | no | Primary key. A place stands after the one it lies in |
+| `id` | blob | no | Unique. 16 bytes |
+| `level` | text | no | `state`, `district`, `taluk`, `hobli`, `village` or `ward` |
+| `parent_row` | integer | yes | What it lies in. Empty for the state only. Indexed |
+| `district_row` | integer | yes | Its district; empty for a district and the state |
+| `taluk_row` | integer | yes | Its taluk; empty for a taluk and above |
+| `hobli_row` | integer | yes | Its hobli; only a village and a ward have one |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `status` | text | no | `active` or `retired`. A retired place keeps its name for earlier records and is not offered |
+| `changed_in` | integer | no | The version of the list that last changed it |
+
+### Places: `place_alias`
+
+The other names of a place. They are searched and never shown.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes, the same as on the server |
+| `place_row` | integer | no | Indexed |
+| `alias` | text | no | |
+
+### Places: `place_word`
+
+What the search reads: the word keys ([data-model](architecture/data-model.md), section 7) of each active place. One row for each different word of its two names, and one for each different word of its aliases.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `level` | text | no | Of the place. Primary key: `level`, `taluk_row`, `word_key`, `place_row`, `from_alias` |
+| `taluk_row` | integer | no | Of the place; 0 for a taluk and above |
+| `word_key` | text | no | A second index: `level`, `word_key` |
+| `place_row` | integer | no | |
+| `from_alias` | integer | no | 1: a word of an alias. 0: of a name |
+| `first_word` | integer | no | 1: one of these names begins with it |
+| `district_row` | integer | no | Of the place; 0 for a district and above |
+
+### Places: `place_meta`
+
+One row: which list this is.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `list_id` | text | no | `synthetic-1` until the official list arrives |
+| `version` | integer | no | The highest `changed_in` of the list. The phone asks the server for what changed after it |
+
+### Places: `place_staging`
+
+Empty in the app's own copy. The places of `GET /v1/reference/places`, as they came, until every page is there.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes, as the next four |
+| `level` | text | no | |
+| `parent_id` | blob | yes | |
+| `district_id` | blob | yes | |
+| `taluk_id` | blob | yes | |
+| `hobli_id` | blob | yes | |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `status` | text | no | |
+| `changed_in` | integer | no | |
+
+### Places: `alias_staging`
+
+The same for the aliases of that route.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes |
+| `area_id` | blob | no | 16 bytes |
+| `alias` | text | no | |
+| `status` | text | no | |
+| `changed_in` | integer | no | |
 
 ## Phone database
 

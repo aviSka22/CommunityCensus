@@ -1,0 +1,220 @@
+level,district_name,taluk_name,alias,kind,source,changed_in
+district,Bagalkote,,ಬಾಗಲಕೋಟ,kn_variant,session_awaiting_review,1
+district,Bagalkote,,Bagalkot,older_spelling,boundary_files,1
+district,Ballari,,Bellary,older_spelling,session_awaiting_review,1
+district,Belagavi,,Belgaum,older_spelling,session_awaiting_review,1
+district,Bengaluru North,,Bengaluru Rural,former_name,boundary_files,1
+district,Bengaluru North,,ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ,former_name,session_awaiting_review,1
+district,Bengaluru North,,Bengaluru (Rural),older_spelling,boundary_files,1
+district,Bengaluru North,,Bangalore Rural,older_spelling,session_awaiting_review,1
+district,Bengaluru South,,Ramanagara,former_name,boundary_files,1
+district,Bengaluru South,,ರಾಮನಗರ,former_name,session_awaiting_review,1
+district,Bengaluru South,,Ramanagaram,older_spelling,session_awaiting_review,1
+district,Bengaluru Urban,,Bengaluru (Urban),older_spelling,boundary_files,1
+district,Bengaluru Urban,,Bangalore Urban,older_spelling,session_awaiting_review,1
+district,Bidar,,ಬೀದರ,kn_variant,session_awaiting_review,1
+district,Chamarajanagar,,Chamarajanagara,older_spelling,boundary_files,1
+district,Chamarajanagar,,Chamrajnagar,older_spelling,session_awaiting_review,1
+district,Chikkaballapur,,Chikkaballapura,older_spelling,boundary_files,1
+district,Chikkaballapur,,Chikballapur,older_spelling,session_awaiting_review,1
+district,Chikkamagaluru,,Chikmagalur,older_spelling,session_awaiting_review,1
+district,Chitradurga,,Chitaldrug,former_name,session_awaiting_review,1
+district,Dakshina Kannada,,South Canara,former_name,session_awaiting_review,1
+district,Dakshina Kannada,,South Kanara,former_name,session_awaiting_review,1
+district,Dakshina Kannada,,D.K.,short_form,session_awaiting_review,1
+district,Dakshina Kannada,,ದ.ಕ.,short_form,session_awaiting_review,1
+district,Davanagere,,Davangere,older_spelling,session_awaiting_review,1
+district,Dharwad,,Dharwar,older_spelling,session_awaiting_review,1
+district,Kalaburagi,,Kalburgi,older_spelling,boundary_files,1
+district,Kalaburagi,,Gulbarga,former_name,session_awaiting_review,1
+district,Kodagu,,Coorg,former_name,session_awaiting_review,1
+district,Kolar,,Kolara,older_spelling,boundary_files,1
+district,Mysuru,,Mysore,older_spelling,session_awaiting_review,1
+district,Shivamogga,,Shimoga,older_spelling,session_awaiting_review,1
+district,Tumakuru,,Tumkur,older_spelling,session_awaiting_review,1
+district,Udupi,,Udipi,older_spelling,session_awaiting_review,1
+district,Uttara Kannada,,North Canara,former_name,session_awaiting_review,1
+district,Uttara Kannada,,North Kanara,former_name,session_awaiting_review,1
+district,Uttara Kannada,,U.K.,short_form,session_awaiting_review,1
+district,Uttara Kannada,,ಉ.ಕ.,short_form,session_awaiting_review,1
+district,Vijayapura,,Bijapur,former_name,session_awaiting_review,1
+district,Yadgir,,ಯಾದಗಿರ,kn_variant,session_awaiting_review,1
+taluk,Bagalkote,Bagalkote,ಬಾಗಲಕೋಟ,kn_variant,session_awaiting_review,1
+taluk,Bagalkote,Bagalkote,Bagalkot,older_spelling,session_awaiting_review,1
+taluk,Bagalkote,Ilkal,ಇಲಕಲ್,kn_variant,session_awaiting_review,1
+taluk,Bagalkote,Rabakavi Banahatti,ರಬಕವಿ-ಬನಹಟ್ಟಿ,kn_variant,session_awaiting_review,1
+taluk,Ballari,Ballari,Bellary,older_spelling,session_awaiting_review,1
+taluk,Ballari,Sandur,ಸಂಡೂರ,kn_variant,session_awaiting_review,1
+taluk,Ballari,Sandur,Sonduru,older_spelling,boundary_files,1
+taluk,Ballari,Siruguppa,ಸಿರಗುಪ್ಪ,kn_variant,session_awaiting_review,1
+taluk,Ballari,Siruguppa,Siraguppa,older_spelling,boundary_files,1
+taluk,Belagavi,Belagavi,Belgaum,older_spelling,session_awaiting_review,1
+taluk,Belagavi,Chikkodi,Chikodi,older_spelling,session_awaiting_review,1
+taluk,Belagavi,Kagwad,Kagavada,older_spelling,boundary_files,1
+taluk,Belagavi,Kittur,ಚನ್ನಮ್ಮನ ಕಿತ್ತೂರು,kn_variant,session_awaiting_review,1
+taluk,Belagavi,Kittur,Kitthuru,older_spelling,boundary_files,1
+taluk,Belagavi,Mudalgi,ಮುಡಲಗಿ,kn_variant,session_awaiting_review,1
+taluk,Belagavi,Mudalgi,Mudalagi,older_spelling,boundary_files,1
+taluk,Belagavi,Nippani,Nipani,older_spelling,session_awaiting_review,1
+taluk,Belagavi,Raibag,Raybag,older_spelling,session_awaiting_review,1
+taluk,Belagavi,Ramdurg,Ramadurg,older_spelling,boundary_files,1
+taluk,Belagavi,Savadatti,Saundatti,older_spelling,session_awaiting_review,1
+taluk,Bengaluru North,Doddaballapur,Doddaballapura,older_spelling,boundary_files,1
+taluk,Bengaluru North,Doddaballapur,Dodballapur,older_spelling,session_awaiting_review,1
+taluk,Bengaluru North,Hosakote,Hoskote,older_spelling,boundary_files,1
+taluk,Bengaluru South,Kanakapura,Kanakpura,older_spelling,boundary_files,1
+taluk,Bengaluru South,Ramanagara,Ramanagar,older_spelling,boundary_files,1
+taluk,Bengaluru South,Ramanagara,Ramanagaram,older_spelling,session_awaiting_review,1
+taluk,Bengaluru Urban,Bengaluru East,Bangalore-East,older_spelling,boundary_files,1
+taluk,Bengaluru Urban,Bengaluru North,Bangalore (North),older_spelling,boundary_files,1
+taluk,Bengaluru Urban,Bengaluru South,Bangalore-South,older_spelling,boundary_files,1
+taluk,Bidar,Aurad,ಔರಾದ,kn_variant,session_awaiting_review,1
+taluk,Bidar,Bidar,ಬೀದರ,kn_variant,session_awaiting_review,1
+taluk,Bidar,Chitguppa,ಚಿಟಗುಪ್ಪಾ,kn_variant,session_awaiting_review,1
+taluk,Bidar,Chitguppa,Chittaguppa,older_spelling,boundary_files,1
+taluk,Bidar,Hulsoor,ಹುಲಸೂರು,kn_variant,session_awaiting_review,1
+taluk,Bidar,Hulsoor,Hulasuru,older_spelling,boundary_files,1
+taluk,Bidar,Humnabad,ಹುಮನಾಬಾದ,kn_variant,session_awaiting_review,1
+taluk,Bidar,Humnabad,Homnabad,older_spelling,session_awaiting_review,1
+taluk,Bidar,Kamalnagar,ಕಮಲಾನಗರ,kn_variant,session_awaiting_review,1
+taluk,Bidar,Kamalnagar,Kamalanagara,older_spelling,boundary_files,1
+taluk,Chamarajanagar,Chamarajanagar,Chamarajanagara,older_spelling,boundary_files,1
+taluk,Chamarajanagar,Chamarajanagar,Chamrajnagar,older_spelling,session_awaiting_review,1
+taluk,Chamarajanagar,Hanur,Kollegala(Hanur),older_spelling,boundary_files,1
+taluk,Chamarajanagar,Kollegal,Kollegala,older_spelling,boundary_files,1
+taluk,Chamarajanagar,Yelandur,Yalandur,older_spelling,boundary_files,1
+taluk,Chikkaballapur,Chikkaballapur,Chikballapur,older_spelling,boundary_files,1
+taluk,Chikkaballapur,Chintamani,Chinthamani,older_spelling,boundary_files,1
+taluk,Chikkaballapur,Sidlaghatta,Shidlagatta,older_spelling,boundary_files,1
+taluk,Chikkamagaluru,Chikkamagaluru,Chikmagalur,older_spelling,boundary_files,1
+taluk,Chikkamagaluru,Mudigere,Moodigere,older_spelling,session_awaiting_review,1
+taluk,Chikkamagaluru,Narasimharajapura,ಎನ್.ಆರ್.ಪುರ,short_form,session_awaiting_review,1
+taluk,Chikkamagaluru,Narasimharajapura,N.R. Pura,short_form,session_awaiting_review,1
+taluk,Chitradurga,Chitradurga,Chitaldrug,former_name,session_awaiting_review,1
+taluk,Chitradurga,Molakalmuru,ಮೊಳಕಾಲ್ಮುರು,kn_variant,session_awaiting_review,1
+taluk,Dakshina Kannada,Mangaluru,Mangalore,older_spelling,boundary_files,1
+taluk,Dakshina Kannada,Moodbidri,ಮೂಡಬಿದ್ರಿ,kn_variant,session_awaiting_review,1
+taluk,Dakshina Kannada,Moodbidri,ಮೂಡಬಿದಿರೆ,kn_variant,session_awaiting_review,1
+taluk,Dakshina Kannada,Moodbidri,Mudabidri,older_spelling,boundary_files,1
+taluk,Dakshina Kannada,Moodbidri,Moodabidri,older_spelling,session_awaiting_review,1
+taluk,Dakshina Kannada,Mulki,ಮುಲ್ಕಿ,kn_variant,session_awaiting_review,1
+taluk,Dakshina Kannada,Sullia,Sulya,older_spelling,boundary_files,1
+taluk,Dakshina Kannada,Ullal,Ullala,older_spelling,boundary_files,1
+taluk,Davanagere,Davanagere,Davangere,older_spelling,session_awaiting_review,1
+taluk,Davanagere,Jagalur,Jagaluru,older_spelling,boundary_files,1
+taluk,Davanagere,Nyamathi,Nyamati,older_spelling,boundary_files,1
+taluk,Dharwad,Alnavar,ಅಳ್ನಾವರ್,kn_variant,session_awaiting_review,1
+taluk,Dharwad,Alnavar,Alnavara,older_spelling,boundary_files,1
+taluk,Dharwad,Dharwad,Dharwar,older_spelling,session_awaiting_review,1
+taluk,Dharwad,Hubballi,Hubli,older_spelling,boundary_files,1
+taluk,Dharwad,Hubballi Urban,Hubballi Nagara,older_spelling,boundary_files,1
+taluk,Dharwad,Hubballi Urban,Hubli Urban,older_spelling,session_awaiting_review,1
+taluk,Dharwad,Kalghatgi,Kalgatgi,older_spelling,boundary_files,1
+taluk,Gadag,Lakshmeshwar,Laxmeshwar,older_spelling,boundary_files,1
+taluk,Gadag,Nargund,Naragund,older_spelling,boundary_files,1
+taluk,Gadag,Ron,Rona,older_spelling,boundary_files,1
+taluk,Hassan,Arsikere,Arasikere,older_spelling,session_awaiting_review,1
+taluk,Hassan,Channarayapatna,C.R. Patna,short_form,session_awaiting_review,1
+taluk,Hassan,Holenarasipur,Holenarasipura,older_spelling,boundary_files,1
+taluk,Hassan,Sakleshpur,Sakleshpura,older_spelling,boundary_files,1
+taluk,Hassan,Sakleshpur,Sakaleshapura,older_spelling,session_awaiting_review,1
+taluk,Haveri,Byadgi,Byadagi,older_spelling,boundary_files,1
+taluk,Haveri,Hangal,ಹಾನಗಲ್ಲ,kn_variant,session_awaiting_review,1
+taluk,Haveri,Hirekerur,ಹಿರೇಕೆರೂರ,kn_variant,session_awaiting_review,1
+taluk,Haveri,Ranebennur,ರಾಣೆಬೆನ್ನೂರು,kn_variant,session_awaiting_review,1
+taluk,Haveri,Ranebennur,Ranibennur,older_spelling,session_awaiting_review,1
+taluk,Haveri,Rattihalli,ರಟ್ಟಿಹಳ್ಳಿ,kn_variant,session_awaiting_review,1
+taluk,Haveri,Rattihalli,Ratteehalli,older_spelling,boundary_files,1
+taluk,Haveri,Shiggaon,ಶಿಗ್ಗಾವಿ,kn_variant,session_awaiting_review,1
+taluk,Haveri,Shiggaon,ಶಿಗ್ಗಾಂವ,kn_variant,session_awaiting_review,1
+taluk,Kalaburagi,Afzalpur,ಅಫಜಲ್ಪುರ,kn_variant,session_awaiting_review,1
+taluk,Kalaburagi,Jevargi,Jewargi,older_spelling,session_awaiting_review,1
+taluk,Kalaburagi,Kalaburagi,Gulbarga,older_spelling,boundary_files,1
+taluk,Kalaburagi,Kamalapur,Kamalapura,older_spelling,boundary_files,1
+taluk,Kalaburagi,Sedam,Seram,older_spelling,session_awaiting_review,1
+taluk,Kalaburagi,Shahabad,ಶಹಾಬಾದ,kn_variant,session_awaiting_review,1
+taluk,Kalaburagi,Shahabad,Shahbadha,older_spelling,boundary_files,1
+taluk,Kodagu,Kushalnagar,Kushalanagara,older_spelling,boundary_files,1
+taluk,Kodagu,Kushalnagar,Fraserpet,former_name,session_awaiting_review,1
+taluk,Kodagu,Madikeri,Mercara,former_name,session_awaiting_review,1
+taluk,Kodagu,Ponnampet,Ponnampete,older_spelling,boundary_files,1
+taluk,Kodagu,Somwarpet,Somavarapete,older_spelling,boundary_files,1
+taluk,Kodagu,Virajpet,Virarajendrapet,former_name,session_awaiting_review,1
+taluk,Kolar,Bangarapet,Bowringpet,former_name,session_awaiting_review,1
+taluk,Kolar,KGF (Kolar Gold Fields),ಕೆಜಿಎಫ್,kn_variant,session_awaiting_review,1
+taluk,Kolar,KGF (Kolar Gold Fields),ಕೋಲಾರ ಚಿನ್ನದ ಗಣಿ,kn_variant,session_awaiting_review,1
+taluk,Kolar,KGF (Kolar Gold Fields),K.G.F,older_spelling,boundary_files,1
+taluk,Kolar,Mulbagal,Mulabagilu,older_spelling,boundary_files,1
+taluk,Kolar,Srinivaspur,Srinivaspura,older_spelling,boundary_files,1
+taluk,Koppal,Gangavati,Gangavathi,older_spelling,boundary_files,1
+taluk,Koppal,Kukanoor,ಕುಕನೂರ,kn_variant,session_awaiting_review,1
+taluk,Koppal,Kukanoor,Kukanuru,older_spelling,boundary_files,1
+taluk,Koppal,Yelburga,ಯಲಬುರ್ಗ,kn_variant,session_awaiting_review,1
+taluk,Mandya,Krishnarajpet,ಕೆ.ಆರ್.ಪೇಟೆ,short_form,session_awaiting_review,1
+taluk,Mandya,Krishnarajpet,K.R. Pet,short_form,session_awaiting_review,1
+taluk,Mandya,Krishnarajpet,K.R. Pete,short_form,session_awaiting_review,1
+taluk,Mandya,Krishnarajpet,Krishnarajapete,older_spelling,session_awaiting_review,1
+taluk,Mandya,Pandavapura,Pandavpura,older_spelling,boundary_files,1
+taluk,Mandya,Srirangapatna,Seringapatam,former_name,session_awaiting_review,1
+taluk,Mysuru,Heggadadevanakote (H.D. Kote),ಹೆಚ್.ಡಿ.ಕೋಟೆ,kn_variant,session_awaiting_review,1
+taluk,Mysuru,Heggadadevanakote (H.D. Kote),Heggadadevanakote,older_spelling,boundary_files,1
+taluk,Mysuru,Krishnarajanagara,ಕೆ.ಆರ್.ನಗರ,short_form,session_awaiting_review,1
+taluk,Mysuru,Krishnarajanagara,K.R.Nagar,older_spelling,boundary_files,1
+taluk,Mysuru,Mysuru,Mysore,older_spelling,session_awaiting_review,1
+taluk,Mysuru,Piriyapatna,Periyapatna,older_spelling,session_awaiting_review,1
+taluk,Mysuru,Saragur,Saraguru,older_spelling,boundary_files,1
+taluk,Mysuru,T. Narasipur,ಟಿ. ನರಸೀಪುರ,kn_variant,session_awaiting_review,1
+taluk,Mysuru,T. Narasipur,ತಿರುಮಕೂಡಲು ನರಸೀಪುರ,kn_variant,session_awaiting_review,1
+taluk,Mysuru,T. Narasipur,T.Narasipura,older_spelling,boundary_files,1
+taluk,Mysuru,T. Narasipur,Tirumakudalu Narasipura,older_spelling,session_awaiting_review,1
+taluk,Raichur,Arakera,ಅರಕೇರ,kn_variant,session_awaiting_review,1
+taluk,Raichur,Devadurga,Devdurga,older_spelling,boundary_files,1
+taluk,Raichur,Devadurga,Deodurga,older_spelling,session_awaiting_review,1
+taluk,Raichur,Lingsugur,ಲಿಂಗಸೂಗೂರು,kn_variant,session_awaiting_review,1
+taluk,Raichur,Lingsugur,Lingasugur,older_spelling,boundary_files,1
+taluk,Raichur,Manvi,ಮಾನವಿ,kn_variant,session_awaiting_review,1
+taluk,Raichur,Sirwar,Sirivara,older_spelling,boundary_files,1
+taluk,Shivamogga,Bhadravati,Bhadravathi,older_spelling,boundary_files,1
+taluk,Shivamogga,Hosanagara,Hosanagar,older_spelling,boundary_files,1
+taluk,Shivamogga,Sagar,Sagara,older_spelling,boundary_files,1
+taluk,Shivamogga,Shivamogga,Shimoga,older_spelling,boundary_files,1
+taluk,Shivamogga,Thirthahalli,Tirthahalli,older_spelling,session_awaiting_review,1
+taluk,Tumakuru,Chiknayakanahalli,Chikkanayakanahalli,older_spelling,session_awaiting_review,1
+taluk,Tumakuru,Chiknayakanahalli,C.N. Halli,short_form,session_awaiting_review,1
+taluk,Tumakuru,Sira,Shira,older_spelling,session_awaiting_review,1
+taluk,Tumakuru,Tumakuru,Tumkur,older_spelling,boundary_files,1
+taluk,Udupi,Brahmavar,Bramhavara,older_spelling,boundary_files,1
+taluk,Udupi,Byndoor,Bynduru,older_spelling,boundary_files,1
+taluk,Udupi,Byndoor,Baindur,older_spelling,session_awaiting_review,1
+taluk,Udupi,Kapu,Kaup,older_spelling,session_awaiting_review,1
+taluk,Udupi,Kundapura,Kundapur,older_spelling,boundary_files,1
+taluk,Udupi,Kundapura,Coondapoor,older_spelling,session_awaiting_review,1
+taluk,Udupi,Udupi,Udipi,older_spelling,session_awaiting_review,1
+taluk,Uttara Kannada,Dandeli,Dandelli,older_spelling,boundary_files,1
+taluk,Uttara Kannada,Honnavar,Honavar,older_spelling,session_awaiting_review,1
+taluk,Uttara Kannada,Joida,ಜೊಯಿಡಾ,kn_variant,session_awaiting_review,1
+taluk,Uttara Kannada,Joida,Supa,former_name,session_awaiting_review,1
+taluk,Uttara Kannada,Sirsi,Shirasi,older_spelling,session_awaiting_review,1
+taluk,Vijayanagara,Harapanahalli,Harpanahalli,older_spelling,session_awaiting_review,1
+taluk,Vijayanagara,Hoovina Hadagali,ಹೂವಿನ ಹಡಗಲಿ,kn_variant,session_awaiting_review,1
+taluk,Vijayanagara,Hoovina Hadagali,Hadagali,older_spelling,boundary_files,1
+taluk,Vijayanagara,Hosapete,Hospet,older_spelling,boundary_files,1
+taluk,Vijayapura,Alamel,Alamela,older_spelling,boundary_files,1
+taluk,Vijayapura,Babaleshwar,Babaleshwara,older_spelling,boundary_files,1
+taluk,Vijayapura,Basavana Bagewadi,Basavan Bagewadi,older_spelling,boundary_files,1
+taluk,Vijayapura,Chadchan,Chadachana,older_spelling,boundary_files,1
+taluk,Vijayapura,Kolhar,ಕೋಲ್ಹಾರ,kn_variant,session_awaiting_review,1
+taluk,Vijayapura,Kolhar,Kolhara,older_spelling,boundary_files,1
+taluk,Vijayapura,Talikote,ತಾಳಿಕೋಟಿ,kn_variant,session_awaiting_review,1
+taluk,Vijayapura,Talikote,Talikota,older_spelling,session_awaiting_review,1
+taluk,Vijayapura,Tikota,ತಿಕೋಟ,kn_variant,session_awaiting_review,1
+taluk,Vijayapura,Vijayapura,Bijapur,older_spelling,boundary_files,1
+taluk,Yadgir,Gurmitkal,ಗುರುಮಿಠಕಲ್,kn_variant,session_awaiting_review,1
+taluk,Yadgir,Gurmitkal,Gurumithakala,older_spelling,boundary_files,1
+taluk,Yadgir,Hunasagi,Hunisigi,older_spelling,boundary_files,1
+taluk,Yadgir,Shorapur,ಶೋರಾಪುರ,kn_variant,session_awaiting_review,1
+taluk,Yadgir,Shorapur,Surapura,older_spelling,session_awaiting_review,1
+taluk,Yadgir,Shorapur,Surpur,older_spelling,session_awaiting_review,1
+taluk,Yadgir,Wadagera,ವಡಗೇರ,kn_variant,session_awaiting_review,1
+taluk,Yadgir,Wadagera,Vadagera,older_spelling,boundary_files,1
+taluk,Yadgir,Yadgir,ಯಾದಗಿರ,kn_variant,session_awaiting_review,1
