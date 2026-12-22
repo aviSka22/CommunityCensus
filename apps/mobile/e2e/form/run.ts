@@ -19,7 +19,7 @@ import { around, fateOf, FIRST_AIM, steer, type Fate, type Held } from './kills.
 import { closeApp, restartPhone, spotOf, tap, tapAndKill, tapTwice, withApp } from './phone.ts';
 import type { Spot, Timing } from './said.ts';
 
-const MAESTRO = process.env['MAESTRO'] ?? 'maestro';
+const MAESTRO = path.join(import.meta.dirname, '../../../../tools/phone/maestro');
 const DOUBLE_TAPS = Number(process.env['FORM_DOUBLE_TAPS'] ?? 20);
 const KILLS = Number(process.env['FORM_KILLS'] ?? 100);
 /** Two taps so close together are a double tap (S07). Slower pairs are not counted. */
@@ -188,8 +188,8 @@ async function main(): Promise<number> {
       const maestro = (flows: readonly Flow[]) => {
         const file = path.join(folder, `${name}-${(runs += 1)}.yaml`);
         writeFileSync(file, asOneRun(appId, import.meta.dirname, flows));
-        const given = ['--env', `APP_ID=${appId}`, '--debug-output', path.join(folder, 'maestro')];
-        execFileSync(MAESTRO, ['test', ...given, file], { stdio: 'inherit' });
+        const given = [path.join(folder, 'maestro'), '--env', `APP_ID=${appId}`, file];
+        execFileSync(MAESTRO, given, { stdio: 'inherit' });
       };
       try {
         report(`- ${name}: ${await CHECKS[name]?.({ appId, maestro })}`);

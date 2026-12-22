@@ -3,18 +3,14 @@
 # within 5 seconds.
 #
 #   tools/phone/network-flows org.example.communitycensus.preview out/android/maestro
-#
-# MAESTRO names another program to use as Maestro, for the test of this script.
 set -euo pipefail
 app_id="$1"
 debug="$(mkdir -p "$2" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id debug root
-maestro="${MAESTRO:-$("$root/tools/dev/fetch-tool" maestro)}"
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
 flow() {
-  "$maestro" test --env "APP_ID=$app_id" --debug-output "$debug" "$root/apps/mobile/e2e/$1"
+  "$root/tools/phone/maestro" "$debug" --env "APP_ID=$app_id" "$root/apps/mobile/e2e/$1"
 }
 
 # What stands on the screen now, a line for each part of it. An empty answer is no look at all.

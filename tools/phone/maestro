@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Run flows with the pinned Maestro, as every phone job does it.
+
+    tools/phone/maestro <folder for what it writes> --env APP_ID=... <flow>...
+
+After a flow that failed, the job's log says at which step, and what was on the screen then.
+
+Maestro has no limit for its own start: on Android 7 one said nothing until GitHub ended the job,
+almost two hours later. So a start that comes to no flow in time is ended here, with what can be
+known of it in the log, and is made once more. No step has run by then, so no check is tried twice.
+A flow that has begun has one limit, and a second try in no case.
+
+MAESTRO names another program to use as Maestro, for the tests. MAESTRO_START_SECONDS and
+MAESTRO_FLOW_SECONDS set other limits.
+"""
+
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ON_MAC = sys.platform == "darwin"
+# What Maestro says when it has reached the phone, before the first step of a flow.
+REACHED = "Running on "
+# On a Mac it builds up its helper on the simulator first, which has taken minutes.
+START_SECONDS = float(os.environ.get("MAESTRO_START_SECONDS", "660" if ON_MAC else "90"))
+# The longest run enters twenty households through the real screens.
+FLOW_SECONDS = float(os.environ.get("MAESTRO_FLOW_SECONDS", "1800"))
+TIMED_OUT = 124
+CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
+
+
+def say(line: str) -> None:
+    print(line, flush=True)
+
+
+def environment() -> dict[str, str]:
+    given = {
+        "MAESTRO_CLI_NO_ANALYTICS": "1",
+        "MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED": "true",
+    }
+    if ON_MAC:
+        # In milliseconds. Its own limit for that helper was not enough on GitHub's Mac.
+        given["MAESTRO_DRIVER_STARTUP_TIMEOUT"] = "600000"
+    return {**os.environ, **given}
+
+
+def end(run: subprocess.Popen[bytes]) -> None:
+    """Ends Maestro and whatever it has started."""
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(run.pid, how)
+            run.wait(timeout=10)
+        except ProcessLookupError:
+            break
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def tell(title: str, command: list[str]) -> None:
+    """What a program says, in the log. It may be missing, or hang as well."""
+    say(f"== {title}")
+    try:
+        done = subprocess.run(
+            command, capture_output=True, text=True, timeout=20, check=False, errors="replace"
+        )
+        say((done.stdout + done.stderr).strip())
+    except (OSError, subprocess.TimeoutExpired) as error:
+        say(f"no answer: {type(error).__name__}")
+
+
+def explain(run: subprocess.Popen[bytes], folder: Path) -> None:
+    """Where a Maestro stands that does not go on."""
+    jstack = Path(os.environ.get("JAVA_HOME", "")) / "bin" / "jstack"
+    tell("Its threads", [str(jstack) if jstack.is_file() else "jstack", str(run.pid)])
+    logs = sorted(folder.rglob("maestro.log"), key=lambda file: file.stat().st_mtime_ns)
+    say("== The end of its own log")
+    for log in logs[-1:]:
+        for line in log.read_text("utf-8", errors="replace").splitlines()[-60:]:
+            say(CODE.sub("(six digits)", line))
+    if ON_MAC:
+        tell("The simulators", ["xcrun", "simctl", "list", "devices", "booted"])
+    else:
+        tell("The phones", ["adb", "devices", "-l"])
+
+
+def once(command: list[str], folder: Path) -> tuple[int, bool]:
+    """How one Maestro ended, and whether it had reached the phone."""
+    run = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env=environment(),
+        start_new_session=True,
+    )
+    reached = threading.Event()
+
+    def repeat() -> None:
+        for said in run.stdout or ():
+            line = said.decode("utf-8", errors="replace")
+            say(line.rstrip("\n"))
+            if line.startswith(REACHED):
+                reached.set()
+
+    reader = threading.Thread(target=repeat, daemon=True)
+    reader.start()
+    try:
+        began = time.monotonic()
+        while run.poll() is None and not reached.wait(0.05):
+            if time.monotonic() - began > START_SECONDS:
+                say(f"MAESTRO HANGS: it reached no phone within {START_SECONDS:g} seconds")
+                explain(run, folder)
+                return TIMED_OUT, False
+        try:
+            result = run.wait(timeout=FLOW_SECONDS)
+        except subprocess.TimeoutExpired:
+            say(f"MAESTRO HANGS: a flow took more than {FLOW_SECONDS:g} seconds")
+            explain(run, folder)
+            return TIMED_OUT, True
+        reader.join(timeout=10)
+        return result, reached.is_set()
+    finally:
+        end(run)
+
+
+def main(out: str, *given: str) -> int:
+    folder = Path(out).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    program = (
+        os.environ.get("MAESTRO")
+        or subprocess.run(
+            [HERE / "../dev/fetch-tool", "maestro"], stdout=subprocess.PIPE, text=True, check=True
+        ).stdout.strip()
+    )
+    command = [program, "test", "--debug-output", str(folder), *given]
+    with tempfile.TemporaryDirectory() as began:
+        result, has_reached = once(command, folder)
+        if result == TIMED_OUT and not has_reached:
+            say("MAESTRO STARTED AGAIN: no step of a flow had run")
+            result, _ = once(command, folder)
+        if result:
+            subprocess.run([HERE / "flow-failures", folder, began], check=False)
+    return result
+
+
+if __name__ == "__main__":
+    if not sys.argv[2:]:
+        sys.exit(__doc__)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    sys.exit(main(*sys.argv[1:]))

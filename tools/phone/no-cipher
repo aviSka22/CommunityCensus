@@ -9,7 +9,5 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly builds root
 
 adb install -r "$builds/preview-emulator.apk"
-maestro="$("$root/tools/dev/fetch-tool" maestro)"
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
-"$maestro" test --env APP_ID=org.example.communitycensus.preview --debug-output "$builds/maestro" \
+"$root/tools/phone/maestro" "$builds/maestro" --env APP_ID=org.example.communitycensus.preview \
   "$root/apps/mobile/e2e/android/no-cipher.yaml"

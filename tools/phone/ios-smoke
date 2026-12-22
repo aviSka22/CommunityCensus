@@ -16,28 +16,17 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly device out server root
 readonly app_id=org.example.communitycensus.preview
 
-cd "$root/apps/mobile"
-export APP_VARIANT=preview NODE_ENV=production
+# A new simulator takes minutes to set itself up. It does so while the app is built.
+xcrun simctl boot "$device" || true
 export API_BASE_URL=https://localhost:8443 TEST_AUTHORITY="$server/authority.pem"
 RECEIPT_PUBLIC_KEYS="[$(<"$server/receipt-public.json")]"
 export RECEIPT_PUBLIC_KEYS
-rm -rf ios
-# A new simulator takes minutes to set itself up. It does so while the app is built.
-xcrun simctl boot "$device" || true
-node_modules/.bin/expo prebuild --platform ios --no-install
-(cd ios && pod install)
-
-# Signed for this machine only ("-"): without any signature the key store refuses every write.
-workspace="$(basename ios/*.xcworkspace)"
-xcodebuild -workspace "ios/$workspace" -scheme "${workspace%.xcworkspace}" \
-  -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,name=$device" \
-  -derivedDataPath "$out/build" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
-  CODE_SIGNING_REQUIRED=NO -quiet build
+"$root/tools/phone/ios-build" preview "$device" "$out"
 
 xcrun simctl bootstatus "$device" -b >/dev/null
 # An iPhone app cannot carry an authority of its own, so this simulator is told of it.
 xcrun simctl keychain "$device" add-root-cert "$server/authority.pem"
-xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulator/*.app
+xcrun simctl install "$device" "$out/preview.app"
 
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
 
@@ -46,7 +35,8 @@ explain() {
   set +e
   echo "== On the screen"
   "$maestro" hierarchy 2>/dev/null |
-    grep -oE '"(text|accessibilityText|resource-id)" ?: ?"[^"]+"' | sort -u | head -60
+    grep -oE '"(text|accessibilityText|resource-id)" ?: ?"[^"]+"' |
+    sed -E 's/(^|[^0-9])[0-9]{6}([^0-9]|$)/\1(six digits)\2/g' | sort -u | head -60
   echo "== Crashes"
   find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -30 -exec head -c 6000 {} \;
   echo "== What the app said"
@@ -55,11 +45,8 @@ explain() {
     tail -60 | cut -c1-300
 }
 trap explain ERR
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
-# How long Maestro may take to put its own helper on the simulator, in milliseconds. It is no limit
-# of a flow. Its own default was not enough on GitHub's Mac.
-export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
-"$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" \
+cd "$root/apps/mobile"
+"$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
   e2e/smoke.yaml e2e/ios/gallery.yaml
 
 trap '"$root/tools/phone/job-server" stop "$server"' EXIT
@@ -68,5 +55,5 @@ trap '"$root/tools/phone/job-server" stop "$server"' EXIT
 
 # A member is signed in. The key store of an iPhone outlives the app.
 xcrun simctl uninstall "$device" "$app_id"
-xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulator/*.app
-"$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" e2e/ios/reinstalled.yaml
+xcrun simctl install "$device" "$out/preview.app"
+"$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/reinstalled.yaml

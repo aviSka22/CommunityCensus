@@ -10,8 +10,6 @@ debug="$(mkdir -p "$3" && cd "$3" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id server debug root
 
-maestro="$("$root/tools/dev/fetch-tool" maestro)"
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 piece="$(mktemp -d)"
 trap 'rm -rf "$piece"' EXIT
 
@@ -25,7 +23,7 @@ flows() {
   shift
   printf 'appId: %s\n---\n' "$app_id" >"$piece/run.yaml"
   for flow in "$@"; do printf -- '- runFlow: %s\n' "$root/apps/mobile/e2e/$flow" >>"$piece/run.yaml"; done
-  "$maestro" test "${given[@]}" --debug-output "$debug" "$piece/run.yaml"
+  "$root/tools/phone/maestro" "$debug" "${given[@]}" "$piece/run.yaml"
 }
 
 flows "MOBILE=$(mobile 1)" \

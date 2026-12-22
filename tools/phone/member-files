@@ -12,10 +12,8 @@ out="$(mkdir -p "$3" && cd "$3" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id members out root
 
-maestro="$("$root/tools/dev/fetch-tool" maestro)"
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 use_the_app() {
-  "$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" \
+  "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
     "$root/apps/mobile/e2e/entry/start-and-stop.yaml"
 }
 copy() {

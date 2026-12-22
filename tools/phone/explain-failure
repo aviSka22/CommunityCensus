@@ -5,7 +5,8 @@
 #
 #   tools/phone/explain-failure <application id>
 #
-# A job holds synthetic data only, so the texts on its screen may stand in a log.
+# A job holds synthetic data only, so the texts on its screen may stand in a log, but for a one-time
+# code: no six digits that stand alone.
 set -uo pipefail
 app="$1"
 
@@ -15,7 +16,8 @@ echo "== The app's process"
 adb shell ps | tr -d '\r' | grep -F "$app" || echo "not running"
 echo "== On the screen"
 adb shell uiautomator dump /data/local/tmp/window.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/window.xml | grep -oE '(text|content-desc|resource-id)="[^"]+"' | head -60
+adb shell cat /data/local/tmp/window.xml | grep -oE '(text|content-desc|resource-id)="[^"]+"' |
+  sed -E 's/(^|[^0-9])[0-9]{6}([^0-9]|$)/\1(six digits)\2/g' | head -60
 echo "== Crashes"
 adb logcat -b crash -d -v brief | tr -d '\r' | tail -150 | cut -c1-400
 echo "== What the app and React Native said"
