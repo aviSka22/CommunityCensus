@@ -177,10 +177,13 @@ jobs:
         with:
           started: ${{ env.STARTED }}
 
-  # A build without the database's cipher must collect nothing. Nightly: it changes seldom, and
-  # the smoke flow of the job above fails on any other build that lost its cipher.
+  # A build without the database's cipher must collect nothing. Nightly would be enough: it changes
+  # seldom, and the smoke flow of the job above fails on any other build that lost its cipher. But
+  # GitHub starts no nightly run yet (PROGRESS, "Waiting for the owner"), so a push does.
   no-cipher:
-    if: github.event_name != 'push'
+    concurrency:
+      group: phone-no-cipher-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
