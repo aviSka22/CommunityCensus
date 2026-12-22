@@ -219,7 +219,7 @@ This stage:
 - [x] 10 Recorder and replay
 - [ ] 11 Self-check screen
 - [ ] 12 Phase-gate run and tag (the fixed test-only keys are there)
-- [ ] 13 Acceptance record, receipt review, loss paths
+- [ ] 13 Acceptance record (open), [receipt review](../test-records/phase-1/receipt-review.md) and [loss paths](../test-records/phase-1/loss-paths.md) (written)
 - [x] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -262,6 +262,7 @@ For later stages: **S16** a trigger that comes while an old request is dying sta
 
 Session log (newest first):
 
+- 2026-12-22: the same reviewer went through the repairs (on e3c62d4): all right, no way found to lose a saved record or to call one sent without a true receipt; 31 of 31 cases of the harness, seed 767313. F9 to F11 have tests, F12 to F14 are placed; see the review record, section 9.
 - 2026-12-22: review of the sender by somebody else, and its repairs.
 - 2026-12-22: activities 1 to 8 and 10 and the fixed keys of 12 joined after S08. 863 tests of the server and `tools/` pass together with S07 and S08; of 2,147 of the app all pass, one of them only when the machine is not busy (`household.test.tsx`, 28 of 28 alone). Open: 9, 11, 12, 13.
 - 2026-12-22: sign-off review (PA-49): fixed test-only keys for kept builds, held wording, who reviews receipts.

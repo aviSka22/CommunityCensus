@@ -146,6 +146,8 @@ Severity by [tests-ci](../../../.claude/rules/tests-ci.md). "S16" means that the
 | F13 | Live refuses `synchronous_commit` off but does not look at `fsync`, without which no commit is durable. Assumption: a hosted database does not let it be turned off | 3 | Open, new |
 | F14 | On a busy machine the first test of `navigation/sending.test.tsx` took 27 seconds, over Jest's limit of 5, and all 12 after it failed too. A red run of this file then says nothing about sending. Why the later ones fail with the first was not looked into | 3 | Open, new |
 
+**After this review,** by the session that joined the stage: F9, F10 and F11 have their tests since baa52c0, eight faults planted for them are caught; F14's file loads the pages before its first test since eb374ea; F12's sentence is changed; F13 is OQ-39 and line 17 of the provider checklist; F8 stands in S16's activity 8.
+
 ## 10. Not looked at
 
 - Any phone, emulator or simulator: Ed25519, base64 and the secure store as they run in the app on a device. The self-check screen (activity 11) is to run the vectors there.

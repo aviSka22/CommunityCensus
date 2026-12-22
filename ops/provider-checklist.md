@@ -22,6 +22,7 @@ For choosing the host (D14) and for gate G1. No provider is named anywhere in th
 | 14 | An access log of every sign-in to the console and to the database | The log's page |
 | 15 | Two-step sign-in, and a personal account for each person | The console's settings |
 | 16 | An alert on spending | The billing page |
+| 17 | The database writes to its disk before it says that something is stored: `fsync` and `full_page_writes` are on, and nobody can turn them off (OQ-39) | `SHOW fsync; SHOW full_page_writes;` both say `on` |
 
 **The certificate.** Test and live need a certificate from an authority that speaks ACME. Its chain must be trusted by the system store of Android 7.0, the app's floor. If it is not, its root is shipped in the app as a trust anchor (engineering default; S26). A chain that Android 7.0 does not trust would stop those phones syncing. An authority that also asks for an account key (external account binding) needs an addition to `ops/tls/renew` first.
 
