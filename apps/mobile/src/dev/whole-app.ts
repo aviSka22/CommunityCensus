@@ -9,16 +9,17 @@ import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import type { Client } from '@/network/client';
 import type { Auth } from '@/services/auth/auth';
 import { tenDigits } from '@/services/auth/mobile';
-import * as fixedForm from '@/services/collection/fixed/fixed-form';
-import { createCollection, type Collection } from '@/services/collection/fixed/flow';
-import { isGiven } from '@/services/collection/fixed/hard-checks';
-import { createTiming, MARKS, median } from '@/services/collection/timing';
+import type { Collection } from '@/services/collection';
+import { createCollection } from '@/services/collection/flow';
+import { createTiming } from '@/services/collection/timing';
+import { VERSION_1 } from '@/services/form-engine/testing';
 import type { LocalStore } from '@/services/local-store/local-store';
 import { progressOf } from '@/services/sending/progress';
 import type { TrustedKeys } from '@/services/sync/keys';
 import { createSender, type Sender } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
+import { nodeRandom } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
 
@@ -58,16 +59,12 @@ export const localStore = {
   },
   useLocalStore: () => useFollowed(running.store),
 };
-export const collection = Object.assign(
-  {
-    get collection() {
-      return running.collection;
-    },
-    useCollection: () => useFollowed(running.collection),
+/** In place of `services/collection/app-form`: the rest of that service is the app's own. */
+export const appForm = {
+  get appForm() {
+    return running.collection;
   },
-  fixedForm,
-  { isGiven, MARKS, median },
-);
+};
 export const sending = {
   get sending() {
     return running.sending;
@@ -100,6 +97,8 @@ const front = new Set<() => void>();
 /** The app was behind another one. */
 export const bringToFront = () => act(() => front.forEach((listener) => listener()));
 
+const FORM = { versionNo: 1, status: 'published', startsAt: null, definition: VERSION_1 } as const;
+
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
 let step: Promise<unknown> = Promise.resolve();
@@ -122,9 +121,12 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.store = phone.startStore(running.auth);
   running.collection = createCollection({
     records: () => running.store.records(),
+    forms: () => ({ versions: () => [FORM], get: () => FORM }),
     freeBytes: () => phone.disk.freeBytes,
     clock: { now: () => new Date() },
+    random: nodeRandom,
     timing: createTiming(() => performance.now()),
+    lookups: {},
   });
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;

@@ -51,21 +51,22 @@ From S09 the minimal Home has Sync now, a secondary button under Add household, 
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| Where are you meeting this family? (at their home, or somewhere else; the first question, PA-39) | All | Add household | W | S07 fixed; S12 |
+| Where are you meeting this family? (at their home, or somewhere else; the first question, PA-39) | All | Add household | W | S07; S12 |
 | Consent notice | All | Where are you meeting this family? | W | S07 fixed; S13 |
 | + Family declined: confirm the village | All | Consent notice | W | S13 |
 | Place | All | Consent | W | S07 fixed; S14 |
-| Household questions (sub-community as one list of large rows, optional questions last) | All | Place | W | S07 fixed; S12 |
-| Members list ("How many people in the family?", then one card per person holding that person's questions, one card open at a time, presets visible, PA-39, PA-52) | All | Household questions | W | S12 |
-| Added questions | All | Household step | W | S12 |
+| Household questions (sub-community as one list of large rows, optional questions last) | All | Place | W | S12 |
+| Members list ("How many people in the family?", then one card per person holding that person's questions, one card open at a time, presets visible, PA-39, PA-52) | All | Household questions; Added questions | W | S12 |
+| Added questions (of the household; left out while the form has none. Those about a person stand on that person's card) | All | Household questions | W | S12 |
+| + Who is answering (the members of 18 or over, or every member where nobody is; the head stands chosen, PA-39) | All | Members list | W | S12 |
 | Location status (no reading when met somewhere else) | All | Any step | W | S15 |
-| Review | All | Members step | W | S07 fixed; S12 |
-| Saved (thank you, own count, reference) | All | Review | W | S07 fixed; S12 |
+| Review (every answer in groups, each line opening its question and leading back) | All | Who is answering | W | S12 |
+| Saved (thank you, own count, reference) | All | Review | W | S12 |
 | Possible duplicate | All | Household questions; Review | W | S15 |
 | Resume draft | All | Add household with a draft open; My entries | W | S13 |
 | + Little space left (a bottom sheet with one button, Continue; it never stops a form) | All | Add household, from Home or Saved | W | S07 |
 
-"S07 fixed" means built with the questions of master plan Part 7 written down in the app, until the form is drawn from its definition. The six pages up to Saved are one route, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts four steps, the meeting place and the notice being the first; S12 adds the members and makes it five.
+"S07 fixed" means as S07 built it, until the stage named after it takes its place. The pages up to Saved are one route, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts five steps: the meeting place and the notice are the first, the added questions stand in the third, and who is answering in the fourth.
 
 ## My entries
 

@@ -4,31 +4,80 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { CONSENT, HOUSEHOLD } from '@/services/collection/fixed/fixed-form';
+import { pageOf } from '@/services/collection';
+import { buildView, optionsOf, presets } from '@/services/form-engine';
+import { question, TODAY, VERSION_1 } from '@/services/form-engine/testing';
 
 import households from '../../../../tools/synthetic/phase1-households-20.json';
 
-import { asOneRun, flow, QUESTIONS, throughTheForm, type Flow, type Household } from './household';
+import {
+  asOneRun,
+  flow,
+  IN_A_LIST,
+  ON_THE_CARD,
+  QUESTIONS,
+  throughTheForm,
+  type Flow,
+  type Household,
+} from './household';
 import { around, fateOf, FIRST_AIM, steer, type Aim } from './kills';
 import { filledIn, heldIn, middleOf, timingIn } from './said';
 
 const twenty = households as unknown as readonly Household[];
 const nameOf = (id: string) => `name of ${id}`;
 const filesOf = (flows: readonly Flow[]) => flows.map(({ file }) => file.replace('.yaml', ''));
+/** The question that each flow answers, where it answers one by its name. */
+const codesOf = (flows: readonly Flow[]) =>
+  flows.flatMap(({ env }) => env?.CODE ?? /^field-(.+)/.exec(env?.FIELD ?? '')?.[1] ?? []);
 
 describe('a household through the screens', () => {
   const [first, second] = twenty;
   if (first === undefined || second === undefined) throw new Error('no fixture');
 
   it('gives every answer of the fixture, once, in the order of the page', () => {
-    expect(QUESTIONS).toEqual(HOUSEHOLD.map(({ code }) => code));
+    const asked = VERSION_1.questions.filter((one) => pageOf(one) === 'household');
+    const mandatoryFirst = [true, false].flatMap((must) =>
+      asked.filter(({ mandatory }) => mandatory === must).map(({ code }) => code),
+    );
+    expect(QUESTIONS).toEqual(mandatoryFirst);
     for (const one of twenty) {
-      const codes = throughTheForm(one, undefined, 1, nameOf).flatMap(({ env }) => env?.CODE ?? []);
+      const flows = throughTheForm(one, undefined, 1, nameOf);
       const given = Object.entries(one.answers).filter(([, answer]) => answer !== null);
-      const consent = CONSENT.map(({ code }) => code);
-      expect(codes).toEqual(QUESTIONS.filter((code) => given.some(([name]) => name === code)));
-      expect([...consent, ...codes].sort()).toEqual(given.map(([code]) => code).sort());
+      const consent = ['consent_count', 'consent_contact'];
+      const [card = {}] = one.people;
+      const ofTheFamily = codesOf(flows).filter((code) => !(code in card));
+      expect(ofTheFamily).toEqual(
+        QUESTIONS.filter((code) => given.some(([name]) => name === code)),
+      );
+      expect([...consent, ...ofTheFamily].sort()).toEqual(given.map(([code]) => code).sort());
     }
+  });
+
+  it('gives the head, on the open card, every answer that the form still asks for', () => {
+    for (const one of twenty) {
+      const [card = {}] = one.people;
+      expect(one.people).toHaveLength(1);
+      const head = { id: 'p1', answers: { name: 'known', relation: 'head', ...card } };
+      const chosen = presets(head.answers, [head], TODAY);
+      expect(chosen).toEqual({ lives_where: 'here', respondent: 'p1' });
+      const { members } = buildView(VERSION_1, { answers: {}, persons: [head] }, TODAY);
+      const open = (members[0]?.questions ?? [])
+        .filter(({ code, mandatory }) => mandatory && !['name', 'relation'].includes(code))
+        .map(({ code }) => code)
+        .filter((code) => !(code in chosen));
+      expect(ON_THE_CARD.filter((code) => code in card)).toEqual(open);
+      const flows = throughTheForm(one, undefined, 1, nameOf);
+      const { age } = card['birth'] as { readonly age: number };
+      expect(flows).toContainEqual(flow('type', { FIELD: 'age', TEXT: String(age) }));
+      expect(codesOf(flows)).toEqual(
+        expect.arrayContaining(open.filter((code) => code !== 'birth')),
+      );
+    }
+    // A list opens over the page where there are more than seven choices.
+    const long = ON_THE_CARD.filter(
+      (code) => optionsOf(VERSION_1, question(VERSION_1, code)).length > 7,
+    );
+    expect([...IN_A_LIST]).toEqual(long);
   });
 
   it('chooses the place on a new phone, and then only what is another', () => {

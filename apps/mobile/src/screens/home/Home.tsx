@@ -12,7 +12,7 @@ import { TopBar } from '@/design-system/components/structure/TopBar';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
 import { useAddHousehold } from '@/screens/collection/LowSpace';
 import { appOpen } from '@/services/app-open';
-import { useCollection } from '@/services/collection';
+import { useCollection, useFlow } from '@/services/collection';
 import { useCounted, type Counted } from '@/services/entries';
 import { useOffline } from '@/services/network-state';
 import { sending, useSending, type Progress } from '@/services/sending';
@@ -22,7 +22,11 @@ import { SyncStatus } from './SyncStatus';
 export function HomeScreen() {
   const router = useRouter();
   const { readAgain, ...counted } = useCounted();
-  const { add, sheet } = useAddHousehold(() => router.push('/household'));
+  const flow = useFlow();
+  const { add, sheet } = useAddHousehold(() => {
+    void flow.start();
+    router.push('/household');
+  });
   const isCounted = counted.state === 'ready';
   useEffect(() => {
     if (!isCounted) return;

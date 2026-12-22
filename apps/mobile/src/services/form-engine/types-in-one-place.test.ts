@@ -9,10 +9,6 @@ const MAY = [
   'services/form-engine/answer-types.ts', // knows what each makes of an answer
   'services/form-engine/definitions/bundled.ts', // the form file itself, as text
   'design-system/form/QuestionField.tsx', // draws each
-  // The fixed form of S07, until S12 takes its screens away.
-  'services/collection/fixed/fixed-form.ts',
-  'services/collection/fixed/hard-checks.ts',
-  'screens/collection/QuestionField.tsx',
 ];
 /** A name that no other thing has, or a look at `type`: `name`, `date` and `mobile` are also words. */
 const TELLS_TYPES_APART =

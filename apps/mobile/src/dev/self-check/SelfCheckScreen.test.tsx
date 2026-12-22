@@ -88,9 +88,8 @@ jest.mock('@/services/app-open', () => ({ appOpen: { taken: () => mockWorld.open
 jest.mock('@/services/auth', () => ({
   auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
 }));
-jest.mock('@/services/collection', () => ({
-  ...jest.requireActual<object>('@/services/collection/timing'),
-  collection: {
+jest.mock('@/services/collection/app-form', () => ({
+  appForm: {
     state: () => ({ stage: 'closed' }),
     timing: { taken: () => mockWorld.taken, forget: () => undefined },
   },

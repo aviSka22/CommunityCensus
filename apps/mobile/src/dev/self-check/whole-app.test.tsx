@@ -13,7 +13,7 @@ import households from '../../../../../tools/synthetic/phase1-households-20.json
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
-jest.mock('@/services/collection', () => mockWhole().collection);
+jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 // What needs a phone.

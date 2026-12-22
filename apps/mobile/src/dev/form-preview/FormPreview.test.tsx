@@ -21,7 +21,7 @@ jest.mock('expo-network', () => ({
 jest.mock('@/services/local-store', () => {
   throw new Error('The Form preview has reached for the store.');
 });
-jest.mock('@/services/collection', () => {
+jest.mock('@/services/collection/app-form', () => {
   throw new Error('The Form preview has reached for the flow of the form.');
 });
 

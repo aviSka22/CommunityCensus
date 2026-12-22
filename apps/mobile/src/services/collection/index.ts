@@ -1,25 +1,11 @@
-import { useSyncExternalStore } from 'react';
-
-import { localStore } from '@/services/local-store';
-import { expoClock, expoFiles } from '@/storage/expo';
-
-import { createCollection, type CollectionState } from './fixed/flow';
-import { createTiming } from './timing';
-
-export type { Collection, CollectionState, Trouble } from './fixed/flow';
-export * from './fixed/fixed-form';
-export { isGiven, type Problem, type Problems } from './fixed/hard-checks';
+/**
+ * What the screens take of the form for a household. The app's one form is in `app-form.ts`, and
+ * stands in `CollectionProvider`.
+ */
+export { askedOn, AT_HOME, isRefused, PLACE, softIn } from './checks';
+export { CollectionProvider, useCollection, useFlow } from './context';
+export { MOST_PEOPLE } from './members';
+export { pageOf, PAGES, stepNumber, stepOfPage, type Page } from './pages';
+export { leftOut, whoCanAnswer } from './people';
 export { MARKS, median, type Mark } from './timing';
-
-export const collection = createCollection({
-  records: () => localStore.records(),
-  freeBytes: () => expoFiles.freeBytes(),
-  clock: expoClock,
-  timing: createTiming(() => performance.now()),
-});
-
-localStore.subscribe(collection.followMember);
-
-export function useCollection(): CollectionState {
-  return useSyncExternalStore(collection.subscribe, collection.state, collection.state);
-}
+export type { Collection, CollectionState, QuestionAt, Trouble } from './types';

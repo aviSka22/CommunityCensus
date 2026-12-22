@@ -7,7 +7,7 @@ import { holdingsForLog, readHoldings, recordsSection } from './records';
 
 let mockStore: RecordStore | null = null;
 jest.mock('@/services/local-store', () => ({ localStore: { records: () => mockStore } }));
-jest.mock('@/services/collection', () => ({}));
+jest.mock('@/services/collection/app-form', () => ({}));
 
 const said = async () =>
   Object.fromEntries(

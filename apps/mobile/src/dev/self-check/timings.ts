@@ -1,6 +1,7 @@
 import { stepTiming } from '@/dev/form-preview/step-timing';
 import { appOpen } from '@/services/app-open';
-import { collection, MARKS, median, type Mark } from '@/services/collection';
+import { MARKS, median, type Mark } from '@/services/collection';
+import { appForm } from '@/services/collection/app-form';
 
 import type { Section } from './sections';
 
@@ -23,7 +24,7 @@ export const timingsSection: Section = {
   title: 'self_check.timings',
 
   lines() {
-    const taken = collection.timing.taken();
+    const taken = appForm.timing.taken();
     // eslint-disable-next-line no-console
     for (const line of timingForLog(taken)) console.info(line);
     return Promise.resolve([

@@ -104,6 +104,7 @@ export function SearchPicker<Id extends string>({
             data={linesOf(found, typed === '' ? recent : [])}
             keyExtractor={(line) => line.id}
             keyboardShouldPersistTaps="handled"
+            testID="picker-list"
             contentContainerStyle={{ paddingBottom: insets.bottom + space.lg }}
             ListEmptyComponent={
               <AdaptiveColumn>

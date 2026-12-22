@@ -6,8 +6,8 @@ appId: ${APP_ID}
 - runFlow:
     file: pick.yaml
     env:
-      LEVEL: village
-      PLACE: ${VILLAGE}
+      FIELD: place-village
+      OPTION: ${VILLAGE}
 - assertVisible:
     id: 'village'
     text: ${NAME}

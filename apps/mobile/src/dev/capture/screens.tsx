@@ -5,12 +5,15 @@ import { nothing } from '../gallery/Example';
 import { GALLERY, type GalleryPageId } from '../gallery/pages';
 
 import {
+  AddedPage,
   ConsentPage,
   HomePage,
   HouseholdPage,
   LowSpacePage,
   MeetingPage,
+  MembersPage,
   PlacePage,
+  RespondentPage,
   ReviewPage,
   SavedPage,
 } from './CollectionPages';
@@ -55,6 +58,9 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   consent: ConsentPage,
   place: PlacePage,
   household: HouseholdPage,
+  added: AddedPage,
+  members: MembersPage,
+  respondent: RespondentPage,
   review: ReviewPage,
   saved: SavedPage,
   'low-space': LowSpacePage,

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { LoadingState } from '@/design-system/states/LoadingState';
 import { Screen } from '@/design-system/components/structure/Screen';
-import { collection } from '@/services/collection';
+import { appForm } from '@/services/collection/app-form';
 
 import { fillForm, givenHousehold } from './fill-form';
 
@@ -17,7 +17,7 @@ const SETTLED_MS = 300;
 export function FillScreen({ number }: { number: number }) {
   const router = useRouter();
   useEffect(() => {
-    void fillForm(collection, givenHousehold(number)).then((filled) => {
+    void fillForm(appForm, givenHousehold(number)).then((filled) => {
       router.replace('/household');
       // eslint-disable-next-line no-console
       setTimeout(() => console.info(`form ${number} ${filled}`), SETTLED_MS);

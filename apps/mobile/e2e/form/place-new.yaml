@@ -6,22 +6,22 @@ appId: ${APP_ID}
 - runFlow:
     file: pick.yaml
     env:
-      LEVEL: district
-      PLACE: ${DISTRICT}
+      FIELD: place-district
+      OPTION: ${DISTRICT}
 - runFlow:
     file: pick.yaml
     env:
-      LEVEL: taluk
-      PLACE: ${TALUK}
+      FIELD: place-taluk
+      OPTION: ${TALUK}
 - runFlow:
     file: pick.yaml
     env:
-      LEVEL: hobli
-      PLACE: ${HOBLI}
+      FIELD: place-hobli
+      OPTION: ${HOBLI}
 - runFlow:
     file: pick.yaml
     env:
-      LEVEL: village
-      PLACE: ${VILLAGE}
+      FIELD: place-village
+      OPTION: ${VILLAGE}
 - assertVisible:
     id: 'village'

@@ -1,4 +1,4 @@
-import { collection } from '@/services/collection';
+import { appForm } from '@/services/collection/app-form';
 import { localStore } from '@/services/local-store';
 
 import { fillForm, givenHousehold, HOUSEHOLDS_GIVEN } from '../fill/fill-form';
@@ -18,16 +18,16 @@ type Stop =
 async function reasonNotTo(): Promise<Stop | null> {
   const store = localStore.records();
   if (store === null) return 'nobody_signed_in';
-  if (collection.state().stage !== 'closed') return 'form_open';
+  if (appForm.state().stage !== 'closed') return 'form_open';
   return (await store.listDrafts()).length > 0 ? 'draft_waits' : null;
 }
 
 /** One household through the same service as the form's screens, from the first answer to the tick. */
 async function enter(number: number): Promise<Stop | null> {
-  const isFilled = (await fillForm(collection, givenHousehold(number))) === 'filled';
-  if (isFilled) await collection.save();
-  const isSaved = collection.state().stage === 'saved';
-  await collection.close();
+  const isFilled = (await fillForm(appForm, givenHousehold(number))) === 'filled';
+  if (isFilled) await appForm.save();
+  const isSaved = appForm.state().stage === 'saved';
+  await appForm.close();
   return isSaved ? null : isFilled ? 'not_saved' : 'not_filled';
 }
 
@@ -39,7 +39,7 @@ async function enterAll(isStillThere: StillThere): Promise<readonly [number, Sto
     if (stop === null) entered += 1;
   }
   // No page of the form was drawn, so none of its times may be taken from this.
-  collection.timing.forget();
+  appForm.timing.forget();
   return [entered, stop];
 }
 

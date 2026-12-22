@@ -18,7 +18,18 @@
       "house_ownership": null,
       "house_type": "kutcha",
       "land": "upto_10_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 72
+        },
+        "marital_status": "widowed",
+        "education": "middle",
+        "work": "farm_labour"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -39,7 +50,18 @@
       "house_ownership": null,
       "house_type": null,
       "land": "above_10_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 69
+        },
+        "marital_status": "never_married",
+        "education": "middle",
+        "work": "retired"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -60,7 +82,18 @@
       "house_ownership": null,
       "house_type": null,
       "land": null
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 27
+        },
+        "marital_status": "separated",
+        "education": "sslc",
+        "work": "retired"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -81,7 +114,18 @@
       "house_ownership": "own",
       "house_type": "pucca",
       "land": "upto_10_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 43
+        },
+        "marital_status": "never_married",
+        "education": "never_went_to_school",
+        "work": "other"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -103,7 +147,18 @@
       "house_type": "kutcha",
       "land": "upto_10_acres",
       "sub_community_other": "ಮಾದರಿ ಗುಂಪು 4"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 84
+        },
+        "marital_status": "divorced",
+        "education": "degree",
+        "work": "other"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -124,7 +179,18 @@
       "house_ownership": "own",
       "house_type": "kutcha",
       "land": "none"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 28
+        },
+        "marital_status": "married",
+        "education": "degree",
+        "work": "own_farm"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -145,7 +211,18 @@
       "house_ownership": "own",
       "house_type": "kutcha",
       "land": "none"
-    }
+    },
+    "people": [
+      {
+        "gender": "female",
+        "birth": {
+          "age": 63
+        },
+        "marital_status": "separated",
+        "education": "sslc",
+        "work": "own_business"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -166,7 +243,18 @@
       "house_ownership": "own",
       "house_type": "kutcha",
       "land": "upto_1_acre"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 82
+        },
+        "marital_status": "never_married",
+        "education": "sslc",
+        "work": "other"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -187,7 +275,18 @@
       "house_ownership": null,
       "house_type": "semi_pucca",
       "land": "upto_2_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 48
+        },
+        "marital_status": "married",
+        "education": "sslc",
+        "work": "government_job"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -208,7 +307,18 @@
       "house_ownership": null,
       "house_type": "pucca",
       "land": "none"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 79
+        },
+        "marital_status": "separated",
+        "education": "puc",
+        "work": "retired"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -229,7 +339,18 @@
       "house_ownership": "own",
       "house_type": "semi_pucca",
       "land": null
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 41
+        },
+        "marital_status": "divorced",
+        "education": "never_went_to_school",
+        "work": "daily_wage"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -250,7 +371,18 @@
       "house_ownership": "rented",
       "house_type": "pucca",
       "land": null
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 72
+        },
+        "marital_status": "divorced",
+        "education": "never_went_to_school",
+        "work": "own_farm"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -271,7 +403,18 @@
       "house_ownership": "own",
       "house_type": null,
       "land": null
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 75
+        },
+        "marital_status": "separated",
+        "education": "never_went_to_school",
+        "work": "own_farm"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -293,7 +436,18 @@
       "house_type": "kutcha",
       "land": "upto_2_acres",
       "sub_community_other": "ಮಾದರಿ ಗುಂಪು 13"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 31
+        },
+        "marital_status": "widowed",
+        "education": "never_went_to_school",
+        "work": "other"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -314,7 +468,18 @@
       "house_ownership": "rented",
       "house_type": "kutcha",
       "land": "none"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 29
+        },
+        "marital_status": "widowed",
+        "education": "middle",
+        "work": "own_business"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -335,7 +500,18 @@
       "house_ownership": "rented",
       "house_type": "semi_pucca",
       "land": "above_10_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 84
+        },
+        "marital_status": "separated",
+        "education": "degree",
+        "work": "student"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -356,7 +532,18 @@
       "house_ownership": null,
       "house_type": null,
       "land": "upto_10_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 81
+        },
+        "marital_status": "divorced",
+        "education": "sslc",
+        "work": "private_job"
+      }
+    ]
   },
   {
     "at_home": "no",
@@ -377,7 +564,18 @@
       "house_ownership": "rented",
       "house_type": null,
       "land": "upto_2_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 84
+        },
+        "marital_status": "married",
+        "education": "above_degree",
+        "work": "no_work"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -398,7 +596,18 @@
       "house_ownership": "rented",
       "house_type": "kutcha",
       "land": "upto_2_acres"
-    }
+    },
+    "people": [
+      {
+        "gender": "male",
+        "birth": {
+          "age": 64
+        },
+        "marital_status": "married",
+        "education": "sslc",
+        "work": "daily_wage"
+      }
+    ]
   },
   {
     "at_home": "yes",
@@ -419,6 +628,17 @@
       "house_ownership": "rented",
       "house_type": "kutcha",
       "land": "none"
-    }
+    },
+    "people": [
+      {
+        "gender": "female",
+        "birth": {
+          "age": 43
+        },
+        "marital_status": "married",
+        "education": "puc",
+        "work": "own_farm"
+      }
+    ]
   }
 ]

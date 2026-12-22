@@ -68,7 +68,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - A refusal is never written down: No to being counted puts `null` in place of an earlier yes, and Next erases the draft, as does Back when it leads out of the form. S13 adds the confirmation and the tally.
 - The remembered place counts only once the member goes on from it with Next. While a new one is half chosen there is no place at all.
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
-- `fixed/` is the form of S07, drawn from `core-codes-v1.json`. It goes, with its screens, when the new ones take its place.
+- **A page of questions** is a `FormPage` (`src/screens/collection/`), which gives `FormStep` what the flow holds; a page without a question of the form (the meeting place, the place) is a `StepPage`. Both take the help "?", the trouble and the way back from the same place. What an answer says is put in words by `useFamilyWords` and by nothing else (S12).
 
 **The form engine** is `src/services/form-engine/` (S11): functions without a state, which import nothing of React Native. A definition and the answers go in; out come what is asked (`buildView`), what is wrong (`checkField`, `checkStep`, `checkAll`), what is preset (`presets`) and what the record says (`finalAnswers`).
 

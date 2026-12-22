@@ -11,7 +11,10 @@ export interface Household {
   readonly at_home: string;
   readonly place: Place;
   readonly answers: Readonly<Record<string, string | null>>;
+  /** The card of each person. The first one is the head, whose name the form knows by then. */
+  readonly people: readonly Card[];
 }
+export type Card = Readonly<Record<string, string | { readonly age: number }>>;
 
 /** A flow of this folder, and what it is given. */
 export interface Flow {
@@ -37,6 +40,19 @@ export const QUESTIONS = [
 ];
 const TYPED = new Set(['sub_community_other', 'head_name', 'mobile']);
 
+/** Those of a card, which are left open there: the name, the relation and "lives here" stand. */
+export const ON_THE_CARD = [
+  'gender',
+  'birth',
+  'marital_status',
+  'education',
+  'studying',
+  'study_class',
+  'work',
+];
+/** More than seven choices open as a list over the page. */
+export const IN_A_LIST = new Set(['education', 'study_class', 'work']);
+
 /** The first household chooses each level. After that the last place stands there already. */
 function placeFlows(place: Place, before: Place | undefined, nameOf: (id: string) => string) {
   const village = place.village_id;
@@ -49,14 +65,26 @@ function placeFlows(place: Place, before: Place | undefined, nameOf: (id: string
   return [kept, flow('place-change', { VILLAGE: village, NAME: nameOf(village) })];
 }
 
-const answerFlow = (code: string, answer: string) =>
-  TYPED.has(code)
-    ? flow('type', { CODE: code, TEXT: answer })
-    : flow('choose', { CODE: code, OPTION: answer });
+function answerFlow(code: string, answer: string): Flow {
+  if (TYPED.has(code)) return flow('type', { FIELD: `field-${code}`, TEXT: answer });
+  if (IN_A_LIST.has(code)) return flow('pick', { FIELD: `field-${code}`, OPTION: answer });
+  return flow('choose', { CODE: code, OPTION: answer });
+}
+
+/** The first card stands open. A household of the fixture has no other. */
+function cardFlows(card: Card = {}): Flow[] {
+  return ON_THE_CARD.flatMap((code) => {
+    const answer = card[code];
+    if (answer === undefined) return [];
+    if (typeof answer === 'string') return [answerFlow(code, answer)];
+    // The boxes of the date of birth stay empty.
+    return [flow('type', { FIELD: 'age', TEXT: `${answer.age}` })];
+  });
+}
 
 /** Home counts `count` families after it. */
 export function throughTheForm(
-  { at_home: atHome, place, answers }: Household,
+  { at_home: atHome, place, answers, people }: Household,
   before: Place | undefined,
   count: number,
   nameOf: (id: string) => string,
@@ -70,6 +98,11 @@ export function throughTheForm(
     ...placeFlows(place, before, nameOf),
     flow('go-on', { PAGE: 'household' }),
     ...given,
+    flow('go-on', { PAGE: 'members' }),
+    flow('type', { FIELD: 'people-count', TEXT: `${people.length}` }),
+    ...cardFlows(people[0]),
+    flow('go-on', { PAGE: 'respondent' }),
+    // The head stands there already.
     flow('go-on', { PAGE: 'review' }),
     flow('save', { COUNT: `${count}` }),
   ];
