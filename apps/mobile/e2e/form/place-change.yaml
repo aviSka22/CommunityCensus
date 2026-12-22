@@ -3,10 +3,11 @@ appId: ${APP_ID}
 ---
 - tapOn:
     id: 'change-place'
-- tapOn:
-    id: 'place-village'
-- tapOn:
-    id: 'choice-${VILLAGE}'
+- runFlow:
+    file: pick.yaml
+    env:
+      LEVEL: village
+      PLACE: ${VILLAGE}
 - assertVisible:
     id: 'village'
     text: ${NAME}

@@ -1,0 +1,10 @@
+# One level of the place. A small phone shows the last ones only after some scrolling.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'place-${LEVEL}'
+- tapOn:
+    id: 'place-${LEVEL}'
+- tapOn:
+    id: 'choice-${PLACE}'

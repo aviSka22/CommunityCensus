@@ -3,21 +3,25 @@ appId: ${APP_ID}
 ---
 - assertNotVisible:
     id: 'village'
-- tapOn:
-    id: 'place-district'
-- tapOn:
-    id: 'choice-${DISTRICT}'
-- tapOn:
-    id: 'place-taluk'
-- tapOn:
-    id: 'choice-${TALUK}'
-- tapOn:
-    id: 'place-hobli'
-- tapOn:
-    id: 'choice-${HOBLI}'
-- tapOn:
-    id: 'place-village'
-- tapOn:
-    id: 'choice-${VILLAGE}'
+- runFlow:
+    file: pick.yaml
+    env:
+      LEVEL: district
+      PLACE: ${DISTRICT}
+- runFlow:
+    file: pick.yaml
+    env:
+      LEVEL: taluk
+      PLACE: ${TALUK}
+- runFlow:
+    file: pick.yaml
+    env:
+      LEVEL: hobli
+      PLACE: ${HOBLI}
+- runFlow:
+    file: pick.yaml
+    env:
+      LEVEL: village
+      PLACE: ${VILLAGE}
 - assertVisible:
     id: 'village'

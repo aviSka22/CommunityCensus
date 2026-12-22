@@ -8,17 +8,13 @@ appId: ${APP_ID}
       id: 'home-count'
       text: '(.* )?${COUNT} .*'
     timeout: 60000
-- runFlow:
-    file: ../parts/open.yaml
-    env:
-      PAGE: toolchain
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'store-records'
+      text: 'Records: ${COUNT} held, ${COUNT} verified'
 - scrollUntilVisible:
     element:
       id: 'store-drafts'
-- assertVisible:
-    id: 'store-records'
-    text: 'Records: ${COUNT} held, ${COUNT} verified'
-- assertVisible:
-    id: 'store-drafts'
-    text: 'Drafts: none'
+      text: 'Drafts: none'
 - stopApp

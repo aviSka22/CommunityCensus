@@ -1,4 +1,5 @@
-# Text for one question. The keyboard stays open: Maestro closes one with Back, which leaves the step.
+# Text for one question. Enter closes the keyboard: while it is open, the middle of a small phone,
+# where Maestro begins to scroll, is Next. Maestro's own way is Back, which can leave the step.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
@@ -9,3 +10,4 @@ appId: ${APP_ID}
 - tapOn:
     id: 'field-${CODE}'
 - inputText: ${TEXT}
+- pressKey: Enter

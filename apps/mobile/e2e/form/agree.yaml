@@ -7,6 +7,9 @@ appId: ${APP_ID}
     visible:
       id: 'step-meeting'
     timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'choice-${AT_HOME}'
 - tapOn:
     id: 'choice-${AT_HOME}'
 - tapOn:
