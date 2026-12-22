@@ -9,11 +9,11 @@ export interface GivenHousehold {
   readonly answers: Answers;
 }
 
-const LAST = households.length;
+export const HOUSEHOLDS_GIVEN = households.length;
 
 /** Household `number` of the fixture `phase1-households-20`, from 0. It begins anew after the last. */
 export function givenHousehold(number: number): GivenHousehold {
-  const one = households[number % LAST];
+  const one = households[number % HOUSEHOLDS_GIVEN];
   if (one === undefined) throw new Error(`There is no household ${number}.`);
   return { atHome: one.at_home as YesOrNo, place: one.place, answers: one.answers as Answers };
 }

@@ -5,13 +5,14 @@ import { readReceiptKeys } from '@/services/app-info';
 import { auth, server, useAuth } from '@/services/auth';
 import { localStore } from '@/services/local-store';
 import { trustedKeys } from '@/services/sync/keys';
-import { createSender } from '@/services/sync/sender';
+import { createSender, type Run } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, recordsIn } from '@/services/sync/triggers';
 
 import { progressOf, type Progress } from './progress';
 
 export type { Progress } from './progress';
+export type { Run } from '@/services/sync/sender';
 
 /** The app's one sender. */
 const sender = createSender({
@@ -31,6 +32,9 @@ export const sending = createTriggers({
     return () => heard.remove();
   },
 });
+
+/** The newest run that is over, whoever started it. For the self-check screen of the test builds. */
+export const lastRun = (): Run | null => sender.state().last;
 
 /** How the sending goes for who is signed in, followed. */
 export function useSending(): Progress {

@@ -24,7 +24,7 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
     return await act({
       async held() {
         const timings: Timing[] = [];
-        const held = await open('toolchain', (words) => {
+        const held = await open('self-check', (words) => {
           const timing = timingIn(words);
           if (timing !== null) timings.push(timing);
           return heldIn(words);

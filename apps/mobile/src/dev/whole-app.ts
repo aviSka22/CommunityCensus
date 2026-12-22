@@ -67,6 +67,7 @@ export const sending = {
   get sending() {
     return running.sending;
   },
+  lastRun: () => running.sender.state().last,
   useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
 };
 type Hear = (state: { readonly isConnected: boolean }) => void;

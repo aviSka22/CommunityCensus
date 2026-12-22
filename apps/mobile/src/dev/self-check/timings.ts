@@ -1,0 +1,38 @@
+import { appOpen } from '@/services/app-open';
+import { collection, MARKS, median, type Mark } from '@/services/collection';
+
+import type { Section } from './sections';
+
+/** Of each, the newest that count. */
+const LAST = 10;
+
+const timeOf = (taken: readonly number[]): string => {
+  const last = taken.slice(-LAST);
+  const middle = median(last);
+  return middle === null ? 'none' : `${middle} ms (${last.length})`;
+};
+
+/** `e2e/form/run.ts` reads these: everything that was taken since the app started. */
+export const timingForLog = (taken: Readonly<Record<Mark, readonly number[]>>) =>
+  MARKS.map((mark) => `timing ${mark} ${taken[mark].length} ${median(taken[mark]) ?? '-'}`);
+
+/** How long four things take on this phone, and in brackets how often each was timed. */
+export const timingsSection: Section = {
+  id: 'timings',
+  title: 'self_check.timings',
+
+  lines() {
+    const taken = collection.timing.taken();
+    // eslint-disable-next-line no-console
+    for (const line of timingForLog(taken)) console.info(line);
+    return Promise.resolve([
+      { id: 'open', words: 'self_check.time_open', value: timeOf(appOpen.taken()), ok: null },
+      ...MARKS.map((mark) => ({
+        id: mark,
+        words: `self_check.time_${mark}` as const,
+        value: timeOf(taken[mark]),
+        ok: null,
+      })),
+    ]);
+  },
+};

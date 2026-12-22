@@ -13,7 +13,7 @@ const [verb, ...rest] = process.argv.slice(2);
 function open(page, household) {
   if (fault === 'nothing shows') return;
   phone.screen = page;
-  if (page === 'toolchain') {
+  if (page === 'self-check') {
     say(`timing add_household ${phone.added} 412`);
     say(`timing step ${phone.added * 4} 95`);
     say(`timing save ${phone.added} 63`);
@@ -37,7 +37,7 @@ function kill(wait) {
 
 function shell(command) {
   told(command);
-  const [, page, household] = /am start .*:\/\/(\w+)(?:\?household=(\d+))?'/.exec(command) ?? [];
+  const [, page, household] = /am start .*:\/\/([\w-]+)(?:\?household=(\d+))?'/.exec(command) ?? [];
   const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
   const [, mode] = /airplane-mode (\w+)/.exec(command) ?? [];
   if (page !== undefined) open(page, household);
