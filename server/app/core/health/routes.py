@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import Request
 from pydantic import BaseModel
 
-from app.core.errors import ApiError, ErrorResponse
+from app.core.errors import ApiError, ErrorField, ErrorResponse
 from app.core.health.checks import ReadinessChecks
 from app.core.routes import declare, gated_router
 
@@ -48,5 +48,9 @@ def health_ready(request: Request) -> ReadyAnswer:
     checks: ReadinessChecks = request.app.state.readiness
     results = checks.run()
     if not all(result.ok for result in results):
-        raise ApiError("not_ready")
+        failed = [result.name for result in results if not result.ok and not result.skipped]
+        # The names alone: whoever watches the server needs them, and they tell nothing else.
+        raise ApiError(
+            "not_ready", fields=[ErrorField(path=name, reason="check_failed") for name in failed]
+        )
     return ReadyAnswer(checks=[ReadyCheck(name=result.name, ok=result.ok) for result in results])

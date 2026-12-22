@@ -71,7 +71,7 @@ export interface components {
             code: string;
             /**
              * Fields
-             * @description Given only when single fields are wrong.
+             * @description The single fields that are wrong, or the readiness checks that failed.
              */
             fields?: components["schemas"]["ErrorField"][] | null;
             message: components["schemas"]["ErrorMessage"];

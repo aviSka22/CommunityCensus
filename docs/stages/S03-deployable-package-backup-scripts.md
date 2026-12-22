@@ -254,7 +254,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [x] 1 Settings and example files
 - [x] 2 Image
 - [ ] 3 Compose stack
-- [ ] 4 TLS key, spare and renew check
+- [x] 4 TLS key, spare and renew check
 - [ ] 5 Deploy script
 - [ ] 6 File-store interface and adapters
 - [ ] 7 Migration for `backup_run`
@@ -269,6 +269,12 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Engineering choices made here, each open to change:
+
+- `GET /v1/health/ready` names the failed checks in `error.fields` of its 503 (`path` is the check, `reason` is `check_failed`). A test of S02 had wanted no name in the answer; no document asked for that, and the criterion here asks for the name, so the test now requires it.
+- `FILE_STORE_BUCKET` is a folder when `FILE_STORE_KIND` is `local`, and `local` is refused outside development.
+- `IMAGE_DIGEST` is one more setting than activity 1 lists; the deploy script writes it, and the manifest carries it.
 
 Session log (newest first):
 

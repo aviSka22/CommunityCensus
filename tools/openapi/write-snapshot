@@ -24,6 +24,11 @@ settings = load_settings({
     "ENVIRONMENT": "test",
     "DATABASE_URL_APP": "postgresql://none.example/x",
     "IDENTIFIER_HASH_KEY": "no-real-key-" * 3,
+    "FILE_STORE_KIND": "s3",
+    "FILE_STORE_BUCKET": "none",
+    "FILE_STORE_ENDPOINT": "https://none.example",
+    "FILE_STORE_ACCESS_KEY": "none",
+    "FILE_STORE_SECRET_KEY": "none",
 })
 print(json.dumps(create_app(settings).openapi(), ensure_ascii=False, indent=2, sort_keys=True))
 """

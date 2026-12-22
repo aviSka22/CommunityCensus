@@ -15,6 +15,8 @@ class CheckResult:
 
     name: str
     ok: bool
+    # Not run, because the check that it needs had failed.
+    skipped: bool = False
 
 
 class ReadinessChecks:
@@ -32,10 +34,12 @@ class ReadinessChecks:
         self._checks[name] = (check, needs)
 
     def run(self) -> list[CheckResult]:
-        passed: dict[str, bool] = {}
+        results: dict[str, CheckResult] = {}
         for name, (check, needs) in self._checks.items():
-            passed[name] = (needs is None or passed[needs]) and self._passes(name, check)
-        return [CheckResult(name, ok) for name, ok in passed.items()]
+            skipped = needs is not None and not results[needs].ok
+            ok = not skipped and self._passes(name, check)
+            results[name] = CheckResult(name, ok, skipped)
+        return list(results.values())
 
     @staticmethod
     def _passes(name: str, check: Check) -> bool:

@@ -32,7 +32,8 @@ class ErrorBody(BaseModel):
         default=None, description="Given only when trying again after a wait can help."
     )
     fields: list[ErrorField] | None = Field(
-        default=None, description="Given only when single fields are wrong."
+        default=None,
+        description="The single fields that are wrong, or the readiness checks that failed.",
     )
 
 

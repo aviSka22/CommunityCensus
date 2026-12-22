@@ -92,12 +92,14 @@ def test_both_programs_say_why_and_stop(database: CensusDatabase) -> None:
 
 
 def not_ready(client: TestClient, standard_error: ErrorBodyCheck, log: LogCapture) -> list[object]:
-    """The checks that the log names, after an answer that says no more than ``not_ready``."""
+    """The checks that failed. The answer names each once and says no more; so does the log."""
     answer = client.get("/v1/health/ready")
     assert answer.status_code == 503
-    assert standard_error(answer.json())["code"] == "not_ready"
+    error = standard_error(answer.json())
+    assert error["code"] == "not_ready"
+    assert {field["reason"] for field in error["fields"]} == {"check_failed"}
     named = [line["check"] for line in log.lines if str(line["event"]).startswith("readiness_")]
-    assert not any(str(check) in answer.text for check in named)
+    assert [field["path"] for field in error["fields"]] == named
     return named
 
 
