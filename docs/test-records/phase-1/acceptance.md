@@ -19,7 +19,7 @@ One line for every item of [master plan](../../master-plan.md) Part 18, Stage 1,
 | P1-3. The app refuses to collect when encryption is absent | [A] | open | `tools/phone/no-cipher`, job `no-cipher`: not run yet. In Jest such a phone shows the first message at every link and collects nothing: `npx jest src/navigation src/services/local-store` |
 | P1-4. Every component shows correctly in both languages, both themes and three text sizes | [A] | open | `tools/phone/screens small` and `phone,tablet,look`, jobs `android-emulator`: not green yet. On the simulator the five pages of the gallery count 0 cut texts, 0 small targets and 0 broken words: `e2e/ios/gallery.yaml`, run 51149152528 |
 | | [F] | open | FV-S04-01: a person looks through the pictures. FV-S04-02: a native reader |
-| P1-5. One backup has been restored | [A] | open | At the end of `tools/fault-injection/run` the nightly copy of the register that the app's own sender filled is restored and compared: every table, the last ledger number, its hash, the chain. RESTORED |
+| P1-5. One backup has been restored | [A] | open | At the end of `tools/fault-injection/run` the nightly copy of the register that the app's own sender filled is restored and compared: every table, the last ledger number, its hash, the chain. Job `sync-faults`: this part has not run yet |
 | | [X] | open | FV-S09-04, on the hosted test environment. Gate G1 |
 
 ## Tests
