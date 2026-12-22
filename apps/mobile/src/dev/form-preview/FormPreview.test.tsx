@@ -2,7 +2,7 @@ import { screen, userEvent, waitFor, within } from '@testing-library/react-nativ
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { buildView } from '@/services/form-engine';
-import { given, person } from '@/services/form-engine/testing';
+import { FAMILY, given, person } from '@/services/form-engine/testing';
 
 import { renderIn } from '../render';
 
@@ -37,7 +37,8 @@ afterEach(() => {
 });
 
 const press = (testID: string) => userEvent.press(screen.getByTestId(testID));
-const type = (testID: string, text: string) => userEvent.type(screen.getByTestId(testID), text);
+/** The whole text at once, and the field is left. */
+const enter = (testID: string, text: string) => userEvent.paste(screen.getByTestId(testID), text);
 /** One answer from the rows or the chips of a question. */
 const choose = (code: string, option: string) =>
   userEvent.press(within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`));
@@ -99,7 +100,7 @@ describe('the forms', () => {
 });
 
 describe('a form that is filled in', () => {
-  it('goes from step to step, and ends with what the record would say', async () => {
+  it('goes from step to step', async () => {
     await draw();
     await press('next');
     expect(screen.getAllByTestId('question-error')).toHaveLength(2);
@@ -109,17 +110,25 @@ describe('a form that is filled in', () => {
 
     expect(screen.getByTestId('step-household')).toBeOnTheScreen();
     await choose('sub_community', 'sc02');
-    await type('field-head_name', 'ಮಾದರಿ');
-    await type('field-mobile', '೦೧೨೩೪೫೬೭೮೯');
+    await enter('field-head_name', 'ಮಾದರಿ');
+    await enter('field-mobile', '೦೧೨೩೪೫೬೭೮೯');
     await choose('ration_card', 'none');
     await press('next');
 
     expect(screen.getByTestId('step-members')).toBeOnTheScreen();
+    expect(await panel()).toMatchObject({
+      answers: expect.stringContaining('"mobile":"0123456789"') as string,
+    });
+  });
+
+  it('ends with what the record would say', async () => {
+    const family = given({ ...FAMILY.answers, respondent: null });
+    await draw({ startAt: 'members', family });
     await press('add-person');
-    await type('field-name', 'ಮಾದರಿ');
+    await enter('field-name', 'ಮಾದರಿ');
     await pick('relation', 'head');
     await choose('gender', 'female');
-    await type('age', '40');
+    await enter('age', '40');
     await choose('marital_status', 'widowed');
     await pick('education', 'sslc');
     await pick('work', 'home');
@@ -146,15 +155,18 @@ describe('a form that is filled in', () => {
     const other = person('p2', { name: 'Raju', relation: 'spouse' });
     await draw({ startAt: 'members', family: given({}, person('p1'), other) });
     await pick('relation', 'head');
-    await type('age', '40');
+    await enter('age', '40');
     expect(await panel()).toMatchObject({ answers: expect.stringContaining('"p1"') as string });
     await choose('respondent', 'p2');
-    await type('field-name', 'Uma');
+    await enter('age', '41');
     expect(await panel()).toMatchObject({ answers: expect.stringContaining('"p2"') as string });
+  });
 
+  it('nor the gender, once the relation has said it', async () => {
+    await draw({ startAt: 'members', family: given({}, person('p1')) });
     await pick('relation', 'son');
     await choose('gender', 'female');
-    await type('field-name', 'Uma');
+    await enter('age', '4');
     expect(within(screen.getByTestId('field-gender')).getByTestId('choice-female')).toBeChecked();
   });
 

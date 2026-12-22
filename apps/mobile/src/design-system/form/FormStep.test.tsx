@@ -73,7 +73,7 @@ interface Filled {
   readonly inCards: () => readonly HardProblem[];
 }
 
-/** Draws one page and keeps its answers, as the draft would. Every card is open. */
+/** Draws one page and keeps its answers, as the draft would. The cards of a small family are open. */
 async function draw(
   definition: FormDefinition,
   start: Given,
@@ -107,7 +107,7 @@ async function draw(
             <MemberCard
               key={id}
               summary={[{ text: id }]}
-              open
+              open={members.length < 5}
               complete={false}
               onToggle={() => undefined}
               testID={`card-${id}`}
