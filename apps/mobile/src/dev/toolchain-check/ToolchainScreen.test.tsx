@@ -34,7 +34,7 @@ jest.mock('expo-network', () => ({
 }));
 
 describe('the toolchain screen', () => {
-  it('shows the name, the build and the eight lines in a test build', async () => {
+  it('shows the name, the build and the nine lines in a test build', async () => {
     mockInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
     await renderIn({ language: 'kn' }, <ToolchainScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
@@ -45,6 +45,7 @@ describe('the toolchain screen', () => {
       'writer',
       'backup',
       'hash',
+      'record',
       'signature',
       'keystore',
       'font',

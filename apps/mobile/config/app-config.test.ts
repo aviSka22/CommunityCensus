@@ -8,6 +8,7 @@ import {
   IDENTITY,
   readApiBaseUrl,
   readBuildNumber,
+  readHasCipher,
   readVariant,
   VARIANTS,
   type Variant,
@@ -47,7 +48,10 @@ interface ResolvedConfig extends Record<string, unknown> {
 }
 
 /** Asks Expo itself for the configuration and the native files it would generate. */
-async function resolve(variant: Variant): Promise<ResolvedConfig> {
+async function resolve(
+  variant: Variant,
+  more: Record<string, string> = {},
+): Promise<ResolvedConfig> {
   const { stdout } = await run(
     process.execPath,
     [path.join(APP_ROOT, 'node_modules/expo/bin/cli'), 'config', '--type', 'introspect', '--json'],
@@ -60,6 +64,7 @@ async function resolve(variant: Variant): Promise<ResolvedConfig> {
         EXPO_OFFLINE: '1',
         EXPO_NO_TELEMETRY: '1',
         NODE_ENV: 'production',
+        ...more,
       },
       maxBuffer: 32 * 1024 * 1024,
     },
@@ -167,6 +172,22 @@ describe('the three variants', () => {
       expect(infoPlist['NSAppTransportSecurity']).toMatchObject({ NSAllowsLocalNetworking: false });
     }
   });
+});
+
+describe('the cipher', () => {
+  it('is left out only of a preview build that is made to be refused', async () => {
+    expect(VARIANTS.map((variant) => readHasCipher(variant, undefined))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    for (const variant of ['development', 'production'] as const) {
+      expect(() => readHasCipher(variant, 'yes')).toThrow('preview variant only');
+    }
+    expect(() => readHasCipher('preview', 'no')).toThrow('preview variant only');
+    const without = await resolve('preview', { WITHOUT_CIPHER: 'yes' });
+    expect(gradle(without)['expo.sqlite.useSQLCipher']).toBe('false');
+  }, 60_000);
 });
 
 describe('what a build may talk to', () => {

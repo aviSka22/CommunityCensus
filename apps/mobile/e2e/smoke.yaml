@@ -29,6 +29,9 @@ appId: ${APP_ID}
     id: 'check-hash'
     text: '.+: ok'
 - assertVisible:
+    id: 'check-record'
+    text: 'Record bytes: 40 of 40: ok'
+- assertVisible:
     id: 'check-signature'
     text: '.+: ok'
 - assertVisible:

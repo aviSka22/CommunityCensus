@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# On a running emulator: a build whose database has no cipher shows the first gate, and nothing else.
+#
+#   WITHOUT_CIPHER=yes tools/phone/android-build preview out/no-cipher
+#   tools/phone/no-cipher out/no-cipher
+set -euo pipefail
+builds="$(cd "$1" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly builds root
+
+adb install -r "$builds/preview-emulator.apk"
+maestro="$("$root/tools/dev/fetch-tool" maestro)"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+"$maestro" test --env APP_ID=org.example.communitycensus.preview --debug-output "$builds/maestro" \
+  "$root/apps/mobile/e2e/android/no-cipher.yaml"

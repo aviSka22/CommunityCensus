@@ -41,6 +41,7 @@ describe('toolchain check', () => {
       'Database writer: 1 row, without the key closed: ok',
       'Backup: left out: ok',
       'SHA-256: ba7816bf: ok',
+      'Record bytes: 40 of 40: ok',
       'Ed25519: RFC 8032 test 3: ok',
       'Key store: write and read: ok',
       'Fonts: both linked: ok',
@@ -65,7 +66,10 @@ describe('toolchain check', () => {
   });
 
   it('fails on a wrong hash', async () => {
-    expect(await failing({ sha256: () => Promise.resolve(new Uint8Array(32)) })).toEqual(['hash']);
+    expect(await failing({ sha256: () => Promise.resolve(new Uint8Array(32)) })).toEqual([
+      'hash',
+      'record',
+    ]);
   });
 
   it('fails when the key store forgets or answers with an error', async () => {

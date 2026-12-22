@@ -1,0 +1,13 @@
+# The app was removed and installed again on a phone on which a member was signed in. An iPhone
+# keeps the key store, so only the first-run marker can tell: it is a first run, at Welcome.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+    clearKeychain: false
+- extendedWaitUntil:
+    visible:
+      id: 'welcome'
+    timeout: 60000
+- assertNotVisible:
+    id: 'landing'

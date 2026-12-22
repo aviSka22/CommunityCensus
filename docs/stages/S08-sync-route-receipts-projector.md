@@ -238,6 +238,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 
 Session log (newest first):
 
+- 2026-12-22, from S06: the Python writer of activity 2 exists already, `tools/synthetic/format1.py`; it made S06's vectors, and its test holds it to them. The reader and its validation are still to be built.
 - 2026-12-22: sign-off review (PA-51): a former member ID is accepted; busy answers carry a wait.
 - 2026-12-22: sign-off review (PA-49): CI smoke load gated at 20 records a second; `at_home` phrase corrected.
 - 2026-12-22: updated for PA-44 (final review): a lost or replaced phone's hold reason is checked first.

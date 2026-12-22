@@ -1,0 +1,19 @@
+# The first gate is closed because the build has no cipher, and nothing else of the app is there.
+# The app speaks Kannada until a language is chosen, and here nobody can choose one.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'encryption-gate'
+    timeout: 60000
+- assertVisible:
+    id: 'retry'
+- assertVisible: 'ಈ ಫೋನ್‌ನಲ್ಲಿ ದಾಖಲೆಗಳನ್ನು ಸುರಕ್ಷಿತವಾಗಿ.*'
+- assertNotVisible:
+    id: 'welcome'
+- assertNotVisible:
+    id: 'mobile'
+- assertNotVisible:
+    id: 'landing'
+- assertNotVisible:
+    id: 'toolchain'

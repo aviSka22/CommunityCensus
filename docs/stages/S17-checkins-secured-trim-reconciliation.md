@@ -270,6 +270,7 @@ Interface tests for the route (good, bad marker, repeat, session, credential, an
 
 Session log (newest first):
 
+- 2026-12-22, from S06: the guarded trim also needs a change in `apps/mobile/eslint/kept-records.mjs`, which refuses `DELETE` from `revision` and every `DROP TRIGGER`; allow it only in the migration step and `trim.ts`.
 - 2026-12-22: sign-off review (PA-51): `joined-after-copy` gains the new-phone-first case.
 - 2026-12-22: sign-off review (PA-51): member added after the copy; release source row; minimum without a date.
 - 2026-12-22: updated for PA-44, PA-46, PA-47 (owner's decisions of 2026-12-22): `objection` and update-channel fields removed; kept files and `file_no` in the report. One criterion appended.

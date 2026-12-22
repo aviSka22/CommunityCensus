@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S06, activity 11: the phone flows, the no-cipher build, the rules and documents. |
+| Stage and activity | S06: the criteria, from a clean clone. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 94c4e2e. |
 
 ## Next action
 
-[S06](stages/S06-encrypted-store-record-bytes.md), activity 11: the phone flows, the no-cipher build, the rules and documents; then the criteria from a clean clone. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22) and S05 (A1, A11, A12) come first.
+[S06](stages/S06-encrypted-store-record-bytes.md): check every [A] criterion from a clean clone and record its result; set the stage IMPLEMENTED; then [S07](stages/S07-core-form-save.md). If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22) and S05 (A1, A11, A12) come first.
 
 ## Open defects
 

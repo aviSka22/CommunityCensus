@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # On a running emulator: install the preview and development variants together, then run the
-# smoke flow, the flows of Android and the flows of signing in on the preview variant.
+# smoke flow, the flows of Android and the flows of signing in on the preview variant, and look at
+# the members' databases.
 #
 #   tools/phone/android-smoke out/android out/server
 #
@@ -30,3 +31,5 @@ adb reverse tcp:8443 tcp:8443
 trap '"$root/tools/phone/job-server" stop "$server"' EXIT
 "$root/tools/phone/job-server" start "$server"
 "$root/tools/phone/entry-flows" "$base.preview" "$server" "$builds/maestro"
+# Three members have signed in by now.
+"$root/tools/phone/member-files" "$base.preview" 3 "$builds/files"

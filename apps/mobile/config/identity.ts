@@ -72,6 +72,18 @@ export function readApiBaseUrl(variant: Variant, asked: string | undefined): str
   return asked;
 }
 
+/**
+ * Whether the build carries the database's cipher. Only a test build can be made without one, by
+ * WITHOUT_CIPHER, and only to prove that such a build collects nothing (S06).
+ */
+export function readHasCipher(variant: Variant, without: string | undefined): boolean {
+  if (without === undefined || without === '') return true;
+  if (without !== 'yes' || variant !== 'preview') {
+    throw new Error('WITHOUT_CIPHER=yes is for the preview variant only.');
+  }
+  return false;
+}
+
 /** Reads BUILD_NUMBER, a whole number that only ever rises. CI sets it; 1 on a developer's machine. */
 export function readBuildNumber(value: string | undefined): number {
   if (value === undefined || value === '') return 1;

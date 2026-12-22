@@ -4,8 +4,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 /**
  * What only a test build holds: the gallery, the capture route, the toolchain check and the
- * layout probe. For a
- * production build these folders do not exist, so no route leads to them, and code of the app
+ * layout probe. For a production build these folders do not exist, so no route leads to them, and code of the app
  * that imports one of them by mistake does not build at all.
  */
 const TEST_BUILDS_ONLY = [
@@ -22,6 +21,8 @@ const folderPattern = (folder) => {
 };
 
 const config = getDefaultConfig(__dirname);
+// What the app and the server share.
+config.watchFolders = [...config.watchFolders, path.join(__dirname, '../../data/reference')];
 
 if (process.env.APP_VARIANT === 'production') {
   const blocked = [config.resolver.blockList ?? []].flat();

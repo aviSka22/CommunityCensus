@@ -1,6 +1,6 @@
 # Data dictionary
 
-The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit.
+The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
 - Every time is stored with its zone and set by the server, except `collected_at`, which is the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
@@ -402,3 +402,94 @@ Neither may ever change: every stored entry is verified by it.
 | `already_counted_check` | Over 7 days old (table from a later stage) |
 
 The stage that creates one of the last three grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
+
+## Phone database
+
+One encrypted SQLite file per member and phone, at **structure version 1** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+
+### Phone: `draft`
+
+One row per unfinished form. Removed only inside Save, or when it holds no answer.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key. The household's UUID, made with the draft and kept for life |
+| `base_rev` | integer | no | 0 for a new household; else the revision that is being changed |
+| `form_version` | integer | no | The form version it was started with |
+| `step` | text | no | The step the member was on |
+| `answers` | text | no | JSON: the household's answers by question code, `persons` as an ordered list of `{id, answers}`, and `at_home` |
+| `place` | text | yes | JSON: the four area IDs |
+| `consent_at` | text | yes | When consent was asked |
+| `created_at` | text | no | |
+| `updated_at` | text | no | The last answer |
+
+### Phone: `record`
+
+One row per saved household. Its state changes only through `moves.ts`.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | text | no | Primary key. The household's UUID |
+| `reference` | text | no | Unique. Device code, a hyphen, a count of four or more digits |
+| `state` | text | no | `saved`, `received`, `held`, `secured` or `trimmed`. "Sending" is never stored |
+| `latest_rev` | integer | no | The newest revision |
+| `received_rev` | integer | yes | The newest revision with a verified receipt |
+| `form_version` | integer | no | |
+| `head_name` | text | yes | For the member's own list |
+| `village_id` | text | no | |
+| `first_saved_at` | text | no | |
+| `last_saved_at` | text | no | |
+| `stuck` | integer | no | 1 when it was refused again and again while others went through (S16) |
+| `change_not_sent` | integer | no | 1 when a change to it waits to be sent |
+| `hold_reason` | text | yes | The server's code for holding it |
+| `server_status` | text | yes | The server's later word on it (S17) |
+| `trim_at` | text | yes | When its bytes may go, in the server's time (S17) |
+
+### Phone: `revision`
+
+The bytes of each Save, written once.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key, with `rev` |
+| `rev` | integer | no | From 1 |
+| `bytes` | blob | no | The record, in its byte format |
+| `hash` | text | no | SHA-256 of `bytes` |
+| `form_version` | integer | no | |
+| `saved_at` | text | no | |
+
+### Phone: `receipt`
+
+Every receipt that passed the phone's checks (S09).
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key, with `ledger_epoch` and `ledger_no` |
+| `rev` | integer | no | The revision it is for |
+| `payload_hash` | text | no | |
+| `ledger_no` | integer | no | |
+| `ledger_epoch` | integer | no | |
+| `server_time` | text | no | |
+| `key_id` | text | no | Which of the server's keys signed it |
+| `signature` | text | no | |
+| `answer` | text | no | The server's code for the item |
+| `stored_at` | text | no | The phone's clock |
+
+### Phone: `phone_status`
+
+What the phone knows of itself for this member. A later stage adds a key, not a column.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `key` | text | no | Primary key: `device_code`, `ref_counter`, `last_place`, `byte_format` |
+| `value` | text | no | |
+
+### What the phone's database itself refuses
+
+| Table | Refuses |
+| --- | --- |
+| `record` | Every delete; a change of `id` or `reference`; a row that replaces another |
+| `revision` | Every delete, every change, a row that replaces another |
+| `receipt` | Every delete, every change, a row that replaces another |
+
+Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).

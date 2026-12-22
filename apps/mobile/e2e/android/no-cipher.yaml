@@ -1,0 +1,28 @@
+# A build whose database has no cipher (WITHOUT_CIPHER, never released): the first gate says so
+# and stands in place of every screen, whatever the link and however often it is tried.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- runFlow: ../parts/closed-gate.yaml
+- takeScreenshot: no-cipher
+- tapOn:
+    id: 'retry'
+- runFlow: ../parts/closed-gate.yaml
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: '/'
+- runFlow: ../parts/closed-gate.yaml
+- stopApp
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: 'mobile'
+- runFlow: ../parts/closed-gate.yaml
+- stopApp
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: 'toolchain'
+- runFlow: ../parts/closed-gate.yaml

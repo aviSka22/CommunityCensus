@@ -5,6 +5,7 @@ import {
   IDENTITY,
   readApiBaseUrl,
   readBuildNumber,
+  readHasCipher,
   readVariant,
 } from './config/identity.ts';
 import purposeTexts from './config/locales/en.json';
@@ -35,6 +36,7 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
   const buildNumber = readBuildNumber(process.env.BUILD_NUMBER);
   const identity = IDENTITY[variant];
   const isDevelopment = variant === 'development';
+  const useSQLCipher = readHasCipher(variant, process.env.WITHOUT_CIPHER);
 
   const config: ExpoConfig = {
     name: identity.name,
@@ -92,7 +94,7 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
         },
       ],
       ['expo-splash-screen', { backgroundColor: WHITE, image: './assets/images/icon.png' }],
-      ['expo-sqlite', { useSQLCipher: true, enableFTS: false }],
+      ['expo-sqlite', { useSQLCipher, enableFTS: false }],
       // Both libraries write the same iPhone text, and the last one wins, so both are given it.
       [
         'expo-secure-store',

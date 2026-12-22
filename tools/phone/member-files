@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# On a running emulator, after its members signed in: copy the app's databases off it, let the
+# member who is signed in use the app, copy them again, and check that none opens without its key.
+#
+#   tools/phone/member-files org.example.communitycensus.preview 3 out/android/files
+#
+# Needs an image that lets adb be root ("google_apis", not "playstore").
+set -euo pipefail
+app_id="$1"
+members="$2"
+out="$(mkdir -p "$3" && cd "$3" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly app_id members out root
+
+maestro="$("$root/tools/dev/fetch-tool" maestro)"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+use_the_app() {
+  "$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" \
+    "$root/apps/mobile/e2e/entry/start-and-stop.yaml"
+}
+copy() {
+  rm -rf "${out:?}/$1"
+  adb pull "/data/data/$app_id/files/census-db" "$out/$1"
+}
+
+adb root
+adb wait-for-device
+# Whatever a start changes in the file of the one who is signed in, it has changed after this.
+use_the_app
+copy first
+use_the_app
+copy later
+"$root/tools/checks/locked-files" "$out/first" "$out/later" "$members"

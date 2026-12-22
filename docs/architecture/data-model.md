@@ -79,15 +79,17 @@ Active (counted), Held (not counted until released), Duplicate, Withdrawn, Erase
 
 One encrypted file per member ([security.md](security.md), section 5). A member has more than one only when an earlier file would not open: it is kept aside, untouched, beside the fresh one (PA-47). A separate practice file holds make-believe families only; it is the one file that is emptied and recreated (S20, PA-26).
 
+The columns of structure version 1 (S06) are in the [data dictionary](../data-dictionary.md), "Phone database". The three tables marked with a stage arrive later, through the migration runner.
+
 | Table | Holds |
 | --- | --- |
 | `draft` | One row per unfinished form: IDs, form version, step, answers |
 | `record` | One row per household: ID, reference, state, flags, hold reason, server status, trim time |
 | `revision` | One row per Save: record ID, revision number, bytes, hash, saved time. Never updated. |
 | `receipt` | Verified receipts, with ledger number and epoch |
-| `sync_attempt` | Attempt counts, next attempt time, last answer code |
-| `declined_tally` | Village ID and a count |
-| `inbox_item` | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
+| `sync_attempt` (S09) | Attempt counts, next attempt time, last answer code |
+| `declined_tally` (S13) | Village ID and a count |
+| `inbox_item` (S26) | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
 | `phone_status` | Secured marker, epoch, last contact, versions |
 
 Reference data (forms, sub-communities) lives in the member's database. Place lists ship as a separate read-only database bundled with the app and updated by changes only; inside it each place's UUID is stored once and whole-number row keys link the tables, and no row number leaves the file (S14, PA-49). Practice mode uses its own separate file, and nothing in it is a record.

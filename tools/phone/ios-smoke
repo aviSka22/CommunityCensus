@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the preview variant for the iPhone simulator, install it, and run the smoke flow, the
-# gallery flow and the flows of signing in.
+# gallery flow, the flows of signing in, and the one of an app that is installed again.
 # Needs a Mac with the Xcode version of ADR-0028, PostgreSQL and PostGIS from Homebrew, and no
 # Apple account.
 #
@@ -43,3 +43,8 @@ export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=tru
 trap '"$root/tools/phone/job-server" stop "$server"' EXIT
 "$root/tools/phone/job-server" start "$server"
 "$root/tools/phone/entry-flows" "$app_id" "$server" "$out/maestro"
+
+# A member is signed in. The key store of an iPhone outlives the app.
+xcrun simctl uninstall "$device" "$app_id"
+xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulator/*.app
+"$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" e2e/ios/reinstalled.yaml

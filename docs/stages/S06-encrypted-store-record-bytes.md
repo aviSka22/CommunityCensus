@@ -274,7 +274,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [x] 8 Record store service and the move table
 - [x] 9 Device index
 - [x] 10 The gate and its screen
-- [ ] 11 Tests, rules file, documents
+- [x] 11 Tests, rules file, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

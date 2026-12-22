@@ -58,4 +58,13 @@ All of: the receipt's record ID is the record's own; its hash equals the stored 
 
 ## Conventions added during implementation
 
-None yet.
+**The store on the phone (S06)** is in `apps/mobile/src/storage/`; the app's one way to it is `localStore` in `src/services/local-store/`, and a member's records are reached only through `src/services/record-store/`.
+
+- **The writer** is `database.write(…)` of `database.ts`: one keyed connection, one queue, `BEGIN EXCLUSIVE` by itself. The library's own exclusive transactions open a second connection, which has no key.
+- **Every opening asks for a connection of its own**, or the library hands out one of a file that has since been renamed. A file that did not open is renamed before it is closed, because closing folds the log into it (`whole-file.ts`).
+- **Errors** are `StorageError(code)` with SQLite's number and nothing of its words. Only 11 and 26 set a file aside (`isUnreadable`).
+- **A change of structure** is a new step in `migrations/`, added to `steps.ts` with `STRUCTURE_VERSION`. It adds tables and columns only, and "Phone database" in the data dictionary changes with it (tested). The runner puts a copy back by removing the half-changed file: that and the trim step are the only places where code may take bytes away.
+- **A move of a record** is a line of `MOVES` in `record-store/moves.ts`, made by `move(…)`. A stage that performs a move adds its evidence there and its tests.
+- **After a commit that changes how many records wait**, call `noteWaiting()`; the device index only repeats the count.
+- **`eslint/kept-records.mjs`** refuses `DELETE` from any table but `draft`, `UPDATE` of `revision` and `receipt`, replacing inserts and every `DROP`. The database refuses the first three by triggers too. S17 changes both for its guarded trim, and nothing else does.
+- **In tests** a phone is `PhoneFolder` (`storage/node/phone.ts`): a real folder with real SQLite files, on which `fault` stops the app, fails or fills the storage at any step, and `reinstall()` keeps the keys. `openStoreOn` and `syntheticHouseholds` are in `record-store/testing.ts`. A child process runs the app's own TypeScript with `node --import ./src/storage/node/typescript.mjs <file>`.

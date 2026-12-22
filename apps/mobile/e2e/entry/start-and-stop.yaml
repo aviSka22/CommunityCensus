@@ -1,0 +1,10 @@
+# The app starts for the member who is signed in, and is ended by the system.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'landing'
+    timeout: 60000
+- stopApp

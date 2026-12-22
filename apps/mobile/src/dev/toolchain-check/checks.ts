@@ -1,10 +1,15 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 
 import { fontFamily } from '@/design-system/tokens';
+import { hashOf } from '@/services/record-store/hash';
+import { recordBytes } from '@/services/record-store/serialise';
+import type { RecordContent } from '@/services/record-store/types';
 import { inTransaction, NoCipher, readCipherVersion, unlock } from '@/storage/database';
 import { toHex } from '@/storage/hex';
 import { isUnreadable, type FileSystem, type Sha256, type Storage } from '@/storage/ports';
 import { removeWhole } from '@/storage/whole-file';
+
+import vectors from '../../../../../data/reference/record-format/vectors/format-1.json';
 
 /**
  * The toolchain check (S01): proves inside a real build that the parts every later stage rests on
@@ -26,7 +31,15 @@ export interface ToolchainParts {
 }
 
 export type CheckId =
-  'cipher' | 'writer' | 'backup' | 'hash' | 'signature' | 'keystore' | 'font' | 'network';
+  | 'cipher'
+  | 'writer'
+  | 'backup'
+  | 'hash'
+  | 'record'
+  | 'signature'
+  | 'keystore'
+  | 'font'
+  | 'network';
 
 export interface CheckResult {
   readonly id: CheckId;
@@ -134,6 +147,22 @@ async function checkHash(parts: ToolchainParts): Promise<CheckResult> {
   }
 }
 
+/** The phone's engine brings its own Unicode tables, so it writes the shared vectors itself. */
+async function checkRecordBytes(parts: ToolchainParts): Promise<CheckResult> {
+  const base = { id: 'record', label: 'Record bytes' } as const;
+  let right = 0;
+  try {
+    for (const { content, hash } of vectors) {
+      const bytes = recordBytes(content as unknown as RecordContent);
+      if ((await hashOf(parts.sha256, bytes)) === hash) right += 1;
+    }
+  } catch {
+    return { ...base, detail: `error after ${right}`, ok: false };
+  }
+  const detail = `${right} of ${vectors.length}`;
+  return { ...base, detail, ok: right > 0 && right === vectors.length };
+}
+
 /** The right signature must pass and a changed message must fail; one without the other proves nothing. */
 function checkSignature(): CheckResult {
   const base = { id: 'signature', label: 'Ed25519' } as const;
@@ -179,6 +208,7 @@ export async function runToolchainChecks(parts: ToolchainParts): Promise<CheckRe
     await checkWriter(parts),
     checkBackup(parts),
     await checkHash(parts),
+    await checkRecordBytes(parts),
     checkSignature(),
     await checkKeyStore(parts),
     checkFonts(parts),
