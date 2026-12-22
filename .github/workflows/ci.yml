@@ -1,0 +1,192 @@
+# Runs on every push. The phone emulator and simulator are in phone.yml.
+# Every action is pinned to a commit and every program to a version (PA-51).
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  schedule:
+    - cron: "37 20 * * *" # 02:07 in India
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  UV_VERSION: "0.11.32"
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  # First, because it also says whether anything but documents changed since the last green
+  # commit. If not, the code checks would only repeat a result that is already known.
+  repo-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: "**/uv.lock"
+      - name: What changed since the last green commit
+        id: changed
+        env:
+          BY_HAND_OR_NIGHTLY: ${{ github.event_name != 'push' }}
+        run: |
+          if [[ "$BY_HAND_OR_NIGHTLY" == true ]]; then echo "code=true"; else tools/checks/code-changed; fi | tee -a "$GITHUB_OUTPUT"
+      - name: Test guard
+        run: tools/checks/test-guard
+      - name: Stage results
+        run: tools/checks/stage-results
+      - name: Fixtures of both checks
+        working-directory: server
+        run: uv run --locked pytest ../tools/checks
+      - name: Lint of the tools
+        run: tools/checks/lint-tools
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
+  security-scans:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: "**/uv.lock"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/communitycensus-tools
+          key: scans-${{ hashFiles('tools/dev/tools.lock', 'tools/scan/rules-commit') }}
+      - name: Secrets
+        run: tools/scan/secret-scan
+      - name: Known flaws in libraries
+        if: always()
+        run: tools/scan/dependency-scan
+      - name: Flaws in our own code
+        if: always()
+        run: tools/scan/code-scan
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
+  server:
+    needs: repo-checks
+    if: needs.repo-checks.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+        working-directory: .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy
+      # The same script and the same pinned image as a development session.
+      - name: Start PostgreSQL with PostGIS
+        run: ../tools/dev/db-up >> "$GITHUB_ENV"
+      - run: uv run --locked pytest
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
+  contract:
+    needs: repo-checks
+    if: needs.repo-checks.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps/mobile
+      - name: The committed contract matches the code
+        run: tools/openapi/write-snapshot --check
+      - name: The app's types match the contract
+        working-directory: apps/mobile
+        run: npm run types:check
+      - name: The checks can fail
+        run: tools/openapi/self-test
+      - name: Nothing released is broken
+        run: tools/openapi/check-breaking
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
+  mobile:
+    needs: repo-checks
+    if: needs.repo-checks.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+        working-directory: .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run sdk-check
+      - run: npm run doctor
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}

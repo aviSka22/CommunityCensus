@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Lint, format check and type check for everything in tools/. With --fix it also repairs.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+
+# A command has no file ending, so its first line tells what it is written in.
+mapfile -t python_commands < <(git grep -l --untracked '^#!/usr/bin/env python3' -- ../tools)
+mapfile -t shell_commands < <(git grep -l --untracked '^#!/usr/bin/env bash' -- ../tools)
+mapfile -t python_files < <(
+  git ls-files --cached --others --exclude-standard -- '../tools/*.py' | grep -v /fixtures/
+)
+readonly python=("${python_files[@]}" "${python_commands[@]}")
+
+if [[ "${1:-}" == --fix ]]; then
+  uv run --locked ruff check --fix "${python[@]}"
+  uv run --locked ruff format "${python[@]}"
+fi
+
+uv run --locked ruff check "${python[@]}"
+uv run --locked ruff format --check "${python[@]}"
+uv run --locked mypy --scripts-are-modules "${python[@]}"
+if command -v shellcheck >/dev/null; then
+  shellcheck "${shell_commands[@]}"
+elif [[ -n "${CI:-}" ]]; then
+  echo "lint-tools: shellcheck is missing" >&2
+  exit 1
+fi

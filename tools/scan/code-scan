@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Look for flaws in our own code and workflows. See tools/scan/README.md."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = ROOT / "tools/scan"
+RULES_FROM = "https://github.com/semgrep/semgrep-rules.git"
+RULE_SETS = ("python", "javascript", "typescript", "yaml/github-actions", "dockerfile")
+# It reports every subprocess call that is not a fixed text, whether or not anything is wrong
+# with it, and the developer tools start other programs all the time. The rules on shell use
+# and on input that reaches a command stay on, and Ruff still reports subprocess in the server.
+LEFT_OUT = "python/lang/security/audit/dangerous-subprocess-use-audit.yaml"
+CACHE = Path(os.environ.get("CENSUS_TOOLS_DIR", Path.home() / ".cache" / "communitycensus-tools"))
+
+
+def rules() -> Path:
+    commit = (HERE / "rules-commit").read_text("utf-8").strip()
+    folder = CACHE / f"semgrep-rules-{commit[:12]}"
+    if not folder.exists():
+        making = folder.with_suffix(".new")
+        making.mkdir(parents=True, exist_ok=True)
+        for command in (
+            ["init", "--quiet"],
+            ["fetch", "--quiet", "--depth", "1", RULES_FROM, commit],
+            ["checkout", "--quiet", "FETCH_HEAD"],
+        ):
+            subprocess.run(["git", *command], cwd=making, check=True)
+        (making / LEFT_OUT).unlink()
+        making.rename(folder)
+    return folder
+
+
+def main() -> int:
+    folder = rules()
+    command = ["uv", "run", "--locked", "--quiet", "--project", str(HERE), "semgrep", "scan"]
+    command += ["--metrics", "off", "--disable-version-check", "--error", "--strict"]
+    command += ["--severity", "ERROR"]
+    for name in RULE_SETS:
+        command += ["--config", str(folder / name)]
+    return subprocess.run([*command, "."], cwd=ROOT, check=False).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

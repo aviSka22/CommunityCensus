@@ -1,0 +1,46 @@
+[
+  [
+    "test_a.py",
+    "pytestmark = pytest.mark.skipif(True, reason='x')"
+  ],
+  [
+    "test_a.py",
+    "    pytest.skip('x')"
+  ],
+  [
+    "test_a.py",
+    "@pytest.mark.xfail"
+  ],
+  [
+    "test_a.py",
+    "pytest.importorskip('x')"
+  ],
+  [
+    "conftest.py",
+    "collect_ignore = ['test_a.py']"
+  ],
+  [
+    "a.test.ts",
+    "it.skip('x', () => {});"
+  ],
+  [
+    "a.test.tsx",
+    "describe.only('x', () => {});"
+  ],
+  [
+    "a.test.ts",
+    "xit('x', () => {});"
+  ],
+  [
+    "a.test.ts",
+    "test.todo('x');"
+  ],
+  [
+    "a.test.ts",
+    "test.failing('x', () => {});"
+  ],
+  [
+    "e2e/a.yaml",
+    "- assertVisible:\n    text: x\n    optional: true"
+  ]
+]

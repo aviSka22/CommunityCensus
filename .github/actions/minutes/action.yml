@@ -1,0 +1,23 @@
+name: Minutes
+description: Write what this job used to the run's summary (PA-48). Use it as the last step, always.
+inputs:
+  started:
+    description: The time in seconds at which the job's first step ran
+    required: true
+  weight:
+    description: How many minutes of the allowance one minute on this machine uses
+    default: "1"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        STARTED: ${{ inputs.started }}
+        WEIGHT: ${{ inputs.weight }}
+      run: |
+        used=$(( ($(date +%s) - STARTED + 59) / 60 ))
+        {
+          echo "| Job | Result | Minutes | Minutes of the allowance |"
+          echo "| --- | --- | --- | --- |"
+          echo "| $GITHUB_JOB | ${{ job.status }} | $used | $(( used * WEIGHT )) |"
+        } >> "$GITHUB_STEP_SUMMARY"

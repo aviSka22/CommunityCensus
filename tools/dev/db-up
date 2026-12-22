@@ -9,12 +9,13 @@
 # password. The last line printed is the address that the tests use.
 set -euo pipefail
 
-readonly name=communitycensus-db
-readonly port="${CENSUS_DB_PORT:-55432}"
-readonly here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly image="$(tr -d '[:space:]' <"$here/db-image")"
-readonly major="$(sed -E 's/^[^:]+:([0-9]+).*/\1/' <<<"$image")"
-readonly native_home="${CENSUS_DB_HOME:-/var/tmp/communitycensus-db}"
+name=communitycensus-db
+port="${CENSUS_DB_PORT:-55432}"
+native_home="${CENSUS_DB_HOME:-/var/tmp/communitycensus-db}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+image="$(tr -d '[:space:]' <"$here/db-image")"
+major="$(sed -E 's/^[^:]+:([0-9]+).*/\1/' <<<"$image")"
+readonly name port native_home here image major
 
 say() { printf 'db-up: %s\n' "$*" >&2; }
 fail() { say "$*"; exit 1; }

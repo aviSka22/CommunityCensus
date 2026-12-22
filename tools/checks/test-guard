@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Fail when a test was switched off or removed without a written reason.
+
+    tools/checks/test-guard
+
+Compares this tree with the build branch's last green commit and reads tests/skip-reasons.md.
+"""
+
+import io
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.checks.guard import REASONS, Found, look, problems
+
+
+def look_at_commit(commit: str) -> dict[str, Found]:
+    archive = subprocess.run(["git", "archive", commit], cwd=ROOT, check=True, capture_output=True)
+    with tempfile.TemporaryDirectory() as folder:
+        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as content:
+            content.extractall(folder, filter="data")
+        return look(Path(folder))
+
+
+def main() -> int:
+    green = subprocess.run(
+        ["tools/checks/last-green"], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True
+    ).stdout.strip()
+    head = look(ROOT)
+    base = look_at_commit(green) if green else None
+    for suite, found in head.items():
+        before = f", {base[suite].count} at {green[:7]}" if base else ""
+        print(f"{suite}: {found.count} tests{before}, {sum(found.markers.values())} switched off")
+    wrong = list(problems(base, head, (ROOT / REASONS).read_text("utf-8")))
+    print("\n".join(wrong), file=sys.stderr)
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Say whether anything but documents changed since the last green commit.
+
+    tools/checks/code-changed        prints code=true or code=false
+
+The base is the last green commit, never the last push: a push of documents that cancels a
+running check of code must run that check itself, or a commit could look green untested.
+"""
+
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCUMENTS = ("docs/", ".claude/rules/", "CLAUDE.md")
+
+
+def output(*command: str) -> str:
+    return subprocess.run(
+        command, cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8"
+    ).stdout
+
+
+def main() -> None:
+    green = output("tools/checks/last-green").strip()
+    changed = output("git", "diff", "--name-only", green, "HEAD").splitlines() if green else [""]
+    code = [path for path in changed if not path.startswith(DOCUMENTS)]
+    print(f"code={'true' if code else 'false'}")
+
+
+if __name__ == "__main__":
+    main()

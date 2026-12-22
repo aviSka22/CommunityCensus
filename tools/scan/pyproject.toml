@@ -1,0 +1,9 @@
+# The static code scanner, in an environment of its own: its libraries never meet the server's.
+[project]
+name = "communitycensus-scan"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["semgrep==1.190.0"]
+
+[tool.uv]
+package = false

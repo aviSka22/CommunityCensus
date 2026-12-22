@@ -1,7 +1,6 @@
-# The server's rules, for the developer tools. A command has no file ending, so each is named.
+# The server's rules, for the developer tools. tools/checks/lint-tools names the files.
 extend = "../server/pyproject.toml"
-extend-include = ["dev/fetch-tool", "openapi/*", "checks/*", "synthetic/generate"]
-extend-exclude = ["*.txt", "*.json", "*.lock", "*.toml", "*.md", "dev/db-*"]
+extend-exclude = ["fixtures"]
 
 [lint]
 extend-ignore = [

@@ -59,6 +59,7 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "../tools"]
 pythonpath = [".", ".."]
+norecursedirs = ["fixtures", ".venv"]
 addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
 filterwarnings = ["error"]
