@@ -64,6 +64,8 @@ class HouseholdRow:
     organisation_id: UUID | None = None
     collected_at: datetime | None = None
     received_at: datetime
+    consent_at: datetime | None = None
+    consent_notice_version: int | None = None
     consent_contact: bool | None = None
     respondent_person_id: UUID | None = None
     form_version: int | None = None

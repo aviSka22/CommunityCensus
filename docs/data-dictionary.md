@@ -2,7 +2,7 @@
 
 The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
-- Every time is stored with its zone and set by the server, except `collected_at`, which is the phone's clock.
+- Every time is stored with its zone and set by the server, except `collected_at` and `consent_at`, which are the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
 - "Code" is a value from a coded list. Codes and area IDs in the register carry no foreign key: an unknown one is stored, never refused.
 - "Rights" are those of `census_app`, the login of the API and the worker. It holds no other right on any table.
@@ -103,7 +103,7 @@ Rights: SELECT, INSERT, UPDATE
 
 ## Register
 
-What the projector makes of the submissions (S08). It can be rebuilt from them.
+What the projector makes of the submissions (S08). It can be rebuilt from them. Until then a column that a later stage added is empty in the rows from before it.
 
 ### `household`
 
@@ -144,6 +144,8 @@ Rights: SELECT, INSERT, UPDATE
 | `ledger_no` | bigint | no | The entry last applied |
 | `flags` | text[] | no | The soft checks that the phone found, as codes in order. `{}` when there are none |
 | `at_home` | boolean | yes | The family was met at their home (PA-39). Empty when the bytes do not say |
+| `consent_at` | timestamp with time zone | yes | When the family was asked whether it agrees, by the phone's clock (S13) |
+| `consent_notice_version` | integer | yes | The notice that was read to it: `version` in `consent_notice` |
 
 A record that cannot be read fills only the columns that may not be empty and `hold_reason` (PA-51).
 
@@ -219,6 +221,7 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 | `location`, `location_accuracy` | `location`: microdegrees as a point, and metres. Empty when it gives a reason instead |
 | `sub_community`, `sub_community_other`, `head_name`, `mobile`, `income_band`, `house_type` | The answer under the same code |
 | `ration_card_type`, `house_tenure`, `land_band` | The answers `ration_card`, `house_ownership` and `land` |
+| `consent_at`, `consent_notice_version` | `consent`: its `at` and its `notice_version` |
 | `consent_contact` | The answer under the same code: true for `yes`, false for `no` |
 | `respondent_person_id` | The answer `respondent` |
 | `added_answers` | Every answer about the household under another code than its core codes, as it came |
@@ -235,7 +238,8 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 - Each row is version 1, and its version row has the event type `submission.received`.
 - The other columns stay empty. So does the column of a question that was not asked, or asked and not answered.
 - `data` in a version is the row itself: a key for every column, times in UTC, the point as GeoJSON. `jsonb_populate_record` makes the row again from it.
-- The time of the consent and its notice, and the reason for no reading or the time of one, are in the bytes only, until S13 and S15 add their columns.
+- `consent_count` has no column, because no household stands here without its `yes`. The adult who answers, `respondent_person_id`, is recorded as consenting, as parent or guardian, for every member under 18 of the household too (master plan Part 9, "Children"). So there is one consent record for each household, and no mark for each child.
+- The reason for no reading, and the time of one, are in the bytes only, until S15 adds their columns.
 
 A record is **unreadable** when no such rows can be made of it. The code is the reason in the audit event `sync.unreadable`:
 
