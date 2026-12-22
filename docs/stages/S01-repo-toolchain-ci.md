@@ -272,10 +272,10 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [x] 9 Server skeleton
 - [x] 10 Typed configuration
 - [x] 11 Health, errors, logs
-- [ ] 12 Contract snapshot, types, breaking-change check
+- [x] 12 Contract snapshot, types, breaking-change check
 - [x] 13 Server quality tools
 - [x] 14 Database for sessions
-- [ ] 15 Synthetic generator skeleton
+- [x] 15 Synthetic generator skeleton
 - [ ] 16 CI workflows
 - [ ] 17 CI proven alive; phone jobs proven or reclassified
 - [ ] 18 Set-up note and commands written

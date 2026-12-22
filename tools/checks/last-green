@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Print the newest commit of the build branch whose CI run passed, if this commit holds it.
+
+    tools/checks/last-green
+
+Prints nothing when there is none yet, and says so on the error output. Any other failure to
+find out is an error: a comparison that cannot be made must not look like one that passed.
+Needs git history and the gh command with a token that can read runs.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = "ci.yml"
+
+
+def run(*command: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+
+
+def build_branch() -> str:
+    ledger = (ROOT / "docs" / "PROGRESS.md").read_text("utf-8")
+    found = re.search(r"^\| Build branch \| `([^`]+)`", ledger, re.MULTILINE)
+    if not found:
+        sys.exit("last-green: docs/PROGRESS.md names no build branch")
+    return found[1]
+
+
+def green_commits(branch: str) -> list[str]:
+    path = f"repos/{{owner}}/{{repo}}/actions/workflows/{WORKFLOW}/runs"
+    query = f"{path}?branch={branch}&status=success&per_page=50"
+    answer = run("gh", "api", query)
+    if answer.returncode:
+        if "HTTP 404" in answer.stderr:
+            return []
+        sys.exit(f"last-green: cannot read the CI runs: {answer.stderr.strip()}")
+    return [entry["head_sha"] for entry in json.loads(answer.stdout)["workflow_runs"]]
+
+
+def last_green() -> str | None:
+    if run("git", "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
+        sys.exit("last-green: this clone has no history; fetch it all first")
+    for commit in green_commits(build_branch()):
+        if run("git", "merge-base", "--is-ancestor", commit, "HEAD").returncode == 0:
+            return commit
+    return None
+
+
+if __name__ == "__main__":
+    commit = last_green()
+    if commit:
+        print(commit)
+    else:
+        print("last-green: the build branch has no green commit yet", file=sys.stderr)

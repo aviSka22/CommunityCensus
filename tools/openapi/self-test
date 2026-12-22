@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Prove that the three contract checks can fail: a stale snapshot, stale types, a break."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tools/openapi/fixtures"
+SNAPSHOT = ROOT / "server/openapi/v1.json"
+TYPES = ROOT / "apps/mobile/src/network/generated/api-types.ts"
+MAY_PASS = {"base", "added-optional-field"}
+
+
+def passes(command: Sequence[str | Path], cwd: Path = ROOT) -> bool:
+    done = subprocess.run(command, cwd=cwd, capture_output=True, check=False)
+    return done.returncode == 0
+
+
+def breaking(fixture: Path) -> bool:
+    base = FIXTURES / "base.json"
+    return passes(["tools/openapi/check-breaking", "--base", base, "--new", fixture])
+
+
+def main() -> int:
+    subprocess.run(["tools/dev/fetch-tool", "oasdiff"], cwd=ROOT, check=True, capture_output=True)
+    results: list[tuple[str, bool, bool]] = []
+    with tempfile.TemporaryDirectory() as scratch, ThreadPoolExecutor(os.cpu_count()) as pool:
+        # A route that the code does not have: the snapshot and the types made from it are stale.
+        changed = json.loads(SNAPSHOT.read_text("utf-8"))
+        changed["paths"]["/v1/none"] = changed["paths"]["/v1/health/live"]
+        stale_snapshot = Path(scratch) / "v1.json"
+        stale_snapshot.write_text(json.dumps(changed), "utf-8")
+        write = "tools/openapi/write-snapshot"
+        types: list[str | Path] = ["node_modules/.bin/openapi-typescript", "--check", "-o", TYPES]
+        app = ROOT / "apps/mobile"
+        waiting = {
+            ("the committed snapshot", True): pool.submit(passes, [write, "--check"]),
+            ("stale-snapshot", False): pool.submit(passes, [write, "--check", stale_snapshot]),
+            ("the committed types", True): pool.submit(passes, [*types, SNAPSHOT], app),
+            ("stale-types", False): pool.submit(passes, [*types, stale_snapshot], app),
+        }
+        for fixture in sorted(FIXTURES.glob("*.json")):
+            key = (fixture.stem, fixture.stem in MAY_PASS)
+            waiting[key] = pool.submit(breaking, fixture)
+        results = [(name, wanted, found.result()) for (name, wanted), found in waiting.items()]
+
+    for name, wanted, found in results:
+        verdict = "as it should" if wanted == found else "AND SHOULD NOT"
+        print(f"{name} {'passes' if found else 'fails'}, {verdict}")
+    return 0 if all(wanted == found for _, wanted, found in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

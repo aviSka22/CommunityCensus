@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Write synthetic households, one JSON object per line.
+
+tools/synthetic/generate --seed 7 --count 100 > households.jsonl
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.synthetic.generator import as_line, households
+
+
+def main() -> None:
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--seed", type=int, required=True)
+    options.add_argument("--count", type=int, required=True)
+    options.add_argument("--start", type=int, default=0, help="number of the first household")
+    given = options.parse_args()
+    for household in households(given.seed, given.count, given.start):
+        sys.stdout.buffer.write(as_line(household))
+
+
+if __name__ == "__main__":
+    main()

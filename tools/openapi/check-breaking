@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Fail when the contract breaks a route or a field that the last green commit had.
+
+    tools/openapi/check-breaking                      this contract against the last green commit
+    tools/openapi/check-breaking --base OLD --new NEW two files
+
+Version 1 stays alive for the whole census: a removed route, method, field or enum value, a
+changed type and a new required request field are all refused. severity-levels.txt holds the
+rules of oasdiff that are raised to an error because the tool itself is milder.
+"""
+
+import argparse
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SNAPSHOT = Path("server/openapi/v1.json")
+
+
+def output(*command: str) -> str:
+    return subprocess.run(
+        command, cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8"
+    ).stdout
+
+
+def breaks(base: Path, new: Path) -> int:
+    oasdiff = output("tools/dev/fetch-tool", "oasdiff").strip()
+    levels = str(ROOT / "tools/openapi/severity-levels.txt")
+    command = [oasdiff, "breaking", "--fail-on", "WARN", "--severity-levels", levels]
+    return subprocess.run([*command, str(base), str(new)], cwd=ROOT, check=False).returncode
+
+
+def main() -> int:
+    options = argparse.ArgumentParser()
+    options.add_argument("--base", type=Path)
+    options.add_argument("--new", type=Path, default=ROOT / SNAPSHOT)
+    given = options.parse_args()
+    if given.base:
+        return breaks(given.base.resolve(), given.new.resolve())
+
+    commit = output("tools/checks/last-green").strip()
+    if not commit:
+        print("nothing to compare with yet")
+        return 0
+    if not output("git", "ls-tree", "--name-only", commit, str(SNAPSHOT)).strip():
+        print(f"the last green commit {commit} has no contract yet")
+        return 0
+    with tempfile.TemporaryDirectory() as folder:
+        base = Path(folder) / "last-green.json"
+        base.write_text(output("git", "show", f"{commit}:{SNAPSHOT}"), "utf-8")
+        print(f"compared with the last green commit {commit}")
+        return breaks(base, given.new.resolve())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+# name | version | sha256 of the download | file to run, inside the download | address
+# Outside programs that the checks use. Each is pinned; fetch-tool refuses any other content.
+oasdiff | 1.46.0 | f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9 | oasdiff | https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
+gitleaks | 8.30.1 | 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb | gitleaks | https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+osv-scanner | 2.8.1 | 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f | osv-scanner_linux_amd64 | https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+bundletool | 1.18.3 | a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29 | bundletool-all-1.18.3.jar | https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+maestro | 2.14.0 | 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500 | maestro/bin/maestro | https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip

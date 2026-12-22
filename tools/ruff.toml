@@ -1,0 +1,15 @@
+# The server's rules, for the developer tools. A command has no file ending, so each is named.
+extend = "../server/pyproject.toml"
+extend-include = ["dev/fetch-tool", "openapi/*", "checks/*", "synthetic/generate"]
+extend-exclude = ["*.txt", "*.json", "*.lock", "*.toml", "*.md", "dev/db-*"]
+
+[lint]
+extend-ignore = [
+    "E402",  # a command adds the repository to the path before it imports from it
+    "INP001",  # a folder of commands is not a package
+    "S603", "S607",  # a tool starts other programs, by name
+    "T201",  # a command prints
+]
+
+[lint.per-file-ignores]
+"**/test_*.py" = ["S101", "PLR2004"]

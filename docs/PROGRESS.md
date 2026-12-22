@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S01: activities 1 to 6, 8 to 11, 13 and 14 done (activity 7, the network line on an emulator, is proven in CI with activity 16); activity 12 (contract) in hand. |
+| Stage and activity | S01: activities 1 to 6 and 8 to 15 done; activity 16 (CI workflows and repository checks) in hand. Activity 7, the network line on an emulator, is proven in CI with it. |
 | Last green commit and CI run | None yet (no code, no CI). |
 
 ## Next action
 
-[S01](stages/S01-repo-toolchain-ci.md), activity 12 (contract commands in `tools/openapi/`), then 15 and 16; 7 is closed by the first green phone run of activity 16.
+[S01](stages/S01-repo-toolchain-ci.md), activity 16 (`.github/workflows/`, `tools/checks/`, scans, `apps/mobile/e2e/smoke.yaml`), then 17 and 18.
 
 ## Open defects
 
