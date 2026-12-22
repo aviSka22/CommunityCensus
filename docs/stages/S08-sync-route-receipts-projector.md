@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22 in a worktree (PA-54). S02, S05 and S06 are IMPLEMENTED and lack only CI runs, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED** 2026-12-22. Every [A] criterion passes. It is not yet TESTED, because the phone jobs of CI are not green (S01, S04 to S07).
 
 ## Goal and why it is needed
 
@@ -219,25 +219,58 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 
 ## Progress notes
 
-- [ ] 1 Migration
-- [ ] 2 Format 1 reader and test writer
-- [ ] 3 Projector version 1
-- [ ] 4 Receipt signer and key tool
-- [ ] 5 Key settings and guard
-- [ ] 6 Device-upload resolver
-- [ ] 7 Batch handler
-- [ ] 8 Hold rules
-- [ ] 9 Erasure hook
-- [ ] 10 Receipt vectors
-- [ ] 11 Smoke load and CI job
-- [ ] 12 Tests and documents
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] 1 Migration
+- [x] 2 Format 1 reader and test writer
+- [x] 3 Projector version 1
+- [x] 4 Receipt signer and key tool
+- [x] 5 Key settings and guard
+- [x] 6 Device-upload resolver
+- [x] 7 Batch handler
+- [x] 8 Hold rules
+- [x] 9 Erasure hook
+- [x] 10 Receipt vectors
+- [x] 11 Smoke load and CI job
+- [x] 12 Tests and documents
+- [x] tests written and run; actual results recorded below
+- [x] each [A] criterion checked and its result recorded
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. The tests are in `server/tests/sync` unless a path says otherwise; run in a session with `uv run --locked pytest`, and the whole suite with them: 829 tests of the server and `tools/`, 0 failed, 0 skipped, and the container stack's checks. A7 and A14 were run at their full size on a13739d. All seven jobs of `ci.yml` are green on a13739d (run 51149152517).
+
+- A1 | pass | 1 row in each of the five tables, the signature good with the public key | `test_batch.py -k good_record` | 82b5d67 | none | 2026-12-22
+- A2 | pass | 20 of 20 receipts identical byte for byte, 0 new rows | `test_batch.py -k very_same_receipts` | 82b5d67 | none | 2026-12-22
+- A3 | pass | 19 stored, 1 `try_later(hash_mismatch)`, 20 answers in order | `test_batch.py -k 19_nothing` | 82b5d67 | none | 2026-12-22
+- A4 | pass | Submission, ledger entry and receipt stay, the household held `unreadable`; 0 refused for content. In the review 2,946 odd records were each stored once with a receipt | `test_batch.py test_failures.py` | 82b5d67 | none | 2026-12-22
+- A5 | pass | 4 of 4, in 7 cases, each signed | `test_who_sends.py -k why_it_is_held` | 82b5d67 | none | 2026-12-22
+- A6 | pass | 3 of 3 alert cases, 0 for exact repeats | `test_batch.py -k first_copy_stands` | 82b5d67 | none | 2026-12-22
+- A7 | pass | 1 submission and 10 identical receipts; 10,000 records from 10 writers in 133 seconds on a busy machine, 0 gaps, and `verify_chain` accepts the chain | `test_many_at_once.py`, with `CENSUS_SYNC_RECORDS_PER_PHONE=1000` | 82b5d67 | none | 2026-12-22
+- A8 | pass | 40 of 40 vectors give the expected rows, and the same rows when run again. 27 of them hold no consent and are unreadable as they stand; they are tested with a yes added | `test_projector.py -k vector` | 82b5d67 | none | 2026-12-22
+- A9 | pass | The committed files are made again byte for byte; a receipt of the spare is good by its key ID | `test_receipts.py ../tools/keys/test_receipt_vectors.py` | 82b5d67 | none | 2026-12-22
+- A10 | pass | 2 of 2 | `tests/core/test_configuration.py -k receipt_key` | 82b5d67 | none | 2026-12-22
+- A11 | pass | On GitHub's machine: 20 records a second for 120 seconds, 0 errors, 95 in 100 answers within 130 ms, the slowest 181 ms. It held 40, 80 and 160 a second in the same way; asked for 320 it reached 194 | CI job `load-smoke`, run 51149152517 | a13739d | none | 2026-12-22
+- A12 | pass | `device-upload` in the registry and in the snapshot; good, bad and repeated input tested | `test_batch.py test_body.py`; `tools/openapi/write-snapshot --check` | 82b5d67 | none | 2026-12-22
+- A13 | pass | 40 of 40 held for the right reason, each signed | `test_who_sends.py -k twenty_records` | 82b5d67 | none | 2026-12-22
+- A14 | pass | 300 seconds of arrivals from 10 writers with a checkpoint each second: 0 deadlocks, the chain verifies | `test_many_at_once.py`, with `CENSUS_SYNC_LOCK_ORDER_SECONDS=300` | 82b5d67 | none | 2026-12-22
+- A15 | pass | 2 of 2; `busy` carries its wait | `test_batch.py -k "former_id or somebody_else"`, `test_failures.py` | 82b5d67 | none | 2026-12-22
+
+An independent review tried 63 changes of the code against the tests and found 4 faults, 1 of severity 2 (a list without an end was read to its end) and 3 of severity 3, and 6 gaps in the tests. All are repaired and were checked again.
+
+Engineering choices made here, each open to change:
+
+- A request may wait 20 seconds in all for a thread, a connection and locks; the time in which its body arrives is not counted. After that a record is answered `busy`. The body itself must be there within 60 seconds. With 100 phones and a locked ledger the last answer took 25 seconds, before the phone gives up at 30.
+- Bytes that cannot be read are held, unless they still name another member or phone: then `try_later(sign_in)`. A fault of the server in one record is `busy` for that record alone; a lost database makes the rest of the list busy without a try.
+- The reader takes only what format 1 writes itself (key order, no spaces) and refuses nothing for its form of Unicode. An unknown code or place is stored; a value of the wrong kind is unreadable. An answer without a column goes to `added_answers` as it came.
+- The projector writes with one statement while the ledger is locked: 13 ms for a family of six on a busy machine, 1.9 seconds for the largest record that fits (4,300 people, 254 KB).
+- A record that another member sends again gets its receipt and nothing about its state (PA-55).
+- The published test keys are known by hash in every environment, and only that list is in the image. `tools/keys/receipt-keypair` works without a network and never writes over a file.
+- The load test counts an answer's time from the moment its batch was due, so a slow server cannot hide behind a late request. After the gate it doubles the rate in steps of 20 seconds.
+
+For later stages: **S16** a list of the 20 largest records is 7 MB and the route takes 6, so the phone halves a list on 413. **S43** the purity rule must exempt `projector/write.py`. **S51** 8 of the 12 round trips of a record happen under the ledger's lock. **S51, S52** `core/db/engine.py` limits only the time to connect: a database that accepts and never answers keeps a request; while the ledger stands still, sending can hold all 10 connections for 20 seconds, and signing in waits; the other routes have no limit on the time of a body.
 
 Session log (newest first):
 
+- 2026-12-22: built in a worktree, reviewed, and joined after S07. IMPLEMENTED.
 - 2026-12-22, from S06: the Python writer of activity 2 exists already, `tools/synthetic/format1.py`; it made S06's vectors, and its test holds it to them. The reader and its validation are still to be built.
 - 2026-12-22: sign-off review (PA-51): a former member ID is accepted; busy answers carry a wait.
 - 2026-12-22: sign-off review (PA-49): CI smoke load gated at 20 records a second; `at_home` phrase corrected.
