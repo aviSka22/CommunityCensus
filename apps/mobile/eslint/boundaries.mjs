@@ -7,6 +7,8 @@
  * 3. The preferences file is not encrypted, so only the modules listed here may import its store.
  *    A stage that adds a flag adds its module, and says there why the flag is not personal.
  * 4. Only the network client talks to a server (S05).
+ * 5. The form for a household asks for no role and no assignment, so any signed-in member can
+ *    enrol (S12).
  */
 const HEADLESS_MESSAGE =
   'This service imports nothing from React Native or Expo. Take it as an interface.';
@@ -44,16 +46,34 @@ const headless = {
   },
 };
 
+const storageOrNetwork = { regex: '(^|/)(storage|network)(/|$)', message: SCREEN_MESSAGE };
+
 const screens = {
   name: 'communitycensus/screens-stay-above-services',
   files: ['src/screens/**/*.{ts,tsx}'],
-  rules: {
-    'no-restricted-imports': [
-      'error',
-      { patterns: [{ regex: '(^|/)(storage|network)(/|$)', message: SCREEN_MESSAGE }] },
-    ],
-  },
+  rules: { 'no-restricted-imports': ['error', { patterns: [storageOrNetwork] }] },
 };
+
+const roleOrAssignment = {
+  regex: '(^|/)(access|team|[^/]*(role|assignment)[^/]*)(/|$)',
+  message: 'Any signed-in member can add a household. Its form asks for no role and no assignment.',
+};
+
+const enrolling = [
+  {
+    name: 'communitycensus/form-asks-for-no-role',
+    files: ['src/services/collection/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [roleOrAssignment] }] },
+  },
+  {
+    // The rule of the screens stands under the same name, so it is said again here.
+    name: 'communitycensus/form-screens-ask-for-no-role',
+    files: ['src/screens/collection/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [storageOrNetwork, roleOrAssignment] }],
+    },
+  },
+];
 
 const preferences = {
   name: 'communitycensus/device-preferences',
@@ -85,4 +105,4 @@ const oneClient = {
   },
 };
 
-export default [headless, screens, preferences, oneClient];
+export default [headless, screens, ...enrolling, preferences, oneClient];

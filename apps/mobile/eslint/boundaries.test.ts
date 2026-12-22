@@ -25,6 +25,25 @@ describe('import rules', () => {
   });
 });
 
+describe('the form for a household', () => {
+  it.each(['src/screens/collection/Example.ts', 'src/services/collection/example.ts'])(
+    'asks for no role and no assignment in %s',
+    (asPath) => {
+      expect(rulesBroken('asks-for-a-role.ts', asPath)).toEqual([
+        'no-restricted-imports',
+        'no-restricted-imports',
+      ]);
+    },
+  );
+
+  it('keeps the rule of every screen, and leaves the others their own', () => {
+    expect(rulesBroken('screen-imports-storage.ts', 'src/screens/collection/Example.ts')).toEqual([
+      'no-restricted-imports',
+    ]);
+    expect(rulesBroken('asks-for-a-role.ts', 'src/screens/team/Example.ts')).toEqual([]);
+  });
+});
+
 describe('the network', () => {
   it('is reached through its one client', () => {
     expect(rulesBroken('calls-fetch.ts', 'src/services/drafts/example.ts')).toEqual([
