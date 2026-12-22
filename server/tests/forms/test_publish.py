@@ -3,6 +3,7 @@
 import hashlib
 import threading
 import uuid
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
@@ -306,23 +307,32 @@ def test_the_test_group_is_a_mark_on_the_member(
     ]
 
 
-def test_change_numbers_are_committed_in_their_order(forms: Forms) -> None:
-    """Whoever changes the form waits for the one before, and so no phone can miss a change."""
+@pytest.mark.parametrize("what", ["load", "publish", "withdraw"])
+def test_change_numbers_are_committed_in_their_order(forms: Forms, what: str) -> None:
+    """Whoever changes the form waits for the one before, and so no phone can pass a change that
+    it has not seen. The changes are of two versions, which no lock on a row would keep apart.
+    """
+    third = next_after(VERSION_2)
     forms.load_base()
     forms.load(VERSION_2)
-    waited = threading.Event()
+    forms.load(third)
+    attempts: dict[str, Callable[[], object]] = {
+        "load": lambda: forms.load(next_after(third)),
+        "publish": lambda: forms.publish(3),
+        "withdraw": lambda: forms.withdraw(3),
+    }
+    done = threading.Event()
 
-    def publish() -> None:
-        forms.publish(2)
-        waited.set()
+    def attempt() -> None:
+        attempts[what]()
+        done.set()
 
-    third = next_after(VERSION_2)
     with acting_as(OPERATOR), transaction(forms.engine) as db:
-        change.load(db, third, live=False, review=forms.review, now=NOW)
-        other = threading.Thread(target=publish)
+        change.publish(db, 2, NOW + timedelta(days=2), live=False, lead_hours=48, now=NOW)
+        other = threading.Thread(target=attempt)
         other.start()
-        assert not waited.wait(0.5)
+        assert not done.wait(0.5)
     other.join(10)
-    assert waited.is_set()
-    numbers = forms.rows("SELECT version_no FROM form_version ORDER BY change_seq")
-    assert [row.version_no for row in numbers] == [1, 3, 2]
+    assert done.is_set()
+    numbers = forms.rows("SELECT version_no FROM form_version ORDER BY change_seq DESC")
+    assert [row.version_no for row in numbers][:2] == [4 if what == "load" else 3, 2]

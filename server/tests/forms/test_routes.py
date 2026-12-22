@@ -155,6 +155,24 @@ def test_a_version_that_is_tried_out_is_for_the_test_group_alone(
         assert published["definition_text"].encode() == VERSION_2
 
 
+def test_a_withdrawal_reaches_every_phone(phones: list[Phone], forms: Forms) -> None:
+    """A phone that did not hear of it would go on and offer the version for new forms."""
+    tester, other = phones
+    tester.in_test_group(on=True)
+    forms.load_base()
+    forms.load(VERSION_2)
+    forms.publish(2)
+    for one in phones:
+        one.catch_up(5)
+    forms.withdraw(2)
+    for one in phones:
+        (withdrawn,) = one.page(since=one.marker)["versions"]
+        assert (withdrawn["version_no"], withdrawn["status"]) == (2, "withdrawn")
+        assert withdrawn["starts_at"] == "2027-01-20T06:30:00Z"
+    # A phone that was set up only now gets it too: records name it.
+    assert other.numbers() == [1, 2]
+
+
 def test_a_phone_that_passed_the_loading_of_a_version_gets_it_later(
     phone: Phone, forms: Forms
 ) -> None:
@@ -281,10 +299,12 @@ def test_a_database_that_is_away_is_told_as_such(
 def test_whatever_happens_every_phone_ends_with_the_forms_as_they_are(
     phones: list[Phone], forms: Forms, seed: int
 ) -> None:
-    """Versions are loaded, published and withdrawn, members join and leave the test group, and
-    the phones ask now and then. No phone ever lacks the text of a version that it may use.
+    """Versions are loaded, published and withdrawn, one member joins and leaves the test group
+    and one never does, and the phones ask now and then. No phone ever lacks the text of a version
+    that it may use.
     """
     chance = random.Random(seed)  # noqa: S311 - the same walk every time
+    comes_and_goes, _never_there = phones
     forms.load_base()
     file, states = VERSION_1, {1: "published"}
     for _ in range(60):
@@ -304,7 +324,7 @@ def test_whatever_happens_every_phone_ends_with_the_forms_as_they_are(
                     forms.withdraw(number)
                     states[number] = "withdrawn"
             case "group":
-                chance.choice(phones).in_test_group(on=chance.random() < 0.6)
+                comes_and_goes.in_test_group(on=chance.random() < 0.6)
             case "ask":
                 chance.choice(phones).catch_up(chance.randint(1, 10))
     for one in phones:
