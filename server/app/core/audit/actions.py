@@ -29,6 +29,7 @@ class Kind(Enum):
     KEYED_HASH = "keyed hash"
     # Of a text that everybody may read. Never of a number, a name or a record.
     PUBLIC_HASH = "public hash"
+    LIST_ID = "list ID"
     ROUTE = "route"
 
     def fits(self, value: object) -> bool:
@@ -50,6 +51,8 @@ _FORMS = {
     Kind.ROUTE: re.compile(r"/v1(/[a-z0-9_-]+|/\{[a-z_]+\})*"),
     Kind.KEYED_HASH: re.compile(r"[0-9a-f]{64}"),
     Kind.PUBLIC_HASH: re.compile(r"[0-9a-f]{64}"),
+    # As "karnataka-1". Too few digits for a mobile number or a one-time code.
+    Kind.LIST_ID: re.compile(r"[a-z]+(-[0-9]{1,3})?"),
 }
 
 
@@ -88,6 +91,18 @@ _ACTIONS = (
     Action("otp.failed", {"number": Kind.KEYED_HASH}),
     Action("otp.refused", {"number": Kind.KEYED_HASH}),
     Action("otp.sent"),
+    Action(
+        "places.list_loaded",
+        {
+            "list_id": Kind.LIST_ID,
+            "version": Kind.NUMBER,
+            "added": Kind.NUMBER,
+            "changed": Kind.NUMBER,
+            "retired": Kind.NUMBER,
+            "aliases_added": Kind.NUMBER,
+            "aliases_retired": Kind.NUMBER,
+        },
+    ),
     Action(
         "retention.pruned",
         {
