@@ -14,10 +14,11 @@ runs:
       env:
         STARTED: ${{ inputs.started }}
         WEIGHT: ${{ inputs.weight }}
+        RESULT: ${{ job.status }}
       run: |
         used=$(( ($(date +%s) - STARTED + 59) / 60 ))
         {
           echo "| Job | Result | Minutes | Minutes of the allowance |"
           echo "| --- | --- | --- | --- |"
-          echo "| $GITHUB_JOB | ${{ job.status }} | $used | $(( used * WEIGHT )) |"
+          echo "| $GITHUB_JOB | $RESULT | $used | $(( used * WEIGHT )) |"
         } >> "$GITHUB_STEP_SUMMARY"
