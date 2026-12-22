@@ -1,5 +1,6 @@
 """Asking for a code and using it."""
 
+import hashlib
 import time
 import uuid
 from collections.abc import Callable
@@ -189,6 +190,20 @@ def test_a_repeated_request_sends_one_sms(server: Server) -> None:
     answers = [phone.ask(MEMBER, key) for _ in range(3)]
     assert {(answer.status_code, answer.text) for answer in answers} == {(202, answers[0].text)}
     assert len(server.sms.sent) == 1
+
+
+def test_what_is_kept_to_know_a_repeat_does_not_give_the_number_away(server: Server) -> None:
+    """The number is all there is in the request: whoever reads a plain hash tries them all."""
+    server.member(MEMBER)
+    asked = server.phone().ask(MEMBER).request
+    rows = server.rows("SELECT request_hash FROM idempotency_key")
+    guesses = (
+        asked.content,
+        b"?\n" + asked.content,
+        f"{asked.url.path}?\n".encode() + asked.content,
+    )
+    assert len(rows) == 1
+    assert rows[0][0] not in [hashlib.sha256(guess).hexdigest() for guess in guesses]
 
 
 def test_two_requests_at_once_send_one_sms(server: Server) -> None:

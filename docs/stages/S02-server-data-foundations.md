@@ -316,6 +316,7 @@ Engineering choices made here, each open to change:
 
 Session log (newest first):
 
+- 2026-12-22, repair: the repeat key kept a plain SHA-256 of the request for 30 days. For the request of a sign-in code the body is the mobile number alone, so a reader of the table could have tried every number. It is a keyed hash now; the test in `server/tests/signin/test_otp.py` failed before. No real data existed. Found by the planning of S09 to S21.
 - 2026-12-22: built, activities 1 to 16. The bootstrap step was also tried once with an admin that is no superuser, as a hosted database has, in a second container with password logins: it ran twice, both logins worked, and neither could delete.
 
 - 2026-12-22: sign-off review (PA-51): frozen migrations, readiness only when behind, nullable household columns, `synchronous_commit` check.

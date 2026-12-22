@@ -47,7 +47,9 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 Never archived. One line each: ID, severity, stage found, what, the test that fails, fixed in (commit).
 
-None.
+Open: none. Fixed:
+
+- DEF-01, severity 3 because no real data exists (it would have been 1 with real numbers), found while planning S10 to S21, made in S02: the repeat-key table kept a plain hash of a request, from which a mobile number could be guessed back. `test_what_is_kept_to_know_a_repeat_does_not_give_the_number_away`. Fixed in the commit that adds this line.
 
 ## Waiting for the owner
 

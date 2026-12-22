@@ -1,4 +1,4 @@
-"""A mobile number or network address that must be recognised later but never read back."""
+"""What must be recognised later but never read back: a mobile number, an address, a request."""
 
 import hashlib
 import hmac
@@ -6,6 +6,7 @@ import hmac
 from pydantic import SecretStr
 
 
-def keyed_hash(key: SecretStr, value: str) -> str:
+def keyed_hash(key: SecretStr, value: str | bytes) -> str:
     """HMAC-SHA256 with the secret ``IDENTIFIER_HASH_KEY``. A plain hash could be guessed."""
-    return hmac.new(key.get_secret_value().encode(), value.encode(), hashlib.sha256).hexdigest()
+    given = value.encode() if isinstance(value, str) else value
+    return hmac.new(key.get_secret_value().encode(), given, hashlib.sha256).hexdigest()

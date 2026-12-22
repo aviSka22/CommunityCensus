@@ -5,7 +5,6 @@ itself. So a row that can be seen always holds an answer, a second request with 
 waits for the first one, and a write that failed leaves its key free.
 """
 
-import hashlib
 import re
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
+from app.core.keyed_hash import keyed_hash
 
 _HEADER = "Idempotency-Key"
 _LONGEST = 64
@@ -88,9 +88,12 @@ async def answer_once(
 
 
 def _request_hash(request: Request, body: bytes) -> str:
-    """Over the path as asked for too: the same body for another record is another request."""
+    """Over the path as asked for too: the same body for another record is another request.
+
+    With the key, because the body can be a mobile number and nothing else.
+    """
     asked = f"{request.url.path}?{request.url.query}\n".encode()
-    return hashlib.sha256(asked + body).hexdigest()
+    return keyed_hash(request.app.state.settings.identifier_hash_key, asked + body)
 
 
 def _claim(db: Session, claim: dict[str, str]) -> int | _FirstAnswer:

@@ -286,7 +286,7 @@ Rights: SELECT, INSERT, UPDATE
 | `caller_key` | text | no | The member, the phone, or a keyed hash of the network address |
 | `route` | text | no | Method and path template |
 | `idem_key` | text | no | The `Idempotency-Key` header, 8 to 64 characters |
-| `request_hash` | text | no | Hash of the path and body, to tell a repeat from a reused key |
+| `request_hash` | text | no | Keyed hash of the path and body (HMAC-SHA256 with `IDENTIFIER_HASH_KEY`), to tell a repeat from a reused key |
 | `status_code` | integer | yes | |
 | `response` | json | yes | The body as sent, unchanged. Empty when there was none. |
 | `created_at` | timestamp with time zone | no | |

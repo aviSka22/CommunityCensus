@@ -56,5 +56,6 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 - **Repeat key** (S02): `repeat="key"` is all a route needs. The header, its errors, the stored first answer and the contract's entry come from the gate. A caller for a class is found by `app.state.resolvers[class]`.
 - **A refusal with an effect** (S05): `ApiError(code, keeps_work=True)` commits what the handler wrote, such as a counted try or an audit row. Without it everything is rolled back. `params` holds numbers for the sentence.
 - **The time of an answer** (S05): `@declare(..., answer_floor="<config key>")` holds every answer of a route back until the floor has passed, with no connection held.
+- **Only a keyed hash of what a person sent** may be stored, of a whole request too: a plain hash of a mobile number is guessed in an hour (`core/keyed_hash.py`; S02's repeat key did it until S07).
 - **The network address** (S05): `network_address(request)` and its keyed hash `address_key(request)`, never a header. `TRUSTED_BALANCERS` names who may pass one on.
 - A module's routes are mounted in `app/main.py` under the one `/v1` router. The function's name is the operation's name in the contract.
