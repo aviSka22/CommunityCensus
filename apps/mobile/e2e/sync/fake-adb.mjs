@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+/** Stands in for `adb`, with the phone of `fake-phone.mjs` behind it. */
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import path from 'node:path';
+
+import { playLog } from '../fake-log.mjs';
+
+import { change, enter, fault, phone, say, send, spoken, told } from './fake-phone.mjs';
+
+const [verb, ...rest] = process.argv.slice(2);
+
+function selfCheck() {
+  const { saved, received, spoilt } = phone();
+  const all = saved.length + received.length;
+  const values = {
+    all,
+    saved: saved.length,
+    received: received.length,
+    held: 0,
+    secured: 0,
+    trimmed: 0,
+    verified: `${all - spoilt} of ${all}`,
+    drafts: 'none',
+  };
+  say(`store ${all} ${all - spoilt} none`);
+  for (const [id, value] of Object.entries(values)) say(`check records-${id} ${value}`);
+}
+
+async function open(page) {
+  if (fault === 'nothing shows') return;
+  // Whatever opens the app also asks it to send.
+  await send();
+  if (!page.startsWith('self-check')) return;
+  selfCheck();
+  if (!page.includes('do=enter-households')) return;
+  enter();
+  say('check records-entered 20 of 20');
+  selfCheck();
+}
+
+/**
+ * The tap, and so many seconds later the end of the app. It does not take them: whatever this
+ * machine is busy with, the same second always finds the app in the same place.
+ */
+async function tapAndKill(seconds) {
+  const receipts = Math.ceil((seconds - 1.6) * 20);
+  const at = seconds < 1 || fault === 'dies early' ? 'there' : seconds < 1.6 ? 'asked' : receipts;
+  const end = () => {
+    change(({ kills, saved }) => ({
+      kills: kills + 1,
+      saved: fault === 'loses one at a kill' && kills === 2 ? saved.slice(1) : saved,
+      spoilt: fault === 'a byte changes' && kills === 2 ? 1 : 0,
+    }));
+    process.exit();
+  };
+  if (seconds > 0.1) await send((where) => where === at && end());
+  end();
+}
+
+async function shell(command) {
+  told(command);
+  const [, page] = /am start .*:\/\/(.*)'/.exec(command) ?? [];
+  const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
+  const print = (line) => process.stdout.write(`${line}\n`);
+  if (page !== undefined) await open(page);
+  else if (after !== undefined) await tapAndKill(after - before);
+  else if (command.startsWith('input tap')) {
+    spawn(process.execPath, [path.join(import.meta.dirname, 'fake-app.mjs')], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
+  } else if (command.startsWith('cat /proc')) print(`start-${phone().starts}`);
+  else if (command.includes('user-state')) print('RUNNING_UNLOCKED');
+  else if (command === 'getprop ro.build.version.sdk') print('37');
+  else if (command.startsWith('getprop')) print('1');
+  else if (command.includes('airplane-mode')) {
+    change(() => ({ offline: command.endsWith('enable') }));
+  } else if (command.includes('uiautomator')) {
+    const about = `enabled="${!phone().offline}" bounds="[40,500][280,560]"`;
+    print(`<hierarchy><node text="" resource-id="sync-now" class="x" ${about} /></hierarchy>`);
+  }
+}
+
+if (verb === 'logcat') {
+  if (rest[0] === '-c') rmSync(spoken, { force: true });
+  else playLog(spoken);
+} else if (verb === 'shell') await shell(rest.join(' '));
+else if (verb === 'reboot') {
+  told('reboot');
+  change(({ starts, saved }) => ({
+    starts: starts + 1,
+    road: null,
+    saved: fault === 'loses one at the restart' ? saved.slice(1) : saved,
+  }));
+} else if (verb === 'reverse') {
+  told(`reverse ${rest[0]}`);
+  change(() => ({ road: Number(rest[1].replace('tcp:', '')) }));
+} else process.stdout.write('a picture');

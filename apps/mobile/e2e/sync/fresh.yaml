@@ -1,0 +1,15 @@
+# The app as it is after a first install, up to the mobile number.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- runFlow: ../parts/started.yaml
+- tapOn:
+    id: 'choice-en'
+- tapOn:
+    id: 'continue'
+- extendedWaitUntil:
+    visible:
+      id: 'mobile'
+    timeout: 10000

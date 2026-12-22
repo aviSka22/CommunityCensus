@@ -1,0 +1,34 @@
+# The app is started anew. Home and the self-check screen say how many households this phone holds,
+# how many of them wait and how many are received, and every hash is right.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home-count'
+      text: '(.* )?${ALL} .*'
+    timeout: 60000
+- takeScreenshot: 'home-${WAITING}-waiting'
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'check-records-all'
+      text: '.*: ${ALL}'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'check-records-saved'
+      text: '.*: ${WAITING}'
+- scrollUntilVisible:
+    element:
+      id: 'check-records-received'
+      text: '.*: ${RECEIVED}'
+- scrollUntilVisible:
+    element:
+      id: 'check-records-verified'
+      text: '.*: ${ALL} of ${ALL}'
+- scrollUntilVisible:
+    element:
+      id: 'check-records-drafts'
+      text: '.*: none'
