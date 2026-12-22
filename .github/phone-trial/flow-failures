@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Say in a job's log what stood on the phone when a flow failed.
+
+Maestro keeps the screen of the failed step in the folder of its --debug-output, which is only in
+the job's artifact. A job holds synthetic data only, so the texts may stand in a log.
+
+    .github/phone-trial/flow-failures out/android/maestro
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+SHOWN = ("resource-id", "text", "accessibilityText", "bounds")
+MOST_LINES = 80
+
+
+def screens(value: object) -> list[dict[str, object]]:
+    """Every tree of a screen that stands somewhere in what Maestro wrote."""
+    if isinstance(value, list):
+        return [found for part in value for found in screens(part)]
+    if not isinstance(value, dict):
+        return []
+    if "hierarchyRoot" in value and isinstance(value["hierarchyRoot"], dict):
+        return [value["hierarchyRoot"]]
+    return [found for part in value.values() for found in screens(part)]
+
+
+def lines(node: object) -> list[str]:
+    """What a person or a flow could find on the screen, from the top down."""
+    if not isinstance(node, dict):
+        return []
+    given = node.get("attributes", {})
+    said = [str(given[name]) for name in SHOWN if given.get(name)]
+    own = [" | ".join(said)] if any(given.get(name) for name in SHOWN[:3]) else []
+    return own + [line for child in node.get("children", []) for line in lines(child)]
+
+
+def main(folder: str) -> int:
+    for file in sorted(Path(folder).rglob("commands*.json")):
+        steps = json.loads(file.read_text("utf-8"))
+        for step in steps if isinstance(steps, list) else []:
+            told = step.get("metadata", {})
+            if told.get("status") != "FAILED":
+                continue
+            print(f"== {file.name}: {json.dumps(step.get('command'))[:300]}")
+            print(json.dumps(told.get("error", {}))[:300])
+            for screen in screens(told)[:1]:
+                print("\n".join(lines(screen)[:MOST_LINES]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))

@@ -1,0 +1,78 @@
+# For a few hours only: the app of an earlier phone run on both emulators, without building it again.
+name: phone-trial
+
+on:
+  push:
+    paths: [".github/workflows/phone-trial.yml", ".github/phone-trial/trial"]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  FROM_RUN: "51149152528"
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          gh run download "$FROM_RUN" -n android -D out/android
+          find out/android -type f | head -60
+          unzip -l out/android/preview-emulator.apk | grep -iE "font|ttf"
+          .github/phone-trial/flow-failures out/android
+          file="$(find out/android -name 'commands*smoke*.json' | head -1)"
+          python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print(json.dumps(s[-1])[:3000])" "$file"
+
+  phone:
+    name: ${{ matrix.which }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - which: old
+            api: "24"
+            options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          - which: new
+            api: "37.2"
+            profile: pixel_6
+            options: -no-window -memory 4096 -gpu swiftshader_indirect -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator -no-snapshot -noaudio -no-boot-anim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/mobile
+      - run: |
+          gh run download "$FROM_RUN" -n android -D out/android
+          tools/dev/fetch-tool maestro
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          ram-size: ${{ matrix.which == 'old' && '2048M' || '4096M' }}
+          disk-size: 8G
+          profile: ${{ matrix.profile }}
+          emulator-options: ${{ matrix.options }}
+          script: .github/phone-trial/trial ${{ matrix.which }} out/android
