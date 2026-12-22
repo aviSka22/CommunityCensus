@@ -5,8 +5,7 @@ import { Platform } from 'react-native';
 
 import { currentLanguage } from '@/i18n';
 import { createClient } from '@/network/client';
-import { firstRun } from '@/storage/first-run';
-import { keyStore } from '@/storage/key-store';
+import { firstRun, phoneKeys } from '@/storage/expo';
 
 import { readAppInfo } from '../app-info';
 
@@ -38,7 +37,7 @@ export const server = createClient({
 
 export const auth: Auth = createAuth({
   server,
-  keys: keyStore,
+  keys: phoneKeys,
   firstRun,
   newId: () => Crypto.randomUUID(),
   now: () => Date.now(),

@@ -1,22 +1,22 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import type { FileSystem } from './ports';
 
 /**
  * Whether this installation has run before. An iPhone keeps the key store when an app is removed,
- * so only a file in the app's own storage can tell (security section 5). S06 takes this over with
- * the rest of the database folder.
+ * so only a file in the app's own storage can tell (security section 5).
  */
 export interface FirstRun {
   isMarked(): boolean;
   mark(): void;
 }
 
-const folder = () => new Directory(Paths.document, 'census-db');
-const marker = () => new File(folder(), 'first-run');
+const MARKER = 'first-run';
 
-export const firstRun: FirstRun = {
-  isMarked: () => marker().exists,
-  mark() {
-    folder().create({ intermediates: true, idempotent: true });
-    marker().create({ overwrite: true });
-  },
-};
+export function createFirstRun(files: FileSystem): FirstRun {
+  const isMarked = () => files.names().includes(MARKER);
+  return {
+    isMarked,
+    mark() {
+      if (!isMarked()) files.create(MARKER);
+    },
+  };
+}

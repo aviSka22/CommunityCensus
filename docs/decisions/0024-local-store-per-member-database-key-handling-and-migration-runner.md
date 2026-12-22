@@ -37,3 +37,25 @@
 
 - The first member's unsent records go when that member signs in there again, or as held records on the upload credential (ADR-0023).
 - A reinstalled app still starts empty, and a lost phone still loses its unsent records. No design removes that.
+
+## Platform facts (S06, 2026-12-22)
+
+Read in the source of `expo-sqlite` 58.0.19 and `expo-file-system` 58.0.18, and tried on the library's own SQLCipher code built on Linux. The lines `check-cipher`, `check-writer` and `check-backup` of the toolchain check prove them again inside a real build; that run waits for CI (PROGRESS, "Waiting for the owner").
+
+| Question | Result | What follows |
+| --- | --- | --- |
+| Does the key reach the connection of the library's exclusive transactions? | No. `withExclusiveTransactionAsync` opens a second connection, which has no key: "file is not a database" (26). | The writer keeps one keyed connection and issues `BEGIN EXCLUSIVE` itself. This is the rule. |
+| Does `PRAGMA cipher_version` answer? | `4.17.0 community`, with SQLite 3.53.3 | Asked at every start and on every file |
+| Is `synchronous` FULL on the writer? | 2, by default and as set | Set and read back at every opening. `fullfsync` is on too: on an iPhone a plain flush can stop at the drive's own memory. |
+| How does an error say what it is? | Only in its words, `Error code <n>: …`, the same on both systems | The adapter reads the number and drops the words, which can name a value. |
+| Is an open file handed out again? | Yes, under the same name and options | Every opening asks for a connection of its own; otherwise a renamed file would be written to under its old name. |
+| Does closing change a file that did not open? | Yes: the last connection writes the log into the file and removes the log, even with a wrong key | The file has another name while it is closed. SQLite then leaves both alone (`whole-file.ts`). |
+| Does opening an empty file change what is beside it? | Yes: SQLite removes the log | A file with no bytes and a log beside it is never opened. |
+| Where is the folder, and does it stay out of backups? | `census-db` in the app's document folder. Android: backup is off as a whole. iPhone: no Expo library sets the attribute. | A local module of 20 lines, `modules/backup-exclusion`, sets it before the folder holds anything (ADR-0028). |
+| "After first unlock, this device only" with the screen locked | The option is passed on each call. On an iPhone it is the system's own class for this; on Android the entry's key asks for no unlocked screen. | Proven on a phone with the first background sending (S16, S21) |
+
+Also settled here (engineering defaults):
+
+- The device index is a small SQLite file with no key, because a plain file cannot promise that a reservation of references is flushed. It holds member IDs, file numbers and counts.
+- A file that was used before and now says that it has no structure has lost its content. It is treated as damaged, not as new.
+- The fresh file's key is made before the old file is renamed: a key store that cannot keep a key leaves everything as it was.

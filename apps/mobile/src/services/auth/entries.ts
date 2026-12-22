@@ -1,4 +1,4 @@
-import type { KeyStore } from '@/storage/key-store';
+import type { KeyStore } from '@/storage/ports';
 
 /** The tokens of a session. */
 export interface SessionEntry {

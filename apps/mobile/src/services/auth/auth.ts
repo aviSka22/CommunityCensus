@@ -2,7 +2,7 @@ import type { Language } from '@/i18n';
 import type { Client, Credentials } from '@/network/client';
 import { ServerError } from '@/network/errors';
 import type { FirstRun } from '@/storage/first-run';
-import type { KeyStore } from '@/storage/key-store';
+import type { KeyStore } from '@/storage/ports';
 
 import {
   INSTALL_ID,

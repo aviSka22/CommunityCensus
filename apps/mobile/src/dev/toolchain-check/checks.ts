@@ -1,25 +1,32 @@
 import { ed25519 } from '@noble/curves/ed25519.js';
 
 import { fontFamily } from '@/design-system/tokens';
+import { inTransaction, NoCipher, readCipherVersion, unlock } from '@/storage/database';
+import { toHex } from '@/storage/hex';
+import { isUnreadable, type FileSystem, type Sha256, type Storage } from '@/storage/ports';
+import { removeWhole } from '@/storage/whole-file';
 
 /**
  * The toolchain check (S01): proves inside a real build that the parts every later stage rests on
  * are really there. The phone's modules are passed in, so the same code is tested without a phone.
  */
 export interface ToolchainParts {
-  /** The first column of `PRAGMA cipher_version` on an in-memory database; empty with no cipher. */
-  readCipherVersion(): Promise<string>;
-  sha256(bytes: Uint8Array): Promise<Uint8Array>;
+  readonly storage: Storage;
+  readonly files: FileSystem;
+  readonly sha256: Sha256;
   keyStore: {
     set(key: string, value: string): Promise<void>;
     get(key: string): Promise<string | null>;
     remove(key: string): Promise<void>;
   };
+  /** Whether the database folder stays out of the phone's backups. */
+  isOutOfBackup(): boolean;
   /** The fonts that are linked into the build, by name. */
   fonts(): readonly string[];
 }
 
-export type CheckId = 'cipher' | 'hash' | 'signature' | 'keystore' | 'font' | 'network';
+export type CheckId =
+  'cipher' | 'writer' | 'backup' | 'hash' | 'signature' | 'keystore' | 'font' | 'network';
 
 export interface CheckResult {
   readonly id: CheckId;
@@ -51,10 +58,6 @@ export function hexToBytes(hex: string): Uint8Array {
   return bytes;
 }
 
-export function bytesToHex(bytes: Uint8Array): string {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 function asciiBytes(text: string): Uint8Array {
   return Uint8Array.from(text, (character) => character.charCodeAt(0));
 }
@@ -62,8 +65,60 @@ function asciiBytes(text: string): Uint8Array {
 async function checkCipher(parts: ToolchainParts): Promise<CheckResult> {
   const base = { id: 'cipher', label: 'Database cipher' } as const;
   try {
-    const version = (await parts.readCipherVersion()).trim();
-    return { ...base, detail: version === '' ? 'no cipher' : version, ok: version !== '' };
+    return { ...base, detail: await readCipherVersion(parts.storage), ok: true };
+  } catch (error) {
+    return { ...base, detail: error instanceof NoCipher ? 'no cipher' : 'error', ok: false };
+  }
+}
+
+/** A database of its own beside the members', made and removed here. It holds one number. */
+const WRITER_FILE = 'toolchain-check.db';
+const WRITER_KEY = '5a'.repeat(32);
+
+/**
+ * What the store rests on and only a real build can show: the key reaches the connection that
+ * writes, every commit is flushed, and without the key the same file does not open (ADR-0024).
+ */
+async function checkWriter(parts: ToolchainParts): Promise<CheckResult> {
+  const base = { id: 'writer', label: 'Database writer' } as const;
+  const { storage, files } = parts;
+  async function look(key: string | null): Promise<string> {
+    const connection = await storage.open(WRITER_FILE);
+    try {
+      if (key !== null) await unlock(connection, key);
+      const rows = await connection.all('SELECT n FROM one');
+      return `${rows.length} row`;
+    } catch (error) {
+      return isUnreadable(error) ? 'closed' : 'error';
+    } finally {
+      await connection.close();
+    }
+  }
+  try {
+    files.prepare();
+    removeWhole(files, WRITER_FILE);
+    const connection = await storage.open(WRITER_FILE);
+    await unlock(connection, WRITER_KEY);
+    await connection.run('PRAGMA journal_mode = WAL');
+    await inTransaction(connection, async ({ run }) => {
+      await run('CREATE TABLE one (n INTEGER)');
+      await run('INSERT INTO one VALUES (1)');
+    });
+    await connection.close();
+    const seen = [await look(WRITER_KEY), await look(null)].join(', without the key ');
+    return { ...base, detail: seen, ok: seen === '1 row, without the key closed' };
+  } catch {
+    return { ...base, detail: 'error', ok: false };
+  } finally {
+    removeWhole(files, WRITER_FILE);
+  }
+}
+
+function checkBackup(parts: ToolchainParts): CheckResult {
+  const base = { id: 'backup', label: 'Backup' } as const;
+  try {
+    const isOut = parts.isOutOfBackup();
+    return { ...base, detail: isOut ? 'left out' : 'would hold the records', ok: isOut };
   } catch {
     return { ...base, detail: 'error', ok: false };
   }
@@ -72,7 +127,7 @@ async function checkCipher(parts: ToolchainParts): Promise<CheckResult> {
 async function checkHash(parts: ToolchainParts): Promise<CheckResult> {
   const base = { id: 'hash', label: 'SHA-256' } as const;
   try {
-    const digest = bytesToHex(await parts.sha256(asciiBytes(SHA256_MESSAGE)));
+    const digest = toHex(await parts.sha256(asciiBytes(SHA256_MESSAGE)));
     return { ...base, detail: digest.slice(0, 8), ok: digest === SHA256_DIGEST };
   } catch {
     return { ...base, detail: 'error', ok: false };
@@ -121,6 +176,8 @@ function checkFonts(parts: ToolchainParts): CheckResult {
 export async function runToolchainChecks(parts: ToolchainParts): Promise<CheckResult[]> {
   return [
     await checkCipher(parts),
+    await checkWriter(parts),
+    checkBackup(parts),
     await checkHash(parts),
     checkSignature(),
     await checkKeyStore(parts),

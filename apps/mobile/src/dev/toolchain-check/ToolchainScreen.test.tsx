@@ -14,27 +14,43 @@ jest.mock('@/services/app-info', () => ({ readAppInfo: () => mockInfo }));
 jest.mock('@/services/auth', () => ({
   auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
 }));
-jest.mock('@/dev/toolchain-check/phone-parts', () => ({
-  phoneParts: {
-    readCipherVersion: () => Promise.resolve(''),
-    sha256: () => Promise.resolve(new Uint8Array(32)),
-    keyStore: { set: () => Promise.resolve(), get: () => Promise.resolve(null) },
-    fonts: () => [],
-  },
-}));
+jest.mock('@/dev/toolchain-check/phone-parts', () => {
+  const { PhoneFolder } =
+    jest.requireActual<typeof import('@/storage/node/phone')>('@/storage/node/phone');
+  const phone = new PhoneFolder();
+  phone.hasCipher = false;
+  return {
+    phoneParts: {
+      ...phone.parts(),
+      isOutOfBackup: () => true,
+      keyStore: { set: () => Promise.resolve(), get: () => Promise.resolve(null) },
+      fonts: () => [],
+    },
+  };
+});
 jest.mock('expo-network', () => ({
   addNetworkStateListener: () => ({ remove: () => undefined }),
   getNetworkStateAsync: () => Promise.resolve({ isConnected: true }),
 }));
 
 describe('the toolchain screen', () => {
-  it('shows the name, the build and the six lines in a test build', async () => {
+  it('shows the name, the build and the eight lines in a test build', async () => {
     mockInfo = { variant: 'preview', version: '0.1.0', ...mockBuild };
     await renderIn({ language: 'kn' }, <ToolchainScreen />);
     expect(screen.getByText('Community Census')).toBeOnTheScreen();
     expect(screen.getByText('preview: 0.1.0 (7)')).toBeOnTheScreen();
     expect(await screen.findByText('Network: on: ok')).toBeOnTheScreen();
-    for (const id of ['cipher', 'hash', 'signature', 'keystore', 'font', 'network']) {
+    const lines = [
+      'cipher',
+      'writer',
+      'backup',
+      'hash',
+      'signature',
+      'keystore',
+      'font',
+      'network',
+    ];
+    for (const id of lines) {
       expect(await screen.findByTestId(`check-${id}`)).toBeOnTheScreen();
     }
     expect(screen.getByText('Database cipher: no cipher: failed')).toBeOnTheScreen();

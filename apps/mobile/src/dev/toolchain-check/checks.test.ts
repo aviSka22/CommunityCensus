@@ -1,4 +1,7 @@
-import { createHash } from 'node:crypto';
+/** @jest-environment node */
+import { nodeSha256 } from '@/storage/node';
+import { PhoneFolder } from '@/storage/node/phone';
+import { StorageError } from '@/storage/ports';
 
 import {
   describeNetwork,
@@ -10,9 +13,12 @@ import {
 
 function workingParts(): ToolchainParts {
   const stored = new Map<string, string>();
+  const { storage, files } = new PhoneFolder().parts();
   return {
-    readCipherVersion: () => Promise.resolve('4.6.1 community'),
-    sha256: (bytes) => Promise.resolve(createHash('sha256').update(bytes).digest()),
+    storage,
+    files,
+    isOutOfBackup: () => true,
+    sha256: nodeSha256,
     keyStore: {
       set: (key, value) => Promise.resolve(void stored.set(key, value)),
       get: (key) => Promise.resolve(stored.get(key) ?? null),
@@ -31,7 +37,9 @@ describe('toolchain check', () => {
   it('reads ok on every line when the parts work', async () => {
     const results = await runToolchainChecks(workingParts());
     expect(results.map(formatCheck)).toEqual([
-      'Database cipher: 4.6.1 community: ok',
+      'Database cipher: stand-in of the tests: ok',
+      'Database writer: 1 row, without the key closed: ok',
+      'Backup: left out: ok',
       'SHA-256: ba7816bf: ok',
       'Ed25519: RFC 8032 test 3: ok',
       'Key store: write and read: ok',
@@ -40,7 +48,20 @@ describe('toolchain check', () => {
   });
 
   it('fails on a build that lost the cipher', async () => {
-    expect(await failing({ readCipherVersion: () => Promise.resolve('') })).toEqual(['cipher']);
+    const phone = new PhoneFolder();
+    phone.hasCipher = false;
+    const { storage, files } = phone.parts();
+    // Without a cipher the key does nothing, and the file opens without it.
+    expect(await failing({ storage, files })).toEqual(['cipher', 'writer']);
+  });
+
+  it('fails when a commit cannot be written, and when the folder goes into the backup', async () => {
+    const phone = new PhoneFolder();
+    phone.fault = (step) => {
+      if (step.includes('COMMIT')) throw new StorageError(13);
+    };
+    expect(await failing(phone.parts())).toEqual(['writer']);
+    expect(await failing({ isOutOfBackup: () => false })).toEqual(['backup']);
   });
 
   it('fails on a wrong hash', async () => {
@@ -63,9 +84,10 @@ describe('toolchain check', () => {
     expect(lines).toContain('Fonts: NotoSansKannada-SemiBold: failed');
   });
 
-  it('leaves nothing behind in the key store', async () => {
+  it('leaves nothing behind in the key store and in the folder', async () => {
     const parts = workingParts();
     await runToolchainChecks(parts);
+    expect(parts.files.names()).toEqual([]);
     expect(await parts.keyStore.get('toolchain-check')).toBeNull();
   });
 
