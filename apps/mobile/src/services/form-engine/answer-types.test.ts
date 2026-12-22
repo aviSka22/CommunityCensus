@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import type { Answer } from '@/services/record-store/types';
 
-import { optionsOf, readAnswer, type FormatCode } from './answer-types';
+import { optionsOf, readAnswer, saidBy, type FormatCode, type Said } from './answer-types';
 import { ALL_TYPES, person, question, TODAY } from './testing';
 
 const read = (code: string, given: Answer | undefined) =>
@@ -83,5 +83,39 @@ it('offers what the form lists, the retired options too, and Yes and No in both 
     code: 'yes',
     kn: 'ಹೌದು',
     en: 'Yes',
+  });
+});
+
+describe('what an answer says', () => {
+  const saying = (code: string, given: Answer | undefined) =>
+    saidBy(ALL_TYPES, question(ALL_TYPES, code), given, { today: TODAY, persons: [person('p1')] });
+
+  it.each<[string, Answer | undefined, Said[]]>([
+    ['mobile', ' 0123456789 ', [{ text: '0123456789' }]],
+    ['q003', '೧೨', [{ text: '12' }]],
+    ['q004', ' two  words ', [{ text: 'two words' }]],
+    // A text that looks like a day is what the family said, and stays it.
+    ['q004', '1990-03-05', [{ text: '1990-03-05' }]],
+    ['q005', '1990-3-5', [{ day: '1990-03-05' }]],
+    ['q005', '1990-3-', [{ text: '1990-3-' }]],
+    ['birth', { age: 0 }, [{ age: 0 }]],
+    ['birth', { birth_date: '1990-3-5' }, [{ day: '1990-03-05' }]],
+    ['birth', typedBirth({ age: 12, birth_date: '1990-3-' }), [{ text: '1990-3-' }]],
+    ['respondent', 'p1', [{ person: 'p1' }]],
+    ['respondent', 'p2', []],
+    ['q001', undefined, []],
+    ['q002', [], []],
+    ['q004', '  ', []],
+  ])('%s: %j', (code, given, said) => expect(saying(code, given)).toEqual(said));
+
+  it('is the options that were chosen, in the order of the form, also one that is retired', () => {
+    const labels = (code: string, given: Answer) =>
+      saying(code, given).map((said) => ('option' in said ? said.option.en : said));
+    expect(labels('q002', ['none', 'bullock_cart', 'bicycle'])).toEqual([
+      'Bicycle',
+      'Bullock cart',
+      'None',
+    ]);
+    expect(labels('q006', 'no')).toEqual(['No']);
   });
 });

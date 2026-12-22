@@ -26,8 +26,19 @@ export interface Around {
   readonly persons: readonly Person[];
 }
 
+/** One thing that an answer says, for whoever shows it in words. */
+export type Said =
+  | { readonly option: Option }
+  | { readonly day: string }
+  | { readonly age: number }
+  /** The ID of somebody of the family. */
+  | { readonly person: string }
+  | { readonly text: string };
+
 interface AnswerType {
   readonly read: (given: Answer, around: Around) => Read;
+  /** What an answer says, where that is neither an option nor what was written, as it stands. */
+  readonly says?: (answer: Answer) => Said;
   /** Each change of it is one tap, and not a key among others. */
   readonly isTapped?: true;
   /** What can be chosen, for the types that offer a choice of the form's own. */
@@ -67,6 +78,13 @@ function readBirth(given: Answer, { today }: Around): Read {
   const { answer, wrong } = readDay(typed, today);
   if (wrong !== null || typeof answer !== 'string') return { answer: given, wrong };
   return { answer: { birth_date: answer }, wrong: tooOld(ageOn(given, today)) };
+}
+
+/** A day that is not a real one says what was typed. */
+const sayDay = (typed: string): Said => (dayOf(typed) === null ? { text: typed } : { day: typed });
+function sayBirth(answer: Answer): Said {
+  const { birth_date: typed, age = 0 } = birthOrAgeOf(answer);
+  return typed === undefined ? { age } : sayDay(typed);
 }
 
 const listed = (_definition: FormDefinition, question: Question) => question.options ?? [];
@@ -115,13 +133,15 @@ const ANSWER_TYPES: Readonly<Record<QuestionType, AnswerType>> = {
       const typed = typedText(given);
       return typed === '' ? fine(null) : readDay(typed, today);
     },
+    says: (day) => sayDay(String(day)),
   },
-  birth_or_age: { read: readBirth },
+  birth_or_age: { read: readBirth, says: sayBirth },
   // A person who is not in the family any more does not answer for it.
   member_ref: {
     isTapped: true,
     read: (given, { persons }) =>
       fine(persons.find(({ id }) => id === chosenIn(given)[0])?.id ?? null),
+    says: (person) => ({ person: String(person) }),
   },
 };
 
@@ -131,6 +151,23 @@ export const readAnswer = (question: Question, given: Answer | undefined, around
 /** Every option of a question, the retired ones too. */
 export const optionsOf = (definition: FormDefinition, question: Question): readonly Option[] =>
   ANSWER_TYPES[question.type].options?.(definition, question) ?? [];
+
+/** What an answer says, in the order of the form, and nothing where none was given. */
+export function saidBy(
+  definition: FormDefinition,
+  question: Question,
+  given: Answer | undefined,
+  around: Around,
+): readonly Said[] {
+  const { options, says = (answer) => ({ text: String(answer) }) } = ANSWER_TYPES[question.type];
+  const { answer } = readAnswer(question, given, around);
+  if (answer === null) return [];
+  if (options === undefined) return [says(answer)];
+  const chosen = chosenIn(answer);
+  return options(definition, question)
+    .filter(({ code }) => chosen.includes(code))
+    .map((option) => ({ option }));
+}
 
 /** Whether the answer is chosen with a tap, and not typed. The draft keeps a tap at once. */
 export const isTapped = ({ type }: Question): boolean => ANSWER_TYPES[type].isTapped === true;
