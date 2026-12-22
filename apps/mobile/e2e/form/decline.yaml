@@ -1,0 +1,34 @@
+# The family does not agree. The member is told that nothing was stored, and nothing is.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- tapOn:
+    id: 'choice-yes'
+- tapOn:
+    id: 'next'
+- runFlow:
+    file: choose.yaml
+    env:
+      CODE: consent_count
+      OPTION: 'no'
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'nothing-stored'
+    timeout: 10000
+- runFlow:
+    file: holds.yaml
+    env:
+      COUNT: ${COUNT}

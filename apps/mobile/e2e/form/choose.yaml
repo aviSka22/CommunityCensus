@@ -1,0 +1,14 @@
+# One answer of one question. Two questions of a page can have the same answers.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'choice-${OPTION}'
+      childOf:
+        id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000 # a list of 27
+- tapOn:
+    id: 'choice-${OPTION}'
+    childOf:
+      id: 'field-${CODE}'

@@ -32,7 +32,7 @@ export default defineConfig([
   },
   { rules: { 'no-console': 'error', eqeqeq: ['error', 'always'] } },
   // A command for a terminal, not a part of the app.
-  { files: ['e2e/screens/run.ts'], rules: { 'no-console': 'off' } },
+  { files: ['e2e/*/run.ts'], rules: { 'no-console': 'off' } },
   ...boundaries,
   ...designSystem,
   ...keptRecords,

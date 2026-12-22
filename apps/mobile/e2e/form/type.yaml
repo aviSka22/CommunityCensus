@@ -1,0 +1,11 @@
+# Text for one question. The keyboard stays open: Maestro closes one with Back, which leaves the step.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: 'field-${CODE}'
+- inputText: ${TEXT}

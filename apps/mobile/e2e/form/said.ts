@@ -1,0 +1,38 @@
+/** What the phone says to the driver of the form's flows: lines of its log, and its screen. */
+import type { Held } from './kills.ts';
+
+/** `store 20 20 none`, from the toolchain page. */
+export function heldIn([mark, records, verified, drafts]: readonly string[]): Held | null {
+  if (mark !== 'store' || drafts === undefined) return null;
+  return { records: Number(records), verified: Number(verified), drafts };
+}
+
+/** `timing save 20 63`, from the toolchain page. No time was taken where the last word is `-`. */
+export interface Timing {
+  readonly mark: string;
+  readonly taken: number;
+  readonly median: string;
+}
+export function timingIn([first, mark, taken, median]: readonly string[]): Timing | null {
+  if (first !== 'timing' || mark === undefined || median === undefined) return null;
+  return { mark, taken: Number(taken), median };
+}
+
+/** `form 3 filled`, from the page that fills the form. */
+export const filledIn = ([mark, number, filled]: readonly string[], wanted: number) =>
+  mark === 'form' && number === `${wanted}` && filled !== undefined ? filled : null;
+
+export interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The middle of what has this `testID` in a dump of the screen, or null when it is not in sight. */
+export function middleOf(testID: string, dump: string): Spot | null {
+  const bounds = new RegExp(
+    `resource-id="${testID}"[^>]* bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`,
+  ).exec(dump);
+  if (bounds === null) return null;
+  const [left = 0, top = 0, right = 0, bottom = 0] = bounds.slice(1).map(Number);
+  return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) };
+}

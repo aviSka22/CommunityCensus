@@ -1,0 +1,23 @@
+# The first household of a phone: nothing is filled in, and each level is chosen.
+appId: ${APP_ID}
+---
+- assertNotVisible:
+    id: 'village'
+- tapOn:
+    id: 'place-district'
+- tapOn:
+    id: 'choice-${DISTRICT}'
+- tapOn:
+    id: 'place-taluk'
+- tapOn:
+    id: 'choice-${TALUK}'
+- tapOn:
+    id: 'place-hobli'
+- tapOn:
+    id: 'choice-${HOBLI}'
+- tapOn:
+    id: 'place-village'
+- tapOn:
+    id: 'choice-${VILLAGE}'
+- assertVisible:
+    id: 'village'

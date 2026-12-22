@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'step-${PAGE}'
+    timeout: 10000

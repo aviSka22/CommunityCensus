@@ -1,0 +1,8 @@
+# From the second household: the place of the last one stands there already.
+appId: ${APP_ID}
+---
+- assertVisible:
+    id: 'village'
+    text: ${NAME}
+- assertNotVisible:
+    id: 'place-district'

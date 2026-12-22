@@ -3,7 +3,9 @@
  * Stands in for `adb` in `screens.test.ts`: a phone whose app draws every page without a fault,
  * apart from what FAKE_FAULT says. It keeps what it was told in the file FAKE_LOG.
  */
-import { appendFileSync, existsSync, readFileSync, watchFile } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+
+import { playLog } from '../fake-log.mjs';
 
 const log = process.env.FAKE_LOG;
 const spoken = `${log}.spoken`;
@@ -36,13 +38,5 @@ if (verb === 'shell') {
 } else if (verb === 'exec-out') {
   process.stdout.write('a picture');
 } else if (verb === 'logcat' && rest[0] !== '-c') {
-  let read = 0;
-  const speak = () => {
-    if (!existsSync(spoken)) return;
-    const all = readFileSync(spoken, 'utf8');
-    process.stdout.write(all.slice(read));
-    read = all.length;
-  };
-  watchFile(spoken, { interval: 5 }, speak);
-  setInterval(speak, 5);
+  playLog(spoken);
 }

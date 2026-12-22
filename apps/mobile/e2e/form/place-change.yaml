@@ -1,0 +1,12 @@
+# Change leads to the four levels, still filled in, and another village is chosen.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'change-place'
+- tapOn:
+    id: 'place-village'
+- tapOn:
+    id: 'choice-${VILLAGE}'
+- assertVisible:
+    id: 'village'
+    text: ${NAME}

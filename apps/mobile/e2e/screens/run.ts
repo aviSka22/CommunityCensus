@@ -7,10 +7,10 @@
  * when the page stands still, with its name and its counts; then the picture is taken. Fails
  * when a page did not show, when a count is not 0, or when the probe misses a planted fault.
  */
-import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
+
+import { adb, followLog, openAddress, shell } from '../adb.ts';
 
 import { addressOf, nameOf, PROFILES, verdict } from './cells.ts';
 import { PAGES } from './pages.ts';
@@ -20,45 +20,6 @@ const FIRST_MS = Number(process.env['SCREENS_FIRST_MS'] ?? 90_000);
 const NEXT_MS = Number(process.env['SCREENS_NEXT_MS'] ?? 20_000);
 /** After this many pages in a row that did not show, the app is not there any more. */
 const GIVE_UP_AFTER = 3;
-
-const ADB = process.env['ADB'] ?? 'adb';
-const adb = (...args: string[]): Buffer =>
-  execFileSync(ADB, args, { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
-const shell = (command: string) => adb('shell', command);
-
-/** Follows the phone's log. A line of the probe answers whoever waits for that page. */
-function followLog() {
-  const log = spawn(ADB, ['logcat', '-v', 'raw', '-s', 'ReactNativeJS:V', 'AndroidRuntime:E'], {
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  const recent: string[] = [];
-  let heard: (line: string) => void = () => undefined;
-  createInterface({ input: log.stdout }).on('line', (line) => {
-    recent.push(line);
-    if (recent.length > 40) recent.shift();
-    heard(line);
-  });
-  return {
-    recent: () => recent.splice(0).join('\n'),
-    stop: () => log.kill(),
-    /** The counts of the page, or null when it does not show in time. */
-    async countsOf(name: string, open: () => void, patience: number): Promise<number[] | null> {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const counts = new Promise<number[] | null>((tell) => {
-        heard = (line) => {
-          const [mark, page, ...found] = line.trim().split(' ');
-          if (mark === 'probe' && page === name) tell(found.map(Number));
-        };
-        timer = setTimeout(() => tell(null), patience);
-      });
-      open();
-      return counts.finally(() => {
-        clearTimeout(timer);
-        heard = () => undefined;
-      });
-    },
-  };
-}
 
 type ProfileName = keyof typeof PROFILES;
 const isProfile = (name: string): name is ProfileName => Object.hasOwn(PROFILES, name);
@@ -72,7 +33,6 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
 
   shell(`wm size ${display.width}x${display.height}`);
   shell(`wm density ${display.density}`);
-  adb('logcat', '-c');
   const log = followLog();
   const wrong: string[] = [];
   let scale: number | null = null;
@@ -87,10 +47,12 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
         shell(`settings put system font_scale ${scale}.0`);
         shell(`am force-stop ${appId}`);
       }
-      const open = () =>
-        shell(`am start -a android.intent.action.VIEW -d '${addressOf(shot, appId)}' ${appId}`);
-      const counts = await log.countsOf(name, open, starts ? FIRST_MS : NEXT_MS);
-      writeFileSync(path.join(out, `${name}.png`), adb('exec-out', 'screencap', '-p'));
+      const counts = await log.after(
+        () => openAddress(addressOf(shot, appId), appId),
+        ([mark, page, ...found]) => (mark === 'probe' && page === name ? found.map(Number) : null),
+        starts ? FIRST_MS : NEXT_MS,
+      );
+      writeFileSync(path.join(out, `${name}.png`), adb(['exec-out', 'screencap', '-p']));
       if (counts === null) {
         silent += 1;
         wrong.push(`${name}: did not show`);

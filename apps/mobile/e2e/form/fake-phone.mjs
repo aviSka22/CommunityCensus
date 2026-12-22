@@ -1,0 +1,33 @@
+/**
+ * The phone that `fake-adb.mjs` and `fake-maestro.mjs` play in `form.test.ts`: what it holds is in
+ * the file FAKE_PHONE, what it was told in `.told`, and its log in `.spoken`. It does all that the
+ * flows expect, apart from what FAKE_FAULT says.
+ */
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const file = process.env.FAKE_PHONE;
+export const spoken = `${file}.spoken`;
+export const fault = process.env.FAKE_FAULT ?? '';
+
+export const phone = existsSync(file)
+  ? JSON.parse(readFileSync(file, 'utf8'))
+  : {
+      records: 0,
+      half: 0,
+      form: null,
+      screen: 'home',
+      offline: false,
+      start: 1,
+      added: 0,
+      kills: 0,
+    };
+export const keep = () => writeFileSync(file, JSON.stringify(phone));
+export const told = (line) => appendFileSync(`${file}.told`, `${line}\n`);
+export const say = (line) => appendFileSync(spoken, `${line}\n`);
+
+/** Save has written the record of the form that stood at Review. */
+export function save() {
+  phone.records += 1;
+  phone.form = null;
+  phone.screen = 'saved';
+}

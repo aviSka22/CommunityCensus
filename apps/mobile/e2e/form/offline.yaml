@@ -1,0 +1,13 @@
+# Home, and the phone has no network: the strip says so. Nothing of the form needs one.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: 'state-offline'
+    timeout: 10000
