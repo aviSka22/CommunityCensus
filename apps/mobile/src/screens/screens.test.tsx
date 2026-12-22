@@ -24,6 +24,9 @@ const OWN = PAGES.filter(
   ({ screen: name, planted }) => !planted && name !== 'sample' && !name.startsWith('gallery-'),
 ).flatMap((page) => page.states.map((state) => ({ ...page, name: page.screen, state })));
 
+/** Where the member can only wait. Every other page has something to press. */
+const ONLY_WAITING = ['encryption-gate, checking'];
+
 /** Everything that can be pressed, filled in or switched. */
 const controls = () =>
   screen.container.queryAll(
@@ -43,7 +46,9 @@ describe.each(matrix)('in $language, $theme, $textSize, phone at $phoneScale', (
         </ForcedStateContext>,
       );
       expect(translate.missing.size).toBe(0);
-      expect(controls().length).toBeGreaterThan(0);
+      const isOnlyWaiting = ONLY_WAITING.includes(`${page.name}, ${page.fixture}`);
+      expect(controls().length > 0).toBe(!isOnlyWaiting);
+      if (isOnlyWaiting) expect(screen.getByRole('progressbar')).toHaveAccessibleName(/\S/);
       for (const { props } of controls()) {
         expect(props['accessibilityLabel']).toMatch(/\S/);
         const style = StyleSheet.flatten<ViewStyle>(props['style'] as ViewStyle) ?? {};
