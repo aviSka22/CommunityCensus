@@ -31,6 +31,14 @@ export class NoAnswer extends Error {
   }
 }
 
+/** Nothing was asked: the phone holds no sign-in of the member in whose name it was to be. */
+export class NoSignIn extends Error {
+  constructor() {
+    super('This member is not signed in here');
+    this.name = 'NoSignIn';
+  }
+}
+
 interface Said {
   readonly code: string;
   readonly message: { readonly kn: string; readonly en: string };

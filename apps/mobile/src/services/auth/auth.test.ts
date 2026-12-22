@@ -120,6 +120,18 @@ describe('signing in', () => {
   });
 });
 
+describe('the upload credential', () => {
+  it('is that of the member who is named, whoever is signed in', async () => {
+    const phone = new Phone();
+    const auth = await phone.open();
+    await signIn(phone, auth, ANNA, signedIn('anna'));
+    await signIn(phone, auth, BELA, signedIn('bela'));
+    expect(await auth.uploadCredential('anna')).toBe('ccu_anna');
+    expect(await auth.uploadCredential('bela')).toBe('ccu_bela');
+    expect(await auth.uploadCredential('nobody')).toBeNull();
+  });
+});
+
 describe('an app that is installed again', () => {
   it('ignores the old tokens, makes a new install ID, and asks for everything anew', async () => {
     const phone = new Phone();
@@ -209,6 +221,16 @@ describe('renewing the session', () => {
     await signIn(phone, auth, BELA, signedIn('bela'));
     expect(await auth.renew('cca_anna')).toBeNull();
     expect(auth.accessToken()).toBe('cca_bela');
+  });
+
+  it('names no token where the session is not that of the member who is asked for', async () => {
+    const { phone, auth } = await signedInPhone();
+    expect(auth.accessToken('anna')).toBe('cca_anna');
+    expect(auth.accessToken('bela')).toBeNull();
+    await signIn(phone, auth, BELA, signedIn('bela'));
+    expect(auth.accessToken('anna')).toBeNull();
+    expect(auth.accessToken('bela')).toBe('cca_bela');
+    expect((await new Phone().open()).accessToken('anna')).toBeNull();
   });
 
   it('does not write over the tokens of a sign-in that ran beside it', async () => {

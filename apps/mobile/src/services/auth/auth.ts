@@ -69,6 +69,8 @@ export interface Auth extends Credentials {
   verifyCode(code: string): Promise<void>;
   /** The handler is waited for, and its failure fails the sign-in, which can then be repeated. */
   onSignedIn(handler: (signedIn: SignedIn) => Promise<void> | void): () => void;
+  /** For the sender alone, after the server's own word that it is time (security.md, section 4). */
+  uploadCredential(memberId: string): Promise<string | null>;
   /** Whether each thing that a sign-in leaves on the phone is there. Never what it is. */
   holdings(): Promise<Readonly<Record<'session' | 'device' | 'upload', boolean>>>;
 }
@@ -219,7 +221,8 @@ export function createAuth(parts: AuthParts): Auth {
       return () => listeners.delete(listener);
     },
     installId: () => here().installId,
-    accessToken: () => session?.accessToken ?? null,
+    accessToken: (memberId = session?.memberId) =>
+      session?.memberId === memberId ? (session?.accessToken ?? null) : null,
 
     async open() {
       become({ stage: 'opening' });
@@ -297,6 +300,10 @@ export function createAuth(parts: AuthParts): Auth {
     onSignedIn(handler) {
       handlers.add(handler);
       return () => handlers.delete(handler);
+    },
+
+    async uploadCredential(memberId) {
+      return (await here().entries.readOf('upload', memberId))?.credential ?? null;
     },
 
     async holdings() {

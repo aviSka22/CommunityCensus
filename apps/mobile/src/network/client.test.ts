@@ -1,6 +1,6 @@
 /** @jest-environment node */
-import { createClient, TIME_LIMIT_MS, type Credentials } from './client';
-import { NoAnswer, ServerError } from './errors';
+import { createClient, TIME_LIMIT_MS, type Asker, type Credentials } from './client';
+import { NoAnswer, NoSignIn, ServerError } from './errors';
 
 type Reply = { status: number; body?: unknown; text?: string };
 
@@ -180,5 +180,66 @@ describe('an access token that is over', () => {
     });
     await expect(end(client)).rejects.toEqual(new NoAnswer('out_of_reach'));
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe('asking in the name of one member', () => {
+  const end = (client: ReturnType<typeof setUp>['client'], as: Asker) =>
+    client.send('post', '/v1/signin/end', { as });
+
+  it('goes with the session of that member, renewed like any other', async () => {
+    const accessToken = jest.fn(() => 'cca_first');
+    const { client, asked } = setUp([refusal(401, 'sign_in_required'), { status: 204 }], {
+      accessToken,
+    });
+    await end(client, { member: 'anna' });
+    expect(accessToken.mock.calls).toEqual([['anna']]);
+    expect(asked.map(({ headers }) => headers['Authorization'])).toEqual([
+      'Bearer cca_first',
+      'Bearer cca_second',
+    ]);
+  });
+
+  it('asks nothing where the phone holds no session of theirs', async () => {
+    const { client, asked } = setUp([], { accessToken: () => null });
+    await expect(end(client, { member: 'anna' })).rejects.toBeInstanceOf(NoSignIn);
+    expect(asked).toEqual([]);
+  });
+
+  it('sends the upload credential alone, and never renews or repeats for it', async () => {
+    const accessToken = jest.fn(() => 'cca_first');
+    const renew = jest.fn(() => Promise.resolve('cca_second'));
+    const { client, asked } = setUp([refusal(401, 'sign_in_required')], { accessToken, renew });
+    await expect(end(client, { uploadCredential: 'ccu_anna' })).rejects.toBeInstanceOf(ServerError);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.headers).toMatchObject({ 'X-Upload-Credential': 'ccu_anna' });
+    expect(asked[0]?.headers).not.toHaveProperty('Authorization');
+    expect(accessToken).not.toHaveBeenCalled();
+    expect(renew).not.toHaveBeenCalled();
+  });
+
+  it('gives no other asker the header of the credential', async () => {
+    const { client, asked } = setUp([{ status: 204 }, { status: 204 }, { status: 204 }]);
+    for (const as of ['member', 'nobody', { member: 'anna' }] as const) await end(client, as);
+    for (const { headers } of asked) expect(headers).not.toHaveProperty('X-Upload-Credential');
+  });
+});
+
+describe('a route where nothing but 200 is an answer', () => {
+  it.each([201, 202, 203, 204, 206, 304])(
+    'takes no %i for one, whatever it says',
+    async (status) => {
+      const { client } = setUp([{ status, body: { resend_after_seconds: 30 } }]);
+      const asked = client.send('post', '/v1/signin/otp/request', { ...askForCode, status: 200 });
+      await expect(asked).rejects.toEqual(new NoAnswer('unreadable'));
+    },
+  );
+
+  it('takes the 200, and still tells a refusal by its code', async () => {
+    const said = { resend_after_seconds: 30 };
+    const { client } = setUp([{ status: 200, body: said }, refusal(403, 'phone_lost')]);
+    const ask = () => client.send('post', '/v1/signin/otp/request', { ...askForCode, status: 200 });
+    await expect(ask()).resolves.toEqual(said);
+    await expect(ask()).rejects.toMatchObject({ code: 'phone_lost' });
   });
 });

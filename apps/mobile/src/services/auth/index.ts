@@ -27,7 +27,7 @@ export const server = createClient({
   osVersion,
   credentials: {
     installId: () => auth.installId(),
-    accessToken: () => auth.accessToken(),
+    accessToken: (memberId) => auth.accessToken(memberId),
     renew: (refused) => auth.renew(refused),
   },
   newKey: () => Crypto.randomUUID(),
