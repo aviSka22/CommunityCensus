@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# On a running emulator: install the preview and development variants together, then run the
+# smoke flow and the network flow on the preview variant.
+#
+#   tools/phone/android-smoke out/android
+set -euo pipefail
+builds="$(cd "$1" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly builds root
+readonly base=org.example.communitycensus
+
+adb install -r "$builds/preview-emulator.apk"
+adb install -r "$builds/development-emulator.apk"
+installed="$(adb shell pm list packages "$base" | tr -d '\r' | sort)"
+echo "$installed"
+grep -qx "package:$base.dev" <<<"$installed"
+grep -qx "package:$base.preview" <<<"$installed"
+
+maestro="$("$root/tools/dev/fetch-tool" maestro)"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+cd "$root/apps/mobile"
+"$maestro" test --env "APP_ID=$base.preview" --debug-output "$builds/maestro" \
+  e2e/smoke.yaml e2e/android/network.yaml

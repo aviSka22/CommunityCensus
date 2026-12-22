@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S01: activities 1 to 6 and 8 to 15 done; activity 16 half done: `ci.yml` with its five jobs and `tools/checks/`, `tools/scan/` are written; `phone.yml` and the smoke flow are next. Activity 7, the network line on an emulator, is proven in CI with it. |
+| Stage and activity | S01: activities 1 to 6, 8 to 16 and 18 done. Activities 7 and 17 need a CI run, and GitHub starts none (see "Waiting for the owner"). The session is running every other check from a clean clone and recording the results. |
 | Last green commit and CI run | None yet (no code, no CI). |
 
 ## Next action
 
-[S01](stages/S01-repo-toolchain-ci.md), activity 16: read the first run of `ci.yml`, repair what is red, then write `.github/workflows/phone.yml` and `apps/mobile/e2e/smoke.yaml`; then 17 and 18.
+[S01](stages/S01-repo-toolchain-ci.md): write the result lines of the criteria that need no CI, set S01 to IMPLEMENTED, then start [S02](stages/S02-server-data-foundations.md) (ROADMAP rule 5: CI capacity is the only thing missing). When CI starts again: its first run, activities 7 and 17, and the open criteria of S01 come before anything else.
 
 ## Open defects
 
@@ -55,7 +55,7 @@ Never archived. Everything a session could not finish alone goes here, and work 
 | What | Needed before | Until then | Where |
 | --- | --- | --- | --- |
 | Scheduled and hand-started CI. GitHub runs both only from the default branch, which is `main`; the owner said not to push to `main`. Needed: make `claude/project-thread-aszziu` the default branch (repository Settings, General, Default branch), or allow `main` to be moved up | S01 (its last [A] criterion), then the nightly suites of every stage | The same suites run on pushes to the build branch; the nightly and hand-started runs are recorded as waiting | Part A, row 5; ROADMAP rule 5 |
-| A spending limit for CI minutes (private repository) | From S01 on | The free allowance; minutes are written in every run's summary | Part A, row 6; ROADMAP rule 5 |
+| **GitHub starts no CI job at all.** On 2026-12-22 every job of the first two runs was refused in 2 seconds with: "The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings". Needed: GitHub, Settings, Billing and plans: settle the payment or set a spending limit for Actions | S01's CI criteria (A1, A2, A7, A9, A10 to A13, A17 to A19, A23), and so TESTED for every stage | Every check that needs no CI is run in the session from a clean clone and recorded. Stages go as far as IMPLEMENTED. CI's first run comes first when it is back | Part A, row 6; ROADMAP rule 5 |
 | The notice's desk purposes and the frozen list content (PA-42, PA-43) | G1, before real families are counted | Placeholder notice and lists | FIELD-VERIFICATION IN-G1-02, IN-G1-03 |
 | OQ-22: the permanent application ID | The first store upload (G1) | A placeholder ID | Part A |
 | D15: the closing date and how long named data is kept | A provisional date at G2; the decision at G3 | No closure job | Part A |

@@ -276,9 +276,9 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [x] 13 Server quality tools
 - [x] 14 Database for sessions
 - [x] 15 Synthetic generator skeleton
-- [ ] 16 CI workflows
+- [x] 16 CI workflows
 - [ ] 17 CI proven alive; phone jobs proven or reclassified
-- [ ] 18 Set-up note and commands written
+- [x] 18 Set-up note and commands written
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION

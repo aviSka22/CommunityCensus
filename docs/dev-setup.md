@@ -1,0 +1,63 @@
+# Setting up a development machine
+
+From a clean clone to a running server and app. Versions and the reasons for them: [ADR-0028](decisions/0028-toolchain-versions-and-the-upgrade-rule.md). Every command below was run in a development session on 2026-12-22 except those marked **not run there**.
+
+## What is needed
+
+- Node, the version in `.nvmrc`, with the npm it ships.
+- [uv](https://docs.astral.sh/uv/) 0.11.32. It fetches the Python of `server/.python-version` itself.
+- A container runtime for the database, or PostgreSQL 18 with PostGIS 3.6 from the system's packages.
+- For the phone app: JDK 17 and the Android SDK, or a Mac with the Xcode of ADR-0028. Expo Go cannot run this app, and nothing seen in Expo Go counts as a test.
+
+## The server
+
+```
+cd server
+uv sync --locked
+../tools/dev/db-up                                  # prints the address the tests use
+uv run pytest
+ENVIRONMENT=development DATABASE_URL_APP=<that address> uv run python -m app
+curl http://127.0.0.1:8000/v1/health/ready
+```
+
+All settings are named in `ops/env/example.env` and declared in `server/app/core/config/settings.py`. The server says which setting is missing and stops. `API_DOCS_ENABLED=true` shows the routes at `/v1/docs`.
+
+`db-up` starts an empty database that holds synthetic data only. `db-up --fresh` throws it away and starts again.
+
+## The app
+
+```
+cd apps/mobile
+npm ci
+npm test
+```
+
+To run it on a phone or an emulator (**not run there**: that machine has no Android SDK and no Mac):
+
+```
+npx expo run:android          # or: npx expo run:ios
+npm start
+```
+
+The variant comes from `APP_VARIANT`: `development` (the default), `preview` or `production`. The folders `android/` and `ios/` are made by Expo from `app.config.ts` and are never edited or committed.
+
+## After a change to a route
+
+```
+tools/openapi/write-snapshot                        # server/openapi/v1.json, from the code
+(cd apps/mobile && npm run types:write)             # the app's types, from the snapshot
+```
+
+Commit both. CI refuses a stale one and any change that breaks a released route.
+
+## Test people
+
+```
+tools/synthetic/generate --seed 7 --count 100 > /tmp/households.jsonl
+```
+
+The generator is the only source of test names and numbers.
+
+## All checks
+
+The commands CI runs are in `.claude/rules/tests-ci.md`, "Commands".

@@ -1,0 +1,30 @@
+# The app starts, and everything native that the census rests on works on this phone.
+# Run it with the variant's application ID: maestro test -e APP_ID=... e2e/smoke.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Community Census'
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: 'check-keystore'
+    timeout: 30000
+# A version number must stand between the name and "ok": an empty one means no SQLCipher.
+- assertVisible:
+    id: 'check-cipher'
+    text: "Database cipher: [0-9]+\\.[0-9]+\\.[0-9]+.*: ok"
+- assertVisible:
+    id: 'check-hash'
+    text: '.+: ok'
+- assertVisible:
+    id: 'check-signature'
+    text: '.+: ok'
+- assertVisible:
+    id: 'check-keystore'
+    text: '.+: ok'
+- assertVisible:
+    id: 'check-network'
+    text: 'Network: on: ok'
+- takeScreenshot: smoke

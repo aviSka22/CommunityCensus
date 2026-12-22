@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Print what a phone downloads from the store, for each ARM kind (release-and-operations 1).
+
+tools/phone/android-size out/android/preview.aab
+"""
+
+import csv
+import io
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+KINDS = ("armeabi-v7a", "arm64-v8a")
+
+
+def output(*command: str) -> str:
+    return subprocess.run(
+        command, cwd=ROOT, check=True, stdout=subprocess.PIPE, encoding="utf-8"
+    ).stdout
+
+
+def main() -> None:
+    bundle = Path(sys.argv[1]).resolve()
+    tool = ["java", "-jar", output("tools/dev/fetch-tool", "bundletool").strip()]
+    print("| Phone | Download, MB |\n| --- | --- |")
+    with tempfile.TemporaryDirectory() as folder:
+        apks = str(Path(folder) / "all.apks")
+        output(*tool, "build-apks", f"--bundle={bundle}", f"--output={apks}")
+        sizes = output(*tool, "get-size", "total", f"--apks={apks}", "--dimensions=ABI")
+    for row in csv.DictReader(io.StringIO(sizes)):
+        if row["ABI"] in KINDS:
+            print(f"| {row['ABI']} | {int(row['MAX']) / 1_000_000:.1f} |")
+
+
+if __name__ == "__main__":
+    main()

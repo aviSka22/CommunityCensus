@@ -7,7 +7,7 @@ from pathlib import Path
 
 REASONS = Path("tests/skip-reasons.md")
 # The guard's own fixtures hold skips and gaps on purpose.
-_NOT_OURS = re.compile(r"(^|/)(node_modules|\.venv|fixtures|ios|android|dist)/")
+_NOT_OURS = re.compile(r"(^|/)(node_modules|\.venv|fixtures|dist)/|^apps/mobile/(ios|android)/")
 
 
 @dataclass(frozen=True, slots=True)

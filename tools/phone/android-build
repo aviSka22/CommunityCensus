@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Build one variant for Android in release mode, signed with a throwaway key made here.
+#
+#   tools/phone/android-build preview out/android      for arm and for the emulator
+#
+# Writes <out>/<variant>.aab and <out>/<variant>-emulator.apk. Needs the Android SDK.
+set -euo pipefail
+variant="$1"
+out="$(mkdir -p "$2" && cd "$2" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly variant out root
+
+key="$out/throwaway.keystore"
+if [[ ! -f "$key" ]]; then
+  THROWAWAY="$(openssl rand -hex 16)"
+  printf '%s' "$THROWAWAY" >"$key.pass"
+  keytool -genkeypair -keystore "$key" -storepass:file "$key.pass" -alias throwaway \
+    -keyalg RSA -keysize 2048 -validity 30 -dname CN=throwaway >/dev/null 2>&1
+fi
+pass="$(<"$key.pass")"
+
+cd "$root/apps/mobile"
+export APP_VARIANT="$variant" NODE_ENV=production
+rm -rf android
+node_modules/.bin/expo prebuild --platform android --no-install
+grep -qx 'newArchEnabled=true' android/gradle.properties
+
+# The signing words go in by the environment, so that they stand on no command line.
+env "ORG_GRADLE_PROJECT_android.injected.signing.store.file=$key" \
+  "ORG_GRADLE_PROJECT_android.injected.signing.store.password=$pass" \
+  "ORG_GRADLE_PROJECT_android.injected.signing.key.alias=throwaway" \
+  "ORG_GRADLE_PROJECT_android.injected.signing.key.password=$pass" \
+  android/gradlew --project-dir android --no-daemon --build-cache \
+  -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64 bundleRelease
+
+cp android/app/build/outputs/bundle/release/app-release.aab "$out/$variant.aab"
+bundletool="$("$root/tools/dev/fetch-tool" bundletool)"
+java -jar "$bundletool" build-apks --overwrite --mode=universal \
+  --bundle="$out/$variant.aab" --output="$out/$variant.apks" \
+  --ks="$key" --ks-pass="file:$key.pass" --ks-key-alias=throwaway
+unzip -p "$out/$variant.apks" universal.apk >"$out/$variant-emulator.apk"

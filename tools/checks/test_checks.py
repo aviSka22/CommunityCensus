@@ -36,6 +36,14 @@ def test_the_guard_finds_every_test() -> None:
     assert guard("base") == []
 
 
+def test_the_flows_of_one_system_are_counted_too(tmp_path: Path) -> None:
+    for path in ("e2e/smoke.yaml", "e2e/android/network.yaml", "android/e2e/generated.yaml"):
+        flow = tmp_path / "apps/mobile" / path
+        flow.parent.mkdir(parents=True, exist_ok=True)
+        flow.write_text("appId: org.example.sample\n---\n- launchApp\n", "utf-8")
+    assert look(tmp_path)["phone flows"].count == 2
+
+
 @pytest.mark.parametrize(("fixture", "row"), [("added-skip", SKIP), ("removed-test", REMOVED)])
 def test_the_guard_fails_until_the_reason_is_written(fixture: str, row: str) -> None:
     assert len(guard(fixture)) == 1

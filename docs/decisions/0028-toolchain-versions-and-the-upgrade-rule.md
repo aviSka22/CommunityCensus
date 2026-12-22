@@ -29,7 +29,11 @@
 | Native libraries (all from the SDK's own installer; versions in the lockfile) | `expo-application`, `-background-task`, `-build-properties`, `-constants`, `-contacts`, `-crypto`, `-dev-client`, `-device`, `-file-system`, `-font`, `-image-manipulator`, `-image-picker`, `-linking`, `-local-authentication`, `-localization`, `-location`, `-network`, `-notifications`, `-router`, `-screen-capture`, `-secure-store`, `-splash-screen`, `-sqlite` (SQLCipher on, full-text search off: ADR-0036), `-status-bar`, `-system-ui`, `-task-manager`; `react-native-safe-area-context`, `-screens`, `-svg` | `apps/mobile/package.json` |
 | Left out of the binary | Gesture Handler, Reanimated and Worklets. npm installs them as peers of the router's drawer, which the app never uses (no side menu); leaving them out keeps the download smaller and the build shorter | `expo.autolinking.exclude` in `package.json` |
 | Signature check | `@noble/curves` 2.5.2, plain TypeScript | `package.json` |
-| CI machines | GitHub Actions; `ubuntu-24.04`, and `macos-26` for the iPhone job. Emulator images are added here when activity 16 proves them | `.github/workflows/` |
+| CI machines | GitHub Actions; `ubuntu-24.04`, and `macos-26` for the iPhone job; emulator images `google_apis` x86_64 of API 24 and API 37. Written on the day, **not yet proven**: no CI run could start (PROGRESS, "Waiting for the owner") | `.github/workflows/` |
+| Contract | oasdiff 1.46.0, with the rules it is mild about raised to errors; types by openapi-typescript 7.13.0 | `tools/dev/tools.lock`; `tools/openapi/severity-levels.txt`; `package-lock.json` |
+| Scans | gitleaks 8.30.1 (secrets); osv-scanner 2.8.1 (both lockfiles); semgrep 1.190.0 with its public rules at one commit (our code) | `tools/dev/tools.lock`; `tools/scan/` |
+| Phone tools | Maestro 2.14.0; bundletool 1.18.3 | `tools/dev/tools.lock` |
+| Network state | `expo-network` | `package.json` |
 
 ## Reason
 

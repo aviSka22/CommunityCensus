@@ -1,0 +1,22 @@
+# The phone notices that the network went, and that it came back, within 5 seconds each way.
+# Android only: a simulator has no aeroplane mode of its own.
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "check-network"
+      text: "Network: on: ok"
+    timeout: 60000
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible:
+      id: "check-network"
+      text: "Network: off: ok"
+    timeout: 5000
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible:
+      id: "check-network"
+      text: "Network: on: ok"
+    timeout: 5000

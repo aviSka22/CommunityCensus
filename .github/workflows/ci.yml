@@ -55,7 +55,7 @@ jobs:
         run: tools/checks/stage-results
       - name: Fixtures of both checks
         working-directory: server
-        run: uv run --locked pytest ../tools/checks
+        run: uv run --locked pytest -c pyproject.toml ../tools/checks
       - name: Lint of the tools
         run: tools/checks/lint-tools
       - if: always()

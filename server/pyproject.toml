@@ -13,10 +13,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "bandit>=1.9,<2",
     "httpx2>=2,<3",
     "mypy>=2.5,<3",
-    "pip-audit>=2.10,<3",
     "pytest>=9.2,<10",
     "ruff>=0.17,<0.18",
 ]
@@ -64,5 +62,3 @@ addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
 filterwarnings = ["error"]
 
-[tool.bandit]
-exclude_dirs = ["tests", ".venv"]

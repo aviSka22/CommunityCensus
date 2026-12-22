@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Build the preview variant for the iPhone simulator, install it and run the smoke flow.
+# Needs a Mac with the Xcode version of ADR-0028, and no Apple account.
+#
+#   tools/phone/ios-smoke 'iPhone 17' out/ios
+set -euo pipefail
+device="$1"
+out="$(mkdir -p "$2" && cd "$2" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly device out root
+readonly app_id=org.example.communitycensus.preview
+
+cd "$root/apps/mobile"
+export APP_VARIANT=preview NODE_ENV=production
+rm -rf ios
+node_modules/.bin/expo prebuild --platform ios --no-install
+(cd ios && pod install)
+
+# Signed for this machine only ("-"): without any signature the key store refuses every write.
+workspace="$(basename ios/*.xcworkspace)"
+xcodebuild -workspace "ios/$workspace" -scheme "${workspace%.xcworkspace}" \
+  -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,name=$device" \
+  -derivedDataPath "$out/build" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
+  CODE_SIGNING_REQUIRED=NO -quiet build
+
+xcrun simctl boot "$device" || true
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulator/*.app
+
+maestro="$("$root/tools/dev/fetch-tool" maestro)"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+"$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" e2e/smoke.yaml

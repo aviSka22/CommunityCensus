@@ -48,4 +48,8 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 
 ## Conventions added during implementation
 
-None yet. Add them here, shortest form, when a stage settles one.
+- **Errors** (S01): `{"error": {"code", "message": {"kn", "en"}, "request_id", "retry_after_seconds"?, "fields"?}}`. Raise `ApiError(code)`; a new code gets its status and both sentences in `app/core/errors/catalogue.py`. `fields` holds a path and our own reason code, never a value that was sent and never the name of an unknown field.
+- **Headers** (S01): `X-Request-Id` on every answer, always made by the server. The app may send `X-App-Version`, `X-App-Build`, `X-Platform`, `X-OS-Version`; a value of the wrong form is left out of the log and never refuses a request.
+- **Logs** (S01): `_logger.info("event_name", extra={"fields": {...}})`. Message arguments and the text of an exception are never written, and a field whose key holds a denied word (`app/core/logging/redaction.py`) is dropped. Write `error` or `reason`, not `code`. The name must be `_logger`: Ruff looks for it to refuse f-strings.
+- **Settings** (S01): one line in `app/core/config/settings.py` with its flags, and the name in `ops/env/`.
+- A module's routes are mounted in `app/main.py` under the one `/v1` router. The function's name is the operation's name in the contract.

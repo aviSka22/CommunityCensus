@@ -73,8 +73,22 @@ The list is `docs/architecture/test-strategy.md` section 6; S29 writes it into `
 
 ## Commands
 
-Not yet defined. S01 writes the real build, lint and test commands here.
+CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simulator: app changes, a new line in `docs/test-records/stage-close.md`, nightly). From a clean clone: `docs/dev-setup.md`.
+
+| Where | Commands |
+| --- | --- |
+| `server/` | `uv sync --locked`; `uv run ruff check .`; `uv run ruff format --check .`; `uv run mypy`; `../tools/dev/db-up`; `uv run pytest` (also runs the tests in `tools/`) |
+| `apps/mobile/` | `npm ci`; `npm run lint`; `npm run format:check`; `npm run typecheck`; `npm test`; `npm run types:check`. `npm run doctor` and `npm run sdk-check` need Expo's servers |
+| Contract | `tools/openapi/write-snapshot --check`; `tools/openapi/self-test`; `tools/openapi/check-breaking` |
+| Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs) |
+| Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
+| Phone | `tools/phone/android-build`, `android-size`, `android-smoke`; `tools/phone/ios-smoke` |
+
+- "Changed" and "fell" always mean against the last green commit of the build branch (`tools/checks/last-green`), never the last push.
+- Outside programs are pinned with their hash in `tools/dev/tools.lock`; Actions by commit; the database image by digest in `tools/dev/db-image`.
 
 ## Conventions added during implementation
 
-None yet.
+- Synthetic mobile numbers are ten digits beginning with 0 (S01). Names, numbers and households in a test come from `tools/synthetic/`.
+- A test that needs the database fails when there is none; it is never skipped (`server/tests/db/conftest.py`).
+- `marked_values` and `log_capture` (`server/tests/conftest.py`) prove that a route logs no content; `standard_error` checks the error shape.
