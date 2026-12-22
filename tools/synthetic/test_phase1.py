@@ -1,0 +1,51 @@
+"""The committed answers for the first form are what the seed gives, and answer that form."""
+
+import json
+import re
+import subprocess
+from itertools import pairwise
+from pathlib import Path
+
+from tools.synthetic.phase1 import make_answers
+
+HERE = Path(__file__).parent
+FIXTURE = HERE / "phase1-households-20.json"
+CODES = HERE.parents[1] / "data/reference/forms/core-codes-v1.json"
+PLACES = HERE.parents[1] / "apps/mobile/src/services/places/fixed-places.json"
+
+
+def test_the_committed_file_is_what_the_seed_gives() -> None:
+    command = [str(HERE / "phase1-households"), "--count", "20"]
+    made = subprocess.run(command, check=True, capture_output=True).stdout
+    assert made == FIXTURE.read_bytes()
+
+
+def test_every_answer_is_one_that_the_form_offers() -> None:
+    questions = {
+        question["code"]: question.get("options")
+        for question in json.loads(CODES.read_text("utf-8"))["questions"]
+    }
+    households = json.loads(FIXTURE.read_text("utf-8"))
+    for household in households:
+        assert household["at_home"] in {"yes", "no"}
+        answers = household["answers"]
+        for code, answer in answers.items():
+            offered = questions[code]
+            assert offered is None or answer is None or answer in offered
+        assert re.fullmatch(r"0\d{9}", answers["mobile"])
+        assert (answers["sub_community"] == "other") == ("sub_community_other" in answers)
+    left_open = [code for one in households for code, given in one["answers"].items() if not given]
+    assert set(left_open) == {"income_band", "house_ownership", "house_type", "land"}
+    assert {one["answers"]["sub_community"] for one in households} > {"other"}
+
+
+def test_the_families_live_in_villages_of_the_made_up_list() -> None:
+    parent_of = {place["id"]: place["parent"] for place in json.loads(PLACES.read_text("utf-8"))}
+    places = [make_answers(1, number)["place"] for number in range(30)]
+    for place in places:
+        assert isinstance(place, dict)
+        chain = [place[f"{level}_id"] for level in ("village", "hobli", "taluk", "district")]
+        assert [parent_of[one] for one in chain] == [*chain[1:], None]
+    # The place of the last household is right for the next one, most of the time.
+    changes = sum(before != after for before, after in pairwise(places))
+    assert changes == 4

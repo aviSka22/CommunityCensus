@@ -41,7 +41,7 @@ class Household:
     members: tuple[Member, ...]
 
 
-class _Chance:
+class Chance:
     """Only ``random()`` and ``getrandbits()`` are used: other methods may change with Python."""
 
     def __init__(self, key: str) -> None:
@@ -65,7 +65,7 @@ class _Chance:
 
 def make_household(seed: int, number: int) -> Household:
     """Household ``number`` of ``seed``, counted from 0."""
-    chance = _Chance(f"household:{seed}:{number}")
+    chance = Chance(f"household:{seed}:{number}")
     members: list[Member] = []
     family_initial = chance.pick(INITIALS)
 
