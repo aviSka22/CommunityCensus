@@ -41,6 +41,8 @@ export interface ScreenStatesProps extends Omit<ScreenProps, 'strip'> {
   readonly offlineWords?: Words;
   /** Set where an old app stops something: new entries only, never sending (PA-34). */
   readonly tooOld?: { readonly onUpdate: () => void };
+  /** What the member should see first, whatever the state of what stands below it. */
+  readonly notices?: ReactNode;
 }
 
 /** The frame of a screen that says what it shows in each state, so that none is forgotten. */
@@ -52,6 +54,7 @@ export function ScreenStates({
   offline: isOffline,
   offlineWords,
   tooOld: isTooOld,
+  notices,
   children,
   ...screen
 }: ScreenStatesProps) {
@@ -76,6 +79,7 @@ export function ScreenStates({
           testID="state-too-old"
         />
       )}
+      {notices}
       {content()}
     </Screen>
   );

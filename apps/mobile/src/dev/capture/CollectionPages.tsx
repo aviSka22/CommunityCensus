@@ -204,6 +204,7 @@ export function HomePage({ fixture }: CapturedScreenProps) {
       onReadAgain={nothing}
       onSync={nothing}
       onSignInAgain={nothing}
+      slots={{}}
     />
   );
 }

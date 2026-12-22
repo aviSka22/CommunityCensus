@@ -17,6 +17,7 @@ import { useCounted, type Counted } from '@/services/entries';
 import { useOffline } from '@/services/network-state';
 import { sending, useSending, type Progress } from '@/services/sending';
 
+import { HOME_SLOTS, type HomeSlots } from './slots';
 import { Attention, SyncStatus } from './SyncStatus';
 
 export function HomeScreen() {
@@ -44,6 +45,7 @@ export function HomeScreen() {
         onReadAgain={readAgain}
         onSync={() => void sending.syncNow()}
         onSignInAgain={() => router.push('/mobile')}
+        slots={HOME_SLOTS}
       />
       {sheet}
     </>
@@ -60,13 +62,14 @@ export interface HomeViewProps {
   readonly onReadAgain: () => void;
   readonly onSync: () => void;
   readonly onSignInAgain: () => void;
+  readonly slots: HomeSlots;
 }
 
 const NOTHING = { all: 0, waiting: 0, stuck: 0 };
 
 /** Two buttons and up to three lines. S18 gives Home its profile row, its counts and the tabs. */
 export function HomeView(props: HomeViewProps) {
-  const { counted, progress, isDeclined, offline } = props;
+  const { counted, progress, isDeclined, offline, slots } = props;
   const { onAdd, onReadAgain, onSync, onSignInAgain } = props;
   const { all, waiting, stuck } = counted.state === 'ready' ? counted : NOTHING;
   const isNone = counted.state === 'ready' && all === 0;
@@ -77,6 +80,12 @@ export function HomeView(props: HomeViewProps) {
       empty={{ words: 'home.none' }}
       error={{ what: 'home.unread', keptSafe: 'home.unread_safe', onRetry: onReadAgain }}
       offline={offline}
+      notices={
+        <>
+          {slots.announcement}
+          {slots.banner}
+        </>
+      }
       top={
         <TopBar
           title="app.name"
@@ -92,6 +101,7 @@ export function HomeView(props: HomeViewProps) {
       action={
         <>
           <MainButton words="home.add" icon="add" onPress={onAdd} testID="add-household" />
+          {slots.secondButton}
           {isNone ? null : (
             <SecondaryButton
               words={offline ? 'home.sync.needs_network' : 'home.sync.now'}
