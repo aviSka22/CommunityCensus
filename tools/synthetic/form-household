@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Write one family's answers to every question of a form version.
+
+tools/synthetic/form-household --seed 11 --size 12 data/reference/forms/form-v0001.json
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.synthetic.form_household import make_given
+
+
+def main() -> None:
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("form", type=Path)
+    options.add_argument("--seed", type=int, required=True)
+    options.add_argument("--size", type=int, required=True, help="people in the family")
+    given = options.parse_args()
+    form = json.loads(given.form.read_text("utf-8"))
+    family = make_given(form, given.seed, given.size)
+    text = json.dumps(family, ensure_ascii=False, indent=2)
+    sys.stdout.buffer.write(text.encode("utf-8") + b"\n")
+
+
+if __name__ == "__main__":
+    main()

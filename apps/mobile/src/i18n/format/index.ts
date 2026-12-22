@@ -1,10 +1,10 @@
 import { translate, type Language, type TextKey, type Words } from '../translate';
 
+import { inIndia } from './india';
 import { formatNumber } from './number';
 
 export { formatNumber } from './number';
 
-const INDIAN_TIME_MS = (5 * 60 + 30) * 60 * 1000;
 const NOON = 12;
 
 /** The app's own formats, never the phone's, so that every phone reads the same (ADR-0032). */
@@ -29,9 +29,6 @@ export function formatterFor(language: Language): Formatter {
       values: { day: String(day), month: monthName, year: String(year) },
     });
   }
-
-  // Only the UTC parts of a shifted moment are read, so the phone's own zone changes nothing.
-  const inIndia = (moment: Date) => new Date(moment.getTime() + INDIAN_TIME_MS);
 
   function date(moment: Date): string {
     const there = inIndia(moment);

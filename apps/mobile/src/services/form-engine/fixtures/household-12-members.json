@@ -1,0 +1,234 @@
+{
+  "answers": {
+    "consent_count": "yes",
+    "consent_contact": "yes",
+    "sub_community": "sc01",
+    "sub_community_other": "ಪಿ. ಹನುಮಂತಪ್ಪ",
+    "head_name": "ಪಿ. ಹನುಮಂತಪ್ಪ",
+    "mobile": "0391796386",
+    "ration_card": "antyodaya",
+    "income_band": "upto_50000",
+    "house_ownership": "own",
+    "house_type": "pucca",
+    "land": "none",
+    "respondent": "d86dfd41-209e-41a1-9dc3-ae693071114a"
+  },
+  "persons": [
+    {
+      "id": "d86dfd41-209e-41a1-9dc3-ae693071114a",
+      "answers": {
+        "name": "ಪಿ. ಹನುಮಂತಪ್ಪ",
+        "relation": "head",
+        "gender": "male",
+        "birth": {
+          "age": 67
+        },
+        "lives_where": "here",
+        "marital_status": "never_married",
+        "education": "never_went_to_school",
+        "studying": "yes",
+        "study_class": "nursery",
+        "work": "own_farm",
+        "own_mobile": "0391796386"
+      }
+    },
+    {
+      "id": "75d7142a-9b30-49af-93cb-980b105d9fb2",
+      "answers": {
+        "name": "ಪಿ. ಉಷಾ",
+        "relation": "daughter",
+        "gender": "female",
+        "birth": {
+          "birth_date": "1955-02-15"
+        },
+        "lives_where": "here",
+        "marital_status": "married",
+        "education": "below_primary",
+        "studying": "no",
+        "study_class": "class_01",
+        "work": "farm_labour",
+        "own_mobile": "0916735137"
+      }
+    },
+    {
+      "id": "f8e67801-1801-4bf2-876b-6972e3403345",
+      "answers": {
+        "name": "ಪಿ. ಗಣೇಶ",
+        "relation": "brother",
+        "gender": "male",
+        "birth": {
+          "age": 38
+        },
+        "lives_where": "here",
+        "marital_status": "widowed",
+        "education": "primary",
+        "studying": "yes",
+        "study_class": "class_02",
+        "work": "daily_wage",
+        "own_mobile": "0150475930"
+      }
+    },
+    {
+      "id": "427397b0-458b-4c88-a27f-8ba1e1de3fc8",
+      "answers": {
+        "name": "ಪಿ. ಮಂಜುಳಾ",
+        "relation": "sister",
+        "gender": "female",
+        "birth": {
+          "birth_date": "1979-04-15"
+        },
+        "lives_where": "here",
+        "marital_status": "divorced",
+        "education": "middle",
+        "studying": "no",
+        "study_class": "class_03",
+        "work": "own_business",
+        "own_mobile": "0076250028"
+      }
+    },
+    {
+      "id": "55620a3f-26d7-49a9-b209-1d00617c4f95",
+      "answers": {
+        "name": "ಪಿ. ಸುಮಾ",
+        "relation": "daughter_in_law",
+        "gender": "female",
+        "birth": {
+          "age": 32
+        },
+        "lives_where": "here",
+        "marital_status": "separated",
+        "education": "sslc",
+        "studying": "yes",
+        "study_class": "class_04",
+        "work": "private_job",
+        "own_mobile": "0272481851"
+      }
+    },
+    {
+      "id": "172e6f7d-8345-4184-aead-2b2def116e68",
+      "answers": {
+        "name": "ಪಿ. ಸುರೇಶ",
+        "relation": "not_related",
+        "gender": "male",
+        "birth": {
+          "birth_date": "1981-06-15"
+        },
+        "lives_where": "here",
+        "marital_status": "never_married",
+        "education": "puc",
+        "studying": "no",
+        "study_class": "class_05",
+        "work": "government_job",
+        "own_mobile": "0907710736"
+      }
+    },
+    {
+      "id": "7c7e6535-2d67-4160-bc7e-5dc4edc0f364",
+      "answers": {
+        "name": "ಪಿ. ಯಶೋದಾ",
+        "relation": "spouse",
+        "gender": "female",
+        "birth": {
+          "age": 43
+        },
+        "lives_where": "here",
+        "marital_status": "married",
+        "education": "iti_or_diploma",
+        "studying": "yes",
+        "study_class": "class_06",
+        "work": "home",
+        "own_mobile": "0517728577"
+      }
+    },
+    {
+      "id": "002330b3-ffc1-4954-887d-b7715bc4e1b4",
+      "answers": {
+        "name": "ಜಿ. ತಿಮ್ಮಪ್ಪ",
+        "relation": "father",
+        "gender": "male",
+        "birth": {
+          "birth_date": "1998-08-15"
+        },
+        "lives_where": "here",
+        "marital_status": "widowed",
+        "education": "degree",
+        "studying": "no",
+        "study_class": "class_07",
+        "work": "student",
+        "own_mobile": "0348625270"
+      }
+    },
+    {
+      "id": "e120dd64-7ac1-443b-854b-7626e28b539a",
+      "answers": {
+        "name": "ಜಿ. ಅನಿತಾ",
+        "relation": "mother",
+        "gender": "female",
+        "birth": {
+          "age": 20
+        },
+        "lives_where": "here",
+        "marital_status": "divorced",
+        "education": "above_degree",
+        "studying": "yes",
+        "study_class": "class_08",
+        "work": "looking_for_work",
+        "own_mobile": "0508533667"
+      }
+    },
+    {
+      "id": "0beb12b8-1cf1-4ac9-894a-b4860384ea33",
+      "answers": {
+        "name": "ಜಿ. ಅರುಣ",
+        "relation": "son_in_law",
+        "gender": "male",
+        "birth": {
+          "birth_date": "2024-01-15"
+        },
+        "lives_where": "here",
+        "marital_status": "separated",
+        "education": "never_went_to_school",
+        "studying": "no",
+        "study_class": "class_09",
+        "work": "retired",
+        "own_mobile": "0611233461"
+      }
+    },
+    {
+      "id": "1f4c7b37-ef0d-4dee-8f74-7b936bf091b9",
+      "answers": {
+        "name": "ಜಿ. ಸರೋಜಮ್ಮ",
+        "relation": "daughter_in_law",
+        "gender": "female",
+        "birth": {
+          "age": 1
+        },
+        "lives_where": "here",
+        "marital_status": "never_married",
+        "education": "below_primary",
+        "studying": "yes",
+        "study_class": "class_10",
+        "work": "no_work",
+        "own_mobile": "0796378132"
+      }
+    },
+    {
+      "id": "896a4bc5-f699-4895-9ac1-7600d6f052dd",
+      "answers": {
+        "name": "ಜಿ. ಪಾರ್ವತಿ",
+        "relation": "granddaughter",
+        "gender": "female",
+        "birth": {
+          "birth_date": "1979-03-15"
+        },
+        "lives_where": "here",
+        "marital_status": "married",
+        "education": "primary",
+        "studying": "no",
+        "study_class": "class_11",
+        "work": "other",
+        "own_mobile": "0105364780"
+      }
+    }
+  ]
+}

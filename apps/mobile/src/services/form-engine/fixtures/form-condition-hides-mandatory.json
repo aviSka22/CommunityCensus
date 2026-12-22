@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "version_no": 5,
+  "based_on": 4,
+  "consent": {
+    "notice_version": 1,
+    "text": { "kn": "ಇದು ಪರೀಕ್ಷೆಗಾಗಿ ಮಾಡಿದ ನಮೂನೆ.", "en": "This form was made for tests." },
+    "count_question": "consent_count",
+    "contact_question": "consent_contact"
+  },
+  "lists": {
+    "sub_community": [{ "code": "sc01", "kn": "ಉಪ ಸಮುದಾಯ 01", "en": "Sub-community 01" }]
+  },
+  "questions": [
+    {
+      "code": "consent_count",
+      "scope": "household",
+      "step": "consent",
+      "type": "yes_no",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಗಣತಿಯಲ್ಲಿ ಸೇರಲು ಒಪ್ಪಿಗೆ ಇದೆಯೇ?", "en": "Does the family agree to be counted?" }
+    },
+    {
+      "code": "consent_contact",
+      "scope": "household",
+      "step": "consent",
+      "type": "yes_no",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಮುಂದೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಬಹುದೇ?", "en": "May we contact the family later?" }
+    },
+    {
+      "code": "q001",
+      "scope": "household",
+      "type": "yes_no",
+      "core": false,
+      "mandatory": true,
+      "label": { "kn": "ಮನೆಯಲ್ಲಿ ಹಸು ಇದೆಯೇ?", "en": "Does the family have a cow?" }
+    },
+    {
+      "code": "q002",
+      "scope": "household",
+      "type": "yes_no",
+      "core": false,
+      "mandatory": true,
+      "condition": { "question": "q001", "when": "has", "option": "yes" },
+      "label": { "kn": "ಹಾಲು ಮಾರುತ್ತಾರೆಯೇ?", "en": "Does the family sell milk?" }
+    },
+    {
+      "code": "q003",
+      "scope": "household",
+      "type": "number",
+      "core": false,
+      "mandatory": true,
+      "condition": { "question": "q002", "when": "has", "option": "yes" },
+      "label": { "kn": "ದಿನಕ್ಕೆ ಎಷ್ಟು ಲೀಟರ್?", "en": "How many litres a day?" }
+    },
+    {
+      "code": "relation",
+      "scope": "member",
+      "type": "single_choice",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರೊಂದಿಗೆ ಸಂಬಂಧ", "en": "Relation to the head of the family" },
+      "options": [
+        { "code": "head", "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು", "en": "Head of the family" },
+        { "code": "other_relative", "kn": "ಬೇರೆ ಸಂಬಂಧಿಕರು", "en": "Another relative" }
+      ]
+    },
+    {
+      "code": "q004",
+      "scope": "member",
+      "type": "yes_no",
+      "core": false,
+      "mandatory": true,
+      "condition": { "question": "q002", "when": "has", "option": "yes" },
+      "label": { "kn": "ಇವರು ಹಾಲು ಕರೆಯುತ್ತಾರೆಯೇ?", "en": "Does this person milk the cow?" }
+    }
+  ]
+}
