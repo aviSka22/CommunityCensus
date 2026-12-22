@@ -330,8 +330,11 @@ def test_a_load_between_two_pages_loses_no_row(phone: Phone, places: Places) -> 
     assert phone.page()["areas"] == []
 
 
-def test_a_load_in_the_middle_of_a_page_loses_no_row(phone: Phone, places: Places) -> None:
-    """It ends just after the server has looked for the first time and before it looks again."""
+@pytest.mark.parametrize("look", [1, 2])
+def test_a_load_in_the_middle_of_a_page_loses_no_row(
+    phone: Phone, places: Places, look: int
+) -> None:
+    """It ends just after the server has looked at the places once, or twice, for one page."""
     places.load(PLACES)
     phone.catch_up()
     first = with_changes(PLACES, replace(VILLAGE, name_en="Sample first"))
@@ -339,7 +342,7 @@ def test_a_load_in_the_middle_of_a_page_loses_no_row(phone: Phone, places: Place
     places.load(first)
 
     def load(looks: int) -> None:
-        if looks == 1:
+        if looks == look:
             places.load(second)
 
     with statements(phone.client, then=load) as asked:
