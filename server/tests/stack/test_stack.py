@@ -233,16 +233,20 @@ def nightly_copy() -> str:
 
 
 def restore_verify(manifest: str) -> str:
-    """Into a new database on the stack's own server, which must be gone afterwards."""
+    """Into a new database on the stack's own server, which must be gone afterwards.
+
+    An operator runs the script with sudo, because it gives the key to the container's account.
+    """
+    as_operator = [] if os.geteuid() == 0 else ["sudo", "--preserve-env"]
     settings = dict(line.split("=", 1) for line in (FOLDER / "db.env").read_text().splitlines())
     target = f"target_{secrets.token_hex(4)}"
     with psycopg.connect(from_host()["DATABASE_URL_ADMIN"], autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target)))
         said = subprocess.run(
-            ["ops/compose/stack", "run", "ops/backup/restore-verify", manifest,
+            ["ops/compose/stack", "run", *as_operator, "ops/backup/restore-verify", manifest,
              str(FOLDER / "backup.key"), f"postgresql://postgres@db/{target}"],
             env={**os.environ, "PGPASSWORD": settings["POSTGRES_PASSWORD"]},
-            check=True, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            check=True, cwd=ROOT, stdout=subprocess.PIPE, text=True,
         ).stdout  # fmt: skip
         left = admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", [target]).fetchone()
     assert left is None
