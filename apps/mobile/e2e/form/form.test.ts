@@ -166,7 +166,8 @@ describe('the driver, with a phone that is played', () => {
           MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
           FAKE_PHONE: phone,
           FAKE_FAULT: fault,
-          FORM_PATIENCE_MS: '1500',
+          // Only a page that never shows is waited for to the end.
+          FORM_PATIENCE_MS: fault === 'nothing shows' ? '300' : '30000',
           FORM_DOUBLE_TAPS: '3',
           FORM_KILLS: '14',
           GITHUB_STEP_SUMMARY: summary,
@@ -212,6 +213,7 @@ describe('the driver, with a phone that is played', () => {
     ['double-tap-save', 'two records', /FAILED: 2 held, 2 verified, drafts: none; not 1/],
     ['double-tap-save', 'reference gone', /FAILED: "reference" was not in sight/],
     ['double-tap-save', 'slow taps', /FAILED: only 0 of 9 pairs came within 100 ms/],
+    ['kill-during-save', 'nothing shows', /FAILED: toolchain did not show/],
     ['kill-during-save', 'half record', /FAILED: neither saved nor kept/],
     ['kill-during-save', 'answer lost', /FAILED: the form of \d+ was other, not kept/],
     ['kill-during-save', 'always early', /FAILED: no kill fell after the record/],

@@ -11,6 +11,7 @@ const WRITTEN_MS = 230;
 const [verb, ...rest] = process.argv.slice(2);
 
 function open(page, household) {
+  if (fault === 'nothing shows') return;
   phone.screen = page;
   if (page === 'toolchain') {
     say(`timing add_household ${phone.added} 412`);
