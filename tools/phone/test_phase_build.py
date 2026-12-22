@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import zipfile
@@ -19,6 +20,8 @@ TAKEN = [
     "apps/mobile/src/storage/migrations/steps.ts",
     "server/tests/fixtures/requests/phase-1",
 ]
+# Numbers that no build has, in the place of today's: they are read, and rise with the stages.
+NUMBERS = {TAKEN[2]: ("BYTE_FORMAT", 71), TAKEN[3]: ("STRUCTURE_VERSION", 72)}
 PUBLISHED = json.loads((ROOT / "data/reference/test-only-keys/receipt-public.json").read_text())
 AUTHORITY = (ROOT / "data/reference/test-only-keys/authority.pem").read_bytes()
 
@@ -59,6 +62,11 @@ class Repository:
             to = self.folder / name
             to.parent.mkdir(parents=True, exist_ok=True)
             (shutil.copytree if (ROOT / name).is_dir() else shutil.copy)(ROOT / name, to)
+        for name, (constant, number) in NUMBERS.items():
+            source = self.folder / name
+            said, found = re.subn(rf"(?<={constant} = )\d+", str(number), source.read_text())
+            assert found == 1
+            source.write_text(said)
         for name in ("tools/phone/android-build", "tools/phone/ios-build"):
             self.program(self.folder / name, BUILDER)
         self.program(folder / "bin/ditto", DITTO)
@@ -121,8 +129,8 @@ def test_what_is_kept_says_what_it_is_and_the_checksums_verify(repository: Repos
         "commit": repository.git("rev-parse", "HEAD"),
         "app_version": "0.9.0",
         "app_build": 4,
-        "byte_format": 1,
-        "phone_schema": 2,
+        "byte_format": 71,
+        "phone_schema": 72,
         "receipt_key_ids": [PUBLISHED["key_id"]],
         "authority_sha256": hashlib.sha256(AUTHORITY).hexdigest(),
     }
