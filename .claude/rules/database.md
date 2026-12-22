@@ -26,7 +26,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 
 ## The register
 
-- Household and person rows change only when the projector applies a ledger event. Every change adds a version row.
+- Household and person rows change only when the projector applies a ledger event. Every change adds a version row. Only `server/app/modules/sync/projector/write.py` writes these four tables; a test searches the code for any other writer (S08).
 - **The change feed** (PA-43, ADR-0045): every event that changes the register names the household as its ledger subject and writes its version rows with that event's ledger number. The desktop's exports read "state as of ledger number H" from version rows and find changes from the ledger alone, so a register change outside an event is a defect. Derived columns filled outside an event (`name_key`, `out_of_area`, `form_seconds`) are never exported.
 - The register must always be rebuildable from submissions and ledger. Do not store in it anything that cannot be derived from them or from logged workflow events.
 - Household and person IDs come from the phone and never change. Supplied codes (LGD, KGIS) are attributes, never keys.
