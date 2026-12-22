@@ -7,7 +7,7 @@ A test build that is kept (`phase-1` and every later one) trusts exactly these t
 | File | What it is |
 | --- | --- |
 | `receipt.key` | The private half that signs the receipts: the value of the test server's `RECEIPT_SIGNING_KEY` |
-| `receipt-public.json` | Its key ID and public half, for the build's `RECEIPT_PUBLIC_KEYS` |
+| `receipt-public.json` | Its key ID and public half. A build takes it in a list: `RECEIPT_PUBLIC_KEYS="[$(cat receipt-public.json)]"` |
 | `authority.pem` | The certificate authority, for the build's `TEST_AUTHORITY`. Valid until December 2046 |
 | `authority-key.pem` | Its private half (EC P-256), which signs the certificate of the test server of a run |
 
