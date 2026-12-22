@@ -68,7 +68,6 @@ async function signInAs(phone: Phone, given: object) {
   await press('send-code');
   await type('otp-code', '123456');
   await press('check-code');
-  await settle();
 }
 
 beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
@@ -175,10 +174,25 @@ describe('Home', () => {
     expect(app.getPathname()).toBe('/mobile');
     server.sessions.set('cca_again', ANNA);
     await signInAs(phone, signedIn(ANNA, { device_id: ANNA, access_token: 'cca_again' }));
+    await settle();
     expect(app.getPathname()).toBe('/');
     expect(status()).toHaveTextContent('All sent');
     expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, 'cca_again']);
   });
+});
+
+it('is right too for whoever signs in again while their families are on the way', async () => {
+  const { phone, server } = await homeWith(1);
+  let answer = (): void => undefined;
+  server.arriving = () => new Promise((resolve) => (answer = resolve));
+  await press('sync-now');
+  await press('sign-in-again');
+  await signInAs(phone, signedIn(ANNA, { device_id: ANNA, access_token: 'cca_again' }));
+  expect(status()).toHaveTextContent('Sending now');
+  await act(async () => answer());
+  await settle();
+  expect(status()).toHaveTextContent('All sent');
+  expect(server.requests).toHaveLength(1);
 });
 
 describe('without a press', () => {
@@ -212,6 +226,7 @@ describe('a second member on the same phone', () => {
     await user.clear(screen.getByTestId('mobile-number'));
     await type('mobile-number', BELA);
     await signInAs(phone, signedIn(BINA, { device_id: BINA }));
+    await settle();
   }
 
   it('is shown nothing of how it went for the first, and sends in their own name', async () => {

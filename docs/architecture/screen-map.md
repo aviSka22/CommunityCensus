@@ -45,6 +45,8 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Sync details | All | Home waiting count | W | S18 |
 | Update available or required (driven by the latest and minimum build in the check-in; its button opens the store, PA-46; when required, a dated notice, then a grace period before Add household stops, PA-34) | All | Start-up gate; Home | W | S18 |
 
+From S09 the minimal Home has Sync now, a secondary button under Add household, and one line on how the sending goes: sending now, all sent, how many families are not yet sent, could not send, or sign in again to send. Both show once a family is on the phone. Without a network the button says that it needs one. S18 gives them their place in the waiting count and Sync details.
+
 ## Collection
 
 | Screen | Roles | Reached from | Offline | Stage |

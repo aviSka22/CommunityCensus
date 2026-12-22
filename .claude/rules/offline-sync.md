@@ -39,6 +39,8 @@ The most important code in the project. The specification is `docs/architecture/
 
 All of: the receipt's record ID is the record's own; its hash equals the stored hash of a retained revision; its signature verifies against a key the app carries; its epoch is the phone's, or older with a verified resend instruction for every later epoch and a ledger number at or below each one's floor (sync-protocol section 5). The phone's epoch rises only through those instructions, applied oldest first. Otherwise the record stays Saved and goes again.
 
+The phone checks in this order (`services/sync/receipt-check.ts`), stops at the first that fails, and keeps its code in `sync_attempt.last_answer`: every field is there and has its form (`receipt_unreadable`), the record (`receipt_record_id`), the hash of a kept revision (`receipt_payload_hash`), the number of that revision (`receipt_rev`), a key of the build (`receipt_key_id`), the signature over the signed text (`receipt_signature`), the epoch (`receipt_ledger_epoch`). Only this check makes a `VerifiedReceipt`, and only a `VerifiedReceipt` takes a record out of Saved. S17 changes the last check and none before it.
+
 ## On the server
 
 - Each item of a batch is handled in its own transaction. One bad item never fails the rest.
@@ -57,6 +59,16 @@ All of: the receipt's record ID is the record's own; its hash equals the stored 
 - The state machine has a unit test for every allowed move and every refused move.
 
 ## Conventions added during implementation
+
+**The sender on the phone (S09)** is in `apps/mobile/src/services/sync/` and takes the store, the transport and the keys as parameters. The app's one sender is put together in `src/services/sending/`; what it reads and writes of the records is `record-store/sending.ts`.
+
+- **A run belongs to the member it began for** (`runOnce(memberId)`), and asks for a session of that member by name. One at a time: a trigger meanwhile starts none, and what was saved meanwhile is found before the run ends. It never rejects, and it starts no other.
+- **Any doubt leaves the household Saved.** Only a 200 with one answer for each household, in order, is looked at; one missing, spare or wrong answer and nothing of the reply counts. A run goes on to the next batch only while every household gets through, so no answer of the server can keep it busy.
+- **What counts against a household** is an answer about it alone. A busy server, a request without an answer and a refused session count against none (`countsAgainstIt`).
+- **The credential** goes only after the session is refused with 403 `member_switched_off`, `phone_replaced` or `phone_lost`, then alone, and for the rest of that run.
+- **A receipt for an earlier revision** marks the record sent for that revision and sets `change_not_sent`. S16 sends the change.
+- **A store tells** `saved` after a Save, on which a run starts, and `records` when a count may have changed, on which a screen counts again. A run tells only the second.
+- **In tests** the server is `FakeServer` (`services/sync/testing.ts`), at the level of `fetch`, with keys made at each start; its fields spoil one thing each. For the whole app it is `phone.census` (`dev/phone.ts`); without it a household finds no network. `kill.test.ts` kills the sender in a process of its own.
 
 **The store on the phone (S06)** is in `apps/mobile/src/storage/`; the app's one way to it is `localStore` in `src/services/local-store/`, and a member's records are reached only through `src/services/record-store/`.
 

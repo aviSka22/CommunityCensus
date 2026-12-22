@@ -604,7 +604,7 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save, and the next form offers it (S07) |
 | `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
 | `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
-| `last_sync_at`, `last_sync_result` | When the last run that asked the server for anything ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |
+| `last_sync_at`, `last_sync_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |
 
 ### Phone: `sync_attempt`
 
