@@ -77,7 +77,10 @@ export interface Collection {
   start(): Promise<void>;
   /** From Saved: a new form, at the place of the household before. */
   addNext(): Promise<void>;
-  /** Told when somebody else may be signed in. The form of the member before is theirs alone. */
+  /**
+   * Told when somebody else may be signed in. The form of the member before is theirs alone, and
+   * so is what is said after it.
+   */
   followMember(): void;
 
   meetAt(atHome: YesOrNo): void;

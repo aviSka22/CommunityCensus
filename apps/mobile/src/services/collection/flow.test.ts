@@ -375,9 +375,16 @@ describe('the draft', () => {
     expect(flow.state().isChanging).toBe(false);
   });
 
-  it('takes one tap at a time from a page to another', async () => {
+  it('takes one tap at a time from a page to another, and none while it opens', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow } = app;
+    const stages: string[] = [];
+    const unsubscribe = flow.subscribe(() => stages.push(flow.state().stage));
+    const opening = flow.start();
+    flow.back();
+    await opening;
+    unsubscribe();
+    expect([...new Set(stages)]).toEqual(['opening', 'form']);
     await fillUpTo(app, 'household');
     flow.back();
     await quiet();
@@ -788,10 +795,12 @@ describe('another member on the same phone', () => {
     const opening = flow.start();
     world.store = bina;
     flow.followMember();
+    void flow.start();
     await opening;
     phone.fault = () => undefined;
     expect(flow.state()).toMatchObject({ stage: 'closed', place: null, trouble: null });
     expect(flow.state().answers).toEqual({});
+    expect(await bina.listDrafts()).toEqual([]);
     await flow.start();
     expect(flow.state()).toMatchObject({ stage: 'form', page: 'meeting', place: null });
     expect(flow.state().persons).toEqual([]);
@@ -915,6 +924,51 @@ describe('another member on the same phone', () => {
       expect(closed).toMatchObject({ stage: 'closed', persons: [], place: null });
       expect(flow.state()).toBe(closed);
     });
+  });
+
+  it.each<[string, (app: App, phone: PhoneFolder) => Promise<unknown>]>([
+    [
+      'the household that was saved',
+      async (app) => {
+        await fillUpTo(app, 'review');
+        await app.flow.save();
+        expect(app.flow.state().saved).not.toBeNull();
+      },
+    ],
+    [
+      'the family that did not agree',
+      async (app) => {
+        await fillUpTo(app, 'consent');
+        app.flow.answer('consent_count', 'no');
+        await app.flow.next();
+        expect(app.flow.state().isDeclined).toBe(true);
+      },
+    ],
+    [
+      'the form that could not be opened',
+      async ({ flow }, phone) => {
+        phone.fault = () => {
+          throw new StorageError(BROKEN);
+        };
+        await flow.start();
+        expect(flow.state().trouble).not.toBeNull();
+        phone.fault = () => undefined;
+      },
+    ],
+  ])('is told nothing of %s before they signed in', async (_what, begin) => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, world } = app;
+    await begin(app, phone);
+    const said = flow.state();
+    flow.followMember();
+    expect(flow.state()).toBe(said);
+    world.store = (await appOn(phone, BINA)).store;
+    flow.followMember();
+    const nothing = { stage: 'closed', saved: null, isDeclined: false, trouble: null };
+    expect(flow.state()).toMatchObject(nothing);
+    await flow.start();
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'meeting', trouble: null });
   });
 
   it('is told nothing of an answer that the phone could not keep before they signed in', async () => {

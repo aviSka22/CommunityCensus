@@ -30,6 +30,9 @@ export function createCollection(parts: CollectionParts): Collection {
   let isMoving = false;
   /** What was asked for last, for when it is tried again. */
   let wantsNew = false;
+  /** Whose file it was asked of. What stands here is for that member alone. */
+  let openedIn: CollectionRecords | null = null;
+  const isOpening = () => state().stage === 'opening' && state().trouble === null;
 
   /** The version that a draft was begun on, or null where this build cannot draw it. */
   function definitionOf({ formVersion }: Draft): FormDefinition | null {
@@ -53,6 +56,7 @@ export function createCollection(parts: CollectionParts): Collection {
   async function open(): Promise<void> {
     set({ ...CLOSED, stage: 'opening' });
     const records = parts.records();
+    openedIn = records;
     /** Another member has signed in while this one's file was read. */
     const isLeft = () => records !== parts.records();
     try {
@@ -142,7 +146,8 @@ export function createCollection(parts: CollectionParts): Collection {
     start: () => start(false),
     addNext: () => start(true),
     followMember() {
-      if (desk.form !== null && desk.form.records !== parts.records()) desk.leave();
+      // A form that is being opened sees to it itself, when the file is read.
+      if (!isOpening() && openedIn !== parts.records()) desk.leave();
     },
 
     ...createWhere(desk),
@@ -169,7 +174,7 @@ export function createCollection(parts: CollectionParts): Collection {
 
     back() {
       const { stage, page, trouble, isChanging } = state();
-      if (isMoving || stage === 'saving' || (stage === 'opening' && trouble === null)) return;
+      if (isMoving || stage === 'saving' || isOpening()) return;
       if (trouble?.at === 'save') return set({ trouble: null });
       const before = isChanging ? 'review' : neighbours(page, state()).before;
       if (stage !== 'form' || trouble !== null || before === null) return void close();
