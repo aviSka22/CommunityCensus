@@ -126,6 +126,7 @@ jobs:
             'tools/phone/android-smoke out/android out/server'
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync'
             'tools/phone/screens small org.example.communitycensus.preview out/screens'
+            'tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard'
             'tools/phone/kept-build phase-1 out/kept'
       - name: The newest stable image
         if: matrix.image == 'newest'

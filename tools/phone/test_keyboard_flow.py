@@ -1,0 +1,74 @@
+"""The check of the keyboard, with a phone and a Maestro that are played."""
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+KEYBOARD_FLOW = Path(__file__).with_name("keyboard-flow")
+RESET = ["wm size reset", "wm density reset"]
+
+
+def play(folder: Path, name: str, *lines: str) -> Path:
+    """A program that writes down how it was called, and then does what the lines say."""
+    program = folder / name
+    program.write_text("\n".join(["#!/usr/bin/env bash", *lines, ""]))
+    program.chmod(0o755)
+    return program
+
+
+def run(folder: Path, *, shown: str = "true", fails_at: str = "") -> tuple[int, list[str]]:
+    """The exit code, and what the phone and Maestro were told."""
+    told = folder / "told"
+    play(folder, "adb", f'shift; echo "$*" >>"{told}"', f'echo "mInputShown={shown}"')
+    maestro = play(
+        folder,
+        "maestro",
+        f'flow="$(basename "${{!#}}" .yaml) $5 $7"; echo "$flow" >>"{told}"',
+        f'[[ "$flow" != "{fails_at}" ]]',
+    )
+    environment = os.environ | {
+        "PATH": f"{folder}:{os.environ['PATH']}",
+        "MAESTRO": str(maestro),
+    }
+    done = subprocess.run(
+        [KEYBOARD_FLOW, "org.example.app", folder / "out"],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.returncode, told.read_text().splitlines()
+
+
+def test_each_question_is_typed_into_and_next_is_tapped_while_the_keyboard_is_open(
+    tmp_path: Path,
+) -> None:
+    code, told = run(tmp_path)
+    assert code == 0
+    assert told == [
+        "wm size 640x1136",
+        "wm density 320",
+        *[
+            line
+            for question in ("CODE=head_name TEXT=Sample", "CODE=mobile TEXT=01234")
+            for flow in ("open", "next")
+            for line in (f"{flow} {question}", "dumpsys input_method")
+        ],
+        *RESET,
+    ]
+
+
+def test_it_fails_where_no_keyboard_is_open(tmp_path: Path) -> None:
+    code, told = run(tmp_path, shown="false")
+    assert code == 1
+    assert told[-2:] == RESET
+    assert not any(line.startswith("next") for line in told)
+
+
+@pytest.mark.parametrize("flow", ["open CODE=mobile TEXT=01234", "next CODE=head_name TEXT=Sample"])
+def test_it_fails_with_a_flow_and_leaves_the_phone_as_it_was(tmp_path: Path, flow: str) -> None:
+    code, told = run(tmp_path, fails_at=flow)
+    assert code == 1
+    assert told[-3:] == [flow, *RESET]

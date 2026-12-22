@@ -26,9 +26,14 @@ jest.mock('@/services/collection', () => {
 
 let now = 0;
 beforeEach(() => {
+  // A press takes as long as a finger does, and a form is many of them.
+  jest.useFakeTimers();
   jest.spyOn(performance, 'now').mockImplementation(() => (now += SECOND_TAP_MS));
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
 
 const press = (testID: string) => userEvent.press(screen.getByTestId(testID));
 const type = (testID: string, text: string) => userEvent.type(screen.getByTestId(testID), text);
