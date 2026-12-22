@@ -62,6 +62,13 @@ describe('a run', () => {
     expect(index.of(ANNA).files).toMatchObject([{ waiting: 0 }]);
   });
 
+  it('goes on where the phone cannot note how many wait', async () => {
+    const { phone, sender, states } = await phoneWith(45);
+    phone.fault = failing(/^device-index\.db: /);
+    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'all_sent', received: 45 });
+    expect(await states()).toEqual(all(45, 'received'));
+  });
+
   it('asks nothing and writes nothing where nothing waits', async () => {
     const { member, server, sender } = await phoneWith(0);
     const before = await rowsOf(member);
@@ -99,6 +106,8 @@ describe('the answer for one household', () => {
       'held',
       { hold_reason: 'not_bound_phone' },
     ],
+    // The first copy was a change, or a held one that was let in since (PA-55).
+    ['already held, and no word of the first copy', { answer: 'already_held' }, 'received', {}],
     // The receipt is what counts. A reason is written down only where it is a code.
     ['held, and no word why', { answer: 'held' }, 'held', { hold_reason: null }],
     ['held, and no code', { answer: 'held', reason: 'N. Mahesh' }, 'held', { hold_reason: null }],

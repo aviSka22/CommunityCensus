@@ -157,6 +157,20 @@ it('never starts one by what a run itself has done, or by a gate that opens noth
   }
 });
 
+it('starts none for what is typed into a form, though a household waits', async () => {
+  const { anna, server, triggers, show, quiet, asked } = await appWithOne();
+  server.instead = () => ({ answer: 'try_later', reason: 'busy' });
+  triggers.start();
+  show(anna.store);
+  await quiet();
+  const { recordId } = await anna.store.createDraft(1, 'meeting');
+  for (const name of ['ಅ', 'ಅಆ', 'ಅಆಇ']) {
+    await anna.store.putAnswer(recordId, null, 'head_name', name);
+  }
+  await quiet();
+  expect(asked()).toBe(1);
+});
+
 describe('a member who signs in during a run', () => {
   it('has their own run after it, in their own name', async () => {
     const { phone, anna, server, who, triggers, show, quiet, sender } = await appWithOne();

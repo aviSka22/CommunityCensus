@@ -106,7 +106,19 @@ describe('the network client', () => {
     await expect(failed).rejects.toEqual(new NoAnswer(reason));
   });
 
-  it('gives up after its time limit', async () => {
+  const untilCut = (signal: AbortSignal | null | undefined) =>
+    new Promise<never>((_ends, fail) => {
+      signal?.addEventListener('abort', () => fail(new Error('Aborted')));
+    });
+
+  it.each<[string, typeof fetch]>([
+    ['nothing comes', (_url, init) => untilCut(init?.signal)],
+    [
+      'an answer begins and never ends',
+      (_url, init) =>
+        Promise.resolve({ status: 200, text: () => untilCut(init?.signal) } as unknown as Response),
+    ],
+  ])('gives up after its time limit where %s', async (_what, fetch) => {
     jest.useFakeTimers();
     try {
       const client = createClient({
@@ -118,10 +130,7 @@ describe('the network client', () => {
           renew: () => Promise.resolve(null),
         },
         newKey: () => 'k',
-        fetch: (_url, init) =>
-          new Promise((_answer, fail) => {
-            init?.signal?.addEventListener('abort', () => fail(new Error('Aborted')));
-          }),
+        fetch,
       });
       const failed = expect(
         client.send('post', '/v1/signin/otp/request', askForCode),
