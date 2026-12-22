@@ -3,9 +3,9 @@ import { RecordStoreError } from '@/services/record-store/trouble';
 import type { DraftContent } from '@/services/record-store/types';
 
 import type { Act } from './acts';
+import { problemsOn } from './checks';
 import type { Page } from './pages';
 import { givenOf, presetRespondent } from './people';
-import { problemsOn } from './checks';
 import type { CollectionParts, CollectionRecords, CollectionState } from './types';
 
 /** A typed answer is written down this long after the last key, or when its field is left. */

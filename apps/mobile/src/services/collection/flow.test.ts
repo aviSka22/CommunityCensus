@@ -18,6 +18,7 @@ import {
   THERE,
   type App,
 } from './testing';
+import type { Collection } from './types';
 
 const FAMILY = familyOf(5);
 const { head_name: HEAD, mobile: MOBILE } = FAMILY.household;
@@ -690,38 +691,47 @@ describe('another member on the same phone', () => {
     expect(flow.state().persons).toEqual([]);
   });
 
-  it.each([
-    ['goes on', (flow: App['flow']) => flow.next()],
-    ['is saved', (flow: App['flow']) => flow.save()],
+  it.each<[string, (flow: Collection) => Promise<void>]>([
+    ['goes on', (flow) => flow.next()],
+    ['is saved', (flow) => flow.save()],
     [
       'is refused',
-      (flow: App['flow']) => {
+      (flow) => {
         flow.answer('consent_count', 'no');
         return flow.close();
       },
     ],
-  ])('sees nothing of a form that %s while they sign in', async (_how, act) => {
-    const phone = new PhoneFolder();
-    const app = await appOn(phone);
-    const { flow, world } = app;
-    await fillUpTo(app, 'review');
-    const { store: bina } = await appOn(phone, BINA);
-    const acting = act(flow);
-    world.store = bina;
-    flow.followMember();
-    await acting;
-    await quiet();
-    expect(flow.state()).toMatchObject({
-      stage: 'closed',
-      page: 'meeting',
-      place: null,
-      persons: [],
-      trouble: null,
-      isDeclined: false,
-      saved: null,
-    });
-    expect(flow.state().answers).toEqual({});
-  });
+  ])(
+    'sees nothing of a form that %s while they sign in, and nothing is lost',
+    async (_how, act) => {
+      const phone = new PhoneFolder();
+      const app = await appOn(phone);
+      const { flow, store, world } = app;
+      await fillUpTo(app, 'review');
+      const { persons } = flow.state();
+      const { store: bina } = await appOn(phone, BINA);
+      const acting = act(flow);
+      world.store = bina;
+      flow.followMember();
+      await acting;
+      await quiet();
+      expect(flow.state()).toMatchObject({
+        stage: 'closed',
+        page: 'meeting',
+        place: null,
+        persons: [],
+        trouble: null,
+        isDeclined: false,
+        saved: null,
+      });
+      expect(flow.state().answers).toEqual({});
+      // It is with its member: the draft, or the household where Save was under way.
+      const [draft] = await store.listDrafts();
+      const kept = draft ?? (await lastSaved(store));
+      expect(kept.answers).toMatchObject({ mobile: MOBILE });
+      expect(kept.persons.map(({ id }) => id)).toEqual(persons.map(({ id }) => id));
+    },
+  );
 
   it('opens nothing while nobody is in', async () => {
     const { flow, world } = await appOn(new PhoneFolder());

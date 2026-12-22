@@ -4,11 +4,12 @@ import {
   type HardProblem,
   type SoftProblem,
 } from '@/services/form-engine';
+import type { FinalAnswers } from '@/services/record-store/types';
 
+import { isEmpty } from './acts';
 import { askedOn, isRefused, problemsOn, softIn } from './checks';
 import { CLOSED, isFull, keyOf, type Desk } from './desk';
 import { PAGES, type Page } from './pages';
-import { isEmpty } from './acts';
 import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
 
 /** The last page: from it to one question, and to the household that is saved for good. */
@@ -104,31 +105,34 @@ export function createReviewing(desk: Desk): Reviewing {
       const soft = softIn(state(), lookups);
       if (soft.toAsk.length > 0) return set({ soft: soft.toAsk });
 
+      // Read before the wait: another member can sign in during it, and nothing stands here then.
+      const final: FinalAnswers = {
+        ...finalAnswers(definition, state(), state().today, soft.passed),
+        consent: { at: consentAt, notice_version },
+        // The location rule is off until S15, which keeps the reading in the draft.
+        location: { reason: 'rule_off' },
+        atHome,
+      };
+      const isHere = () => desk.form === form;
       // From here the button is off, so a second tap finds nothing to press.
       set({ stage: 'saving', trouble: null });
       timing.begin('save');
-      if (!(await desk.settle())) {
-        timing.forget();
-        return set({ stage: 'form' });
-      }
       try {
-        const { reference } = await records.save(draftId, {
-          ...finalAnswers(definition, state(), state().today, soft.passed),
-          consent: { at: consentAt, notice_version },
-          // The location rule is off until S15, which keeps the reading in the draft.
-          location: { reason: 'rule_off' },
-          atHome,
-        });
+        if (!(await desk.settle())) {
+          timing.forget();
+          if (isHere()) set({ stage: 'form' });
+          return;
+        }
+        const { reference } = await records.save(draftId, final);
         const ownCount = await countOwn(records);
-        // Somebody else has signed in: the household is with its member, and the form is gone.
-        if (desk.form !== form) return;
+        // The household is with its member. Whoever is here now is told nothing of it.
+        if (!isHere()) return;
         desk.form = null;
         desk.dropUnwritten();
         set({ ...CLOSED, stage: 'saved', saved: { reference, ownCount } });
       } catch (error) {
         timing.forget();
-        if (desk.form === form)
-          set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
+        if (isHere()) set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
       }
     },
   };
