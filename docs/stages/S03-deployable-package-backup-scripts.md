@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22. S02 is IMPLEMENTED and lacks only CI capacity, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A1 and A16, whose tests pass in a session, and A14, two hand-started runs. No environment exists; the four [X] rows wait for gate G1.
 
 ## Goal and why it is needed
 
@@ -265,10 +265,30 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [x] 12 CI `stack` job and nightly schedule
 - [x] 13 Documents
 - [x] 14 Live compose file, `provision`, certificate renewal
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] tests written and run; actual results recorded below
+- [x] each [A] criterion checked and its result recorded (A1, A14 and A16 wait for CI)
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION (FV-S03-01 to 04)
+- [x] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone of 766aa5d: the server suite, 278 passed; `tools/checks/stack-tests`, 42 and 9 passed in 2 minutes 22 seconds; 0 failed, 0 skipped. `open` waits for CI.
+
+- A1 | open | In a session, not CI: one image, read from the resolved compose file for all three services and from the running `api` and `worker`; user 10001; the root folder read-only | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A2 | pass | Another image, then the first one again: 2 of 2 deployments end in a passing smoke test, 0 manual steps | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A3 | pass | The failing migration replaced nothing: the same containers answer and the smoke test passes. The failing smoke test, with a migration added: the earlier digest is back and the whole smoke test passes at schema 9999, which it does not know | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A4 | pass | Highest ledger number, entry hash, every row count and the households by status equal those counted in a database made from the dump | `uv run pytest tests/recovery` | 766aa5d | none | 2026-12-22
+- A5 | pass | 25 appended just before the dump and 25 beside it: the manifest and the restored copy hold 20, the source 70. On the stack 50 more while 500 are copied | `uv run pytest tests/recovery`; `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A6 | pass | `failed`, step `read_back`, code `checksum_differs`; 0 manifests | `uv run pytest tests/recovery` | 766aa5d | none | 2026-12-22
+- A7 | pass | `verified`: counts of every table, the highest number and hash, the chain from entry 1 and every submission hash; the target is gone. Also with an admin that is no superuser | `uv run pytest tests/recovery`; `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A8 | pass | 4 of 4: wrong key at `decrypt`, changed manifest at `counts` or `ledger_head`, other environment and non-empty target at `target` | `uv run pytest tests/recovery` | 766aa5d | none | 2026-12-22
+- A9 | pass | Refused to `census_app`; a copy whose login may delete fails at the step `rights` | `uv run pytest tests/recovery` | 766aa5d | none | 2026-12-22
+- A10 | pass | Both adapters; a link of 2 seconds answers 403 after 3; an address without a signature answers 403, bucket and object | `uv run pytest tests/files` | 766aa5d | none | 2026-12-22
+- A11 | pass | The served key has the hash that `make-keys` wrote; no answer without TLS; the renewed certificate has the same hash | `uv run pytest --numprocesses 0 tests/stack`; `uv run pytest tests/blank` | 766aa5d | none | 2026-12-22
+- A12 | pass | 503 naming `file_store` with the store stopped; ready again after its start | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A13 | pass | 0 in the image layers; 0 of 22 secrets in the 54 lines of the job and the 291 of the containers | `tools/checks/stack-tests` | 766aa5d | none | 2026-12-22
+- A14 | open | The schedule stands in `ci.yml`, nightly. GitHub starts no job, and runs a schedule only from the default branch | `.github/workflows/ci.yml` | 766aa5d | none | 2026-12-22
+- A15 | pass | 3 files, names only; every declared setting stands in each | `uv run pytest tests/core/test_example_environment.py` | 766aa5d | none | 2026-12-22
+- A16 | open | In a session, not CI: a blank Ubuntu 26.04 system to migrated and smoke-tested, 0 manual steps; the second run says 0 changes | `uv run pytest tests/blank` | 766aa5d | none | 2026-12-22
+- A17 | pass | The renewal against the test authority while more than 100 requests are made: 0 fail, the hash is unchanged | `uv run pytest tests/blank` | 766aa5d | none | 2026-12-22
 
 Engineering choices made here, each open to change:
 
