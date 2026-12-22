@@ -261,8 +261,8 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 ## Progress notes
 
-- [ ] 1 Facts checked and ADR-0028 written
-- [ ] 2 Layout
+- [x] 1 Facts checked and ADR-0028 written
+- [x] 2 Layout
 - [ ] 3 App shell with three variants
 - [ ] 4 Native libraries
 - [ ] 5 No update client: the check

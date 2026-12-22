@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S01, activity 1 (check the facts on the day, write ADR-0028). |
+| Stage and activity | S01: activities 1 and 2 done; activity 3 (app shell with three variants) in hand. |
 | Last green commit and CI run | None yet (no code, no CI). |
 
 ## Next action
 
-[S01](stages/S01-repo-toolchain-ci.md), activity 1, by ROADMAP's "How work proceeds".
+[S01](stages/S01-repo-toolchain-ci.md), activity 3, by ROADMAP's "How work proceeds".
 
 ## Open defects
 

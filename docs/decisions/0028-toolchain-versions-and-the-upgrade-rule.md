@@ -7,7 +7,7 @@
 ## Decision
 
 - Stage S01 uses the latest stable Expo SDK on the day it starts. It then writes the exact Expo SDK, React Native, React, Node, Python and PostgreSQL versions into this record.
-- **Exact versions:** not yet recorded. S01 fills this line in. The next line is a snapshot, not a pin.
+- **Exact versions:** recorded by S01 on 2026-12-22, in the table below. The next line is planning's snapshot, not a pin.
 - Facts verified on 2026-12-19: Expo SDK 58.0.0; React Native 0.88; React 19.3; Node 22.13 or later; Android 7 and later with target level 36; iOS 16.4 and later. "Android SDK 58" does not exist; 58 is the Expo SDK number.
 - Lockfiles are committed. The full list of native libraries for the first release is installed in S01, so the binary is stable before the pilot.
 - Every native library must support the New Architecture, which is mandatory since SDK 55.
@@ -15,6 +15,18 @@
 - An upgrade is a planned item (M01 in the roadmap), never a side effect of other work.
 - The minimum Android and iOS versions are not raised during the count.
 - Changed 2026-12-22 (PA-51): the CI runner, Xcode and emulator images are pinned in S01 with the versions above; the stores' minimum target levels are checked in S29 and S54, where an SDK upgrade is done if one is needed; see [plan-amendments](../plan-amendments.md).
+
+## Versions recorded by S01 (2026-12-22)
+
+| Item | Version | Pinned in |
+| --- | --- | --- |
+| Expo SDK; React Native; React | 58 (`expo` 58.1.4); 0.88.2; 19.3.0. SDK 59 was a pre-release on the day | `apps/mobile/package-lock.json` |
+| Node; npm | 24.22.3; the npm it ships. Not Node 22: its support ends in April 2027, during the count | `.nvmrc` |
+| Python; uv | 3.13.18; 0.11.32 | `server/.python-version`; the workflows |
+| PostgreSQL; PostGIS | 18; 3.6. The pair the three large hosts with an Indian region list for their PostgreSQL service (Amazon RDS 3.6.3, Google Cloud SQL 3.6.4, Azure 3.6.4, by web search on the day; the Indian region itself is checked with the provider checklist, D14). PostgreSQL 17 is split between PostGIS 3.5 and 3.6 | The image digest in `tools/dev/db-image` |
+| Android | Compile level 37, target 36, floor 24; build tools 37.0.0; NDK 27.1.12297006; Gradle 9.4.1; JDK 17 | `app.config.ts`; the SDK's own template; the workflows |
+| iPhone | Floor 16.4; Xcode 26.6 | `app.config.ts`; the workflows |
+| CI machines | GitHub Actions; `ubuntu-24.04`, and `macos-26` for the iPhone job. Emulator images are added here when activity 16 proves them | `.github/workflows/` |
 
 ## Reason
 

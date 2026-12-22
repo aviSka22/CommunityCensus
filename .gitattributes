@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.otf binary
+# The boundary files are kept byte for byte as the owner supplied them.
+data/boundaries/** -text
+# Generated files are still reviewed, but collapsed on GitHub.
+server/openapi/v1.json linguist-generated=true
+apps/mobile/src/network/generated/** linguist-generated=true
