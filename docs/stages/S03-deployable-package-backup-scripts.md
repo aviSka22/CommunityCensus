@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A1 and A16, whose tests pass in a session, and A14, two hand-started runs. No environment exists; the four [X] rows wait for gate G1.
+**IMPLEMENTED.** Built 2026-12-22. Every [A] criterion passed but A14, a scheduled and a hand-started run, which GitHub offers only on the default branch (PROGRESS, "Waiting for the owner"). It becomes TESTED when `phone.yml` is green too. No environment exists; the four [X] rows wait for gate G1.
 
 ## Goal and why it is needed
 
@@ -266,13 +266,13 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [x] 13 Documents
 - [x] 14 Live compose file, `provision`, certificate renewal
 - [x] tests written and run; actual results recorded below
-- [x] each [A] criterion checked and its result recorded (A1, A14 and A16 wait for CI)
+- [x] each [A] criterion checked and its result recorded (A14 waits for the default branch)
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION (FV-S03-01 to 04)
 - [x] documentation updates done; ROADMAP and PROGRESS updated
 
 Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone of 766aa5d: the server suite, 278 passed; `tools/checks/stack-tests`, 42 and 9 passed in 2 minutes 22 seconds; 0 failed, 0 skipped. `open` waits for CI.
 
-- A1 | open | In a session, not CI: one image, read from the resolved compose file for all three services and from the running `api` and `worker`; user 10001; the root folder read-only | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
+- A1 | pass | One image for the three services, read from the resolved compose file and from the running `api` and `worker`; user 10001; the root folder read-only | `ci.yml`, job `stack`: 42 and 10 passed | e230897 | 51101993542 | 2026-12-22
 - A2 | pass | Another image, then the first one again: 2 of 2 deployments end in a passing smoke test, 0 manual steps | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
 - A3 | pass | The failing migration replaced nothing: the same containers answer and the smoke test passes. The failing smoke test, with a migration added: the earlier digest is back and the whole smoke test passes at schema 9999, which it does not know | `uv run pytest --numprocesses 0 tests/stack` | 766aa5d | none | 2026-12-22
 - A4 | pass | Highest ledger number, entry hash, every row count and the households by status equal those counted in a database made from the dump | `uv run pytest tests/recovery` | 766aa5d | none | 2026-12-22
@@ -287,7 +287,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A13 | pass | 0 in the image layers; 0 of 22 secrets in the 54 lines of the job and the 291 of the containers | `tools/checks/stack-tests` | 766aa5d | none | 2026-12-22
 - A14 | open | The schedule stands in `ci.yml`, nightly. GitHub starts no job, and runs a schedule only from the default branch | `.github/workflows/ci.yml` | 766aa5d | none | 2026-12-22
 - A15 | pass | 3 files, names only; every declared setting stands in each | `uv run pytest tests/core/test_example_environment.py` | 766aa5d | none | 2026-12-22
-- A16 | open | In a session, not CI: a blank Ubuntu 26.04 system to migrated and smoke-tested, 0 manual steps; the second run says 0 changes | `uv run pytest tests/blank` | 766aa5d | none | 2026-12-22
+- A16 | pass | A blank Ubuntu 26.04 system to migrated and smoke-tested, 0 manual steps; the second run says 0 changes | `ci.yml`, job `stack` | e230897 | 51101993542 | 2026-12-22
 - A17 | pass | The renewal against the test authority while more than 100 requests are made: 0 fail, the hash is unchanged | `uv run pytest tests/blank` | 766aa5d | none | 2026-12-22
 
 Engineering choices made here, each open to change:

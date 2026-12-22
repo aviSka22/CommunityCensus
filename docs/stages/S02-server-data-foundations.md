@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): criterion A20, the CI step that refuses changed migrations. Its check itself passes in a session.
+**IMPLEMENTED.** Built 2026-12-22. Every [A] criterion passed. It becomes TESTED when `phone.yml` is green too, because TESTED asks for every workflow.
 
 ## Goal and why it is needed
 
@@ -274,7 +274,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - [x] 15 Readiness checks and the start-up refusal
 - [x] 16 Data dictionary, its check, migration tests, documents
 - [x] tests written and run; actual results recorded below
-- [x] each [A] criterion checked and its result recorded (A20 waits for CI)
+- [x] each [A] criterion checked and its result recorded
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION (none in this stage)
 - [x] documentation updates done; ROADMAP and PROGRESS updated
 
@@ -299,7 +299,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A17 | pass | 3 of 3 refused; both programs stop with exit code 2 and say why | `uv run pytest tests/core/test_start.py` | b506d00 | none | 2026-12-22
 - A18 | pass | 2 of 2 old keys and 4 of 4 old finished jobs gone; every other row of the 13 tables kept; 1 audit entry | `uv run pytest tests/db/test_retention.py` | b506d00 | none | 2026-12-22
 - A19 | pass | 600 seconds, 8 writers, a checkpoint every second: 295,025 entries, 583 checkpoints, 0 deadlocks; chain and checkpoints verify | `CENSUS_LOCK_ORDER_SECONDS=600 uv run pytest --numprocesses 0 tests/db/test_lock_order.py` | b506d00 | none | 2026-12-22
-- A20 | open | In a session, not CI: 6 of 6 fixtures refused, the four named ones among them; the committed files unchanged. The CI step is written and has not run | `uv run pytest tests/db/test_migrations.py`; `uv run python -m migrations.frozen` | b506d00 | none | 2026-12-22
+- A20 | pass | The step ran: 6 revisions, unchanged, one head. The 6 fixtures of a changed migration are refused by its test | `ci.yml`, job `repo-checks`, "Committed migrations are unchanged" | e230897 | 51101993542 | 2026-12-22
 
 Engineering choices made here, each open to change:
 

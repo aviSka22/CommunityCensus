@@ -286,15 +286,15 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 Results. A<n> counts the [A] criteria from the top. `open` waits for CI; its line gives what a session could show without it.
 
-- A1 | open | In a session, not CI: lint, format, types clean on both sides; 103 server and tool tests, 32 app tests passed | `docs/dev-setup.md` and the job's commands in a clean clone | 15247c3 | none | 2026-12-22
-- A2 | open | In a session, not CI: 103 passed against PostgreSQL 18 with PostGIS 3.6.4 from the pinned image | `tools/dev/db-up`; `uv run pytest` | 15247c3 | none | 2026-12-22
+- A1 | pass | Installed from lockfiles on clean machines; lint, format and types clean on both sides; 453 server and tool tests, 1,789 app tests passed | `ci.yml`, jobs `server` and `mobile` | e230897 | 51101993542 | 2026-12-22
+- A2 | pass | 453 passed against PostgreSQL 18 with PostGIS from the pinned image, the PostGIS test among them | `ci.yml`, job `server` | e230897 | 51101993542 | 2026-12-22
 - A3 | pass | 2 of 2 required settings, 3 wrong values, 1 development-only setting on live: all refused; 0 values in a message | `uv run pytest tests/core/test_configuration.py` | 15247c3 | none | 2026-12-22
 - A4 | pass | 200; 200; 503 when a check fails and when a check raises | `uv run pytest tests/core/test_health.py` | 15247c3 | none | 2026-12-22
 - A5 | pass | 4 of 4 in the standard shape, both sentences filled, 0 traces | `uv run pytest tests/core/test_errors.py` | 15247c3 | none | 2026-12-22
 - A6 | pass | 0 of 4 marked values in the log | `uv run pytest tests/core/test_logs.py` | 15247c3 | none | 2026-12-22
-- A7 | open | In a session, not CI: 15 of 15 cases as they should be, stale snapshot, stale types and the three named fixtures among them | `tools/openapi/self-test` | 15247c3 | none | 2026-12-22
+- A7 | pass | 15 of 15 cases as they should be, stale snapshot, stale types and the three named fixtures among them | `ci.yml`, job `contract`; `tools/openapi/self-test` | e230897 | 51101993542 | 2026-12-22
 - A8 | pass | 3 of 3 variants; 3 application IDs, 3 bundle IDs; 0 update settings | `npm test`, `config/app-config.test.ts` | 15247c3 | none | 2026-12-22
-- A9 | open | Every library is in the lockfile; `expo-doctor` 18 of 20 passed, the other two and the version check could not reach Expo's servers | `npm run doctor` | 15247c3 | none | 2026-12-22
+- A9 | pass | Every library is in the lockfile; `expo-doctor` 20 of 20, the version check "up to date": 0 problems | `ci.yml`, job `mobile` | e230897 | 51101993542 | 2026-12-22
 - A10 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
 - A11 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
 - A12 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
@@ -319,6 +319,7 @@ Engineering choices made here, each open to change:
 
 Session log (newest first):
 
+- 2026-12-22: GitHub runs jobs since the owner made the repository public. First run red: the pinned uv cannot fetch Python 3.13.18, so CI takes it from `setup-python`. Second run red: a restore test that did not use sudo (S03). Third run, 51101993542, all six jobs of `ci.yml` green. `phone.yml` has not been green yet.
 - 2026-12-22: all code activities done. CI refused every job for billing reasons (runs 51010941892 and after); all checks that need no CI were run from a clean clone of c0de5cd, and the code scan again on the commit named above. The Android and iPhone builds have never been compiled: no Android SDK or Mac here.
 - 2026-12-22: the owner's instruction quoted in PROGRESS; stage begun.
 - 2026-12-22: sign-off review (PA-48, PA-51): CI triggers and minutes, test guard, results checker, pinned images, contacts picker.
