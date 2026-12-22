@@ -2,6 +2,7 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
 
+import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import type { Auth } from '@/services/auth/auth';
 import { tenDigits } from '@/services/auth/mobile';
 import * as fixedForm from '@/services/collection/fixed-form';
@@ -101,5 +102,12 @@ export async function signInOn(phone: Phone, member: string, mobile = ANNA, more
 }
 
 export const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-export const press = (testID: string) => user.press(screen.getByTestId(testID));
+/** A tap by itself: a button takes none that comes in a hurry after another button's. */
+export async function tap(element: Parameters<typeof user.press>[0]) {
+  // The clock begins anew with every app that is opened, so the last tap is told to be now.
+  onceForTwo(() => undefined)();
+  await act(() => jest.advanceTimersByTimeAsync(SECOND_TAP_MS));
+  await user.press(element);
+}
+export const press = (testID: string) => tap(screen.getByTestId(testID));
 export const type = (testID: string, text: string) => user.type(screen.getByTestId(testID), text);

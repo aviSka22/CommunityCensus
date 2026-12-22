@@ -5,6 +5,7 @@ import type { Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { onceForTwo } from '../../base/second-tap';
 import type { IconName } from '../../icons/paths';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space, type Fill } from '../../tokens';
@@ -41,7 +42,7 @@ function FilledButton({
       name={name ?? words}
       state={{ busy }}
       disabled={off}
-      onPress={onPress}
+      onPress={onceForTwo(onPress)}
       pressedGround="text"
       testID={testID}
       style={[
@@ -87,7 +88,7 @@ export function SecondaryButton({
       name={name ?? words}
       state={{ busy }}
       disabled={off}
-      onPress={onPress}
+      onPress={onceForTwo(onPress)}
       testID={testID}
       style={[
         styles.box,

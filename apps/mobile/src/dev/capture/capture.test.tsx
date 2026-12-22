@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 
 import { translate, type Language, type Words } from '@/i18n';
 
@@ -55,6 +55,10 @@ afterAll(() => {
 const CELL = { language: 'kn', theme: 'light', textSize: 'extraLarge' } as const;
 
 describe('the page list', () => {
+  // The probe speaks once a page stood still for a while: a time that a busy machine stretches.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
   it('names every screen that can be captured, and no other', () => {
     expect([...new Set(PAGES.map((page) => page.screen))].sort()).toEqual(
       Object.keys(SCREENS).sort(),
@@ -69,7 +73,8 @@ describe('the page list', () => {
     async ({ page, screen: name, state, fixture, planted }) => {
       const capture: Capture = { screen: name, state, fixture, ...CELL };
       await renderIn({ language: 'en', theme: 'dark' }, <CaptureScreen capture={capture} />);
-      expect(await screen.findByTestId('probe-page')).toHaveTextContent(captureName(capture, 1));
+      await act(() => jest.advanceTimersByTimeAsync(1000));
+      expect(screen.getByTestId('probe-page')).toHaveTextContent(captureName(capture, 1));
       expect(screen.getByTestId('probe-missing')).toHaveTextContent('0');
       expect(translate.missing.size).toBe(0);
       expect(mockKeys.size).toBeGreaterThan(0);

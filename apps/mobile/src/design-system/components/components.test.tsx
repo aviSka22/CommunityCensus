@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { choose, renderIn } from '@/dev/render';
 
+import { SECOND_TAP_MS } from '../base/second-tap';
 import { iconPaths } from '../icons/paths';
 import { ErrorState } from '../states/ErrorState';
 import { ForcedStateContext, type ShownState } from '../states/forced-state';
@@ -29,7 +30,11 @@ const nothing = () => undefined;
 
 beforeEach(async () => {
   await act(() => choose({ language: 'en', theme: 'light', textSize: 'normal' }));
+  // Time goes on between two taps. `second-tap.test.ts` tests two in a hurry.
+  let now = 0;
+  jest.spyOn(performance, 'now').mockImplementation(() => (now += SECOND_TAP_MS));
 });
+afterEach(() => jest.restoreAllMocks());
 
 const DAYS: readonly Option<'monday' | 'tuesday'>[] = [
   { id: 'monday', words: 'gallery.monday' },

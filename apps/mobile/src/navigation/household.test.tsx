@@ -1,10 +1,10 @@
-import { act, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { openApp, press, running, signInOn, type, user } from '@/dev/whole-app';
+import { openApp, press, running, signInOn, tap, type, user } from '@/dev/whole-app';
 import { find, list } from '@/services/places';
 import { syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
@@ -36,6 +36,12 @@ const stored = async () => ({
   drafts: (await records().listDrafts()).length,
   records: (await records().listRecords()).length,
 });
+/** What the newest record says. */
+async function savedContent(): Promise<unknown> {
+  const [saved] = await records().listRecords();
+  const revision = await records().readRevision(saved?.id ?? '', 1);
+  return JSON.parse(new TextDecoder().decode(revision?.bytes));
+}
 /** One answer of one question: several questions on a page have a Yes. */
 const answer = (code: string, option: string) =>
   user.press(within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`));
@@ -128,16 +134,41 @@ describe('a household', () => {
       return save(...given);
     });
     await press('save');
-    await press('save');
-    await act(() => jest.advanceTimersByTimeAsync(1900));
+    await user.press(screen.getByTestId('save'));
+    await act(() => jest.advanceTimersByTimeAsync(1700));
     expect(screen.queryByTestId('state-success')).toBeNull();
     expect(screen.queryByTestId('reference')).toBeNull();
     expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled();
-    await act(() => jest.advanceTimersByTimeAsync(200));
+    await act(() => jest.advanceTimersByTimeAsync(400));
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
     expect(calls).toHaveBeenCalledTimes(1);
     calls.mockRestore();
     expect(await stored()).toEqual({ drafts: 0, records: 1 });
+  });
+
+  it.each(['save', 'next'])('takes two quick taps on %s for one', async (button) => {
+    const { app } = await openHome();
+    await press('add-household');
+    await fillIn();
+    await press('save');
+    await press('add-next');
+    await meetAndAgree();
+    // The place stands filled in, and nobody has looked at it yet.
+    const twice = async (testID: string, after: string) => {
+      await press(testID);
+      await user.press(screen.getByTestId(after));
+    };
+    if (button === 'next') {
+      await press('back');
+      await twice('next', 'next');
+      expect(screen.getByTestId('step-place')).toBeOnTheScreen();
+      return;
+    }
+    await press('next');
+    await fillHousehold();
+    await twice('save', 'done');
+    expect(app.getPathname()).toBe('/household');
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0002');
   });
 
   it('starts the next one with the place of the last, which can be changed', async () => {
@@ -206,10 +237,26 @@ describe('a household', () => {
     // The question stands in place of the tick that Review once had (PA-39).
     expect(screen.queryAllByRole('checkbox')).toEqual([]);
     await press('save');
-    const [saved] = await records().listRecords();
-    const revision = await records().readRevision(saved?.id ?? '', 1);
-    expect(JSON.parse(new TextDecoder().decode(revision?.bytes))).toMatchObject({
-      at_home: atHome,
+    expect(await savedContent()).toMatchObject({ at_home: atHome });
+  });
+
+  it('shows a name as it is typed, and saves it composed and without spare spaces', async () => {
+    await openHome();
+    await press('add-household');
+    await meetAndAgree();
+    await pickPlace(...FIRST_VILLAGE);
+    await press('next');
+    // The vowel sign of "ko" as some keyboards write it: in two parts.
+    const typed = ' \u0C95\u0CC6\u0CC2\u0CAA\u0CCD\u0CAA  \u0C97\u0CCC\u0CA1 ';
+    await press('choice-sc04');
+    await fireEvent.changeText(screen.getByTestId('field-head_name'), typed);
+    expect(screen.getByTestId('field-head_name')).toHaveDisplayValue(typed);
+    await type('field-mobile', MOBILE);
+    await press('choice-bpl');
+    await press('next');
+    await press('save');
+    expect(await savedContent()).toMatchObject({
+      answers: { head_name: '\u0C95\u0CCA\u0CAA\u0CCD\u0CAA \u0C97\u0CCC\u0CA1' },
     });
   });
 
@@ -285,7 +332,7 @@ describe('leaving and coming back', () => {
     await press('review-land');
     expect(screen.getByTestId('step-household')).toBeOnTheScreen();
     await press('choice-upto_1_acre');
-    await user.press(screen.getByRole('button', { name: 'Back to review' }));
+    await tap(screen.getByRole('button', { name: 'Back to review' }));
     expect(screen.getByTestId('review-land')).toHaveAccessibleName(/, Up to 1 acre, Change$/);
     await press('review-at_home');
     await press('choice-no');
@@ -303,7 +350,7 @@ describe('a family that does not agree', () => {
     await answer('consent_count', 'no');
     expect(screen.queryByText(/^May we contact/)).toBeNull();
     // The button says what it does.
-    await user.press(screen.getByRole('button', { name: 'End without recording' }));
+    await tap(screen.getByRole('button', { name: 'End without recording' }));
     expect(app.getPathname()).toBe('/');
     expect(screen.getByTestId('nothing-stored')).toHaveTextContent(
       'Nothing about that family was stored.',
@@ -373,7 +420,7 @@ describe('a phone in trouble', () => {
     const sheet = within(screen.getByTestId('low-space'));
     expect(sheet.getByText(/^31 MB is left\. Saved families are safe\./)).toBeOnTheScreen();
     expect(sheet.getAllByRole('button')).toHaveLength(1);
-    await user.press(sheet.getByRole('button', { name: 'Continue' }));
+    await tap(sheet.getByRole('button', { name: 'Continue' }));
     expect(app.getPathname()).toBe('/household');
     await fillIn();
     await press('save');

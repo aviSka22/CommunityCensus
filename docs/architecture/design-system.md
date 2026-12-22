@@ -101,7 +101,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 - The sub-community list is one list of large rows, last used first, even past seven choices. Optional questions come last (PA-39).
 - Each form step has a help "?" beside its header, opening a short help topic (S50, PA-39).
 - Changing an answer from Review returns to Review.
-- A double tap on Save makes one record. The Saved screen says thank you and shows the member's own count of households (PA-39).
+- A double tap on Save makes one record. A button takes no tap within 400 milliseconds of another button's, so the second tap never presses what has come in its place (engineering default, S07). The Saved screen says thank you and shows the member's own count of households (PA-39).
 - Leaving a form never asks a question, because the draft is already saved. Nothing times out while a form is open.
 - The step header says "Step 2 of 5".
 

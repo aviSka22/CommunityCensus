@@ -220,13 +220,13 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 - [x] 1 Fixed form description
 - [x] 2 Fixed place list
 - [x] 3 Collection flow service
-- [ ] 4 Minimal Home
-- [ ] 5 Consent notice
-- [ ] 6 Place
-- [ ] 7 Household questions
-- [ ] 8 Review and Save
-- [ ] 9 Saved
-- [ ] 10 Failure wording
+- [x] 4 Minimal Home
+- [x] 5 Consent notice
+- [x] 6 Place
+- [x] 7 Household questions
+- [x] 8 Review and Save
+- [x] 9 Saved
+- [x] 10 Failure wording
 - [ ] 11 Toolchain check line and timing output
 - [ ] 12 Wording, tests, documents
 - [ ] tests written and run; actual results recorded below

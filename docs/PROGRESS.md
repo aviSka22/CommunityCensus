@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S07, activities 4 to 10: the screens are written and tested; the session looks at their pictures. |
+| Stage and activity | S07, activity 11: the line of the self-check, the timing output and the flows on the emulator. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on e40d65a. |
 
 ## Next action
 
-[S07](stages/S07-core-form-save.md), activities 4 to 10: look at each new screen in Kannada, repair what is wrong, then activity 11. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A14, A16, A18, and the rest of activity 1) come first.
+[S07](stages/S07-core-form-save.md), activity 11: the records and drafts lines of the toolchain check, the timing marks in the run summary, the fixture `phase1-households-20`, and the flows `core-form-offline-20`, `kill-during-save`, `double-tap-save`, `decline` and `place-kept`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01, S02 (A20), S03 (A1, A14, A16), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A14, A16, A18, and the rest of activity 1) come first.
 
 ## Open defects
 
