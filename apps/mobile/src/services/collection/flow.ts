@@ -1,10 +1,10 @@
 import { understands, usableVersion, type FormDefinition } from '@/services/form-engine';
 import { remembered } from '@/services/places';
-import type { Draft } from '@/services/record-store/types';
+import type { Draft, Position } from '@/services/record-store/types';
 
 import { isRefused, neighbours, problemsOn } from './checks';
 import { forget } from './consent';
-import { CLOSED, createDesk, isFull } from './desk';
+import { CLOSED, createDesk, isFull, type Desk } from './desk';
 import { withHeadOnce } from './head-member';
 import { createMembers } from './members';
 import { isPage, type Page } from './pages';
@@ -17,6 +17,12 @@ export { TYPING_PAUSE_MS } from './desk';
 
 /** Below this the member is warned before a form opens. It never stops one (Part 8, "Space"). */
 export const LOW_SPACE_BYTES = 50_000_000;
+
+/** The page of a draft, and the question on it that was answered last. */
+function whereItStood({ page, person, code }: Position): Parameters<Desk['enter']> {
+  if (!isPage(page)) return ['meeting', { stage: 'form' }];
+  return [page, { stage: 'form', look: code === null ? null : { at: code, person } }];
+}
 
 /**
  * One household from the first question to the tick. Every answer is in the draft as it is given,
@@ -66,13 +72,13 @@ export function createCollection(parts: CollectionParts): Collection {
       const place = draft.place ?? (await remembered(records));
       const lastSubCommunity = await records.lastSubCommunity();
       if (isLeft()) return set(CLOSED);
-      const { recordId: draftId, atHome, step, answers, persons, presets } = draft;
+      const { recordId: draftId, atHome, position, answers, persons, presets } = draft;
       const headId = random.uuid();
       desk.form = { records, draftId, definition, headId };
       desk.consentAt = draft.consentAt;
       desk.show({ answers, persons, presets }, { definition, atHome, place, lastSubCommunity });
-      desk.act('head', withHeadOnce(headId, desk.today()));
-      desk.enter(isPage(step) ? step : 'meeting', { stage: 'form' });
+      desk.act(null, withHeadOnce(headId, desk.today()));
+      desk.enter(...whereItStood(position));
     } catch (error) {
       timing.forget();
       set(isLeft() ? CLOSED : { trouble: { at: 'start', isFull: isFull(error) } });

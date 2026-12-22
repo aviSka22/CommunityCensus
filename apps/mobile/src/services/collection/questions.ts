@@ -2,7 +2,7 @@ import { CORE, HEAD, headOf, isTapped } from '@/services/form-engine';
 
 import { answerTo } from './acts';
 import { noteConsent } from './consent';
-import { keyOf, type Desk } from './desk';
+import type { Desk } from './desk';
 import { nameHead } from './head-member';
 import { pageOf } from './pages';
 import type { Collection } from './types';
@@ -13,11 +13,12 @@ export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveF
     const { form } = desk;
     if (form === null || !desk.isOpen()) return;
     const { definition, headId } = form;
-    const [today, what] = [desk.today(), keyOf(code, person)];
+    const today = desk.today();
+    const here = { at: code, person };
 
     if (code === definition.consent.count_question && answer === 'no') {
       // A refusal is not written down, and a yes from before does not stay. Next then erases all.
-      desk.act(what, answerTo(null, code, answer, today), answerTo(null, code, null, today));
+      desk.act(here, answerTo(null, code, answer, today), answerTo(null, code, null, today));
       return;
     }
     if (code === CORE.relation) {
@@ -32,8 +33,8 @@ export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveF
       code === CORE.headName && person === null
         ? nameHead(answer, headId, today)
         : answerTo(person, code, answer, today);
-    if (question === undefined || isTapped(question)) desk.act(what, act);
-    else desk.type(what, act);
+    if (question === undefined || isTapped(question)) desk.act(here, act);
+    else desk.type(here, act);
   },
-  leaveField: (code, person = null) => desk.endTyping(keyOf(code, person)),
+  leaveField: (code, person = null) => desk.endTyping({ at: code, person }),
 });
