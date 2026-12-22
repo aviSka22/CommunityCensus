@@ -105,9 +105,10 @@ jobs:
           target: google_apis
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            tools/phone/android-smoke out/android out/server
-            tools/phone/screens small org.example.communitycensus.preview out/screens
+          script: >-
+            tools/phone/each
+            'tools/phone/android-smoke out/android out/server'
+            'tools/phone/screens small org.example.communitycensus.preview out/screens'
       - name: The newest stable image
         # Also after a failure on the other one: which of the two fails says much about why.
         if: ${{ !cancelled() }}
@@ -120,11 +121,14 @@ jobs:
           # Without a phone's profile the display is 320 by 640, and the sizes of the pictures are
           # out of its reach.
           profile: pixel_6
+          # Its own 2 GB leave no room for the app.
+          disk-size: 8G
           emulator-options: ${{ env.NEWEST_EMULATOR }}
-          script: |
-            tools/phone/android-smoke out/android out/server
-            tools/phone/form-flows org.example.communitycensus.preview out/android/form
-            tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens
+          script: >-
+            tools/phone/each
+            'tools/phone/android-smoke out/android out/server'
+            'tools/phone/form-flows org.example.communitycensus.preview out/android/form'
+            'tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -134,6 +138,8 @@ jobs:
             out/android/maestro
             out/android/files/maestro
             out/android/form
+          # Maestro keeps its pictures and its log in a folder named .maestro.
+          include-hidden-files: true
           retention-days: 14
       - name: Which texts each picture shows, for the native reader's sheet
         if: always()
@@ -197,6 +203,8 @@ jobs:
           # Without a phone's profile the display is 320 by 640, and the sizes of the pictures are
           # out of its reach.
           profile: pixel_6
+          # Its own 2 GB leave no room for the app.
+          disk-size: 8G
           emulator-options: ${{ env.NEWEST_EMULATOR }}
           script: tools/phone/no-cipher out/no-cipher
       - if: always()
@@ -204,6 +212,7 @@ jobs:
         with:
           name: no-cipher
           path: out/no-cipher/maestro
+          include-hidden-files: true
           retention-days: 14
       - if: always()
         uses: ./.github/actions/minutes
@@ -260,6 +269,7 @@ jobs:
         with:
           name: ios
           path: out/ios/maestro
+          include-hidden-files: true
           retention-days: 14
       - if: always()
         uses: ./.github/actions/minutes

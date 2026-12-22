@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Run each of the commands, also after one that failed, and fail when any of them did: one run of
+# an emulator should tell everything that it can.
+#
+#   tools/phone/each 'tools/phone/android-smoke out/android out/server' 'tools/phone/screens ...'
+set -uo pipefail
+failed=()
+for command in "$@"; do
+  echo "== $command"
+  bash -c "$command" || failed+=("$command")
+done
+if ((${#failed[@]})); then
+  printf 'FAILED: %s\n' "${failed[@]}"
+  exit 1
+fi
