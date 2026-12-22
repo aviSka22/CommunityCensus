@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ProcessStartModule"],
+    "appDelegateSubscribers": ["ProcessStartWatch"]
+  },
+  "android": {
+    "modules": ["expo.modules.processstart.ProcessStartModule"]
+  }
+}

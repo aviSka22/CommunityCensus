@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 
 import { AppText } from '@/design-system/base/AppText';
 import {
@@ -10,6 +11,7 @@ import { ShortNotice } from '@/design-system/components/feedback/ShortNotice';
 import { TopBar } from '@/design-system/components/structure/TopBar';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
 import { useAddHousehold } from '@/screens/collection/LowSpace';
+import { appOpen } from '@/services/app-open';
 import { useCollection } from '@/services/collection';
 import { useCounted, type Counted } from '@/services/entries';
 import { useOffline } from '@/services/network-state';
@@ -21,6 +23,12 @@ export function HomeScreen() {
   const router = useRouter();
   const { readAgain, ...counted } = useCounted();
   const { add, sheet } = useAddHousehold(() => router.push('/household'));
+  const isCounted = counted.state === 'ready';
+  useEffect(() => {
+    if (!isCounted) return;
+    const frame = requestAnimationFrame(() => appOpen.drawn());
+    return () => cancelAnimationFrame(frame);
+  }, [isCounted]);
   return (
     <>
       <HomeView

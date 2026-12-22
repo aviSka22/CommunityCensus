@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
@@ -7,6 +7,7 @@ import { markMissingText } from '@/i18n';
 import { firstStop } from '@/navigation/gates';
 import { EncryptionGateScreen } from '@/screens/entry/EncryptionGate';
 import { readAppInfo } from '@/services/app-info';
+import { appOpen } from '@/services/app-open';
 import { useAuth } from '@/services/auth';
 import { localStore, useLocalStore } from '@/services/local-store';
 import { sending } from '@/services/sending';
@@ -40,6 +41,17 @@ function Start() {
   );
 }
 
+/** A closed gate or a link leads elsewhere first, and then the time until Home says nothing. */
+function OpeningWatch() {
+  const pathname = usePathname();
+  const { protection } = useLocalStore();
+  const isElsewhere = pathname !== '/' || (protection !== 'checking' && protection !== 'open');
+  useEffect(() => {
+    if (isElsewhere) appOpen.passOver();
+  }, [isElsewhere]);
+  return null;
+}
+
 export default function RootLayout() {
   useEffect(() => {
     // Before the gate looks, so that a file which opens finds the sender ready.
@@ -50,6 +62,7 @@ export default function RootLayout() {
   return (
     <AppearanceProvider>
       <Start />
+      <OpeningWatch />
     </AppearanceProvider>
   );
 }
