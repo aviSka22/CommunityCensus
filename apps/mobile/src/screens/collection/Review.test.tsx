@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react-native';
 import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import * as row from '@/design-system/components/records/ReviewRow';
 import { space } from '@/design-system/tokens';
 import {
   answer,
@@ -238,6 +239,17 @@ describe('a check of the form', () => {
     await press('save');
     await press('continue-anyway');
     expect((await lastSaved(store)).flags).toEqual([code]);
+  });
+
+  it('is asked and passed while the lines stand still, however many there are', async () => {
+    const { store } = await openForm({ at: 'review', family: familyOf(16) });
+    const drawn = jest.spyOn(row, 'ReviewRow');
+    await press('save');
+    await press('close');
+    await press('save');
+    await press('continue-anyway');
+    expect(await store.listRecords()).toHaveLength(1);
+    expect(drawn).not.toHaveBeenCalled();
   });
 
   it('that was passed on the way is listed on Review, and not asked about again', async () => {

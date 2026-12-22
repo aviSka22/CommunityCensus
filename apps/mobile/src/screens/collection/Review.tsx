@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/design-system/base/AppText';
@@ -8,7 +8,14 @@ import { Questions } from '@/design-system/components/structure/Questions';
 import { SoftCheckSheet } from '@/design-system/form/SoftCheckSheet';
 import { space } from '@/design-system/tokens';
 import { useLanguage, type Words } from '@/i18n';
-import { AT_HOME, PLACE, pageOf, softIn, type Page } from '@/services/collection';
+import {
+  AT_HOME,
+  PLACE,
+  pageOf,
+  softIn,
+  type CollectionState,
+  type Page,
+} from '@/services/collection';
 import { buildView, type Question, type SoftProblem } from '@/services/form-engine';
 
 import { nameWords, useFamilyWords } from './family-words';
@@ -29,15 +36,18 @@ const Group = ({ title, children }: GroupProps) => (
   </View>
 );
 
-/** Everything that was answered, before it is saved. A line leads to its question and back. */
-export function ReviewView(props: StepProps) {
-  const { form, flow } = props;
-  const { definition, persons, place, today, soft } = form;
+/** What the lines say, and nothing else of the form. */
+type LinesProps = Pick<StepProps, 'flow'> &
+  Pick<CollectionState, 'definition' | 'answers' | 'persons' | 'atHome' | 'place' | 'today'>;
+
+/**
+ * A line for every answer: 125 of them for a family of 16. They are drawn again only when what they
+ * say has changed, and not at each step of Save.
+ */
+const Lines = memo(function Lines({ flow, ...form }: LinesProps) {
+  const { definition, persons, place, today } = form;
   const language = useLanguage();
   const words = useFamilyWords(form);
-  /** The questions of Save that the member has closed, to look at the answers. */
-  const [closed, setClosed] = useState<readonly SoftProblem[] | null>(null);
-  const isSaving = form.stage === 'saving';
   const view = definition === null ? null : buildView(definition, form, today);
 
   /** `person` is the number of a card. What the review itself asks stands there as a question. */
@@ -58,10 +68,9 @@ export function ReviewView(props: StepProps) {
     (view?.steps ?? [])
       .flatMap(({ questions }) => questions)
       .filter((question) => pageOf(question) === page);
-  const passed = softIn(form, flow.lookups).passed;
 
-  const everything = () => (
-    <Questions>
+  return (
+    <>
       <Group title="meeting.title">
         <ReviewRow
           question="review.where"
@@ -84,17 +93,19 @@ export function ReviewView(props: StepProps) {
       ))}
       <Group title="household.respondent_title">{rows(askedOn('respondent'))}</Group>
       <Group title="consent.title">{rows(askedOn('consent'))}</Group>
-      {passed.length === 0 ? null : (
-        <Group title="review.passed">
-          <View style={styles.passed}>
-            {passed.map(({ code, about, words: said }) => (
-              <Banner key={`${code} ${about}`} kind="information" words={said} testID="passed" />
-            ))}
-          </View>
-        </Group>
-      )}
-    </Questions>
+    </>
   );
+});
+
+/** Everything that was answered, before it is saved. A line leads to its question and back. */
+export function ReviewView(props: StepProps) {
+  const { form, flow } = props;
+  const { definition, answers, persons, atHome, place, today, soft } = form;
+  const said = { definition, answers, persons, atHome, place, today };
+  const { passed } = softIn(form, flow.lookups);
+  /** The questions of Save that the member has closed, to look at the answers. */
+  const [closed, setClosed] = useState<readonly SoftProblem[] | null>(null);
+  const isSaving = form.stage === 'saving';
 
   return (
     <>
@@ -106,7 +117,25 @@ export function ReviewView(props: StepProps) {
         nextBusy={isSaving}
         nextID="save"
       >
-        {everything}
+        {() => (
+          <Questions>
+            <Lines flow={flow} {...said} />
+            {passed.length === 0 ? null : (
+              <Group title="review.passed">
+                <View style={styles.passed}>
+                  {passed.map(({ code, about, words }) => (
+                    <Banner
+                      key={`${code} ${about}`}
+                      kind="information"
+                      words={words}
+                      testID="passed"
+                    />
+                  ))}
+                </View>
+              </Group>
+            )}
+          </Questions>
+        )}
       </FormPage>
       <SoftCheckSheet
         problems={soft === closed ? [] : soft}

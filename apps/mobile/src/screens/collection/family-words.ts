@@ -13,7 +13,11 @@ export function nameWords(persons: readonly Person[], id: string): Exclude<Words
 }
 
 /** What was answered, and who the people of the family are, in the member's language. */
-export function useFamilyWords({ definition, persons, today }: CollectionState) {
+export function useFamilyWords({
+  definition,
+  persons,
+  today,
+}: Pick<CollectionState, 'definition' | 'persons' | 'today'>) {
   const language = useLanguage();
   const format = useFormat();
   const spoken = useSpoken();

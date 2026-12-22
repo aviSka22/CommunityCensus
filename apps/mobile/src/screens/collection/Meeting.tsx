@@ -10,7 +10,7 @@ const PLACES = [
 ] as const;
 
 /** Where the family is met, for Review. */
-export const metWords = ({ atHome }: CollectionState): Words =>
+export const metWords = ({ atHome }: Pick<CollectionState, 'atHome'>): Words =>
   PLACES.find(({ id }) => id === atHome)?.words ?? 'glossary.not_answered';
 
 /** The first question of a household. Somewhere else, no location is read (PA-39). */

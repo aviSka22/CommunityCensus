@@ -177,9 +177,11 @@ export function createDesk(parts: CollectionParts): Desk {
     content: () => content,
     today: () => dayInIndia(parts.clock.now()),
     show(now, change = {}) {
-      content = now;
       const today = desk.today();
-      set({ ...givenOf(content, today), today, ...change });
+      const isNew = now !== content || today !== state.today;
+      content = now;
+      // What has not changed stays the same object, so that a page need not draw it again.
+      set({ ...(isNew ? givenOf(content, today) : {}), today, ...change });
     },
 
     keep(write) {
