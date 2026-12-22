@@ -333,6 +333,18 @@ describe('the draft', () => {
     }
   });
 
+  it('holds what the screen shows, also where the first letter of a name is taken away again', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await fillUpTo(app, 'household');
+    flow.answer('head_name', 'S');
+    flow.answer('head_name', '');
+    flow.leaveField('head_name');
+    await quiet();
+    expect(flow.state().persons).toHaveLength(1);
+    expect((await store.listDrafts())[0]?.persons).toEqual(flow.state().persons);
+  });
+
   it('is there when the member leaves, and not when nothing was answered', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow, store } = app;
@@ -734,6 +746,25 @@ describe('a phone in trouble', () => {
     await flow.tryAgain();
     expect(flow.state()).toMatchObject({ trouble: null, answers: { head_name: 'Third' } });
     expect((await store.listDrafts())[0]?.persons[0]?.answers['name']).toBe('Third');
+  });
+
+  it('keeps all that was said of a head whose name was typed again before it was kept', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store } = app;
+    await fillUpTo(app, 'household');
+    phone.fault = failing(FULL);
+    flow.answer('head_name', 'Sampl');
+    flow.leaveField('head_name');
+    flow.answer('gender', 'female', flow.state().persons[0]?.id);
+    flow.answer('head_name', 'Sample');
+    flow.leaveField('head_name');
+    await quiet();
+    phone.fault = () => undefined;
+    await flow.tryAgain();
+    const { persons } = flow.state();
+    expect(persons).toMatchObject([{ answers: { name: 'Sample', gender: 'female' } }]);
+    expect((await store.listDrafts())[0]?.persons).toEqual(persons);
   });
 
   it('lets the member leave, with the answers before the trouble', async () => {

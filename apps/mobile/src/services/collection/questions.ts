@@ -35,5 +35,5 @@ export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveF
     if (question === undefined || isTapped(question)) desk.act(what, act);
     else desk.type(what, act);
   },
-  leaveField: (code, person = null) => desk.endPause(keyOf(code, person)),
+  leaveField: (code, person = null) => desk.endTyping(keyOf(code, person)),
 });

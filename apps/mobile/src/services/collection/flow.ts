@@ -84,7 +84,7 @@ export function createCollection(parts: CollectionParts): Collection {
     timing.begin('step');
     // A change leaves the draft at Review: that is where it opens again.
     const step = isChanging ? 'review' : page;
-    desk.keep('page', (records, draftId) => records.putProgress(draftId, { step }));
+    desk.keep((records, draftId) => records.putProgress(draftId, { step }));
     const isWritten = await settle();
     if (desk.form !== form) return;
     if (isWritten) desk.enter(page, { look, isChanging });

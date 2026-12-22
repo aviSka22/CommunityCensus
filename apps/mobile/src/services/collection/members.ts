@@ -4,23 +4,22 @@ import type { Collection } from './types';
 
 /** A slip of the finger does not ask for a thousand cards (engineering default). */
 export const MOST_PEOPLE = 99;
+/** Who is in the family is no question of the form. */
+const PEOPLE = 'people';
 
 type Members = Pick<Collection, 'setPeople' | 'addPerson' | 'removePerson' | 'openCard'>;
 
 /** The cards of the people. The first one is the head, and always stays. */
 export function createMembers(desk: Desk): Members {
   const isOpen = () => desk.state().stage === 'form';
-  /** Each is written, in its order: none of them stands in for another. */
-  let acts = 0;
-  const nextAct = () => `people ${(acts += 1)}`;
 
   function add(count: number): readonly string[] {
     const ids = Array.from({ length: count }, () => desk.parts.random.uuid());
-    desk.act(nextAct(), addPeople(ids, desk.today()));
+    desk.act(PEOPLE, addPeople(ids, desk.today()));
     return ids;
   }
   function remove(ids: readonly string[]): void {
-    desk.act(nextAct(), removePeople(ids));
+    desk.act(PEOPLE, removePeople(ids));
     if (ids.includes(desk.state().openCard ?? '')) desk.set({ openCard: null });
   }
 

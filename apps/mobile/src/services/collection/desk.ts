@@ -10,8 +10,6 @@ import type { CollectionParts, CollectionRecords, CollectionState } from './type
 
 /** A typed answer is written down this long after the last key, or when its field is left. */
 export const TYPING_PAUSE_MS = 1000;
-/** The erasing of a declined draft, among what waits to be written. */
-const DECLINE = 'decline';
 
 export const CLOSED: CollectionState = {
   stage: 'closed',
@@ -34,7 +32,7 @@ export const CLOSED: CollectionState = {
   saved: null,
 };
 
-/** One question of the household, or of a person, among what waits to be written. */
+/** One question of the household, or of a person. */
 export const keyOf = (code: string, person: string | null): string => `${person ?? ''} ${code}`;
 
 export interface Form {
@@ -46,6 +44,12 @@ export interface Form {
 }
 
 type Write = (records: CollectionRecords, draftId: string) => Promise<void>;
+
+interface Waiting {
+  readonly write: () => Promise<void>;
+  /** What did not work where it fails. */
+  readonly at: 'answer' | 'decline';
+}
 
 /** What the pages of the form share: what stands on the screen, and what is not written down yet. */
 export interface Desk {
@@ -63,16 +67,18 @@ export interface Desk {
   show(content: DraftContent, change?: Partial<CollectionState>): void;
   /** The day in India, which also moves on while a form is open. */
   today(): string;
-  /** Written down as soon as all that came before it is. Only the newest of each `what` is. */
-  keep(what: string, write: Write): void;
+  /** Written down as soon as all that came before it is. */
+  keep(write: Write): void;
   /**
-   * Shown at once, and written down at once, with what was still being typed: `kept`, where the
+   * Shown at once, and written down at once, after what was still being typed: `kept`, where the
    * storage is told something else. An act that gives back what it was given is not written.
+   * `what` is the question that it answers.
    */
   act(what: string, act: Act, kept?: Act): void;
-  /** Shown at once, and written down after the pause, or when the pause is ended. */
+  /** Shown at once, and written down after the pause, or when the member goes on. */
   type(what: string, act: Act): void;
-  endPause(what: string): void;
+  /** The field was left. */
+  endTyping(what: string): void;
   /** What is still being typed is an answer too, before anything is decided on the answers. */
   settle(): Promise<boolean>;
   /** Closes the form. What is not on the storage yet is not waited for any more. */
@@ -90,10 +96,18 @@ export function createDesk(parts: CollectionParts): Desk {
   const listeners = new Set<() => void>();
   let state = CLOSED;
   let content: DraftContent = { answers: {}, persons: [] };
-  /** What is not on the storage yet, by what it is, so that only the newest of each is written. */
-  const unwritten = new Map<string, () => Promise<void>>();
+  /**
+   * What is not on the storage yet, in the order in which it was done. None is left out for a newer
+   * one: so what the storage holds in the end is what stands on the screen, whatever was done.
+   */
+  let waiting: Waiting[] = [];
   let writing: Promise<boolean> = Promise.resolve(true);
-  const pauses = new Map<string, { readonly timer: ReturnType<typeof setTimeout>; act: Act }>();
+  /** The text that is being typed, in one field at a time: all its letters since the last pause. */
+  let typing: {
+    readonly what: string;
+    readonly act: Act;
+    readonly timer: ReturnType<typeof setTimeout>;
+  } | null = null;
 
   function set(change: Partial<CollectionState>): void {
     state = { ...state, ...change };
@@ -103,16 +117,16 @@ export function createDesk(parts: CollectionParts): Desk {
   /** Everything that waits, in its order. False when it could not be written; it then still waits. */
   function writeDown(): Promise<boolean> {
     writing = writing.then(async () => {
-      for (const [what, write] of unwritten) {
+      for (let first = waiting[0]; first !== undefined; first = waiting[0]) {
         try {
-          await write();
+          await first.write();
         } catch (error) {
-          // Dropped meanwhile, or given anew: it is no trouble of whoever is here now.
-          if (unwritten.get(what) !== write) continue;
-          set({ trouble: { at: what === DECLINE ? 'decline' : 'answer', isFull: isFull(error) } });
+          // Dropped meanwhile: it is no trouble of whoever is here now.
+          if (waiting[0] !== first) continue;
+          set({ trouble: { at: first.at, isFull: isFull(error) } });
           return false;
         }
-        if (unwritten.get(what) === write) unwritten.delete(what);
+        if (waiting[0] === first) waiting.shift();
       }
       if (state.trouble?.at === 'answer') set({ trouble: null });
       return true;
@@ -120,11 +134,19 @@ export function createDesk(parts: CollectionParts): Desk {
     return writing;
   }
 
-  const endPauses = () => [...pauses.keys()].forEach((what) => desk.endPause(what));
+  function stopTyping(): Act | undefined {
+    clearTimeout(typing?.timer);
+    const act = typing?.act;
+    typing = null;
+    return act;
+  }
+  function endTyping(): void {
+    const act = stopTyping();
+    if (act !== undefined) desk.keep((records, draftId) => records.updateDraft(draftId, act));
+  }
   function dropUnwritten(): void {
-    for (const { timer } of pauses.values()) clearTimeout(timer);
-    pauses.clear();
-    unwritten.clear();
+    stopTyping();
+    waiting = [];
   }
 
   /** An answer takes the problem of its own question away, and whoever goes takes theirs. */
@@ -155,35 +177,34 @@ export function createDesk(parts: CollectionParts): Desk {
       set({ ...givenOf(content, today), today, ...change });
     },
 
-    keep(what, write) {
+    keep(write) {
       if (desk.form === null) return;
       const { records, draftId } = desk.form;
-      // Behind all that came before it: the storage gets the acts in the order they were done in.
-      unwritten.delete(what);
-      unwritten.set(what, () => write(records, draftId));
+      waiting.push({ write: () => write(records, draftId), at: 'answer' });
       void writeDown();
     },
     act(what, act, kept = act) {
       const changed = act(content);
       if (changed === content) return;
-      endPauses();
+      endTyping();
       showAct(what, changed);
-      desk.keep(what, (records, draftId) => records.updateDraft(draftId, kept));
+      desk.keep((records, draftId) => records.updateDraft(draftId, kept));
     },
     type(what, act) {
+      if (typing?.what !== what) endTyping();
       showAct(what, act(content));
-      clearTimeout(pauses.get(what)?.timer);
-      pauses.set(what, { act, timer: setTimeout(() => desk.endPause(what), TYPING_PAUSE_MS) });
+      const before = stopTyping();
+      typing = {
+        what,
+        act: before === undefined ? act : (given) => act(before(given)),
+        timer: setTimeout(endTyping, TYPING_PAUSE_MS),
+      };
     },
-    endPause(what) {
-      const pause = pauses.get(what);
-      if (pause === undefined) return;
-      clearTimeout(pause.timer);
-      pauses.delete(what);
-      desk.keep(what, (records, draftId) => records.updateDraft(draftId, pause.act));
+    endTyping(what) {
+      if (typing?.what === what) endTyping();
     },
     settle() {
-      endPauses();
+      endTyping();
       return writeDown();
     },
     leave(change = {}) {
@@ -193,7 +214,7 @@ export function createDesk(parts: CollectionParts): Desk {
     },
     forget({ records, draftId }) {
       dropUnwritten();
-      unwritten.set(DECLINE, () => records.forgetDeclined(draftId));
+      waiting.push({ write: () => records.forgetDeclined(draftId), at: 'decline' });
       return writeDown();
     },
 

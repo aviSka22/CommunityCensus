@@ -5,7 +5,7 @@ export function noteConsent(desk: Desk): void {
   if (desk.consentAt !== null) return;
   const at = `${desk.parts.clock.now().toISOString().slice(0, 19)}Z`;
   desk.consentAt = at;
-  desk.keep('consentAt', (records, draftId) => records.putProgress(draftId, { consentAt: at }));
+  desk.keep((records, draftId) => records.putProgress(draftId, { consentAt: at }));
 }
 
 /** Nothing about a family that does not agree is stored, whatever was written before. */
