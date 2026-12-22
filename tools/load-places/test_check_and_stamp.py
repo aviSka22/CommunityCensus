@@ -55,12 +55,12 @@ def changed(folder: Folder, name: str, old: str, new: str) -> Folder:
 def committed() -> Folder:
     """The files of the repository, with a small list that is stamped."""
     files = here()
-    return stamped(files | {LOWER: NEW_LIST}, before=files)
+    return stamped(files | {LOWER: NEW_LIST}, [files])
 
 
 def test_nothing_is_written_when_nothing_changed(committed: Folder) -> None:
-    assert stamped(here(), before=here()) == here()
-    assert stamped(committed, before=committed) == committed
+    assert stamped(here(), [here()]) == here()
+    assert stamped(committed, [committed]) == committed
 
 
 def test_a_new_list_gets_its_ids_and_the_next_version(committed: Folder) -> None:
@@ -75,7 +75,7 @@ def test_a_new_list_gets_its_ids_and_the_next_version(committed: Folder) -> None
     }  # fmt: skip
     assert {name for name in committed if committed[name] != before.get(name)} == {LOWER, "VERSION"}
     # Before the commit it can be run again: the IDs and the version stay.
-    assert stamped(committed, before=before) == committed
+    assert stamped(committed, [before]) == committed
 
 
 def test_what_phones_must_hear_has_the_new_version_and_nothing_else(committed: Folder) -> None:
@@ -90,7 +90,7 @@ def test_what_phones_must_hear_has_the_new_version_and_nothing_else(committed: F
     now = changed(now, "district-names.csv", "Yadgir,ಯಾದಗಿರಿ", "Yadgir,ಯಾದಗಿರ")
     now = changed(now, "aliases.csv", SHORT_FORM, SHORT_FORM.replace("K.R. Pet", "K.R.P."))
 
-    new = stamped(now, before=committed)
+    new = stamped(now, [committed])
     assert new["VERSION"] == f"{version + 1}\n"
     # The other name that is gone has no row to say so, so its taluk says it.
     assert in_version(new, version + 1) == {
@@ -100,7 +100,7 @@ def test_what_phones_must_hear_has_the_new_version_and_nothing_else(committed: F
     assert [row["area_id"] for row in rows_of(new)[:-2]] == [
         row["area_id"] for row in rows_of(committed) if row["name_en"] != "Sample C"
     ]
-    assert stamped(new, before=committed) == stamped(new, before=new) == new
+    assert stamped(new, [committed]) == stamped(new, [new, committed]) == new
 
 
 @pytest.mark.parametrize(
@@ -127,7 +127,7 @@ def test_what_can_not_be_told_to_phones_is_refused(
     committed: Folder, change: Callable[[Folder], Folder], said: str
 ) -> None:
     with pytest.raises(RefusedPlacesError, match=said):
-        stamped(change(committed), before=committed)
+        stamped(change(committed), [committed])
 
 
 def with_another_id(files: Folder, district: str, taluk: str) -> str:
@@ -292,14 +292,23 @@ def test_a_change_is_stamped_and_committed(repository: Repository) -> None:
 
 
 def test_a_version_that_was_raised_by_hand_is_no_stamp(repository: Repository) -> None:
-    green = repository.commit()
+    repository.commit()
     repository.change("taluk-names.csv", "Yadgir,Yadgir,ಯಾದಗಿರಿ", "Yadgir,Yadgir,ಯಾದಗಿರ")
     repository.change("VERSION", "1", "2")
     repository.commit()
-    assert repository.run("check")[0] == 1
-    # Two of them hide it from the history of VERSION, and not from the last green commit.
-    for version in ("3", "4"):
-        repository.change("VERSION", str(int(version) - 1), version)
+    code, said = repository.run("check")
+    assert code == 1
+    assert "is new or changed, and not stamped" in said
+    assert repository.run("stamp") == (0, "Version 3. Written: VERSION, area-ids.csv\n")
+    assert repository.run("check")[0] == 0
+
+
+def test_ci_compares_with_the_last_green_commit_too(repository: Repository) -> None:
+    """More than one version that was raised by hand hides a change from the last stampings."""
+    green = repository.commit()
+    repository.change("taluk-names.csv", "Yadgir,Yadgir,ಯಾದಗಿರಿ", "Yadgir,Yadgir,ಯಾದಗಿರ")
+    for version in (2, 3, 4):
+        repository.change("VERSION", str(version - 1), str(version))
         repository.commit()
     assert repository.run("check")[0] == 0
     (repository.folder / "green-commit").write_text(green, "utf-8")

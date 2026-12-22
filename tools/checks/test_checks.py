@@ -106,7 +106,12 @@ def test_this_repository_passes_the_results_checker() -> None:
 
 
 @pytest.mark.parametrize(
-    "changed", ["apps/mobile/src/i18n/kn.json", "data/reference/forms/household.v1.json"]
+    "changed",
+    [
+        "apps/mobile/src/i18n/kn.json",
+        "data/reference/forms/household.v1.json",
+        "data/reference/places/taluk-names.csv",
+    ],
 )
 def test_a_change_of_texts_alone_starts_the_screenshot_matrix(changed: str) -> None:
     workflow = yaml.safe_load((ROOT / ".github/workflows/phone.yml").read_text("utf-8"))

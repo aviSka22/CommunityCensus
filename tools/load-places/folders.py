@@ -30,6 +30,14 @@ def text_at(commit: str, name: str) -> str:
     return _git("show", f"{commit}:{_PATH}/{name}")
 
 
+def last_stampings() -> list[Folder]:
+    """The files at the last stamping and at the one before it, the newest first.
+
+    Two, because the last one may have been made by hand, and not for every row.
+    """
+    return [at(commit) for commit in commits_of("VERSION")[:2]]
+
+
 def commits_of(name: str) -> list[str]:
     """Each commit up to this one that added or changed the file, the newest first."""
     commits = _git("log", "--format=%H", "--diff-filter=AM", "--", f"{_PATH}/{name}")
