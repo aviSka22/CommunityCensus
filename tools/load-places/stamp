@@ -3,9 +3,9 @@
 
     tools/load-places/stamp
 
-Compares with the files at the last stamping. A row that is new, has another name or is retired
-gets the next version, and VERSION says it. A village that somebody took out is put back as
-retired. Doing it again, before the commit or after it, changes nothing.
+Compares with the files at the last stampings, as tools/load-places/check does. A row that is new,
+has another name or is retired gets the next version, and VERSION says it. A village that somebody
+took out is put back as retired. Doing it again, before the commit or after it, changes nothing.
 """
 
 import sys
@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[1:1] = [str(ROOT), str(ROOT / "server")]
 
-from folders import at, commits_of, here
+from folders import here, last_stampings
 from stamping import stamped
 
 from app.core.place_files import IN_THIS_REPOSITORY, RefusedPlacesError
@@ -23,7 +23,7 @@ from app.core.place_files import IN_THIS_REPOSITORY, RefusedPlacesError
 def main() -> int:
     try:
         now = here()
-        new = stamped(now, before=at(commits_of("VERSION")[0]))
+        new = stamped(now, last_stampings())
     except RefusedPlacesError as error:
         print(f"{error}\nNothing was written.", file=sys.stderr)
         return 2

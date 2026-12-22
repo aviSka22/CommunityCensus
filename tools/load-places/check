@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[1:1] = [str(ROOT), str(ROOT / "server")]
 
 from faults import faults_of
-from folders import at, commits_of, here, last_green, lists_of, text_at
+from folders import at, commits_of, here, last_green, last_stampings, lists_of, text_at
 from tools.synthetic.place_list import FILE, place_list
 
 from app.core.place_files import BASE, RefusedPlacesError, read_places
@@ -24,14 +24,15 @@ from app.core.place_files import BASE, RefusedPlacesError, read_places
 def main() -> int:
     options = argparse.ArgumentParser(prog="tools/load-places/check", description=__doc__)
     options.add_argument("--last-green", action="store_true")
-    green = last_green() if options.parse_args().last_green else ""
-    # The last stamping, and the one before it, in case the last was made by hand and not whole.
-    commits = dict.fromkeys(filter(None, [*commits_of("VERSION")[:2], green]))
+    earlier = last_stampings()
+    if options.parse_args().last_green and (green := last_green()):
+        earlier.append(at(green))
     try:
         now = here() | {FILE: place_list()}
         faults = faults_of(
             now,
-            earlier=[folder for folder in map(at, commits) if folder.get("VERSION")],
+            # A commit from before S14 has no version.
+            earlier=[folder for folder in earlier if "VERSION" in folder],
             ids=[text_at(commit, "area-ids.csv") for commit in commits_of("area-ids.csv")],
         )
     except RefusedPlacesError as error:
