@@ -19,24 +19,40 @@ jest.mock('@/dev/self-check/toolchain/checks', () => ({
   runToolchainChecks: () => Promise.resolve([]),
 }));
 
-let mockOpen: ReturnType<typeof createAppOpen>;
+/** On a phone that is slow to count, Home stands for a while without its figure. */
+let mockIsSlow = false;
+let mockGiveCount = (): void => undefined;
+jest.mock('@/services/entries', () => {
+  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const real = jest.requireActual<typeof import('@/services/entries')>('@/services/entries');
+  return {
+    ...real,
+    useCounted() {
+      const counted = real.useCounted();
+      const [isWaiting, setWaiting] = useState(mockIsSlow);
+      mockGiveCount = () => setWaiting(false);
+      return isWaiting ? { state: 'loading', readAgain: counted.readAgain } : counted;
+    },
+  };
+});
+
+let mockOpen: ReturnType<typeof createAppOpen> = createAppOpen({
+  sinceStart: () => null,
+  kept: { read: () => '', write: () => undefined },
+});
 jest.mock('@/services/app-open', () => ({
   appOpen: { drawn: () => mockOpen.drawn(), passOver: () => mockOpen.passOver() },
 }));
 let kept = '';
-/** What Home said at the moment that was timed. */
-let stood: boolean;
 const hasCount = () => screen.queryByText('No families yet') !== null;
 const ON_THIS = { device_id: ANNA };
 const signedInPhone = () => signInOn(new Phone(), ANNA, MOBILE, ON_THIS);
 
 beforeEach(async () => {
   kept = '';
+  mockIsSlow = false;
   mockOpen = createAppOpen({
-    sinceStart() {
-      stood = hasCount();
-      return 1234;
-    },
+    sinceStart: () => 1234,
     kept: { read: () => kept, write: (text) => void (kept = text) },
   });
   jest.spyOn(console, 'info').mockImplementation();
@@ -44,6 +60,12 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 const wait = () => act(() => jest.advanceTimersByTimeAsync(1000));
+
+// The first app that is opened loads every page. That is not for the first test to wait for.
+beforeAll(async () => {
+  const app = await openApp(new Phone());
+  await app.unmount();
+}, 60_000);
 
 /** Home, with its count: only then has the app opened for a member. */
 async function untilHome() {
@@ -57,9 +79,19 @@ it('is timed when the app opens on Home, and only then', async () => {
   await openApp(phone);
   await untilHome();
   expect(kept).toBe('[1234]');
-  expect(stood).toBe(true);
   await act(() => router.navigate('/self-check'));
   await act(() => router.back());
+  await untilHome();
+  expect(kept).toBe('[1234]');
+});
+
+it('is not over before Home says how many families there are', async () => {
+  mockIsSlow = true;
+  await openApp(await signedInPhone());
+  await wait();
+  expect(screen.getByTestId('home')).toBeOnTheScreen();
+  expect(kept).toBe('');
+  await act(() => mockGiveCount());
   await untilHome();
   expect(kept).toBe('[1234]');
 });
