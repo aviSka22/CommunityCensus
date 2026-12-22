@@ -1,0 +1,45 @@
+# For one run: with what the newest Android image starts on GitHub's machine.
+name: emulator-trial
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/emulator-trial.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: "37.2", target: google_apis, ram: 4096M, cores: 4, profile: "" }
+          - { api: "37.2", target: google_apis, ram: 4096M, cores: 2, profile: pixel_6 }
+          - { api: "37.2", target: google_apis, ram: 2048M, cores: 4, profile: "" }
+          - { api: "37.2", target: google_apis_ps16k, ram: 4096M, cores: 4, profile: "" }
+          - { api: "37.0", target: google_apis, ram: 4096M, cores: 4, profile: "" }
+          - { api: "36.1", target: google_apis, ram: 4096M, cores: 4, profile: "" }
+    steps:
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          ram-size: ${{ matrix.ram }}
+          cores: ${{ matrix.cores }}
+          profile: ${{ matrix.profile }}
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -show-kernel
+          script: |
+            adb shell getprop ro.build.version.sdk_full
+            adb shell getprop ro.build.fingerprint
+            adb exec-out screencap -p | wc -c
