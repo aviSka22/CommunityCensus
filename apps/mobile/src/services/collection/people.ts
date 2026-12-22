@@ -24,11 +24,19 @@ export function whoCanAnswer<Someone extends Person>(
   return adults.length === 0 ? persons : adults;
 }
 
-/** The first person alone can be the head, so that the name in the household's step is theirs. */
+/**
+ * The options that are not offered. The first person alone can be the head, so that the name in
+ * the household's step is theirs, and who is the head stays it. The form takes nothing else either.
+ */
 export const leftOut =
   (persons: readonly Person[]) =>
-  ({ code }: Question, person: string | null): readonly string[] =>
-    code === CORE.relation && person !== persons[0]?.id ? [HEAD] : [];
+  ({ code, options = [] }: Question, person: string | null): readonly string[] => {
+    if (code !== CORE.relation) return [];
+    if (person === headOf(persons)?.id) {
+      return options.map((option) => option.code).filter((option) => option !== HEAD);
+    }
+    return person === persons[0]?.id ? [] : [HEAD];
+  };
 
 /** Who answers, as long as that person still can: whoever has gone, or is a child, is no answer. */
 function respondentOf({ answers, persons }: DraftContent, today: string): string | null {

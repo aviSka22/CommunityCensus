@@ -26,12 +26,24 @@ describe('who can answer for the family', () => {
   });
 });
 
-it('only the first person is offered to be the head', () => {
-  const notOffered = leftOut([person('p1'), person('p2')]);
+describe('the relation that is offered', () => {
   const relation = question(VERSION_1, 'relation');
-  expect(notOffered(relation, 'p1')).toEqual([]);
-  expect(notOffered(relation, 'p2')).toEqual(['head']);
-  expect(notOffered(question(VERSION_1, 'gender'), 'p2')).toEqual([]);
+  const others = (relation.options ?? []).map(({ code }) => code).filter((one) => one !== 'head');
+
+  it('is Head alone for the head, and any other for the rest of the family', () => {
+    const notOffered = leftOut([person('p1', { relation: 'head' }), person('p2')]);
+    expect(others).toHaveLength(13);
+    expect(notOffered(relation, 'p1')).toEqual(others);
+    expect(notOffered(relation, 'p2')).toEqual(['head']);
+    expect(notOffered(question(VERSION_1, 'gender'), 'p1')).toEqual([]);
+    expect(notOffered(question(VERSION_1, 'gender'), 'p2')).toEqual([]);
+  });
+
+  it('can be Head for the first person where nobody is it', () => {
+    const notOffered = leftOut([person('p1', { relation: 'son' }), person('p2')]);
+    expect(notOffered(relation, 'p1')).toEqual([]);
+    expect(notOffered(relation, 'p2')).toEqual(['head']);
+  });
 });
 
 describe('who answers', () => {
