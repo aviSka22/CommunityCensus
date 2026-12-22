@@ -221,6 +221,34 @@ describe('the version of the form', () => {
     expect(await lastSaved(store)).toMatchObject({ form_version: 2, answers: { q001: 'yes' } });
   });
 
+  it('stays with a draft, whatever has become of it since', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store, world } = app;
+    const startsAt = '2027-01-01T00:00:00Z';
+    const second = { versionNo: 2, startsAt, definition: VERSION_2 };
+    // The member is in the test group, and leaves it.
+    world.versions.push({ ...second, status: 'testing' });
+    world.isInTestGroup = true;
+    await fillUpTo(app, 'household');
+    await flow.close();
+    world.isInTestGroup = false;
+    await flow.start();
+    expect(flow.state()).toMatchObject({ page: 'household', definition: VERSION_2 });
+    // Then the version is withdrawn.
+    await flow.close();
+    world.versions = world.versions.map((held) =>
+      held.versionNo === 2 ? { ...held, status: 'withdrawn' } : held,
+    );
+    await flow.start();
+    await fillUpTo(app, 'added', { ...FAMILY, household: { ...FAMILY.household, land: 'none' } });
+    flow.answer('q001', 'no');
+    await fillUpTo(app, 'review');
+    await flow.save();
+    expect(await lastSaved(store)).toMatchObject({ form_version: 2, answers: { q001: 'no' } });
+    await flow.addNext();
+    expect(flow.state().definition).toBe(VERSION_1);
+  });
+
   it('of a draft that this app cannot draw keeps nobody from the next family', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow, store } = app;

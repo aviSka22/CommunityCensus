@@ -4,6 +4,7 @@ import type {
   HardProblem,
   OnThisPhone,
   SoftProblem,
+  StoredVersion,
 } from '@/services/form-engine';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Answer, Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
@@ -124,6 +125,12 @@ export type CollectionRecords = Pick<
   | 'save'
 >;
 
+/** The versions of the form that this phone holds. */
+export interface Forms extends DefinitionStore {
+  /** Any of them, also one on which no new form is begun, for a draft that was begun on it. */
+  get(versionNo: number): StoredVersion | null;
+}
+
 export interface Lookups {
   /** Not given until S15. */
   readonly isOnThisPhone?: OnThisPhone;
@@ -132,8 +139,7 @@ export interface Lookups {
 export interface CollectionParts {
   /** The households of who is signed in; null where nobody is. */
   readonly records: () => CollectionRecords | null;
-  /** The versions of the form that this phone holds. */
-  readonly forms: () => DefinitionStore;
+  readonly forms: () => Forms;
   readonly freeBytes: () => number;
   readonly clock: Clock;
   readonly random: Pick<Random, 'uuid'>;

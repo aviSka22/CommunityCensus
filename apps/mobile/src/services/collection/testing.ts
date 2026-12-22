@@ -43,6 +43,8 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
         definition: VERSION_1,
       },
     ] as StoredVersion[],
+    /** Whether new forms are begun on a version that is only tried out. */
+    isInTestGroup: false,
     /** The mobile numbers that other households of this phone have. */
     mobiles: new Set<string>(),
   };
@@ -52,7 +54,11 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
   let ticks = 0;
   const flow = createCollection({
     records: () => world.store,
-    forms: () => ({ versions: () => world.versions }),
+    forms: () => ({
+      versions: () =>
+        world.versions.filter(({ status }) => status !== 'testing' || world.isInTestGroup),
+      get: (versionNo) => world.versions.find((held) => held.versionNo === versionNo) ?? null,
+    }),
     freeBytes: () => phone.freeBytes,
     clock,
     random: nodeRandom,

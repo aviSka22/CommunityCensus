@@ -33,9 +33,7 @@ export function createCollection(parts: CollectionParts): Collection {
 
   /** The version that a draft was begun on, or null where this build cannot draw it. */
   function definitionOf({ formVersion }: Draft): FormDefinition | null {
-    const held = forms()
-      .versions()
-      .find(({ versionNo }) => versionNo === formVersion)?.definition;
+    const held = forms().get(formVersion)?.definition;
     return understands(held) ? held : null;
   }
 
