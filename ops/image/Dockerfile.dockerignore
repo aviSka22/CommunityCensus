@@ -1,5 +1,6 @@
 # Only what the image needs may reach the build at all.
 *
+!data/reference/receipt/test-public-keys.json
 !ops/image/entry
 !server/app
 !server/migrations

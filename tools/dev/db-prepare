@@ -46,5 +46,7 @@ outbox="${TMPDIR:-/tmp}/communitycensus-outbox"
 mkdir -p "$files" "$outbox"
 printf 'ENVIRONMENT=development\nDATABASE_URL_APP=%s\nIDENTIFIER_HASH_KEY=%s\n' \
   "$DATABASE_URL_APP" "$(new_key)"
+# Any 32 bytes are the seed of a key pair.
+printf 'RECEIPT_SIGNING_KEY=%s\n' "$(head -c 32 /dev/urandom | base64)"
 printf 'FILE_STORE_KIND=local\nFILE_STORE_BUCKET=%s\n' "$files"
 printf 'OTP_HASH_KEY=%s\nOTP_PROVIDER=standin\nOTP_STANDIN_OUTBOX_DIR=%s\n' "$(new_key)" "$outbox"

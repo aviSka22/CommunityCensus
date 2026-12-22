@@ -2,13 +2,15 @@
 # The census server of a phone job, on the job's own machine and with synthetic members. The same
 # for the emulator and for the iPhone simulator, whose machine has no containers.
 #
-#   tools/phone/job-server authority out/server   its test authority, before the app is built
+#   tools/phone/job-server authority out/server   its test authority and its receipt key, before
+#                                                 the app is built
 #   tools/phone/job-server start out/server       a new database, three members, the API over TLS
 #   tools/phone/job-server code out/server 2      the newest code of the second member
 #   tools/phone/job-server stop out/server
 #
 # The app is built with API_BASE_URL=https://localhost:8443 and
-# TEST_AUTHORITY=<folder>/authority.pem. <folder>/members holds the three numbers, one a line.
+# TEST_AUTHORITY=<folder>/authority.pem. <folder>/receipt-public.json is the public half of the
+# receipt key. <folder>/members holds the three numbers, one a line.
 # Everything in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
 command="${1:?usage: tools/phone/job-server authority|start|code|stop <folder>}"
@@ -51,6 +53,7 @@ CNF
     -extensions server -out "$folder/certificate.pem" 2>/dev/null
   # Nobody can make another certificate that the app would trust.
   rm "$folder/authority-key.pem" "$folder/request.pem"
+  "$root/tools/keys/receipt-keypair" "$folder/receipt.key" >"$folder/receipt-public.json"
 }
 
 # The settings as this shell's own, for the program that takes its place.
@@ -71,6 +74,8 @@ start() {
   "$root/tools/dev/db-prepare" --fresh communitycensus_phone >"$folder/settings"
   printf 'API_PORT=%s\nTLS_KEY_FILE=%s\nTLS_CERT_FILE=%s\nOPERATOR_ID=phone-job\n' \
     "$port" "$folder/keys/key.pem" "$folder/certificate.pem" >>"$folder/settings"
+  # In the place of the key that db-prepare made: the app was built with this one's public half.
+  printf 'RECEIPT_SIGNING_KEY=%s\n' "$(<"$folder/receipt.key")" >>"$folder/settings"
 
   # The heads of three synthetic households. Their numbers are no one's: they begin with 0.
   "$root/tools/synthetic/generate" --seed 5 --count 3 | python3 -c '

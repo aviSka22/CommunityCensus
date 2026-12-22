@@ -1,5 +1,6 @@
 """Fixtures that every test may use. All data here is synthetic."""
 
+import base64
 import io
 import json
 import logging
@@ -31,6 +32,7 @@ STARTING_ENVIRONMENT = {
     "FILE_STORE_ENDPOINT": "https://127.0.0.1:1",
     "FILE_STORE_ACCESS_KEY": secrets.token_hex(8),
     "FILE_STORE_SECRET_KEY": secrets.token_hex(16),
+    "RECEIPT_SIGNING_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
     "OTP_HASH_KEY": secrets.token_hex(32),
     # The one that live accepts too. A test that sends a code has a provider of its own.
     "OTP_PROVIDER": "msg91",

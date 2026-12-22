@@ -1,5 +1,6 @@
 """The server refuses to start on a bad setting, and says which one without its value."""
 
+import base64
 import os
 import subprocess
 import sys
@@ -8,6 +9,7 @@ from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, SecretStr
+from tools.keys.published import RFC_8032_SEEDS
 
 from app.core.config import (
     ConfigurationError,
@@ -56,6 +58,7 @@ def test_there_are_required_settings() -> None:
         "IDENTIFIER_HASH_KEY",
         "OTP_HASH_KEY",
         "OTP_PROVIDER",
+        "RECEIPT_SIGNING_KEY",
     ]
 
 
@@ -162,6 +165,35 @@ def test_live_speaks_to_its_stores_over_tls_only() -> None:
         "FILE_STORE_ENDPOINT must begin with https:// on live.",
         "OFFSITE_ENDPOINT must begin with https:// on live.",
     ]
+
+
+@pytest.mark.parametrize("seed", RFC_8032_SEEDS)
+def test_live_refuses_a_receipt_key_that_anyone_can_sign_with(seed: str) -> None:
+    """Its list also holds every fixed key that this repository uses for tests."""
+    setting = base64.b64encode(bytes.fromhex(seed)).decode()
+    given = {**STARTING_ENVIRONMENT, "RECEIPT_SIGNING_KEY": setting}
+    assert_refused(
+        start({**given, "ENVIRONMENT": "live"}),
+        "RECEIPT_SIGNING_KEY may not be a test key on live",
+        setting,
+    )
+    assert load_settings(given).receipt_signing_key.get_secret_value() == setting
+
+
+def test_live_accepts_a_receipt_key_of_its_own() -> None:
+    assert load_settings({**STARTING_ENVIRONMENT, "ENVIRONMENT": "live"}).environment == "live"
+
+
+@pytest.mark.parametrize("environment", ["test", "live"])
+def test_a_receipt_key_of_the_wrong_form_is_refused(environment: str) -> None:
+    for wrong in ("c3ludGhldGlj", "synthetic hidden part", SECRET_VALUE):
+        with pytest.raises(ConfigurationError) as refused:
+            load_settings(
+                {**STARTING_ENVIRONMENT, "ENVIRONMENT": environment, "RECEIPT_SIGNING_KEY": wrong}
+            )
+        assert refused.value.problems == [
+            "RECEIPT_SIGNING_KEY has a value of the wrong type or outside its limits."
+        ]
 
 
 def test_a_key_goes_with_its_certificate() -> None:

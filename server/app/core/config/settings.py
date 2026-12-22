@@ -8,6 +8,8 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, SecretStr
 
+from app.core.receipt_key import is_test_key, receipt_key
+
 type Environment = Literal["development", "test", "live"]
 type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 type FileStoreKind = Literal["local", "s3"]
@@ -31,6 +33,26 @@ def _is_http(address: str | None) -> str | None:
 
 
 _HTTP = AfterValidator(_is_http)
+
+
+def _is_receipt_key(setting: SecretStr) -> SecretStr:
+    receipt_key(setting)
+    return setting
+
+
+_RECEIPT_KEY = AfterValidator(_is_receipt_key)
+
+
+def _is_published(setting: str | None) -> bool:
+    """Whether everybody can know this receipt key and sign with it."""
+    try:
+        key = receipt_key(SecretStr(setting or ""))
+    except ValueError:
+        # Missing or of the wrong form, which the setting's own checks say.
+        return False
+    return is_test_key(key)
+
+
 _LISTED = BeforeValidator(lambda given: [part.strip() for part in given.split(",")])
 # A person's own account name; the audit trail keeps it.
 _ACCOUNT_NAME = Field(pattern=r"^[a-z][a-z0-9._-]{1,62}$")
@@ -123,6 +145,12 @@ class Settings(Declaring):
         str | None, Declared("BACKUP_PUBLIC_KEY"), Field(pattern=r"^age1[0-9a-z]+$")
     ] = None
     backup_scratch_dir: Annotated[Path | None, Declared("BACKUP_SCRATCH_DIR")] = None
+    # The seed of an Ed25519 key, in base64: tools/keys/receipt-keypair makes one.
+    receipt_signing_key: Annotated[
+        SecretStr,
+        Declared("RECEIPT_SIGNING_KEY", required=True, secret=True),
+        _RECEIPT_KEY,
+    ]
     otp_hash_key: Annotated[
         SecretStr,
         Declared("OTP_HASH_KEY", required=True, secret=True),
@@ -168,7 +196,11 @@ class Settings(Declaring):
         ]
         if ("tls_key_file" in given) != ("tls_cert_file" in given):
             found.append(f"{names['tls_key_file']} and {names['tls_cert_file']} go together.")
+        # Looked up everywhere, so that an image without the list of test keys starts nowhere.
+        published = _is_published(given.get("receipt_signing_key"))
         if given.get("environment") == "live":
+            if published:
+                found.append(f"{names['receipt_signing_key']} may not be a test key on live.")
             if given.get("otp_provider") == "standin":
                 found.append(f"{names['otp_provider']} may not be standin on live.")
             found += [

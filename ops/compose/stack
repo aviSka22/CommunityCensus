@@ -32,6 +32,8 @@ make_settings() {
 
   docker run --rm --network none --entrypoint age-keygen "$image" -pq=false > backup.key 2> /dev/null
   public="$(sed -n 's/^# public key: //p' backup.key)"
+  docker run --rm --network none --user "$(id -u):$(id -g)" --volume "$PWD:/keys" \
+    --entrypoint python "$image" -m app.modules.sync.keypair /keys/receipt.key > receipt-public.json
   "$OLDPWD/ops/tls/make-keys" keys > tls-hashes
   openssl req -x509 -new -key keys/key.pem -days 90 -subj "/CN=$name" \
     -addext "subjectAltName=DNS:$name" -out tls/certificate.pem
@@ -55,6 +57,7 @@ ENV
 ENVIRONMENT=test
 DATABASE_URL_APP=postgresql://census_app:$app@$1/census
 IDENTIFIER_HASH_KEY=$hash_key
+RECEIPT_SIGNING_KEY=$(< receipt.key)
 OTP_HASH_KEY=$otp_key
 OTP_PROVIDER=standin
 OTP_STANDIN_OUTBOX_DIR=/tmp

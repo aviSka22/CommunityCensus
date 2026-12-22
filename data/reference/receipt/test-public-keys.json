@@ -1,0 +1,17 @@
+[
+  {
+    "key_id": "21fe31dfa154a261",
+    "public_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+    "from": "RFC 8032, section 7.1, TEST 1"
+  },
+  {
+    "key_id": "39f713d0a644253f",
+    "public_key": "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=",
+    "from": "RFC 8032, section 7.1, TEST 2"
+  },
+  {
+    "key_id": "dac073e0123bdea5",
+    "public_key": "/FHNjmIYoaONpH7QAjDwWAgW7RO6MwOsXeuRFUiQgCU=",
+    "from": "RFC 8032, section 7.1, TEST 3"
+  }
+]

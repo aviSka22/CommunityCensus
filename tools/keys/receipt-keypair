@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Make a new key pair for receipts. Each environment has its own pair, and a spare.
+#
+#   tools/keys/receipt-keypair receipt.key
+#
+# The private half goes into the new file and nowhere else: it is the value of
+# RECEIPT_SIGNING_KEY. The public half and its key ID, by which the phones check a receipt, are
+# printed as one line of JSON.
+set -euo pipefail
+file="${1:?usage: tools/keys/receipt-keypair <new file>}"
+# The program starts in another folder.
+[[ "$file" == /* ]] || file="$PWD/$file"
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+exec uv run --locked --quiet python -m app.modules.sync.keypair "$file"

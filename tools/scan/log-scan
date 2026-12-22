@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-_SECRET_SETTING = re.compile(r"(PASSWORD|SECRET|HASH_KEY)")
+_SECRET_SETTING = re.compile(r"(PASSWORD|SECRET|HASH_KEY|SIGNING_KEY)")
 _SHORTEST = 12
 
 

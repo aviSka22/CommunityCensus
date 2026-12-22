@@ -50,6 +50,8 @@ COPY --from=packages /srv/server/.venv .venv
 COPY ops/image/entry /usr/local/bin/entry
 COPY server/app app
 COPY server/migrations migrations
+# The published keys with which the server does not start on live. It looks for them here.
+COPY data/reference/receipt/test-public-keys.json /srv/data/reference/receipt/
 RUN /usr/sbin/ldconfig && python -m compileall -q app migrations \
     && pg_dump --version && pg_restore --version && age --version
 # The one folder that the server writes to: where the nightly copy is made. A volume goes here.
