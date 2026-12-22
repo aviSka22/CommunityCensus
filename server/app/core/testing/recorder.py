@@ -5,7 +5,8 @@ into a file of its own with the answer it got, and ``tools/fixtures/replay`` sen
 server of today: whatever an app in the field once sent is answered as it was then.
 
 No token, no upload credential and no one-time code is kept. What is kept of the headers stands in
-a list, so an unknown header is left out.
+a list, so an unknown header is left out. Of the key that names a repeated request its beginning is
+kept: it tells which requests had the same one, and the secret scan takes a whole one for a secret.
 """
 
 import gzip
@@ -22,13 +23,15 @@ from app.core.routes import NOBODY, Caller
 
 # Only the app says its version. The checks of the package and the tools do not.
 _OF_THE_APP = "x-app-version"
+_REPEAT_KEY = "idempotency-key"
+_REST_OF_IT = "-0000-4000-8000-000000000000"
 _KEPT_HEADERS = (
     _OF_THE_APP,
     "x-app-build",
     "x-platform",
     "x-os-version",
     "x-install-id",
-    "idempotency-key",
+    _REPEAT_KEY,
 )
 # Of these two only which one came is kept, never what it held.
 _ASKED_WITH = {"session": "authorization", "credential": "x-upload-credential"}
@@ -86,11 +89,14 @@ class RequestRecorder:
             asked, answered = json.loads(body or b"null"), json.loads(answer or b"null")
         except (ValueError, OSError, EOFError, zlib.error):
             return  # No app sends such a thing, and no secret could be found in it.
+        kept_headers = {name: headers[name] for name in _KEPT_HEADERS if name in headers}
+        if _REPEAT_KEY in kept_headers:
+            kept_headers[_REPEAT_KEY] = kept_headers[_REPEAT_KEY][:8] + _REST_OF_IT
         query = scope["query_string"].decode()
         kept = {
             "method": scope["method"],
             "path": hide_tokens(f"{scope['path']}?{query}" if query else scope["path"]),
-            "headers": {name: headers[name] for name in _KEPT_HEADERS if name in headers},
+            "headers": kept_headers,
             "asked_with": [kind for kind, header in _ASKED_WITH.items() if header in headers],
             "caller": None
             if caller.member_id is None

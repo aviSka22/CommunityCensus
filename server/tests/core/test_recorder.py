@@ -111,7 +111,8 @@ def kept_in(folder: Path) -> list[dict[str, Any]]:
 
 def test_a_request_is_kept_without_a_secret(signed_in: tuple[App, str], folder: Path) -> None:
     app, code = signed_in
-    seen = {code} | {app.kept[name] for name in SECRETS}
+    repeat_key = str(uuid.uuid4())
+    seen = {code, repeat_key} | {app.kept[name] for name in SECRETS}
     app.post(
         "signin/refresh",
         {"refresh_token": app.kept["refresh_token"]},
@@ -119,10 +120,11 @@ def test_a_request_is_kept_without_a_secret(signed_in: tuple[App, str], folder: 
             "Authorization": f"Bearer {app.kept['access_token']}",
             "X-Upload-Credential": app.kept["upload_credential"],
             "X-Made-Up": "synthetic",
+            "Idempotency-Key": repeat_key,
         },
     )
     seen |= {app.kept[name] for name in SECRETS}
-    assert len(seen) == 6
+    assert len(seen) == 7
     assert [file.name for file in sorted(folder.iterdir())] == [
         "0001.json", "0002.json", "0003.json"
     ]  # fmt: skip
@@ -139,6 +141,9 @@ def test_a_request_is_kept_without_a_secret(signed_in: tuple[App, str], folder: 
     assert sorted(renewed["headers"]) == [
         "idempotency-key", "x-app-version", "x-install-id", "x-platform"
     ]  # fmt: skip
+    # Enough to tell which requests had the same one, and still of the form that a phone sends.
+    assert renewed["headers"]["idempotency-key"][:8] == repeat_key[:8]
+    assert uuid.UUID(renewed["headers"]["idempotency-key"]).version == 4
 
 
 def test_only_what_an_app_sends_is_kept(client: TestClient, folder: Path) -> None:
