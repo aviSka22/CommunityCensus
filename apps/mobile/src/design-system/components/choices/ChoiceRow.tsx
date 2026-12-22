@@ -6,7 +6,7 @@ import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
 import { Question, type QuestionProps } from '../../base/Question';
-import { ANYWHERE, onceForTwo } from '../../base/second-tap';
+import { ANYWHERE, onceForTwo, unlessSecond } from '../../base/second-tap';
 import type { IconName } from '../../icons/paths';
 import { useAppearance } from '../../theme/appearance';
 import { shape, size, space } from '../../tokens';
@@ -73,8 +73,15 @@ export function ChoiceRow({ onPress, ...props }: MarkedRowProps) {
 }
 
 /** One answer of a question that takes several. */
-export function TickRow(props: MarkedRowProps) {
-  return <MarkedRow role="checkbox" marks={{ on: 'tickOn', off: 'tickOff' }} {...props} />;
+export function TickRow({ onPress, ...props }: MarkedRowProps) {
+  return (
+    <MarkedRow
+      role="checkbox"
+      marks={{ on: 'tickOn', off: 'tickOff' }}
+      onPress={unlessSecond(onPress)}
+      {...props}
+    />
+  );
 }
 
 export interface ChoiceRowsProps<Id extends string> extends QuestionProps {

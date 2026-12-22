@@ -6,6 +6,7 @@ import { useSpoken, type Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space } from '../../tokens';
 
@@ -40,7 +41,7 @@ export function MemberCard({
       <AppPressable
         name={spoken(line, complete ? 'card.complete' : 'card.incomplete')}
         state={{ expanded: open }}
-        onPress={onToggle}
+        onPress={onceForTwo(onToggle, ANYWHERE)}
         style={styles.head}
         testID={testID === undefined ? undefined : `${testID}-head`}
       >

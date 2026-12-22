@@ -311,6 +311,22 @@ describe('figures and records', () => {
     expect(screen.getByLabelText('Age in years')).toBeOnTheScreen();
   });
 
+  it('the card of a person that is tapped twice in a hurry opens, and does not fold again', async () => {
+    const toggled = jest.fn();
+    await renderIn(
+      {},
+      <MemberCard summary={[{ text: 'Uma' }]} open={false} complete onToggle={toggled}>
+        {null}
+      </MemberCard>,
+    );
+    now += SECOND_TAP_MS;
+    jest.spyOn(performance, 'now').mockReturnValue(now);
+    const head = screen.getByRole('button', { name: 'Uma, complete' });
+    await userEvent.press(head);
+    await userEvent.press(head);
+    expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
   it('two records mark a difference in words, in both of them', async () => {
     await renderIn(
       {},

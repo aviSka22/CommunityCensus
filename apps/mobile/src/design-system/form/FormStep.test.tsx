@@ -296,6 +296,34 @@ describe('after an answer of one tap', () => {
     expect(mockLooks).toEqual(['p1 gender', 'p1 marital_status']);
   });
 
+  it('and the second tap of a double tap answers nothing there', async () => {
+    const start = answered(FAMILY, null, 'sub_community', null);
+    const { draft } = await draw(ALL_TYPES, start, 'household');
+    const holdStill = () => jest.spyOn(performance, 'now').mockReturnValue((now += SECOND_TAP_MS));
+    holdStill();
+    await press('choice-sc01');
+    expect(mockLooks).toEqual(['q002']);
+    await press('choice-bicycle');
+    expect(draft().answers).toMatchObject({ sub_community: 'sc01' });
+    expect(draft().answers).not.toHaveProperty('q002');
+    // One tick after another is meant, however fast.
+    holdStill();
+    await press('choice-bicycle');
+    await press('choice-motorcycle');
+    expect(draft().answers).toMatchObject({ q002: ['bicycle', 'motorcycle'] });
+  });
+
+  it('nor in the card of a person', async () => {
+    const start = { ...FAMILY, persons: [person('p1', { name: 'Uma', birth: { age: 40 } })] };
+    const { draft } = await draw(VERSION_1, start, 'members');
+    await press('field-relation');
+    jest.spyOn(performance, 'now').mockReturnValue((now += SECOND_TAP_MS));
+    await press('choice-spouse');
+    expect(mockLooks).toEqual(['p1 gender']);
+    await press('choice-female');
+    expect(draft().persons[0]?.answers).not.toHaveProperty('gender');
+  });
+
   it('nowhere after the last one, nor while something is typed or ticked', async () => {
     await draw(ALL_TYPES, FAMILY, 'household');
     await press('choice-yes');
