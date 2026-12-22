@@ -102,7 +102,7 @@ Phone database: none.
 
 - **Headers**: `Authorization: Bearer <access token>` and/or `X-Upload-Credential`; the S01 client headers.
 - **Request**: `items[]` (1 to 20), each `record_id` (uuid), `rev` (integer from 1), `payload_hash` (64 lower-case hex), `payload` (base64 of the bytes). More than 20, or a malformed list: 422 `invalid_request`, nothing handled.
-- **Answer** 200: `server_time`; `items[]` in request order, each `record_id`, `answer` (`received`, `held`, `already_held`, `try_later`), `reason` (for `held` and `try_later`), `receipt` (for the first three), `original_answer` and `hold_reason` (for `already_held`, from `receipt_log`), `retry_after_seconds` (for `try_later`).
+- **Answer** 200: `server_time`; `items[]` in request order, each `record_id`, `answer` (`received`, `held`, `already_held`, `try_later`), `reason` (for `held` and `try_later`), `receipt` (for the first three), `original_answer` and `hold_reason` (for `already_held`, from `receipt_log`, and only to the member who sent the first copy; PA-55), `retry_after_seconds` (for `try_later`).
 - **Receipt**: `record_id`, `rev`, `payload_hash`, `ledger_no`, `ledger_epoch`, `server_time`, `key_id`, `signature`.
 - **Request errors**: 401 `sign_in_required`; 403 the state answers of S05 when only a refused session was sent; 413 `too_large`; 422 `invalid_request`.
 

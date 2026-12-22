@@ -377,7 +377,7 @@
                 "type": "null"
               }
             ],
-            "description": "With already_held: why the first copy was held, if it was",
+            "description": "With original_answer: why the first copy was held, if it was",
             "title": "Hold Reason"
           },
           "original_answer": {
@@ -393,7 +393,7 @@
                 "type": "null"
               }
             ],
-            "description": "With already_held: the answer to the first copy",
+            "description": "With already_held, and only to the member who sent it first: that answer",
             "title": "Original Answer"
           },
           "reason": {

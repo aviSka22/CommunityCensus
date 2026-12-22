@@ -55,7 +55,7 @@ _IN_THE_WAY = (psycopg.errors.LockNotAvailable, psycopg.errors.DeadlockDetected)
 _LOCK_WAIT = text("SELECT set_config('lock_timeout', :milliseconds, true)")
 _FIND = text("""
     SELECT record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time, key_id, signature,
-        answer, hold_reason, device_id
+        answer, hold_reason, member_id, device_id
     FROM receipt_log WHERE record_id = :record_id
 """)
 _ADD_SUBMISSION = text("""
@@ -209,7 +209,11 @@ class BatchHandler:
             return self._store(db, item, payload, parsed)
 
     def _already_held(self, db: Session, item: Item, found: Row[Any]) -> Answer:
-        """The first copy stands, and its receipt is given again. An exact repeat is no news."""
+        """The first copy stands, and its receipt is given again. An exact repeat is no news.
+
+        Whether it is held, and why, says something about the member who sent it, so nobody else
+        is told.
+        """
         if found.device_id != self.uploader.device_id:
             alarm = "other_device"
         elif item.rev < found.rev:
@@ -220,6 +224,7 @@ class BatchHandler:
             alarm = None
         if alarm is not None:
             audit.write(db, "sync.already_held_alert", subject=_subject(item), reason_code=alarm)
+        is_theirs = found.member_id in {self.uploader.member_id, *self.uploader.former_ids}
         return Answer(
             record_id=item.record_id,
             answer="already_held",
@@ -233,8 +238,8 @@ class BatchHandler:
                 key_id=found.key_id,
                 signature=found.signature,
             ),
-            original_answer=found.answer,
-            hold_reason=found.hold_reason,
+            original_answer=found.answer if is_theirs else None,
+            hold_reason=found.hold_reason if is_theirs else None,
         )
 
     def _stranger(self, named: Parsed | Named) -> str | None:

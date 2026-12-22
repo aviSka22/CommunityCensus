@@ -351,12 +351,12 @@ export interface components {
             answer: "received" | "held" | "already_held" | "try_later";
             /**
              * Hold Reason
-             * @description With already_held: why the first copy was held, if it was
+             * @description With original_answer: why the first copy was held, if it was
              */
             hold_reason?: string | null;
             /**
              * Original Answer
-             * @description With already_held: the answer to the first copy
+             * @description With already_held, and only to the member who sent it first: that answer
              */
             original_answer?: ("received" | "held") | null;
             /**

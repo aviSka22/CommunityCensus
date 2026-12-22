@@ -243,6 +243,30 @@ def test_what_cannot_be_read_is_stored_signed_for_and_held(sync_world: SyncWorld
     )  # fmt: skip
 
 
+def test_nobody_else_is_told_whether_and_why_a_record_is_held(sync_world: SyncWorld) -> None:
+    """The reason says something about the member who sent it first (PA-55)."""
+    sender, stranger = sync_world.senders[:2]
+    record = sender.record(0)
+    (first,) = sender.answers(record, headers=sender.alone)
+    assert (first["answer"], first["reason"]) == ("held", "no_live_sign_in")
+    told = {"original_answer": "held", "hold_reason": "no_live_sign_in"}
+    held = {"record_id": str(record.record_id), "answer": "already_held"}
+    held["receipt"] = first["receipt"]
+
+    assert stranger.answers(record) == [held]
+    assert sender.answers(record) == [held | told]
+    elsewhere = sync_world.sign_in(sender.phone.member_id)
+    assert elsewhere.phone.device_id != sender.phone.device_id
+    assert elsewhere.answers(record) == [held | told]
+    # The member, entered again after a restore, has a new ID (PA-51).
+    sync_world.as_admin(
+        "UPDATE member SET former_ids = ARRAY[%s] WHERE id = %s",
+        sender.phone.member_id,
+        stranger.phone.member_id,
+    )
+    assert stranger.answers(record) == [held | told]
+
+
 def test_bytes_that_say_another_record_or_revision_are_held(sync_world: SyncWorld) -> None:
     sender = sync_world.senders[0]
     one, two = sender.records(2)

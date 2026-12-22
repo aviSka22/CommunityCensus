@@ -83,10 +83,12 @@ class RecordAnswer(BaseModel):
     )  # fmt: skip
     receipt: SignedReceipt | None = Field(default=None, description="Not with try_later")
     original_answer: Literal["received", "held"] | None = Field(
-        default=None, description="With already_held: the answer to the first copy"
+        default=None,
+        description="With already_held, and only to the member who sent it first: that answer",
     )
     hold_reason: str | None = Field(
-        default=None, description="With already_held: why the first copy was held, if it was"
+        default=None,
+        description="With original_answer: why the first copy was held, if it was",
     )
     retry_after_seconds: int | None = Field(default=None, description="With busy")
 
