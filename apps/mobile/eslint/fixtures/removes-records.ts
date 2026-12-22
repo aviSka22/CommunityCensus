@@ -1,6 +1,7 @@
-// The first five are allowed, every one after them is not.
+// Allowed in the one file that removes a draft, and nowhere else.
+export const removesDraft = 'DELETE FROM draft WHERE record_id = ?';
+// These four are allowed, every one after them is not.
 export const allowed = (columns: string) => [
-  'DELETE FROM draft WHERE record_id = ?',
   "UPDATE record SET state = 'saved' WHERE id = ?",
   'INSERT INTO phone_status VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
   `CREATE TRIGGER t BEFORE UPDATE ${columns} ON revision BEGIN SELECT RAISE(ABORT, 'no'); END`,

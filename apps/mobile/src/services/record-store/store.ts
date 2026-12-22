@@ -48,6 +48,8 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     tell: (what) => listeners.forEach((listener) => listener(what)),
   };
   const status = await openStatus(tools, device.code);
+  // The app may have been ended right after a family's draft was erased.
+  await database.emptyLog();
 
   return {
     memberId,
