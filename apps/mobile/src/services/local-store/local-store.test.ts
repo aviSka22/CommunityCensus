@@ -115,6 +115,23 @@ describe('a start', () => {
     expect(later.state().protection).toBe('open');
   });
 
+  it('counts the families of every file that was kept, and of no other file or member', async () => {
+    const { phone } = await phoneOfAnna(2);
+    // The key store loses the key, and later that of the new file too.
+    for (const lost of [KEY, `${KEY}.2`]) {
+      phone.keys.delete(lost);
+      const { store } = await start(phone);
+      await store.carryOn();
+      await saveOne(store);
+    }
+    const { auth, store } = await start(phone);
+    // Two and one. The one that waits in the open file is asked of its own store.
+    expect(await references(store)).toHaveLength(1);
+    expect(store.keptWaiting()).toBe(3);
+    await signIn(phone, auth, BINA);
+    expect(store.keptWaiting()).toBe(0);
+  });
+
   it('leaves a file of a newer app alone', async () => {
     const { phone } = await phoneOfAnna();
     const raw = await phone.disk.parts().storage.open(currentName(ANNA));

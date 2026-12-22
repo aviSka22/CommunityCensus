@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 
-import { sentCode, signedIn } from '@/dev/phone';
+import { renewed, sentCode, signedIn } from '@/dev/phone';
 import { NoSignIn } from '@/network/errors';
 import { auth, server as client } from '@/services/auth';
 import { localStore } from '@/services/local-store';
@@ -95,9 +95,10 @@ beforeAll(async () => {
     toFront = listener as typeof toFront;
     return { remove: () => undefined } as ReturnType<typeof AppState.addEventListener>;
   });
+  // In the order of the app: nobody is signed in yet when the sending is started.
+  sending.start();
   await localStore.check();
   await signIn(ANNA, '0912345678');
-  sending.start();
   await turns();
 });
 
@@ -106,6 +107,15 @@ it('a household that is saved goes to the server, and the receipt of the buildâ€
   await turns();
   expect(asked()).toEqual([`cca_${ANNA}`]);
   expect(census.stored.size).toBe(1);
+  expect(await records().countWaiting()).toBe(0);
+});
+
+it('a receipt counts that the server signed with its spare key', async () => {
+  census.signsWith = census.spare;
+  await saveAny(records());
+  await turns();
+  census.signsWith = census.current;
+  expect(census.stored.size).toBe(2);
   expect(await records().countWaiting()).toBe(0);
 });
 
@@ -133,6 +143,16 @@ it('the phone has the credential of its member at hand when their session is ove
   census.refused.clear();
 });
 
+it('an access token that has run out is changed for a new one, and nobody has to sign in again', async () => {
+  census.sessions.delete(`cca_${ANNA}`);
+  census.sessions.set('cca_new_1', ANNA);
+  replies = [renewed(1)];
+  await saveAny(records());
+  await turns();
+  expect(asked().slice(-2)).toEqual([`cca_${ANNA}`, 'cca_new_1']);
+  expect(await records().countByState()).toMatchObject({ saved: 0, held: 1 });
+});
+
 it('whoever signs in next gives neither their households nor their session to the one before', async () => {
   await signIn(BINA, '0987654321');
   await turns();
@@ -148,4 +168,7 @@ it('whoever signs in next gives neither their households nor their session to th
     }),
   ).rejects.toBeInstanceOf(NoSignIn);
   expect(asked()).toHaveLength(before);
+  await saveAny(records());
+  await turns();
+  expect(asked().slice(before)).toEqual([`cca_${BINA}`]);
 });
