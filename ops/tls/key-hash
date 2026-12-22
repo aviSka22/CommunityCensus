@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The hash by which the phone app knows the server: SHA-256 of the public key, in base64.
+#
+#   ops/tls/key-hash <file.pem>    a private key, or a certificate (its first one)
+set -euo pipefail
+file="${1:?usage: ops/tls/key-hash <file.pem>}"
+if grep -q -- '-----BEGIN CERTIFICATE-----' "$file"; then
+  public="$(openssl x509 -in "$file" -noout -pubkey)"
+else
+  public="$(openssl pkey -in "$file" -pubout)"
+fi
+openssl pkey -pubin -outform der <<< "$public" | openssl dgst -sha256 -binary | base64

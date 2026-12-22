@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Look for secrets in every layer of an image, and in its settings and history.
+
+tools/scan/image-scan <image>
+"""
+
+import json
+import secrets
+import string
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+# Found by the scanner and looked at: both stand in the public Python image that ours is built on.
+# The first names the key that signs Python's releases, the second is the hash of its source.
+NOT_SECRET = ("GPG_KEY=", "PYTHON_SHA256=")
+
+
+def docker(*arguments: str, given: bytes | None = None) -> str:
+    done = subprocess.run(
+        ["docker", *arguments], check=True, input=given, stdout=subprocess.PIPE, cwd=ROOT
+    )
+    return done.stdout.decode().strip()
+
+
+def without_the_known(value: Any) -> Any:  # noqa: ANN401 - any part of a JSON document
+    match value:
+        case dict():
+            return {key: without_the_known(inner) for key, inner in value.items()}
+        case list():
+            return [without_the_known(inner) for inner in value]
+        case str() if any(name in value for name in NOT_SECRET):
+            return " ".join(word for word in value.split() if not word.startswith(NOT_SECRET))
+    return value
+
+
+def unpack(image: str, folder: Path) -> int:
+    """Every layer into a folder of its own, so that a file deleted later is seen too."""
+    saved = folder / "image.tar"
+    docker("save", "--output", str(saved), image)
+    contents = folder / "contents"
+    with tarfile.open(saved) as archive:
+
+        def read(name: str) -> bytes:
+            member = archive.extractfile(name)
+            assert member is not None  # noqa: S101 - every name comes from the manifest
+            return member.read()
+
+        manifest = json.loads(read("manifest.json"))[0]
+        for number, layer in enumerate(manifest["Layers"]):
+            into = contents / f"layer-{number:02}"
+            into.mkdir(parents=True)
+            with tarfile.open(fileobj=archive.extractfile(layer)) as files:
+                for entry in files:
+                    if entry.isreg():
+                        entry.mode = 0o600
+                        files.extract(entry, into, filter="data")
+        settings = without_the_known(json.loads(read(manifest["Config"])))
+        (contents / "settings.json").write_text(json.dumps(settings, indent=1), "utf-8")
+    saved.unlink()
+    return len(manifest["Layers"])
+
+
+def finds(image: str) -> bool:
+    scanner = subprocess.run(
+        ["tools/dev/fetch-tool", "gitleaks"], cwd=ROOT, check=True, stdout=subprocess.PIPE
+    )
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name)
+        layers = unpack(image, folder)
+        program = scanner.stdout.decode().strip()
+        options = ["--redact", "--no-banner", "--verbose", "--no-color"]
+        done = subprocess.run(
+            [program, "dir", str(folder / "contents"), *options],
+            cwd=folder,
+            check=False,
+        )
+    if done.returncode not in {0, 1}:
+        sys.exit(f"image-scan: the scanner failed with {done.returncode}")
+    print(f"{layers} layers read")
+    return done.returncode == 1
+
+
+def self_test(image: str) -> bool:
+    """An image with a key in one layer that the next one deletes. The key belongs to nobody."""
+    letters = string.ascii_uppercase + "234567"
+    dummy = "AKIA" + "".join(secrets.choice(letters) for _ in range(16))
+    # A recipe can name an image by its tag only.
+    base = f"image-scan-self-test:{secrets.token_hex(4)}"
+    docker("tag", image, base)
+    recipe = (
+        f"FROM {base}\nUSER 0\n"
+        f"RUN printf 'aws_access_key_id = \"{dummy}\"' > /srv/settings.txt\n"
+        "RUN rm /srv/settings.txt\n"
+    )
+    try:
+        made = docker("build", "--quiet", "--provenance=false", "-", given=recipe.encode())
+        found = finds(made)
+        docker("image", "rm", "--force", made)
+    finally:
+        docker("image", "rm", base)
+    return found
+
+
+def main() -> int:
+    if len(sys.argv) != 2:  # noqa: PLR2004
+        sys.exit(__doc__)
+    image = sys.argv[1]
+    if not self_test(image):
+        print("FAIL: the scanner did not find its dummy key")
+        return 1
+    print("self-test: the dummy key was found in a deleted file")
+    found = finds(image)
+    print(f"{'FAIL' if found else 'ok'}: secrets in the image: {'yes' if found else 'none'}")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

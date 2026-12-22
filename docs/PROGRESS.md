@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S03, activity 2: the image (`ops/image/`). |
+| Stage and activity | S03, activity 4 before 3, because the stack serves TLS: `ops/tls/` is written, the API side is next. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on b506d00. |
 
 ## Next action
 
-[S03](stages/S03-deployable-package-backup-scripts.md), activity 2: `ops/image/Dockerfile` and `ops/image/entry`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
+[S03](stages/S03-deployable-package-backup-scripts.md), activity 4: TLS in the API (`server/app/tls.py`, `server/app/__main__.py`), then activity 3, the compose stack. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
 
 ## Open defects
 

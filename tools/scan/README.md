@@ -1,12 +1,13 @@
-# The three scans
+# The four scans
 
-Run by the `security-scans` job of `ci.yml` on every push; each also runs by hand.
+The first three run in the `security-scans` job of `ci.yml` on every push, the fourth in its `stack` job; each also runs by hand.
 
 | Command | Looks for | Fails on |
 | --- | --- | --- |
 | `tools/scan/secret-scan` | Secrets in the files and in the whole history (gitleaks) | Any secret; or when it misses the dummy key it makes for itself first |
 | `tools/scan/dependency-scan` | Advisories against both lockfiles (osv-scanner) | A high or critical advisory, or one without a severity, that is not allowed below; a wrong or expired entry |
 | `tools/scan/code-scan` | Flaws in our own code and workflows (semgrep, rules at the commit in `rules-commit`) | A finding of high severity |
+| `tools/scan/image-scan <image>` | Secrets in every layer of the server's image, files deleted later included, and in its settings and history (gitleaks) | Any secret; or when it misses the dummy key it first hides in a deleted file |
 
 `allowed-advisories.json` holds the only exceptions, each `{"id", "package", "why", "reason", "expires"}`. `why` is `no-fix` (refused as soon as a fix exists) or `needs-new-sdk` (ADR-0028, PA-51). `expires` is a date; CI fails once it has passed.
 

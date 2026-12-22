@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Make the TLS key of one environment and its spare, once for the whole census.
+#
+#   ops/tls/make-keys <folder>
+#
+# Writes key.pem and spare-key.pem and prints the two hashes that the app is built with
+# (S26). The spare never goes to a server: the two key holders keep it offline.
+set -euo pipefail
+folder="${1:?usage: ops/tls/make-keys <folder>}"
+here="$(dirname "${BASH_SOURCE[0]}")"
+umask 077
+mkdir -p "$folder"
+for name in key spare-key; do
+  if [[ -e "$folder/$name.pem" ]]; then
+    echo "make-keys: $folder/$name.pem exists. A key is never replaced by this script." >&2
+    exit 1
+  fi
+done
+for name in key spare-key; do
+  # This curve is the one that every phone from Android 7.0 on can use.
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$folder/$name.pem"
+  echo "$name $("$here/key-hash" "$folder/$name.pem")"
+done

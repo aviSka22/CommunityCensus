@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Lint, format check and type check for everything in tools/. With --fix it also repairs.
+# Lint, format check and type check for everything in tools/ and ops/. With --fix it also repairs.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
 
 # A command has no file ending, so its first line tells what it is written in.
-mapfile -t python_commands < <(git grep -l --untracked '^#!/usr/bin/env python3' -- ../tools)
-mapfile -t shell_commands < <(git grep -l --untracked '^#!/usr/bin/env bash' -- ../tools)
+mapfile -t python_commands < <(git grep -l --untracked '^#!/usr/bin/env python3' -- ../tools ../ops)
+mapfile -t shell_commands < <(git grep -lE --untracked '^#!(/usr/bin/env bash|/bin/sh)' -- ../tools ../ops)
 mapfile -t python_files < <(
   git ls-files --cached --others --exclude-standard -- '../tools/*.py' | grep -v /fixtures/
 )

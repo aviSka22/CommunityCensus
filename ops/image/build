@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build the server's image from this checkout and print its digest.
+#
+#   ops/image/build                     the image communitycensus:<commit>
+#   ops/image/build --package <file>    also one file with the image and ops/, for a server
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+package=
+if [[ "${1:-}" == --package ]]; then
+  package="$(realpath -m "${2:?--package needs a file}")"
+elif [[ $# -gt 0 ]]; then
+  echo "usage: ops/image/build [--package <file>]" >&2
+  exit 64
+fi
+
+tag="$(git rev-parse HEAD)"
+# An image of files that no commit holds must not pass for one of a commit.
+[[ -z "$(git status --porcelain -- server ops)" ]] || tag+=-changed
+options=(--quiet --provenance=false --platform linux/amd64 --file ops/image/Dockerfile --tag "communitycensus:$tag")
+[[ -z "${SSL_CERT_FILE:-}" ]] || options+=(--secret "id=ca,src=$SSL_CERT_FILE")
+docker build "${options[@]}" . > /dev/null
+digest="$(docker image inspect --format '{{.Id}}' "communitycensus:$tag")"
+
+if [[ -n "$package" ]]; then
+  folder="$(mktemp -d)"
+  trap 'rm -rf "$folder"' EXIT
+  docker save --output "$folder/image.tar" "communitycensus:$tag"
+  printf 'communitycensus:%s\n' "$tag" > "$folder/image-name"
+  git ls-files -z ops | tar --create --null --files-from - --file "$package" --owner 0 --group 0
+  tar --append --file "$package" --directory "$folder" --owner 0 --group 0 image.tar image-name
+fi
+echo "$digest"

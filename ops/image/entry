@@ -1,0 +1,18 @@
+#!/bin/sh
+# What the image can run.
+#
+#   entry api                  the API
+#   entry worker               the worker
+#   entry migrate [bootstrap]  the database's structure, or its one preparation
+#   entry ops <command>        a command of the technical team
+set -eu
+case "${1:-}" in
+  api) exec python -m app ;;
+  worker) exec python -m app.worker ;;
+  migrate) shift && exec python -m migrations "$@" ;;
+  ops) shift && exec python -m app.core.ops "$@" ;;
+  *)
+    echo "usage: entry api | worker | migrate [bootstrap] | ops <command>" >&2
+    exit 64
+    ;;
+esac

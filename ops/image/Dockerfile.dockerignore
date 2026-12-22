@@ -1,0 +1,8 @@
+# Only what the image needs may reach the build at all.
+*
+!ops/image/entry
+!server/app
+!server/migrations
+!server/pyproject.toml
+!server/uv.lock
+**/__pycache__

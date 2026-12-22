@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# May this certificate take the place of the one in use? It may when it is over the held key,
+# names the server and is valid now. A certificate over another key would stop every phone.
+#
+#   ops/tls/renew-check <key.pem> <certificate.pem> <public name>
+set -euo pipefail
+usage="usage: ops/tls/renew-check <key.pem> <certificate.pem> <public name>"
+key="${1:?$usage}" certificate="${2:?$usage}" name="${3:?$usage}"
+here="$(dirname "${BASH_SOURCE[0]}")"
+
+held="$("$here/key-hash" "$key")"
+offered="$("$here/key-hash" "$certificate")"
+if [[ "$held" != "$offered" ]]; then
+  echo "renew-check: refused: the certificate is over another key ($offered, not $held)" >&2
+  exit 1
+fi
+openssl x509 -in "$certificate" -noout -checkhost "$name" | grep -q 'does match' || {
+  echo "renew-check: refused: the certificate does not name $name" >&2
+  exit 1
+}
+starts="$(date -d "$(openssl x509 -in "$certificate" -noout -startdate | cut -d= -f2)" +%s)"
+if ((starts > $(date +%s))) || ! openssl x509 -in "$certificate" -noout -checkend 0 > /dev/null; then
+  echo "renew-check: refused: the certificate is not valid today" >&2
+  exit 1
+fi
+echo "same key $held"
