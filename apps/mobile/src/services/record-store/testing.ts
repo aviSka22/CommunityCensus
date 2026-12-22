@@ -188,3 +188,14 @@ export async function killedAtEachStep<Opened>(
     if (!isKilled) return at;
   }
 }
+
+/** Picks as if by chance, and the same for the same seed (mulberry32). */
+export function chance(seed: number) {
+  let state = seed;
+  return <T>(from: readonly T[]): T => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return from[((mixed ^ (mixed >>> 14)) >>> 0) % from.length] as T;
+  };
+}

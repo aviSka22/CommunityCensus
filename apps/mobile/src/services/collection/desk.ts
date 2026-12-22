@@ -1,12 +1,12 @@
 import { dayInIndia, type FormDefinition } from '@/services/form-engine';
 import { RecordStoreError } from '@/services/record-store/trouble';
-import type { DraftContent } from '@/services/record-store/types';
+import type { DraftContent, Position } from '@/services/record-store/types';
 
 import type { Act } from './acts';
 import { problemsOn } from './checks';
 import type { Page } from './pages';
 import { givenOf, presetRespondent } from './people';
-import type { CollectionParts, CollectionRecords, CollectionState } from './types';
+import type { CollectionParts, CollectionRecords, CollectionState, QuestionAt } from './types';
 
 /** A typed answer is written down this long after the last key, or when its field is left. */
 export const TYPING_PAUSE_MS = 1000;
@@ -69,18 +69,18 @@ export interface Desk {
   show(content: DraftContent, change?: Partial<CollectionState>): void;
   /** The day in India, which also moves on while a form is open. */
   today(): string;
-  /** Written down as soon as all that came before it is. */
+  /** Written down as soon as all that came before it is, also what was still being typed. */
   keep(write: Write): void;
   /**
    * Shown at once, and written down at once, after what was still being typed: `kept`, where the
    * storage is told something else. An act that gives back what it was given is not written.
-   * `what` is the question that it answers.
+   * The draft then stands at the question that was answered, and stays where it stood for null.
    */
-  act(what: string, act: Act, kept?: Act): void;
+  act(question: QuestionAt | null, act: Act, kept?: Act): void;
   /** Shown at once, and written down after the pause, or when the member goes on. */
-  type(what: string, act: Act): void;
+  type(question: QuestionAt, act: Act): void;
   /** The field was left. */
-  endTyping(what: string): void;
+  endTyping(question: QuestionAt): void;
   /** What is still being typed is an answer too, before anything is decided on the answers. */
   settle(): Promise<boolean>;
   /** Closes the form. What is not on the storage yet is not waited for any more. */
@@ -109,6 +109,7 @@ export function createDesk(parts: CollectionParts): Desk {
   /** The text that is being typed, in one field at a time: all its letters since the last pause. */
   let typing: {
     readonly what: string;
+    readonly at: Position;
     readonly act: Act;
     readonly timer: ReturnType<typeof setTimeout>;
   } | null = null;
@@ -138,15 +139,25 @@ export function createDesk(parts: CollectionParts): Desk {
     return writing;
   }
 
-  function stopTyping(): Act | undefined {
-    clearTimeout(typing?.timer);
-    const act = typing?.act;
+  /** Where the draft stands with this answer. A change leaves it at Review, where it opens again. */
+  const standingAt = ({ at: code, person }: QuestionAt): Position => ({
+    page: state.isChanging ? 'review' : state.page,
+    person,
+    code,
+  });
+
+  const keepAct = (act: Act, at?: Position): void =>
+    desk.keep((records, draftId) => records.updateDraft(draftId, act, at));
+
+  function stopTyping() {
+    const stopped = typing;
+    clearTimeout(stopped?.timer);
     typing = null;
-    return act;
+    return stopped;
   }
   function endTyping(): void {
-    const act = stopTyping();
-    if (act !== undefined) desk.keep((records, draftId) => records.updateDraft(draftId, act));
+    const typed = stopTyping();
+    if (typed !== null) keepAct(typed.act, typed.at);
   }
   function dropUnwritten(): void {
     stopTyping();
@@ -154,7 +165,7 @@ export function createDesk(parts: CollectionParts): Desk {
   }
 
   /** An answer takes the problem of its own question away, and whoever goes takes theirs. */
-  function showAct(what: string, changed: DraftContent): void {
+  function showAct(what: string | null, changed: DraftContent): void {
     const isHere = (id: string | null) =>
       id === null || changed.persons.some((one) => one.id === id);
     const problems = state.problems.filter(
@@ -192,24 +203,26 @@ export function createDesk(parts: CollectionParts): Desk {
       waiting.push({ write: () => write(records, draftId), at: 'answer' });
       void writeDown();
     },
-    act(what, act, kept = act) {
+    act(question, act, kept = act) {
       const changed = act(content);
       if (changed === content) return;
-      showAct(what, changed);
-      desk.keep((records, draftId) => records.updateDraft(draftId, kept));
+      showAct(question && keyOf(question.at, question.person), changed);
+      keepAct(kept, question === null ? undefined : standingAt(question));
     },
-    type(what, act) {
+    type(question, act) {
+      const what = keyOf(question.at, question.person);
       if (typing?.what !== what) endTyping();
       showAct(what, act(content));
       const before = stopTyping();
       typing = {
         what,
-        act: before === undefined ? act : (given) => act(before(given)),
+        at: standingAt(question),
+        act: before === null ? act : (given) => act(before.act(given)),
         timer: setTimeout(endTyping, TYPING_PAUSE_MS),
       };
     },
-    endTyping(what) {
-      if (typing?.what === what) endTyping();
+    endTyping({ at, person }) {
+      if (typing?.what === keyOf(at, person)) endTyping();
     },
     settle() {
       endTyping();
@@ -229,7 +242,7 @@ export function createDesk(parts: CollectionParts): Desk {
     },
 
     enter(page, change = {}) {
-      if (page === 'respondent') desk.act(keyOf(page, null), presetRespondent(desk.today()));
+      if (page === 'respondent') desk.act(null, presetRespondent(desk.today()));
       const look = change.look ?? null;
       const [unfinished] = page === 'members' ? problemsOn(page, state, parts.lookups) : [];
       const openCard = page === 'members' ? (look?.person ?? unfinished?.person ?? null) : null;

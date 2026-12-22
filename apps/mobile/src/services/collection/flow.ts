@@ -1,10 +1,10 @@
 import { understands, usableVersion, type FormDefinition } from '@/services/form-engine';
 import { remembered } from '@/services/places';
-import type { Draft } from '@/services/record-store/types';
+import type { Draft, Position } from '@/services/record-store/types';
 
 import { isRefused, neighbours, problemsOn } from './checks';
 import { forget } from './consent';
-import { CLOSED, createDesk, isFull } from './desk';
+import { CLOSED, createDesk, isFull, type Desk } from './desk';
 import { withHeadOnce } from './head-member';
 import { createMembers } from './members';
 import { isPage, PAGES, type Page } from './pages';
@@ -21,6 +21,12 @@ export const LOW_SPACE_BYTES = 50_000_000;
 /** Not even the first page was answered. */
 const isUntouched = ({ atHome, answers, persons }: Draft): boolean =>
   atHome === null && persons.length === 0 && Object.keys(answers).length === 0;
+
+/** The page of a draft, and the question on it that was answered last. */
+function whereItStood({ page, person, code }: Position): Parameters<Desk['enter']> {
+  if (!isPage(page)) return ['meeting', { stage: 'form' }];
+  return [page, { stage: 'form', look: code === null ? null : { at: code, person } }];
+}
 
 /**
  * One household from the first question to the tick. Every answer is in the draft as it is given,
@@ -71,8 +77,8 @@ export function createCollection(parts: CollectionParts): Collection {
       if (records === null) throw new Error('No store is open.');
       const { draft, definition } =
         (wantsNew ? null : await unfinishedIn(records)) ?? (await newIn(records));
-      const { recordId: draftId, atHome, step, answers, persons, presets } = draft;
-      const page = isPage(step) ? step : 'meeting';
+      const { recordId: draftId, atHome, position, answers, persons, presets } = draft;
+      const page = isPage(position.page) ? position.page : 'meeting';
       // It is offered up to its page. Behind that one a draft without a place has none: another one
       // was half chosen when the form was left.
       const isOffered = PAGES.indexOf(page) <= PAGES.indexOf('place');
@@ -83,8 +89,8 @@ export function createCollection(parts: CollectionParts): Collection {
       desk.form = { records, draftId, definition, headId };
       desk.consentAt = draft.consentAt;
       desk.show({ answers, persons, presets }, { definition, atHome, place, lastSubCommunity });
-      desk.act('head', withHeadOnce(headId, desk.today()));
-      desk.enter(page, { stage: 'form' });
+      desk.act(null, withHeadOnce(headId, desk.today()));
+      desk.enter(...whereItStood(position));
       // The family said No, and that was cut off before the draft was erased.
       const { count_question: count } = definition.consent;
       if (page === 'review' && answers[count] !== 'yes') reviewing.change('consent', count);

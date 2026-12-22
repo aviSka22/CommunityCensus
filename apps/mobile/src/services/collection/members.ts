@@ -4,8 +4,6 @@ import type { Collection } from './types';
 
 /** A slip of the finger does not ask for a thousand cards (engineering default). */
 export const MOST_PEOPLE = 99;
-/** Who is in the family is no question of the form. */
-const PEOPLE = 'people';
 
 type Members = Pick<Collection, 'setPeople' | 'addPerson' | 'removePerson' | 'openCard'>;
 
@@ -13,11 +11,12 @@ type Members = Pick<Collection, 'setPeople' | 'addPerson' | 'removePerson' | 'op
 export function createMembers(desk: Desk): Members {
   function add(count: number): readonly string[] {
     const ids = Array.from({ length: count }, () => desk.parts.random.uuid());
-    desk.act(PEOPLE, addPeople(ids, desk.today()));
+    // Who is in the family is no question of the form.
+    desk.act(null, addPeople(ids, desk.today()));
     return ids;
   }
   function remove(ids: readonly string[]): void {
-    desk.act(PEOPLE, removePeople(ids));
+    desk.act(null, removePeople(ids));
     if (ids.includes(desk.state().openCard ?? '')) desk.set({ openCard: null });
   }
 
