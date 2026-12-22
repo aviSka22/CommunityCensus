@@ -6,7 +6,7 @@ One short file per architecture decision, with its reason. The master plan stays
 - **Owner requirement** means the owner's final revalidation brief asked for it.
 - **Engineering default** means planning chose it where the plan is silent; it stands until the owner overrules it.
 - **Assumption** means planning proposed it and the owner has not yet confirmed it.
-- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0054, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
+- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0055, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
 - Keep each file under about 40 lines.
 - The detailed designs live in [`docs/architecture/`](../architecture/system-overview.md). The records here say why each choice was made and what was rejected.
 
@@ -16,7 +16,7 @@ An invited member records a household on a phone with no network. The phone keep
 
 ## Index
 
-Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47). Records 0053 and 0054 were written the same day in the final sign-off review (PA-48 to PA-50).
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47). Records 0053 and 0054 were written the same day in the final sign-off review (PA-48 to PA-50). 0055 records the owner's decision of the same day, after the sign-off (PA-53).
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0039](0039-lean-server-load.md) | Lean server load: what phones report and what the server keeps | Owner requirement (PA-32); details are engineering defaults |
 | [0040](0040-household-first-sync-and-check-in-reports.md) | A household is sent first; the check-in stores a report, not an answer | Owner decision (PA-33); details are engineering defaults |
 | [0041](0041-sessions-that-never-interrupt-collection.md) | Sessions that never interrupt collection | Owner decision (PA-34); details are engineering defaults |
-| [0042](0042-adding-people-and-taking-access-away.md) | Easy to add, two to stop, a panel for objections | Owner decision (PA-37, PA-38); only adding and undo stand; the rest replaced by 0049 and 0050 |
+| [0042](0042-adding-people-and-taking-access-away.md) | Easy to add, two to stop, a panel for objections | Owner decision (PA-37, PA-38); only leaders' adding and undo stand; a sanchalaka's adding is replaced by 0055, the rest by 0049 and 0050 |
 | [0043](0043-the-lock-guards-saved-families-not-collecting.md) | The lock guards saved families and leaders' work, not collecting | Owner decision (PA-36); details are engineering defaults |
 | [0044](0044-the-desktop-application.md) | The later application is a read-only Electron desktop application | Owner decision (PA-40); details are engineering defaults |
 | [0045](0045-backend-foundations-for-the-desktop-before-collection.md) | Backend foundations for the desktop, built before collection | Owner requirement (PA-42, PA-43); details are engineering defaults |
@@ -74,3 +74,4 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0052](0052-a-file-that-will-not-open-is-set-aside.md) | A member's file that cannot be opened is set aside, and collection carries on | Owner decision (PA-47) |
 | [0053](0053-the-build-runs-unattended.md) | The build runs unattended | Owner requirement (PA-48, PA-49); mechanism is an engineering default |
 | [0054](0054-one-plain-server-per-environment-and-the-handover-package.md) | One plain Linux server per environment, set up by script; one handover package | Engineering default (PA-50) |
+| [0055](0055-a-leader-approves-a-helper-before-they-join.md) | A leader approves a sanchalaka's helper before they join | Owner decision (PA-53); details are engineering defaults |

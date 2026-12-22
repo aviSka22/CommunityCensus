@@ -126,7 +126,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 | Welcome and language | First start | Logo shape | Not applicable | Works (W) | Not applicable | Language applied at once; Continue |
 | Mobile number | Welcome; "Sign in again" | None | Field empty, Send code enabled | Strip; Send code says it needs network (N) | The server's sentence beside the field; the number is kept | Moves to OTP |
 | OTP | Mobile number | "Checking" on the button | Field empty | As above | Wrong code with tries left; expired or five tries used: "Send a new code" | Signed in; the gates go on |
-| This number is not invited | Mobile number | None | Not applicable | Not applicable | Not applicable | One sentence: ask your leader for an invitation; Try another number |
+| This number is not invited | Mobile number | None | Not applicable | Not applicable | Not applicable | One sentence: ask your leader for an invitation, or wait for a leader's approval if a sanchalaka added you (the same sentence for every refused number, PA-53); Try another number |
 
 - Welcome shows the placeholder mark and name, then two large choice rows, "ಕನ್ನಡ" first and "English", nothing chosen in advance. The choice is saved before Continue.
 - The OTP field is one field with platform autofill; the resend line counts down from 30, then 60.
@@ -252,6 +252,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-53 (owner's decision of 2026-12-22, after the sign-off): the not-invited sentence also covers a helper waiting for approval; the answer stays one and the same.
 - 2026-12-22: sign-off review (PA-51): `former_ids` for a member entered again; limits before eligibility.
 - 2026-12-22: sign-off review (PA-49, PA-51): address rule, rows lost in a restore, `verify_key`, iPhone job server; four headers.
 - 2026-12-22: updated for PA-45 (owner's decisions of 2026-12-22): `frozen` now means a locked owner; the behaviour is unchanged.

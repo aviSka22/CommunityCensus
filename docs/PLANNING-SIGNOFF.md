@@ -12,8 +12,8 @@ The record of the final planning review, made on 2026-12-22 at the owner's reque
 | Repository and build branch | `aviSka22/CommunityCensus`, branch `claude/project-thread-aszziu` |
 | Planning baseline | Commit `253f44a` on that branch. Everything in the plan is in that commit; the commit after it only writes this line. |
 | Master plan | `docs/master-plan.md`, as first committed in 3aa0192 (2026-12-19). Its text is unchanged since; dbb4b03 added only a two-line pointer to the amendments. |
-| Amendments | 52 rows, PA-01 to PA-52, in [plan-amendments](plan-amendments.md). An amendment wins where it differs from the plan. |
-| Decision records | 54, in [decisions/](decisions/README.md) |
+| Amendments | 53 rows, PA-01 to PA-53, in [plan-amendments](plan-amendments.md). An amendment wins where it differs from the plan. PA-53 was added after the sign-off (section 10). |
+| Decision records | 55, in [decisions/](decisions/README.md) |
 | Stages | 70, in 10 phases, with gates G1 to G4, all PLANNED ([ROADMAP](ROADMAP.md)) |
 | Readiness | **Category B: ready, with external dependencies listed in section 6.** What is needed from the owner before Stage 1 is in section 5. |
 
@@ -129,3 +129,12 @@ Apart from the first row, no engineering stage waits for any of these: each has 
 - Every relative link resolves, except in the archived earlier stage files under `docs/audits/2026-12-19-revalidation/earlier-stages/`, which are history.
 - Two further independent checks were made after the corrections (a new team's walk-through of "Proceed", and a cross-file consistency check); their findings are fixed in the baseline.
 - The master plan and the final draft: not edited.
+
+## 10. Changes after the sign-off
+
+The baseline and the reviews above are as of commit `253f44a`. Later changes to the plan are listed here, so the sign-off stays honest about what it covered.
+
+| Date | Change | Checked how |
+| --- | --- | --- |
+| 2026-12-22 | `main` moved up on the owner's word (section 2) | Read back from GitHub |
+| 2026-12-22 | PA-53, the owner's decision: a helper added by a sanchalaka joins only after one leader above approves ([ADR-0055](decisions/0055-a-leader-approves-a-helper-before-they-join.md)). Eight stage files, security.md, the screen map and one rule changed; three [A] criteria appended | `check_stages.py` and the link check rerun; one independent read of the change. The ten reviews of section 3 did not cover it |

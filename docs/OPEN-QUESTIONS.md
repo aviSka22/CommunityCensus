@@ -55,6 +55,7 @@ Defaults the owner may wish to look at, because each is a product choice made on
 | The minimum-version guard gives 14 days' notice before it disables Add household, except for a build that damages data | PA-34; S18 |
 | The three locked places stay open 15 minutes after an unlock; the app PIN exists only where the phone has no screen lock | PA-36; ADR-0043 |
 | Nothing limits how many helpers a member may add, at the owner's instruction; the adder may undo an addition alone for 30 days | PA-37; ADR-0042 |
+| A sanchalaka's helper waits for one leader's approval (owner's decision). Chosen for him, open to his review: the waiting person cannot sign in or collect; any leader above over that area decides, not only the nearest; a request never lapses; no reason is asked on "Do not approve"; a leader's own additions need no approval | PA-53; ADR-0055 |
 | One leader stops, moves or restores a member below them alone, at once; restoring releases together the households held because the member was off; when a district or state role ends, the leader names the taluk where the person stays a sanchalaka | PA-44; ADR-0049; S27, S38 |
 | Only an owner can be locked, by another owner, with no time limit; ending or replacing an owner is an operator command on the server, on the committee's written request | PA-45; ADR-0050; S41 |
 | The owners are told when one person stops more than 20 members within an hour; nothing is blocked. The leader directly above is told by one notice when a member's phone keeps a file aside | PA-44, PA-47; S41, S27 |

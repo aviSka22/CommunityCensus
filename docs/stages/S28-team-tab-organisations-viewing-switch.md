@@ -129,7 +129,7 @@ All Team screens fetch on open and keep answers in memory with their time. N unl
 
 - **Landing.** Rows only for the actions the member holds (generated action table). "Waiting for you": Held records (S27), Entries from outside the area, then rows added by S33 to S40. "Your area": Viewing switch here; overview rows from S34, the map from S36. "People": Members, Invite, Pending invitations, Organisations. Owners and the named super admin get the status row slot (S42).
 - **Members list.** Sections by area, names in order; never ordered by any figure. Row: photo or initials, name, role and area, "Asked to leave" where so (S34 adds households counted and "Not active"). Tabs: Active, Paused (the API state `switched_off`; PA-52). Windowed rendering.
-- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37), Call (only where a number is returned), Actions (S27's Member actions, each done by one leader in one step, PA-44; the words are "Pause access" and "Restore", the state reads "Paused", PA-52), "Records collected" only when `can_read_records`, and the activity list in words.
+- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37) and, where a leader approved the addition, "Approved by {name}" (PA-53), Call (only where a number is returned), Actions (S27's Member actions, each done by one leader in one step, PA-44; the words are "Pause access" and "Restore", the state reads "Paused", PA-52), "Records collected" only when `can_read_records`, and the activity list in words.
 - **Viewing switch.** For each area the member may set: the current switch, who set it and when, what lower levels see, and an On or Off choice through the risky-action sheet with a reason.
 - **A record in my area.** Review rows of S04; a top line "Read online. Not kept on this phone. This read is logged."; the action buttons the `can` map allows. Protected from screenshots. **Organisations**: add or rename in a sheet; lead chosen from the organisation's admins. **Invite**: an Organisation choice appears for role admin.
 - Keys under `team.landing.*`, `members.*`, `member.*`, `organisations.*`, `viewing.*`, `records.*`, `outOfArea.*`.
@@ -181,7 +181,7 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 - [A] In a sanchalaka's session the Team load marker stays unset; the tab shows for 5 of 7 roles.
 - [A] Screen checklist for Team landing, Members list, Member profile and activity, Organisations, Viewing switch, A record in my area and Entries from outside the area: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [F] A list of 500 members scrolls smoothly on the reference phone.
-- [A] Member profile shows who added the member and when, taken from the used invitation, for 3 of 3 fixture members, and shows none for a member entered by script (PA-37).
+- [A] Member profile shows who added the member and when, taken from the used invitation, for 3 of 3 fixture members, with who approved for the one a sanchalaka added (PA-53), and shows none for a member entered by script (PA-37).
 
 ## Completion conditions
 
@@ -235,6 +235,7 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-53 (owner's decision of 2026-12-22, after the sign-off): the profile shows who approved a helper. One criterion rewritten in place.
 - 2026-12-22: sign-off review (PA-52): "Pause access", "Restore" and "Paused" replace "Switched off" on screen.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): profile actions done by one leader; the owner lock named as S41's.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the members list and profile carry no last seen, waiting, not-seen or quiet fields; S17 is no longer a dependency (PA-29). Criterion 5 rewritten in place.

@@ -18,7 +18,7 @@ Requirement codes delivered here: QL9 (alerts and the daily digest; the audit tr
 
 **In scope.**
 - Push registration on the phone and the server; delivery through Firebase (Android) and Apple's service (iPhone); a stand-in receiver for CI; token lifecycle (SEC-13).
-- Push for every notice kind marked for it, including the kinds registered by S26, S33, S38, S39 and S40; fixed push titles per kind in both languages.
+- Push for every notice kind marked for it, including the kinds registered by S26, S33, S38, S39 and S40; fixed push titles per kind in both languages. S26's `helper_waiting` and `helper_decided` are marked for push, channel `general` (PA-53).
 - The security class: never muted by the app; its own Android channel.
 - Owner alerts: the alert kinds of Part 9 plus the owner lock and unlock, the refusal alarm and the S39 limit alert, raised from audit catalogue marks or from their own sources.
 - The reading alarm and the refusal alarm (security.md section 10); the owners' notice when one person switches off more than 20 members within 60 minutes. It blocks nothing and asks nobody to confirm (PA-44).
@@ -266,6 +266,7 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-53 (owner's decision of 2026-12-22, after the sign-off): push for the two helper-approval notices.
 - 2026-12-22: sign-off review (PA-45): an unlock no longer calls the release job.
 - 2026-12-22: final review fix for PA-45: an unlock releases no household by itself.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the owner lock replaces suspension; owner-change command added; switch-off notice blocks nothing.

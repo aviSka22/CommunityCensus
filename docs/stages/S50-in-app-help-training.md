@@ -108,7 +108,7 @@ Success states do not apply: these screens only inform.
 
 | # | Topic | Must say |
 | --- | --- | --- |
-| 1 | Install and sign in | Your leader shares the invitation link. Install from the store, choose the language, enter your own number, type the code, set a PIN only if your phone has no screen lock (PA-36). "This number is not invited": ask your leader. |
+| 1 | Install and sign in | Your leader shares the invitation link. Install from the store, choose the language, enter your own number, type the code, set a PIN only if your phone has no screen lock (PA-36). "This number is not invited": ask your leader. A helper added by a sanchalaka can sign in after a leader approves; the person who added you sees when (PA-53). |
 | 2 | Enrol a family | Add household; say where you are meeting the family; read the notice aloud; confirm the place (a hamlet that is missing: choose its main village); household; how many people; one card per person (PA-52), checking the answers already filled in; review; Save; give the family the reference; Add next household (PA-39). |
 | 3 | Unsent records and sync | Home shows how many families are not yet sent; Sync now; the four words Draft, On this phone, Sent, Needs attention ("Sent, with your leader" needs nothing from you, PA-34); reminders after 24 and 48 hours; removing the app or clearing its data destroys unsent families. |
 | 4 | Mistakes and corrections | Before a family is sent: Change. After: ask for a correction from the record. A family entered by mistake: the correction kind for a record that should not exist. An unfinished form can be discarded. After sending, a family is finished (OQ-29, option A, PA-39): a person found later is entered as a new entry; a wrong village: ask the leader, who withdraws the record so the household can be entered again. |
@@ -244,6 +244,7 @@ Success states do not apply: these screens only inform.
 
 Session log (newest first):
 
+- 2026-12-22: updated for PA-53 (owner's decision of 2026-12-22, after the sign-off): topic 1 says a helper waits for a leader's approval.
 - 2026-12-22: sign-off review (PA-52): training topic 2 says one card per person.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): a Help wording fix goes out with the next store build.
 - 2026-12-21, planning session, no code: updated for PA-34, PA-36, PA-39 (owner's decisions of 2026-12-21): help "?" on each form step; new flow in topic 2; OQ-29 option A. One criterion appended.

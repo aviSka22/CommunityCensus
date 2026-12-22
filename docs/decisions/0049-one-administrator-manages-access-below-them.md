@@ -14,7 +14,7 @@
 - **Restore.** One step by any leader who could have stopped that person. Roles return as they were. One job on the job table releases together the households held because the member was off. Households held for a lost or replaced phone, and households a leader has returned, still wait for a leader.
 - **The person is told** by one plain line on their phone's Home: access is paused, saved families are safe, speak to your leader.
 - **Many at once.** Nothing blocks it and nobody else confirms. The owners are told when one person stops more than 20 members within 60 minutes.
-- **Kept.** Any member adds a sanchalaka at once and may undo it for 30 days. A member asks to leave and one leader completes it. A member changes their own number with an OTP; a leader above may change it alone. Ending a leader role leaves a sanchalaka in that area.
+- **Kept.** Any member adds a sanchalaka at once and may undo it for 30 days. Changed 2026-12-22 (PA-53): a sanchalaka's own addition waits for one leader's approval; see [ADR-0055](0055-a-leader-approves-a-helper-before-they-join.md). A member asks to leave and one leader completes it. A member changes their own number with an OTP; a leader above may change it alone. Ending a leader role leaves a sanchalaka in that area.
 - **On the server.** Every rule is decided by the one permission check, from the matrix. Screens only hide what the server would refuse.
 
 ## Reason

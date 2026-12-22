@@ -2,7 +2,7 @@
 
 The first place to look for the current state. It is short on purpose: it holds the current position and the newest handoff note only. Older notes are in [progress-archive/](progress-archive/README.md). Status words are defined in [ROADMAP](ROADMAP.md).
 
-Last updated: 2026-12-22, by the planning session that made the final sign-off review (PA-48 to PA-52).
+Last updated: 2026-12-22, by the planning session that made the final sign-off review (PA-48 to PA-52) and then wrote in the owner's decision on helpers (PA-53).
 
 ## Where the project is
 
@@ -23,8 +23,8 @@ Last updated: 2026-12-22, by the planning session that made the final sign-off r
 | Part | Where |
 | --- | --- |
 | Six audits of the first plans; the second and third independent audits of the revised set, and a check of the third audit's fixes | [audits/](audits/2026-12-21-third-audit/README.md); TRACEABILITY sections 9 and 10 |
-| 52 recorded changes to the master plan, each with its reason; the plan's own text unchanged. PA-29 to PA-39 are the owner's decisions of 2026-12-21; PA-40 to PA-43 plan the desktop application from his message of the same evening; PA-44 to PA-47 are his final decisions of 2026-12-22; PA-48 to PA-52 come from the final sign-off review of the same day | [plan-amendments](plan-amendments.md) |
-| Thirteen architecture documents (four for the desktop); decision records 0017 to 0054 | [architecture/](architecture/system-overview.md), [decisions/](decisions/README.md) |
+| 53 recorded changes to the master plan, each with its reason; the plan's own text unchanged. PA-29 to PA-39 are the owner's decisions of 2026-12-21; PA-40 to PA-43 plan the desktop application from his message of the same evening; PA-44 to PA-47 are his final decisions of 2026-12-22; PA-48 to PA-52 come from the final sign-off review of the same day; PA-53 is his decision after it (a leader approves a sanchalaka's helper) | [plan-amendments](plan-amendments.md) |
+| Thirteen architecture documents (four for the desktop); decision records 0017 to 0055 | [architecture/](architecture/system-overview.md), [decisions/](decisions/README.md) |
 | 70 stages in roadmap order; four release gates (G4: the desktop application on live data) | [ROADMAP](ROADMAP.md), [stages/](stages/README.md) |
 | 285 checks that need people, phones or real accounts, and 38 inputs, each under the gate that needs it | [FIELD-VERIFICATION](FIELD-VERIFICATION.md) |
 | Every requirement traced to the stages and criteria that deliver it | [TRACEABILITY](TRACEABILITY.md) |
@@ -82,6 +82,7 @@ CLAUDE.md, then ROADMAP (its "How work proceeds" is the session routine), then t
 - Git audit: three remote branches; the history is one line with no merges; `main` (3aa0192) and `claude/intelligent-babbage-8i8ocj` (fb45874, pull request 1) are both contained in the build branch; no commit exists anywhere that it lacks.
 - Completed: ten independent reviews (architecture, database, security, older users, testing, deployment, unattended running, and every stage file read one by one); PA-48 to PA-52 with decision records [0053](decisions/0053-the-build-runs-unattended.md) and [0054](decisions/0054-one-plain-server-per-environment-and-the-handover-package.md); the session routine in ROADMAP; this ledger's fixed parts; 54 stage files, the architecture documents and the rules corrected; two independent checks of the result, and their findings fixed; [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md) written.
 - Tests run: `check_stages.py` 70 of 70, 0 problems. `build_codes.py` and `--ids` equal TRACEABILITY sections 1 and 8. FIELD-VERIFICATION regenerated with no row ID changed. Counts are in PLANNING-SIGNOFF. Nothing is built, so nothing is measured.
+- After the sign-off, the same day: the owner asked that a helper added by a sanchalaka join only after a leader above approves. Written in as PA-53 with [ADR-0055](decisions/0055-a-leader-approves-a-helper-before-they-join.md); S05, S22, S24, S26, S28, S41, S50 and S52 changed; three [A] criteria appended (S24 two, S26 one). This reverses PA-37's "no approval" for a sanchalaka's own additions only.
 - Stopping point: nothing is half-written. The commit and its push are confirmed in the report to the owner, not here.
 - New questions: none. New inputs: IN-G1-15, IN-G1-16, IN-G2-12. New rows: FV-S57-12, FV-S70-16, FV-S70-17.
 - First action for the next session: read CLAUDE.md, ROADMAP and this ledger. If the owner's instruction to begin Stage 1 is quoted above, start S01; if not, say so and stop.

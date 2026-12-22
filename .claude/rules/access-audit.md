@@ -28,7 +28,7 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 - Where the matrix and the plan's prose differ, the matrix wins. The readings are in security.md section 6.
 - A route the matrix does not list gets a row by the derived-row rules in security.md section 6. Changing a cell of the master plan's own matrix needs the owner.
 - An assignment is one role over one area with start and end dates. A person can hold several.
-- Each level manages only the levels below it, inside its own area. Exception: any member may add a sanchalaka in their own area (PA-37). One leader stops, restores, moves or ends a role of a member below them, alone, in one step (PA-44). Nobody acts on themselves or on the same level. No ordinary route acts on an owner; a different owner may lock one (PA-45). See security.md section 6.
+- Each level manages only the levels below it, inside its own area. Exception: any member may add a sanchalaka in their own area (PA-37); a sanchalaka's addition takes effect only when a leader above over that area approves it (PA-53). One leader stops, restores, moves or ends a role of a member below them, alone, in one step (PA-44). Nobody acts on themselves or on the same level. No ordinary route acts on an owner; a different owner may lock one (PA-45). See security.md section 6.
 - Nobody sees the statewide picture except owners, super admins and the data team's totals.
 - The viewing switch governs browsing only. A read that belongs to a review task follows that task's own row and is logged with the task ID.
 - The permissions reserved for the desktop application exist in the model and stay switched off until S58, which switches them on for desk sessions only.

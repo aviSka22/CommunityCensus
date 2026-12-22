@@ -41,7 +41,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
 | Home (profile row, Add household, second button "Add a helper" or "Add people" for leaders, own count as thanks, waiting count, needs-attention line, important announcement, reminders) | All | Tab | W | S18; profile row completed in S25; second button in S24 |
-| + Add a helper (number typed or from contacts, Add, Share; own invitations below it; no passcode, approval or limit, PA-37) | All | Home second button | N | S24 |
+| + Add a helper (number typed or from contacts, Add, Share; own invitations below it, each with its state in words; no passcode or limit, PA-37; a sanchalaka's addition waits for a leader's approval, PA-53) | All | Home second button | N | S24 |
 | Sync details | All | Home waiting count | W | S18 |
 | Update available or required (driven by the latest and minimum build in the check-in; its button opens the store, PA-46; when required, a dated notice, then a grace period before Add household stops, PA-34) | All | Start-up gate; Home | W | S18 |
 
@@ -109,7 +109,7 @@ Opening the tab asks for an unlock (PA-36; S19). The landing has three fixed gro
 | Member profile and activity | L and above | Members list | N | S28 |
 | + Member actions (Pause access, Restore, give or end a role, move, replace a leader, change a number, lost phone; undo your own addition within 30 days). One leader above the member does it alone, in one step (PA-44) | L and above | Member profile | N | S27 |
 | Invite | L and above | Home second button "Add people"; Landing; taluk card | N | S24 |
-| Pending invitations | L and above | Landing | N | S24 |
+| Pending invitations ("Waiting for your approval" first: Approve, Do not approve, one tap each, PA-53) | L and above | Landing | N | S24 |
 | Organisations | S | Landing | N | S28 |
 | + Viewing switch | A and above | Area overview | N | S28 |
 | + A record in my area | Per the matrix | Members list; a review task | N | S28 |
@@ -154,6 +154,8 @@ Opening it asks for an unlock (PA-36; S19).
 | Correction decided | That record in My entries |
 | New form version | Inbox item |
 | New phone or security alert | Inbox item |
+| A helper waits for approval (leaders) | Pending invitations |
+| A helper was approved or not approved (the adder) | Add a helper |
 | Approval waiting | Approvals |
 | Your access is paused (PA-44) | Inbox item, with no button: access is paused, your saved families are safe, please speak to your leader |
 | Announcement | Inbox item |
