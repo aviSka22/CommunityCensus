@@ -196,16 +196,26 @@ def test_only_what_the_server_makes_a_phone_wait_leaves_less_for_the_locks(
 
 
 def test_a_lock_on_the_register_is_not_the_records_fault(sync_world: SyncWorld) -> None:
-    """Inside the savepoint too: a wait that is over makes the record busy, never unreadable."""
+    """Inside the savepoint too: a wait that is over makes the record busy, never unreadable. Only
+    its people are locked here, so the row of an unreadable record would go in.
+    """
     sender = sync_world.senders[0]
-    (record,) = sender.records(1)
+    first, record = sender.records(2)
+    sender.answers(first)
+    before = sync_world.counts()
     sync_world.set("sync_lock_wait_ms", 100)
     with psycopg.connect(sync_world.database.admin) as other:
-        other.execute("LOCK TABLE person_version IN EXCLUSIVE MODE")
+        other.execute(
+            "INSERT INTO person (id, household_id, position, status, version)"
+            " VALUES (%s, %s, 99, 'active', 1)",
+            (json.loads(record.payload)["persons"][0]["id"], first.record_id),
+        )
         (answer,) = sender.answers(record)
+        other.rollback()
     assert (answer["answer"], answer["reason"]) == ("try_later", "busy")
-    assert sync_world.counts() == NOTHING
+    assert sync_world.counts() == before
     assert sync_world.audited() == []
+    assert [answer["answer"] for answer in sender.answers(record)] == ["received"]
 
 
 def test_a_fault_in_one_record_rolls_back_that_record_alone(sync_world: SyncWorld) -> None:

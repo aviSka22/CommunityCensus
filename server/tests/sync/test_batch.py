@@ -30,8 +30,10 @@ def carrying(record: Record, payload: bytes) -> Record:
 
 
 def test_a_good_record_is_stored_once_and_signed_for(sync_world: SyncWorld) -> None:
+    """Its second revision, after a restore: a 1 that stands anywhere by habit would be wrong."""
     sender = sync_world.senders[0]
-    (record,) = sender.records(1)
+    record = sender.record(0, rev=2)
+    sync_world.as_admin("UPDATE ledger_head SET last_no = last_no + 1, epoch = 3")
     persons = len(json.loads(record.payload)["persons"])
     (answer,) = sender.answers(record)
 
@@ -47,15 +49,16 @@ def test_a_good_record_is_stored_once_and_signed_for(sync_world: SyncWorld) -> N
         "SELECT record_id, rev, payload, payload_hash, member_id, device_id, form_version,"
         " received_at, ledger_no, auth_mode, arrival_hold_reason, erased FROM submission"
     ) == (
-        record.record_id, 1, record.payload, record.payload_hash, *who, 1, at,
+        record.record_id, 2, record.payload, record.payload_hash, *who, 1, at,
         receipt["ledger_no"], "session", None, False,
     )  # fmt: skip
+    assert (receipt["rev"], receipt["ledger_epoch"]) == (2, 3)
     assert sync_world.one(
         "SELECT ledger_no, epoch, event_type, subject_id, content_hash, actor_type, actor_id, at"
         " FROM ledger_entry"
     ) == (
-        receipt["ledger_no"], receipt["ledger_epoch"], "submission.received", record.record_id,
-        record.payload_hash, "member", sender.phone.member_id, at,
+        receipt["ledger_no"], 3, "submission.received", record.record_id, record.payload_hash,
+        "member", sender.phone.member_id, at,
     )  # fmt: skip
     assert sync_world.one(
         "SELECT signature, answer, hold_reason, member_id, device_id FROM receipt_log"
