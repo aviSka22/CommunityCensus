@@ -26,6 +26,9 @@
 | PostgreSQL; PostGIS | 18; 3.6. The pair the three large hosts with an Indian region list for their PostgreSQL service (Amazon RDS 3.6.3, Google Cloud SQL 3.6.4, Azure 3.6.4, by web search on the day; the Indian region itself is checked with the provider checklist, D14). PostgreSQL 17 is split between PostGIS 3.5 and 3.6 | The image digest in `tools/dev/db-image` |
 | Android | Compile level 37, target 36, floor 24; build tools 37.0.0; NDK 27.1.12297006; Gradle 9.4.1; JDK 17 | `app.config.ts`; the SDK's own template; the workflows |
 | iPhone | Floor 16.4; Xcode 26.6 | `app.config.ts`; the workflows |
+| Native libraries (all from the SDK's own installer; versions in the lockfile) | `expo-application`, `-background-task`, `-build-properties`, `-constants`, `-contacts`, `-crypto`, `-dev-client`, `-device`, `-file-system`, `-font`, `-image-manipulator`, `-image-picker`, `-linking`, `-local-authentication`, `-localization`, `-location`, `-network`, `-notifications`, `-router`, `-screen-capture`, `-secure-store`, `-splash-screen`, `-sqlite` (SQLCipher on, full-text search off: ADR-0036), `-status-bar`, `-system-ui`, `-task-manager`; `react-native-safe-area-context`, `-screens`, `-svg` | `apps/mobile/package.json` |
+| Left out of the binary | Gesture Handler, Reanimated and Worklets. npm installs them as peers of the router's drawer, which the app never uses (no side menu); leaving them out keeps the download smaller and the build shorter | `expo.autolinking.exclude` in `package.json` |
+| Signature check | `@noble/curves` 2.5.2, plain TypeScript | `package.json` |
 | CI machines | GitHub Actions; `ubuntu-24.04`, and `macos-26` for the iPhone job. Emulator images are added here when activity 16 proves them | `.github/workflows/` |
 
 ## Reason

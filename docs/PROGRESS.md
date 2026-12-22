@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S01: activities 1 and 2 done; activity 3 (app shell with three variants) in hand. |
+| Stage and activity | S01: activities 1 to 6 and 8 done (activity 7, the network line on an emulator, is proven in CI with activity 16); activity 9 (server skeleton) in hand. |
 | Last green commit and CI run | None yet (no code, no CI). |
 
 ## Next action
 
-[S01](stages/S01-repo-toolchain-ci.md), activity 3, by ROADMAP's "How work proceeds".
+[S01](stages/S01-repo-toolchain-ci.md), activity 9 (server skeleton), then 10 to 15; 7 is closed by the first green phone run of activity 16.
 
 ## Open defects
 

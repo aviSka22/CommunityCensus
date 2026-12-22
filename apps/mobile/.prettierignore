@@ -1,0 +1,7 @@
+android/
+ios/
+dist/
+coverage/
+.expo/
+package-lock.json
+src/network/generated/

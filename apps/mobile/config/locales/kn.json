@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಫೋಟೋ ತೆಗೆಯಲು. ಇದು ಕಡ್ಡಾಯವಲ್ಲ.",
+    "NSContactsUsageDescription": "ನೀವು ಸೇರಿಸುವ ವ್ಯಕ್ತಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಲು.",
+    "NSFaceIDUsageDescription": "ಉಳಿಸಿದ ಕುಟುಂಬಗಳ ವಿವರವನ್ನು ನಿಮ್ಮ ಮುಖ ಗುರುತಿನಿಂದ ತೆರೆಯಲು.",
+    "NSLocationWhenInUseUsageDescription": "ಕುಟುಂಬವನ್ನು ಸೇರಿಸುವಾಗ ಮಾತ್ರ, ಆ ಮನೆ ಇರುವ ಸ್ಥಳವನ್ನು ದಾಖಲಿಸಲು.",
+    "NSPhotoLibraryUsageDescription": "ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಫೋಟೋ ಆಯ್ಕೆ ಮಾಡಲು. ಇದು ಕಡ್ಡಾಯವಲ್ಲ."
+  }
+}

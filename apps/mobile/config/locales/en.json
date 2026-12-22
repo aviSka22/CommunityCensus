@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "To take your own profile photo. It is optional.",
+    "NSContactsUsageDescription": "To pick the mobile number of the person you are adding.",
+    "NSFaceIDUsageDescription": "To open saved families with your face.",
+    "NSLocationWhenInUseUsageDescription": "To note where a house is, only while you are adding that family.",
+    "NSPhotoLibraryUsageDescription": "To choose your own profile photo. It is optional."
+  }
+}

@@ -1,0 +1,1 @@
+The sentences the phone itself shows when it asks for a permission. The Kannada here was written by a session and is **awaiting review** by a native reader (OQ-16). S04 adds these files to `tools/i18n/sources.yaml`.

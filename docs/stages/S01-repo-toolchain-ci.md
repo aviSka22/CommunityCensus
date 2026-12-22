@@ -263,12 +263,12 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 - [x] 1 Facts checked and ADR-0028 written
 - [x] 2 Layout
-- [ ] 3 App shell with three variants
-- [ ] 4 Native libraries
-- [ ] 5 No update client: the check
-- [ ] 6 Placeholder screen and toolchain check
+- [x] 3 App shell with three variants
+- [x] 4 Native libraries
+- [x] 5 No update client: the check
+- [x] 6 Placeholder screen and toolchain check
 - [ ] 7 Network state proven
-- [ ] 8 App quality tools
+- [x] 8 App quality tools
 - [ ] 9 Server skeleton
 - [ ] 10 Typed configuration
 - [ ] 11 Health, errors, logs
