@@ -1,76 +1,89 @@
 #!/usr/bin/env bash
-# For a few hours only: looks at a running emulator with the app of an earlier phone run on it.
+# For a few hours only: takes the network away and gives it back, starts Maestro at once, and says
+# where Maestro stands when it does not begin.
 #
-#   .github/phone-trial/trial old|new out/android
+#   .github/phone-trial/trial old out/android
 set -uo pipefail
-which="$1"
 builds="$(cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 app=org.example.communitycensus.preview
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
 
-texts() {
+line() {
   adb shell uiautomator dump /data/local/tmp/window.xml >/dev/null 2>&1
-  adb shell cat /data/local/tmp/window.xml | tr '>' '\n' |
-    grep -E 'check-|state-offline|resource-id="(toolchain|gallery|welcome)"' |
-    sed -E 's/.*text="([^"]*)" resource-id="([^"]*)".*bounds="([^"]*)".*/  \2 | \1 | \3/'
+  adb shell cat /data/local/tmp/window.xml | tr '>' '\n' | grep -oE 'text="Network: [a-z]+' | head -1
 }
-network_line() { texts | grep -E 'check-network' || echo "  no line"; }
+until_says() {
+  local from=$SECONDS
+  until [[ "$(line)" == *"$1"* ]]; do ((SECONDS - from > 20)) && echo "  never $1" && return; done
+  echo "  $1 after $((SECONDS - from)) s"
+}
+
+# A new connection to the emulator's own port, as Maestro makes one. `adb` itself keeps an old one.
+greet() {
+  python3 - <<'PY'
+import socket, struct, time
+began = time.time()
+body = b"host::\0"
+head = struct.pack("<6I", 0x4E584E43, 0x01000000, 4096, len(body), sum(body), 0x4E584E43 ^ 0xFFFFFFFF)
+try:
+    with socket.create_connection(("localhost", 5555), 5) as one:
+        one.settimeout(5)
+        one.sendall(head + body)
+        print(f"  a new connection is answered with {one.recv(24)[:4]} after {time.time() - began:.1f} s")
+except OSError as error:
+    print(f"  a new connection is not answered: {error!r} after {time.time() - began:.1f} s")
+PY
+}
+
+# start <flow> <file for its words>: true when the flow has begun within a minute.
+start() {
+  "$maestro" test --env "APP_ID=$app" --debug-output "$builds/trial" "$root/apps/mobile/e2e/$1" \
+    >"$2" 2>&1 &
+  started=$!
+  local from=$SECONDS
+  while kill -0 "$started" 2>/dev/null; do
+    grep -q "Running on" "$2" && echo "  Maestro began after $((SECONDS - from)) s" && return 0
+    ((SECONDS - from > 60)) && return 1
+    sleep 1
+  done
+  echo "  Maestro ended after $((SECONDS - from)) s" && return 0
+}
 
 adb install -r "$builds/preview-emulator.apk"
-adb shell wm size
-adb shell wm density
-adb shell df /data
-adb shell am start -W -n "$app/.MainActivity" | tail -4
-sleep 12
-adb shell am start -W -a android.intent.action.VIEW -d "$app://toolchain" "$app" | tail -3
-sleep 8
-for page in 1 2 3 4 5; do
-  echo "== toolchain, page $page"
-  texts
-  adb shell input swipe 160 420 160 160 400
-  sleep 1
+adb shell ip addr show | grep -E "inet |state" | cut -c1-120
+greet
+for round in $(seq 1 14); do
+  echo "== round $round"
+  words="$(mktemp)"
+  start android/network.yaml "$words" || echo "  hangs before the network was touched"
+  wait "$started"
+  "$root/tools/phone/airplane" on
+  until_says off
+  "$root/tools/phone/airplane" off
+  until_says on
+  greet
+  if ((round % 2)); then flow=android/gallery.yaml; else flow=android/network.yaml; fi
+  if start "$flow" "$words"; then
+    wait "$started"
+    tail -3 "$words" | cut -c1-160
+  else
+    echo "  HANGS with $flow. Its words so far:"
+    cat "$words" | cut -c1-200
+    greet
+    adb devices -l
+    adb shell ip addr show | grep -E "inet |state" | cut -c1-120
+    adb shell ps | grep -iE "maestro|adbd|uiautomator|app_process" | cut -c1-120
+    java="$(pgrep -f 'maestro.cli' | head -1)"
+    echo "  java is $java"
+    "$JAVA_HOME/bin/jstack" "$java" | grep -vE "^\s+- (locked|None)" |
+      awk 'BEGIN{RS="";ORS="\n\n"} /maestro|dadb|okio|grpc|"main"/' | cut -c1-170 | head -150
+    find "$builds/trial" "$HOME/.maestro" -name "maestro.log" -mmin -5 -print -exec tail -25 {} \; | cut -c1-220
+    pkill -f 'maestro.cli'
+    wait "$started"
+    echo "  once more:"
+    if start "$flow" "$words"; then wait "$started"; else echo "  HANGS again"; pkill -f 'maestro.cli'; fi
+  fi
 done
-echo "== the network goes, asked by hand"
-adb shell dumpsys connectivity | tr -d '\r' | grep -E 'NetworkAgentInfo|Active default' | cut -c1-200 | head -5
-if [[ "$which" == old ]]; then
-  adb shell settings put global airplane_mode_on 1
-  adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true 2>&1 | tail -2
-  adb shell su root am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true 2>&1 | tail -2
-else
-  adb shell cmd connectivity airplane-mode enable
-fi
-from=$SECONDS
-for _ in $(seq 1 12); do
-  echo "$((SECONDS - from)) s: $(network_line)"
-  adb shell dumpsys connectivity | tr -d '\r' | grep -E 'Active default' | cut -c1-120
-  sleep 1
-done
-if [[ "$which" == old ]]; then
-  adb shell settings put global airplane_mode_on 0
-  adb shell su root am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false 2>&1 | tail -1
-else
-  adb shell cmd connectivity airplane-mode disable
-fi
-from=$SECONDS
-for _ in $(seq 1 10); do
-  echo "$((SECONDS - from)) s: $(network_line)"
-  sleep 1
-done
-cd "$root/apps/mobile" || exit 1
-for flow in e2e/smoke.yaml e2e/android/network.yaml e2e/android/gallery.yaml; do
-  echo "== $flow"
-  "$maestro" test --env "APP_ID=$app" --debug-output "$builds/trial" "$flow" 2>&1 | tail -45
-  texts
-done
-"$root/.github/phone-trial/flow-failures" "$builds/trial"
-if [[ "$which" == new ]]; then
-  adb shell wm size 1080x2400
-  adb shell wm size
-  adb shell wm size 540x3840
-  adb shell wm size
-  adb shell wm size reset
-  "$root/tools/phone/screens" phone "$app" out/screens 2>&1 | tail -60
-fi
 exit 0

@@ -1,4 +1,4 @@
-# For a few hours only: the app of an earlier phone run on both emulators, without building it again.
+# For a few hours only: the app of an earlier phone run on Android 7, without building it again.
 name: phone-trial
 
 on:
@@ -11,24 +11,9 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  FROM_RUN: "51149152528"
+  FROM_RUN: "51158569938"
 
 jobs:
-  look:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: |
-          gh run download "$FROM_RUN" -n android -D out/android
-          find out/android -type f | head -60
-          unzip -l out/android/preview-emulator.apk | grep -iE "font|ttf"
-          .github/phone-trial/flow-failures out/android
-          file="$(find out/android -name 'commands*smoke*.json' | head -1)"
-          python3 -c "import json,sys; s=json.load(open(sys.argv[1])); print(json.dumps(s[-1])[:3000])" "$file"
-
   phone:
     name: ${{ matrix.which }}
     runs-on: ubuntu-24.04
@@ -40,10 +25,6 @@ jobs:
           - which: old
             api: "24"
             options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          - which: new
-            api: "37.2"
-            profile: pixel_6
-            options: -no-window -memory 4096 -gpu swiftshader_indirect -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator -no-snapshot -noaudio -no-boot-anim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
