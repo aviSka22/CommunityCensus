@@ -4,6 +4,7 @@ import {
   StyleSheet,
   type AccessibilityRole,
   type AccessibilityState,
+  type GestureResponderEvent,
   type PressableInstance,
   type StyleProp,
   type ViewStyle,
@@ -21,7 +22,7 @@ export interface AppPressableProps {
   readonly name: Words;
   readonly role?: AccessibilityRole;
   readonly state?: AccessibilityState;
-  readonly onPress: () => void;
+  readonly onPress: (event: GestureResponderEvent) => void;
   readonly disabled?: boolean;
   readonly style?: StyleProp<ViewStyle>;
   /** The ground while a finger is on it. */

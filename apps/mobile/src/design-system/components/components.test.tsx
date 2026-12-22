@@ -28,10 +28,11 @@ import { RecordComparison } from './records/RecordComparison';
 
 const nothing = () => undefined;
 
+// Time goes on between two taps, from one test to the next too. `second-tap.test.ts` tests two in
+// a hurry.
+let now = 0;
 beforeEach(async () => {
   await act(() => choose({ language: 'en', theme: 'light', textSize: 'normal' }));
-  // Time goes on between two taps. `second-tap.test.ts` tests two in a hurry.
-  let now = 0;
   jest.spyOn(performance, 'now').mockImplementation(() => (now += SECOND_TAP_MS));
 });
 afterEach(() => jest.restoreAllMocks());
@@ -103,6 +104,18 @@ describe('choices', () => {
     await userEvent.press(screen.getByRole('checkbox', { name: 'Tuesday' }));
     await userEvent.press(screen.getByRole('checkbox', { name: 'Monday' }));
     expect(changed.mock.calls).toEqual([[['monday', 'tuesday']], [[]]]);
+  });
+
+  it('several answers: takes every tap, for the page stays where it is', async () => {
+    const changed = jest.fn();
+    await renderIn(
+      {},
+      <TickRows label="gallery.days" options={DAYS} value={[]} onChange={changed} />,
+    );
+    jest.spyOn(performance, 'now').mockReturnValue(0);
+    await userEvent.press(screen.getByRole('checkbox', { name: 'Monday' }));
+    await userEvent.press(screen.getByRole('checkbox', { name: 'Tuesday' }));
+    expect(changed.mock.calls).toEqual([[['monday']], [['tuesday']]]);
   });
 
   it('a long list: recent picks first, then what the search finds, then the choice', async () => {

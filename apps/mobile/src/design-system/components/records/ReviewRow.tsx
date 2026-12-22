@@ -5,6 +5,7 @@ import { useSpoken, type Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space } from '../../tokens';
 
@@ -22,7 +23,7 @@ export function ReviewRow({ question, answer, onChange, testID }: ReviewRowProps
   return (
     <AppPressable
       name={spoken(question, answer, 'glossary.change')}
-      onPress={onChange}
+      onPress={onceForTwo(onChange, ANYWHERE)}
       testID={testID}
       style={[styles.row, { borderBottomColor: color.border }]}
     >

@@ -44,12 +44,12 @@ async function savedContent(): Promise<unknown> {
 }
 /** One answer of one question: several questions on a page have a Yes. */
 const answer = (code: string, option: string) =>
-  user.press(within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`));
+  tap(within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`));
 
 async function pickPlace(...choices: (readonly [level: string, name: string])[]) {
   for (const [level, name] of choices) {
     await press(`place-${level}`);
-    await user.press(screen.getByRole('radio', { name }));
+    await tap(screen.getByRole('radio', { name }));
   }
 }
 const FIRST_VILLAGE = [
@@ -172,6 +172,50 @@ describe('a household', () => {
     await twice('save', 'done');
     expect(app.getPathname()).toBe('/household');
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0002');
+  });
+
+  it('takes no answer from the second tap of a double tap', async () => {
+    await openHome();
+    await press('add-household');
+    await press('choice-yes');
+    await press('next');
+    const row = (code: string, option: string) =>
+      within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`);
+    // On a phone the page has moved by then, and the next question stands under the finger.
+    await tap(row('consent_count', 'yes'));
+    await user.press(row('consent_contact', 'yes'));
+    expect(row('consent_count', 'yes')).toBeChecked();
+    expect(row('consent_contact', 'yes')).not.toBeChecked();
+    await tap(row('consent_contact', 'no'));
+    await press('next');
+    // The list opens over the page.
+    await press('place-district');
+    await user.press(screen.getByRole('radio', { name: 'Sample district 1' }));
+    expect(screen.getByTestId('picker-search')).toBeOnTheScreen();
+    await tap(screen.getByRole('radio', { name: 'Sample district 1' }));
+    expect(screen.getByTestId('place-district')).toHaveTextContent(/Sample district 1/);
+    await pickPlace(...FIRST_VILLAGE.slice(1));
+    await press('next');
+    await fillHousehold();
+    await press('review-ration_card');
+    await user.press(row('ration_card', 'apl'));
+    expect(row('ration_card', 'bpl')).toBeChecked();
+    await press('next');
+    expect(screen.getByTestId('review-ration_card')).toHaveAccessibleName(/, BPL, Change$/);
+  });
+
+  it('takes Next right after an answer', async () => {
+    await openHome();
+    await press('add-household');
+    await act(() => jest.advanceTimersByTimeAsync(1000));
+    // A finger for each, as whoever has filled in many forms does it: soon, but on two spots.
+    const tapAt = (testID: string, pageY: number) =>
+      fireEvent.press(screen.getByTestId(testID), { nativeEvent: { pageX: 180, pageY } });
+    await tapAt('choice-yes', 300);
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    await tapAt('next', 580);
+    await act(() => jest.advanceTimersByTimeAsync(100));
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
   });
 
   it('starts the next one with the place of the last, which can be changed', async () => {

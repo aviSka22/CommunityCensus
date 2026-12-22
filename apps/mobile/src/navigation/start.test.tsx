@@ -11,6 +11,7 @@ import {
   press,
   running,
   signInOn,
+  tap,
   type,
   user,
 } from '@/dev/whole-app';
@@ -57,7 +58,7 @@ describe('a first run', () => {
       await go(address);
       expect(app.getPathname()).toBe('/welcome');
     }
-    await user.press(screen.getByRole('radio', { name: 'English' }));
+    await tap(screen.getByRole('radio', { name: 'English' }));
     expect(screen.getByText('Choose your language')).toBeOnTheScreen();
     expect(screen.queryByText('Choose a language first.')).toBeNull();
     await press('continue');

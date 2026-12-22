@@ -8,6 +8,7 @@ import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
 import { Question, type QuestionProps } from '../../base/Question';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
 import { useAppearance } from '../../theme/appearance';
 import { shape, size, space } from '../../tokens';
@@ -80,7 +81,7 @@ export function SearchPicker<Id extends string>({
     <Question {...question}>
       <AppPressable
         name={spoken(question.label, value?.words)}
-        onPress={() => setOpen(true)}
+        onPress={onceForTwo(() => setOpen(true), ANYWHERE)}
         testID={testID}
         style={[styles.field, { borderColor: color.border }]}
       >

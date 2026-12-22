@@ -107,7 +107,7 @@ export async function signInOn(phone: Phone, member: string, mobile = ANNA, more
 }
 
 export const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
-/** A tap by itself: a button takes none that comes in a hurry after another button's. */
+/** A tap by itself: a button or an answer takes none that comes in a hurry after another. */
 export async function tap(element: Parameters<typeof user.press>[0]) {
   // The clock begins anew with every app that is opened, so the last tap is told to be now.
   onceForTwo(() => undefined)();

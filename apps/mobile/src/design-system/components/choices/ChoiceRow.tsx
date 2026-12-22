@@ -6,6 +6,7 @@ import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
 import { Question, type QuestionProps } from '../../base/Question';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import type { IconName } from '../../icons/paths';
 import { useAppearance } from '../../theme/appearance';
 import { shape, size, space } from '../../tokens';
@@ -58,9 +59,16 @@ function MarkedRow({
   );
 }
 
-/** One answer of a question that takes one. */
-export function ChoiceRow(props: MarkedRowProps) {
-  return <MarkedRow role="radio" marks={{ on: 'radioOn', off: 'radioOff' }} {...props} />;
+/** One answer of a question that takes one. The page then moves on to the next question. */
+export function ChoiceRow({ onPress, ...props }: MarkedRowProps) {
+  return (
+    <MarkedRow
+      role="radio"
+      marks={{ on: 'radioOn', off: 'radioOff' }}
+      onPress={onceForTwo(onPress, ANYWHERE)}
+      {...props}
+    />
+  );
 }
 
 /** One answer of a question that takes several. */
