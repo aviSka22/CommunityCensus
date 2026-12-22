@@ -74,8 +74,8 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S04](stages/S04-design-system-gallery.md) | Design system, language mechanics and the component gallery | IMPLEMENTED | S01 |
 | [S05](stages/S05-welcome-otp-sessions.md) | Welcome, language, OTP sign-in and sessions | IMPLEMENTED | S02, S04 |
 | [S06](stages/S06-encrypted-store-record-bytes.md) | Encrypted store, per-member database and record bytes | IMPLEMENTED | S04, S05 |
-| [S07](stages/S07-core-form-save.md) | The fixed core form and Save | IN PROGRESS | S06 |
-| [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | PLANNED | S02, S05, S06 |
+| [S07](stages/S07-core-form-save.md) | The fixed core form and Save | IMPLEMENTED | S06 |
+| [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | IN PROGRESS | S02, S05, S06 |
 | [S09](stages/S09-sender-fault-harness-phase1.md) | Phone sender, fault harness and Phase 1 acceptance | PLANNED | S03, S07, S08 |
 
 ## Phase 2. Complete collection, offline hardened (master plan Stage 2)

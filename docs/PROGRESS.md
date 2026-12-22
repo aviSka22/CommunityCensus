@@ -13,10 +13,10 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | The owner's standing authorisation | **Given on 2026-12-22,** in the same message: "You do not need my permission between stages or phases. When a stage has passed its acceptance criteria and its checks, record it in the progress record, commit, push to claude/project-thread-aszziu, and start the next stage at once. Do the same at the end of each phase." "Stop and wait for me only for these: Anything that spends money or needs a paid account, a credential, a secret or a sign-in that only I can give. A release to real users, a store submission, or a production deployment. A change that would delete data or rewrite Git history, or any push to main. A change to an approved business decision in the plan." "For anything else that needs me or the committee, add it to the "Waiting for the owner" list with the stage that needs it, and carry on with all work that does not depend on it." "Never mark a stage complete with failing checks, never weaken a test to make it pass, and never report something as done or tested that was not. If a stage cannot pass, record exactly why and what you tried, then continue with the next stage that does not depend on it." |
 | The owner's word on speed | **Given on 2026-12-22,** later the same day: "without asking, you can use multiple sub-agents. And I suggest you to use multiple sub-agents for your tasks." "After finishing stages phase by phase or stage by stage, keep on working yourself." With it came a written directive: work in parallel, verify independently, record progress, stop only for a genuine outside blocker (PA-54). |
 | Build branch | `claude/project-thread-aszziu`. All work is done there. On 2026-12-22 the owner wrote "Move main up", and `main`, the default branch, was fast-forwarded to the sign-off commit 8757cf0; nothing was overwritten, and pull request 1 closed as merged. On 2026-12-22 he also wrote "Do not push to main", so `main` stays where it is (OPEN-QUESTIONS Part A, row 5). A session opened on `main` switches to the build branch first. |
-| Current phase and stage | Phase 1, [S07](stages/S07-core-form-save.md), IN PROGRESS; S01 to S06 are IMPLEMENTED and wait only for CI. The desktop stages come after S57 and reach live data only at G4. |
+| Current phase and stage | Phase 1, [S08](stages/S08-sync-route-receipts-projector.md), IN PROGRESS; S01 to S07 are IMPLEMENTED and wait only for CI. The desktop stages come after S57 and reach live data only at G4. |
 | Stages | 70 of 70 written to the template: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
-| Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S07. IMPLEMENTED: S01, S02, S03, S04, S05, S06. |
-| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. The container image, the deploy, copy and restore commands, from S03. The design system, both languages, the gallery and the screenshot harness, from S04. The four sign-in routes, sessions, the SMS providers and the member-entry script; on the phone the network client, the sign-in service, the start-up gates and the four entry screens, from S05. The encrypted store of each member, the record store and the first gate, from S06. No screen of the census itself yet. |
+| Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S08. IMPLEMENTED: S01, S02, S03, S04, S05, S06, S07. |
+| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. The container image, the deploy, copy and restore commands, from S03. The design system, both languages, the gallery and the screenshot harness, from S04. The four sign-in routes, sessions, the SMS providers and the member-entry script; on the phone the network client, the sign-in service, the start-up gates and the four entry screens, from S05. The encrypted store of each member, the record store and the first gate, from S06. The form with the questions about the household, Save, and a Home that counts, from S07. Nothing is sent yet. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
 
@@ -36,31 +36,34 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S07, activities 11 and 12. At the same time, in worktrees: S08 (three agents), the phone's half of S09, an independent review of S06 and S07, and the work packages of Phase 2. |
+| Stage and activity | S08: whole and reviewed in a worktree, being checked together with S07 before it is joined. At the same time, in worktrees: S09 (both halves written), and S10 to S14 of Phase 2. |
 | Last green commit and CI run | `ci.yml`: 2d428e7, run 51114863199, all six jobs. `phone.yml`: none yet. Run 51128797842: the app starts on API 24, and the three flows still fail there, most likely for reasons of their own (lines below the fold, a link sent before the app had started), which the next run has to show; the image of API 37.2 did not start within ten minutes. The iPhone job has had a Mac since that run and has not passed yet. |
 
 ## Next action
 
-[S07](stages/S07-core-form-save.md), activity 11: the records and drafts lines of the toolchain check, the timing marks in the run summary, the fixture `phase1-households-20`, and the flows `core-form-offline-20`, `kill-during-save`, `double-tap-save`, `decline` and `place-kept`. CI runs again: its first green run, S01 activities 7 and 17 and the open criteria of S01 (A10, A11, A13, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12) and S06 (A8, A9, A16, A18, and the rest of activity 1) come first.
+[S08](stages/S08-sync-route-receipts-projector.md): join it to the build branch and record its results; then S09 in the same way. Open in CI, and first when a run allows it: S01 (A10, A11, A13, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12), S06 (A8, A9, A16, A18, and the rest of activity 1) and S07 (A1, A3, A4, A12, A13). For the newest Android image an emulator must be found whose display service keeps running.
 
 ## Open defects
 
 Never archived. One line each: ID, severity, stage found, what, the test that fails, fixed in (commit).
 
-Open, all from the independent review of S06 and S07, under repair on S07's branch before S07 is integrated. No real data exists:
+Open:
 
-- DEF-02, severity 1 by its words, not reachable until a second structure exists, S06: a stop while a failed structure change is put back leaves the member's file out of reach.
-- DEF-03, severity 1 by its words, a window of milliseconds, S07: an earlier member's draft can show on the next member's screen when the member changes while the form opens.
-- DEF-04, severity 3, S07: the second tap of a double tap on a choice or a Review row answers the question that moved under the finger, consent included.
-- DEF-05, severity 3, S07: an answer changed while Save runs is lost under the tick and jams the next form.
-- DEF-06, severity 3, S07: a family that said No stays in the draft when the member leaves by Back.
-- DEF-07, severity 3, S06: an empty folder listing sets a healthy file aside; its records are safe.
-- DEF-08, severity 3, S04: VoiceOver announces no problem, trouble or tick on iPhone.
 - DEF-09, severity 2, S01: no release build started on any Android ("has stopped", run 51124413605 on API 24). Shrinking removed the constructor of the background-work library's database, which that library calls by name; the rule that keeps it is in `app.config.ts` (a7521dc). Run 51128797842: the app starts on API 24 and shows Welcome. Closed when the smoke flow passes there and on the newest image.
+- DEF-11, severity 3, S04 (`Screen`), seen in S07: at 200 percent on 320 by 568 the strip that says there is no network takes five lines and stays in place, which leaves 106 points for a page of the form, 58 for Home and none for Saved. The record is saved, its reference cannot be seen. No cell of the matrix shows it. Proposed: the strip scrolls away with the page.
 
 Fixed:
 
 - DEF-01, severity 3 because no real data exists (it would have been 1 with real numbers), found while planning S10 to S21, made in S02: the repeat-key table kept a plain hash of a request, from which a mobile number could be guessed back. `test_what_is_kept_to_know_a_repeat_does_not_give_the_number_away`. Fixed in the commit that adds this line.
+- DEF-02 to DEF-08 come from the independent review of S06 and S07, DEF-10 from the work on S12. Each was repaired before S07 was joined, in a commit of its own with a test that failed before it. No real data existed:
+  - DEF-02, severity 1 by its words, not reachable until a second structure exists, S06: a stop while a failed structure change was put back left the member's file out of reach. f6bbecf.
+  - DEF-03, severity 1 by its words, a window of milliseconds, S07: an earlier member's draft could show on the next member's screen when the member changed while the form opened. 3562c64.
+  - DEF-04, severity 3, S07: the second tap of a double tap on a choice or a Review row answered the question that moved under the finger, consent included. 59fa08e.
+  - DEF-05, severity 3, S07: an answer changed while Save ran was lost under the tick and jammed the next form. 2f09e69.
+  - DEF-06, severity 3, S07: a family that said No stayed in the draft when the member left by Back. 410c90b.
+  - DEF-07, severity 3, S06: an empty folder listing set a healthy file aside; its records were safe. 7b1a191.
+  - DEF-08, severity 3, S04: VoiceOver announced no problem, trouble or tick on iPhone. 2809910; no iPhone has spoken it yet.
+  - DEF-10, severity 1 by its words, S07: a sign-in during Save made a record with every answer empty and closed its draft. d076ebd.
 
 ## Waiting for the owner
 

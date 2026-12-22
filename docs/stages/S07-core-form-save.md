@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22. S06 is IMPLEMENTED and lacks only CI capacity, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED.** Begun and joined to the build branch on 2026-12-22. Open: A1, A3, A4, A12 and the pictures of A13, which need an emulator in CI, and the green run of `phone.yml`.
 
 ## Goal and why it is needed
 
@@ -227,30 +227,30 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 - [x] 8 Review and Save
 - [x] 9 Saved
 - [x] 10 Failure wording
-- [ ] 11 Toolchain check line and timing output
-- [ ] 12 Wording, tests, documents
+- [ ] 11 Toolchain check line and timing output (written, and tried on a phone that is played; no emulator has printed the marks yet)
+- [x] 12 Wording, tests, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
 
-Results. A<n> counts the [A] criteria from the top; A15 is the meeting place, the last in the list. All run in a session on 2026-12-22: 1,862 tests of the app in 51 suites (`npx jest`, at 2dc5195), 455 of the server and `tools/` (`uv run --locked pytest`, before the last repairs, which touch only the app); 0 failed, 0 skipped. `open` waits for an emulator in CI. "The phone" in these tests is a folder of real SQLite files on this computer.
+Results. A<n> counts the [A] criteria from the top; A15 is the meeting place, the last in the list. All run in a session on 2026-12-22: 1,862 tests of the app in 51 suites (`npx jest`, at 5cf1e74), 455 of the server and `tools/` (`uv run --locked pytest`, before the last repairs, which touch only the app); 0 failed, 0 skipped. `open` waits for an emulator in CI. "The phone" in these tests is a folder of real SQLite files on this computer.
 
-- A1 | open | Not run on an emulator. The driver passes on a phone that is played, and fails on a household that Home does not count and on a record lost at the restart; Maestro 2.14.0 accepts every flow. The run that Maestro is given was also played once, by a reader that is not kept, on the whole app in Jest: 1,084 steps, 20 of 20 saved, each the same as the fixture, 0 drafts, in English and in Kannada | `tools/phone/form-flows <application id> <folder> core-form-offline-20`; `npx jest e2e/form` | 73a046f | none | 2026-12-22
-- A2 | pass | 20 of 20 households valid, form 1 and notice 1, each answer as in the fixture; asked and left open is `null`, not asked is absent | `npx jest src/dev/fill/fill-form src/services/collection/flow` | 2dc5195 | none | 2026-12-22
-- A3 | open | Not run on an emulator. The driver finds a half record and a lost answer on the played phone, and fails when all its kills fall on one side of the write. Its steering is tested with the write from 120 ms before the tap to 2 seconds after it: more than 35 of 100 kills on each side, more than 60 within 50 ms of the write. S06's A4 stands under it: 203 kills of a process during Save, 0 half records | `tools/phone/form-flows <application id> <folder> kill-during-save`; `npx jest e2e/form src/services/record-store/kill` | 73a046f | none | 2026-12-22
-- A4 | open | Not run on an emulator. In Jest two quick taps on Save give 1 record and leave its reference in sight, and Save is called once; 20 of 20 pairs on the flow alone give 1 record each | `tools/phone/form-flows <application id> <folder> double-tap-save`; `npx jest src/navigation/household src/services/collection/flow -t "taps"` | 2dc5195 | none | 2026-12-22
-- A5 | pass | With a store that answers after 2 seconds: no tick and no reference at 1.7 seconds, both at 2.1 | `npx jest src/navigation/household -t "shows the tick only"` | 2dc5195 | none | 2026-12-22
-- A6 | pass | 0 drafts and 0 records in 3 of 3 ways to a refusal (at once, after the second answer, with the whole form answered), each when the member leaves by the button and by Back; also after an erasure that failed at first | `npx jest src/navigation/household src/services/collection/flow -t "does not agree"` | 2dc5195 | none | 2026-12-22
-- A7 | pass | A missing choice, place, name and number, and numbers of 9 and 11 digits, hold Next with the reason beside the question, in 2 of 2 languages | `npx jest src/navigation/household -t "holds Next"`; `npx jest src/services/collection/hard-checks` | 2dc5195 | none | 2026-12-22
-- A8 | pass | The second form shows the village of the first, and Change works; references 0001 and 0002 | `npx jest src/navigation/household -t "place of the last"` | 2dc5195 | none | 2026-12-22
-- A9 | pass | Nothing at 50,000,000 bytes free, the warning at one byte less; with 31.9 MB the sheet stands before the form, and Continue opens it, once for each form | `npx jest src/navigation/household -t "little space"`; `npx jest src/services/collection/flow -t "50 MB"` | 2dc5195 | none | 2026-12-22
-- A10 | pass | The words for a full phone, 0 records, the draft with every answer; saved once there is space | `npx jest src/navigation/household -t "it is full"`; `npx jest src/services/collection/flow -t "phone in trouble"` | 2dc5195 | none | 2026-12-22
-- A11 | pass | Home's count equals `countWaiting` after 20 of 20 saves of 20 different households | `npx jest src/navigation/household -t "each of 20 saves"` | 2dc5195 | none | 2026-12-22
-- A12 | open | No emulator job has run. The driver writes the three lines to the run summary from the played phone, and fails when a mark was timed fewer than 20 times | `tools/phone/form-flows <application id> <folder> core-form-offline-20`; `npx jest e2e/form` | 73a046f | none | 2026-12-22
-- A13 | open | In Jest: 39 states of the 7 screens and the low-space sheet in 16 cells each (both languages, both themes, three sizes, 200 percent): every text a key, every control named, every target 48 or more. A household goes from Home to its reference without a network, with 0 requests to the server. In a browser at 320 by 568, Kannada, Light: the same 39 states at Normal and at 200 percent, every count of the probe 0. The pictures wait for the emulator | `npx jest src/screens src/dev/capture`; `npx jest src/navigation/household -t "needs no network"`; `tools/i18n/check`; `tools/phone/screens phone` | 2dc5195 | none | 2026-12-22
-- A14 | pass | The six points in Kannada stand first in 2 of 2 app languages | `npx jest src/navigation/household -t "Kannada first"` | 2dc5195 | none | 2026-12-22
-- A15 | pass | Nothing chosen in advance; `yes` and `no` saved, 2 of 2; 0 tick rows on Review | `npx jest src/navigation/household -t "where the family is met"` | 2dc5195 | none | 2026-12-22
+- A1 | open | Not run on an emulator. The driver passes on a phone that is played, and fails on a household that Home does not count and on a record lost at the restart; Maestro 2.14.0 accepts every flow. The run that Maestro is given was also played once, by a reader that is not kept, on the whole app in Jest: 1,084 steps, 20 of 20 saved, each the same as the fixture, 0 drafts, in English and in Kannada | `tools/phone/form-flows <application id> <folder> core-form-offline-20`; `npx jest e2e/form` | 47f8716 | none | 2026-12-22
+- A2 | pass | 20 of 20 households valid, form 1 and notice 1, each answer as in the fixture; asked and left open is `null`, not asked is absent | `npx jest src/dev/fill/fill-form src/services/collection/flow` | 5cf1e74 | none | 2026-12-22
+- A3 | open | Not run on an emulator. The driver finds a half record and a lost answer on the played phone, and fails when all its kills fall on one side of the write. Its steering is tested with the write from 120 ms before the tap to 2 seconds after it: more than 35 of 100 kills on each side, more than 60 within 50 ms of the write. S06's A4 stands under it: 203 kills of a process during Save, 0 half records | `tools/phone/form-flows <application id> <folder> kill-during-save`; `npx jest e2e/form src/services/record-store/kill` | 47f8716 | none | 2026-12-22
+- A4 | open | Not run on an emulator. In Jest two quick taps on Save give 1 record and leave its reference in sight, and Save is called once; 20 of 20 pairs on the flow alone give 1 record each | `tools/phone/form-flows <application id> <folder> double-tap-save`; `npx jest src/navigation/household src/services/collection/flow -t "taps"` | 5cf1e74 | none | 2026-12-22
+- A5 | pass | With a store that answers after 2 seconds: no tick and no reference at 1.7 seconds, both at 2.1 | `npx jest src/navigation/household -t "shows the tick only"` | 5cf1e74 | none | 2026-12-22
+- A6 | pass | 0 drafts and 0 records in 3 of 3 ways to a refusal (at once, after the second answer, with the whole form answered), each when the member leaves by the button and by Back; also after an erasure that failed at first | `npx jest src/navigation/household src/services/collection/flow -t "does not agree"` | 5cf1e74 | none | 2026-12-22
+- A7 | pass | A missing choice, place, name and number, and numbers of 9 and 11 digits, hold Next with the reason beside the question, in 2 of 2 languages | `npx jest src/navigation/household -t "holds Next"`; `npx jest src/services/collection/hard-checks` | 5cf1e74 | none | 2026-12-22
+- A8 | pass | The second form shows the village of the first, and Change works; references 0001 and 0002 | `npx jest src/navigation/household -t "place of the last"` | 5cf1e74 | none | 2026-12-22
+- A9 | pass | Nothing at 50,000,000 bytes free, the warning at one byte less; with 31.9 MB the sheet stands before the form, and Continue opens it, once for each form | `npx jest src/navigation/household -t "little space"`; `npx jest src/services/collection/flow -t "50 MB"` | 5cf1e74 | none | 2026-12-22
+- A10 | pass | The words for a full phone, 0 records, the draft with every answer; saved once there is space | `npx jest src/navigation/household -t "it is full"`; `npx jest src/services/collection/flow -t "phone in trouble"` | 5cf1e74 | none | 2026-12-22
+- A11 | pass | Home's count equals `countWaiting` after 20 of 20 saves of 20 different households | `npx jest src/navigation/household -t "each of 20 saves"` | 5cf1e74 | none | 2026-12-22
+- A12 | open | No emulator job has run. The driver writes the three lines to the run summary from the played phone, and fails when a mark was timed fewer than 20 times | `tools/phone/form-flows <application id> <folder> core-form-offline-20`; `npx jest e2e/form` | 47f8716 | none | 2026-12-22
+- A13 | open | In Jest: 39 states of the 7 screens and the low-space sheet in 16 cells each (both languages, both themes, three sizes, 200 percent): every text a key, every control named, every target 48 or more. A household goes from Home to its reference without a network, with 0 requests to the server. In a browser at 320 by 568, Kannada, Light: the same 39 states at Normal and at 200 percent, every count of the probe 0. The pictures wait for the emulator | `npx jest src/screens src/dev/capture`; `npx jest src/navigation/household -t "needs no network"`; `tools/i18n/check`; `tools/phone/screens phone` | 5cf1e74 | none | 2026-12-22
+- A14 | pass | The six points in Kannada stand first in 2 of 2 app languages | `npx jest src/navigation/household -t "Kannada first"` | 5cf1e74 | none | 2026-12-22
+- A15 | pass | Nothing chosen in advance; `yes` and `no` saved, 2 of 2; 0 tick rows on Review | `npx jest src/navigation/household -t "where the family is met"` | 5cf1e74 | none | 2026-12-22
 
 Engineering choices made here, each open to change:
 
@@ -276,14 +276,14 @@ An independent review of S06 and S07 found seven faults, and the work on S12 fou
 
 | Fault | Commit |
 | --- | --- |
-| A stop while a failed change of the file's structure was put back left the member's file out of reach (S06) | ec873b4 |
-| A folder that could not be read set a healthy file aside, or passed for a first run (S06) | 6dbc0a9 |
-| A form that opened while another member signed in was shown to them | d5d8dc8 |
-| An answer changed while Save ran was lost under the tick, and held up the next form | d406178 |
-| A family that said No stayed on the phone when the member left by Back | 6e7eefa |
-| The second tap of a double tap answered the next question | c3ab8ab |
-| A sign-in during Save made a record with every answer empty, and its draft was gone | 9dd6f9f |
-| VoiceOver said no problem, no trouble and no tick by itself (S04) | 68ee8f0 |
+| A stop while a failed change of the file's structure was put back left the member's file out of reach (S06) | f6bbecf |
+| A folder that could not be read set a healthy file aside, or passed for a first run (S06) | 7b1a191 |
+| A form that opened while another member signed in was shown to them | 3562c64 |
+| An answer changed while Save ran was lost under the tick, and held up the next form | 2f09e69 |
+| A family that said No stayed on the phone when the member left by Back | 410c90b |
+| The second tap of a double tap answered the next question | 59fa08e |
+| A sign-in during Save made a record with every answer empty, and its draft was gone | d076ebd |
+| VoiceOver said no problem, no trouble and no tick by itself (S04) | 2809910 |
 
 Tests that pressed a row right after another now use `tap`, a press after 400 ms, because that is what a row takes. None of them checks less. The household tests take about a third of the time they took (21 s for 68 s on a busy machine, the longest 1.6 s for 3.7 s); a test that begins at Review gets there through the flow, and one test types letter by letter.
 
