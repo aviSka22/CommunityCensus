@@ -36,12 +36,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S09: both halves are joined; the self-check screen (activity 11), the flows on emulators (9) and the gate run (12) are being built, and the part that decides what counts as sent was reviewed by somebody who did not write it: no path loses a saved household or calls one sent without a receipt that passed every check; one wrong line on Home is repaired (DEF-12). At the same time, in worktrees: S10 to S14 of Phase 2. |
-| Last green commit and CI run | `ci.yml`: c0f1c00, run 51192747019, all nine jobs. `phone.yml`: the iPhone job is green three times, last on e3c62d4 (run 51168090953). The Android job is not green yet. On 7df1b94 (run 51158569938) API 24 passes the smoke flow (cipher, writer, backup, hash, record bytes, signature, key store, fonts, network) and follows the network off and on; then Maestro stood still for 106 minutes until the job's limit ended it. A trial is looking for the reason. On the newest image, API 37.2, the probe counts cut texts at 200 percent, those of the records and Saved pages not yet explained (run 51154938175). |
+| Stage and activity | S09: everything is joined but the gate run (activity 12), which needs a green phone run: the sender, its review, the self-check screen (11), the flows of sending on emulators (9) and the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, S13 and S14 are nearly built, S15, S16 and S17 are begun. |
+| Last green commit and CI run | `ci.yml`: 9a3e762, run 51196145022, all nine jobs. `phone.yml`: the iPhone job is green three times, last on e3c62d4 (run 51168090953). The Android job is not green yet, but close: on e3c62d4, in the same run, both images pass the smoke flow and the sign-in flows, 20 households go through the form without a network and through a restart of the phone, and 1,234 of 1,235 pictures of the matrix show, 39 of them with a fault: a text whose box is 0.7 points wider than its place (36), or one broken word (3). The flows of the double tap and of the kills did not run, by a mistake of the driver (7e0f6d6). Maestro no longer stands still at its start: 0 of 90 starts hung with its helper left on the phone, 4 of 61 without (run 51196145186). |
 
 ## Next action
 
-[S09](stages/S09-sender-fault-harness-phase1.md): activities 9, 11, 12 and 13. Open in CI, and first when a run allows it: S01 (A10, A11, A13, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12), S06 (A8, A9, A16, A18, and the rest of activity 1) and S07 (A1, A3, A4, A12, A13).
+[S09](stages/S09-sender-fault-harness-phase1.md): the gate run and the tag (activity 12), then the results of the criteria that a phone run shows. Open in CI, and first when a run allows it: S01 (A10, A11, A13, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12), S06 (A8, A9, A16, A18, and the rest of activity 1) and S07 (A1, A3, A4, A12, A13).
 
 ## Open defects
 
@@ -49,8 +49,6 @@ Never archived. One line each: ID, severity, stage found, what, the test that fa
 
 Open:
 
-- DEF-09, severity 2, S01: no release build started on any Android ("has stopped", run 51124413605 on API 24). Shrinking removed the constructor of the background-work library's database, which that library calls by name; the rule that keeps it is in `app.config.ts` (a7521dc). Run 51128797842: the app starts on API 24 and shows Welcome. Closed when the smoke flow passes there and on the newest image.
-- DEF-11, severity 3, S04 (`Screen`), seen in S07: at 200 percent on 320 by 568 the strip that says there is no network takes five lines and stays in place, which leaves 106 points for a page of the form, 58 for Home and none for Saved. The record is saved, its reference cannot be seen. No cell of the matrix shows it. Proposed: the strip scrolls away with the page.
 - DEF-13, severity 3, S08, found by reading while planning Phase 3, not yet shown by a test: why a record is held (`not_bound_phone`, `member_inactive`) is read once for a request, not for each of its up to 20 records (`server/app/modules/sync/batch.py`, `_store`). Where a second phone of the member signs in while a batch is being stored, the rest of that batch counts instead of waiting for a leader. No record is lost. To be repaired in S26, the first stage that replaces a phone, with a test on two connections.
 - DEF-14, severity 3, S09, the harness and not the app: in one CI run (51183926263) the API of the test stack did not answer within a minute after `docker compose stop` and `start`, so `server-down` and the seven tests after it failed. Not seen again: 60 restarts on the build machine and 480 on GitHub's (run 51189281823) all came back, and the whole suite passed 36 times out of 36 there (run 51192286863). The harness now writes down where the server stands when it happens (857e4c5). No limit was changed and nothing is tried twice.
 
@@ -66,6 +64,8 @@ Fixed:
   - DEF-07, severity 3, S06: an empty folder listing set a healthy file aside; its records were safe. df88eaa.
   - DEF-08, severity 3, S04: VoiceOver announced no problem, trouble or tick on iPhone. 5fb4189; no iPhone has spoken it yet.
   - DEF-10, severity 1 by its words, S07: a sign-in during Save made a record with every answer empty and closed its draft. 3709978.
+- DEF-09, severity 2, S01: no release build started on any Android ("has stopped", run 51124413605). Shrinking removed the constructor of the background-work library's database, which that library calls by name; the rule that keeps it is in `app.config.ts` (a7521dc). The smoke flow and the sign-in flows pass on API 24 and on API 37.2 (e3c62d4, run 51168090953).
+- DEF-11, severity 3, S04, seen in S07: at 200 percent on 320 by 568 the strip that says there is no network filled the page, and the reference of a saved family could not be seen. The strip scrolls away with the page now (0f49121, e4824e9), and the matrix has a picture of each such page (8dc0e7d). "scrolls away with the page, which it would fill on a small phone".
 - DEF-12, severity 2, S09, found by the independent review of the sender: Home said "All sent", or "No families yet", while families waited in a file that had been set aside (PA-47). The families were safe and stay counted now; S16 sends them. "never calls families sent that are in a file that was set aside" in `src/navigation/sending.test.tsx`. Fixed in the commit that adds this line.
 
 ## Waiting for the owner
