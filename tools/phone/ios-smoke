@@ -36,6 +36,20 @@ xcrun simctl keychain "$device" add-root-cert "$server/authority.pem"
 xcrun simctl install "$device" "$out"/build/Build/Products/Release-iphonesimulator/*.app
 
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
+
+# What tools/phone/explain-failure says for Android. A job holds synthetic data only.
+explain() {
+  echo "== On the screen"
+  "$maestro" hierarchy 2>/dev/null |
+    grep -oE '"(text|accessibilityText|resource-id)" ?: ?"[^"]+"' | sort -u | head -60
+  echo "== Crashes"
+  find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -30 -exec head -c 6000 {} \;
+  echo "== What the app said"
+  xcrun simctl spawn "$device" log show --last 5m --style compact \
+    --predicate 'subsystem == "com.facebook.react.log" OR messageType == fault' |
+    tail -60 | cut -c1-300
+}
+trap explain ERR
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 "$maestro" test --env "APP_ID=$app_id" --debug-output "$out/maestro" \
   e2e/smoke.yaml e2e/ios/gallery.yaml

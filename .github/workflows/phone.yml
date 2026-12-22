@@ -193,6 +193,10 @@ jobs:
   ios-simulator:
     runs-on: macos-26
     timeout-minutes: 60
+    env:
+      # The exact version is not to be had for these Macs. Here the server is only the other side
+      # of the flows; its own tests run on the exact one.
+      UV_PYTHON: "3.13"
     steps:
       - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,9 +218,6 @@ jobs:
             ~/.cache/communitycensus-tools
             ~/Library/Caches/CocoaPods
           key: phone-${{ runner.os }}-${{ hashFiles('tools/dev/tools.lock', 'apps/mobile/package-lock.json') }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: server/.python-version
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
