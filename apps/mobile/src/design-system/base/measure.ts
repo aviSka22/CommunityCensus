@@ -6,7 +6,13 @@ import type { PressableInstance, TextInstance, TextLayoutEvent, ViewInstance } f
  * itself is reached only from the test routes, which a production build does not hold.
  */
 export interface Measure {
-  text(id: string, element: TextInstance, shown: string, event: TextLayoutEvent): void;
+  text(
+    id: string,
+    element: TextInstance,
+    shown: string,
+    fontSize: number,
+    event: TextLayoutEvent,
+  ): void;
   pressable(id: string, element: PressableInstance, name: string): void;
   column(id: string, element: ViewInstance): void;
   gone(id: string): void;

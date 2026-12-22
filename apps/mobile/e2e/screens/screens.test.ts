@@ -178,6 +178,7 @@ describe('the driver, with a phone that is played', () => {
     const { status, stdout } = run('look,small', `${page}=1 0 0 0 0`);
     expect(status).toBe(1);
     expect(stdout).toMatch(/look: .+ 1 wrong\n(.|\n)+small: .+ 0 wrong/);
+    expect(stdout).toContain(`- ${page}: clipped 1\n    needs 9.0x9.0 wide\n`);
   }, 60_000);
 
   it('takes nothing for a profile that it does not know', () => {

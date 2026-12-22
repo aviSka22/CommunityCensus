@@ -32,7 +32,8 @@ if (verb === 'shell') {
     if (fault !== 'dead' && page !== broken) {
       appendFileSync(spoken, `probe ${page} ${counts}\n`);
     } else if (instead !== undefined) {
-      appendFileSync(spoken, `probe ${page} ${instead}\n`);
+      const cut = instead.startsWith('0') ? '' : `cut ${page} needs 9.0x9.0 wide\n`;
+      appendFileSync(spoken, `${cut}probe ${page} ${instead}\n`);
     }
   }
 } else if (verb === 'exec-out') {

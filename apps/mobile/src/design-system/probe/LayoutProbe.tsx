@@ -8,7 +8,7 @@ import { MeasureContext, type Measure } from '../base/measure';
 import { useAppearance } from '../theme/appearance';
 import { layout, size } from '../tokens';
 
-import { isAstray, isClipped, isSmall, type Drawn, type TextSize } from './boxes';
+import { clippedBy, isAstray, isSmall, textSize, type Drawn, type TextSize } from './boxes';
 import { brokenWords } from './broken-words';
 
 interface MeasuredText {
@@ -19,6 +19,8 @@ interface MeasuredText {
 }
 
 export interface Findings {
+  /** How each text that is cut stands against what cuts it. */
+  readonly cuts: readonly string[];
   readonly clipped: number;
   readonly small: number;
   readonly broken: number;
@@ -41,15 +43,12 @@ class Reports implements Measure {
   private readonly columns = new Map<string, Drawn>();
   private changed: () => void = () => undefined;
 
-  text: Measure['text'] = (id, element, shown, { nativeEvent: { lines } }) => {
+  text: Measure['text'] = (id, element, shown, fontSize, { nativeEvent: { lines } }) => {
     this.texts.set(id, {
       element: element as unknown as Drawn,
       shown,
       lines: lines.map(({ text }) => text),
-      needed: {
-        width: Math.max(0, ...lines.map(({ width }) => width)),
-        height: lines.reduce((sum, { height }) => sum + height, 0),
-      },
+      needed: textSize(lines, fontSize),
     });
     this.changed();
   };
@@ -86,8 +85,12 @@ class Reports implements Measure {
 
   private findings(): Findings {
     const texts = [...this.texts.values()];
+    const cuts = texts
+      .map(({ element, needed }) => clippedBy(element, needed))
+      .filter((cut) => cut !== null);
     return {
-      clipped: texts.filter(({ element, needed }) => isClipped(element, needed)).length,
+      cuts,
+      clipped: cuts.length,
       small: [...this.pressables.values()].filter((one) => isSmall(one, size.touchMin)).length,
       broken: texts.reduce((sum, { shown, lines }) => sum + brokenWords(shown, lines), 0),
       missing: translate.missing.size,
@@ -110,9 +113,12 @@ export function LayoutProbe({ page, children }: { page: string; children: ReactN
       reports.follow((found) => {
         setFindings(found);
         if (found === null) return;
-        // The harness waits for this line in the phone's log. It holds no text of the page.
+        // The harness waits for the last of these lines in the phone's log. They hold no text of
+        // the page.
+        const counted = ['probe', page, ...COUNTS.map((count) => found[count])].join(' ');
+        const lines = [...found.cuts.map((cut) => `cut ${page} ${cut}`), counted];
         // eslint-disable-next-line no-console
-        console.info(['probe', page, ...COUNTS.map((count) => found[count])].join(' '));
+        for (const line of lines) console.info(line);
       }),
     [reports, page],
   );

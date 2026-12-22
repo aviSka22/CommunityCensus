@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { isAstray, isClipped, isSmall, type Drawn } from './boxes';
+import { clippedBy, isAstray, isSmall, textSize, type Drawn } from './boxes';
 import { brokenWords } from './broken-words';
 
 describe('broken words', () => {
@@ -35,7 +35,27 @@ function box(
   return { tagName, parentElement, getBoundingClientRect: () => rect };
 }
 
+describe('what a text needs', () => {
+  const line = (text: string, width: number) => ({ text, width, height: 48 });
+
+  it('is the place of its letters, not of the space at which a line was broken', () => {
+    const lines = [line('Does the family agree ', 382.9), line('to be counted?', 240)];
+    expect(textSize(lines, 36)).toEqual({ width: expect.closeTo(372.5, 1), height: 96 });
+    expect(textSize([line('one', 60), line('', 0)], 36)).toEqual({ width: 60, height: 96 });
+    expect(textSize([], 36)).toEqual({ width: 0, height: 0 });
+  });
+
+  it('is more than its box when its letters reach out, with or without such a space', () => {
+    const drawn = box([16, 16, 379, 96]);
+    expect(clippedBy(drawn, textSize([line('Does the family agree ', 389.8)], 36))).toBeNull();
+    for (const text of ['Does the family agree ', 'Does the family agree']) {
+      expect(clippedBy(drawn, textSize([line(text, 391)], 36))).toContain('wide 16.0,16.0');
+    }
+  });
+});
+
 describe('boxes', () => {
+  const isClipped = (...drawn: Parameters<typeof clippedBy>) => clippedBy(...drawn) !== null;
   const window = box([0, 0, 320, 568]);
   const fits = { width: 100, height: 24 };
 
@@ -61,6 +81,16 @@ describe('boxes', () => {
     expect(isClipped(box([0, 1500, 100, 24], content), fits)).toBe(false);
     expect(isClipped(box([260, 1500, 100, 24], box([0, 0, 400, 2000], scrolling)), fits)).toBe(
       true,
+    );
+  });
+
+  it('says by how much, and what cuts it', () => {
+    expect(clippedBy(box([16, 16, 80, 24], window), fits)).toBe(
+      'needs 100.0x24.0 wide 16.0,16.0,96.0,40.0',
+    );
+    expect(clippedBy(box([16, 16, 100, 20], window), fits)).toContain('high');
+    expect(clippedBy(box([260, 0, 100, 24], window), fits)).toBe(
+      'out 260.0,0.0,360.0,24.0 RN:View 0.0,0.0,320.0,568.0',
     );
   });
 

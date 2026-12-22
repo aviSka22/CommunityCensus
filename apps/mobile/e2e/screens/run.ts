@@ -47,9 +47,13 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
         shell(`settings put system font_scale ${scale}.0`);
         shell(`am force-stop ${appId}`);
       }
+      const cuts: string[] = [];
       const counts = await log.after(
         () => openAddress(addressOf(shot, appId), appId),
-        ([mark, page, ...found]) => (mark === 'probe' && page === name ? found.map(Number) : null),
+        ([mark, page, ...found]) => {
+          if (mark === 'cut' && page === name) cuts.push(found.join(' '));
+          return mark === 'probe' && page === name ? found.map(Number) : null;
+        },
         starts ? FIRST_MS : NEXT_MS,
       );
       writeFileSync(path.join(out, `${name}.png`), adb(['exec-out', 'screencap', '-p']));
@@ -63,7 +67,7 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
       silent = 0;
       taken += 1;
       const found = verdict(shot, counts);
-      if (found !== null) wrong.push(`${name}: ${found}`);
+      if (found !== null) wrong.push([`${name}: ${found}`, ...cuts].join('\n    '));
     }
   } finally {
     log.stop();

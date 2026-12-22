@@ -76,7 +76,8 @@ export function AppText({
         measure === null
           ? undefined
           : (event: TextLayoutEvent) => {
-              if (element.current !== null) measure.text(id, element.current, shown, event);
+              if (element.current !== null)
+                measure.text(id, element.current, shown, drawnSize, event);
             }
       }
       style={[

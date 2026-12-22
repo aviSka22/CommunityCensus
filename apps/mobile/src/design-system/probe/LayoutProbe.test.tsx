@@ -6,10 +6,13 @@ import { AppText } from '../base/AppText';
 
 import { LayoutProbe } from './LayoutProbe';
 
+let mockCut: string | null = null;
+
 // Nothing has laid the page out here, so there are no boxes to read. `probe.test.ts` tests them.
 jest.mock('./boxes', () => ({
+  ...jest.requireActual<object>('./boxes'),
   isAstray: () => false,
-  isClipped: () => false,
+  clippedBy: () => mockCut,
   isSmall: () => false,
 }));
 
@@ -20,6 +23,8 @@ describe('the line of counts', () => {
 
   const log = jest.fn();
   beforeEach(() => {
+    mockCut = null;
+    log.mockClear();
     jest.useFakeTimers();
     jest.spyOn(console, 'info').mockImplementation(log);
   });
@@ -49,5 +54,21 @@ describe('the line of counts', () => {
     expect(screen.getByTestId('probe-broken')).toHaveTextContent('0');
     expect(log).toHaveBeenLastCalledWith('probe planted 0 0 0 0 0');
     expect(log).toHaveBeenCalledTimes(2);
+  });
+
+  it('says of every cut text where it stands, before the counts and without the text', async () => {
+    mockCut = 'needs 100.0x24.0 wide 16.0,16.0,96.0,40.0';
+    await renderIn(
+      { language: 'en' },
+      <LayoutProbe page="planted">
+        <AppText words="common.try_again" testID="planted-text" />
+      </LayoutProbe>,
+    );
+    await fireEvent(screen.getByTestId('planted-text'), 'textLayout', lines('Try again'));
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(log.mock.calls).toEqual([
+      ['cut planted needs 100.0x24.0 wide 16.0,16.0,96.0,40.0'],
+      ['probe planted 1 0 0 0 0'],
+    ]);
   });
 });
