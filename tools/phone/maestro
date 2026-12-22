@@ -8,7 +8,8 @@ After a flow that failed, the job's log says at which step, and what was on the 
 Maestro has no limit for its own start: on Android 7 one said nothing until GitHub ended the job,
 almost two hours later. So a start that comes to no flow in time is ended here, with what can be
 known of it in the log, and is made once more. No step has run by then, so no check is tried twice.
-A flow that has begun has one limit, and a second try in no case.
+A flow that has begun has one limit, and a second try in no case. The summary of a job counts the
+starts that hung.
 
 MAESTRO names another program to use as Maestro, for the tests. MAESTRO_START_SECONDS and
 MAESTRO_FLOW_SECONDS set other limits.
@@ -129,6 +130,16 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
         end(run)
 
 
+def count(flows: list[str]) -> None:
+    """A start that hung stands in the job's summary, or it would be noticed only by its reader."""
+    summary = Path(os.environ.get("GITHUB_STEP_SUMMARY") or os.devnull)
+    earlier = summary.read_text("utf-8").count("MAESTRO STARTED AGAIN") if summary.exists() else 0
+    names = ", ".join(Path(flow).name for flow in flows)
+    with summary.open("a", encoding="utf-8") as lines:
+        words = f"start {earlier + 1} that hung in this step ({names})"
+        lines.write(f"- MAESTRO STARTED AGAIN: {words}\n")
+
+
 def main(out: str, *given: str) -> int:
     folder = Path(out).resolve()
     folder.mkdir(parents=True, exist_ok=True)
@@ -143,6 +154,7 @@ def main(out: str, *given: str) -> int:
         result, has_reached = once(command, folder)
         if result == TIMED_OUT and not has_reached:
             say("MAESTRO STARTED AGAIN: no step of a flow had run")
+            count([word for word in given if word.endswith(".yaml")])
             result, _ = once(command, folder)
         if result:
             subprocess.run([HERE / "flow-failures", folder, began], check=False)

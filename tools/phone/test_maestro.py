@@ -57,6 +57,7 @@ class Played:
             "MAESTRO_START_SECONDS": "1",
             "MAESTRO_FLOW_SECONDS": "2",
             "FOLDER": str(self.folder),
+            "GITHUB_STEP_SUMMARY": str(self.folder / "summary"),
             "PLAYS": plays,
             "STEPS": json.dumps([FAILED]),
         }
@@ -92,6 +93,7 @@ def test_a_flow_that_passes_runs_once(maestro: Played) -> None:
     out = maestro.folder / "out"
     given = f"test --debug-output {out} --env APP_ID=org.example.app a.yaml b.yaml"
     assert maestro.starts == [given]
+    assert not (maestro.folder / "summary").exists()
 
 
 def test_a_flow_that_fails_is_told_and_not_tried_again(maestro: Played) -> None:
@@ -120,6 +122,16 @@ def test_the_second_start_may_pass(maestro: Played) -> None:
     assert len(maestro.starts) == 2
     assert done.stdout.count("MAESTRO STARTED AGAIN") == 1
     assert done.stdout.endswith("Tap on id: continue... COMPLETED\n")
+
+
+def test_the_summary_counts_the_starts_that_hung(maestro: Played) -> None:
+    for _ in range(2):
+        maestro.run("speaks the second time")
+        (maestro.folder / "starts").unlink()
+    assert (maestro.folder / "summary").read_text("utf-8").splitlines() == [
+        f"- MAESTRO STARTED AGAIN: start {number} that hung in this step (a.yaml, b.yaml)"
+        for number in (1, 2)
+    ]
 
 
 def test_a_flow_that_never_ends_is_a_failure_without_a_second_try(maestro: Played) -> None:
