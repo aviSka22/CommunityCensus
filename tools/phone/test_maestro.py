@@ -15,8 +15,8 @@ PLAYED = """#!/usr/bin/env bash
 echo "$*" >>"$FOLDER/starts"
 starts="$(wc -l <"$FOLDER/starts")"
 hang() { sleep 1000 & echo "$!" >>"$FOLDER/children"; wait; }
-mkdir -p "$3/.maestro/tests/$starts"
-echo "typed 482913 for the 0912345678" >"$3/.maestro/tests/$starts/maestro.log"
+mkdir -p "$4/.maestro/tests/$starts"
+echo "typed 482913 for the 0912345678" >"$4/.maestro/tests/$starts/maestro.log"
 case "$PLAYS" in
   silent) hang ;;
   "speaks the second time") ((starts == 2)) || hang ;;
@@ -26,9 +26,14 @@ echo "Tap on id: continue... COMPLETED"
 case "$PLAYS" in
   "never ends") hang ;;
   fails)
-    printf '%s' "$STEPS" >"$3/.maestro/tests/$starts/commands-(run).json"
+    printf '%s' "$STEPS" >"$4/.maestro/tests/$starts/commands-(run).json"
     exit 1 ;;
 esac
+"""
+# The phone that Maestro left busy: it says only at the second question what is installed.
+ADB = """#!/usr/bin/env bash
+echo "$*" >>"$FOLDER/asked"
+(($(grep -c "pm list" "$FOLDER/asked") > 1)) && echo "package:org.example.app"
 """
 FAILED = {
     "command": {"tapOnElement": {"selector": {"idRegex": "sync-now"}}},
@@ -42,10 +47,14 @@ class Played:
         self.program = folder / "played"
         self.program.write_text(PLAYED, "utf-8")
         self.program.chmod(0o755)
-        jstack = folder / "java" / "bin" / "jstack"
-        jstack.parent.mkdir(parents=True)
-        jstack.write_text("#!/usr/bin/env bash\necho the threads of $1\n", "utf-8")
-        jstack.chmod(0o755)
+        bin_folder = folder / "java" / "bin"
+        bin_folder.mkdir(parents=True)
+        for name, says in {
+            "jstack": "#!/usr/bin/env bash\necho the threads of $1\n",
+            "adb": ADB,
+        }.items():
+            (bin_folder / name).write_text(says, "utf-8")
+            (bin_folder / name).chmod(0o755)
 
     def run(self, plays: str) -> subprocess.CompletedProcess[str]:
         words = ["--env", "APP_ID=org.example.app", "a.yaml", "b.yaml"]
@@ -54,6 +63,7 @@ class Played:
             **os.environ,
             "MAESTRO": str(self.program),
             "JAVA_HOME": str(self.folder / "java"),
+            "PATH": f"{self.folder / 'java' / 'bin'}:{os.environ['PATH']}",
             "MAESTRO_START_SECONDS": "1",
             "MAESTRO_FLOW_SECONDS": "2",
             "FOLDER": str(self.folder),
@@ -91,8 +101,8 @@ def test_a_flow_that_passes_runs_once(maestro: Played) -> None:
     assert done.returncode == 0
     assert done.stdout == "Running on a phone\nTap on id: continue... COMPLETED\n"
     out = maestro.folder / "out"
-    given = f"test --debug-output {out} --env APP_ID=org.example.app a.yaml b.yaml"
-    assert maestro.starts == [given]
+    options = f"--no-reinstall-driver --debug-output {out}"
+    assert maestro.starts == [f"test {options} --env APP_ID=org.example.app a.yaml b.yaml"]
     assert not (maestro.folder / "summary").exists()
 
 
@@ -121,6 +131,10 @@ def test_the_second_start_may_pass(maestro: Played) -> None:
     assert done.returncode == 0
     assert len(maestro.starts) == 2
     assert done.stdout.count("MAESTRO STARTED AGAIN") == 1
+    # Not before the phone's installer answers again.
+    asked = (maestro.folder / "asked").read_text("utf-8").splitlines()
+    assert asked == ["devices -l"] + ["shell pm list packages org.example.app"] * 2
+    assert "The phone says what is installed, after 1 seconds" in done.stdout
     assert done.stdout.endswith("Tap on id: continue... COMPLETED\n")
 
 
