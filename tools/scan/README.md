@@ -11,4 +11,8 @@ The first three run in the `security-scans` job of `ci.yml` on every push, the f
 
 `allowed-advisories.json` holds the only exceptions, each `{"id", "package", "why", "reason", "expires"}`. `why` is `no-fix` (refused as soon as a fix exists) or `needs-new-sdk` (ADR-0028, PA-51). `expires` is a date; CI fails once it has passed.
 
+A finding of the code scan that is wrong about a line is silenced there, by the rule's name (`# nosemgrep: <rule>`), with the reason in a comment above it.
+
+`tools/scan/log-scan <settings folder> <log>...` ends the `stack` job: it looks for the throwaway secrets of that very run in everything the job printed and the containers logged.
+
 One rule is left out of the code scan, `dangerous-subprocess-use-audit`: it reports every call that starts a program with anything but a fixed text, whether or not anything is wrong. The rules on shell use and on input that reaches a command stay on, and Ruff reports every such call in the server.

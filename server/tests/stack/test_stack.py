@@ -1,0 +1,218 @@
+"""The package as it is deployed. Each test leaves the stack as it found it."""
+
+import json
+import secrets
+import ssl
+import subprocess
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import psycopg
+import pytest
+from psycopg import sql
+from sqlalchemy import Engine
+from tools.synthetic.generator import as_line, make_household
+from tools.synthetic.submissions import append_submissions
+
+from app.core import audit
+from app.core.actor import SYSTEM, acting_as
+from app.core.db import transaction
+from tests.stack.conftest import in_stack, run
+from tests.stack_settings import FOLDER, container, from_host, image_in_service
+
+NAME = "api.example.org"
+SMOKE = (
+    "ops/smoke/run", NAME, "--connect", "127.0.0.1:55444",
+    "--authority", str(FOLDER / "authority.pem"),
+)  # fmt: skip
+
+
+def last_deployment() -> dict[str, str]:
+    line = (FOLDER / "deployments.log").read_text().splitlines()[-1]
+    return dict(word.split("=", 1) for word in line.split()[1:])
+
+
+def id_of(service: str) -> str:
+    return in_stack("docker", "compose", "ps", "--quiet", service).strip()
+
+
+def test_every_program_runs_from_one_image_and_as_nobody() -> None:
+    image = image_in_service()
+    images = in_stack(
+        "env", f"CENSUS_IMAGE={image}", "docker", "compose", "--profile", "migrate",
+        "config", "--format", "json",
+    )  # fmt: skip
+    services = json.loads(images)["services"]
+    assert {services[name]["image"] for name in ("api", "worker", "migrate")} == {image}
+    for service in ("api", "worker"):
+        name = container(service)
+        assert run("docker", "inspect", "--format", "{{.Image}}", name).strip() == image
+        assert run("docker", "exec", name, "id", "-u").strip() == "10001"
+        assert "Read-only file system" in run("docker", "exec", name, "touch", "/srv/x", fails=True)
+        given = run("docker", "exec", name, "env")
+        assert "DATABASE_URL_APP=" in given
+        assert "DATABASE_URL_RELEASE" not in given
+        assert "DATABASE_URL_ADMIN" not in given
+
+
+def test_two_deployments_in_a_row(variant: Callable[[str], str]) -> None:
+    first = image_in_service()
+    for image in (variant("LABEL synthetic=1"), first):
+        said = in_stack("ops/deploy/deploy", image)
+        assert "ok    connections" in said
+        assert "deploy: in service" in said
+        assert last_deployment()["to"] == image_in_service() == image
+        assert last_deployment()["result"] == "deployed"
+
+
+def test_a_failing_migration_replaces_nothing(variant: Callable[[str], str]) -> None:
+    before = (image_in_service(), id_of("api"), id_of("worker"))
+    bad = variant(migration('raise RuntimeError("synthetic")'))
+    said = in_stack("ops/deploy/deploy", bad, fails=True)
+    assert "RuntimeError: synthetic" in said
+    assert "Nothing was replaced" in said
+    assert (image_in_service(), id_of("api"), id_of("worker")) == before
+    assert last_deployment() == {"from": before[0], "to": bad, "result": "migration_failed"}
+    run(*SMOKE)
+
+
+def migration(act: str) -> str:
+    """A revision on top of whatever the image holds."""
+    return f"""
+COPY <<EOF /srv/server/synthetic_revision
+from alembic import op
+revision = "9999"
+down_revision = "HEAD"
+def upgrade():
+    {act}
+EOF
+RUN head=$(ls migrations/versions | sed -n 's/^\\(0[0-9]*\\)_.*/\\1/p' | tail -1) \\
+ && sed "s/HEAD/$head/" synthetic_revision > migrations/versions/9999_synthetic.py
+"""
+
+
+@pytest.fixture
+def _newer_schema_taken_back() -> Iterator[None]:
+    with psycopg.connect(from_host()["DATABASE_URL_ADMIN"], autocommit=True) as admin:
+        before = admin.execute("SELECT version_num FROM alembic_version").fetchone()
+        yield
+        admin.execute("DROP TABLE IF EXISTS synthetic")
+        admin.execute("UPDATE alembic_version SET version_num = %s", before)
+
+
+@pytest.mark.usefixtures("_newer_schema_taken_back")
+def test_a_failing_smoke_test_puts_the_earlier_image_back_on_the_newer_schema(
+    variant: Callable[[str], str],
+) -> None:
+    before = image_in_service()
+    bad = variant(
+        migration('op.execute("CREATE TABLE synthetic (id integer)")')
+        + 'RUN sed -i \'s/"not_found"/"synthetic"/\' app/core/errors/*.py'
+    )
+    said = in_stack("ops/deploy/deploy", bad, fails=True)
+    assert "FAIL  errors" in said
+    assert "The earlier image is back in service" in said
+    assert image_in_service() == before
+    assert last_deployment() == {"from": before, "to": bad, "result": "failed_put_back"}
+    status = json.loads(operate("status"))
+    assert status["schema_revision"] == "9999"
+    # The whole smoke test, readiness by name included, on the schema that it does not know.
+    run(*SMOKE)
+
+
+def operate(*words: str) -> str:
+    return run("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry", "ops",
+               *words)  # fmt: skip
+
+
+@pytest.fixture
+def _store_stopped() -> Iterator[None]:
+    in_stack("docker", "compose", "stop", "store")
+    yield
+    in_stack("docker", "compose", "start", "store")
+    run(*SMOKE, "--wait", "30")
+
+
+@pytest.mark.usefixtures("_store_stopped")
+def test_the_smoke_test_names_what_is_down() -> None:
+    said = run(*SMOKE, fails=True)
+    assert "FAIL  ready: not ready (503); failed checks: file_store" in said
+
+
+def test_the_served_key_is_the_one_that_was_made(tmp_path: Path) -> None:
+    served = tmp_path / "served.pem"
+    served.write_text(ssl.get_server_certificate(("127.0.0.1", 55444)))
+    held = dict(line.split(" ", 1) for line in (FOLDER / "tls-hashes").read_text().splitlines())
+    assert run("ops/tls/key-hash", str(served)).strip() == held["key"]
+    assert held["key"] != held["spare-key"]
+    assert "ok    plain: no answer without TLS" in run(*SMOKE)
+
+
+def test_status_tells_nothing_of_a_stored_row(register: Engine) -> None:
+    seed = secrets.randbelow(2**31)
+    append_submissions(register, seed=seed, count=5)
+    said = operate("status")
+    assert json.loads(said)["nightly_copy_result"] in {"verified", "failed"}
+    for number in range(5):
+        household = json.loads(as_line(make_household(seed, number)))
+        stored = [value for value in household.values() if isinstance(value, str)]
+        assert stored
+        assert not [value for value in stored if value in said]
+
+
+def test_the_schedule_is_on_because_a_store_is_named() -> None:
+    with psycopg.connect(from_host()["DATABASE_URL_ADMIN"]) as admin:
+        found = admin.execute(
+            "SELECT enabled, daily_at::text FROM job_schedule WHERE name = 'backup.nightly_copy'"
+        ).fetchone()
+    assert found == (True, "01:30:00")
+
+
+def test_a_seeded_register_is_copied_while_it_grows_and_restored(register: Engine) -> None:
+    seed = secrets.randbelow(2**31)
+    append_submissions(register, seed=seed, count=500)
+    with acting_as(SYSTEM), transaction(register) as db:
+        for number in range(200):
+            audit.write(db, "retention.pruned", detail={"job": number})
+    with ThreadPoolExecutor(1) as beside:
+        growing = beside.submit(append_submissions, register, seed=seed, count=50, start=500)
+        copied = json.loads(nightly_copy())
+        growing.result()
+    assert copied["result"] == "verified"
+    assert copied["highest_ledger_no"] >= 500
+
+    found = json.loads(restore_verify(copied["manifest"]))
+    assert found["result"] == "verified"
+    assert found["highest_ledger_no"] == copied["highest_ledger_no"]
+
+
+def nightly_copy() -> str:
+    """Its result alone, without the log."""
+    return subprocess.run(
+        ["docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry", "ops",
+         "backup", "nightly-copy"],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    ).stdout  # fmt: skip
+
+
+def restore_verify(manifest: str) -> str:
+    """In a container of its own, which alone sees the private key."""
+    settings = dict(line.split("=", 1) for line in (FOLDER / "db.env").read_text().splitlines())
+    target = f"target_{secrets.token_hex(4)}"
+    with psycopg.connect(from_host()["DATABASE_URL_ADMIN"], autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target)))
+        said = subprocess.run(
+            ["docker", "run", "--rm", "--read-only", "--network", "census-stack_default",
+             "--env-file", str(FOLDER / "server.env"), "--env", "BACKUP_SCRATCH_DIR=/scratch",
+             "--env", "OPERATOR_ID=synthetic", "--env", "PGPASSWORD",
+             "--tmpfs", "/scratch:uid=10001,mode=700",
+             "--volume", f"{FOLDER / 'backup.key'}:/backup.key:ro", image_in_service(),
+             "ops", "restore", "verify", "--manifest", manifest,
+             "--private-key-file", "/backup.key", "--target", f"postgresql://postgres@db/{target}"],
+            env={"PATH": "/usr/bin:/bin", "PGPASSWORD": settings["POSTGRES_PASSWORD"]},
+            check=True, stdout=subprocess.PIPE, text=True,
+        ).stdout  # fmt: skip
+        left = admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", [target]).fetchone()
+    assert left is None
+    return said

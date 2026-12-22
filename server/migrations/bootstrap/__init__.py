@@ -1,5 +1,5 @@
-"""The one step that needs the database's admin account: roles, PostGIS and default rights."""
+"""The steps that need the database's admin account: roles, PostGIS, default rights, a restore."""
 
-from migrations.bootstrap.run import bootstrap
+from migrations.bootstrap.run import around_a_restore, bootstrap
 
-__all__ = ["bootstrap"]
+__all__ = ["around_a_restore", "bootstrap"]

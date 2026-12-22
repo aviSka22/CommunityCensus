@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Put one image into service: migrate, replace, smoke test, and put the earlier one back if that
+# fails. The same script on the stack and on every server.
+#
+#   ops/deploy/deploy <image>    a name that this machine has or can fetch, or a digest
+#
+# From the environment, each with the value of a real server when it is not set:
+#   CENSUS_SETTINGS       the folder of the settings             /etc/communitycensus
+#   COMPOSE_FILE          the compose file                       ops/compose/live.yaml
+#   COMPOSE_PROJECT_NAME  the name of the group of containers    communitycensus
+#   OPERATOR_ID           who deploys, for the audit trail       the account that called sudo
+set -euo pipefail
+asked="${1:?usage: ops/deploy/deploy <image>}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+export CENSUS_SETTINGS="${CENSUS_SETTINGS:-/etc/communitycensus}"
+export COMPOSE_FILE="${COMPOSE_FILE:-$here/compose/live.yaml}"
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-communitycensus}"
+export OPERATOR_ID="${OPERATOR_ID:-${SUDO_USER:-$(id -un)}}"
+public_name="$(sed -n 's/^PUBLIC_NAME=//p' "$CENSUS_SETTINGS/host.env")"
+
+docker image inspect "$asked" > /dev/null 2>&1 || docker pull --quiet "$asked" > /dev/null
+new="$(docker image inspect --format '{{.Id}}' "$asked")"
+export CENSUS_IMAGE="$new"
+
+container() { docker compose ps --all --quiet "$1"; }
+in_service() { docker compose ps --status running --quiet api worker | sort; }
+before="$(in_service)"
+previous=
+if [[ -n "$(container api)" ]]; then
+  previous="$(docker inspect --format '{{.Image}}' "$(container api)")"
+fi
+
+say() { printf 'deploy: %s\n' "$*"; }
+
+record() {
+  printf '%s from=%s to=%s result=%s\n' "$(date --utc +%FT%TZ)" "${previous:-none}" "$new" "$1" \
+    >> "$CENSUS_SETTINGS/deployments.log"
+}
+
+replace_with() { CENSUS_IMAGE="$1" docker compose --progress quiet up --detach --no-deps api worker; }
+
+smoke() {
+  local at
+  at="$(docker compose port api 8443)"
+  local options=("$public_name" --connect "${at/#0.0.0.0/127.0.0.1}" --wait 30 "$@")
+  # Only the stack has a certificate that no public authority signed.
+  [[ ! -f "$CENSUS_SETTINGS/authority.pem" ]] || options+=(--authority "$CENSUS_SETTINGS/authority.pem")
+  "$here/smoke/run" "${options[@]}"
+}
+
+put_back() {
+  if [[ -z "$previous" ]]; then
+    docker compose --progress quiet stop api worker
+    record "failed_nothing_to_put_back"
+    say "FAILED. There was no earlier image; both programs are stopped."
+  else
+    replace_with "$previous"
+    # The schema stays as it is: a migration only adds, so the earlier image works on it (PA-51).
+    if smoke --health-only; then
+      record "failed_put_back"
+      say "FAILED. The earlier image is back in service."
+    else
+      record "failed_twice"
+      say "FAILED, and the earlier image does not pass either. The service is down."
+    fi
+  fi
+  exit 1
+}
+
+say "from ${previous:-none} to $new"
+if ! docker compose --progress quiet run --rm --no-deps -T migrate; then
+  record "migration_failed"
+  say "FAILED: the migration. Nothing was replaced."
+  exit 1
+fi
+replace_with "$new" || put_back
+smoke --container "$(container worker)" || put_back
+if [[ "$(in_service)" == "$before" ]]; then
+  say "nothing to replace: this image was in service already"
+else
+  record "deployed"
+  say "in service"
+fi

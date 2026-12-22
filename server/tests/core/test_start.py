@@ -78,7 +78,7 @@ def test_both_programs_say_why_and_stop(database: CensusDatabase) -> None:
     unreachable = f"postgresql://census_app:{hidden}@127.0.0.1:1/none"
     for program in ("app", "app.worker"):
         for address, reason in ((database.admin, "superuser"), (unreachable, "does not answer")):
-            stopped = subprocess.run(  # noqa: S603  # The words are written in this file.
+            stopped = subprocess.run(  # The words are written in this file.
                 [sys.executable, "-m", program],
                 cwd=SERVER_FOLDER,
                 env={**STARTING_ENVIRONMENT, "DATABASE_URL_APP": address},

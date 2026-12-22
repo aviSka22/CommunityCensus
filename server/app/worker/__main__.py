@@ -8,7 +8,8 @@ from app.core.db import make_engine
 from app.core.logging import configure_logging
 from app.core.settings import ConfigTable
 from app.start import settings_or_refusal
-from app.worker.jobs import HANDLERS
+from app.worker.jobs import handlers
+from app.worker.jobs.nightly_copy import follow_settings
 from app.worker.loop import Worker
 
 _REFUSED = 2
@@ -25,7 +26,8 @@ def main() -> int:
     engine = make_engine(
         settings.database_url_app.get_secret_value(), pool_size=settings.db_pool_worker
     )
-    Worker(engine, ConfigTable(engine), HANDLERS).run_until(stop)
+    follow_settings(engine, settings)
+    Worker(engine, ConfigTable(engine), handlers(settings)).run_until(stop)
     engine.dispose()
     return 0
 

@@ -67,7 +67,7 @@ def new_database(copy_of: CensusDatabase | None = None) -> Iterator[CensusDataba
         try:
             yield database
         finally:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(name))
+            admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
 
 
 def prepare(database: CensusDatabase, revision: str = "head") -> None:
@@ -77,7 +77,13 @@ def prepare(database: CensusDatabase, revision: str = "head") -> None:
 
 
 def bootstrap_alone(database: CensusDatabase) -> None:
+    with alone_with_the_roles():
+        bootstrap(database.admin)
+
+
+@contextmanager
+def alone_with_the_roles() -> Iterator[None]:
     """Roles belong to the whole server, so tests that run side by side take turns here."""
     with _TURN.open("w") as turn:
         fcntl.flock(turn, fcntl.LOCK_EX)
-        bootstrap(database.admin)
+        yield

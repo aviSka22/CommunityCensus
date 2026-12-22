@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Look for this run's own secrets in what it printed, and in what its containers logged.
+
+tools/scan/log-scan <folder of the stack's settings> <log> [<log> ...]
+
+It names a secret by the file and the setting it came from, and never shows it.
+"""
+
+import re
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+
+_SECRET_SETTING = re.compile(r"(PASSWORD|SECRET|HASH_KEY)")
+_SHORTEST = 12
+
+
+def needles(folder: Path) -> dict[str, str]:
+    """Where each secret stands, and the secret."""
+    found = {}
+    for file in sorted(folder.glob("*.env")):
+        for line in file.read_text("utf-8").splitlines():
+            name, _, value = line.partition("=")
+            if name.startswith("DATABASE_URL"):
+                value = urlsplit(value).password or ""
+            elif not _SECRET_SETTING.search(name):
+                continue
+            found[f"{file.name}: {name}"] = value
+    for file in (folder / "backup.key", *sorted(folder.glob("keys/*.pem"))):
+        lines = [line for line in file.read_text("utf-8").splitlines() if line[0] not in "#-"]
+        found |= {f"{file.relative_to(folder)}: line {n}": line for n, line in enumerate(lines, 1)}
+    short = [where for where, value in found.items() if len(value) < _SHORTEST]
+    if short or not found:
+        sys.exit(f"log-scan: too short to look for: {', '.join(short) or 'no secret at all'}")
+    return found
+
+
+def finds(secrets: dict[str, str], logs: list[Path]) -> list[str]:
+    return [
+        f"{log}:{number} holds {where}"
+        for log in logs
+        for number, line in enumerate(log.read_text("utf-8", errors="replace").splitlines(), 1)
+        for where, secret in secrets.items()
+        if secret in line
+    ]
+
+
+def main() -> int:
+    if len(sys.argv) < 3:  # noqa: PLR2004
+        sys.exit(__doc__)
+    secrets = needles(Path(sys.argv[1]))
+    with tempfile.TemporaryDirectory() as name:
+        planted = Path(name) / "planted.log"
+        planted.write_text("".join(f"a line with {secret} in it\n" for secret in secrets.values()))
+        if len({line.split(" holds ")[0] for line in finds(secrets, [planted])}) != len(secrets):
+            print("FAIL: a planted secret was not found")
+            return 1
+    logs = [Path(log) for log in sys.argv[2:]]
+    found = finds(secrets, logs)
+    if found:
+        print("\n".join(found))
+        return 1
+    for log in logs:
+        lines = len(log.read_text("utf-8", errors="replace").splitlines())
+        if not lines:
+            print(f"FAIL: {log} is empty, so nothing was looked at")
+            return 1
+        print(f"ok: 0 of {len(secrets)} secrets in the {lines} lines of {log.name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

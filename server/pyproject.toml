@@ -45,7 +45,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "app/core/logging/__init__.py" = ["A005"]  # the plan names this folder
-"tests/**" = ["S101", "S608", "PLR0917", "PLR2004", "SLF001", "ARG001"]
+"tests/**" = ["S101", "S603", "S607", "S608", "PLR0917", "PLR2004", "SLF001", "ARG001"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "migrations", "tests"]
@@ -60,7 +60,8 @@ warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "../tools"]
+# What needs only a database. The others need ops/compose/stack, and have a job of their own.
+testpaths = ["tests/core", "tests/db", "../tools"]
 pythonpath = [".", ".."]
 norecursedirs = ["fixtures", ".venv"]
 addopts = "-ra --strict-markers --strict-config --numprocesses auto"

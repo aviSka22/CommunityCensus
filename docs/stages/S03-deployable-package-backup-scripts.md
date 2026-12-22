@@ -253,16 +253,16 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 
 - [x] 1 Settings and example files
 - [x] 2 Image
-- [ ] 3 Compose stack
+- [x] 3 Compose stack
 - [x] 4 TLS key, spare and renew check
-- [ ] 5 Deploy script
-- [ ] 6 File-store interface and adapters
+- [x] 5 Deploy script
+- [x] 6 File-store interface and adapters
 - [x] 7 Migration for `backup_run`
-- [ ] 8 Nightly copy
-- [ ] 9 Restore-and-verify
-- [ ] 10 Schedule and worker job
-- [ ] 11 Status and smoke
-- [ ] 12 CI `stack` job and nightly schedule
+- [x] 8 Nightly copy
+- [x] 9 Restore-and-verify
+- [x] 10 Schedule and worker job
+- [x] 11 Status and smoke
+- [x] 12 CI `stack` job and nightly schedule
 - [ ] 13 Documents
 - [ ] 14 Live compose file, `provision`, certificate renewal
 - [ ] tests written and run; actual results recorded below

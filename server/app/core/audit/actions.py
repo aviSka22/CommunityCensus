@@ -61,6 +61,7 @@ class Action:
 _ACTIONS = (
     Action("access.refused", {"route": Kind.ROUTE, "method": Kind.CODE}),
     Action("config.changed", {"key": Kind.CODE, "before": Kind.NUMBER, "after": Kind.NUMBER}),
+    Action("ops.used", {"command": Kind.CODE}),
     Action(
         "retention.pruned",
         {

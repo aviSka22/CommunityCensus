@@ -1,0 +1,29 @@
+# Local work and CI only: the live file with a database and a store beside it, which stand in for
+# the provider's. ops/compose/stack starts it with throwaway secrets.
+include: [live.yaml]
+
+services:
+  db:
+    image: ${CENSUS_DB_IMAGE:?}
+    env_file: ["${CENSUS_SETTINGS:?}/db.env"]
+    ports: ["127.0.0.1:${CENSUS_DB_PORT:?}:5432"]
+    healthcheck:
+      # Over the network, because the first start also listens on its socket only.
+      test: [CMD, pg_isready, --host, 127.0.0.1, --username, postgres]
+      interval: 1s
+      retries: 60
+
+  # S3 with object lock and a login for each bucket. See ADR-0030 for why this one.
+  store:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    entrypoint: [sh, -c]
+    command:
+      - >-
+        mkdir -p /srv/data /srv/logins /srv/versions &&
+        exec versitygw --port :7070 --iam-dir /srv/logins posix --versioning-dir /srv/versions /srv/data
+    env_file: ["${CENSUS_SETTINGS:?}/store.env"]
+    ports: ["127.0.0.1:${CENSUS_STORE_PORT:?}:7070"]
+    volumes: ["store:/srv"]
+
+volumes:
+  store:

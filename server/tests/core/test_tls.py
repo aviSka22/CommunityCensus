@@ -27,7 +27,7 @@ NAME = "api.example.org"
 
 
 def run(*command: str | Path, given: str | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603  # The words are written in this file.
+    return subprocess.run(  # The words are written in this file.
         [str(word) for word in command],
         input=given,
         capture_output=True,

@@ -1,13 +1,12 @@
 """Turn the rows of ``job_schedule`` into jobs, one for each slot."""
 
-from datetime import UTC, datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy import Engine, text
 
 from app.core.db import transaction
+from app.core.instants import INDIAN_TIME
 
-# India has one time and no summer time.
-INDIAN_TIME = timezone(timedelta(hours=5, minutes=30))
 _START = datetime(1970, 1, 1, tzinfo=UTC)
 
 # Rows that another worker is looking at are left to it.

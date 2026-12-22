@@ -146,7 +146,7 @@ def test_a_missing_or_wrong_row_is_not_complete(engine: Engine, database: Census
 
 
 def run_command(database: CensusDatabase, *words: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603  # The words are written in this file.
+    return subprocess.run(  # The words are written in this file.
         [sys.executable, "-m", "app.core.settings.change", *words],
         cwd=SERVER_FOLDER,
         env={

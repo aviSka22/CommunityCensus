@@ -1,6 +1,9 @@
-"""The one way in which a moment is written into something that is hashed."""
+"""How a moment is written into something that is hashed, and what a day is in India."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
+
+# India has one time and no summer time.
+INDIAN_TIME = timezone(timedelta(hours=5, minutes=30))
 
 
 def as_utc_text(moment: datetime) -> str:

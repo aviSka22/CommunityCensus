@@ -12,7 +12,7 @@ import sys
 import traceback
 from datetime import UTC, datetime
 from types import TracebackType
-from typing import Any, override
+from typing import Any, TextIO, override
 
 from app.core.logging.redaction import redact_fields
 from app.core.request_id import current_request_id
@@ -57,9 +57,12 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(line, ensure_ascii=False, default=str)
 
 
-def configure_logging(level: str) -> None:
-    """Send every logger of the process, libraries included, through the one formatter."""
-    handler = logging.StreamHandler(sys.stdout)
+def configure_logging(level: str, stream: TextIO | None = None) -> None:
+    """Send every logger of the process, libraries included, through the one formatter.
+
+    A command whose result goes to standard output logs to standard error.
+    """
+    handler = logging.StreamHandler(stream or sys.stdout)
     handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
     root.handlers = [handler]

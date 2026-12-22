@@ -1,0 +1,54 @@
+# The server's own programs, all from one image. There is no database and no store here: they are
+# the provider's (ADR-0054). ops/deploy/deploy runs this file; it sets
+#
+#   CENSUS_IMAGE     the digest of the image
+#   CENSUS_SETTINGS  the folder with server.env, release.env and tls/
+#   CENSUS_ADDRESS   where the API listens; every address, port 443, unless it is set
+x-program: &program
+  image: ${CENSUS_IMAGE:?}
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: {max-size: 50m, max-file: "5"}
+
+services:
+  api:
+    <<: *program
+    command: [api]
+    restart: unless-stopped
+    env_file: ["${CENSUS_SETTINGS:?}/server.env"]
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: "8443"
+      TLS_KEY_FILE: /tls/key.pem
+      TLS_CERT_FILE: /tls/certificate.pem
+      BACKUP_SCRATCH_DIR: /scratch
+      IMAGE_DIGEST: ${CENSUS_IMAGE:?}
+    # The folder and not the files, so that a renewed certificate is seen.
+    volumes: ["${CENSUS_SETTINGS:?}/tls:/tls:ro"]
+    ports: ["${CENSUS_ADDRESS:-443}:8443"]
+    stop_grace_period: 30s
+
+  worker:
+    <<: *program
+    command: [worker]
+    restart: unless-stopped
+    env_file: ["${CENSUS_SETTINGS:?}/server.env"]
+    environment:
+      BACKUP_SCRATCH_DIR: /scratch
+      IMAGE_DIGEST: ${CENSUS_IMAGE:?}
+    volumes: ["scratch:/scratch"]
+    # It finishes the job in hand first.
+    stop_grace_period: 120s
+
+  migrate:
+    <<: *program
+    command: [migrate]
+    profiles: [migrate]
+    env_file: ["${CENSUS_SETTINGS:?}/release.env"]
+
+volumes:
+  scratch:

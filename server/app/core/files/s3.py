@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 import boto3
+from boto3.exceptions import Boto3Error
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import SecretStr
@@ -51,7 +52,7 @@ def store_errors() -> Iterator[None]:
         if code in _NOT_FOUND:
             raise FileNotStoredError(code) from None
         raise FileStoreError(code) from None
-    except BotoCoreError as error:
+    except (BotoCoreError, Boto3Error) as error:
         raise FileStoreError(type(error).__name__) from None
 
 

@@ -8,12 +8,14 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 from sqlalchemy import Engine, Row, text
 
+from app.core.config import Settings
 from app.core.db import transaction
+from app.core.instants import INDIAN_TIME
 from app.core.settings import ConfigTable
-from app.worker.jobs import HANDLERS
+from app.worker.jobs import handlers
 from app.worker.loop import Worker
 from app.worker.registry import JobError, JobRun
-from app.worker.schedule import INDIAN_TIME, latest_slot, queue_due_jobs
+from app.worker.schedule import latest_slot, queue_due_jobs
 
 
 def queue(engine: Engine, kind: str = "fixture", late: timedelta = timedelta(0)) -> int:
@@ -201,10 +203,12 @@ def test_a_schedule_that_is_off_queues_nothing(engine: Engine) -> None:
     assert waiting(engine) == []
 
 
-def test_the_loop_runs_what_is_scheduled_and_stops_when_told(engine: Engine) -> None:
+def test_the_loop_runs_what_is_scheduled_and_stops_when_told(
+    engine: Engine, settings: Settings
+) -> None:
     stop = threading.Event()
     loop = threading.Thread(
-        target=Worker(engine, ConfigTable(engine), HANDLERS).run_until, args=[stop]
+        target=Worker(engine, ConfigTable(engine), handlers(settings)).run_until, args=[stop]
     )
     loop.start()
     try:

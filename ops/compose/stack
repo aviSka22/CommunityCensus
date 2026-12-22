@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# The whole system on one machine, for local work and CI, with secrets made for this one time.
+#
+#   ops/compose/stack up [image]        build the image if none is given, start, prepare, deploy
+#   ops/compose/stack down              stop everything and throw it away, secrets included
+#   ops/compose/stack run <command...>  run a command with the stack's environment
+#
+# It goes through the steps of a real server: ops/runbooks/first-deploy.md. Its folder is outside
+# the repository, because it holds secrets. It holds what a server keeps in
+# /etc/communitycensus/, and from-host.env with the same addresses as this machine sees them.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+export CENSUS_SETTINGS="$HOME/.cache/communitycensus-stack"
+export COMPOSE_FILE="$PWD/ops/compose/compose.yaml"
+export COMPOSE_PROJECT_NAME=census-stack
+export CENSUS_ADDRESS=127.0.0.1:55444 CENSUS_DB_PORT=55442 CENSUS_STORE_PORT=55443
+CENSUS_DB_IMAGE="$(tr -d '[:space:]' < tools/dev/db-image)"
+export CENSUS_DB_IMAGE
+# Compose wants a value even where the image plays no part.
+export CENSUS_IMAGE="${CENSUS_IMAGE:-none}"
+readonly name=api.example.org
+
+secret() { openssl rand -hex 24; }
+
+make_settings() {
+  local image="$1" admin release app files offsite public
+  umask 077
+  mkdir -p "$CENSUS_SETTINGS/tls"
+  cd "$CENSUS_SETTINGS"
+  admin="$(secret)" release="$(secret)" app="$(secret)" files="$(secret)" offsite="$(secret)"
+
+  docker run --rm --network none --entrypoint age-keygen "$image" -pq=false > backup.key 2> /dev/null
+  public="$(sed -n 's/^# public key: //p' backup.key)"
+  "$OLDPWD/ops/tls/make-keys" keys > tls-hashes
+  openssl req -x509 -new -key keys/key.pem -days 90 -subj "/CN=$name" \
+    -addext "subjectAltName=DNS:$name" -out tls/certificate.pem
+  cp keys/key.pem tls/key.pem
+  cp tls/certificate.pem authority.pem
+  # The containers run as another user. The folder above keeps everyone else out.
+  chmod 755 tls && chmod 644 tls/* backup.key
+
+  cat > db.env <<ENV
+POSTGRES_PASSWORD=$admin
+POSTGRES_DB=census
+ENV
+  cat > store.env <<ENV
+ROOT_ACCESS_KEY=root
+ROOT_SECRET_KEY=$(secret)
+FILES_SECRET=$files
+OFFSITE_SECRET=$offsite
+ENV
+  settings() {
+    cat <<ENV
+ENVIRONMENT=test
+DATABASE_URL_APP=postgresql://census_app:$app@$1/census
+IDENTIFIER_HASH_KEY=$hash_key
+FILE_STORE_KIND=s3
+FILE_STORE_BUCKET=files
+FILE_STORE_ENDPOINT=http://$2
+FILE_STORE_ACCESS_KEY=files
+FILE_STORE_SECRET_KEY=$files
+OFFSITE_BUCKET=offsite
+OFFSITE_ENDPOINT=http://$2
+OFFSITE_ACCESS_KEY=offsite
+OFFSITE_SECRET_KEY=$offsite
+BACKUP_PUBLIC_KEY=$public
+ENV
+  }
+  local hash_key
+  hash_key="$(secret)"
+  settings db:5432 store:7070 > server.env
+  echo "DATABASE_URL_RELEASE=postgresql://census_release:$release@db:5432/census" > release.env
+  echo "DATABASE_URL_ADMIN=postgresql://postgres:$admin@db:5432/census" > admin.env
+  echo "PUBLIC_NAME=$name" > host.env
+  {
+    settings "127.0.0.1:$CENSUS_DB_PORT" "127.0.0.1:$CENSUS_STORE_PORT"
+    echo "DATABASE_URL_ADMIN=postgresql://postgres:$admin@127.0.0.1:$CENSUS_DB_PORT/census"
+  } > from-host.env
+  cd "$OLDPWD"
+}
+
+prepare_store() {
+  docker compose exec -T store sh -eu <<'SH'
+manage() {
+  versitygw admin --endpoint-url http://127.0.0.1:7070 \
+    --access "$ROOT_ACCESS_KEY" --secret "$ROOT_SECRET_KEY" "$@"
+}
+i=0
+until manage list-buckets > /dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -lt 60 ] || { echo "stack: the store does not answer" >&2; exit 1; }
+  sleep 0.5
+done
+manage list-users | grep -q '^offsite ' && exit 0
+manage create-user --access files --secret "$FILES_SECRET" --role user > /dev/null
+manage create-user --access offsite --secret "$OFFSITE_SECRET" --role user > /dev/null
+manage create-bucket --owner files --bucket files
+manage create-bucket --owner offsite --bucket offsite --object-lock-enabled-for-bucket
+SH
+}
+
+up() {
+  local image="${1:-}"
+  [[ -n "$image" ]] || image="$(ops/image/build)"
+  [[ -f "$CENSUS_SETTINGS/from-host.env" ]] || (make_settings "$image")
+  docker compose --progress quiet up --detach --wait db
+  docker compose --progress quiet up --detach store
+  prepare_store
+  CENSUS_IMAGE="$image" docker compose --progress quiet run --rm --no-deps -T \
+    --env-from-file "$CENSUS_SETTINGS/server.env" --env-from-file "$CENSUS_SETTINGS/admin.env" \
+    migrate migrate bootstrap
+  ops/deploy/deploy "$image"
+}
+
+down() {
+  docker compose --progress quiet --profile migrate down --volumes --remove-orphans
+  rm -rf "$CENSUS_SETTINGS"
+}
+
+case "${1:-}" in
+  up) shift && up "$@" ;;
+  down) down ;;
+  run) shift && exec "$@" ;;
+  *)
+    sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}" >&2
+    exit 64
+    ;;
+esac

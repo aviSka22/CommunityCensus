@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Is the server well, seen from outside? One line for each check; it stops at the first bad one.
+
+ops/smoke/run api.example.org                       over the internet, as a phone reaches it
+ops/smoke/run api.example.org --connect 127.0.0.1:443 --container <name>    on the server itself
+
+Reads only. It needs nothing but Python, so it runs on any machine.
+"""
+
+import argparse
+import http.client
+import json
+import socket
+import ssl
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from typing import Any
+
+# The checks that a ready server must list. A later stage adds the name of its own check.
+READINESS = ("database", "schema", "logins", "ledger_head", "config", "file_store")
+SECONDS = 10
+
+
+class Bad(Exception):  # noqa: N818 - it reads as what it says
+    """What is wrong, in one sentence."""
+
+
+class Server:
+    """One server, always asked under its public name."""
+
+    def __init__(self, name: str, connect: str | None, authority: str | None) -> None:
+        host, _, port = (connect or f"{name}:443").rpartition(":")
+        self.name, self.host, self.port = name, host, int(port)
+        self._trust = ssl.create_default_context(cafile=authority)
+
+    def get(self, path: str) -> tuple[int, Any]:
+        """Status and JSON body, over a connection whose certificate was checked."""
+        with (
+            socket.create_connection((self.host, self.port), timeout=SECONDS) as plain,
+            self._trust.wrap_socket(plain, server_hostname=self.name) as secure,
+        ):
+            connection = http.client.HTTPConnection(self.name, timeout=SECONDS)
+            connection.sock = secure
+            connection.request("GET", path, headers={"Connection": "close"})
+            answer = connection.getresponse()
+            body = answer.read()
+        try:
+            return answer.status, json.loads(body)
+        except ValueError:
+            raise Bad(f"{path} answered {answer.status} without JSON") from None
+
+    def speaks_plain(self, port: int) -> bool:
+        """Whether an HTTP answer comes back on a connection without TLS."""
+        try:
+            with socket.create_connection((self.host, port), timeout=SECONDS) as plain:
+                plain.sendall(
+                    f"GET /v1/health/live HTTP/1.1\r\nHost: {self.name}\r\n"
+                    "Connection: close\r\n\r\n".encode()
+                )
+                return plain.recv(5) == b"HTTP/"
+        except OSError:
+            return False
+
+
+def live(server: Server) -> str:
+    status, body = server.get("/v1/health/live")
+    if status != http.HTTPStatus.OK or body != {"status": "ok"}:
+        raise Bad(f"/v1/health/live answered {status}")
+    return "answers"
+
+
+def ready(server: Server) -> str:
+    status, body = server.get("/v1/health/ready")
+    if status != http.HTTPStatus.OK:
+        fields = body.get("error", {}).get("fields") or []
+        failed = ", ".join(str(field.get("path")) for field in fields)
+        raise Bad(f"not ready ({status}); failed checks: {failed or 'not named'}")
+    passed = {check["name"] for check in body["checks"] if check["ok"]}
+    missing = [name for name in READINESS if name not in passed]
+    if missing:
+        raise Bad(f"ready, but without the checks: {', '.join(missing)}")
+    return ", ".join(sorted(passed))
+
+
+def error_shape(server: Server) -> str:
+    status, body = server.get("/v1/no-such-route")
+    error = body.get("error", {})
+    words = error.get("message", {})
+    if (
+        status != http.HTTPStatus.NOT_FOUND
+        or error.get("code") != "not_found"
+        or not (words.get("kn") and words.get("en") and error.get("request_id"))
+    ):
+        raise Bad(f"an unknown route answered {status} in another shape")
+    return "an unknown route answers in the standard shape"
+
+
+def nothing_plain(server: Server) -> str:
+    ports = {server.port, 80} if server.port == 443 else {server.port}  # noqa: PLR2004
+    for port in sorted(ports):
+        if server.speaks_plain(port):
+            raise Bad(f"port {port} answers without TLS")
+    return "no answer without TLS"
+
+
+def connections(container: str) -> str:
+    """The container holds the address of the database, so the address stays where it is.
+
+    OPERATOR_ID comes from the environment of whoever runs this, for the audit trail.
+    """
+    done = subprocess.run(
+        ["docker", "exec", "--env", "OPERATOR_ID", container, "entry", "ops", "status"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode != 0:
+        raise Bad(f"ops status failed: {done.stderr.strip()}")
+    status = json.loads(done.stdout)
+    said = f"{status['connections_needed']} of {status['connection_limit']}"
+    if not status["connections_fit"]:
+        raise Bad(f"the pools need more connections than the database gives: {said}")
+    return f"connections needed {said}; ledger head {status['ledger_head']}"
+
+
+def main() -> int:
+    options = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    options.add_argument("name", help="the public name of the server")
+    options.add_argument("--connect", metavar="HOST:PORT", help="where to reach it")
+    options.add_argument("--authority", metavar="FILE", help="trust this certificate only")
+    options.add_argument("--container", help="also run ops status in this container")
+    options.add_argument("--wait", type=int, default=0, help="seconds to wait until it is ready")
+    options.add_argument(
+        "--health-only", action="store_true", help="only the two health routes, for an older image"
+    )
+    asked = options.parse_args()
+    server = Server(asked.name, asked.connect, asked.authority)
+
+    checks: list[tuple[str, Callable[[], str]]] = [("live", lambda: live(server))]
+    if asked.health_only:
+        checks.append(("ready", lambda: str(server.get("/v1/health/ready")[0])))
+    else:
+        checks += [
+            ("ready", lambda: ready(server)),
+            ("errors", lambda: error_shape(server)),
+            ("plain", lambda: nothing_plain(server)),
+        ]
+        if asked.container:
+            checks.append(("connections", lambda: connections(asked.container)))
+
+    until = time.monotonic() + asked.wait
+    for name, check in checks:
+        while True:
+            try:
+                print(f"ok    {name}: {check()}")
+                break
+            except (Bad, OSError, http.client.HTTPException) as error:
+                if name not in {"live", "ready"} or time.monotonic() >= until:
+                    print(f"FAIL  {name}: {error}")
+                    return 1
+                # Waiting for a program that has just been started.
+                time.sleep(0.5)  # nosemgrep: arbitrary-sleep
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

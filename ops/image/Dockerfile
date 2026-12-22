@@ -52,6 +52,8 @@ COPY server/app app
 COPY server/migrations migrations
 RUN /usr/sbin/ldconfig && python -m compileall -q app migrations \
     && pg_dump --version && pg_restore --version && age --version
+# The one folder that the server writes to: where the nightly copy is made. A volume goes here.
+RUN install --directory --owner 10001 --group 10001 --mode 700 /scratch
 # A number, so that a host can see that it is not root without reading the image.
 USER 10001:10001
 ENTRYPOINT ["entry"]

@@ -1,0 +1,2 @@
+# The rules of the developer tools, for the commands of a server.
+extend = "../tools/ruff.toml"

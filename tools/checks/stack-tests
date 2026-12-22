@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The stack job, the same here and in CI: one image from nothing to deployed, copied and restored.
+#
+#   tools/checks/stack-tests            on a fresh stack, thrown away at the end
+#   tools/checks/stack-tests --keep     leaves the stack running
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+logs="$(mktemp -d)"
+finish() {
+  [[ "${1:-}" == --keep ]] || ops/compose/stack down
+  rm -rf "$logs"
+}
+trap 'finish "$@"' EXIT
+
+everything() {
+  ops/compose/stack down
+  local image
+  image="$(ops/image/build)"
+  ops/compose/stack up "$image"
+  eval "export $(tools/dev/db-up)"
+  (cd server && uv run --locked pytest tests/files tests/recovery)
+  # These stop and replace parts of the stack, so they run one after another.
+  (cd server && uv run --locked pytest --numprocesses 0 tests/stack)
+  tools/scan/image-scan "$image"
+}
+
+everything 2>&1 | tee "$logs/job.log"
+ops/compose/stack run docker compose logs --no-color > "$logs/containers.log" 2>&1
+tools/scan/log-scan ~/.cache/communitycensus-stack "$logs/job.log" "$logs/containers.log"
