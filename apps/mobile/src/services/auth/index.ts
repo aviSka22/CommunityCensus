@@ -11,7 +11,7 @@ import { readAppInfo } from '../app-info';
 
 import { createAuth, type Auth, type AuthState } from './auth';
 
-export type { Asked, AuthState, SignedIn } from './auth';
+export type { Asked, AuthState, SignedIn, ThisDevice } from './auth';
 export { tenDigits } from './mobile';
 
 const app = readAppInfo();

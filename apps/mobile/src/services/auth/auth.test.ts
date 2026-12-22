@@ -21,10 +21,17 @@ describe('signing in', () => {
   it('leaves a session, the device and the upload credential on the phone', async () => {
     const phone = new Phone();
     const auth = await phone.open();
-    expect(auth.state()).toEqual({ stage: 'open', memberId: null, mobile: null, asked: null });
+    expect(auth.state()).toEqual({
+      stage: 'open',
+      memberId: null,
+      device: null,
+      mobile: null,
+      asked: null,
+    });
     await signIn(phone, auth, ANNA, signedIn('anna'));
 
-    expect(auth.state()).toMatchObject({ memberId: 'anna', mobile: ANNA });
+    const anna = { memberId: 'anna', device: { id: 'device-of-anna', code: 'K7FM' }, mobile: ANNA };
+    expect(auth.state()).toMatchObject(anna);
     expect(await auth.holdings()).toEqual({ session: true, device: true, upload: true });
     expect([...phone.keys.keys()].sort()).toEqual([
       'device.anna',
@@ -45,7 +52,7 @@ describe('signing in', () => {
     });
     // It holds over a restart.
     const again = await phone.open();
-    expect(again.state()).toMatchObject({ memberId: 'anna', mobile: ANNA });
+    expect(again.state()).toMatchObject(anna);
     expect(again.accessToken()).toBe('cca_anna');
     expect(again.installId()).toBe(auth.installId());
   });
@@ -118,8 +125,7 @@ describe('an app that is installed again', () => {
     const phone = new Phone();
     const before = await phone.open();
     await signIn(phone, before, ANNA, signedIn('anna'));
-    // An iPhone keeps the key store and removes the files.
-    phone.marked = false;
+    phone.disk.reinstall();
     const after = await phone.open();
     expect(after.state().memberId).toBeNull();
     expect(after.accessToken()).toBeNull();
@@ -134,14 +140,24 @@ describe('an app that is installed again', () => {
     expect(lastSent(phone)?.body).not.toHaveProperty('device_id');
   });
 
+  it('asks for a sign-in where the name of the phone was lost, which every reference needs', async () => {
+    const phone = new Phone();
+    await signIn(phone, await phone.open(), ANNA, signedIn('anna'));
+    phone.keys.delete('device.anna');
+    const auth = await phone.open();
+    expect(auth.state()).toMatchObject({ stage: 'open', memberId: null, device: null });
+    await signIn(phone, auth, ANNA, signedIn('anna'));
+    expect(auth.state()).toMatchObject({ memberId: 'anna', device: { code: 'K7FM' } });
+  });
+
   it('is not what a key store that does not answer looks like', async () => {
     const phone = new Phone();
     await signIn(phone, await phone.open(), ANNA, signedIn('anna'));
     const kept = new Map(phone.keys);
-    phone.keyStoreFails = true;
+    phone.silent = /./;
     const auth = await phone.open();
     expect(auth.state()).toMatchObject({ stage: 'failed', memberId: null });
-    phone.keyStoreFails = false;
+    phone.silent = null;
     await auth.open();
     expect(auth.state()).toMatchObject({ stage: 'open', memberId: 'anna' });
     expect(phone.keys).toEqual(kept);

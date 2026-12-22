@@ -5,10 +5,10 @@ import { nothing } from '../gallery/Example';
 import { GALLERY, type GalleryPageId } from '../gallery/pages';
 
 import {
+  EncryptionGatePage,
   MobileNumberPage,
   NotInvitedPage,
   OtpPage,
-  StartFailedPage,
   WelcomePage,
 } from './EntryPages';
 import { PlantedFaults } from './PlantedFaults';
@@ -34,11 +34,11 @@ const galleryScreens = Object.fromEntries(
  */
 export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>>> = {
   ...galleryScreens,
+  'encryption-gate': EncryptionGatePage,
   welcome: WelcomePage,
   mobile: MobileNumberPage,
   otp: OtpPage,
   'not-invited': NotInvitedPage,
-  'start-failed': StartFailedPage,
   sample: SampleScreen,
   planted: PlantedFaults,
 };

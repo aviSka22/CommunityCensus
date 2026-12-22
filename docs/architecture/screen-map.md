@@ -29,13 +29,12 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Mobile number | All | Welcome; Sign in again, from inside the app | N | S05 |
 | OTP | All | Mobile number | N | S05 |
 | This number is not invited | All | Mobile number or OTP | N | S05 |
-| + The app could not open (the phone's key store does not answer; Try again) | All | Start | W | S05 |
 | Profile set-up (name, optional photo) | All | First sign-in | N | S25 |
 | Set PIN (only on a phone with no screen lock) | All | Onboarding; Forgot PIN | W | S19 |
 | Why we ask for location | All | Before the first form | W | S15 |
 | Why we ask for alerts | All | Onboarding; first reminder | W | S19 |
 | Unlock | All | A record opened from My entries; Team tab; data team area | W | S19 |
-| + Encryption not available | All | Start-up gate | W | S06 |
+| + Encryption not available (four messages: no cipher in the build; the phone's storage or key store does not answer, also before it is known who is signed in; earlier work was kept, Continue; the records are of a newer app) | All | Start-up gate; it stands in place of every other screen, so no link leads past it | W | S06; the fourth message moves to the Update screen in S18 |
 
 ## Home
 

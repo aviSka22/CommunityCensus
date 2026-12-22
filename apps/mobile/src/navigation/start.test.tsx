@@ -5,8 +5,10 @@ import { renderRouter } from 'expo-router/testing-library';
 import { choose } from '@/dev/render';
 import { ANNA, BELA, Phone, refusal, sentCode, signedIn } from '@/dev/phone';
 import type { Auth } from '@/services/auth/auth';
+import type { LocalStore } from '@/services/local-store/local-store';
 
 let mockAuth: Auth;
+let mockStore: LocalStore;
 let mockHear: (state: { isConnected: boolean }) => void;
 
 jest.mock('@/services/auth', () => {
@@ -21,6 +23,16 @@ jest.mock('@/services/auth', () => {
     useAuth: () => useSyncExternalStore(mockAuth.subscribe, mockAuth.state, mockAuth.state),
   };
 });
+jest.mock('@/services/local-store', () => {
+  const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
+  return {
+    get localStore() {
+      return mockStore;
+    },
+    useLocalStore: () =>
+      useSyncExternalStore(mockStore.subscribe, mockStore.state, mockStore.state),
+  };
+});
 jest.mock('expo-network', () => ({
   addNetworkStateListener: (hear: typeof mockHear) => {
     mockHear = hear;
@@ -32,7 +44,11 @@ jest.mock('expo-network', () => ({
 /** The whole app, opened at an address on this phone. */
 async function open(phone: Phone, initialUrl = '/') {
   mockAuth = phone.start();
-  return renderRouter('./app', { initialUrl });
+  mockStore = phone.startStore(mockAuth);
+  const app = await renderRouter('./app', { initialUrl });
+  // The files are real ones, so the first gate takes as long as they do.
+  await act(() => mockStore.check());
+  return app;
 }
 
 const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
@@ -43,7 +59,8 @@ const go = (address: '/' | '/mobile' | '/otp' | '/not-invited') =>
 
 async function signedInPhone(member = 'anna', mobile = ANNA) {
   const phone = new Phone();
-  const auth = await phone.open();
+  const auth = phone.start();
+  await phone.startStore(auth).check();
   phone.replies = [sentCode, signedIn(member)];
   await auth.requestCode(mobile);
   await auth.verifyCode('123456');
@@ -230,14 +247,75 @@ describe('a member who is signed in', () => {
   });
 });
 
-it('says so when the key store does not answer, and opens when it does', async () => {
-  const phone = await signedInPhone();
-  await act(() => choose({ language: 'en', languageChosen: 'yes' }));
-  phone.keyStoreFails = true;
-  const app = await open(phone);
-  expect(screen.getByText('The app could not open. Please try again.')).toBeOnTheScreen();
-  phone.keyStoreFails = false;
-  await user.press(screen.getByRole('button', { name: 'Try again' }));
-  expect(app.getPathname()).toBe('/');
-  expect(screen.getByTestId('landing')).toBeOnTheScreen();
+describe('the first gate', () => {
+  beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
+  const pressAgain = async (testID: 'retry' | 'carry-on') => {
+    await press(testID);
+    await act(() => mockStore.check());
+  };
+
+  it.each(['/', '/mobile', '/otp', '/welcome', '/no-such-page'])(
+    'lets nobody past it to %s when the build has no cipher',
+    async (address) => {
+      const phone = await signedInPhone();
+      phone.disk.hasCipher = false;
+      await open(phone, address);
+      expect(screen.getByTestId('encryption-gate')).toBeOnTheScreen();
+      expect(screen.getByTestId('state-error')).toHaveTextContent(
+        /^This app cannot protect records on this phone, so it will not collect\.Nothing on this/,
+      );
+      expect(screen.queryByTestId('landing')).toBeNull();
+      expect(screen.queryByTestId('welcome')).toBeNull();
+      await pressAgain('retry');
+      expect(screen.getByTestId('encryption-gate')).toBeOnTheScreen();
+      expect(mockStore.records()).toBeNull();
+    },
+  );
+
+  it.each([
+    ['of who is signed in', /member\.current/],
+    ["of the member's key", /^dbkey/],
+  ])(
+    'asks for a restart when the key store is silent %s, and opens when it answers',
+    async (_what, silent) => {
+      const phone = await signedInPhone();
+      phone.silent = silent;
+      const app = await open(phone);
+      expect(screen.getByText('The storage of this phone did not answer.')).toBeOnTheScreen();
+      expect(
+        screen.getByText(/^If the phone is full, free some space\. Then restart/),
+      ).toBeOnTheScreen();
+      phone.silent = null;
+      await pressAgain('retry');
+      expect(app.getPathname()).toBe('/');
+      expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    },
+  );
+
+  it('says once that earlier work was kept, and lets the member carry on', async () => {
+    const phone = await signedInPhone();
+    phone.keys.delete('dbkey.anna');
+    const app = await open(phone);
+    expect(screen.getByTestId('gate-set-aside')).toHaveTextContent(
+      /could not be opened\.It has been kept\. You can carry on\. Your leader will be told\.$/,
+    );
+    await press('carry-on');
+    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+    await app.unmount();
+    await open(phone);
+    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+  });
+
+  it('looks before it shows anything else', async () => {
+    const phone = await signedInPhone();
+    mockAuth = phone.start();
+    const store = phone.startStore(mockAuth);
+    mockStore = { ...store, check: () => Promise.resolve() };
+    await renderRouter('./app', { initialUrl: '/' });
+    expect(screen.getByRole('header', { name: 'Community Census' })).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeOnTheScreen();
+    expect(screen.queryByTestId('landing')).toBeNull();
+    await act(() => store.check());
+    expect(screen.getByTestId('landing')).toBeOnTheScreen();
+  });
 });

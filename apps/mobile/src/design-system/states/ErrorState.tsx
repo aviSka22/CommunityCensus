@@ -13,16 +13,29 @@ export interface ErrorStateProps {
   /** What was kept safe. It is always said. */
   readonly keptSafe?: Words;
   readonly onRetry: () => void;
+  /** It is being tried again. */
+  readonly busy?: boolean;
 }
 
-export function ErrorState({ what, keptSafe = 'state.kept_safe', onRetry }: ErrorStateProps) {
+export function ErrorState({
+  what,
+  keptSafe = 'state.kept_safe',
+  onRetry,
+  busy = false,
+}: ErrorStateProps) {
   return (
     <View style={styles.error} testID="state-error">
       <Icon name="error" tone="error" />
       <AppText words={what} role="heading" align="center" live="assertive" />
       <AppText words={keptSafe} align="center" />
       <View style={styles.action}>
-        <MainButton words="common.try_again" icon="retry" onPress={onRetry} testID="retry" />
+        <MainButton
+          words="common.try_again"
+          icon="retry"
+          busy={busy}
+          onPress={onRetry}
+          testID="retry"
+        />
       </View>
     </View>
   );

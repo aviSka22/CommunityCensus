@@ -1,8 +1,9 @@
+import { EncryptionGateView } from '@/screens/entry/EncryptionGate';
 import { MobileNumberView } from '@/screens/entry/MobileNumber';
 import { NotInvitedView } from '@/screens/entry/NotInvited';
 import { OtpView } from '@/screens/entry/Otp';
-import { StartFailedScreen } from '@/screens/entry/StartFailed';
 import { WelcomeView } from '@/screens/entry/Welcome';
+import type { Protection } from '@/services/local-store';
 import { waitWords } from '@/services/problem';
 
 import { nothing } from '../gallery/Example';
@@ -11,6 +12,19 @@ import type { CapturedScreenProps } from './screens';
 
 /** Ten digits that begin with 0 are no one's number. */
 const MOBILE = '0912345678';
+
+/** The fixture is what the gate says, and `again` a second look at a silent key store. */
+export function EncryptionGatePage({ fixture }: CapturedScreenProps) {
+  const isAgain = fixture === 'again';
+  return (
+    <EncryptionGateView
+      protection={isAgain ? 'no_answer' : (fixture as Protection)}
+      isBusy={isAgain}
+      onRetry={nothing}
+      onCarryOn={nothing}
+    />
+  );
+}
 
 export function WelcomePage({ fixture }: CapturedScreenProps) {
   return (
@@ -61,8 +75,4 @@ export function OtpPage({ fixture }: CapturedScreenProps) {
 
 export function NotInvitedPage() {
   return <NotInvitedView onAnother={nothing} />;
-}
-
-export function StartFailedPage() {
-  return <StartFailedScreen onRetry={nothing} />;
 }

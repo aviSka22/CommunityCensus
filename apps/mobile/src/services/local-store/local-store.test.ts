@@ -1,0 +1,177 @@
+/** @jest-environment node */
+import { ANNA as ANNAS_NUMBER, BELA as BINAS_NUMBER, Phone, sentCode, signedIn } from '@/dev/phone';
+import type { Auth } from '@/services/auth/auth';
+import type { RecordStore } from '@/services/record-store/store';
+import { ANNA, BINA, finalOf, PHONE, PLACE } from '@/services/record-store/testing';
+import { currentName, keptName } from '@/storage/member-files';
+import { failing } from '@/storage/node/phone';
+
+import type { LocalStore, Protection } from './local-store';
+
+const KEY = `dbkey.${ANNA}`;
+
+async function start(phone: Phone) {
+  const auth = phone.start();
+  const store = phone.startStore(auth);
+  const said: Protection[] = [];
+  store.subscribe(() => said.push(store.state().protection));
+  await store.check();
+  return { auth, store, said };
+}
+async function signIn(phone: Phone, auth: Auth, member: string, more: object = {}) {
+  phone.replies = [sentCode, signedIn(member, { device_id: PHONE.id, ...more })];
+  await auth.requestCode(member === ANNA ? ANNAS_NUMBER : BINAS_NUMBER);
+  await auth.verifyCode('123456');
+}
+/** Anna has signed in and saved this many households. */
+async function phoneOfAnna(households = 1) {
+  const phone = new Phone();
+  const { auth, store } = await start(phone);
+  await signIn(phone, auth, ANNA);
+  for (let time = 0; time < households; time += 1) await saveOne(store);
+  return { phone, auth, store };
+}
+function recordsOf(store: LocalStore): RecordStore {
+  const records = store.records();
+  if (records === null) throw new Error(`The gate says ${store.state().protection}.`);
+  return records;
+}
+async function saveOne(store: LocalStore) {
+  const records = recordsOf(store);
+  const { recordId } = await records.createDraft(1, 'meeting');
+  await records.putPlace(recordId, PLACE);
+  return records.save(recordId, finalOf({}));
+}
+const references = async (store: LocalStore) =>
+  (await recordsOf(store).listRecords()).map(({ reference }) => reference).reverse();
+
+describe('a start', () => {
+  it('opens for nobody without making a file, and makes one at the first sign-in', async () => {
+    const phone = new Phone();
+    const { auth, store, said } = await start(phone);
+    expect(said).toEqual(['checking', 'open']);
+    expect(store.records()).toBeNull();
+    expect(Object.keys(phone.disk.look()).filter((name) => name.startsWith('member-'))).toEqual([]);
+    expect([...phone.keys.keys()]).toEqual(['install.id']);
+
+    await signIn(phone, auth, ANNA);
+    expect(phone.keys.has(KEY)).toBe(true);
+    expect((await saveOne(store)).reference).toBe('K7FM-0001');
+    const { store: later } = await start(phone);
+    expect(await references(later)).toEqual(['K7FM-0001']);
+  });
+
+  it('collects nothing without a cipher, and touches nothing', async () => {
+    const { phone } = await phoneOfAnna();
+    const before = phone.disk.look();
+    phone.disk.hasCipher = false;
+    const { store, auth } = await start(phone);
+    expect(store.state()).toEqual({ protection: 'no_cipher', isBusy: false });
+    expect(store.records()).toBeNull();
+    // It is asked before anything else, also before who is signed in.
+    expect(auth.state().stage).toBe('opening');
+    expect(phone.disk.look()).toEqual(before);
+  });
+
+  it.each([
+    ['the key store is silent of who is signed in', (phone: Phone) => (phone.silent = /./)],
+    ["the key store is silent of the member's key", (phone: Phone) => (phone.silent = /^dbkey/)],
+    ['the phone is full', ({ disk }: Phone) => (disk.fault = failing(/member-.*PRAGMA/, 13))],
+    ['the storage fails', ({ disk }: Phone) => (disk.fault = failing(/open device-index/, 10))],
+  ])('asks for a restart when %s, and opens when that has passed', async (_what, spoil) => {
+    const { phone } = await phoneOfAnna();
+    const files = Object.keys(phone.disk.look());
+    const keys = new Map(phone.keys);
+    spoil(phone);
+    const { store, said } = await start(phone);
+    expect(store.state()).toEqual({ protection: 'no_answer', isBusy: false });
+    expect(store.records()).toBeNull();
+    expect(Object.keys(phone.disk.look())).toEqual(files);
+    expect(phone.keys).toEqual(keys);
+
+    phone.silent = null;
+    phone.disk.fault = () => undefined;
+    said.length = 0;
+    await Promise.all([store.check(), store.check()]);
+    // The words stay where they are while it is tried again.
+    expect(said).toEqual(['no_answer', 'open']);
+    expect(await references(store)).toEqual(['K7FM-0001']);
+  });
+
+  it('tells once that a file was kept, and goes on above its references', async () => {
+    const { phone } = await phoneOfAnna(2);
+    phone.keys.delete(KEY);
+    const { store } = await start(phone);
+    expect(store.state().protection).toBe('set_aside');
+    expect(store.records()).toBeNull();
+    // Not read yet: it is told again.
+    const { store: again } = await start(phone);
+    expect(again.state().protection).toBe('set_aside');
+    await again.carryOn();
+    expect(again.state().protection).toBe('open');
+    expect((await saveOne(again)).reference).toBe('K7FM-0011');
+    expect(Object.keys(phone.disk.look())).toContain(keptName(ANNA, 1));
+    const { store: later } = await start(phone);
+    expect(later.state().protection).toBe('open');
+  });
+
+  it('leaves a file of a newer app alone', async () => {
+    const { phone } = await phoneOfAnna();
+    const raw = await phone.disk.parts().storage.open(currentName(ANNA));
+    await raw.run(`PRAGMA key = "x'${phone.keys.get(KEY)}'"`);
+    await raw.run('PRAGMA user_version = 99');
+    await raw.close();
+    const before = phone.disk.look()[currentName(ANNA)];
+    const { store } = await start(phone);
+    expect(store.state().protection).toBe('newer');
+    expect(store.records()).toBeNull();
+    expect(phone.disk.look()[currentName(ANNA)]).toBe(before);
+  });
+});
+
+describe('a sign-in', () => {
+  it('is not refused when the file does not open: the gate says so', async () => {
+    const phone = new Phone();
+    const { auth, store } = await start(phone);
+    phone.silent = /^dbkey/;
+    await signIn(phone, auth, ANNA);
+    expect(auth.state().memberId).toBe(ANNA);
+    expect(store.state().protection).toBe('no_answer');
+    // Who is signed in is known by now, and is not asked for again.
+    phone.silent = /^member/;
+    await store.check();
+    expect((await saveOne(store)).reference).toBe('K7FM-0001');
+  });
+
+  it('gives a second member their own households, and the first member theirs again', async () => {
+    const { phone, auth, store } = await phoneOfAnna(3);
+    await signIn(phone, auth, BINA, { device_code: 'M2QX' });
+    expect(await references(store)).toEqual([]);
+    expect((await saveOne(store)).reference).toBe('M2QX-0001');
+    await signIn(phone, auth, ANNA);
+    expect(await references(store)).toEqual(['K7FM-0001', 'K7FM-0002', 'K7FM-0003']);
+  });
+
+  it('changes no store until the new member is in', async () => {
+    const { phone, auth, store } = await phoneOfAnna();
+    phone.silent = /^member\.current$/;
+    await expect(signIn(phone, auth, BINA)).rejects.toThrow();
+    phone.replies = [sentCode];
+    await auth.requestCode(BINAS_NUMBER);
+    expect(auth.state().memberId).toBe(ANNA);
+    expect(await references(store)).toEqual(['K7FM-0001']);
+    phone.silent = null;
+    phone.replies = [signedIn(BINA, { device_id: PHONE.id })];
+    await auth.verifyCode('123456');
+    expect(await references(store)).toEqual([]);
+  });
+
+  it('of the same member keeps the open file, and takes up a new name of the phone', async () => {
+    const { phone, auth, store } = await phoneOfAnna();
+    const opened: string[] = [];
+    phone.disk.fault = (step) => void (/^open (member|device)-/.test(step) && opened.push(step));
+    await signIn(phone, auth, ANNA, { device_id: BINA, device_code: 'M2QX' });
+    expect(opened).toEqual([]);
+    expect((await saveOne(store)).reference).toBe('M2QX-0002');
+  });
+});

@@ -12,12 +12,18 @@ import {
   type SessionEntry,
 } from './entries';
 
-/** A member has signed in and the phone holds everything of it. S06 makes the database key here. */
+/** A member has signed in and the phone holds everything of it. The local store opens their file. */
 export interface SignedIn {
   readonly memberId: string;
   readonly deviceId: string;
   readonly deviceCode: string;
   readonly firstOnThisPhone: boolean;
+}
+
+/** What the server calls this phone, for one member. */
+export interface ThisDevice {
+  readonly id: string;
+  readonly code: string;
 }
 
 /** The number that a code was sent to, while its member types it. In memory only. */
@@ -32,6 +38,8 @@ export interface AuthState {
   readonly stage: 'opening' | 'failed' | 'open';
   /** Stays when the session ends: collecting never waits for a sign-in. */
   readonly memberId: string | null;
+  /** Null only where there is no member. */
+  readonly device: ThisDevice | null;
   /** The number that this member signed in with, for signing in again. */
   readonly mobile: string | null;
   readonly asked: Asked | null;
@@ -70,7 +78,17 @@ interface Opened {
   readonly entries: Entries;
 }
 
-const NOBODY: AuthState = { stage: 'opening', memberId: null, mobile: null, asked: null };
+const NOBODY: AuthState = {
+  stage: 'opening',
+  memberId: null,
+  device: null,
+  mobile: null,
+  asked: null,
+};
+const thisDevice = ({ deviceId, deviceCode }: DeviceEntry): ThisDevice => ({
+  id: deviceId,
+  code: deviceCode,
+});
 
 export function createAuth(parts: AuthParts): Auth {
   const { server, keys } = parts;
@@ -155,11 +173,8 @@ export function createAuth(parts: AuthParts): Auth {
     const others = (await membersHere(entries)).filter((one) => one !== memberId);
     // The newest first, so that a number that changed hands finds who has it now.
     await entries.write('members.here', { memberIds: [memberId, ...others] });
-    await entries.writeOf('device', memberId, {
-      deviceId: given.device_id,
-      deviceCode: given.device_code,
-      mobile,
-    });
+    const device = { deviceId: given.device_id, deviceCode: given.device_code, mobile };
+    await entries.writeOf('device', memberId, device);
     if (given.upload_credential !== null) {
       await entries.writeOf('upload', memberId, { credential: given.upload_credential });
     }
@@ -176,7 +191,7 @@ export function createAuth(parts: AuthParts): Auth {
     // Last: until everything is held, the member has not signed in.
     await entries.write('member.current', { memberId });
     hold(memberId, tokens);
-    become({ memberId, mobile });
+    become({ memberId, device: thisDevice(device), mobile });
   }
 
   async function renewOnce(): Promise<string | null> {
@@ -211,12 +226,22 @@ export function createAuth(parts: AuthParts): Auth {
       try {
         const installId = await installation();
         const entries = openEntries(keys, installId);
-        const memberId = (await entries.read('member.current'))?.memberId ?? null;
-        const device = memberId === null ? null : await entries.readOf('device', memberId);
-        const tokens = memberId === null ? null : await entries.readOf('session', memberId);
-        if (memberId !== null && tokens !== null) hold(memberId, tokens);
         opened = { installId, entries };
-        become({ stage: 'open', memberId, mobile: device?.mobile ?? null });
+        const memberId = (await entries.read('member.current'))?.memberId;
+        const device = memberId === undefined ? null : await entries.readOf('device', memberId);
+        // Written before the member was. Without it nobody could give a household its reference.
+        if (memberId === undefined || device === null) {
+          become({ ...NOBODY, stage: 'open' });
+          return;
+        }
+        const tokens = await entries.readOf('session', memberId);
+        if (tokens !== null) hold(memberId, tokens);
+        become({
+          stage: 'open',
+          memberId,
+          device: thisDevice(device),
+          mobile: device.mobile,
+        });
       } catch {
         become({ stage: 'failed' });
       }

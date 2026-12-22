@@ -273,7 +273,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [x] 7 Byte format 1, code file, vectors, decision record
 - [x] 8 Record store service and the move table
 - [x] 9 Device index
-- [ ] 10 The gate and its screen
+- [x] 10 The gate and its screen
 - [ ] 11 Tests, rules file, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded

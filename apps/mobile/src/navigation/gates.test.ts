@@ -11,11 +11,19 @@ describe('the start-up gates', () => {
     ]);
   });
 
+  it.each(['checking', 'no_cipher', 'no_answer', 'set_aside', 'newer'] as const)(
+    'stop everyone at the first gate while it says %s',
+    (protection) => {
+      expect(firstStop({ protection, memberId: null })).toBe('encryption');
+      expect(firstStop({ protection, memberId: 'anna' })).toBe('encryption');
+    },
+  );
+
   it('stop a phone with no member at Welcome', () => {
-    expect(firstStop({ memberId: null })).toBe('welcome');
+    expect(firstStop({ protection: 'open', memberId: null })).toBe('welcome');
   });
 
   it('let a member pass, whatever became of the session', () => {
-    expect(firstStop({ memberId: 'anna' })).toBeNull();
+    expect(firstStop({ protection: 'open', memberId: 'anna' })).toBeNull();
   });
 });

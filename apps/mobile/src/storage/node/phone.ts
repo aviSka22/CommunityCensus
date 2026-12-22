@@ -52,6 +52,11 @@ export class PhoneFolder {
     throw new Killed();
   }
 
+  /** The app removed and installed again: an iPhone keeps the key store, and no file is left. */
+  reinstall(): void {
+    this.folder = newFolder();
+  }
+
   #step(step: string): void {
     if (this.#isDead) throw new Killed();
     this.fault(step);

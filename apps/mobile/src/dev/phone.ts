@@ -1,6 +1,11 @@
 import type { Client } from '@/network/client';
 import { ServerError } from '@/network/errors';
-import { createAuth } from '@/services/auth/auth';
+import { createAuth, type Auth } from '@/services/auth/auth';
+import { createLocalStore } from '@/services/local-store/local-store';
+import { createFirstRun } from '@/storage/first-run';
+import { nodeFiles, nodeRandom } from '@/storage/node';
+import { PhoneFolder } from '@/storage/node/phone';
+import type { KeyStore } from '@/storage/ports';
 
 export type Sent = { route: string; repeatKey?: string; body: Record<string, unknown> };
 export type Reply = object | Error;
@@ -10,14 +15,28 @@ export const refusal = (status: number, code: string) =>
 
 /** A phone: its key store and its files outlive the app, and an app can be installed again. */
 export class Phone {
-  readonly keys = new Map<string, string>();
-  marked = false;
-  keyStoreFails = false;
+  readonly disk = new PhoneFolder();
+  readonly keys = this.disk.keys;
+  /** The entries that the key store answers with an error, whatever is asked. */
+  silent: RegExp | null = null;
   readonly sent: Sent[] = [];
   replies: Reply[] = [];
   #ids = 0;
 
+  #keyStore(): KeyStore {
+    const answering = <T>(name: string, value: () => T) =>
+      this.silent?.test(name) === true
+        ? Promise.reject(new Error('locked'))
+        : Promise.resolve(value());
+    return {
+      get: (name) => answering(name, () => this.keys.get(name) ?? null),
+      set: (name, value) => answering(name, () => void this.keys.set(name, value)),
+    };
+  }
+
   start() {
+    const files = nodeFiles(this.disk.folder);
+    files.prepare();
     const server: Client = {
       send: (_method, route, request) => {
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };
@@ -27,15 +46,10 @@ export class Phone {
         return reply instanceof Error ? Promise.reject(reply) : (Promise.resolve(reply) as never);
       },
     };
-    const answering = <T>(value: () => T) =>
-      this.keyStoreFails ? Promise.reject(new Error('locked')) : Promise.resolve(value());
     return createAuth({
       server,
-      keys: {
-        get: (name) => answering(() => this.keys.get(name) ?? null),
-        set: (name, value) => answering(() => void this.keys.set(name, value)),
-      },
-      firstRun: { isMarked: () => this.marked, mark: () => void (this.marked = true) },
+      keys: this.#keyStore(),
+      firstRun: createFirstRun(files),
       newId: () => `id-${++this.#ids}`,
       now: () => Date.now(),
       language: () => 'kn',
@@ -47,6 +61,18 @@ export class Phone {
     const auth = this.start();
     await auth.open();
     return auth;
+  }
+
+  /** The other half of the app's start: what opens the member's file. */
+  startStore(auth: Auth) {
+    return createLocalStore({
+      ...this.disk.parts(),
+      keys: this.#keyStore(),
+      clock: { now: () => new Date() },
+      random: nodeRandom,
+      auth,
+      app: { build: 1, version: '0.1.0' },
+    });
   }
 }
 

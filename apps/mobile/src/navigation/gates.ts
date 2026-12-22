@@ -1,10 +1,13 @@
+import type { Protection } from '@/services/local-store';
+
 /** What the start-up gates look at. A stage that opens a gate of its own adds what it needs. */
 export interface StartState {
+  readonly protection: Protection;
   readonly memberId: string | null;
 }
 
-/** A screen of `app/(entry)/` at which the start can stop. */
-export type Stop = 'welcome';
+/** `welcome` is a screen of `app/(entry)/`. The encryption gate stands in place of all screens. */
+export type Stop = 'encryption' | 'welcome';
 
 /** Lets the member pass, or names the screen that comes first. */
 type Gate = (state: StartState) => Stop | null;
@@ -17,7 +20,7 @@ const passes: Gate = () => null;
  * needs the server, never collecting.
  */
 export const GATES = {
-  encryption: passes, // S06
+  encryption: ({ protection }) => (protection === 'open' ? null : 'encryption'),
   signedIn: ({ memberId }) => (memberId === null ? 'welcome' : null),
   onboardingDone: passes, // S25
   updateNotice: passes, // S18

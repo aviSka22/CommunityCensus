@@ -51,6 +51,13 @@ export const PAGES: readonly Page[] = [
     'layout',
   ].map(galleryPage),
   ...entryPages([
+    // The first gate (S06): its look, and what it says.
+    ['encryption-gate', ['ready'], 'checking'],
+    ['encryption-gate', ['ready'], 'no_cipher'],
+    ['encryption-gate', ['ready'], 'no_answer'],
+    ['encryption-gate', ['ready'], 'again'],
+    ['encryption-gate', ['ready'], 'set_aside'],
+    ['encryption-gate', ['ready'], 'newer'],
     ['welcome', ['ready'], 'default'],
     ['welcome', ['ready'], 'not-chosen'],
     ['mobile', ['ready', 'offline'], 'default'],
@@ -60,7 +67,6 @@ export const PAGES: readonly Page[] = [
     ['otp', ['ready'], 'checking'],
     ['otp', ['ready'], 'refused'],
     ['not-invited', ['ready'], 'default'],
-    ['start-failed', ['ready'], 'default'],
   ]),
   {
     screen: 'sample',
