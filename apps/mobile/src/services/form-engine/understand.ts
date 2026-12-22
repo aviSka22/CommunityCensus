@@ -144,6 +144,9 @@ export function newerNotUnderstood(store: DefinitionStore, now: Date): readonly 
   const used = usableVersion(store, now).versionNo;
   return store
     .versions()
-    .filter((version) => version.versionNo > used && !isUnderstood(version))
+    .filter(
+      (version) =>
+        version.versionNo > used && version.status !== 'withdrawn' && !isUnderstood(version),
+    )
     .map(({ versionNo }) => versionNo);
 }

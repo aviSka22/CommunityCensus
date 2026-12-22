@@ -180,6 +180,8 @@ describe('the version for a new form', () => {
     expect(waiting(version(4, newerFormat), version(1, newerFormat), version(2))).toEqual([4]);
     // One that is understood and has not begun waits for its day, not for an app.
     expect(waiting(version(1), version(2, undefined, '2030-01-01T00:00:00Z'))).toEqual([]);
+    // Nobody will ever use one that was withdrawn.
+    expect(waiting(version(1), version(2, newerFormat, undefined, 'withdrawn'))).toEqual([]);
   });
 
   it('is the oldest one on a phone whose clock is years behind, or with everything withdrawn', () => {

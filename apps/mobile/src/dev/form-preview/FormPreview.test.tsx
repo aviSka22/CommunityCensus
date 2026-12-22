@@ -1,7 +1,8 @@
 import { screen, userEvent, waitFor, within } from '@testing-library/react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { given } from '@/services/form-engine/testing';
+import { buildView } from '@/services/form-engine';
+import { given, person } from '@/services/form-engine/testing';
 
 import { renderIn } from '../render';
 
@@ -82,9 +83,14 @@ describe('the forms', () => {
     ]);
   });
 
-  it.each(formNames)('%s is understood by this build, and still with everything asked', (name) => {
+  it.each(formNames)('%s is understood by this build, and its pictures ask everything', (name) => {
     const definition = formNamed(name);
-    expect(everythingAsked(definition).questions).toHaveLength(definition.questions.length);
+    const family = given({}, person('p1'));
+    const { steps, members } = buildView(everythingAsked(definition), family, '2026-12-22');
+    const shown = [...steps, ...members].flatMap(({ questions }) => questions);
+    expect(new Set(shown.map(({ code }) => code))).toEqual(
+      new Set(definition.questions.map(({ code }) => code)),
+    );
   });
 
   it('one that is not understood is not drawn at all', () => {
@@ -136,6 +142,55 @@ describe('a form that is filled in', () => {
     });
   });
 
+  it('puts no preset back that the member has changed', async () => {
+    const other = person('p2', { name: 'Raju', relation: 'spouse' });
+    await draw({ startAt: 'members', family: given({}, person('p1'), other) });
+    await pick('relation', 'head');
+    await type('age', '40');
+    expect(await panel()).toMatchObject({ answers: expect.stringContaining('"p1"') as string });
+    await choose('respondent', 'p2');
+    await type('field-name', 'Uma');
+    expect(await panel()).toMatchObject({ answers: expect.stringContaining('"p2"') as string });
+
+    await pick('relation', 'son');
+    await choose('gender', 'female');
+    await type('field-name', 'Uma');
+    expect(within(screen.getByTestId('field-gender')).getByTestId('choice-female')).toBeChecked();
+  });
+
+  it('asks about a soft problem once', async () => {
+    const child = person('p1', {
+      ...{ name: 'Uma', relation: 'head', gender: 'female', birth: { age: 12 } },
+      ...{ lives_where: 'here', education: 'primary', studying: 'no' },
+    });
+    await draw({ startAt: 'members', family: given({ respondent: 'p1' }, child) });
+    await press('next');
+    expect(screen.queryByTestId('engine-panel')).toBeNull();
+    await press('continue-anyway');
+    expect(screen.getByTestId('engine-panel')).toBeOnTheScreen();
+    await press('close');
+    await press('next');
+    expect(screen.queryByTestId('continue-anyway')).toBeNull();
+    expect(screen.getByTestId('engine-panel')).toBeOnTheScreen();
+  });
+
+  it('says on each card whether it is complete, and opens the one where something is wrong', async () => {
+    const complete = person('p2', {
+      ...{ name: 'Uma', relation: 'sister', gender: 'female', birth: { age: 4 } },
+      ...{ lives_where: 'here', studying: 'no' },
+    });
+    const family = given({}, person('p1', { name: 'Raju' }), complete);
+    await draw({ startAt: 'members', family });
+    expect(screen.getByTestId('person-1-head')).toHaveAccessibleName('Raju, not complete yet');
+    expect(screen.getByTestId('person-2-head')).toHaveAccessibleName(
+      'Uma, Sister, 4 years, complete',
+    );
+    await press('person-1-head');
+    expect(screen.queryByTestId('field-name')).toBeNull();
+    await press('next');
+    expect(within(screen.getByTestId('person-1')).getByTestId('field-name')).toBeOnTheScreen();
+  });
+
   it('says what is hard and soft, and at whom', async () => {
     await draw({
       startAt: 'members',
@@ -175,5 +230,16 @@ describe('a form that is filled in', () => {
     await waitFor(() => expect(stepTiming.taken().step).toHaveLength(before + 1));
     await press('back');
     await waitFor(() => expect(stepTiming.taken().step).toHaveLength(before + 2));
+  });
+
+  it('of which the middle one counts, not a slow one', () => {
+    const clock = jest.spyOn(performance, 'now');
+    // It keeps the last hundred, so none of the tests before this one is among them.
+    for (let ms = 1; ms <= 100; ms += 1) {
+      clock.mockReturnValueOnce(0).mockReturnValueOnce(ms < 60 ? ms : 9000);
+      stepTiming.begin('step');
+      stepTiming.drawn();
+    }
+    expect(stepLine()[1]).toBe('Form preview, step: 51 ms, median of 100');
   });
 });
