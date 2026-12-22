@@ -458,10 +458,11 @@
         "description": "The oldest records that wait, each in its latest revision.",
         "properties": {
           "items": {
-            "description": "At most 20",
+            "description": "20 at most, unless a setting allows more",
             "items": {
               "$ref": "#/components/schemas/SentRecord"
             },
+            "maxItems": 100,
             "minItems": 1,
             "title": "Items",
             "type": "array"

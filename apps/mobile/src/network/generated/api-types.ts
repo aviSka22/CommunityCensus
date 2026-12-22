@@ -392,7 +392,7 @@ export interface components {
         RecordBatch: {
             /**
              * Items
-             * @description At most 20
+             * @description 20 at most, unless a setting allows more
              */
             items: components["schemas"]["SentRecord"][];
         };

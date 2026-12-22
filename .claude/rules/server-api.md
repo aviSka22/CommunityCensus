@@ -59,4 +59,5 @@ The design is `docs/architecture/system-overview.md` section 4. Source: master p
 - **Only a keyed hash of what a person sent** may be stored, of a whole request too: a plain hash of a mobile number is guessed in an hour (`core/keyed_hash.py`; S02's repeat key did it until S07).
 - **The network address** (S05): `network_address(request)` and its keyed hash `address_key(request)`, never a header. `TRUSTED_BALANCERS` names who may pass one on.
 - **A large or compressed body** (S08): `@declare(..., largest_body=<bytes>)` lets the gate open a gzip body and refuse one that is larger, once opened, with 413. It never opens more than that. Without it a route takes no compressed body.
+- **A list in a body** (S08) has a `max_length` in its model, even when a setting gives the real limit. The answer names every bad item, so without one a request of 171 bytes got 9 MB back.
 - A module's routes are mounted in `app/main.py` under the one `/v1` router. The function's name is the operation's name in the contract.

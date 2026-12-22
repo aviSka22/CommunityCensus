@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from app.core.errors import ApiError, ErrorField, ErrorResponse
 from app.core.instants import as_utc_text
 from app.core.routes import declare, gated_router
+from app.core.settings import KEYS
 from app.modules.sync.batch import Answer, BatchHandler, Item
 from app.modules.sync.receipts import Receipt
 
@@ -39,7 +40,16 @@ class SentRecord(BaseModel):
 class RecordBatch(BaseModel):
     """The oldest records that wait, each in its latest revision."""
 
-    items: Annotated[list[SentRecord], Field(min_length=1, description="At most 20")]
+    # The handler asks the setting. Nothing may come with more than the setting could ever allow:
+    # each bad item is named in the answer, and a list of empty ones costs a phone next to nothing.
+    items: Annotated[
+        list[SentRecord],
+        Field(
+            min_length=1,
+            max_length=KEYS["sync_max_items"].most,
+            description="20 at most, unless a setting allows more",
+        ),
+    ]
 
 
 class SignedReceipt(BaseModel):

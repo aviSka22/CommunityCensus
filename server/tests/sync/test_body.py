@@ -8,7 +8,7 @@ import zlib
 from typing import Any
 
 import pytest
-from starlette.types import Message
+from starlette.types import Message, Receive
 
 from app.core.errors import ApiError
 from app.core.routes.body import _gunzip
@@ -130,6 +130,20 @@ def test_a_malformed_list_is_refused_and_nothing_of_it_is_handled(
     assert sync_world.counts() == NOTHING
 
 
+def test_a_list_without_an_end_is_refused_in_a_few_words(
+    sync_world: SyncWorld, standard_error: ErrorBodyCheck
+) -> None:
+    """Every bad item is named in the answer, so 171 bytes would bring back 9 MB."""
+    sender = sync_world.senders[0]
+    packed = gzip.compress(b'{"items":[' + b"{}," * 39_999 + b"{}]}")
+    assert len(packed) < 200
+    answer = post(sender, packed, **{"Content-Encoding": "gzip"})
+    assert answer.status_code == 422
+    assert standard_error(answer.json())["fields"] == [
+        {"path": "body.items", "reason": "out_of_range"}
+    ]
+
+
 def test_a_raised_limit_lets_more_records_through(sync_world: SyncWorld) -> None:
     sync_world.set("sync_max_items", 21)
     sender = sync_world.senders[0]
@@ -156,14 +170,8 @@ def test_what_a_newer_app_adds_refuses_nothing(sync_world: SyncWorld) -> None:
     assert set(line) & {"app_version", "app_build", "platform"} == set()
 
 
-def test_a_connection_that_breaks_off_is_no_fault_of_the_server(sync_world: SyncWorld) -> None:
-    """Half a body and then nothing: daily business on a village network."""
-    sender = sync_world.senders[0]
-    (record,) = sender.records(1)
-    came: list[Message] = [
-        {"type": "http.request", "body": batch(record.as_item())[:500], "more_body": True},
-        {"type": "http.disconnect"},
-    ]
+def in_parts(sender: Sender, receive: Receive) -> list[Message]:
+    """What the server says to a phone whose body comes in these parts."""
     said: list[Message] = []
     scope = {
         "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
@@ -174,13 +182,38 @@ def test_a_connection_that_breaks_off_is_no_fault_of_the_server(sync_world: Sync
                     (b"content-type", b"application/json"), (b"content-length", b"9000")],
     }  # fmt: skip
 
-    async def receive() -> Message:
-        return came.pop(0)
-
     async def send(message: Message) -> None:
         said.append(message)
 
-    asyncio.run(sync_world.app(scope, receive, send))
-    assert said[0]["status"] == 422
+    asyncio.run(sender.world.app(scope, receive, send))
+    return said
+
+
+def test_a_connection_that_breaks_off_is_no_fault_of_the_server(sync_world: SyncWorld) -> None:
+    """Half a body and then nothing: daily business on a village network."""
+    sender = sync_world.senders[0]
+    (record,) = sender.records(1)
+    came: list[Message] = [
+        {"type": "http.request", "body": batch(record.as_item())[:500], "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    async def receive() -> Message:
+        return came.pop(0)
+
+    assert in_parts(sender, receive)[0]["status"] == 422
     assert [line for line in sync_world.log.lines if line["level"] == "ERROR"] == []
     assert sync_world.counts() == NOTHING
+
+
+def test_a_body_without_an_end_is_not_read_to_the_end(sync_world: SyncWorld) -> None:
+    """Whatever length was announced. Of 100 MB the first 7 are read."""
+    parts = 0
+
+    async def receive() -> Message:
+        nonlocal parts
+        parts += 1
+        return {"type": "http.request", "body": b" " * 2**20, "more_body": parts < 100}
+
+    assert in_parts(sync_world.senders[0], receive)[0]["status"] == 413
+    assert parts == 7
