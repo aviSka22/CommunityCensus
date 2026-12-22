@@ -68,7 +68,7 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 | --- | --- |
 | Loading | A shape of the content, never a blank screen. A message after 5 seconds. |
 | Empty | One sentence on what will appear here and the button that fills it |
-| Offline | A quiet strip: "No network. You can keep adding families." Collection is never blocked. |
+| Offline | A quiet strip: "No network. You can keep adding families." Collection is never blocked. The strip scrolls away with the page, because at 200 percent it is as high as the page of a small phone. When the network goes it is seen at once, also on a page that is scrolled down. |
 | Error | What went wrong in plain words, what was kept safe, and one button to try again |
 | Success | A clear tick, the household reference, and the next action |
 

@@ -62,7 +62,7 @@ Every screen, before its stage is TESTED:
 
 **Components** are in `apps/mobile/src/design-system/`: `components/` by group (structure, actions, choices, entry, feedback, records, people, map), the screen states in `states/`, the pieces under them in `base/`, the values in `tokens.ts`.
 
-- A screen is a `ScreenStates`: it asks for the empty and error words and the offline flag, so that no state is forgotten. The slots are `top`, `action` and `tabs`; the content stands in one centred column.
+- A screen is a `ScreenStates`: it asks for the empty and error words and the offline flag, so that no state is forgotten. The slots are `top`, `action` and `tabs`; the content stands in one centred column. The strip that says there is no network is the first thing of what scrolls. Nothing stands outside its own parent, as a negative margin would let it: on a phone the probe counts its text as cut.
 - Text is `AppText` with `words`: a key, `{ key, values, count }`, or `{ text }` for what is the member's own or already formatted. What can be pressed is made with `AppPressable`, which asks for a spoken `name`. `useSpoken` joins several words into one name.
 - `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then.
 - `eslint/design-system.mjs` refuses literal text, colours and sizes, cut text, capitals, and React Native's own `Text`, `TextInput` and `Pressable`. A fixture in `eslint/fixtures` proves each rule.
