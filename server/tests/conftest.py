@@ -3,20 +3,25 @@
 import io
 import json
 import logging
+import secrets
 from collections.abc import Callable, Iterator
 from typing import Any, NamedTuple
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
 
 from app.core.config import Settings, load_settings
+from app.core.db import make_engine
 from app.core.logging import JsonFormatter
 from app.main import create_app
+from tests.databases import CensusDatabase, bootstrap_alone, new_database, prepare
 
 STARTING_ENVIRONMENT = {
     "ENVIRONMENT": "test",
     "DATABASE_URL_APP": "postgresql://database.example/census",
+    "IDENTIFIER_HASH_KEY": secrets.token_hex(32),
 }
 
 
@@ -57,6 +62,42 @@ def app(settings: Settings) -> FastAPI:
 @pytest.fixture
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="session")
+def migrated_database() -> Iterator[CensusDatabase]:
+    """At the newest revision, and never written to. Tests take a copy: ``database``."""
+    with new_database() as database:
+        prepare(database)
+        yield database
+
+
+@pytest.fixture
+def database(migrated_database: CensusDatabase) -> Iterator[CensusDatabase]:
+    """A database of the test's own. Rights on a database itself are not copied with it."""
+    with new_database(migrated_database) as copy:
+        bootstrap_alone(copy)
+        yield copy
+
+
+@pytest.fixture
+def engine(database: CensusDatabase) -> Iterator[Engine]:
+    """As the application's own login."""
+    app_engine = make_engine(database.app, pool_size=12)
+    yield app_engine
+    app_engine.dispose()
+
+
+@pytest.fixture
+def database_settings(database: CensusDatabase) -> Settings:
+    return load_settings({**STARTING_ENVIRONMENT, "DATABASE_URL_APP": database.app})
+
+
+@pytest.fixture
+def database_client(database_settings: Settings) -> Iterator[TestClient]:
+    """The application on a real database."""
+    with TestClient(create_app(database_settings)) as test_client:
         yield test_client
 
 

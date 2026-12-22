@@ -15,7 +15,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | Current phase and stage | Phase 1, [S02](stages/S02-server-data-foundations.md), IN PROGRESS; S01 is IMPLEMENTED and waits only for CI. The desktop stages come after S57 and reach live data only at G4. |
 | Stages | 70 of 70 written to the template: 57 for the first release (Phases 1 to 6) and 13 for the desktop application (Phases 7 to 10, S58 to S70). The stage checker reports 0 problems. The planning sign-off is recorded in [PLANNING-SIGNOFF](PLANNING-SIGNOFF.md). |
 | Stages IN PROGRESS, IMPLEMENTED, TESTED or ACCEPTED | IN PROGRESS: S02. IMPLEMENTED: S01. |
-| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. No screen, route or table of the census itself yet. |
+| Application code in the repository | The phone app's shell (`apps/mobile`) and the server's skeleton (`server`), from S01. The database, the ledger, the audit trail, the route gate and the worker, from S02. No screen or route of the census itself yet. |
 | Deployed, uploaded to a store, or run on a real phone | Nothing. |
 | Data in the repository | The Karnataka boundary files as supplied ([PROVENANCE](../data/boundaries/PROVENANCE.md)). Kannada names of districts and taluks, not yet checked by a native reader ([README](../data/reference/places/README.md)). |
 
@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S02: begun; activity 1 (database access) in hand. S01 is IMPLEMENTED: its activities 7 and 17 and eleven criteria wait for CI. |
+| Stage and activity | S02: activities 1 to 16 built and tested in the session; the criteria are being run on the committed code. |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on 15247c3. |
 
 ## Next action
 
-[S02](stages/S02-server-data-foundations.md), activity 1, then 2 to 16 in order. If CI starts again: its first run, S01 activities 7 and 17 and S01's open criteria come first.
+[S02](stages/S02-server-data-foundations.md): run every [A] criterion on the committed code, record a result line for each, set the stage to IMPLEMENTED (CI is missing), then begin [S03](stages/S03-deployable-package-backup-scripts.md), activity 1. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 come first.
 
 ## Open defects
 

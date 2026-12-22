@@ -1,0 +1,317 @@
+# Data dictionary
+
+The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit.
+
+- Every time is stored with its zone and set by the server, except `collected_at`, which is the phone's clock.
+- Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
+- "Code" is a value from a coded list. Codes and area IDs in the register carry no foreign key: an unknown one is stored, never refused.
+- "Rights" are those of `census_app`, the login of the API and the worker. It holds no other right on any table.
+
+## Logins and roles
+
+| Role | Signs in | What it may do |
+| --- | --- | --- |
+| `census_release` | yes | Owns the schema and runs the migrations. Used by nothing else. |
+| `census_app` | yes | Reads and adds in every table; changes rows only where "Rights" says so. Never deletes, empties a table, or changes structure. |
+| `census_erasure` | no | Owns `erase_household`. |
+| `census_retention` | no | Owns `prune_byproducts`. May delete from `idempotency_key` and `job` only. |
+
+None is a superuser. A later table gives `census_app` reading and adding by default; its migration names any further right.
+
+## Submissions and ledger
+
+### `submission`
+
+Each record exactly as its phone sent it. Added only.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made by the server |
+| `record_id` | uuid | no | The household's ID, made by the phone. Once only. |
+| `rev` | integer | no | Revision, 1 or more |
+| `payload` | bytea | no | The bytes as received; after an erasure, the marker |
+| `payload_hash` | text | no | Hash of the bytes as received. Kept after an erasure. |
+| `device_id` | uuid | no | The phone: `device` |
+| `member_id` | uuid | no | The collector: `member` |
+| `form_version` | integer | yes | Empty when the bytes name none |
+| `received_at` | timestamp with time zone | no | |
+| `ledger_no` | bigint | no | Its entry: `ledger_entry` |
+| `erased` | boolean | no | True once the bytes are the marker |
+| `erased_at` | timestamp with time zone | yes | Set exactly when `erased` is true |
+| `erasure_request_id` | uuid | yes | The approved request |
+
+The database refuses a row whose bytes do not match `payload_hash`, unless `erased` is true.
+
+### `ledger_entry`
+
+The numbered, chained list of everything that happened to a record. Added only.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `ledger_no` | bigint | no | 1, 2, 3 … without a gap |
+| `epoch` | integer | no | Raised after a restore that moved the head back (S17) |
+| `event_type` | text | no | `submission.received` or `audit.checkpoint`; later stages add theirs |
+| `subject_id` | uuid | yes | The household. Empty for a checkpoint. |
+| `content_hash` | text | no | Hash of what the entry is about |
+| `previous_hash` | text | no | `entry_hash` of the entry before; 64 zeros for the first |
+| `entry_hash` | text | no | See "The two hash rules" |
+| `actor_type` | text | no | `member`, `system` or `technical` |
+| `actor_id` | uuid | yes | Set exactly when the actor is a member |
+| `at` | timestamp with time zone | no | |
+
+### `ledger_head`
+
+One row: where the ledger stands. A writer locks it, so entries are stored in the order of their numbers.
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | smallint | no | Always 1 |
+| `epoch` | integer | no | Never falls |
+| `last_no` | bigint | no | Rises by exactly one |
+| `last_entry_hash` | text | no | `entry_hash` of the last entry |
+
+## Register
+
+What the projector makes of the submissions (S08). It can be rebuilt from them.
+
+### `household`
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made by the phone |
+| `reference` | text | yes | The short reference a person can read out |
+| `status` | text | no | `active`, `held`, `duplicate`, `withdrawn` or `erased` |
+| `hold_reason` | text | yes | Code |
+| `version` | integer | no | 1 or more |
+| `village_id` | uuid | yes | Area |
+| `hobli_id` | uuid | yes | Area |
+| `taluk_id` | uuid | yes | Area |
+| `district_id` | uuid | yes | Area |
+| `sub_community` | text | yes | Code |
+| `sub_community_other` | text | yes | As typed, when the code is "other" |
+| `head_name` | text | yes | Name of the head of the family |
+| `name_key` | text | yes | Filled by the derivation step of S37 |
+| `mobile` | text | yes | In full |
+| `ration_card_type` | text | yes | Code |
+| `income_band` | text | yes | Code |
+| `house_tenure` | text | yes | Code |
+| `house_type` | text | yes | Code |
+| `land_band` | text | yes | Code |
+| `location` | geometry(Point,4326) | yes | |
+| `location_accuracy` | integer | yes | Metres |
+| `collected_by` | uuid | no | The collector: `member` |
+| `device_id` | uuid | no | The phone |
+| `organisation_id` | uuid | yes | |
+| `collected_at` | timestamp with time zone | yes | The phone's clock |
+| `received_at` | timestamp with time zone | no | |
+| `consent_contact` | boolean | yes | May the family be contacted |
+| `respondent_person_id` | uuid | yes | Who answered: `person` |
+| `form_version` | integer | yes | |
+| `added_answers` | jsonb | yes | Answers to questions added later, by question code |
+| `ledger_no` | bigint | no | The entry last applied |
+
+A record that cannot be read fills only the columns that may not be empty and `hold_reason` (PA-51).
+
+### `person`
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made by the phone |
+| `household_id` | uuid | no | `household` |
+| `position` | integer | no | Order in the family |
+| `status` | text | no | |
+| `version` | integer | no | 1 or more |
+| `name` | text | yes | |
+| `name_key` | text | yes | Filled by the derivation step of S37 |
+| `relation` | text | yes | Code: to the head of the family |
+| `gender` | text | yes | Code |
+| `lives_where` | text | yes | Code |
+| `marital_status` | text | yes | Code |
+| `education` | text | yes | Code |
+| `studying` | text | yes | Code |
+| `study_class` | text | yes | Code |
+| `work` | text | yes | Code |
+| `birth_date` | date | yes | |
+| `age_stated` | integer | yes | Years, when no birth date is known |
+| `mobile` | text | yes | In full |
+| `added_answers` | jsonb | yes | As in `household` |
+
+## People and access
+
+Both are shells until S05.
+
+### `member`
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `created_at` | timestamp with time zone | no | |
+
+### `device`
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `member_id` | uuid | no | `member` |
+| `created_at` | timestamp with time zone | no | |
+
+## Operations
+
+### `audit_event`
+
+Who did what, to which record, when. IDs, codes and numbers only: never a name, a mobile number or an answer. Added only.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | bigint | no | Numbered by the database; may have gaps |
+| `at` | timestamp with time zone | no | |
+| `actor_type` | text | no | `member`, `system` or `technical` |
+| `actor_id` | uuid | yes | Set exactly when the actor is a member |
+| `actor_label` | text | yes | Set exactly when the actor is technical: the account name |
+| `action` | text | no | One of `server/app/core/audit/actions.py` |
+| `subject_type` | text | yes | The kind of record |
+| `subject_id` | uuid | yes | |
+| `device_id` | uuid | yes | |
+| `request_id` | text | yes | The request's own ID, as in the log |
+| `outcome` | text | no | `ok`, `refused` or `failed` |
+| `reason_code` | text | yes | |
+| `detail` | jsonb | yes | Only the keys that the action declares |
+
+### `audit_checkpoint`
+
+Every five minutes, a hash over the audit rows since the last one. The ledger holds it too. Added only.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `ledger_no` | bigint | no | Its entry: `ledger_entry` |
+| `first_event_id` | bigint | no | First `audit_event` covered |
+| `last_event_id` | bigint | no | Last one covered |
+| `row_count` | integer | no | Rows covered, 1 or more |
+| `rows_hash` | text | no | See "The two hash rules" |
+| `previous_content_hash` | text | no | `content_hash` of the checkpoint before; 64 zeros for the first |
+| `content_hash` | text | no | See "The two hash rules" |
+| `at` | timestamp with time zone | no | |
+
+### `idempotency_key`
+
+The first answer to a write, so that a repeat gets the same one. Pruned.
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | bigint | no | |
+| `caller_key` | text | no | The member, the phone, or a keyed hash of the network address |
+| `route` | text | no | Method and path template |
+| `idem_key` | text | no | The `Idempotency-Key` header, 8 to 64 characters |
+| `request_hash` | text | no | Hash of the path and body, to tell a repeat from a reused key |
+| `status_code` | integer | yes | |
+| `response` | json | yes | The body as sent, unchanged. Empty when there was none. |
+| `created_at` | timestamp with time zone | no | |
+| `completed_at` | timestamp with time zone | yes | |
+
+### `config`
+
+The adjustable numbers. Changed only by `tools/ops/config-set`, with an audit entry.
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `key` | text | no | One of `server/app/core/settings/keys.py` |
+| `value` | jsonb | no | |
+| `value_type` | text | no | `integer`, `text` or `boolean` |
+| `description` | text | no | |
+| `updated_at` | timestamp with time zone | no | |
+| `updated_by` | text | no | The operator's account name, or `migration` |
+
+### `job`
+
+Work for the worker. Pruned once finished.
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | bigint | no | |
+| `kind` | text | no | Which handler runs it |
+| `payload` | jsonb | no | IDs only |
+| `run_at` | timestamp with time zone | no | Not before this time |
+| `state` | text | no | `queued`, `running`, `done` or `failed` |
+| `attempts` | integer | no | |
+| `max_attempts` | integer | no | 5 unless the job says otherwise |
+| `unique_key` | text | yes | One queued or running job for each value |
+| `locked_at` | timestamp with time zone | yes | When a worker took it |
+| `last_error_code` | text | yes | A code, never the text of an error |
+| `created_at` | timestamp with time zone | no | |
+| `finished_at` | timestamp with time zone | yes | |
+
+### `job_schedule`
+
+What the worker queues by itself. Exactly one of the two timing columns is set.
+
+Rights: SELECT, INSERT, UPDATE
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `name` | text | no | |
+| `kind` | text | no | As in `job` |
+| `every_seconds` | integer | yes | |
+| `daily_at` | time without time zone | yes | Indian time |
+| `enabled` | boolean | no | |
+| `last_slot` | timestamp with time zone | yes | The slot last queued, so none is queued twice |
+
+## What the database itself refuses
+
+| Trigger | Table | Refuses |
+| --- | --- | --- |
+| `submission_append_only` | `submission` | DELETE and TRUNCATE |
+| `submission_only_erasure` | `submission` | Every UPDATE but the one of the erasure function |
+| `ledger_entry_append_only` | `ledger_entry` | UPDATE, DELETE and TRUNCATE |
+| `audit_event_append_only` | `audit_event` | UPDATE, DELETE and TRUNCATE |
+| `audit_checkpoint_append_only` | `audit_checkpoint` | UPDATE, DELETE and TRUNCATE |
+| `ledger_head_moves_by_one` | `ledger_head` | A number that does not rise by exactly one, and an epoch that falls |
+| `ledger_head_one_row` | `ledger_head` | A second row, DELETE and TRUNCATE |
+
+The triggers hold for every login, `census_release` included.
+
+## The two hash rules
+
+Neither may ever change: every stored entry is verified by it.
+
+1. **Ledger entry.** `entry_hash` is the hash of ten lines joined by a line feed: `ledger-entry-v1`, `ledger_no`, `epoch`, `event_type`, `subject_id`, `content_hash`, `previous_hash`, `actor_type`, `actor_id`, `at`. Numbers are decimal; IDs are lower-case with hyphens, or empty; the time is UTC as `YYYY-MM-DDTHH:MM:SS.ffffffZ`. In code: `server/app/modules/ledger/entry.py`.
+2. **Audit checkpoint.** `rows_hash` is the hash over one line for each row, in ID order, holding every column. `content_hash` is the hash of `audit-checkpoint-v1`, the previous `content_hash`, the first ID, the last ID, the count and `rows_hash`, joined by a line feed. In code: `server/app/core/audit/digest.py`.
+
+## The two functions with rights of their own
+
+**`erase_household(request_id)`** is the only path that may blank stored bytes. The design (built in S39): it sets the flag `erased`, puts a marker in place of `payload`, and names the approved request in `erasure_request_id`. The trigger on `submission` allows that one change, once for each row, by `census_erasure` only, with every other column unchanged. Until S39 the function raises `erasure_not_available`.
+
+**`prune_byproducts()`** is the only path that deletes rows. The worker runs it once a day and writes the counts to the audit trail. Its body holds the whole list:
+
+| Table | Rows that go |
+| --- | --- |
+| `idempotency_key` | Older than 30 days |
+| `job` | `done` or `failed` for over 30 days |
+| `push_send` | Last sent over 30 days ago (table from a later stage) |
+| `diagnostic_event` | Kinds `timing`, `session_health` and `measure`, over 90 days old (table from a later stage) |
+| `already_counted_check` | Over 7 days old (table from a later stage) |
+
+The stage that creates one of the last three grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.

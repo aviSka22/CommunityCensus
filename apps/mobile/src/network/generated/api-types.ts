@@ -55,7 +55,18 @@ export interface components {
         ErrorBody: {
             /**
              * Code
-             * @description A code from the error catalogue.
+             * @description A code from the error catalogue. New codes are added over time.
+             * @example internal_error
+             * @example invalid_request
+             * @example method_not_allowed
+             * @example not_allowed
+             * @example not_found
+             * @example not_ready
+             * @example repeat_key_required
+             * @example repeat_key_reused
+             * @example sign_in_required
+             * @example too_large
+             * @example try_later
              */
             code: string;
             /**

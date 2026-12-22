@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from app.core.errors.catalogue import CATALOGUE
+
 
 class ErrorMessage(BaseModel):
     """The fallback sentence in both languages."""
@@ -20,7 +22,10 @@ class ErrorField(BaseModel):
 class ErrorBody(BaseModel):
     """What went wrong."""
 
-    code: str = Field(description="A code from the error catalogue.")
+    code: str = Field(
+        description="A code from the error catalogue. New codes are added over time.",
+        examples=sorted(CATALOGUE),
+    )
     message: ErrorMessage
     request_id: str = Field(description="Quote this when asking for help.")
     retry_after_seconds: int | None = Field(

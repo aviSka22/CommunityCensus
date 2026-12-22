@@ -1,19 +1,34 @@
-"""The real database that these tests use. Start one with ``tools/dev/db-up``."""
+"""Connections of the database tests."""
 
-import os
 from collections.abc import Iterator
+from typing import NamedTuple
 
 import psycopg
 import pytest
 
-# The address that tools/dev/db-up prints. A session database holds synthetic data only and
-# listens on its own machine only, so it has no password.
-_SESSION_DATABASE = "postgresql://postgres@127.0.0.1:55432/postgres"
+from tests.databases import ADMIN_ADDRESS, CensusDatabase
 
 
 @pytest.fixture(scope="session")
 def admin_connection() -> Iterator[psycopg.Connection]:
     """A connection as the database's own admin. No database: the tests fail, never skip."""
-    address = os.environ.get("TEST_DATABASE_ADMIN_URL", _SESSION_DATABASE)
-    with psycopg.connect(address, connect_timeout=5, autocommit=True) as connection:
+    with psycopg.connect(ADMIN_ADDRESS, connect_timeout=5, autocommit=True) as connection:
         yield connection
+
+
+class Logins(NamedTuple):
+    """One connection for each login, and the admin's for what a test must force."""
+
+    app: psycopg.Connection
+    release: psycopg.Connection
+    admin: psycopg.Connection
+
+
+@pytest.fixture
+def two_logins(database: CensusDatabase) -> Iterator[Logins]:
+    with (
+        psycopg.connect(database.app, autocommit=True) as app,
+        psycopg.connect(database.release, autocommit=True) as release,
+        psycopg.connect(database.admin, autocommit=True) as admin,
+    ):
+        yield Logins(app, release, admin)

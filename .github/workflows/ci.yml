@@ -6,7 +6,8 @@ on:
   push:
     branches: ["**"]
   schedule:
-    - cron: "37 20 * * *" # 02:07 in India
+    - cron: "37 20 * * 0-5" # 02:07 in India
+    - cron: "37 20 * * 6" # the same, once a week with the ten-minute runs
   workflow_dispatch:
 
 concurrency:
@@ -56,6 +57,10 @@ jobs:
       - name: Fixtures of both checks
         working-directory: server
         run: uv run --locked pytest -c pyproject.toml ../tools/checks
+      # Here, because only this job has the whole history to compare with.
+      - name: Committed migrations are unchanged
+        working-directory: server
+        run: uv run --locked python -m migrations.frozen
       - name: Lint of the tools
         run: tools/checks/lint-tools
       - if: always()
@@ -118,7 +123,10 @@ jobs:
       # The same script and the same pinned image as a development session.
       - name: Start PostgreSQL with PostGIS
         run: ../tools/dev/db-up >> "$GITHUB_ENV"
+      # A push runs the lock-order test for ten seconds. Its criterion (S02) is ten minutes.
       - run: uv run --locked pytest
+        env:
+          CENSUS_LOCK_ORDER_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '37 20 * * 6') && '600' || '10' }}
       - if: always()
         uses: ./.github/actions/minutes
         with:

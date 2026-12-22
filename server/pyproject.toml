@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "The CommunityCensus server: one FastAPI program and its worker."
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic>=1.18,<2",
     "fastapi>=0.168,<0.169",
     "pydantic>=2.14,<3",
     "psycopg[binary]>=3.3,<4",
@@ -16,6 +17,7 @@ dev = [
     "httpx2>=2,<3",
     "mypy>=2.5,<3",
     "pytest>=9.2,<10",
+    "pytest-xdist>=3.8,<4",
     "ruff>=0.17,<0.18",
 ]
 
@@ -41,15 +43,16 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "app/core/logging/__init__.py" = ["A005"]  # the plan names this folder
-"tests/**" = ["S101", "PLR2004", "SLF001", "ARG001"]
+"tests/**" = ["S101", "S608", "PLR0917", "PLR2004", "SLF001", "ARG001"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "tests"]
+known-first-party = ["app", "migrations", "tests"]
 
 [tool.mypy]
 strict = true
 python_version = "3.13"
-files = ["app", "tests"]
+files = ["app", "migrations", "tests"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/.."  # the tests use the synthetic data of tools/
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
@@ -58,7 +61,7 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
 testpaths = ["tests", "../tools"]
 pythonpath = [".", ".."]
 norecursedirs = ["fixtures", ".venv"]
-addopts = "-ra --strict-markers --strict-config"
+addopts = "-ra --strict-markers --strict-config --numprocesses auto"
 xfail_strict = true
 filterwarnings = ["error"]
 

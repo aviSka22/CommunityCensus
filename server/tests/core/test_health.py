@@ -4,8 +4,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import load_settings
+from app.core.health import ReadinessChecks
 from app.main import create_app
 from tests.conftest import STARTING_ENVIRONMENT, ErrorBodyCheck, LogCapture
+
+
+def readiness_of(client: TestClient) -> ReadinessChecks:
+    assert isinstance(client.app, FastAPI)
+    checks: ReadinessChecks = client.app.state.readiness
+    return checks
 
 
 def test_live_answers_while_the_process_runs(client: TestClient) -> None:
@@ -14,16 +21,19 @@ def test_live_answers_while_the_process_runs(client: TestClient) -> None:
     assert answer.json() == {"status": "ok"}
 
 
-def test_ready_lists_every_check(client: TestClient) -> None:
-    answer = client.get("/v1/health/ready")
+def test_ready_lists_every_check(database_client: TestClient) -> None:
+    answer = database_client.get("/v1/health/ready")
     assert answer.status_code == 200
-    assert answer.json() == {"status": "ok", "checks": [{"name": "config", "ok": True}]}
+    names = ("database", "schema", "logins", "ledger_head", "config")
+    checks = [{"name": name, "ok": True} for name in names]
+    assert answer.json() == {"status": "ok", "checks": checks}
 
 
 def test_ready_refuses_when_a_check_fails(
-    app: FastAPI, client: TestClient, standard_error: ErrorBodyCheck, log_capture: LogCapture
+    database_client: TestClient, standard_error: ErrorBodyCheck, log_capture: LogCapture
 ) -> None:
-    app.state.readiness.add("always_failing", lambda: False)
+    client = database_client
+    readiness_of(client).add("always_failing", lambda: False)
     answer = client.get("/v1/health/ready")
     assert answer.status_code == 503
     assert standard_error(answer.json())["code"] == "not_ready"
@@ -33,12 +43,14 @@ def test_ready_refuses_when_a_check_fails(
 
 
 def test_ready_refuses_when_a_check_raises(
-    app: FastAPI, client: TestClient, standard_error: ErrorBodyCheck
+    database_client: TestClient, standard_error: ErrorBodyCheck
 ) -> None:
+    client = database_client
+
     def raises() -> bool:
         raise OSError("database.example refused synthetic-login")
 
-    app.state.readiness.add("raising", raises)
+    readiness_of(client).add("raising", raises)
     answer = client.get("/v1/health/ready")
     assert answer.status_code == 503
     assert standard_error(answer.json())["code"] == "not_ready"

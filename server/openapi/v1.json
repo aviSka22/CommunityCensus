@@ -5,7 +5,20 @@
         "description": "What went wrong.",
         "properties": {
           "code": {
-            "description": "A code from the error catalogue.",
+            "description": "A code from the error catalogue. New codes are added over time.",
+            "examples": [
+              "internal_error",
+              "invalid_request",
+              "method_not_allowed",
+              "not_allowed",
+              "not_found",
+              "not_ready",
+              "repeat_key_required",
+              "repeat_key_reused",
+              "sign_in_required",
+              "too_large",
+              "try_later"
+            ],
             "title": "Code",
             "type": "string"
           },

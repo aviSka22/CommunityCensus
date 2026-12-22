@@ -14,15 +14,18 @@ From a clean clone to a running server and app. Versions and the reasons for the
 ```
 cd server
 uv sync --locked
-../tools/dev/db-up                                  # prints the address the tests use
+../tools/dev/db-up                                  # the tests make their own databases in it
 uv run pytest
-ENVIRONMENT=development DATABASE_URL_APP=<that address> uv run python -m app
+env $(../tools/dev/db-prepare) uv run python -m app
 curl http://127.0.0.1:8000/v1/health/ready
+env $(../tools/dev/db-prepare) uv run python -m app.worker   # in a second window
 ```
 
 All settings are named in `ops/env/example.env` and declared in `server/app/core/config/settings.py`. The server says which setting is missing and stops. `API_DOCS_ENABLED=true` shows the routes at `/v1/docs`.
 
-`db-up` starts an empty database that holds synthetic data only. `db-up --fresh` throws it away and starts again.
+`db-up` starts an empty database server that holds synthetic data only. `db-up --fresh` throws it away and starts again. `db-prepare` makes the tables in it, by the two steps of a real host: `python -m migrations bootstrap` with the admin account, then `python -m migrations` with the release login. It prints the settings for the server, whose own login can do neither.
+
+`tools/datadict/check` compares [data-dictionary](data-dictionary.md) with the tables.
 
 ## The app
 

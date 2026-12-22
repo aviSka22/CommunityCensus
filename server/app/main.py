@@ -1,15 +1,22 @@
 """Build the application."""
 
 import os
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
+from sqlalchemy import Engine
 
 from app.core import health
 from app.core.config import Settings, load_settings
+from app.core.db import checks, make_engine
 from app.core.errors import ErrorResponse, install_error_handlers
 from app.core.request import RequestMiddleware, declare_client_headers, route_templates
+from app.core.routes import check_served_routes, closed
+from app.core.settings import ConfigTable
+from migrations.upgrade import known_revisions
 
 # What any route can answer. Declared so that the contract holds our shape, not the framework's.
 _ANY_ROUTE_ANSWERS: dict[int | str, dict[str, Any]] = {
@@ -23,19 +30,41 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def _version_one() -> APIRouter:
+def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
     """Version 1 of the interface. It stays alive for the whole census: add, never break."""
     router = APIRouter(
         prefix="/v1",
         dependencies=[Depends(declare_client_headers)],
         responses=_ANY_ROUTE_ANSWERS,
     )
-    router.include_router(health.router)
+    for module in (health.router, *extra):
+        router.include_router(module)
     return router
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Refuses to build with a ``ConfigurationError`` when a setting is missing or wrong."""
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    app.state.engine.dispose()
+
+
+def _add_readiness_checks(app: FastAPI, settings: Settings) -> None:
+    """In this order: with the database away there is no point in asking the rest."""
+    engine: Engine = app.state.engine
+    live = settings.environment == "live"
+    readiness = app.state.readiness = health.ReadinessChecks()
+    readiness.add("database", lambda: checks.answers(engine))
+    readiness.add("schema", checks.schema_reader(engine, known_revisions()), needs="database")
+    readiness.add("logins", lambda: not checks.login_problems(engine, live=live), needs="database")
+    readiness.add("ledger_head", lambda: checks.ledger_head_fits(engine), needs="schema")
+    readiness.add("config", app.state.config_table.complete, needs="schema")
+
+
+def create_app(settings: Settings | None = None, *, extra: Sequence[APIRouter] = ()) -> FastAPI:
+    """Opens no connection. ``extra`` holds routers that exist in tests only.
+
+    Refuses to build with a ``ConfigurationError`` or a ``RouteRefusedError``.
+    """
     settings = settings or load_settings(os.environ)
     docs = settings.api_docs_enabled
     app = FastAPI(
@@ -45,12 +74,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/v1/docs" if docs else None,
         redoc_url=None,
         generate_unique_id_function=_operation_id,
+        lifespan=_lifespan,
     )
     app.state.settings = settings
-    app.state.readiness = health.ReadinessChecks()
-    app.state.readiness.add("config", lambda: isinstance(app.state.settings, Settings))
+    app.state.engine = make_engine(
+        settings.database_url_app.get_secret_value(), pool_size=settings.db_pool_api
+    )
+    app.state.config_table = ConfigTable(app.state.engine)
+    # Both are closed until the stage that can tell who is calling (S05, S08).
+    app.state.resolvers = {"member": closed, "device-upload": closed}
+    _add_readiness_checks(app, settings)
 
     install_error_handlers(app)
-    app.include_router(_version_one())
-    app.add_middleware(RequestMiddleware, templates=route_templates(app))
+    app.include_router(_version_one(extra))
+    check_served_routes(app, live=settings.environment == "live")
+    app.state.route_templates = route_templates(app)
+    app.add_middleware(RequestMiddleware, templates=app.state.route_templates)
     return app

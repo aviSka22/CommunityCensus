@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.core.config.settings import Settings, declared_settings
 
@@ -16,8 +16,13 @@ class ConfigurationError(Exception):
 
 
 def load_settings(environ: Mapping[str, str]) -> Settings:
+    """The settings of the API and the worker."""
+    return load(Settings, environ)
+
+
+def load[S: BaseModel](model: type[S], environ: Mapping[str, str]) -> S:
     """Check every declared setting. A setting that is present but empty counts as not set."""
-    declared = declared_settings()
+    declared = declared_settings(model)
     given = {
         field: environ[flags.name] for field, flags in declared.items() if environ.get(flags.name)
     }
@@ -33,9 +38,9 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
             if declared[field].development_only
         ]
 
-    settings: Settings | None = None
+    settings: S | None = None
     try:
-        settings = Settings.model_validate(given)
+        settings = model.model_validate(given)
     except ValidationError as error:
         # Only the field is read from the error: its text can hold the value.
         wrong = {str(detail["loc"][0]) for detail in error.errors(include_input=False)}

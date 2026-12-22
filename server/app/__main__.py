@@ -1,24 +1,26 @@
 """Start the API: ``python -m app``."""
 
-import os
 import sys
 
 import uvicorn
 
-from app.core.config import ConfigurationError, load_settings
 from app.core.logging import configure_logging
+from app.core.routes import RouteRefusedError
 from app.main import create_app
+from app.start import settings_or_refusal
 
 _REFUSED = 2
 
 
 def main() -> int:
+    settings = settings_or_refusal()
+    if settings is None:
+        return _REFUSED
     try:
-        settings = load_settings(os.environ)
-    except ConfigurationError as error:
+        app = create_app(settings)
+    except RouteRefusedError as error:
         sys.stderr.write(f"{error}\n")
         return _REFUSED
-    app = create_app(settings)
     configure_logging(settings.log_level)
     uvicorn.run(
         app,

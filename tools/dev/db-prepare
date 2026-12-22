@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Bring the session's database to the newest revision, ready for the server to run on.
+# Safe to run again. It goes through the same two steps as a real host.
+#
+#   tools/dev/db-prepare                                  prints the settings to start with
+#   env $(../tools/dev/db-prepare) uv run python -m app   prepares it and starts the API
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+
+admin="$(../tools/dev/db-up)"
+admin="${admin#*=}"
+host="${admin#*@}"
+host="${host%/*}"
+readonly name=communitycensus admin host
+
+python=(uv run --locked --quiet python)
+"${python[@]}" - "$admin" "$name" <<'PYTHON'
+import sys
+
+import psycopg
+from psycopg import sql
+
+address, name = sys.argv[1:]
+with psycopg.connect(address, autocommit=True) as admin:
+    if not admin.execute("SELECT FROM pg_database WHERE datname = %s", (name,)).rowcount:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+PYTHON
+
+DATABASE_URL_ADMIN="${admin%/*}/$name"
+DATABASE_URL_RELEASE="postgresql://census_release@$host/$name"
+DATABASE_URL_APP="postgresql://census_app@$host/$name"
+export DATABASE_URL_ADMIN DATABASE_URL_RELEASE DATABASE_URL_APP
+"${python[@]}" -m migrations bootstrap >&2
+"${python[@]}" -m migrations >&2
+
+# The key is new each time: nothing in a development database has to outlive a session.
+printf 'ENVIRONMENT=development\nDATABASE_URL_APP=%s\nIDENTIFIER_HASH_KEY=%s\n' \
+  "$DATABASE_URL_APP" "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"

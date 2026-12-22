@@ -1,18 +1,24 @@
 """Turn every failure into the standard error shape."""
 
+import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as NoFreeConnectionError
 from starlette.exceptions import HTTPException
 
 from app.core.errors.catalogue import CATALOGUE
 from app.core.errors.shape import ErrorBody, ErrorField, ErrorMessage, ErrorResponse
 from app.core.request_id import current_request_id
 
+_logger = logging.getLogger("app.errors")
+
 _SERVER_ERRORS_FROM = 500
+_TRY_AGAIN_SECONDS = 30
 _CODE_BY_STATUS = {404: "not_found", 405: "method_not_allowed", 413: "too_large"}
 # The first word of a pydantic error type that is about a limit, not about the type.
 _LIMIT_ERRORS = ("greater", "less", "too_long", "too_short", "string_too", "bytes_too", "multiple")
@@ -108,8 +114,16 @@ async def _answer_validation_error(_request: Request, error: Exception) -> JSONR
     return error_response("invalid_request", fields=fields)
 
 
+async def _answer_database_away(_request: Request, error: Exception) -> JSONResponse:
+    """The database is out of reach or has no connection free. Nothing was written."""
+    _logger.error("database_out_of_reach", exc_info=error)
+    return error_response("try_later", retry_after_seconds=_TRY_AGAIN_SECONDS)
+
+
 def install_error_handlers(app: FastAPI) -> None:
     """An exception that none of these knows is answered by the request middleware."""
     app.add_exception_handler(ApiError, _answer_api_error)
     app.add_exception_handler(HTTPException, _answer_http_error)
     app.add_exception_handler(RequestValidationError, _answer_validation_error)
+    app.add_exception_handler(OperationalError, _answer_database_away)
+    app.add_exception_handler(NoFreeConnectionError, _answer_database_away)

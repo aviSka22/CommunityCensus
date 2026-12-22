@@ -1,0 +1,53 @@
+"""Every key of the ``config`` table, declared once.
+
+A migration seeds the row; the default here is only what the server falls back on when a row
+is missing or wrong, and the readiness check then fails. No key is ever renamed.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Literal
+
+type ValueType = Literal["integer", "text", "boolean"]
+type Value = int | str | bool
+
+
+@dataclass(frozen=True, slots=True)
+class Key:
+    """One adjustable value. The bounds of a text are the bounds of its length."""
+
+    name: str
+    default: Value
+    least: int = 0
+    most: int = 0
+    # The row of job_schedule whose interval this number is.
+    schedule: str | None = None
+
+    @property
+    def value_type(self) -> ValueType:
+        if isinstance(self.default, bool):
+            return "boolean"
+        return "integer" if isinstance(self.default, int) else "text"
+
+    def accepts(self, value: object) -> bool:
+        match value:
+            case bool():
+                return self.value_type == "boolean"
+            case int():
+                return self.value_type == "integer" and self.least <= value <= self.most
+            case str():
+                return self.value_type == "text" and self.least <= len(value) <= self.most
+        return False
+
+
+_DAY = 86_400
+
+_KEYS = (
+    Key("worker.poll_seconds", default=5, least=1, most=60),
+    Key("worker.stale_lock_minutes", default=15, least=1, most=1440),
+    Key("audit.checkpoint_seconds", default=300, least=1, most=_DAY, schedule="audit.checkpoint"),
+    Key("repeat_key.min_length", default=8, least=8, most=64),
+)
+
+KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

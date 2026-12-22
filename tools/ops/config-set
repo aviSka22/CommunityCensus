@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Change one adjustable value of the config table, with its audit entry.
+#
+#   tools/ops/config-set worker.poll_seconds 10
+#
+# Needs DATABASE_URL_APP and OPERATOR_ID (named in ops/env/example.env).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+exec uv run --locked --quiet python -m app.core.settings.change "$@"

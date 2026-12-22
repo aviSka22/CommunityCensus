@@ -25,6 +25,24 @@ class ErrorEntry:
 
 _ENTRIES = (
     ErrorEntry(
+        code="repeat_key_required",
+        status=400,
+        kn="ಈ ವಿನಂತಿ ಪೂರ್ಣವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಆಪ್ ಅನ್ನು ನವೀಕರಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="This request is not complete. Please update the app and try again.",
+    ),
+    ErrorEntry(
+        code="sign_in_required",
+        status=401,
+        kn="ದಯವಿಟ್ಟು ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        en="Please sign in.",
+    ),
+    ErrorEntry(
+        code="not_allowed",
+        status=403,
+        kn="ಇದನ್ನು ಮಾಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
+        en="You are not allowed to do this.",
+    ),
+    ErrorEntry(
         code="not_found",
         status=404,
         kn="ಇದು ಸಿಗಲಿಲ್ಲ.",
@@ -35,6 +53,12 @@ _ENTRIES = (
         status=405,
         kn="ಇದನ್ನು ಇಲ್ಲಿ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.",
         en="This cannot be done here.",
+    ),
+    ErrorEntry(
+        code="repeat_key_reused",
+        status=409,
+        kn="ಈ ವಿನಂತಿಯನ್ನು ಈಗಾಗಲೇ ಬೇರೆ ವಿವರಗಳೊಂದಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.",
+        en="This request was already sent with other details.",
     ),
     ErrorEntry(
         code="too_large",
@@ -59,6 +83,12 @@ _ENTRIES = (
         status=503,
         kn="ಸರ್ವರ್ ಈಗ ಸಿದ್ಧವಾಗಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
         en="The server is not ready now. Please try again after some time.",
+    ),
+    ErrorEntry(
+        code="try_later",
+        status=503,
+        kn="ಈಗ ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="This is not possible now. Please try again after some time.",
     ),
 )
 

@@ -101,7 +101,7 @@ Types in words. Every time is a timestamp with zone, set by the server. Every ha
 | `person` | `id` uuid, primary key, from the phone; `household_id` uuid, references `household`; `position` integer; `status` text; `version` integer; `name` text; `name_key` text, null until S37's derivation step fills it; `relation`, `gender`, `lives_where`, `marital_status`, `education`, `studying`, `study_class`, `work` text (codes); `birth_date` date, null; `age_stated` integer, null; `mobile` text, null; `added_answers` jsonb | As `household` |
 | `audit_event` | `id` big integer, identity, primary key; `at` timestamp; `actor_type` text; `actor_id` uuid, null; `actor_label` text, null (the technical person's account name); `action` text; `subject_type` text, null; `subject_id` uuid, null; `device_id` uuid, null; `request_id` text, null; `outcome` text: `ok`, `refused` or `failed`; `reason_code` text, null; `detail` jsonb, null | Added, never changed. IDs, codes and numbers only. Indexes on (`subject_id`, `at`) and (`actor_id`, `at`). |
 | `audit_checkpoint` | `ledger_no` big integer, primary key, references `ledger_entry`; `first_event_id`, `last_event_id` big integer; `row_count` integer; `rows_hash` text; `previous_content_hash` text; `content_hash` text; `at` timestamp | Added, never changed |
-| `idempotency_key` | `id` big integer, identity; `caller_key` text; `route` text (method and path template); `idem_key` text, 8 to 64 characters; `request_hash` text; `status_code` integer, null; `response` jsonb, null; `created_at`, `completed_at` timestamps | Unique on (`caller_key`, `route`, `idem_key`). Rows older than 30 days are pruned by the retention function (PA-35); nothing else deletes. The check-in writes none (PA-33). |
+| `idempotency_key` | `id` big integer, identity; `caller_key` text; `route` text (method and path template); `idem_key` text, 8 to 64 characters; `request_hash` text; `status_code` integer, null; `response` json, null; `created_at`, `completed_at` timestamps | Unique on (`caller_key`, `route`, `idem_key`). Rows older than 30 days are pruned by the retention function (PA-35); nothing else deletes. The check-in writes none (PA-33). |
 | `config` | `key` text, primary key; `value` jsonb; `value_type` text: `integer`, `text`, `boolean`; `description` text; `updated_at` timestamp; `updated_by` text | Changed only by `tools/ops/config-set`; each change is an audit entry |
 | `job` | `id` big integer, identity; `kind` text; `payload` jsonb (IDs only); `run_at` timestamp; `state` text: `queued`, `running`, `done`, `failed`; `attempts` integer; `max_attempts` integer, default 5; `unique_key` text, null; `locked_at` timestamp, null; `last_error_code` text, null; `created_at`, `finished_at` timestamps | Index on (`state`, `run_at`). Unique on `unique_key` while queued or running. Rows `done` or `failed` for over 30 days are pruned by the retention function (PA-35). |
 | `job_schedule` | `name` text, primary key; `kind` text; `every_seconds` integer, null; `daily_at` time in Indian time, null; `enabled` boolean; `last_slot` timestamp, null | Exactly one of the two timing columns is set |
@@ -257,28 +257,43 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 
 ## Progress notes
 
-- [ ] 1 Database access
-- [ ] 2 Bootstrap script
-- [ ] 3 Alembic set up
-- [ ] 4 Revisions 0001 to 0003
-- [ ] 5 Append-only triggers
-- [ ] 6 Ledger service
-- [ ] 7 Chain verifier
-- [ ] 8 Erasure design and placeholder
-- [ ] 9 Audit writer
-- [ ] 10 Audit checkpoint job
-- [ ] 11 Route registry
-- [ ] 12 Repeat-key helper
-- [ ] 13 Configuration table reader
-- [ ] 14 Worker
-- [ ] 15 Readiness checks and the start-up refusal
-- [ ] 16 Data dictionary, its check, migration tests, documents
-- [ ] tests written and run; actual results recorded below
+- [x] 1 Database access
+- [x] 2 Bootstrap script
+- [x] 3 Alembic set up
+- [x] 4 Revisions 0001 to 0003
+- [x] 5 Append-only triggers
+- [x] 6 Ledger service
+- [x] 7 Chain verifier
+- [x] 8 Erasure design and placeholder
+- [x] 9 Audit writer
+- [x] 10 Audit checkpoint job
+- [x] 11 Route registry
+- [x] 12 Repeat-key helper
+- [x] 13 Configuration table reader
+- [x] 14 Worker
+- [x] 15 Readiness checks and the start-up refusal
+- [x] 16 Data dictionary, its check, migration tests, documents
+- [x] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Engineering choices made here, each open to change:
+
+- `idempotency_key.response` is `json`, not `jsonb` as first planned: `jsonb` gives the fields back in another order, and a repeat must get the first answer byte for byte.
+- A refusal at the gate is written with the actor `system`, because the caller is not known. If the row cannot be written, the refusal stands and the log says so.
+- One checkpoint reads at most 20,000 rows, and the job goes on until none is left. Every writer waits while a checkpoint reads, so after a long pause nobody waits for all of it at once.
+- The trigger on `ledger_head` allows a higher epoch only together with the next number, so S17 raises the epoch through the ledger service.
+- One request a minute reads the settings table again; the others go on with the values they know. Waiting could lock up the connection pool under load.
+- The `Idempotency-Key` header and the answers 400, 401, 403 and 409 stand in the contract on the routes that use them. No released route does yet, so the snapshot gained only the codes.
+- `verify_submissions` compares inside PostgreSQL, so the bytes of the records do not travel.
+- The lock-order test runs for 10 seconds on a push and for 10 minutes once a week and by hand (`CENSUS_LOCK_ORDER_SECONDS`), because CI minutes are short (PA-48).
+- `ops/env/example.env` stays one file with a part for each program until S03 builds the environments.
+- `tools/dev/db-prepare` (not in the file list above) builds a development database by the two steps of a real host, because the server now refuses the admin login. `pytest-xdist` is new among the development libraries: it runs the server's tests side by side.
+
 Session log (newest first):
+
+- 2026-12-22: built, activities 1 to 16. The bootstrap step was also tried once with an admin that is no superuser, as a hosted database has, in a second container with password logins: it ran twice, both logins worked, and neither could delete.
 
 - 2026-12-22: sign-off review (PA-51): frozen migrations, readiness only when behind, nullable household columns, `synchronous_commit` check.
 - 2026-12-21, planning session, no code: the route registry's `client` field, `wrong_client` and the mount test, added earlier today, moved to S58 so that the phone app's stages stay as the owner approved them (desktop kept separate, owner's message of 2026-12-21 18:44); that criterion had no result.

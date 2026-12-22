@@ -1,1 +1,1 @@
-"""The one background worker. Empty until the job table exists."""
+"""The one background worker: jobs kept in PostgreSQL, no broker and no queue library."""

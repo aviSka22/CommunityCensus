@@ -21,17 +21,21 @@ class ReadinessChecks:
     """Checks run in the order in which they were added."""
 
     def __init__(self) -> None:
-        self._checks: dict[str, Check] = {}
+        self._checks: dict[str, tuple[Check, str | None]] = {}
 
-    def add(self, name: str, check: Check) -> None:
+    def add(self, name: str, check: Check, *, needs: str | None = None) -> None:
+        """A check that ``needs`` another fails without being run when that one failed."""
         if name in self._checks:
             raise ValueError(f"the readiness check {name} is already registered")
-        self._checks[name] = check
+        if needs is not None and needs not in self._checks:
+            raise ValueError(f"the readiness check {name} needs {needs}, which must come first")
+        self._checks[name] = (check, needs)
 
     def run(self) -> list[CheckResult]:
-        return [
-            CheckResult(name, self._passes(name, check)) for name, check in self._checks.items()
-        ]
+        passed: dict[str, bool] = {}
+        for name, (check, needs) in self._checks.items():
+            passed[name] = (needs is None or passed[needs]) and self._passes(name, check)
+        return [CheckResult(name, ok) for name, ok in passed.items()]
 
     @staticmethod
     def _passes(name: str, check: Check) -> bool:

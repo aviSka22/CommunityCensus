@@ -60,4 +60,6 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 
 ## Conventions added during implementation
 
-None yet.
+- **An audit action** (S02) is one entry in `app/core/audit/actions.py`: its name (`noun.verb`), and each detail key with its kind: `ID`, `CODE`, `NUMBER`, `FLAG` or `ROUTE`. There is no kind for text, and a number has at most eight digits, so a mobile number cannot pass. Anything undeclared raises.
+- **Writing** (S02): `audit.write(db, "action", subject=("kind", id), detail={...})` in the transaction of the change itself, so neither is stored without the other. The actor comes from the context: the gate names the member, the worker the system, a tool `OPERATOR_ID`. Nobody named is an error.
+- A refusal at the gate is written as `access.refused` with the actor `system`, because the caller is not known (S02).

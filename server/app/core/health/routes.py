@@ -2,13 +2,16 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import Request
 from pydantic import BaseModel
 
 from app.core.errors import ApiError, ErrorResponse
 from app.core.health.checks import ReadinessChecks
+from app.core.routes import declare, gated_router
 
-router = APIRouter(prefix="/health", tags=["health"])
+router = gated_router("/health", "health")
+
+_SAYS_NOTHING = "It tells nothing about anyone, and a monitor asks for it all day."
 
 
 class LiveAnswer(BaseModel):
@@ -32,12 +35,14 @@ class ReadyAnswer(BaseModel):
 
 
 @router.get("/live")
+@declare("public", write=False, repeat="none", no_audit_reason=_SAYS_NOTHING)
 def health_live() -> LiveAnswer:
     """Answers while the process runs. It checks nothing else."""
     return LiveAnswer()
 
 
 @router.get("/ready", responses={503: {"model": ErrorResponse, "description": "Not ready"}})
+@declare("public", write=False, repeat="none", no_audit_reason=_SAYS_NOTHING)
 def health_ready(request: Request) -> ReadyAnswer:
     """Answers 200 only when every registered check passes."""
     checks: ReadinessChecks = request.app.state.readiness

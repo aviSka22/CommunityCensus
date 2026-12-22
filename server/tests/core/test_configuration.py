@@ -47,7 +47,7 @@ def assert_refused(result: subprocess.CompletedProcess[str], name: str, *values:
 
 
 def test_there_are_required_settings() -> None:
-    assert REQUIRED == ["DATABASE_URL_APP", "ENVIRONMENT"]
+    assert REQUIRED == ["DATABASE_URL_APP", "ENVIRONMENT", "IDENTIFIER_HASH_KEY"]
 
 
 @pytest.mark.parametrize("missing", REQUIRED)
@@ -84,7 +84,7 @@ def test_allows_a_development_only_setting_off_live() -> None:
 def test_names_every_problem_at_once() -> None:
     with pytest.raises(ConfigurationError) as refused:
         load_settings({"API_PORT": "eighty"})
-    assert len(refused.value.problems) == 3
+    assert len(refused.value.problems) == len(REQUIRED) + 1
 
 
 def test_a_secret_is_not_shown_by_the_settings_object() -> None:
