@@ -179,6 +179,14 @@ describe('Next with something wrong', () => {
     expect(mockLooks).toEqual(['sub_community', 'sub_community']);
   });
 
+  it('is said before the answers, so that it is in sight above a long list', async () => {
+    await draw(VERSION_1, draftOf({}), 'household');
+    await press('next');
+    const pieces = screen.getAllByTestId(/^(question-error|choice-sc\d+)$/);
+    expect(pieces[0]?.props['testID']).toBe('question-error');
+    expect(pieces[1]?.props['testID']).toBe('choice-sc01');
+  });
+
   it('scrolls there without a motion', async () => {
     const scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo');
     jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, tell) => {

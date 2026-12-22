@@ -20,8 +20,9 @@ export interface QuestionProps {
 }
 
 /**
- * The label stands above and stays in sight; "required" is said in words; what is wrong stands
- * beside the question with an icon, and is read aloud when it appears.
+ * The label stands above and stays in sight; "required" is said in words. What is wrong stands
+ * under it with an icon, before the answers: a page that moves to the question then shows it,
+ * however long its list is. It is read aloud when it appears.
  */
 export function Question({
   label,
@@ -38,7 +39,6 @@ export function Question({
         {required ? <AppText words="glossary.required" tone="textSecondary" /> : null}
         {hint === undefined ? null : <AppText words={hint} tone="textSecondary" />}
       </View>
-      {children}
       {error === undefined ? null : (
         <View style={styles.error}>
           <Icon name="error" tone="error" />
@@ -50,6 +50,7 @@ export function Question({
           />
         </View>
       )}
+      {children}
     </View>
   );
 }
