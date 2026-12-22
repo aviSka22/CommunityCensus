@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Say in a job's log what stood on the phone when a flow failed.
+
+Maestro keeps the screen of the failed step in the folder of its --debug-output, which is only in
+the job's artifact. A job holds synthetic data only, so the texts may stand in a log, but for a
+one-time code: nothing that was typed is repeated, and no six digits that stand alone.
+
+    tools/phone/flow-failures out/android/maestro            every failure in the folder
+    tools/phone/flow-failures out/android/maestro <a file>   those written after that file
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+SHOWN = ("resource-id", "text", "accessibilityText", "bounds")
+MOST_LINES = 80
+MOST_LETTERS = 300
+# What a flow was given or typed, and its steps, of which the one that failed is told by itself.
+UNTOLD = frozenset({"env", "text", "commands"})
+CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
+
+type Json = dict[str, object]
+
+
+def without_codes(text: str) -> str:
+    return CODE.sub("(six digits)", text)
+
+
+def told(value: object) -> object:
+    """A step as it may be repeated: what it looked for, and not what it typed."""
+    if isinstance(value, list):
+        return [told(part) for part in value]
+    if not isinstance(value, dict):
+        return value
+    return {name: told(part) for name, part in value.items() if name not in UNTOLD}
+
+
+def screens(value: object) -> list[Json]:
+    """Every tree of a screen that stands somewhere in what Maestro wrote."""
+    if isinstance(value, list):
+        return [found for part in value for found in screens(part)]
+    if not isinstance(value, dict):
+        return []
+    root = value.get("hierarchyRoot")
+    if isinstance(root, dict):
+        return [root]
+    return [found for part in value.values() for found in screens(part)]
+
+
+def lines(node: object) -> list[str]:
+    """What a person or a flow could find on the screen, from the top down."""
+    if not isinstance(node, dict):
+        return []
+    given = node.get("attributes", {})
+    said = [str(given[name]) for name in SHOWN if given.get(name)]
+    own = [" | ".join(said)] if any(given.get(name) for name in SHOWN[:3]) else []
+    return own + [line for child in node.get("children", []) for line in lines(child)]
+
+
+def failures(file: Path) -> list[str]:
+    """The lines about each step that failed in one run of a flow."""
+    steps = json.loads(file.read_text("utf-8"))
+    found = []
+    for step in steps if isinstance(steps, list) else []:
+        about = step.get("metadata", {})
+        if about.get("status") != "FAILED":
+            continue
+        found.append(f"== {file.name}: {json.dumps(told(step.get('command')))[:MOST_LETTERS]}")
+        found.append(json.dumps(about.get("error", {}))[:MOST_LETTERS])
+        for screen in screens(about)[:1]:
+            found += lines(screen)[:MOST_LINES]
+    return found
+
+
+def main(folder: str, after: str | None = None) -> None:
+    earliest = 0 if after is None else Path(after).stat().st_mtime_ns
+    for file in sorted(Path(folder).rglob("commands*.json")):
+        if file.stat().st_mtime_ns >= earliest:
+            for line in failures(file):
+                print(without_codes(line))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) not in {2, 3}:
+        sys.exit(__doc__)
+    main(*sys.argv[1:])

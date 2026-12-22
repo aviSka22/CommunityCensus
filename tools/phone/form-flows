@@ -7,6 +7,4 @@
 #   tools/phone/form-flows org.example.communitycensus.preview out/android/form kill-during-save
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-MAESTRO="${MAESTRO:-$("$root/tools/dev/fetch-tool" maestro)}"
-export MAESTRO MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/apps/mobile/e2e/form/run.ts" "$@"

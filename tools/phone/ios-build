@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Build one variant for the iPhone simulator, in release mode. Needs a Mac with the Xcode version of
+# ADR-0028, and no Apple account.
+#
+#   tools/phone/ios-build preview 'iPhone 17' out/ios
+#
+# Writes <out>/<variant>.app. API_BASE_URL and RECEIPT_PUBLIC_KEYS go into it, as for Android.
+set -euo pipefail
+variant="$1"
+device="$2"
+out="$(mkdir -p "$3" && cd "$3" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly variant device out root
+
+cd "$root/apps/mobile"
+export APP_VARIANT="$variant" NODE_ENV=production
+rm -rf ios
+node_modules/.bin/expo prebuild --platform ios --no-install
+(cd ios && pod install)
+
+# Signed for this machine only ("-"): without any signature the key store refuses every write.
+workspace="$(basename ios/*.xcworkspace)"
+xcodebuild -workspace "ios/$workspace" -scheme "${workspace%.xcworkspace}" \
+  -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,name=$device" \
+  -derivedDataPath "$out/build" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
+  CODE_SIGNING_REQUIRED=NO -quiet build
+rm -rf "$out/$variant.app"
+cp -R "$out"/build/Build/Products/Release-iphonesimulator/*.app "$out/$variant.app"
