@@ -38,6 +38,7 @@ fi
 
 cd "$root/apps/mobile"
 export APP_VARIANT="$variant" NODE_ENV=production
+"$root/tools/load-places/build-bundle"
 rm -rf ios
 node_modules/.bin/expo prebuild --platform ios --no-install
 (cd ios && pod install)

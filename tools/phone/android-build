@@ -21,6 +21,7 @@ pass="$(<"$key.pass")"
 
 cd "$root/apps/mobile"
 export APP_VARIANT="$variant" NODE_ENV=production
+"$root/tools/load-places/build-bundle"
 rm -rf android
 node_modules/.bin/expo prebuild --platform android --no-install
 grep -qx 'newArchEnabled=true' android/gradle.properties

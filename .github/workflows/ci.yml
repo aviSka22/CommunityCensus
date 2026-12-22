@@ -66,6 +66,8 @@ jobs:
       - name: Committed migrations are unchanged
         working-directory: server
         run: uv run --locked python -m migrations.frozen
+      - name: The places keep their IDs, and phones would hear of each change
+        run: tools/load-places/check --last-green
       - name: Lint of the tools
         run: tools/checks/lint-tools
       - if: always()
@@ -319,6 +321,8 @@ jobs:
           cache: npm
           cache-dependency-path: apps/mobile/package-lock.json
       - run: npm ci --no-audit --no-fund
+      # No commit has the file of the places that the app carries.
+      - run: ../../tools/load-places/build-bundle
       - run: npm run sdk-check
       - run: npm run doctor
       - run: npm run lint
