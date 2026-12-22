@@ -74,9 +74,10 @@ const contentOf = async (store: RecordStore, recordId: string) => {
 async function quiet() {
   for (let turn = 0; turn < 20; turn += 1) await new Promise(setImmediate);
 }
+const WRITING = /: (INSERT|UPDATE|DELETE)/;
 /** The phone answers every write with this. */
 const failing = (code: number) => (step: string) => {
-  if (/: (INSERT|UPDATE|DELETE)/.test(step)) throw new StorageError(code);
+  if (WRITING.test(step)) throw new StorageError(code);
 };
 const FULL = 13;
 const BROKEN = 10;
@@ -628,6 +629,108 @@ describe('another member on the same phone', () => {
     await flow.start();
     expect(flow.state()).toMatchObject({ stage: 'form', page: 'meeting', place: null });
     expect(flow.state().answers).toEqual({});
+  });
+
+  it.each([
+    ['they sign in', async (phone: PhoneFolder) => (await appOn(phone, BINA)).store],
+    // The file stays open then, and a new store stands on it.
+    [
+      'its own member signs in again',
+      async (_phone: PhoneFolder, { store }: App) => ({ ...store }),
+    ],
+  ])('takes no answer out of a household that is being saved while %s', async (_who, storeOf) => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store, signedIn } = app;
+    await fillUpTo(app, 'review');
+    const now = await storeOf(phone, app);
+    const saving = flow.save();
+    signedIn.store = now;
+    flow.followMember();
+    await saving;
+    expect(await store.listDrafts()).toEqual([]);
+    const [record] = await store.listRecords();
+    expect(await contentOf(store, record?.id ?? '')).toMatchObject({
+      consent: { at: '2027-03-08T05:46:03Z' },
+      answers: { consent_count: 'yes', head_name: HEAD, mobile: family.mobile, ration_card: 'bpl' },
+    });
+  });
+
+  it('has a form of their own while the one before is still being saved', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store, signedIn } = app;
+    await fillUpTo(app, 'review');
+    const { store: bina } = await appOn(phone, BINA);
+    const { putAnswer } = store;
+    let goOn = () => undefined as void;
+    jest.spyOn(store, 'putAnswer').mockImplementationOnce(async (...given) => {
+      await new Promise<void>((done) => (goOn = done));
+      return putAnswer(...given);
+    });
+    flow.type('head_name', 'Sample');
+    const saving = flow.save();
+    await quiet();
+    signedIn.store = bina;
+    flow.followMember();
+    await flow.start();
+    flow.meetAt('no');
+    goOn();
+    await saving;
+    await flow.next();
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'consent', trouble: null });
+    expect(await bina.listDrafts()).toMatchObject([{ step: 'consent', atHome: 'no' }]);
+    const [record] = await store.listRecords();
+    expect(await contentOf(store, record?.id ?? '')).toMatchObject({
+      at_home: 'yes',
+      consent: { at: '2027-03-08T05:46:03Z' },
+      answers: { consent_count: 'yes', head_name: 'Sample', mobile: family.mobile },
+    });
+  });
+
+  describe.each([
+    ['the first write', 1, () => undefined],
+    ['a write that fails', 1, failing(FULL)],
+    ['a second write that fails too', 2, failing(FULL)],
+  ])('who is signed in at %s', (_when, turn, fault) => {
+    it.each([
+      ['a step', ({ flow }: App) => flow.back()],
+      [
+        'a refusal',
+        ({ flow }: App) => {
+          flow.change('consent', 'consent_count');
+          flow.choose('consent_count', 'no');
+          return flow.next();
+        },
+      ],
+      [
+        'Save',
+        ({ flow }: App) => {
+          flow.type('head_name', 'Sample');
+          return flow.save();
+        },
+      ],
+    ])('sees nothing of %s that was under way', async (_what, begin) => {
+      const phone = new PhoneFolder();
+      const app = await appOn(phone);
+      const { flow, signedIn } = app;
+      await fillUpTo(app, 'review');
+      const { store: bina } = await appOn(phone, BINA);
+      let writes = 0;
+      let closed: unknown = null;
+      phone.fault = (step) => {
+        if (WRITING.test(step) && ++writes === turn) {
+          signedIn.store = bina;
+          flow.followMember();
+          closed = flow.state();
+        }
+        fault(step);
+      };
+      await begin(app);
+      await quiet();
+      expect(closed).toMatchObject({ stage: 'closed' });
+      expect(flow.state()).toBe(closed);
+    });
   });
 
   it('opens nothing while nobody is in', async () => {

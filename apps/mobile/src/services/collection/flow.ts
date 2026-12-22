@@ -115,6 +115,7 @@ export function createCollection(parts: CollectionParts): Collection {
   const { timing } = parts;
   const listeners = new Set<() => void>();
   let state = CLOSED;
+  /** After a wait it can be the form of somebody else. What was under way then says nothing here. */
   let form: Form | null = null;
   /** The time of the first answer to the notice. */
   let consentAt: string | null = null;
@@ -136,6 +137,8 @@ export function createCollection(parts: CollectionParts): Collection {
         try {
           await write();
         } catch (error) {
+          // What was dropped meanwhile is no trouble of whoever is here now.
+          if (unwritten.get(what) !== write) return false;
           set({ trouble: { at: what === DECLINE ? 'decline' : 'answer', isFull: isFull(error) } });
           return false;
         }
@@ -182,9 +185,12 @@ export function createCollection(parts: CollectionParts): Collection {
 
   /** Moves to a page once its place in the form is written down with the answers before it. */
   async function moveTo(page: Page): Promise<void> {
+    const mine = form;
     timing.begin('step');
     keep('page', (records, draftId) => records.putProgress(draftId, { step: page }));
-    if (await settle()) set({ page, problems: {}, look: null, isChanging: false });
+    const isWritten = await settle();
+    if (form !== mine) return;
+    if (isWritten) set({ page, problems: {}, look: null, isChanging: false });
     else timing.forget();
   }
 
@@ -194,10 +200,11 @@ export function createCollection(parts: CollectionParts): Collection {
   }
 
   /** Nothing about a family that does not agree is stored, whatever was written before. */
-  async function forget({ records, draft }: Form): Promise<void> {
+  async function forget(mine: Form): Promise<void> {
+    const { records, draft } = mine;
     dropUnwritten();
     unwritten.set(DECLINE, () => records.forgetDeclined(draft.recordId));
-    if (!(await writeDown())) return;
+    if (!(await writeDown()) || form !== mine) return;
     form = null;
     set({ ...CLOSED, isDeclined: true });
   }
@@ -233,8 +240,9 @@ export function createCollection(parts: CollectionParts): Collection {
   }
 
   async function save(): Promise<void> {
-    if (form === null || state.stage !== 'form') return;
-    const { records, draft } = form;
+    const mine = form;
+    if (mine === null || state.stage !== 'form') return;
+    const { records, draft } = mine;
     // The family has changed its mind, and the member came back here without going on from there.
     if (state.answers[COUNT.code] === 'no') return change('consent', COUNT.code);
     for (const page of PAGES) {
@@ -243,25 +251,30 @@ export function createCollection(parts: CollectionParts): Collection {
     }
     const { atHome } = state;
     if (atHome === null || consentAt === null) return;
+    // Read before the wait: when somebody signs in during it, no answer stands here any more.
+    const final = {
+      answers: finalAnswers(),
+      persons: {},
+      consent: { at: consentAt, notice_version: NOTICE_VERSION },
+      flags: [],
+      atHome,
+    };
     // From here the button is off, so a second tap finds nothing to press.
     set({ stage: 'saving', trouble: null });
     timing.begin('save');
-    if (!(await settle())) {
+    const isWritten = await settle();
+    if (form === mine && !isWritten) {
       timing.forget();
       return set({ stage: 'form' });
     }
     try {
-      const { reference } = await records.save(draft.recordId, {
-        answers: finalAnswers(),
-        persons: {},
-        consent: { at: consentAt, notice_version: NOTICE_VERSION },
-        flags: [],
-        atHome,
-      });
+      const { reference } = await records.save(draft.recordId, final);
+      if (form !== mine) return;
       form = null;
       dropUnwritten();
       set({ ...CLOSED, stage: 'saved', reference });
     } catch (error) {
+      if (form !== mine) return;
       timing.forget();
       set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
     }

@@ -55,6 +55,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 
 - **The flow service** (`src/services/collection/flow.ts`) is the only caller of the record store from the collection screens (S07). It says which page stands and what was answered; a page gets that and the flow's acts as its props (`StepProps`), and decides nothing. A new page is one more view in `Collection.tsx`, not a route.
 - An answer that is tapped is written at once, typed text one second after the last key or when its field is left. What cannot be written waits in its order and is said to the member; nothing goes on to the next page before it is written.
+- Somebody can sign in during any wait of the flow, and the form is then closed. So whatever is needed after a wait is read before it, and the outcome is shown only while the same form is open (`form !== mine`).
 - A refusal is never written down: No to being counted puts `null` in place of an earlier yes, and Next erases the draft, as does Back when it leads out of the form. S13 adds the confirmation and the tally.
 - The remembered place counts only once the member goes on from it with Next. While a new one is half chosen there is no place at all.
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
