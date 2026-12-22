@@ -87,27 +87,36 @@ const PEOPLE: readonly Answers[] = [
 const SCHOOLCHILD = { study_class: 'class_09' };
 const SMALL_CHILD = { relation: 'grandson', birth: { age: 2 } };
 
-const NAMES = [
-  ...new Set(
-    syntheticHouseholds(12).flatMap(({ members }) => members.map(({ name_kn: name }) => name)),
-  ),
-];
-const [{ mobile = '' } = {}] = syntheticHouseholds(1);
+interface Said {
+  readonly names: readonly string[];
+  readonly mobile: string;
+}
+let said: Said | null = null;
+/** From the generator, at the first use: a process that a test kills has nobody to make up. */
+function whatFamiliesSay(): Said {
+  const families = syntheticHouseholds(12);
+  const names = families.flatMap(({ members }) => members.map(({ name_kn: name }) => name));
+  return { names: [...new Set(names)], mobile: families[0]?.mobile ?? '' };
+}
 
 /** A made-up family of so many, with every answer that version 1 of the form must have. */
-export const familyOf = (size: number): Family => ({
-  household: {
-    sub_community: 'sc04',
-    head_name: NAMES[0] ?? '',
-    mobile,
-    ration_card: 'bpl',
-  },
-  people: Array.from({ length: size }, (_, at) => ({
-    ...(at === 0 ? {} : { name: NAMES[at] ?? '' }),
-    ...(PEOPLE[at] ?? SMALL_CHILD),
-    ...(PEOPLE[at]?.['studying'] === 'yes' ? SCHOOLCHILD : {}),
-  })),
-});
+export function familyOf(size: number): Family {
+  said ??= whatFamiliesSay();
+  const { names, mobile } = said;
+  return {
+    household: {
+      sub_community: 'sc04',
+      head_name: names[0] ?? '',
+      mobile,
+      ration_card: 'bpl',
+    },
+    people: Array.from({ length: size }, (_, at) => ({
+      ...(at === 0 ? {} : { name: names[at] ?? '' }),
+      ...(PEOPLE[at] ?? SMALL_CHILD),
+      ...(PEOPLE[at]?.['studying'] === 'yes' ? SCHOOLCHILD : {}),
+    })),
+  };
+}
 
 /** Every answer of one person goes to their card. */
 export function answerFor(flow: Collection, id: string, answers: Answers): void {
