@@ -18,9 +18,10 @@ export {
   type SoftProblem,
 } from './checks';
 export { finalAnswers } from './final-answers';
-export { presets, type Presets } from './presets';
+export { ADULT, headOf, presets, type Presets } from './presets';
 export {
   CORE,
+  HEAD,
   STEPS,
   type FormDefinition,
   type Given,

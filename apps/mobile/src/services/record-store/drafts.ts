@@ -4,13 +4,18 @@ import type { Random } from '@/storage/ports';
 import { move } from './moves';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
-import type { Answer, Answers, Draft, Person, Place, YesOrNo } from './types';
+import type { Answer, Draft, DraftContent, Place, YesOrNo } from './types';
 
 /** The unfinished forms. Save closes one (`save.ts`). */
 export interface Drafts {
   createDraft(formVersion: number, step: string): Promise<Draft>;
   /** Of the household, or of one person in the draft. */
   putAnswer(draftId: string, personId: string | null, code: string, answer: Answer): Promise<void>;
+  /**
+   * What one act of the form does to the answers and the people, all of it or nothing. `update` is
+   * given what stands on the storage, so it says what it sets, and not what it found before.
+   */
+  updateDraft(draftId: string, update: (content: DraftContent) => DraftContent): Promise<void>;
   putPlace(draftId: string, place: Place): Promise<void>;
   /** Where the form stands, and the two things it notes that are no answers to its questions. */
   putProgress(
@@ -34,9 +39,7 @@ export interface Drafts {
 }
 
 /** The answers column of a draft. */
-interface Given {
-  readonly answers: Answers;
-  readonly persons: readonly Person[];
+interface Given extends DraftContent {
   readonly atHome: YesOrNo | null;
 }
 
@@ -77,8 +80,8 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
     await write(async (transaction) => {
       const draft = await draftIn(transaction, draftId);
       if (draft === null) throw new RecordStoreError('not_there');
-      const { step, answers, persons, atHome, place, consentAt } = change(draft);
-      const given: Given = { answers, persons, atHome };
+      const { step, answers, persons, presets, atHome, place, consentAt } = change(draft);
+      const given: Given = { answers, persons, presets, atHome };
       await transaction.run(
         `UPDATE draft SET step = ?, answers = ?, place = ?, consent_at = ?, updated_at = ?
          WHERE record_id = ?`,
@@ -129,6 +132,8 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
         );
         return { ...draft, persons };
       }),
+    updateDraft: (draftId, update) =>
+      changeDraft(draftId, (draft) => ({ ...draft, ...update(draft) })),
     putPlace: (draftId, place) => changeDraft(draftId, (draft) => ({ ...draft, place })),
     putProgress: (draftId, progress) =>
       changeDraft(draftId, (draft) => ({ ...draft, ...progress })),

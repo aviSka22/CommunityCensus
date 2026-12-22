@@ -644,7 +644,7 @@ One row per unfinished form. Removed only inside Save, or when it holds no answe
 | `base_rev` | integer | no | 0 for a new household; else the revision that is being changed |
 | `form_version` | integer | no | The form version it was started with |
 | `step` | text | no | The step the member was on |
-| `answers` | text | no | JSON: the household's answers by question code, `persons` as an ordered list of `{id, answers}`, and `at_home` |
+| `answers` | text | no | JSON: the household's answers by question code, `persons` as an ordered list of `{id, answers, presets}`, the household's own `presets`, and `at_home`. `presets` holds the codes of the answers that the form chose and nobody has touched (S12); it is absent where there are none, and never reaches a record |
 | `place` | text | yes | JSON: the four area IDs |
 | `consent_at` | text | yes | When consent was asked |
 | `created_at` | text | no | |
@@ -714,7 +714,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | Key | Value |
 | --- | --- |
 | `device_code`, `ref_counter`, `byte_format` | What the next reference and the next record begin with (S06) |
-| `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save, and the next form offers it (S07) |
+| `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save. The next form offers it, or the place of an open draft that is newer (S07, S12) |
+| `last_sub_community` | The code that the household saved last gave as its sub-community. It is written in the transaction of that Save, and stands first in the list of the next form (S12) |
 | `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
 | `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
 | `last_sync_at`, `last_sync_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |

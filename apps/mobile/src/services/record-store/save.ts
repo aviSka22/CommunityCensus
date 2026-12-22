@@ -48,7 +48,9 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
     final: FinalAnswers,
   ): Promise<Saved> {
     const { recordId, formVersion, place, persons } = draft;
-    if (place === null) throw new RecordStoreError('not_recordable');
+    // Somebody whom only the caller knows of would be left out, and nobody would ever see it.
+    const isOfDraft = Object.keys(final.persons).length === persons.length;
+    if (place === null || !isOfDraft) throw new RecordStoreError('not_recordable');
     const state = move('draft', 'saved');
     const count = await nextCount(
       Number(await readStatus(transaction, 'ref_counter')),
@@ -75,13 +77,12 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
         if (answers === undefined) throw new RecordStoreError('not_recordable');
         return { id, answers };
       }),
-      // The location rule is off until S15, which keeps the reading in the draft.
-      location: { reason: 'rule_off' },
+      location: final.location,
       flags: final.flags,
       at_home: final.atHome,
     });
     const hash = await hashOf(sha256, bytes);
-    const headName = final.answers['head_name'];
+    const { head_name: headName, sub_community: subCommunity } = final.answers;
 
     await transaction.run(
       `INSERT INTO record (id, reference, state, latest_rev, form_version, head_name, village_id,
@@ -109,6 +110,9 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
     await transaction.run('DELETE FROM draft WHERE record_id = ?', recordId);
     await writeStatus(transaction, 'ref_counter', String(count));
     await writeStatus(transaction, 'last_place', JSON.stringify(place));
+    if (typeof subCommunity === 'string') {
+      await writeStatus(transaction, 'last_sub_community', subCommunity);
+    }
     return { recordId, rev, bytes, hash, formVersion, savedAt, reference };
   }
 

@@ -5,9 +5,17 @@ import type { Place } from './types';
 
 /** What the phone knows of itself for one member, where it is no household. */
 export interface Status {
-  /** The place of the last household saved. */
+  /** The place of the household that was saved last, or of an open draft that is newer. */
   lastPlace(): Promise<Place | null>;
+  /** The sub-community that the household saved last gave, by its code. */
+  lastSubCommunity(): Promise<string | null>;
 }
+
+/** Of an open draft that was worked on after the last Save. The rows of `record` are in its order. */
+const PLACE_OF_NEWER_DRAFT = `SELECT place FROM draft
+  WHERE place IS NOT NULL AND updated_at > coalesce(
+    (SELECT first_saved_at FROM record ORDER BY rowid DESC LIMIT 1), '')
+  ORDER BY updated_at DESC, rowid DESC LIMIT 1`;
 
 export async function openStatus(
   { member, write }: StoreTools,
@@ -30,8 +38,10 @@ export async function openStatus(
 
   return {
     async lastPlace() {
-      const place = await readStatus(member.database, 'last_place');
+      const [draft] = await member.database.all<{ place: string }>(PLACE_OF_NEWER_DRAFT);
+      const place = draft?.place ?? (await readStatus(member.database, 'last_place'));
       return place === null ? null : (JSON.parse(place) as Place);
     },
+    lastSubCommunity: () => readStatus(member.database, 'last_sub_community'),
   };
 }

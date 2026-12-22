@@ -1,0 +1,142 @@
+import type {
+  DefinitionStore,
+  FormDefinition,
+  HardProblem,
+  OnThisPhone,
+  SoftProblem,
+} from '@/services/form-engine';
+import type { RecordStore } from '@/services/record-store/store';
+import type { Answer, Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
+import type { Clock, Random } from '@/storage/ports';
+
+import type { Page } from './pages';
+import type { Timing } from './timing';
+
+/** What did not work, for the words of the error state. What was given stays on the screen. */
+export interface Trouble {
+  readonly at: 'start' | 'answer' | 'decline' | 'save';
+  readonly isFull: boolean;
+}
+
+/** One question of the household, or of a person. `at_home` and `place` are no questions. */
+export interface QuestionAt {
+  readonly at: string;
+  readonly person: string | null;
+}
+
+/** All that the pages of the form show. `answers` and `persons` are what the engine is given. */
+export interface CollectionState {
+  readonly stage: 'closed' | 'opening' | 'form' | 'saving' | 'saved';
+  readonly page: Page;
+  /** The version that this household was begun on, and is saved on. Null until a form is open. */
+  readonly definition: FormDefinition | null;
+  /** The day in India, on the phone's clock. */
+  readonly today: string;
+  readonly atHome: YesOrNo | null;
+  /** The remembered place stands here until the member goes on from it, or takes another. */
+  readonly place: Place | null;
+  /** The name of the head stands here too, although the draft holds it once, on the head. */
+  readonly answers: Answers;
+  /** In the order of the cards. The first one is the head. */
+  readonly persons: readonly DraftPerson[];
+  /** The person whose card is open. */
+  readonly openCard: string | null;
+  /** The question to bring into sight. A new object each time it is to move. */
+  readonly look: QuestionAt | null;
+  /** What Next or Save found that keeps the member here. The next answer takes its own away. */
+  readonly problems: readonly HardProblem[];
+  /** What Save found that is to be asked about once: the sheet of the soft checks on Review. */
+  readonly soft: readonly SoftProblem[];
+  /** What the member has passed in this form so far. Review lists what still stands of it. */
+  readonly passed: readonly SoftProblem[];
+  readonly lastSubCommunity: string | null;
+  /** The page was opened from Review, and leads back to it. */
+  readonly isChanging: boolean;
+  readonly trouble: Trouble | null;
+  /** The last family did not agree, and nothing about it was stored. */
+  readonly isDeclined: boolean;
+  readonly saved: {
+    readonly reference: string;
+    /** The member's own households on this phone, or null where they could not be counted. */
+    readonly ownCount: number | null;
+  } | null;
+}
+
+/** What the member can do. Each act is on the storage before the form goes on to another page. */
+export interface Collection {
+  readonly state: () => CollectionState;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly timing: Timing;
+  /** What the engine asks of the phone, for the pages that check with it. */
+  readonly lookups: Lookups;
+  /** What is left on the phone, when that is little. */
+  lowSpace(): number | null;
+
+  /** Opens a new form, or the unfinished one at its page. */
+  start(): Promise<void>;
+  /** From Saved: a new form, at the place of the household before. */
+  addNext(): Promise<void>;
+  /** Told when somebody else may be signed in. The form of the member before is theirs alone. */
+  followMember(): void;
+
+  meetAt(atHome: YesOrNo): void;
+  /** Null while a new place is only half chosen: the old one must not stand in for it. */
+  choosePlace(place: Place | null): void;
+  /** Of the household, or of one person. A tap is kept at once, a typed text after a pause. */
+  answer(code: string, answer: Answer, person?: string | null): void;
+  /** The field was left, so its text is kept now. */
+  leaveField(code: string, person?: string | null): void;
+
+  /** Adds cards up to this number, or takes the untouched ones from the end. */
+  setPeople(count: number): void;
+  addPerson(): void;
+  /** Asked before by a dialog. Never the head. */
+  removePerson(id: string): void;
+  /** One at a time. Null folds the one that is open. */
+  openCard(id: string | null): void;
+
+  /** `passed` are the soft problems that the member has passed just now. */
+  next(passed?: readonly SoftProblem[]): Promise<void>;
+  /** The page before. From the first one, and after trouble, the form is closed. */
+  back(): void;
+  /** From Review to one question; `at_home` and `place` for the two that are none. */
+  change(page: Page, code: string, person?: string | null): void;
+  save(passed?: readonly SoftProblem[]): Promise<void>;
+  /** After trouble. */
+  tryAgain(): Promise<void>;
+  /** The member leaves the form, or the screen after it. A draft stays, unless it is empty. */
+  close(): Promise<void>;
+}
+
+/** The part of the record store that the form uses. */
+export type CollectionRecords = Pick<
+  RecordStore,
+  | 'createDraft'
+  | 'listDrafts'
+  | 'updateDraft'
+  | 'putPlace'
+  | 'putProgress'
+  | 'eraseEmptyDraft'
+  | 'forgetDeclined'
+  | 'lastPlace'
+  | 'lastSubCommunity'
+  | 'countByState'
+  | 'save'
+>;
+
+export interface Lookups {
+  /** Not given until S15. */
+  readonly isOnThisPhone?: OnThisPhone;
+}
+
+export interface CollectionParts {
+  /** The households of who is signed in; null where nobody is. */
+  readonly records: () => CollectionRecords | null;
+  /** The versions of the form that this phone holds. */
+  readonly forms: () => DefinitionStore;
+  readonly freeBytes: () => number;
+  readonly clock: Clock;
+  readonly random: Pick<Random, 'uuid'>;
+  readonly timing: Timing;
+  readonly lookups: Lookups;
+}

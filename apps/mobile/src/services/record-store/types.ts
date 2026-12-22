@@ -62,14 +62,26 @@ export interface RecordContent {
   readonly at_home: YesOrNo;
 }
 
+/** A person in a draft. No record says which answers were chosen in advance. */
+export interface DraftPerson extends Person {
+  /** The codes of the answers that the form chose, and that nobody has touched since (PA-39). */
+  readonly presets?: readonly string[];
+}
+
+/** What was answered in a draft so far. */
+export interface DraftContent {
+  readonly answers: Answers;
+  readonly persons: readonly DraftPerson[];
+  /** As of a person, for the answers of the household. */
+  readonly presets?: readonly string[];
+}
+
 /** An unfinished form. The app never removes one by itself. */
-export interface Draft {
+export interface Draft extends DraftContent {
   readonly recordId: string;
   readonly formVersion: number;
   /** Where the form reopens. */
   readonly step: string;
-  readonly answers: Answers;
-  readonly persons: readonly Person[];
   readonly place: Place | null;
   /** The answer to the first question of all, "Where are you meeting this family?" (PA-39). */
   readonly atHome: YesOrNo | null;
@@ -85,6 +97,7 @@ export interface FinalAnswers {
   /** By the person's ID. The draft gives the persons and their order. */
   readonly persons: Readonly<Record<string, Answers>>;
   readonly consent: { readonly at: string; readonly notice_version: number };
+  readonly location: Location;
   readonly flags: readonly string[];
   readonly atHome: YesOrNo;
 }

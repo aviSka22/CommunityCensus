@@ -63,6 +63,49 @@ describe('a draft', () => {
     ]);
   });
 
+  it('takes all that one act of the form does, or nothing of it', async () => {
+    const act = async (phone: PhoneFolder, draftId: string, store: RecordStore) => {
+      await store.updateDraft(draftId, ({ answers, persons }) => ({
+        answers: { ...answers, respondent: 'p2' },
+        persons: [...persons, { id: 'p2', answers: { lives_where: 'here' }, presets: ['here'] }],
+        presets: ['respondent'],
+      }));
+    };
+    const started = async () => {
+      const phone = new PhoneFolder();
+      const { store } = await openStoreOn(phone);
+      const { recordId } = await store.createDraft(1, 'members');
+      await store.putAnswer(recordId, null, 'land', 'none');
+      return { phone, store, recordId };
+    };
+    const whole = await started();
+    const steps: string[] = [];
+    whole.phone.fault = (step) => void steps.push(step);
+    await act(whole.phone, whole.recordId, whole.store);
+    const commit = steps.findIndex((step) => step.endsWith('COMMIT'));
+    expect(commit).toBeGreaterThan(1);
+    for (const at of steps.keys()) {
+      const { phone, store, recordId } = await started();
+      let step = -1;
+      phone.fault = () => {
+        step += 1;
+        if (step === at) phone.kill();
+      };
+      await act(phone, recordId, store).catch(() => undefined);
+      phone.fault = () => undefined;
+      const { answers, persons, presets } = (await (await restarted(phone)).getDraft(recordId))!;
+      expect({ answers, persons, presets }).toEqual(
+        at > commit
+          ? {
+              answers: { land: 'none', respondent: 'p2' },
+              persons: [{ id: 'p2', answers: { lives_where: 'here' }, presets: ['here'] }],
+              presets: ['respondent'],
+            }
+          : { answers: { land: 'none' }, persons: [], presets: undefined },
+      );
+    }
+  });
+
   it('is erased only while nothing was answered in it', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
     const { recordId: empty } = await store.createDraft(1, 'meeting');
@@ -113,7 +156,11 @@ describe('Save', () => {
     const { draftId, final } = await fillIn(store, household);
     const { persons = [] } = (await store.getDraft(draftId)) ?? {};
     store.subscribe((what) => changes.push(what));
-    const saved = await store.save(draftId, final);
+    const location = {
+      ...{ lat_ud: 12_971_600, lon_ud: 77_594_600 },
+      ...{ accuracy_m: 18, at: '2027-03-08T05:41:00Z' },
+    };
+    const saved = await store.save(draftId, { ...final, location });
     expect(saved).toMatchObject({ recordId: draftId, rev: 1, reference: 'K7FM-0001' });
     expect(changes).toEqual(['drafts', 'records', 'saved']);
 
@@ -137,7 +184,7 @@ describe('Save', () => {
       place: PLACE,
       answers: final.answers,
       persons,
-      location: { reason: 'rule_off' },
+      location,
       flags: [],
       at_home: 'yes',
     });
@@ -177,6 +224,8 @@ describe('Save', () => {
     const wrong: FinalAnswers[] = [
       { ...final, answers: { q1: 1.5 } },
       { ...final, persons: {} },
+      // Somebody whom the draft does not hold would be left out of the record.
+      { ...final, persons: { ...final.persons, [draftId]: {} } },
       { ...final, consent: { at: 'today', notice_version: 1 } },
     ];
     for (const one of wrong) {
@@ -188,6 +237,43 @@ describe('Save', () => {
     expect(await store.listRecords()).toEqual([]);
     // The next one takes the first number all the same.
     expect((await store.save(draftId, final)).reference).toBe('K7FM-0001');
+  });
+});
+
+describe('what the next form begins with', () => {
+  const elsewhere = { ...PLACE, village_id: '11111111-0000-5000-8000-000000000005' };
+
+  it('is the place of the last household saved, or of an open draft that is newer', async () => {
+    const phone = new PhoneFolder();
+    let second = 0;
+    const clock = { now: () => new Date(Date.UTC(2027, 2, 8, 5, 46, (second += 1))) };
+    const { store } = await openStoreOn(phone, ANNA, undefined, clock);
+    expect(await store.lastPlace()).toBeNull();
+    const { recordId: early } = await store.createDraft(1, 'place');
+    expect(await store.lastPlace()).toBeNull();
+    await store.putPlace(early, elsewhere);
+    expect(await store.lastPlace()).toEqual(elsewhere);
+    // That draft is older than this household.
+    await saveAny(store);
+    expect(await store.lastPlace()).toEqual(PLACE);
+    await store.createDraft(1, 'place');
+    expect(await store.lastPlace()).toEqual(PLACE);
+    // It is worked on again.
+    await store.putProgress(early, { step: 'household' });
+    expect(await store.lastPlace()).toEqual(elsewhere);
+  });
+
+  it('is the sub-community of the last household that gave one', async () => {
+    const { store } = await openStoreOn(new PhoneFolder());
+    expect(await store.lastSubCommunity()).toBeNull();
+    for (const subCommunity of ['sc04', 'sc19']) {
+      const { draftId, final } = await fillIn(store, household);
+      const answers = { ...final.answers, sub_community: subCommunity };
+      await store.save(draftId, { ...final, answers });
+      expect(await store.lastSubCommunity()).toBe(subCommunity);
+    }
+    await saveAny(store);
+    expect(await store.lastSubCommunity()).toBe('sc19');
   });
 });
 

@@ -1,3 +1,5 @@
+import type { FinalAnswers } from '@/services/record-store/types';
+
 import { isRefused } from './consent';
 import { isFull, type Desk } from './desk';
 import { COUNT, NOTICE_VERSION, PAGES, type Page } from './fixed-form';
@@ -39,10 +41,12 @@ export function createReviewing(desk: Desk): Reviewing {
       const { consentAt } = desk;
       if (atHome === null || consentAt === null) return;
       // Read before the wait: when somebody signs in during it, no answer stands here any more.
-      const final = {
+      const final: FinalAnswers = {
         answers: finalAnswers(desk.state().answers),
         persons: {},
         consent: { at: consentAt, notice_version: NOTICE_VERSION },
+        // The location rule is off until S15, which keeps the reading in the draft.
+        location: { reason: 'rule_off' },
         flags: [],
         atHome,
       };
