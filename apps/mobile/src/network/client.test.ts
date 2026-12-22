@@ -78,6 +78,33 @@ describe('the network client', () => {
     ]);
   });
 
+  it('puts what a question is about into the address, and sends no key with it', async () => {
+    const nothing = { marker: 7, has_more: false, test_group: false, versions: [] };
+    const { client, asked } = setUp(
+      Array.from({ length: 4 }, () => ({ status: 200, body: nothing })),
+    );
+    const ask = (query?: { since?: number; limit?: number | null }) =>
+      client.send('get', '/v1/reference/forms', { as: 'member', query });
+    await expect(ask({ since: 7, limit: 2 })).resolves.toEqual(nothing);
+    await ask({ since: 0, limit: null });
+    await ask({});
+    await ask();
+    const route = 'https://api.test.example.org/v1/reference/forms';
+    expect(asked.map(({ url }) => url)).toEqual([
+      `${route}?since=7&limit=2`,
+      `${route}?since=0`,
+      route,
+      route,
+    ]);
+    for (const { init, headers } of asked) {
+      expect(init).toMatchObject({ method: 'GET' });
+      expect(init).not.toHaveProperty('body');
+      expect(headers).not.toHaveProperty('Idempotency-Key');
+      expect(headers).not.toHaveProperty('Content-Type');
+      expect(headers).toMatchObject({ Authorization: 'Bearer cca_first' });
+    }
+  });
+
   it('turns an error into its code, its numbers and its fallback sentence', async () => {
     const { client } = setUp([
       refusal(429, 'otp_wait', { retry_after_seconds: 12 }),
