@@ -11,7 +11,7 @@ import type { Collection } from './types';
 export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveField'> => ({
   answer(code, answer, person = null) {
     const { form } = desk;
-    if (form === null || desk.state().stage !== 'form') return;
+    if (form === null || !desk.isOpen()) return;
     const { definition, headId } = form;
     const [today, what] = [desk.today(), keyOf(code, person)];
 

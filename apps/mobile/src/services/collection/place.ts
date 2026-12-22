@@ -9,12 +9,12 @@ export const keepPlace = (desk: Desk, place: Place): void =>
 /** Where the family is met, and where it lives. */
 export const createWhere = (desk: Desk): Pick<Collection, 'meetAt' | 'choosePlace'> => ({
   meetAt(atHome: YesOrNo) {
-    if (desk.state().stage !== 'form') return;
+    if (!desk.isOpen()) return;
     desk.set({ atHome, problems: [] });
     desk.keep((records, draftId) => records.putProgress(draftId, { atHome }));
   },
   choosePlace(place) {
-    if (desk.state().stage !== 'form') return;
+    if (!desk.isOpen()) return;
     desk.set({ place, problems: [] });
     if (place !== null) keepPlace(desk, place);
   },

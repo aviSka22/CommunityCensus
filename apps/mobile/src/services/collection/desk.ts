@@ -61,6 +61,8 @@ export interface Desk {
   state(): CollectionState;
   set(change: Partial<CollectionState>): void;
   subscribe(listener: () => void): () => void;
+  /** The member can answer: not while Save runs, nor once the draft of a refusal is to go. */
+  isOpen(): boolean;
   /** The answers and the people as the draft holds them. */
   content(): DraftContent;
   /** What an act makes of them, on the screen alone. */
@@ -169,6 +171,7 @@ export function createDesk(parts: CollectionParts): Desk {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    isOpen: () => state.stage === 'form' && waiting[0]?.at !== 'decline',
     content: () => content,
     today: () => dayInIndia(parts.clock.now()),
     show(now, change = {}) {

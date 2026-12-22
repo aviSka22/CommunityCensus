@@ -157,7 +157,7 @@ export function createCollection(parts: CollectionParts): Collection {
 
     async next(passed = []) {
       const { form } = desk;
-      if (form === null || state().stage !== 'form' || isMoving) return;
+      if (form === null || !desk.isOpen() || isMoving) return;
       pass(passed);
       const { page, place, isChanging } = state();
       const problems = problemsOn(page, state(), lookups);

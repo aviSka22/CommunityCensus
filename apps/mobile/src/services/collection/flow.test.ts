@@ -128,6 +128,7 @@ describe('a household from the first question to the tick', () => {
 
   it('is one record after two taps on Save', async () => {
     const app = await appOn(new PhoneFolder());
+    const save = jest.spyOn(app.store, 'save');
     for (let time = 1; time <= 20; time += 1) {
       await fillUpTo(app, 'review', familyOf(1));
       await Promise.all([app.flow.save(), app.flow.save()]);
@@ -135,6 +136,8 @@ describe('a household from the first question to the tick', () => {
       expect(app.flow.state().saved).toEqual({ reference, ownCount: time });
     }
     expect(await app.store.countWaiting()).toBe(20);
+    // The second tap asks the storage for nothing.
+    expect(save).toHaveBeenCalledTimes(20);
   });
 
   it('takes no change while it is being saved, and leaves the next form in order', async () => {
@@ -498,6 +501,44 @@ describe('a family that does not agree', () => {
     expect(flow.state()).toMatchObject({ page: 'consent' });
     expect(problemsOf(flow)).toEqual([['consent_count', null, 'mandatory_missing']]);
   });
+
+  it.each<[string, (app: App) => unknown]>([
+    ['the other answer', ({ flow }) => flow.answer('consent_count', 'yes')],
+    ['a letter', ({ flow }) => flow.answer('head_name', 'S')],
+    ['another meeting place', ({ flow }) => flow.meetAt('no')],
+    ['a place', ({ flow }) => flow.choosePlace(THERE)],
+    ['Next', ({ flow }) => flow.next()],
+    ['Save', ({ flow }) => flow.save()],
+    ['a row of Review', ({ flow }) => flow.change('household', 'mobile')],
+  ])(
+    'is not held by %s that comes while its answers are erased, or could not be',
+    async (_, tap) => {
+      for (const [fault, isDone] of [
+        [() => undefined, true] as const,
+        [failing(FULL), false] as const,
+      ]) {
+        const phone = new PhoneFolder();
+        const app = await appOn(phone);
+        const { flow, store } = app;
+        await fillUpTo(app, 'consent');
+        flow.answer('consent_count', 'no');
+        await quiet();
+        phone.fault = fault;
+        const going = flow.next();
+        tap(app);
+        await going;
+        await quiet();
+        if (!isDone) {
+          expect(flow.state()).toMatchObject({ stage: 'form', trouble: { at: 'decline' } });
+          tap(app);
+          phone.fault = () => undefined;
+          await flow.tryAgain();
+        }
+        expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
+        expect(await store.listDrafts()).toEqual([]);
+      }
+    },
+  );
 
   it('is told of when the answers could not be erased, and they are when the phone can', async () => {
     const phone = new PhoneFolder();

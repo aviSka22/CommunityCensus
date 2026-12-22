@@ -11,8 +11,6 @@ type Members = Pick<Collection, 'setPeople' | 'addPerson' | 'removePerson' | 'op
 
 /** The cards of the people. The first one is the head, and always stays. */
 export function createMembers(desk: Desk): Members {
-  const isOpen = () => desk.state().stage === 'form';
-
   function add(count: number): readonly string[] {
     const ids = Array.from({ length: count }, () => desk.parts.random.uuid());
     desk.act(PEOPLE, addPeople(ids, desk.today()));
@@ -26,7 +24,7 @@ export function createMembers(desk: Desk): Members {
   return {
     setPeople(count) {
       const { persons } = desk.content();
-      if (!isOpen() || !Number.isInteger(count) || count < 1) return;
+      if (!desk.isOpen() || !Number.isInteger(count) || count < 1) return;
       const more = Math.min(count, MOST_PEOPLE) - persons.length;
       if (more > 0) add(more);
       if (more >= 0) return;
@@ -34,15 +32,15 @@ export function createMembers(desk: Desk): Members {
       if (gone.length > 0) remove(gone);
     },
     addPerson() {
-      if (!isOpen() || desk.content().persons.length >= MOST_PEOPLE) return;
+      if (!desk.isOpen() || desk.content().persons.length >= MOST_PEOPLE) return;
       const [openCard = null] = add(1);
       desk.set({ openCard });
     },
     removePerson(id) {
-      if (isOpen() && desk.content().persons[0]?.id !== id) remove([id]);
+      if (desk.isOpen() && desk.content().persons[0]?.id !== id) remove([id]);
     },
     openCard(id) {
-      if (isOpen()) desk.set({ openCard: id });
+      if (desk.isOpen()) desk.set({ openCard: id });
     },
   };
 }

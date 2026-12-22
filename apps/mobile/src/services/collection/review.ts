@@ -49,7 +49,7 @@ export function createReviewing(desk: Desk): Reviewing {
     /** The draft stays at Review: that is where it opens again. */
     change(page, code, person = null) {
       // A row of Review can still be tapped while Save is under way.
-      if (state().stage !== 'form') return;
+      if (!desk.isOpen()) return;
       timing.begin('step');
       beginChange();
       desk.enter(page, { look: { at: code, person }, isChanging: true });
@@ -85,7 +85,7 @@ export function createReviewing(desk: Desk): Reviewing {
 
     async save(passed = []) {
       const { form, consentAt } = desk;
-      if (form === null || state().stage !== 'form') return;
+      if (form === null || !desk.isOpen()) return;
       const { records, draftId, definition } = form;
       reviewing.pass(passed);
       // It may be another day than at the last answer.
