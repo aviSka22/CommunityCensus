@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Keep what this build of the app asks a server, for tools/fixtures/replay to ask every later one.
+#
+#   tools/fixtures/record server/tests/fixtures/requests/phase-1
+#
+# The app's own sign-in, store and sender go through all of it on this machine, without a screen
+# (tools/fault-injection/runner/phase-1.ts), against a server of their own with the recorder on.
+# A set that is kept is never made again: it is what the phones of that build go on sending.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+kept="${1:?usage: tools/fixtures/record <folder of the new set>}"
+if [[ -e "$kept" ]]; then
+  echo "record: $kept is there already" >&2
+  exit 1
+fi
+
+server="$(mktemp -d)"
+finish() {
+  tools/phone/job-server stop "$server"
+  rm -rf "$server"
+}
+trap finish EXIT
+tools/phone/job-server authority "$server"
+REQUEST_RECORDER_DIR="$server/requests" tools/phone/job-server start "$server"
+
+set -a
+# shellcheck source=/dev/null
+. "$server/settings"
+set +a
+export CENSUS_SETTINGS="$server" CENSUS_ADDRESS=127.0.0.1:8443 CENSUS_NAME=localhost
+TMPDIR="$server" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+  --import ./apps/mobile/src/storage/node/typescript.mjs tools/fault-injection/runner/phase-1.ts \
+  "$(head -n 1 "$server/members")" tools/phone/job-server code "$server" 1
+
+cp -r "$server/requests" "$kept"
+tools/fixtures/replay "$kept"

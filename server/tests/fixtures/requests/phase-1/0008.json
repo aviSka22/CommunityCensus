@@ -1,0 +1,39 @@
+{
+ "method": "POST",
+ "path": "/v1/sync/batch",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "dd9f62c2-4bdc-4703-b62c-b70fc13cc7e1",
+  "idempotency-key": "c2680266-0000-4000-8000-000000000000"
+ },
+ "asked_with": [
+  "session"
+ ],
+ "caller": null,
+ "body": {
+  "items": [
+   {
+    "record_id": "46233003-94ec-4d07-8951-dd47b09d2e8a",
+    "rev": 1,
+    "payload_hash": "0dcb4b1e6a799d5fb985da0ce5fc1d53dff3bc75cbb6d5d3009f148884ea169b",
+    "payload": "eyJhbnN3ZXJzIjp7ImNvbnNlbnRfY29udGFjdCI6Im5vIiwiY29uc2VudF9jb3VudCI6InllcyIsImhlYWRfbmFtZSI6IuCyteCyvy4g4LKa4LKC4LKm4LON4LKw4LK24LOH4LKW4LKwIiwiaG91c2Vfb3duZXJzaGlwIjoib3duIiwiaG91c2VfdHlwZSI6Imt1dGNoYSIsImluY29tZV9iYW5kIjpudWxsLCJsYW5kIjoidXB0b18xX2FjcmUiLCJtb2JpbGUiOiIwMjI0Mzk2MjY4IiwicmF0aW9uX2NhcmQiOiJicGwiLCJzdWJfY29tbXVuaXR5Ijoic2MwMSJ9LCJhcHAiOnsiYnVpbGQiOjEsInZlcnNpb24iOiIwLjEuMCJ9LCJhdF9ob21lIjoibm8iLCJjb25zZW50Ijp7ImF0IjoiMjAyNi0xMi0yMlQxNjoxMjoyMFoiLCJub3RpY2VfdmVyc2lvbiI6MX0sImRldmljZV9pZCI6IjhjMzYyZDIzLWM0NWYtNDQyOC04MzkzLWZjMDU2NmZjZWExYiIsImZsYWdzIjpbXSwiZm9ybV92ZXJzaW9uIjoxLCJmb3JtYXQiOjEsImxvY2F0aW9uIjp7InJlYXNvbiI6InJ1bGVfb2ZmIn0sIm1lbWJlcl9pZCI6IjdmMzg3Yzc0LTlhYWEtNDhiNS05MzBkLTc0YmYzNDgyZjY0NSIsInBlcnNvbnMiOltdLCJwbGFjZSI6eyJkaXN0cmljdF9pZCI6IjlkMTgxZjcwLWIxNzEtNTRjZC05NzAzLWQ0ZTFlZjk4YjE2MCIsImhvYmxpX2lkIjoiNzNhMjAzYmYtNDA5OS01NzEwLWJjZGQtYWQxZTliMDM4NjNhIiwidGFsdWtfaWQiOiJhYWIxMzRmNC1lMDQ1LTVlYjgtYjVjMS1lN2IwZWZhMTBkZTkiLCJ2aWxsYWdlX2lkIjoiMzNkNGEwOTEtYjFhZC01ZGQxLTkwNDctNzQ1OGVhNmI5NTM2In0sInJlY29yZF9pZCI6IjQ2MjMzMDAzLTk0ZWMtNGQwNy04OTUxLWRkNDdiMDlkMmU4YSIsInJlZmVyZW5jZSI6IjZWQ04tMDAyMyIsInJldiI6MSwic2F2ZWRfYXQiOiIyMDI2LTEyLTIyVDE2OjEyOjIwWiJ9"
+   }
+  ]
+ },
+ "answer": {
+  "status": 403,
+  "body": {
+   "error": {
+    "code": "member_switched_off",
+    "message": {
+     "kn": "ನಿಮ್ಮ ಪ್ರವೇಶವನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಾಯಕರೊಂದಿಗೆ ಮಾತನಾಡಿ.",
+     "en": "Your access is paused. Please talk to your leader."
+    },
+    "request_id": "ac97d64ce47f48dfac105cb47a9cc359"
+   }
+  }
+ }
+}

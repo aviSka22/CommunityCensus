@@ -1,0 +1,26 @@
+{
+ "method": "POST",
+ "path": "/v1/signin/refresh",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "dd9f62c2-4bdc-4703-b62c-b70fc13cc7e1",
+  "idempotency-key": "ba0402b4-0000-4000-8000-000000000000"
+ },
+ "asked_with": [],
+ "caller": null,
+ "body": {
+  "refresh_token": "[secret]"
+ },
+ "answer": {
+  "status": 200,
+  "body": {
+   "access_token": "[secret]",
+   "access_expires_in": 3600,
+   "refresh_token": "[secret]",
+   "server_time": "2026-12-22T16:12:20.090102Z"
+  }
+ }
+}

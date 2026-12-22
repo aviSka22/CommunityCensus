@@ -1,0 +1,24 @@
+{
+ "method": "POST",
+ "path": "/v1/signin/otp/request",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "dd9f62c2-4bdc-4703-b62c-b70fc13cc7e1",
+  "idempotency-key": "a93782c5-0000-4000-8000-000000000000"
+ },
+ "asked_with": [],
+ "caller": null,
+ "body": {
+  "mobile": "0562251602"
+ },
+ "answer": {
+  "status": 202,
+  "body": {
+   "resend_after_seconds": 30,
+   "expires_in_seconds": 300
+  }
+ }
+}
