@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22. S01 is IMPLEMENTED and lacks only CI capacity, so this stage may start (ROADMAP rule 5).
+**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): criterion A20, the CI step that refuses changed migrations. Its check itself passes in a session.
 
 ## Goal and why it is needed
 
@@ -274,9 +274,32 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - [x] 15 Readiness checks and the start-up refusal
 - [x] 16 Data dictionary, its check, migration tests, documents
 - [x] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] each [A] criterion checked and its result recorded (A20 waits for CI)
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION (none in this stage)
+- [x] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone, against PostgreSQL 18 with PostGIS from the pinned image: 244 tests passed, 0 failed. `open` waits for CI.
+
+- A1 | pass | Built from empty as `census_release`; 0 superusers among the four roles; the application and admin logins are refused as migrators | `uv run pytest tests/db/test_migrations.py` | b506d00 | none | 2026-12-22
+- A2 | pass | 41 of 41 attempts refused with "insufficient privilege": UPDATE on the 4 append-only tables, DELETE and TRUNCATE on all 13, 11 changes of structure or role | `uv run pytest tests/db/test_refusals.py` | b506d00 | none | 2026-12-22
+- A3 | pass | 8 of 8 refused by the triggers with the rights granted; 12 of 12 as `census_release` | `uv run pytest tests/db/test_refusals.py` | b506d00 | none | 2026-12-22
+- A4 | pass | 10,000 entries by 10 writers: numbers 1 to 10,000, 0 duplicates, the chain verifies; 0 gaps in 1,000 or more reads | `uv run pytest tests/db/test_ledger.py` | b506d00 | none | 2026-12-22
+- A5 | pass | 0 entries left, head unchanged, the next append takes the number | `uv run pytest tests/db/test_ledger.py` | b506d00 | none | 2026-12-22
+- A6 | pass | 10 of 10 columns of entry 500 changed one at a time: `verify_chain` names 500 each time | `uv run pytest tests/db/test_ledger.py` | b506d00 | none | 2026-12-22
+- A7 | pass | Refused by the check `submission_bytes_match_hash` | `uv run pytest tests/db/test_refusals.py` | b506d00 | none | 2026-12-22
+- A8 | pass | `erasure_not_available`; every UPDATE of `submission` as `census_app` refused, also with the right granted; 8 of 8 wrong changes refused to `census_erasure` too | `uv run pytest tests/db/test_refusals.py` | b506d00 | none | 2026-12-22
+- A9 | pass | 3 of 3 actor types; 0 of 4 marked values stored; undeclared keys and wrong kinds refused, 6 of 6 | `uv run pytest tests/db/test_audit.py` | b506d00 | none | 2026-12-22
+- A10 | pass | 5,000 rows by 8 writers, each covered by exactly 1 checkpoint; 10 of 10 forged changes found and the checkpoint named | `uv run pytest tests/db/test_audit.py` | b506d00 | none | 2026-12-22
+- A11 | pass | The undeclared fixture route is named by the build test and answers 403; `member` and `device-upload` answer 401; a write without a repeat rule cannot be declared; live with a `test_only` route refuses to start | `uv run pytest tests/core/test_routes.py` | b506d00 | none | 2026-12-22
+- A12 | pass | 4 of 4; two at once: 1 effect, and the second was seen waiting for the first | `uv run pytest tests/core/test_repeat_key.py` | b506d00 | none | 2026-12-22
+- A13 | pass | 100 jobs, 5 workers: each once; waits of 1, 5, 30 and 60 minutes, `failed` after attempt 5; a stale job run again | `uv run pytest tests/core/test_worker.py` | b506d00 | none | 2026-12-22
+- A14 | pass | 200 submissions stored at 0001; at the head every row, hash and entry identical, the chain verifies | `uv run pytest tests/db/test_migrations.py` | b506d00 | none | 2026-12-22
+- A15 | pass | 0 differences; 7 of 7 wrong documents found | `tools/datadict/check` | b506d00 | none | 2026-12-22
+- A16 | pass | 200; 503 at revision 0002, naming `schema` in the log; 200 at a newer one with a table more | `uv run pytest tests/core/test_start.py` | b506d00 | none | 2026-12-22
+- A17 | pass | 3 of 3 refused; both programs stop with exit code 2 and say why | `uv run pytest tests/core/test_start.py` | b506d00 | none | 2026-12-22
+- A18 | pass | 2 of 2 old keys and 4 of 4 old finished jobs gone; every other row of the 13 tables kept; 1 audit entry | `uv run pytest tests/db/test_retention.py` | b506d00 | none | 2026-12-22
+- A19 | pass | 600 seconds, 8 writers, a checkpoint every second: 295,025 entries, 583 checkpoints, 0 deadlocks; chain and checkpoints verify | `CENSUS_LOCK_ORDER_SECONDS=600 uv run pytest --numprocesses 0 tests/db/test_lock_order.py` | b506d00 | none | 2026-12-22
+- A20 | open | In a session, not CI: 6 of 6 fixtures refused, the four named ones among them; the committed files unchanged. The CI step is written and has not run | `uv run pytest tests/db/test_migrations.py`; `uv run python -m migrations.frozen` | b506d00 | none | 2026-12-22
 
 Engineering choices made here, each open to change:
 
