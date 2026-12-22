@@ -443,6 +443,57 @@ Rights: SELECT, INSERT
 | `legal_reviewed` | boolean | no | The lawyer has read it |
 | `created_at` | timestamp with time zone | no | |
 
+## Places
+
+Where a family can live, in one list with one version. The files that it is made from are in [`data/reference/places/`](../data/reference/places/README.md), and only their loader writes here. Everything else asks `server/app/core/areas/`.
+
+### `area`
+
+One row for each place: the state, 31 districts, 240 taluks, and the hoblis, villages and wards below them. Never deleted: a place that is gone is retired, and one that moves is retired and added again under a new ID.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | The same on the server, in the app and in every record |
+| `level` | text | no | `state`, `district`, `taluk`, `hobli`, `village` or `ward` |
+| `parent_id` | uuid | yes | What it lies in. Empty for the state only |
+| `district_id` | uuid | yes | Its district; empty for a district and the state |
+| `taluk_id` | uuid | yes | Its taluk; empty for a taluk and above |
+| `hobli_id` | uuid | yes | Its hobli. Every village and ward has one, and nothing else |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `key_kn` | text | no | This and the next: the comparison key, version 1, of the name |
+| `key_en` | text | no | |
+| `kn_review` | text | no | `awaiting` until a native reader has checked the Kannada name, then `reviewed` |
+| `source_code` | text | yes | Its code in the list that it came from. `SYN-` and a number in a made-up list |
+| `lgd_code` | text | yes | This and the next: codes of the supplied map files, never keys. Empty until S35 |
+| `kgis_code` | text | yes | |
+| `shape` | geometry(MultiPolygon,4326) | yes | Of a district or taluk. Empty until S35 |
+| `assembly_id` | uuid | yes | This and the next: the constituencies of a village or ward. Empty until S67 |
+| `lok_sabha_id` | uuid | yes | |
+| `status` | text | no | `active` or `retired`. A retired place is not offered, and keeps its name for earlier records |
+| `retired_at` | timestamp with time zone | yes | Set exactly while it is retired |
+| `synthetic` | boolean | no | Made up, for development and test. Live never has one |
+| `list_id` | text | no | The list that brought it: `base` for the state, the districts and the taluks |
+| `changed_in` | integer | no | The version of the list in which a phone last had something to learn about it |
+
+### `area_alias`
+
+Another name by which a district or taluk is found. It is searched and never shown.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made of the place and the key, so it is the same in the app |
+| `area_id` | uuid | no | `area` |
+| `alias` | text | no | |
+| `alias_key` | text | no | Its comparison key, version 1. One place has it once |
+| `kind` | text | no | `former_name`, `older_spelling`, `short_form` or `kn_variant` |
+| `status` | text | no | `active` or `retired` |
+| `changed_in` | integer | no | As in `area` |
+
 ## Operations
 
 ### `audit_event`
@@ -521,6 +572,8 @@ Rights: SELECT, INSERT, UPDATE
 
 The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30).
 
+The places have two (S14): `places_list_id`, which only the loader of the places changes (`base` until a list of hoblis, villages and wards is loaded), and `places_page_size` (500).
+
 A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
 
 ### `job`
@@ -598,10 +651,12 @@ Rights: SELECT, INSERT
 | `form_version_fixed_columns`, and the same for the other four | the table of that name | A change of any column but those named in "Columns that change" |
 | `form_version_moves_forwards` | `form_version` | Any step but `testing` to `published` or `withdrawn`, and `published` to `withdrawn` |
 | `option_stays_retired`, `sub_community_stays_retired` | the table of that name | A change of `retired_in_version` once it is set |
+| `area_never_deleted`, `area_alias_never_deleted` | the table of that name | DELETE and TRUNCATE |
+| `area_fixed_columns`, `area_alias_fixed_columns` | the table of that name | A change of any column but those named in "Columns that change", and the five of an area that a later stage writes: `lgd_code`, `kgis_code`, `shape`, `assembly_id` and `lok_sabha_id` |
 
 The triggers hold for every login, `census_release` included.
 
-Columns that change, in the five tables of the form. `census_app` may update these and no others:
+Columns that change, in the five tables of the form and the two of the places. `census_app` may update these and no others:
 
 | Table | Columns |
 | --- | --- |
@@ -610,6 +665,8 @@ Columns that change, in the five tables of the form. `census_app` may update the
 | `option` | `label_kn`, `label_en`, `retired_in_version`, `placeholder` |
 | `sub_community` | `name_kn`, `name_en`, `position`, `placeholder`, `retired_in_version` |
 | `consent_notice` | `kn_reviewed`, `legal_reviewed` |
+| `area` | `name_kn`, `name_en`, `key_kn`, `key_en`, `kn_review`, `source_code`, `status`, `retired_at`, `changed_in` |
+| `area_alias` | `status`, `changed_in` |
 
 ## The two hash rules
 
