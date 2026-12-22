@@ -123,7 +123,11 @@ async function checkWriter(parts: ToolchainParts): Promise<CheckResult> {
   } catch {
     return { ...base, detail: 'error', ok: false };
   } finally {
-    removeWhole(files, WRITER_FILE);
+    try {
+      removeWhole(files, WRITER_FILE);
+    } catch {
+      // The line says it already, and the other lines still have to come.
+    }
   }
 }
 
