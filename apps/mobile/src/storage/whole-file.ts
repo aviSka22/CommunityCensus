@@ -4,6 +4,8 @@ import type { Connection, FileSystem } from './ports';
 const SIDE_FILES = ['-journal', '-wal', '-shm'];
 /** The database's own name for as long as it is being closed. */
 const CLOSING = '.closing';
+/** Every byte of the database from before a change of its structure. The name says it is whole. */
+export const copyOf = (name: string, to: number) => `${name}.pre-v${to}`;
 
 const has = (files: FileSystem, name: string) => files.names().includes(name);
 
@@ -59,4 +61,22 @@ export function isHollow(files: FileSystem, name: string): boolean {
 export function removeWhole(files: FileSystem, name: string): void {
   if (has(files, name)) files.remove(name);
   for (const side of SIDE_FILES) if (has(files, name + side)) files.remove(name + side);
+}
+
+/** The copy is whole, and nothing was saved since it was made. */
+export function putBack(files: FileSystem, name: string, copy: string): void {
+  removeWhole(files, name);
+  files.rename(copy, name);
+}
+
+/**
+ * Puts right what a stop inside `putBack` left: the database is gone, and its copy is all there is.
+ * Whoever opened the folder like that would take the database for a lost one.
+ */
+export function finishPutBack(files: FileSystem, name: string): void {
+  if (!isHollow(files, name)) return;
+  const copy = files
+    .names()
+    .find((one) => one.startsWith(name) && /^\.pre-v\d+$/.test(one.slice(name.length)));
+  if (copy !== undefined) putBack(files, name, copy);
 }

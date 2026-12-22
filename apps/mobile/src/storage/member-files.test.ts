@@ -48,9 +48,34 @@ async function phoneWithRecords(): Promise<PhoneFolder> {
 }
 
 /** The app started again, as often as it is asked. */
-async function restart(phone: PhoneFolder) {
-  const { index, members } = await phone.start();
+async function restart(phone: PhoneFolder, steps = STEPS) {
+  const { index, members } = await phone.start(steps);
   return { index, opened: await members.open(ANNA) };
+}
+
+/** What a newer app would bring, made up for these tests. */
+const NEWER = [...STEPS, { to: 2, statements: ['CREATE TABLE later (key TEXT PRIMARY KEY)'] }];
+
+/** A twin of the phone for each step of `act`, killed there. How many there were. */
+async function killedAtEveryStep(
+  phone: PhoneFolder,
+  act: (twin: PhoneFolder) => Promise<unknown>,
+  afterwards: (twin: PhoneFolder) => Promise<void>,
+  fault: (step: string) => void = () => undefined,
+): Promise<number> {
+  for (let at = 1; ; at += 1) {
+    const twin = phone.twin();
+    let step = 0;
+    twin.fault = (now) => {
+      step += 1;
+      if (step === at) twin.kill();
+      fault(now);
+    };
+    await act(twin).catch(() => undefined);
+    if (step < at) return at - 1;
+    twin.fault = () => undefined;
+    await afterwards(twin);
+  }
 }
 
 /** Spoils a file from its end back to its first page, or that page too. */
@@ -306,6 +331,27 @@ describe('a file that is kept aside', () => {
     }
   });
 
+  it('is not lost when its change fails and the app is killed while it is put back', async () => {
+    const { phone, key } = await phoneWithKeptFile();
+    phone.keys.set(FIRST_KEY, key);
+    const kills = await killedAtEveryStep(
+      phone,
+      (twin) => restart(twin, NEWER),
+      async (twin) => {
+        const { index, opened } = await restart(twin, NEWER);
+        const { database } = mustBeOpen(opened);
+        expect(await idsIn(database)).toEqual(['four']);
+        await database.close();
+        expect(index.of(ANNA).files).toMatchObject([
+          { fileNo: 1, waiting: 3, kept: { opensAgain: true } },
+          { fileNo: 2, waiting: 1, kept: null },
+        ]);
+      },
+      failing(/^member-anna\.set-aside-1\.db: CREATE TABLE later/),
+    );
+    expect(kills).toBeGreaterThan(40);
+  }, 60_000);
+
   it('can be followed by another, with a number and a key of its own', async () => {
     const { phone } = await phoneWithKeptFile();
     phone.keys.delete(`${FIRST_KEY}.2`);
@@ -343,6 +389,35 @@ describe('a file that is kept aside', () => {
     expect(phone.look()).toHaveProperty(['device-index.set-aside-1.db']);
   });
 });
+
+it('sets one file aside, and its copy with it, when the key goes in the middle of a change', async () => {
+  const phone = await phoneWithRecords();
+  const key = phone.keys.get(FIRST_KEY) ?? '';
+  phone.fault = (step) => {
+    if (step === `remove ${FILE}.pre-v2`) phone.kill();
+  };
+  await restart(phone, NEWER).catch(() => undefined);
+  phone.keys.delete(FIRST_KEY);
+  phone.fault = () => undefined;
+  expect(phone.look()).toHaveProperty([`${FILE}.pre-v2`]);
+  const kills = await killedAtEveryStep(
+    phone,
+    (twin) => restart(twin, NEWER),
+    async (twin) => {
+      const { database } = mustBeOpen((await restart(twin, NEWER)).opened);
+      expect(await idsIn(database)).toEqual([]);
+      await database.close();
+      twin.keys.set(FIRST_KEY, key);
+      const { index, opened } = await restart(twin, NEWER);
+      await mustBeOpen(opened).database.close();
+      expect(index.of(ANNA).files).toMatchObject([
+        { fileNo: 1, waiting: 3, kept: { because: 'key_absent', opensAgain: true } },
+        { fileNo: 2, kept: null },
+      ]);
+    },
+  );
+  expect(kills).toBeGreaterThan(20);
+}, 60_000);
 
 it('acts at the next start, and not before, on a file that is corrupt in use', async () => {
   const phone = await phoneWithRecords();
@@ -395,7 +470,7 @@ it.each([
 
 it('writes nothing to a file of a newer app', async () => {
   const phone = await phoneWithRecords();
-  const { members } = await phone.start([...STEPS, { to: 2, statements: [] }]);
+  const { members } = await phone.start(NEWER);
   const { database } = mustBeOpen(await members.open(ANNA));
   await database.close();
   const before = phone.look();

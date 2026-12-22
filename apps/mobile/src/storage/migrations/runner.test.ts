@@ -27,12 +27,12 @@ const openAnna = async (phone: PhoneFolder, steps: readonly Step[]) => {
 const recordsIn = async (database: Database) =>
   (await database.all<{ n: number }>('SELECT count(*) AS n FROM revision'))[0]?.n;
 
-/** A phone with 500 saved revisions on structure 1. The hash is of the text `{"no":<n>}`. */
-async function phoneOnOne(hash = (right: string) => right): Promise<PhoneFolder> {
+/** A phone with saved revisions on structure 1. The hash is of the text `{"no":<n>}`. */
+async function phoneOnOne(hash = (right: string) => right, records = RECORDS) {
   const phone = new PhoneFolder();
   const { database } = mustBeOpen((await openAnna(phone, STEPS)).opened);
   await database.write(async ({ run }) => {
-    for (let no = 0; no < RECORDS; no += 1) {
+    for (let no = 0; no < records; no += 1) {
       const bytes = new TextEncoder().encode(`{"no":${no}}`);
       const right = createHash('sha256').update(bytes).digest('hex');
       await run(
@@ -137,27 +137,43 @@ it('does not start without room for the copy', async () => {
   expect(mustBeOpen((await openAnna(phone, BOTH)).opened).structure).toBe(2);
 });
 
-it('loses nothing wherever the app is killed, and then finishes the change', async () => {
-  const phone = await phoneOnOne();
-  let kills = 0;
-  // Every phone is killed one step later than the one before.
-  for (let at = 1; ; at += 1) {
-    let step = 0;
-    const other = phone.twin();
-    other.fault = () => {
-      step += 1;
-      if (step === at) other.kill();
-    };
-    await openAnna(other, BOTH).catch(() => undefined);
-    if (step < at) break;
-    kills += 1;
-    other.fault = () => undefined;
-    const { database, structure } = mustBeOpen((await openAnna(other, BOTH)).opened);
-    expect(structure).toBe(2);
-    expect(await recordsIn(database)).toBe(RECORDS);
-    expect(await database.all('SELECT key FROM later')).toHaveLength(1);
-    expect(Object.keys(other.look()).filter((name) => /pre-v|closing/.test(name))).toEqual([]);
-    await database.close();
-  }
-  expect(kills).toBeGreaterThan(30);
-}, 60_000);
+it.each([
+  ['goes well', RECORDS, () => undefined],
+  ['fails at its last statement', 5, failing(/INSERT INTO later/)],
+  ['fails for a full phone', 5, failing(/^member-anna.db: COMMIT/, 13)],
+])(
+  'loses nothing wherever the app is killed when a change %s',
+  async (_what, records, fault) => {
+    const phone = await phoneOnOne(undefined, records);
+    let kills = 0;
+    // Every phone is killed one step later than the one before.
+    for (let at = 1; ; at += 1) {
+      let step = 0;
+      const other = phone.twin();
+      other.fault = (now) => {
+        step += 1;
+        if (step === at) other.kill();
+        fault(now);
+      };
+      await openAnna(other, BOTH).catch(() => undefined);
+      if (step < at) break;
+      kills += 1;
+      // What was wrong may be wrong for one start more, and then the change is finished.
+      other.fault = fault;
+      const between = mustBeOpen((await openAnna(other, BOTH)).opened);
+      expect(await recordsIn(between.database)).toBe(records);
+      await between.database.close();
+      other.fault = () => undefined;
+      const { database, structure } = mustBeOpen((await openAnna(other, BOTH)).opened);
+      expect(structure).toBe(2);
+      expect(await recordsIn(database)).toBe(records);
+      expect(await database.all('SELECT key FROM later')).toHaveLength(1);
+      expect(Object.keys(other.look()).filter((name) => /pre-v|closing|aside/.test(name))).toEqual(
+        [],
+      );
+      await database.close();
+    }
+    expect(kills).toBeGreaterThan(30);
+  },
+  60_000,
+);

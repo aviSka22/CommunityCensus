@@ -7,7 +7,7 @@ import {
   type Storage,
 } from '../ports';
 import { verifyHashes } from '../verify-hashes';
-import { closeUntouched, finishClosing, removeWhole } from '../whole-file';
+import { closeUntouched, copyOf, finishClosing, finishPutBack, putBack } from '../whole-file';
 
 /** Tables and columns are added and nothing else, so that the app before can still read it. */
 export interface Step {
@@ -32,8 +32,6 @@ export interface OpenFile {
 
 const SPARE_BYTES = 10 * 1024 * 1024;
 
-/** Every byte of the file from before the change. Its name says that it is whole. */
-const copyOf = (name: string, to: number) => `${name}.pre-v${to}`;
 const PART = '.part';
 
 class Newer extends Error {}
@@ -66,22 +64,14 @@ export async function openFile(
     }
   }
 
-  /** The copy is whole, and nothing was saved since it was made. */
-  function putBack(copy: string): void {
-    removeWhole(files, name);
-    files.rename(copy, name);
-  }
-
   /** A stop in the middle of a change leaves a part of a copy, or a whole copy. */
   function copyLeft(): string | undefined {
     finishClosing(files, name);
+    finishPutBack(files, name);
     for (const { to } of steps) {
       if (has(copyOf(name, to) + PART)) files.remove(copyOf(name, to) + PART);
     }
-    const left = steps.map(({ to }) => copyOf(name, to)).find(has);
-    if (left === undefined || has(name)) return left;
-    putBack(left);
-    return undefined;
+    return steps.map(({ to }) => copyOf(name, to)).find(has);
   }
 
   async function apply({ connection }: OpenFile, step: Step): Promise<OpenFile> {
@@ -122,7 +112,7 @@ export async function openFile(
         await closeWhole(await verified(await apply(file, step)));
       });
     } catch {
-      putBack(copy);
+      putBack(files, name, copy);
       return false;
     }
     files.remove(copy);
@@ -141,7 +131,7 @@ export async function openFile(
       await open(async (file) => closeWhole(await verified(file)));
       files.remove(copy);
     } catch {
-      putBack(copy);
+      putBack(files, name, copy);
     }
   }
 

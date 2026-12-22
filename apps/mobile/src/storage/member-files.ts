@@ -4,7 +4,7 @@ import { KeyStoreSilent, type DatabaseKeys } from './key-manager';
 import { openFile, type RunnerParts } from './migrations/runner';
 import { isUnreadable, type Connection } from './ports';
 import { verifyHashes } from './verify-hashes';
-import { closeUntouched, finishClosing, isHollow, renameWhole } from './whole-file';
+import { closeUntouched, finishClosing, finishPutBack, isHollow, renameWhole } from './whole-file';
 
 /** The file that a member collects in. There is one at a time, whatever its number. */
 export const currentName = (memberId: string) => `member-${memberId}.db`;
@@ -77,10 +77,15 @@ export function createMemberFiles(parts: MemberFilesParts): MemberFiles {
     }
     finishClosing(files, currentName(memberId));
     const last = lastKept(memberId);
+    const known = index.of(memberId).files;
     // A later file was opened only after the renames of the one before were finished.
-    const hasLater = index.of(memberId).files.some((file) => file.fileNo > last);
-    if (last === 0 || hasLater || has(keptName(memberId, last))) return;
-    renameWhole(files, currentName(memberId), keptName(memberId, last));
+    const hasLater = known.some((file) => file.fileNo > last);
+    if (last > 0 && !hasLater && !has(keptName(memberId, last))) {
+      renameWhole(files, currentName(memberId), keptName(memberId, last));
+    }
+    // After the renames: until they are finished, a copy can stand under the name of another file.
+    for (const { fileNo } of known) finishPutBack(files, keptName(memberId, fileNo));
+    finishPutBack(files, currentName(memberId));
   }
 
   /** Tries every kept file with the keys that the phone holds. One that opens stays where it is. */
