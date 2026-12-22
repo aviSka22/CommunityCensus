@@ -1,0 +1,273 @@
+level,district_name,taluk_name,area_id,changed_in
+state,,,f0cc45f2-f0e9-476e-842d-8a50f5036b3f,1
+district,Bagalkote,,2a3d27d2-66d9-4879-9514-cca8cbe2e9f8,1
+district,Ballari,,d622d10b-3796-400d-a0ca-60b2e9e5983f,1
+district,Belagavi,,1e10493d-808c-4a97-9e21-02acf15dc152,1
+district,Bengaluru North,,31feaa5d-df75-4a8a-a442-51395a55a34f,1
+district,Bengaluru South,,cf7ac644-1ba8-472b-bcfb-52eb06de71ec,1
+district,Bengaluru Urban,,b9c23756-aa65-4dd0-beea-3ce8d4748526,1
+district,Bidar,,619db5b5-0dec-4d49-9e42-318d5fa25389,1
+district,Chamarajanagar,,92cd1920-ca9b-40c2-9d45-ee4c848f96ec,1
+district,Chikkaballapur,,84aac160-69db-4b4f-9b28-d98eea7eca8f,1
+district,Chikkamagaluru,,6a48fde0-e4df-46d7-8c84-4ebc18f9952e,1
+district,Chitradurga,,2369174c-3d37-48ae-8c3e-f15403f30f33,1
+district,Dakshina Kannada,,49dc48f8-c7a6-4dc3-addb-c069e163bcc5,1
+district,Davanagere,,ea7ac11a-99fd-479c-bf23-94d6f054af30,1
+district,Dharwad,,b1fff4a2-b59b-420c-ab19-72a65c5a8dea,1
+district,Gadag,,50b5c021-1c63-4f9d-87da-7da6835123f3,1
+district,Hassan,,439eb0b1-e771-47ea-9531-31b6867ec242,1
+district,Haveri,,1578090a-eca6-4e82-8012-f8e748750c87,1
+district,Kalaburagi,,fefe5405-dbf0-4ff3-a4fd-1c9bc5da27a4,1
+district,Kodagu,,8bf51265-0439-46ff-bb77-6f28bee9dfe0,1
+district,Kolar,,a59c6d61-a953-471e-a0bd-1009a55611e5,1
+district,Koppal,,5b58ec2f-4743-4fe1-9de7-773b747e6064,1
+district,Mandya,,ca6708a7-5487-4afa-b414-54b94265600b,1
+district,Mysuru,,53c25e59-f5f2-4956-a4f0-da0a3cbfbb43,1
+district,Raichur,,c9fe2ac8-4051-4635-b673-37a852d71a3e,1
+district,Shivamogga,,f1db93f4-195c-47fb-80b1-1de638d30ccd,1
+district,Tumakuru,,0ba44d0d-6a69-4641-b180-0352f4240b0a,1
+district,Udupi,,967ba3a4-7266-42f7-9ef2-9348f5935e5d,1
+district,Uttara Kannada,,e5010a08-d032-453a-aeca-914dd657add4,1
+district,Vijayanagara,,11caf265-9b0b-4810-9531-dce82e7ea47b,1
+district,Vijayapura,,0b10be54-b55c-498a-a683-d54ad212c178,1
+district,Yadgir,,3073b048-4e40-4036-8339-8b83cf1c994e,1
+taluk,Bagalkote,Badami,53eb4333-6a17-4365-a1a2-10a37ef680d1,1
+taluk,Bagalkote,Bagalkote,28ff6489-730c-4578-a3e3-9064f1a6aeca,1
+taluk,Bagalkote,Bilagi,4ba34d5e-6ecd-48a9-a3a1-a039bd5eb4ef,1
+taluk,Bagalkote,Guledagudda,f50914d3-2666-49fa-a7d0-82cd4628b28d,1
+taluk,Bagalkote,Hungund,0c5827a0-c6e7-48f9-8842-d35dae613871,1
+taluk,Bagalkote,Ilkal,a741f949-dbd9-4d3e-8880-97fba52554cd,1
+taluk,Bagalkote,Jamakhandi,e150d99b-a167-49a2-bfc5-8713dc53fc06,1
+taluk,Bagalkote,Mudhol,1e3c865b-16da-4db4-9598-c373ba7627a7,1
+taluk,Bagalkote,Rabakavi Banahatti,f5c9ee75-551f-4f01-9ce8-45418f255677,1
+taluk,Bagalkote,Teradal,79379cf2-d047-41e7-8ec6-9846fb4849ad,1
+taluk,Ballari,Ballari,c81d5dca-6a24-4394-814b-4323367b1d01,1
+taluk,Ballari,Kampli,4c261384-f291-45e6-93b6-bc77481e1270,1
+taluk,Ballari,Kurugodu,d0aefe4e-fa8f-488f-aba4-53349695549a,1
+taluk,Ballari,Sandur,8670275a-15a6-49c9-b9ce-5995e5a50856,1
+taluk,Ballari,Siruguppa,d2b0c793-e3ba-4f31-8922-aca11fb504d0,1
+taluk,Belagavi,Athani,b05f88f8-fc55-440b-93dc-39e7fc6f3764,1
+taluk,Belagavi,Bailhongal,03f1dc30-85ea-4a7f-a10a-928b3fba0c60,1
+taluk,Belagavi,Belagavi,06b702b3-f818-4060-857f-7a74dd13fcc2,1
+taluk,Belagavi,Chikkodi,fe8dbf73-2158-4a62-a4fb-7f5bde974de9,1
+taluk,Belagavi,Gokak,73d28d37-0068-473d-870b-2826eb50268b,1
+taluk,Belagavi,Hukkeri,781d51e9-563d-4ae7-84d7-bdbc6a13af91,1
+taluk,Belagavi,Kagwad,dc1a981c-cd2a-4c47-a34d-b9b1a1ccabf1,1
+taluk,Belagavi,Khanapur,2c64f826-2bc1-4dcf-b039-059c1aa80074,1
+taluk,Belagavi,Kittur,b178a9bc-7a67-4784-ac72-006e1083c0de,1
+taluk,Belagavi,Mudalgi,0a5c1562-9f64-46a2-8758-9c5925cc1ed5,1
+taluk,Belagavi,Nippani,784543f4-c7bb-4aba-8259-e015fa332a34,1
+taluk,Belagavi,Raibag,b5005168-e6cd-4cdd-989d-6e018358d46c,1
+taluk,Belagavi,Ramdurg,62ba9dd8-e7d5-421d-a6ac-f4b3e19ac066,1
+taluk,Belagavi,Savadatti,92d0e293-6f64-4009-9095-4e7439c0d9d9,1
+taluk,Belagavi,Yaragatti,d39ce2e3-13d8-4549-9a07-20c2418f7af9,1
+taluk,Bengaluru North,Devanahalli,9b839f15-8c53-474d-91f3-829b8eed3613,1
+taluk,Bengaluru North,Doddaballapur,8afe24a6-2e9d-49a0-9380-84a046365988,1
+taluk,Bengaluru North,Hosakote,bb037f2e-100f-44f5-887a-948cf6870eb0,1
+taluk,Bengaluru North,Nelamangala,690bfc3f-1ba5-4caa-b90e-bb9302881bc7,1
+taluk,Bengaluru South,Channapatna,68609d3b-728f-4766-8cf8-5eedba3a3f24,1
+taluk,Bengaluru South,Harohalli,cc607ced-fd59-473c-9a3a-b7cf6c092e53,1
+taluk,Bengaluru South,Kanakapura,7724fef7-4703-4bd0-ad2f-ef5ad1616653,1
+taluk,Bengaluru South,Magadi,35c3a73f-d9e7-4e0c-a412-5d68971425e7,1
+taluk,Bengaluru South,Ramanagara,1681c741-5c8d-4c4b-b1ec-7984e9d01e0b,1
+taluk,Bengaluru Urban,Anekal,a8cbbb31-8ba8-4c7c-ba28-a302ee5e0723,1
+taluk,Bengaluru Urban,Bengaluru East,c96638d8-7697-488b-98e9-d829c4c79411,1
+taluk,Bengaluru Urban,Bengaluru North,a6508a54-259d-4610-a74d-05b7c5ac3c14,1
+taluk,Bengaluru Urban,Bengaluru South,6f95aa8a-461c-49e9-9e7b-4c757701e3c8,1
+taluk,Bengaluru Urban,Yelahanka,84802d0e-092e-4e52-a511-6ff39f674748,1
+taluk,Bidar,Aurad,11879d31-11e6-4661-bb81-6e0a3c7567a4,1
+taluk,Bidar,Basavakalyan,cf85c40a-ed74-4907-af15-12b848fe8599,1
+taluk,Bidar,Bhalki,69b16c88-78c8-4c54-bebf-7440286b9421,1
+taluk,Bidar,Bidar,75c33b24-0506-43b0-b05a-3eb41e484656,1
+taluk,Bidar,Chitguppa,40571fd6-5c5e-40ba-b9e6-bd0f3482c0ee,1
+taluk,Bidar,Hulsoor,97e7f320-f871-4815-885c-5414b1e016a6,1
+taluk,Bidar,Humnabad,483e4d34-d02b-4f96-b50d-0049d2e30807,1
+taluk,Bidar,Kamalnagar,c186c0a7-afa3-43a7-9a52-d5430f115c2d,1
+taluk,Chamarajanagar,Chamarajanagar,8c2ac608-361b-41d0-99e6-90949f7eebe4,1
+taluk,Chamarajanagar,Gundlupet,2c0d7fe6-99de-495f-94da-29a43f83bcad,1
+taluk,Chamarajanagar,Hanur,4b991217-0356-4247-bff4-fabb4c307657,1
+taluk,Chamarajanagar,Kollegal,af470fbe-f5a1-444e-b30a-b09f9408aae5,1
+taluk,Chamarajanagar,Yelandur,12fb2481-3eca-43d2-818a-03d5275b6142,1
+taluk,Chikkaballapur,Bagepalli,05f0d8e7-38db-487f-b9dd-64a4e6404860,1
+taluk,Chikkaballapur,Cheluru,d6f5a3eb-98c6-4efa-ae43-2b1a471f5a4f,1
+taluk,Chikkaballapur,Chikkaballapur,3e3b6b4f-4598-4794-bfae-db939b76f3c3,1
+taluk,Chikkaballapur,Chintamani,3e1747cc-94d3-4a0f-991e-5997421b80fc,1
+taluk,Chikkaballapur,Gauribidanur,88460b9c-1042-4d3d-a39e-a24adf50de6d,1
+taluk,Chikkaballapur,Gudibande,d3cd273a-97fd-432e-b0b0-6d1ca22dc128,1
+taluk,Chikkaballapur,Manchenahalli,e303caa3-4388-44cf-911d-4e3395929ea0,1
+taluk,Chikkaballapur,Sidlaghatta,e8543053-81a6-4704-9ff7-1d1c336683c6,1
+taluk,Chikkamagaluru,Ajjampura,a5ca28cc-e80d-4a6f-ad9b-68b0e943c6f2,1
+taluk,Chikkamagaluru,Chikkamagaluru,ccc24a15-caf9-49e8-8890-932a18ad8460,1
+taluk,Chikkamagaluru,Kadur,793d5b17-8c0d-44f4-b795-b6941e586433,1
+taluk,Chikkamagaluru,Kalasa,36b6c203-a5a3-405a-962c-529d8d98102f,1
+taluk,Chikkamagaluru,Koppa,1b4709af-2665-4210-9354-1890fa7482b6,1
+taluk,Chikkamagaluru,Mudigere,4029e0a8-8b0f-4542-ae96-964b46dad4f1,1
+taluk,Chikkamagaluru,Narasimharajapura,f8387151-0433-4dea-a9a5-c11a9cac6d1e,1
+taluk,Chikkamagaluru,Sringeri,4c00cee3-65d7-461e-b797-cfdc4cf7bbca,1
+taluk,Chikkamagaluru,Tarikere,42029e5b-1a5d-4468-82ca-02049c77e709,1
+taluk,Chitradurga,Challakere,27abce84-938d-4212-acdc-722b651fa69f,1
+taluk,Chitradurga,Chitradurga,28b14152-2167-4700-9cf4-35422ea4f6ba,1
+taluk,Chitradurga,Hiriyur,b1aa7bef-002e-46d0-930d-16fa8e814241,1
+taluk,Chitradurga,Holalkere,3a04e083-e66a-4bb2-8f14-e640c8be67fc,1
+taluk,Chitradurga,Hosadurga,be964a0d-7bf4-4804-8625-7f2ee611ae32,1
+taluk,Chitradurga,Molakalmuru,b667fda5-bfa5-4da1-abe8-21995080d79e,1
+taluk,Dakshina Kannada,Bantwal,1c5e57e5-4c4a-43f5-aa27-34190943e50b,1
+taluk,Dakshina Kannada,Belthangady,11b800c2-ac57-47ed-985b-071880e08f00,1
+taluk,Dakshina Kannada,Kadaba,39e6f9f4-57a0-4094-8073-2ef34cbe2dec,1
+taluk,Dakshina Kannada,Mangaluru,bcb3d9bc-dd99-4d3b-ab5d-55c19b147cb7,1
+taluk,Dakshina Kannada,Moodbidri,2cc2bf02-7078-4509-b2ee-953470c800c7,1
+taluk,Dakshina Kannada,Mulki,c9ebaad8-0c7e-4998-9b0f-40a9019fed99,1
+taluk,Dakshina Kannada,Puttur,6327e344-cf9c-4950-a0bb-a0d40b16a6b9,1
+taluk,Dakshina Kannada,Sullia,3ea68863-38a6-4438-8cb7-7a5160c40fea,1
+taluk,Dakshina Kannada,Ullal,59179405-4f1d-4120-8372-3538f35a8179,1
+taluk,Davanagere,Channagiri,a0f38e1e-121f-4ff9-b190-b67103a38347,1
+taluk,Davanagere,Davanagere,d890d14a-4783-4214-86a6-9a638b3468c7,1
+taluk,Davanagere,Harihar,aba1fce7-5077-48d4-a94a-d521b734fd44,1
+taluk,Davanagere,Honnali,aa5d6132-40dc-4122-96a6-79d649f64462,1
+taluk,Davanagere,Jagalur,301c8739-316e-408f-8c85-c3b5fdba1a03,1
+taluk,Davanagere,Nyamathi,acc8d424-30cb-4923-8c74-33cc7039f2d0,1
+taluk,Dharwad,Alnavar,33255a41-2dce-4623-befc-663b75d01940,1
+taluk,Dharwad,Annigeri,e896bcb1-57bc-4ddc-a3c8-855d036fc347,1
+taluk,Dharwad,Dharwad,0f01c1ef-24a4-4acf-ae73-dd22ffe5a81d,1
+taluk,Dharwad,Hubballi,11776061-5757-47c6-bf16-52b95f61831f,1
+taluk,Dharwad,Hubballi Urban,a1c487e3-92f2-419e-9db4-5c4d6098ef59,1
+taluk,Dharwad,Kalghatgi,718c4cb3-48fd-4974-875b-e2080e6dd865,1
+taluk,Dharwad,Kundgol,00ea286b-3386-4042-a459-6294cd8e8592,1
+taluk,Dharwad,Navalgund,fec98115-7c5e-4ddc-8150-b9ca4ea4253f,1
+taluk,Gadag,Gadag,db0a8f25-1fe6-4df7-877a-e62874220e95,1
+taluk,Gadag,Gajendragad,039de73a-e76d-4452-8e5f-a7f3ba058f51,1
+taluk,Gadag,Lakshmeshwar,0f38530c-c545-4ab6-a602-39acff014b79,1
+taluk,Gadag,Mundargi,8165f7ed-7e11-4efa-b964-2931f2fb7816,1
+taluk,Gadag,Nargund,460ed464-bc42-49f0-af2c-62580d68641d,1
+taluk,Gadag,Ron,3e8af07e-e1d4-47b6-a815-49240bb92640,1
+taluk,Gadag,Shirahatti,221e7d7d-d3c2-4df6-9f56-cfaa80f418e0,1
+taluk,Hassan,Alur,30641840-35a0-46d5-99a9-a759c35d4214,1
+taluk,Hassan,Arkalgud,1022cc75-6b4f-4db4-99eb-aefa643d31d0,1
+taluk,Hassan,Arsikere,3321adf8-80f8-4a44-a99f-06009171121f,1
+taluk,Hassan,Belur,0c740ae0-f464-45dc-b2df-1a6d39eae71e,1
+taluk,Hassan,Channarayapatna,74400ec8-f2a0-4f77-be20-f6ee5f4e8a15,1
+taluk,Hassan,Hassan,16f7079e-f754-4682-a670-dac7abc0a7c1,1
+taluk,Hassan,Holenarasipur,424f7547-e6e9-4369-8d42-fa3e0d75aab0,1
+taluk,Hassan,Sakleshpur,29b4864e-085d-4df0-a6f6-6ff86daab9cc,1
+taluk,Haveri,Byadgi,4ff1353e-b8ef-4a10-9092-7e09452f665c,1
+taluk,Haveri,Hangal,1c7158b6-cc23-4126-a822-2d88c87491f1,1
+taluk,Haveri,Haveri,dd424c42-956b-4427-9800-6d3edd5ef28b,1
+taluk,Haveri,Hirekerur,70bd4fe3-753a-4ba5-8bb5-05f06d48f6ff,1
+taluk,Haveri,Ranebennur,771b27f8-cf73-4c1a-b9ed-a59cc95798bc,1
+taluk,Haveri,Rattihalli,63f8ee57-a2f7-4521-a63f-55f638f4fbd4,1
+taluk,Haveri,Savanur,7bcd60df-dac5-478d-8d38-aa53f5a534e3,1
+taluk,Haveri,Shiggaon,952dd10b-d8f6-4174-a1c2-57980be8e947,1
+taluk,Kalaburagi,Afzalpur,de42d81c-b437-4aee-abe0-2561911d7483,1
+taluk,Kalaburagi,Aland,29ddfa01-a2e3-4043-bc00-0dc1c93e067e,1
+taluk,Kalaburagi,Chincholi,3d915438-e5f8-4a6c-bbd5-417cd234d4ea,1
+taluk,Kalaburagi,Chittapur,9c93b175-1075-41dc-92dc-9b829705b091,1
+taluk,Kalaburagi,Jevargi,1b739b66-ce28-48de-93d8-5466da67e412,1
+taluk,Kalaburagi,Kalaburagi,2c28b917-0636-44c6-9b11-f4240cd7c3cc,1
+taluk,Kalaburagi,Kalagi,f639daa1-7f85-424e-8ae9-6111c9305cef,1
+taluk,Kalaburagi,Kamalapur,9c512074-fdd9-4145-8e09-e8d4288aa0bf,1
+taluk,Kalaburagi,Sedam,db0d0a8d-de4d-437f-b269-ce34f068ecb9,1
+taluk,Kalaburagi,Shahabad,24cfcd64-7f9f-4615-8dc4-adde7df65d75,1
+taluk,Kalaburagi,Yadrami,f0e78b83-0517-4d08-a3c4-03e572a68a13,1
+taluk,Kodagu,Kushalnagar,5b734d9f-b191-428c-b91f-2f788c5e8732,1
+taluk,Kodagu,Madikeri,78345932-1599-4874-99ff-49a1cd6045dd,1
+taluk,Kodagu,Ponnampet,455603c8-6bc7-498b-8dcb-1f088b3f2562,1
+taluk,Kodagu,Somwarpet,ea0d9352-62d7-495a-b8f5-556da1e3270b,1
+taluk,Kodagu,Virajpet,d5f1dcc5-10bf-4512-bfbb-90e17cf5810f,1
+taluk,Kolar,Bangarapet,6cf03da0-ae0b-419e-984c-5dbd373a89f2,1
+taluk,Kolar,KGF (Kolar Gold Fields),3a4715ed-45e6-4696-88f2-5da20008c45a,1
+taluk,Kolar,Kolar,8eb4fa8a-c209-4084-b8ce-4a39a6a7b62f,1
+taluk,Kolar,Malur,fe745225-33da-4f23-9a41-f190d2ad8104,1
+taluk,Kolar,Mulbagal,8fc4f3df-f123-49f7-9522-d07599922403,1
+taluk,Kolar,Srinivaspur,47668ac5-b897-45f7-be3f-4f29c2636070,1
+taluk,Koppal,Gangavati,cd2b6510-d9cb-4633-abdd-3c1cb5d5a4af,1
+taluk,Koppal,Kanakagiri,0f7c7301-2897-4ad4-a40d-1e3904881932,1
+taluk,Koppal,Karatagi,2809de28-1986-4d81-aa1a-375ce2c8f5b3,1
+taluk,Koppal,Koppal,b28ecbe7-ef38-44bb-b220-3d098cdc9321,1
+taluk,Koppal,Kukanoor,20f47e49-fbb1-47d8-870e-d652306cedd0,1
+taluk,Koppal,Kushtagi,f82bf7e6-ed87-472d-8265-d38427711524,1
+taluk,Koppal,Yelburga,c5be0dd1-d9fe-448c-9e6a-866b8a555ce7,1
+taluk,Mandya,Krishnarajpet,b6da4117-ede4-48b5-b13e-e31ed8767397,1
+taluk,Mandya,Maddur,02b86b7e-aaea-4178-ac41-0122a57c2884,1
+taluk,Mandya,Malavalli,b0c07458-302e-4f83-b8be-9211ab13b1cc,1
+taluk,Mandya,Mandya,9ab3cfb8-2d64-45ba-b276-0fc5cb567e23,1
+taluk,Mandya,Nagamangala,58a82b97-6bf8-4002-8158-57e8009c7ca6,1
+taluk,Mandya,Pandavapura,8ab02e3b-9f5f-448a-9ed6-83841638f3f5,1
+taluk,Mandya,Srirangapatna,3735ae46-46b8-41ff-85d3-46340df0a930,1
+taluk,Mysuru,Heggadadevanakote (H.D. Kote),6816a91d-ddf9-4742-b95e-a5e7648349a3,1
+taluk,Mysuru,Hunsur,e1ccf6c4-d048-4fe6-9f70-8c924a989d62,1
+taluk,Mysuru,Krishnarajanagara,8fda39ff-bfe0-4217-9941-633af1223ead,1
+taluk,Mysuru,Mysuru,a41a2361-0cc3-4b39-a769-76466f90cf15,1
+taluk,Mysuru,Nanjangud,80af2f7b-c0ae-4544-b4ee-78992fccb9f5,1
+taluk,Mysuru,Piriyapatna,b8c92985-3430-4249-ac83-1f4853c6eb12,1
+taluk,Mysuru,Saligrama,5a060fdb-970d-46b7-bc96-25f44c9c5919,1
+taluk,Mysuru,Saragur,fd3655fe-85a7-485e-8055-8fbd9edbcf91,1
+taluk,Mysuru,T. Narasipur,5ad74313-4a08-45c9-85cd-aa58053fc754,1
+taluk,Raichur,Arakera,2746577c-df0b-4263-80be-53318ded4ab9,1
+taluk,Raichur,Devadurga,76c36274-8c6f-4755-a079-0e728b1adb9d,1
+taluk,Raichur,Lingsugur,94ca281c-74e6-4dbc-aeea-dc5f446c940a,1
+taluk,Raichur,Manvi,595c6c3d-a376-4926-9480-4c28e9d220cf,1
+taluk,Raichur,Maski,6a835f38-7426-4df4-8529-e307a8f04255,1
+taluk,Raichur,Raichur,667019cf-771f-49d2-8843-4fef938dfad4,1
+taluk,Raichur,Sindhanur,96a6af2b-d372-45bb-88e2-7e29d9f4f983,1
+taluk,Raichur,Sirwar,6ef085df-2e55-4b47-8916-78ab7af6b89f,1
+taluk,Shivamogga,Bhadravati,fce3e37b-a4bb-4e0b-aab9-44d0cb2a3ddd,1
+taluk,Shivamogga,Hosanagara,e84ced39-4fab-4f97-9c52-7a43b61ea480,1
+taluk,Shivamogga,Sagar,b9998b6a-500e-4927-98da-f9b9f0a3451a,1
+taluk,Shivamogga,Shikaripura,5df1d898-e3cc-43a3-b5eb-7a7d3d466144,1
+taluk,Shivamogga,Shivamogga,783ddcbd-22e3-47e5-9878-305acf6082dc,1
+taluk,Shivamogga,Soraba,3bcf1d82-215e-45c0-98f8-49bcb759d39b,1
+taluk,Shivamogga,Thirthahalli,bb49bf7b-0589-4cba-b9b3-947e341745d0,1
+taluk,Tumakuru,Chiknayakanahalli,2b5673b8-e114-44c2-9a7b-62ca8ae46bfc,1
+taluk,Tumakuru,Gubbi,128a47c0-e492-4808-a198-498f2a9f3a63,1
+taluk,Tumakuru,Koratagere,12ee3ea6-225b-433d-bc11-ec75f06315db,1
+taluk,Tumakuru,Kunigal,3749c43a-8f19-471e-b3ab-fb247d13ace7,1
+taluk,Tumakuru,Madhugiri,7c176e02-2ed4-42c4-a895-c48e5737b078,1
+taluk,Tumakuru,Pavagada,a4f07a4c-1425-49d3-9908-9739bf74604e,1
+taluk,Tumakuru,Sira,461490f3-510a-41f5-909c-22604885575a,1
+taluk,Tumakuru,Tiptur,d078f8ed-e2de-40a6-b6de-eafcf6b2bd6b,1
+taluk,Tumakuru,Tumakuru,64521cf7-321e-40ab-b7d1-82be3eebf9ba,1
+taluk,Tumakuru,Turuvekere,23c8246b-c86c-4e7f-9d8f-3da469cddee5,1
+taluk,Udupi,Brahmavar,615336b0-9aee-4408-849e-5657b8b2aa03,1
+taluk,Udupi,Byndoor,177f4291-c2a7-4fb5-9ae5-177d9a560ebe,1
+taluk,Udupi,Hebri,c9f6c37d-df78-4c8b-b4f1-6ffcc487b371,1
+taluk,Udupi,Kapu,825972a8-6e66-42b5-92e0-06813179b180,1
+taluk,Udupi,Karkala,62b1e562-75ac-46d0-a89e-41fc43d74a12,1
+taluk,Udupi,Kundapura,97a8312d-92d1-410c-9fe5-25073066b92a,1
+taluk,Udupi,Udupi,8ec7dcdb-ca5d-4dba-a3c4-311da93f9361,1
+taluk,Uttara Kannada,Ankola,0915e220-e53b-45b1-a262-30c897ecb041,1
+taluk,Uttara Kannada,Bhatkal,b7db0f3b-40c7-45a4-975e-bd8dfcc6be61,1
+taluk,Uttara Kannada,Dandeli,3b342b89-e2fb-479d-a20b-fb2cb084261e,1
+taluk,Uttara Kannada,Haliyal,9e8c4fef-24eb-4b70-94e2-a9c529014e58,1
+taluk,Uttara Kannada,Honnavar,e2ea4969-4c1a-4dae-84bc-d25741527593,1
+taluk,Uttara Kannada,Joida,a3f83e11-9a07-4501-9a75-6adcf04c5883,1
+taluk,Uttara Kannada,Karwar,f19338d4-574b-48a4-a1d4-203ac8e7b857,1
+taluk,Uttara Kannada,Kumta,ff8452a6-4aba-454f-b469-6491769eaf58,1
+taluk,Uttara Kannada,Mundgod,c7774d5f-1192-4c69-b696-6f82d5ef7bec,1
+taluk,Uttara Kannada,Siddapur,78067c54-abf6-4bea-8b4f-46f4eaec16cf,1
+taluk,Uttara Kannada,Sirsi,acaabfd0-366d-4ca2-ba88-c509bb72dbf7,1
+taluk,Uttara Kannada,Yellapur,22ecfbd7-74ad-4ad4-ad24-defdd2e51fd1,1
+taluk,Vijayanagara,Hagaribommanahalli,c7e0952e-e814-4002-ad8a-b3792dbe445d,1
+taluk,Vijayanagara,Harapanahalli,de27359c-61d6-4f07-82b9-63f41db41918,1
+taluk,Vijayanagara,Hoovina Hadagali,a9f064e3-24f9-4c06-a5ef-be23c9547c7b,1
+taluk,Vijayanagara,Hosapete,b155a557-328b-439c-87a6-795dc9a98fb2,1
+taluk,Vijayanagara,Kotturu,a38c348f-b6da-4fec-9935-e7aca633a509,1
+taluk,Vijayanagara,Kudligi,c8660580-494a-48bf-85d9-2c74ca6cb2a3,1
+taluk,Vijayapura,Alamel,236c9059-3ec7-4510-a63f-d89374a5f296,1
+taluk,Vijayapura,Babaleshwar,b7b0e058-5231-4c73-a384-0c98dd904269,1
+taluk,Vijayapura,Basavana Bagewadi,1392c54a-8bf7-44e9-af7c-7647bca8e3e7,1
+taluk,Vijayapura,Chadchan,fb596077-3e1d-495e-965c-4b021dfeff51,1
+taluk,Vijayapura,Devara Hipparagi,2b6953cb-a365-43a2-b3df-d124b4385fef,1
+taluk,Vijayapura,Indi,ec6d564c-a475-480a-b0aa-e0ccc267ae23,1
+taluk,Vijayapura,Kolhar,77fba69a-e2fd-49eb-8c36-751ff36b1d39,1
+taluk,Vijayapura,Muddebihal,e857a636-e4ae-4571-bd99-bd6b3fe85332,1
+taluk,Vijayapura,Nidagundi,08ec3b2c-a059-4427-a1bc-7bedefca6f81,1
+taluk,Vijayapura,Sindagi,c40107e6-78e7-4ce6-866d-31d22696cc27,1
+taluk,Vijayapura,Talikote,441d6c52-aa21-41f9-a2ae-a2cea01c8e6a,1
+taluk,Vijayapura,Tikota,a74d48a9-ff29-4268-83a9-f30ef33433ae,1
+taluk,Vijayapura,Vijayapura,68ba319e-b33e-47fb-8693-e3e820b63421,1
+taluk,Yadgir,Gurmitkal,028975ec-fa05-4b0a-a0ad-592c52733a62,1
+taluk,Yadgir,Hunasagi,0a495d2d-5838-49e2-80f6-b30052cd5d1f,1
+taluk,Yadgir,Shahapur,a4a17d7a-633a-47aa-ab03-f3cb9c1bd703,1
+taluk,Yadgir,Shorapur,5895c4c6-1492-4c43-b6c4-473eb6be2446,1
+taluk,Yadgir,Wadagera,0b9c9a91-a1c8-489d-bcc2-6a9697b823cc,1
+taluk,Yadgir,Yadgir,c006bd4d-377b-41bd-b3f2-64571a44aadc,1

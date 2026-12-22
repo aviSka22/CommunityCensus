@@ -47,6 +47,8 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+# The made-up places: tools/synthetic/places writes them (S14)
+/data/reference/places/lower/synthetic-*.csv
 /tmp/
 /out/
 

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Give the state, the 31 districts and the 240 taluks their IDs, once and for ever.
+
+    tools/load-places/make-ids
+
+Reads the names in data/boundaries/ and writes data/reference/places/area-ids.csv. It was run in
+S14 and does nothing when the file is there: records, roles and counts hold these IDs.
+"""
+
+import sys
+
+from fixed_ids import ROOT, new_ids
+
+
+def main() -> int:
+    path = ROOT / "data/reference/places/area-ids.csv"
+    try:
+        with path.open("x", encoding="utf-8", newline="") as file:
+            file.write(new_ids())
+    except FileExistsError:
+        print("make-ids: the places have their IDs, and they never change", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

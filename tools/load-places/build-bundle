@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Write the list of places that the app carries. Every build of the app needs it.
+
+    tools/load-places/build-bundle                          the made-up list, synthetic-1
+    tools/load-places/build-bundle --list karnataka-1       the official one, once it is there
+    tools/load-places/build-bundle --out /tmp/places.db     somewhere else than in the app
+
+It needs nothing but Python, 3.12 or newer. The file is never committed.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[1:1] = [str(ROOT), str(ROOT / "server")]
+
+from bundle import build
+from tools.synthetic.place_list import LIST_ID, with_place_list
+
+from app.core.place_files import IN_THIS_REPOSITORY, RefusedPlacesError, in_folder, read_places
+
+
+def main() -> int:
+    options = argparse.ArgumentParser(prog="tools/load-places/build-bundle", description=__doc__)
+    options.add_argument("--list", default=LIST_ID)
+    options.add_argument("--out", type=Path, default=ROOT / "apps/mobile/assets/places/places.db")
+    given = options.parse_args()
+    try:
+        places = read_places(with_place_list(in_folder(IN_THIS_REPOSITORY)), given.list)
+    except RefusedPlacesError as error:
+        print(error, file=sys.stderr)
+        return 2
+    build(places, given.out)
+    size = given.out.stat().st_size / 1_000_000
+    print(
+        f"{given.out}: {places.id}, version {places.version}, {len(places.areas)} places,"
+        f" {size:.1f} MB"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
