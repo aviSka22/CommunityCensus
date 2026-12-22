@@ -16,11 +16,23 @@ import { nodeStorage } from './storage';
 /** The app was ended by the system. Nothing that it still wanted to do happens. */
 export class Killed extends Error {}
 
+/** What this process made. A folder that it was given stays: the giver opens it again. */
+const made = new Set<string>();
+
 function newFolder(from?: string): string {
-  const made = fs.mkdtempSync(join(tmpdir(), 'phone-'));
-  if (from !== undefined) fs.cpSync(from, made, { recursive: true });
-  return made;
+  const folder = fs.mkdtempSync(join(tmpdir(), 'phone-'));
+  made.add(folder);
+  if (from !== undefined) fs.cpSync(from, folder, { recursive: true });
+  return folder;
 }
+
+function removeFolder(folder: string): void {
+  if (made.delete(folder)) fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+}
+
+// One run of all tests makes thousands of them, and would fill the disk of who works here. A
+// process of its own, like the one that a test kills, has no such hook and removes nothing.
+if (typeof afterAll === 'function') afterAll(() => made.forEach(removeFolder));
 
 /**
  * A phone in a folder of this computer: its files and its key store outlive the app. `fault` hears
@@ -49,7 +61,9 @@ export class PhoneFolder {
 
   /** Ends the app here: what is on the storage now is what the next start finds. */
   kill(): never {
-    this.folder = newFolder(this.folder);
+    const dead = this.folder;
+    this.folder = newFolder(dead);
+    removeFolder(dead);
     this.#isDead = true;
     throw new Killed();
   }
