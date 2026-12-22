@@ -79,7 +79,7 @@ Reached through them (TESTED before this stage starts): `audit_event` with its i
 
 | Page | Holds |
 | --- | --- |
-| `give-and-end-desk-access.md` | Who may have access: owners, super admins, admins, the data team, and viewers (OQ-36 answered: other senior officials, added by an owner with their number, name and districts, never the state; `stats`, `records` and profile-only `export` at most; the phone app refuses them); ending a viewer's districts; giving `stats` or `records` (one owner) and an export right (a second owner through `desk_export_grant`); binding the first computer; ending: end the grant with a reason, revoke every computer, close series; what the person is told |
+| `give-and-end-desk-access.md` | Who may have access: owners, super admins, admins, the data team, and viewers (OQ-36 answered: other senior officials, added by an owner with their number, name and districts, never the state; `stats`, `records` and profile-only `export` at most; the phone app refuses them); ending a viewer's districts; giving `stats` or `records` (one owner) and an export right (a second owner confirms it on the grant itself, `desk_grant`: S58); binding the first computer; ending: end the grant with a reason, revoke every computer, close series; what the person is told |
 | `lost-computer-or-drive.md` | First fifteen minutes: end the grant, revoke the computer (its datasets become unopenable), note save IDs believed on a lost drive. Then: `affected-households` for each; the breach page's steps: affected people told without delay, a detailed report to the Data Protection Board within 72 hours (desktop-access-control section 6); the lawyer confirms the duty and the wording (OQ-37). An encrypted drive and a protected file are recorded as such; a plain file is treated as read |
 | `grant-renewal-review.md` | Monthly sweep of grants expiring within 30 days; read the holder's register (runs, saves, purposes, plain saves, open notices); renew, narrow or end; ask for deletion of unneeded saves |
 | `close-desk-access.md` | At the census closing date (C01, D15): stop new series; end every grant on the date set by the retention decision; ask every holder to delete saves and report them; revocation leaves datasets unopenable; keep the register and audit as the retention decision says |
@@ -88,14 +88,14 @@ Reached through them (TESTED before this stage starts): `audit_event` with its i
 
 ## Files and modules
 
-- `server/app/modules/reports/audit_search.py`, `register.py`, `server/app/modules/desk/grants/review_check.py`, `server/app/modules/owners/digest_desk.py`, `server/migrations/versions/` (config row), `server/tests/reports/`, `server/tests/desk/`.
+- `server/app/modules/reports/audit_search.py`, `register.py`, `server/app/modules/desk/grants/review_check.py`, `server/app/modules/owners/digest_desk.py`, `server/migrations/versions/` (config row, one column grant), `server/tests/reports/`, `server/tests/desk/`.
 - `data/reference/permissions/routes.yaml` (two entries), `data/reference/audit/actions.yaml` (`desk.register_read`; `audit.searched` is S33's).
 - `apps/desktop/renderer/screens/owner/` (`AuditSearch.tsx`, `ExportRegister.tsx`, `GrantReview.tsx`), the desktop language files, `apps/desktop/tests/e2e/owner/`.
 - `ops/desk/affected-households`, `ops/scripts.yaml`, `ops/runbooks/desk/` (four pages), `ops/runbooks/data-breach.md` (two lines), `ops/routine-calendar.md`.
 
 ## Database changes
 
-No table. Reads through `census_reader` `audit_event`, `desk_grant`, `export_series`, `desk_export_run`, `desk_file_save`, `desk_file_erasure_notice` (grants given by S58, S64 and S66), and `desk_computer` (label, platform, bound and revoked times only) through the writing pool; the renewal check reads `desk.register_read` entries on the primary. If the timing run needs an index on `audit_event` beyond S33's, it is added here as an additive index, with the measurement. `config`: `desk.review_hours` 24; `desk.audit_page` 100; `desk.audit_max_days` 92 (engineering defaults). Phone database: none.
+No table. The audit search uses the reading login, not the desk login, because `audit_event` is on the standby like every table (PA-51; engineering default). Reads through `census_reader`: `audit_event`, `desk_grant`, `export_series`, `desk_export_run`, `desk_file_save`, `desk_file_erasure_notice` (grants given by S58, S64 and S66), and `desk_computer` (label, platform, bound and revoked times only) through the writing pool; the renewal check reads `desk.register_read` entries on the primary, so that a lagging standby never refuses an owner who has just read the register; for it, `census_desk` gains SELECT on the `at`, `actor_id`, `action` and `subject_id` columns of `audit_event` only (engineering default; S58's grant-list test updated). If the timing run needs an index on `audit_event` beyond S33's, it is added here as an additive index, with the measurement. `config`: `desk.review_hours` 24; `desk.audit_page` 100; `desk.audit_max_days` 92 (engineering defaults). Phone database: none.
 
 ## API changes
 
@@ -221,5 +221,6 @@ Both: `client: desk`, desk process only, the one permission check, state scope, 
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): audit search on the reading login; stale approval kind name removed.
 - 2026-12-21, planning session, no code: pointer updated: the export right's second-owner confirmation is recorded on `desk_grant` (S58), not an approval kind; ADR-0027 dropped from Read first.
 - 2026-12-21, planning revalidation (no code): the digest's desk section bounded to at most 3 queries a day and silent when idle; viewers in the access page and the permission tests; tests and two criteria added.

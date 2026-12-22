@@ -21,7 +21,7 @@ Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 - Routes `GET /v1/reports/areas/{area_id}/households`, `GET /v1/reports/records/{household_id}`, `GET /v1/reports/freshness`, replacing S48's reserved handler for the record route.
 - The field-group allow-list `server/app/modules/reports/fields.py`, used for every row and version this stage returns (and later by S62 to S64).
 - The desk reports router, cursor helpers and the per-page audit.
-- The desk reading alarm, counted in the desk process at read time and raised through S41's owner alert; no job and no change to S41's alarms job.
+- The desk reading alarm, counted in the desk process at read time and raised through S41's owner alert by one queued worker job when it fires; no scheduled job and no change to S41's alarms job.
 - Screens: Home (freshness and area counts), Records (area tree and household list), Household detail (people, versions); the freshness line component; the area picker over the bundled place list.
 
 **Out of scope.**
@@ -62,20 +62,20 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
 4. **Record detail** query: household, its persons, its household and person versions ordered by ledger number; each version reduced to its changed field codes and, for allowed groups, the values.
 5. **Freshness** query: reader head, the time of that ledger entry, the reader kind, replay lag on a standby, `daily_total`'s latest `refreshed_at`, the report summaries' `refreshed_at` where switched on, and `daily_total` figures for each of the person's assignment areas.
 6. **Audit**: `desk.records_listed` per page (subject the area; detail: status filter, order, returned household IDs, and `named_rows`, the count of rows carrying a name; marked `alarm: desk_reading`); `record.read_named` per detail (subject the household; detail `client desk`, computer ID; marked `alarm: desk_reading`). No audit for freshness.
-7. **Reading alarm** `server/app/modules/reports/alarms.py`, in the desk process (which runs as one instance, S58): a per-member count of named rows in a sliding hour of one-minute buckets, adding 1 for each household opened and `named_rows` for each list page as the answer is sent. The first time a member reads after the process starts, the count is seeded by one indexed audit query over that member's entries marked `alarm: desk_reading` in the last hour, so a restart loses nothing. Past `desk_reading_alarm_per_hour` the process raises S41's `reading_alarm` with `client desk`, once per member per hour; `census_desk` gains INSERT on the one table S41's alert function writes, and nothing else (S58's grant-list test updated). No job, no schedule: with no desk reads, 0 queries. The mark `alarm: desk_reading` differs from the phone's `alarm: reading`, so S41's phone rule never counts desk reads.
+7. **Reading alarm** `server/app/modules/reports/alarms.py`, in the desk process (which runs as one instance, S58): a per-member count of named rows in a sliding hour of one-minute buckets, adding 1 for each household opened and `named_rows` for each list page as the answer is sent. The first time a member reads after the process starts, the count is seeded by one indexed audit query, through the reading login, over that member's entries marked `alarm: desk_reading` in the last hour, so a restart loses nothing. Past `desk_reading_alarm_per_hour` the process queues one worker job `desk.owner_alert` (alarm kind, member ID and count; `unique_key` of kind, member and hour), and the worker calls S41's `raise_owner_alert` with `reading_alarm` and `client desk`, once per member per hour (PA-51: `send_notice` writes several tables, which the desk login must not reach). `census_desk` gains INSERT on `job`, and nothing else (S58's grant-list test updated). No schedule: with no desk reads, 0 queries and 0 jobs. The mark `alarm: desk_reading` differs from the phone's `alarm: reading`, so S41's phone rule never counts desk reads.
 8. **Place list on the desktop**: `tools/load-places build-bundle --format json` writes `apps/desktop/resources/places.json` for the variant; the desktop's place search is S14's `search.ts` logic copied into `renderer/places/` with S14's test cases.
 9. **Screens**, the freshness line component and the area picker; bridge operations `records.list`, `records.get`, `freshness.get`; keys under `desk.records.*`, `desk.household.*`, `desk.freshness.*`, `desk.words.*`.
 10. **Tests, contract, routes and documents.**
 
 ## Files and modules
 
-- `server/app/modules/reports/` (`fields.py`, `desk_router.py`, `households.py`, `record.py`, `freshness.py`); `alarms.py`; `server/tests/reports/`.
+- `server/app/modules/reports/` (`fields.py`, `desk_router.py`, `households.py`, `record.py`, `freshness.py`); `alarms.py`; `server/app/worker/jobs/desk_owner_alert.py`; `server/migrations/` (one grant); `server/tests/reports/`.
 - `apps/desktop/renderer/screens/` (`home/`, `records/`, `household/`), `renderer/components/freshness-line/`, `area-picker/`, `renderer/places/`, `apps/desktop/resources/places.json`; `main/ipc.ts`; `renderer/i18n/`; `apps/desktop/tests/`.
 - `data/reference/permissions/routes.yaml`; `data/reference/audit/actions.yaml`; `docs/contracts/reports-v1.md`; `tools/load-places/`.
 
 ## Database changes
 
-None: no table or column. `config` rows: `desk_page_max` 200, `desk_page_default` 100, `desk_reading_alarm_per_hour` 2000 (engineering defaults). If the household list misses its limit on `analytics-30l`, the keyset indexes of S48's contract (for Q26) are added as an additive migration created concurrently, and the result recorded.
+No table or column. One grant: `census_desk` INSERT on `job` (activity 7). `config` rows: `desk_page_max` 200, `desk_page_default` 100, `desk_reading_alarm_per_hour` 2000 (engineering defaults). If the household list misses its limit on `analytics-30l`, the keyset indexes of S48's contract (for Q26) are added as an additive migration created concurrently, and the result recorded.
 
 Phone database: none.
 
@@ -132,7 +132,7 @@ All `client: desk`, desk process, reader pool, `desk_load light`. Errors use S01
 | Speed | Runner, `analytics-30l` | A page of 200 in the largest taluk and a detail each under 1 s, 5 runs |
 | Screens | Component, screenshot matrix, end to end on the local stack | 3 screens × five states × 2 languages × 2 themes × 3 sizes and 200 percent zoom; keyboard-only browsing from Home to a household and back |
 | i18n | CI | Identical keys in en and kn; 0 hard-coded strings |
-| Alarm without a job | Interface | The alarm fires from the desk process with S41's job stopped; after a desk process restart mid-hour, 1,500 rows before and 501 after raise one alarm; with no desk reads for 30 minutes, 0 audit queries for the alarm |
+| Alarm without a job | Interface | The alarm fires from the desk process with S41's job stopped; after a desk process restart mid-hour, 1,500 rows before and 501 after raise one alarm; with no desk reads for 30 minutes, 0 audit queries and 0 jobs for the alarm; an alarm queues exactly 1 `desk.owner_alert` job, and `census_desk` is refused INSERT on `announcement` |
 | Restore cursor | Recovery suite | A cursor made before an epoch change answers `bad_cursor`; page 1 after it returns the new epoch |
 | Server times | Component | With the computer's clock 3 hours off, every time shown equals the server's `as_of` |
 | One count per list | Interface | Paging 10 pages of a taluk runs the count once; `total` null on pages 2 to 10 |
@@ -169,7 +169,7 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 - [X] On `analytics-30l`, a page of 200 in the largest taluk and a household detail each answer in under 1 second on each of 5 runs on the standby. Stand-in: `analytics-1l` on the standard CI runner with the same limits. Gate G4.
 - [X] On the hosted test environment with its standby, Home's ledger number trails the primary by no more than the recorded replay lag. Stand-in: the compose standby. Gate G4.
 - [F] A desk user with real-size synthetic data walks from Home to a village and opens 5 households by keyboard alone in Kannada, and an owner sees their 5 opens in the audit trail. Gate G4.
-- [A] The reading alarm fires from the desk process with S41's alarms job stopped, survives a desk process restart (1,500 rows before and 501 after raise 1 alarm), costs 0 queries while nobody reads, and 150 desk opens raise 0 phone reading alarms.
+- [A] The reading alarm fires from the desk process with S41's alarms job stopped, through exactly 1 queued worker job, survives a desk process restart (1,500 rows before and 501 after raise 1 alarm), costs 0 queries while nobody reads, and 150 desk opens raise 0 phone reading alarms.
 - [A] A cursor from before an epoch change answers `bad_cursor`, paging 10 pages of a taluk counts its total once, and with the computer's clock 3 hours off every time shown equals the server's.
 
 ## Completion conditions
@@ -221,5 +221,6 @@ Fixtures: `analytics-1l`, `analytics-30l` (S48 recipe), `desk-world` (S58), S14'
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): the owner alert goes through one queued worker job.
 - 2026-12-21, planning session, no code: the ledger number is shown on screens as "update number" (four places in UI and UX).
 - 2026-12-21, planning revalidation (no code): the reading alarm moved from S41's job into the desk process (no job, no queries when unused); cursors carry the epoch; the list total counted once; server times only; tests and two criteria added.

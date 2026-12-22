@@ -18,7 +18,7 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 
 - Development, a test copy that mirrors live, and live. All hosting in India. Real family data only on live.
 - No credential in the repository or in CI logs. Names only, in `ops/env/` and `ops/secrets-inventory.md`; values in the host's and CI's secret stores.
-- The server is one container image, run as the API, the worker and the migration job. No orchestrator. The compose file is for local work and CI only.
+- The server is one container image, run as the API, the worker and the migration job. No orchestrator. On test and live, a live compose file (`ops/compose/live.yaml`) runs it on a plain Linux server set up by `ops/deploy/provision`, with no database and no store in it; a second compose file, with both, is for local work and CI (PA-50, ADR-0054).
 - The release database login is used only for migrations.
 - Technical-team access: named personal accounts, two-step sign-in on every provider, database access only through a logged route.
 
@@ -28,7 +28,7 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 - Targets: lose no more than 5 minutes of data; be running again within 4 hours.
 - The nightly copy is dumped from an exported snapshot. Its manifest holds the highest ledger number in that snapshot. The secured marker is published only from the manifest, after the stored copy is read back and its checksum matches.
 - The standby database and the off-site copy are never cost-cutting targets.
-- After any restore of a primary, the API and the worker stay stopped; the restore is recorded (`ops/sync/record-restore`, or S44's restore commands); the ledger epoch is raised first, with the floor from that record (sync-protocol section 10); then the erasure list is applied again, reconciliation runs and the smoke test passes, and only then does the system reopen.
+- After any restore of a primary, the API and the worker stay stopped; the restore is recorded (`ops/sync/record-restore`, or S44's restore commands); grants, function owners and triggers are checked against a database migrated from empty and the chain is verified (PA-51); then the ledger epoch is raised, with the floor from that record (sync-protocol section 10); then the erasure list is applied again, reconciliation runs and the smoke test passes, and only then does the system reopen.
 
 ## The restore drill
 

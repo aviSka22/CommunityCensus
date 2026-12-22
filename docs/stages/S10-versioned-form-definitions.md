@@ -67,7 +67,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 3. Migration: the five tables, their triggers, `member.form_test_group`, the sequence `form_change_seq`, two `config` rows. Update the data dictionary in the same commit.
 4. The validator (`server/app/modules/forms/validate.py`), with one named error code per rule below.
 5. The publish functions and the operator commands: `validate`, `load`, `publish`, `withdraw`, `test-group`, `sheet` (prints a version as a table in both languages for the committee), `load-base` (run by the migration job: loads version 1 when `form_version` is empty). Each change writes one audit entry.
-6. The live guards: the start-date lead cannot be under 48 hours on live; a version holding any placeholder, a notice not marked reviewed, or any Kannada question, option or sub-community label not marked reviewed by `tools/i18n mark-reviewed`, can be loaded on live only as withdrawn. The form files are added to `tools/i18n/sources.yaml` (PA-26).
+6. The live guards: the start-date lead cannot be under 48 hours on live; a version holding any placeholder, a notice not marked reviewed, or any Kannada question, option or sub-community label not marked reviewed by `tools/i18n mark-reviewed`, can be loaded on live only as withdrawn. The form files are added to `tools/i18n/sources.yaml` (PA-26). The review steps in `data/reference/forms/README.md` require, from S11 on, a passing screenshot-matrix run of the Form preview on that file before it is published (PA-52).
 7. The route `GET /v1/reference/forms`: registry entry, OpenAPI snapshot, interface tests.
 8. The projector check: a form version that is missing or not in `form_version` makes the submission held as `unreadable`, detail `form_version_unknown`.
 9. Register the Phase 1 fixed form. Read the number S07 wrote into its records. If it is 1, nothing more is needed: those records are version 1 records in which the member questions are absent, which is what "not asked" means. If it is another number, load a row for it with status `withdrawn`. Consent notice version 1 is loaded with the wording of S07's fixed consent screen, so the notice version 1 that Phase 1 records carry keeps its meaning.
@@ -225,7 +225,7 @@ No release screen changes. The self-check screen in test builds gains one line. 
 - `docs/decisions/`: a new record for the form definition format, version 1, extending ADR-0014.
 - [data-model.md](../architecture/data-model.md) section 8: the phone tables `form_definition` and `form_state`.
 - `.claude/rules/forms-collection.md`: the operator commands and the review steps for a form file.
-- `data/reference/forms/README.md`. `docs/FIELD-VERIFICATION.md`: the [F] and [X] rows.
+- `data/reference/forms/README.md` (the review steps, with the matrix pass). `docs/FIELD-VERIFICATION.md`: the [F] and [X] rows.
 
 ## Handoff
 
@@ -276,4 +276,5 @@ No release screen changes. The self-check screen in test builds gains one line. 
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-52): a form file needs a passing screenshot-matrix run before publishing.
 - 2026-12-21, planning session, no code: desktop-foundation review (PA-43): the placeholder notice names the desk purposes. (A district question and analysis groups added earlier the same day were removed again at the owner's request; groups live with the desktop, PA-42.)

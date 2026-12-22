@@ -53,7 +53,7 @@ Each has a stated purpose, works in both languages, both themes and every text s
 | Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time |
-| Records | Review row, record summary, stacked record comparison (two records one above the other, differences marked) |
+| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (two records one above the other, differences marked) |
 | People | Photo or initials |
 | Map | District and taluk shapes, legend with patterns |
 
@@ -81,18 +81,21 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 
 Three answer words are fixed in both languages and never mixed: Not asked, Not answered, Not said.
 
+One pair of words is used everywhere for a leader's action on a member's access: the buttons "Pause access" and "Restore", and the state "Paused". Not "Stop" or "Switched off" (PA-44, PA-52).
+
 ## 7. Forms on screen
 
 - The label sits above the field and stays visible. Hint text is never the label. A required question says "required" in words.
 - The questions of a step are in one scroll. After a one-tap answer the screen moves to the next unanswered question.
-- Up to seven choices show as large rows. Longer lists use the searchable picker.
+- Up to seven choices show as large rows. Longer lists use the searchable picker. In a member card, relation opens a list sheet and gender shows as short chips (PA-52).
 - Number questions open the number keypad. Names accept any script, with autocorrect off.
 - Date of birth or age: age first, with optional day, month and year boxes. The phone's own date picker is not used, because it follows the phone's language.
 - Next is always enabled. Tapped with problems, it scrolls to the first one, shown beside its question in words with an icon, and spoken to a screen reader. A format check runs when the member leaves a field. Soft checks appear as one sheet on Next and can be passed with one tap.
 - The main button stays above the keyboard.
-- Nothing is selected in advance except: the place remembered from the last household; on each member row, gender where the relation implies it and "lives here"; and "Who is answering", set to the head when the head is 18 or over. Each preset is visible and changes with one tap. No other answer is preset (PA-39).
+- Nothing is selected in advance except: the place remembered from the last household; on each member card, gender where the relation implies it and "lives here"; and "Who is answering", set to the head when the head is 18 or over. Each preset is visible and changes with one tap. No other answer is preset (PA-39).
 - The first question of a household is "Where are you meeting this family?" (at their home, or somewhere else). It replaces the tick on Review (PA-39).
-- Members are one compact row per person on one screen (name, relation, gender, age), with the age-dependent questions under each row. The sub-community list is one list of large rows, last used first, even past seven choices. Optional questions come last (PA-39).
+- Members are one card per person on one screen (PA-52): the name at full width, relation from a list sheet, gender as short chips, age on the number keypad, and that person's other questions below. Only one card is open at a time. A finished card folds to one line (name, relation, age, a tick) and reopens on a tap.
+- The sub-community list is one list of large rows, last used first, even past seven choices. Optional questions come last (PA-39).
 - Each form step has a help "?" beside its header, opening a short help topic (S50, PA-39).
 - Changing an answer from Review returns to Review.
 - A double tap on Save makes one record. The Saved screen says thank you and shows the member's own count of households (PA-39).
@@ -118,4 +121,13 @@ Three answer words are fixed in both languages and never mixed: Not asked, Not a
 
 ## 10. The screen checklist
 
-Every stage that adds or changes a screen must show, as [A] criteria: all five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent scale with nothing clipped, in the screenshot matrix (taken on development or preview builds, where screen protection is off; protection itself is proven on a production build in S19, PA-26); every control named for screen readers; every target at least 48 by 48; works offline where the screen map says so; its entry in the screen map updated.
+Every stage that adds or changes a screen must show, as [A] criteria: all five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent scale with nothing clipped, in the screenshot matrix (taken on development or preview builds, where screen protection is off; protection itself is proven in S19 on a CI-only preview build that turns it on, and S29 checks the production build; PA-26, PA-49); every control named for screen readers; every target at least 48 by 48; works offline where the screen map says so; its entry in the screen map updated.
+
+**The matrix** (PA-52). A page entry is a screen, a state and a fixture, opened through a test-build route that forces the state.
+
+- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large.
+- The probe's three counts are 0 on every page: texts clipped, targets under 48 by 48, and words broken across lines.
+- Leaders' screens are also captured at 320 by 568, Extra large, Kannada. The small profile is an Android 7 (API 24) image with 2 GB of memory.
+- A change to `kn.json`, or to any file in `data/reference/forms/`, runs the matrix (S11's Form preview for a form file).
+
+**The session looks.** Nobody else looks at a screen during the build. Before a stage is TESTED, the session opens each new screen's Kannada, Light picture at Normal and at 200 percent, and records pass or fail on five points in Progress notes: the right screen; nothing overlapping or hidden; every glyph drawn; the main button visible; the wording matches the stage.

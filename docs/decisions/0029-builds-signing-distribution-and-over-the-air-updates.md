@@ -12,6 +12,7 @@
 - One stage before the pilot build owns variants, signing, version numbers, the build archive and the update channel (PA-07). The update client, its channel and its signing certificate are compiled into every build from S01.
 - Over-the-air updates carry wording and small fixes only. They are signed, staged and can be rolled back. The publish job refuses an update whose database version or byte-format version differs from the build it targets.
 - Build service: Expo's build and update service, with a local build path kept working in CI.
+- Changed 2026-12-22 (PA-49): CI builds by the local path; the build service is optional and no stage needs its account.
 - Every released build is archived with its source maps and checksum.
 
 ## Reason

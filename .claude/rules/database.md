@@ -21,6 +21,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 ## The ledger
 
 - The next number and the previous entry's hash are taken while holding a lock on the single `ledger_head` row. Never use a sequence for ledger numbers. A transaction that may write an audit entry takes the audit lock before the ledger lock (PA-35; `docs/architecture/data-model.md` section 3).
+- **Lock order**, for every transaction: request row, household rows in ID order, audit lock, ledger head. An applier reads the rows it changes under the household lock (PA-51).
 - Each entry stores its own hash. A restore that moves the head back raises the ledger epoch.
 
 ## The register
@@ -36,12 +37,13 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 ## Logins
 
 - The application login cannot delete rows, empty tables or change structure. A separate release login runs migrations. Neither is a superuser, and CI runs migrations as a non-superuser.
-- From S58 a reading login, `census_reader`, serves the desktop: SELECT only, no submission bytes, a statement timeout (ADR-0048). Large indexes on live tables are built `CONCURRENTLY`, one per migration; the release login may drop only an invalid index left by its own failed concurrent build (S63).
+- From S58 a reading login, `census_reader`, serves the desktop: SELECT only, no submission bytes, a statement timeout (ADR-0048). The desk process writes through `census_desk`, on the desk tables and by the grants listed in S58; two later grants are on shared tables: INSERT on `job` (S61) and SELECT on four columns of `audit_event` (S69). Large indexes on live tables are built `CONCURRENTLY`, one per migration; the release login may drop only an invalid index left by its own failed concurrent build (S63).
 
 ## Changing structure
 
 - Forward only; additive: new tables, columns, indexes and summaries. Hand-written Alembic migrations whose downgrade raises an error.
-- Existing tables are not reshaped. If reshaping seems unavoidable, stop and raise an open question.
+- A committed revision file is never edited, renamed or deleted; a mistake is fixed by a new revision. There is exactly one head. CI checks both (PA-51).
+- Existing tables are not reshaped. If reshaping seems unavoidable, follow rule 5 of ROADMAP's "How work proceeds": take the simplest additive option that keeps every record and record it in OPEN-QUESTIONS.
 - Every migration updates `docs/data-dictionary.md` in the same commit. CI fails if it does not.
 - A release that touches tables is first run against last night's backup on a restore target, and a restore point is marked before it runs live. Real data is never restored to a test server.
 - Reference data (areas, sub-communities, form versions, questions, options) is versioned and retired, never removed.

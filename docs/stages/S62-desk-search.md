@@ -23,7 +23,7 @@ Requirement codes delivered here: RP3 (record search part); supports PA-40 and m
 - The route's registry entry under `records.search`, whose cells S58 switched on.
 - The proof indexes S48 recorded for Q22 to Q25, as migrations, if any is not yet present.
 - The desktop Search screen with its states, keyboard use and both languages.
-- Audit `records.search` per page with the kind, never the terms; result pages counted by the desk reading alarm; the desk search alarm, counted in the desk process like S61's (no job).
+- Audit `records.search` per page with the kind, never the terms; result pages counted by the desk reading alarm; the desk search alarm, counted in the desk process like S61's (no scheduled job).
 
 **Out of scope.**
 
@@ -69,7 +69,7 @@ Reached through them (TESTED before this stage starts): the desk process, `censu
    - `village`: households with `village_id` equal, keyset on `household_id`.
 5. **Paging.** Pages of 50. The cursor is opaque and signed by the desk process: (score, household ID) for `name`, household ID for the others. It carries the kind and a hash of the terms, never the terms; a cursor used with other terms is refused.
 6. **Route** `POST /v1/reports/records/search` in the desk reports router; registry entry with `client: desk`; OpenAPI snapshot; the contract's entry changed from reserved to built.
-7. **Audit, alarms and logs.** One `records.search` entry per page: kind, area ID if given, result count, the page's household IDs, ledger head, and `named_rows` (the page's rows, each carrying a head's name), marked `alarm: desk_reading` so S61's reading alarm counts them. A page after the first is marked `continued`. The desk search alarm is counted in the desk process by S61's `alarms.py` (seeded from the last hour's `records.search` first-page entries after a restart; no job, 0 queries while nobody searches): more than `desk_search_alarm_per_hour` (100) searches by one member in an hour, counting first pages only; S41's alert kind with `client desk`, not repeated within the hour (desktop-access-control section 5). Request bodies are excluded from access logs and error reports by the desk process's log filter (a test proves it).
+7. **Audit, alarms and logs.** One `records.search` entry per page: kind, area ID if given, result count, the page's household IDs, ledger head, and `named_rows` (the page's rows, each carrying a head's name), marked `alarm: desk_reading` so S61's reading alarm counts them. A page after the first is marked `continued`. The desk search alarm is counted in the desk process by S61's `alarms.py` (seeded from the last hour's `records.search` first-page entries after a restart; no scheduled job, 0 queries while nobody searches; raised through S61's queued job `desk.owner_alert`): more than `desk_search_alarm_per_hour` (100) searches by one member in an hour, counting first pages only; S41's alert kind with `client desk`, not repeated within the hour (desktop-access-control section 5). Request bodies are excluded from access logs and error reports by the desk process's log filter (a test proves it).
 8. **Desktop main process** `apps/desktop/main/reports/search.ts`: one bridge call `search(kind, terms, areaId?, cursor?)`; sends the body; never writes terms to disk or logs; drops the last terms on idle lock and session end.
 9. **Search screen** `apps/desktop/renderer/screens/search/`: kind tabs, the field for each kind, the optional area picker, results table, paging, states; wording keys in `en.json` and `kn.json`.
 10. **Tests and timings** (below), the CI job on `analytics-1l`, and the documents.
@@ -91,7 +91,7 @@ Phone database: none.
 
 | Route | Class, action | Request body | Answer | Errors | Repeat key, audit |
 | --- | --- | --- | --- | --- | --- |
-| `POST /v1/reports/records/search` | `role`, `records.search`, area; `client: desk`; grant right `records` | `kind` (`name`, `mobile`, `reference`, `village`); `terms` (text, 1 to 100 characters; for `village` an area ID); `area_id` (optional, for `name` and `mobile`); `cursor` (optional) | `items[]` (at most 50): `household_id`, `reference`, `head_name`, village, hobli, taluk and district IDs and names, `status`, `people`, `mobile_last4` (only for a household whose contact consent is yes, else null), `matched` (person ID, position, name, relation code; `name` kind only), `score` (`name` kind only); `next_cursor` or null; `ledger_no`, `read_at` | 400 `bad_kind`, `bad_terms`, `bad_cursor`; 403 `not_allowed`, `wrong_client` and S58's lock refusals, `grant_right_missing`; 404 `area_not_found`; 422 `too_broad`, `not_a_village`; 429 `try_later` with `retry_after_seconds`; 504 `query_timeout` | A read; no repeat key. Audit `records.search` per page: kind, area ID, count, household IDs |
+| `POST /v1/reports/records/search` | `role`, `records.search`, area; `client: desk`; grant right `records` | `kind` (`name`, `mobile`, `reference`, `village`); `terms` (text, 1 to 100 characters; for `village` an area ID); `area_id` (optional, for `name` and `mobile`); `cursor` (optional) | `items[]` (at most 50): `household_id`, `reference`, `head_name`, village, hobli, taluk and district IDs and names, `status`, `people`, `mobile_last4` (only for a household whose contact consent is yes, else null), `matched` (person ID, position, name, relation code; `name` kind only), `score` (`name` kind only); `next_cursor` or null; `ledger_no`, `read_at` | 400 `bad_kind`, `bad_terms`, `bad_cursor`; 403 `not_allowed` and S58's lock refusals, `grant_right_missing`; 404 `area_not_found`; 422 `too_broad`, `not_a_village`; 429 `try_later` with `retry_after_seconds`; 504 `query_timeout` | A read; no repeat key. Audit `records.search` per page: kind, area ID, count, household IDs |
 
 - A POST is used so terms never appear in a URL, a proxy log or browser history. The answer never carries a full mobile number, a birth date, coordinates or a name key.
 - A household is listed once even when several of its people match; `matched` names the best match.
@@ -123,7 +123,7 @@ Phone database: none.
 | Test | Level | Expected |
 | --- | --- | --- |
 | Normalisers | Unit, pytest | Kannada digits, `+91`, `0` prefix and spaces give the same 10 digits (8 cases); a bad reference and an empty name key are refused |
-| Kannada and English together | Interface on a 10,000-household synthetic set | For each of 40 synthetic name pairs from `pairs-v1.csv` written once in Kannada and once in Latin letters, a search with either spelling returns both households |
+| Kannada and English together | Interface on a 10,000-household synthetic set | For each of 40 synthetic name pairs from `pairs-v1.csv` written once in Kannada and once in Latin letters, a search with either spelling returns both households for at least 36 of the 40 (S37 guarantees 9 in 10) |
 | Name ranking | Interface | Exact key first; a one-letter difference ranks above an unrelated name; scores below 0.45 never returned |
 | Mobile, reference, village | Interface | Exact rows only, compared with a brute-force query (0 differences) for 20 terms of each kind |
 | Area limit | Interface | A taluk admin's search never returns a household outside their areas (0 of 500 random searches) |
@@ -153,7 +153,7 @@ Phone database: none.
 
 ## Acceptance criteria
 
-- [A] Each of the 40 Kannada and Latin name pairs is found by either spelling (40 of 40), and no result has a similarity below 0.45.
+- [A] At least 36 of the 40 Kannada and Latin name pairs are found by either spelling (S37's matcher guarantees 9 in 10; PA-49), the missed pairs are listed, and no result has a similarity below 0.45.
 - [A] Mobile, reference and village searches return exactly the brute-force rows for 20 terms each (0 differences), and paging to the end repeats and misses 0 households.
 - [A] 0 of 500 random searches by area-limited callers return a household outside their areas.
 - [A] Generated permission tests pass for every role, a caller without the `records` right, a phone session's token (`sign_in_required`) and the five special callers, with 0 differences from `actions.yaml`.
@@ -218,5 +218,6 @@ Phone database: none.
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49, PA-51): 36 of 40 name pairs, stale error name removed, alarm job.
 - 2026-12-21, planning session, no code: a phone session is now refused as an unknown token (`sign_in_required`), since desk sessions live in their own table (S60) and `wrong_client` no longer exists; criterion wording changed accordingly, nothing weakened.
 - 2026-12-21, planning revalidation (no code): the opening-alarm criterion corrected from 301 to 2,001 (an error left from an earlier threshold, not a weakening: the threshold is 2,000 in desktop-access-control section 5); the search alarm moved into the desk process; the settled mobile-search rule written out; viewer row; tests and one criterion added.

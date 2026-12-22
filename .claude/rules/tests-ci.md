@@ -5,6 +5,7 @@ paths:
   - "apps/mobile/**/__tests__/**/*"
   - "apps/mobile/e2e/**/*"
   - "tools/**/*"
+  - "tests/**/*"
   - ".github/**/*"
   - "docs/test-records/**/*"
   - "docs/architecture/test-strategy.md"
@@ -51,8 +52,12 @@ The levels, tools and where each test runs are in `docs/architecture/test-strate
 - Write actual results in the stage file: the criterion, pass or fail, the measured value, the command and CI run or the device and person, and the date. "Expected to pass" is not a result.
 - TESTED and ACCEPTED mean exactly what `docs/ROADMAP.md` says; that is their only definition. Every [F] and [X] criterion is entered in `docs/FIELD-VERIFICATION.md`, under its gate, where a person records its result.
 - TESTED never means verified on real phones. Say so wherever a reader might assume it.
-- A test is never weakened, skipped or deleted to make a stage pass. If a test is wrong, say why in the stage file.
-- A failed [F] or [X] check opens a fix rated by the severity table below. Severity 1 and 2 fixes come before any new stage.
+- A test is never weakened, skipped or deleted to make a stage pass, and no limit, timeout or retry count is loosened for that purpose. If a test is wrong, say why in the stage file. A session never rewords a criterion it fails. CI fails when a skip marker appears or the number of tests falls, unless a committed list gives the reason (S01).
+- One result line per [A] criterion, in the stage file's Progress notes: `A<n> | pass or fail | value | command | commit | CI run | date`. CI logs expire, so the value and the commit are written down.
+- Every bug fix comes with a test that failed before the fix. Bugs found and not yet fixed go in PROGRESS under "Open defects" with a severity; that list is never archived.
+- Flaky tests: only an emulator's start-up or an install may be retried, once, and the retry is logged. A test that passes on a second run is a defect to find, not a pass. No test of sync, storage, permissions or security is ever set aside.
+- Advisories during the build: a patch or minor update inside the current SDK goes in its own commit with the full suite. If the fix needs a new SDK, a dated allow entry is written and the upgrade waits for S29 or S54 (ADR-0028).
+- A failed check opens a fix rated by the severity table below. Severity 1 and 2 fixes come before any new stage. While no real data exists, a session fixes them without asking (PA-48).
 
 ## The release gate
 
@@ -64,7 +69,7 @@ The list is `docs/architecture/test-strategy.md` section 6; S29 writes it into `
 | --- | --- | --- |
 | 1 | A record lost, or data seen by someone who should not see it | Release stopped or fixed the same day. Owners told. |
 | 2 | Collection or sync blocked for many members | Fixed within a day |
-| 3 | Anything else | Next weekly release |
+| 3 | Anything else | Next weekly release; during the build, before the phase's last stage is TESTED |
 
 ## Commands
 

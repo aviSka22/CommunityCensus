@@ -11,7 +11,8 @@ This file is an index. It holds no status, history, dates or stage detail. Hard 
 | `docs/master-plan.md` | What is being built. Its text is never rewritten. |
 | `docs/plan-amendments.md` | Every change to the master plan, with the reason. It wins where it differs. |
 | `docs/ROADMAP.md` | The order of stages, each stage's status, the status words, the release gates |
-| `docs/PROGRESS.md` | Current position, work in progress, the newest handoff note |
+| `docs/PROGRESS.md` | The build branch, current position, next action, open defects, what waits for the owner, the newest handoff note |
+| `docs/PLANNING-SIGNOFF.md` | The record of the final planning sign-off, and everything that needs the owner in person |
 | `docs/stages/SNN-*.md` | One stage: activities, tables, routes, screens, tests, criteria, progress notes |
 | `docs/architecture/` | Designs shared by several stages. Start at `system-overview.md`. |
 | `docs/decisions/` | Why each decision was made and what was rejected |
@@ -31,13 +32,13 @@ This is the one table of homes. A decision record states its decision in a few l
 ## Before starting work (compulsory, in this order)
 
 1. Read this file.
-2. Read `docs/ROADMAP.md`.
+2. Read `docs/ROADMAP.md`. Its "How work proceeds" is the session routine: the build branch, what "Proceed" means, when to commit and push, and what to do when something cannot pass.
 3. Read `docs/PROGRESS.md`.
 4. Read the stage file you will work on and the documents under its "Read first". No other stage file unless it is a dependency.
 5. Check that stage's dependencies, inputs and stand-ins, acceptance criteria, outstanding activities and open decisions.
 6. Inspect the actual repository (files, tests, git log) before assuming anything is implemented. A document that says "planned" or "started" is never proof that code exists. If documents and repository disagree, the repository is the fact: correct the documents first.
 
-Implementation starts only when the owner's one instruction to start is quoted in `docs/PROGRESS.md`. After that, take stages in roadmap order, each when it is READY, without asking between stages. Stop and ask the owner only for a decision listed in Part A of `docs/OPEN-QUESTIONS.md` or for a severity 1 problem. For anything else, follow the documented default and record what you did.
+Implementation starts only when the owner's instruction to begin Stage 1 is quoted in `docs/PROGRESS.md`; until then "Proceed" starts nothing. After that, take stages in roadmap order, each when it is READY, without asking between stages. The build is unattended (PA-48): do not wait for the owner. Fix what tests find, follow the documented default, and record anything that truly needs him in PROGRESS under "Waiting for the owner", as ROADMAP's rule 5 says.
 
 ## At the end of every session (compulsory)
 
@@ -57,11 +58,12 @@ If a session ends part-way through a stage, preserve the exact stopping point (f
 2. **Nothing is deleted.** Submissions, ledger, history and audit only ever gain rows. A record leaves the counts only through the two-person paths in the plan.
 3. **The server decides access.** Every route is declared in the route registry and passes the one permission check by role and area.
 4. **No real personal data, secrets or keys in the repository.** Tests and examples use synthetic data only. See `.claude/rules/privacy-and-data.md`.
-5. **Stay inside the plan.** Add no feature and no technology that the master plan and its amendments do not contain. No microservices, orchestrator, message broker, second database, live sockets or ready-made sync framework. No reports, filters, charts, downloads or population maps in the phone app; they belong to the desktop application (Phases 7 to 10).
+5. **Stay inside the plan.** Add no feature and no technology that the master plan and its amendments do not contain. Add no approval, confirmation, check or server request that the stage file does not name, and do not rework code outside the stage. No microservices, orchestrator, message broker, second database, live sockets or ready-made sync framework. No reports, filters, charts, downloads or population maps in the phone app; they belong to the desktop application (Phases 7 to 10).
 6. **Never change a decision silently.** If one looks wrong, write it in `docs/OPEN-QUESTIONS.md`, tell the owner, and follow the documents as written. A change takes effect only as a row in `docs/plan-amendments.md`.
 7. **Do not download substitutes** for the Karnataka boundary files or the official place lists. The owner supplies them. Never edit the files in `data/boundaries/`.
 8. **Never claim more than the evidence shows.** TESTED means verified by a session and CI. It never means verified on real phones, deployed or released. Nothing is deployed, uploaded to a store or accepted until a person records that it was.
 9. **Label what you write**: confirmed requirement, approved decision, engineering default, assumption, or unresolved. Use plain language.
+10. **Never bend a check to pass it.** No test is weakened, skipped, deleted or given a looser limit or a longer timeout to get a pass, and a session never rewords a criterion it fails. Record the honest result (`.claude/rules/tests-ci.md`).
 
 When goals conflict, the plan's order decides: never lose a saved record; keep collection simple for the person holding the phone; least access; every action traceable to a person; fewest moving parts.
 

@@ -57,7 +57,7 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 | --- | --- | --- |
 | An outside uptime and heartbeat service, and an alert service that phones two people (D14) | `tools/monitoring-standin/` in the compose stack: it records pings and alerts and raises a missed-heartbeat alert | G1 |
 | Hosted test and live hosts, their TLS certificate, the domain's renewal date (D14) | The compose stack; certificates made per test with chosen expiry dates; a date in `config` | G1 |
-| Store consoles for native crash rates (D2) | None needed: JavaScript errors come through the diagnostics route | G1 |
+| Store consoles for native crash rates (D2) | None needed: JavaScript errors come through the diagnostics route. The session enters the [X] row under G1 and goes on. | G1 |
 | The lawyer's view on the breach page and on families' requests (D3) | The draft follows Part 9 and is marked "draft, awaiting legal review" | G1 |
 | Names and phone numbers of who decides in a breach, and of the person families phone (D6) | Role words in the repository copy. Real names live only in the owners' private copy. | G1 |
 
@@ -85,7 +85,7 @@ Reached through these (not extra dependencies): S01 (structured logging with the
 13. **Operator commands.** `ops/diagnostics/report` (counts by kind, code, build and phone model; stacks resolved with `symbolicate`) and `ops/daily-check` (the numbers under Tests). Each run by a person writes an audit entry, actor type "named technical person".
 14. **Documents.** `ops/runbooks/data-breach.md` (draft), `pilot-family-requests.md`, `monitoring-setup.md`.
 15. **G1 checklist.** `tools/docs/check-field-verification` compares every [F] and [X] criterion of the stage files with the register, in CI. Add the rows of this stage.
-16. **Pre-pilot load check** (PA-35; engineering default). `tools/prepilot-load/`: a plain driver that sends synthetic households from S01's generator through the upload and check-in routes of the hosted test environment, which runs with its synchronous standby; never live. Four runs: `locks` (100 households a second for 10 minutes, the ledger service recording how long its lock was held and waited for), `nightcopy` (the same while S03's nightly copy runs), `trimwave` (every seeded phone checks in after the first secured marker, with S17's trim cap), `restorestorm-small` (a restore, then 300 seeded phones send 3,000 records again). Results go in the run log. S51 repeats all four at full size.
+16. **Pre-pilot load check** (PA-35; engineering default). `tools/prepilot-load/`: a plain driver that sends synthetic households from S01's generator through the upload and check-in routes of the hosted test environment, which runs with its synchronous standby; never live. Four runs: `locks` (100 households a second for 10 minutes, the ledger service recording how long its lock was held and waited for), `nightcopy` (the same while S03's nightly copy runs), `trimwave` (every seeded phone checks in after the first secured marker, with S17's trim cap), `restorestorm-small` (a restore, then 300 seeded phones send 3,000 records again). On the CI stand-in each run must complete with 0 lost and 0 doubled records, and its timings are recorded, not gated; the absolute limits in the criteria are for the hosted run under G1 (PA-49). Results go in the run log. S51 repeats all four at full size.
 
 ## Files and modules
 
@@ -203,13 +203,13 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 - [X] The outside uptime check watches the hosted test and live hosts, and stopping the test API raises a phone call to two people within 5 minutes. Stand-in: the receiver. Runbook: `monitoring-setup.md`, part A.
 - [X] Each nightly job on the hosted hosts has a heartbeat monitor, and a job skipped on test raises an alert. Stand-in: the receiver. Runbook part B.
 - [X] The expiry check reads the real certificate, and the domain's renewal date is entered. Stand-in: test certificates. Runbook part C.
-- [X] Native crash rates for the pilot build can be read in the Play console, and in TestFlight if the Apple account exists. Stand-in: none; JavaScript errors arrive through the diagnostics route.
+- [X] Native crash rates for the pilot build can be read in the Play console, and in TestFlight if the Apple account exists. Stand-in: none, as JavaScript errors arrive through the diagnostics route; the session enters this row under G1 and goes on.
 - [F] The lawyer and one owner have read the breach page draft, and the owners' private copy names who decides, with the 6-hour and 72-hour reports.
 - [F] The person families phone holds the request form, and a test call to the number on the notice reaches them.
 - [A] A retention run removes 100 percent of the seeded `timing` and `measure` rows older than 90 days and 0 younger rows or rows of any other kind (PA-35).
-- [X] Pre-pilot `locks` on the hosted test environment with its synchronous standby: at 100 households a second the ledger lock is held under 15 ms and waited for under 500 ms at the 99th percentile. Stand-in: the compose stack with a standby container. Gate G1 (PA-35).
-- [X] Pre-pilot `nightcopy`: upload's 95th percentile during the nightly copy stays within 20 percent of the same run without it. Stand-in: the compose stack. Gate G1 (PA-35).
-- [X] Pre-pilot `trimwave`: with the trim cap, check-in's 95th percentile is under 1 second. Stand-in: the compose stack. Gate G1 (PA-35).
+- [X] Pre-pilot `locks` on the hosted test environment with its synchronous standby: at 100 households a second the ledger lock is held under 15 ms and waited for under 500 ms at the 99th percentile. Stand-in: the compose stack with a standby container, 0 lost and 0 doubled, timings recorded, not gated. Gate G1 (PA-35).
+- [X] Pre-pilot `nightcopy`: upload's 95th percentile during the nightly copy stays within 20 percent of the same run without it. Stand-in: the compose stack, 0 lost and 0 doubled, timings recorded, not gated. Gate G1 (PA-35).
+- [X] Pre-pilot `trimwave`: with the trim cap, check-in's 95th percentile is under 1 second. Stand-in: the compose stack, 0 lost and 0 doubled, timings recorded, not gated. Gate G1 (PA-35).
 - [X] Pre-pilot `restorestorm-small`: after a restore, 300 seeded phones send 3,000 records again; 0 lost, 0 doubled, and PostgreSQL counts 0 deadlocks. Stand-in: the compose stack. Gate G1 (PA-35).
 
 ## Completion conditions
@@ -223,7 +223,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 - `docs/data-dictionary.md` (`diagnostic_event`, the `config` keys). The OpenAPI snapshot (one route).
 - `ops/runbooks/data-breach.md`, `pilot-family-requests.md`, `monitoring-setup.md`; `ops/secrets-inventory.md` (alert channel, heartbeat addresses, the monitoring account, each with two holders); `ops/env/` example names.
 - `.claude/rules/privacy-and-data.md` and `tests-ci.md`: the canary command, and "never log an error message". `.claude/rules/server-api.md`: the log keys.
-- `docs/FIELD-VERIFICATION.md`: the four [X] and two [F] rows. ADR-0031 if a detail changed.
+- `docs/FIELD-VERIFICATION.md`: the eight [X] and two [F] rows. ADR-0031 if a detail changed.
 
 ## Handoff
 
@@ -249,9 +249,22 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 
 ## Progress notes
 
-- [ ] 1 Log line; 2 server errors; 3 table and route; 4 app reporter; 5 waiting file
-- [ ] 6 timings and sync failures; 7 sync-success measure; 8 alert sender; 9 baseline rules; 10 heartbeats
-- [ ] 11 stand-in receiver and definitions; 12 canary; 13 operator commands; 14 documents; 15 G1 checklist
+- [ ] 1 Log line
+- [ ] 2 Server errors
+- [ ] 3 Table and route
+- [ ] 4 App reporter
+- [ ] 5 Waiting file
+- [ ] 6 Timings and sync failures
+- [ ] 7 Sync-success measure
+- [ ] 8 Alert sender
+- [ ] 9 Baseline rules
+- [ ] 10 Heartbeats
+- [ ] 11 Stand-in receiver and definitions
+- [ ] 12 Canary
+- [ ] 13 Operator commands
+- [ ] 14 Documents
+- [ ] 15 G1 checklist
+- [ ] 16 Pre-pilot load check (driver written; run on the stand-in)
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -259,6 +272,7 @@ Fixtures: `canary-seed` (marked values from `tools/synthetic/ --canary`), `diag-
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49): load timings recorded on the stand-in; the limits stay under G1.
 - 2026-12-22: updated for PA-45, PA-46 (owner's decisions of 2026-12-22): no update values or update error in reports, five headers; the owner lock named.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the daily check prints eight numbers, without phones not seen; it reads `device_report` and `phone_event` (PA-29, PA-32).
 - 2026-12-21, planning session, no code: updated for PA-35 (owner's decisions of 2026-12-21): timing and measure rows pruned after 90 days; one criterion appended.

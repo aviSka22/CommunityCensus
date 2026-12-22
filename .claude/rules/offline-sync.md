@@ -30,6 +30,7 @@ The most important code in the project. The specification is `docs/architecture/
 - All writes go through one serialised writer, in exclusive transactions, with full synchronous writes. Save is flushed to storage before the tick appears.
 - "Sending" is never written to disk. On disk a record without a verified receipt is Saved.
 - Every revision is kept until the record is trimmed.
+- A busy answer never counts against a record, and each record is tried at most once per run (PA-51).
 - A change to the database's structure goes through the migration runner: copy, migrate, verify every record hash, restore on failure. Changes are additive only.
 - App data stays out of the phone's cloud backup and device transfer. No export of records to files or other apps.
 - The record store and the sync engine import nothing from React Native. They take storage, network and the clock as interfaces, so they run headless in tests.

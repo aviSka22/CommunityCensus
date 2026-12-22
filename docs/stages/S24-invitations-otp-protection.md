@@ -47,7 +47,7 @@ Requirement codes delivered here: EN3; PE3 in part (inviting the levels below; m
 - [S19](S19-app-lock-step-up-sign-out-nudges.md): `require_step_up` on the server; `prove()` and the risky-action sheet on the phone.
 - [S23](S23-permission-retrofit-generated-tests.md): the generator, oracle, request-builder pattern, response recorder and `contact_view`; an entry in `routes.yaml` for every route of S01 to S22.
 
-Reached through them (each TESTED before this stage starts; not extra dependencies): S05 (OTP request and verify routes, `otp_code`, the provider interface, the stand-in route, the "This number is not invited" screen, the script that enters members); S22 (the five invite actions, `invitation.resend`, `invitation.revoke`, `invitation.undo`, `grant_assignment`, `end_assignment`, `GET /v1/me/assignments`, the generated action table); S14 (the area picker and `area`); S17 (the check-in answer, which carries the roles hash, PA-33); S02 (audit, `config`, repeat key).
+Reached through them (each TESTED before this stage starts; not extra dependencies): S05 (OTP request and verify routes, `otp_code`, the provider interface, the stand-in route, the "This number is not invited" screen, the script that enters members); S22 (the five invite actions, `invitation.resend`, `invitation.revoke`, `invitation.undo`, `grant_assignment`, `end_assignment`, `GET /v1/me/assignments`, the generated action table); S14 (the area picker and `area`); S17 (the check-in answer, which carries the roles hash, PA-33); S02 (audit, `config`, repeat key); S01 (`expo-contacts` in the native list, for picking a number; typing it always works).
 
 **Inputs and stand-ins.**
 
@@ -58,7 +58,6 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 | The domain the page is served from (D2, D14) | The local stack's address |
 | Kannada wording of the page, the share text and the screens (OQ-16) | Written in the session, marked awaiting review |
 | Organisation name and logo on the page (D17) | S04's placeholders |
-| A system contact picker, if S01's native list lacks one | Add it here and record it in ADR-0028; typing the number always works |
 
 ## Read first
 
@@ -74,8 +73,8 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 2. **Eligibility.** One function decides whether a number may get a code: an active, unfrozen member, or a pending invitation not past `expires_at`. Unknown, expired, revoked, switched off and frozen all answer `not_invited`, with the same timing and no SMS, as S05 does.
 3. **Create.** `POST /v1/invitations` with the cases under API changes. Role and area level must agree (S22's rule), and the area must lie inside the caller's scope for the invited role's action.
 4. **List, share again, cancel, undo.** Share again restarts the 7 days and adds one to `resend_count`; it is allowed on a pending or expired invitation. Cancel (the revoke route) is final and allowed only to the inviter or a leader above the inviter, never a peer (PA-37). Undo: the inviter alone, within 30 days of `created_at`, ends the assignment the invitation granted with S22's `end_assignment` (reason `undone_by_adder`); from S27 on, ending the helper's only role also switches them off through S27's one function, so nobody stays signed in with no role; the helper's households stay counted and the people they added stay (PA-44).
-5. **Conversion.** Inside S05's OTP verify transaction: if the number has no member, create one (active); then for every pending, unexpired invitation of that number call `grant_assignment` (S22) and mark the invitation `used` with the member and assignment IDs. An invitation is used once.
-6. **Limits.** Move every OTP limit to the rows of security.md section 10, read from `config`. Where S05 already enforces a row, keep its code and add only the missing rows and tests. Each send, wrong code and refusal writes an `otp_attempt` row. Fifteen wrong codes in a day write an `otp_lock` for 1 hour and an audit entry `otp.number_locked`.
+5. **Conversion.** Inside S05's OTP verify transaction: if the number has no member, create one (active), with the `member_id` the phone sends when the server does not know that ID (a member lost in a restore and invited again; S05, PA-51); then for every pending, unexpired invitation of that number call `grant_assignment` (S22) and mark the invitation `used` with the member and assignment IDs. An invitation is used once.
+6. **Limits.** Move every OTP limit to the rows of security.md section 10, read from `config`. Where S05 already enforces a row, keep its code and add only the missing rows and tests. The phone and address limits are checked before eligibility (activity 2), so at a limit every number gets the same 429. The address limit, for sends and for distinct numbers, counts only numbers that were refused or never verified: a number whose code was accepted in that hour (an `otp_code` row in state `used`) stops counting, so an onboarding day behind one shared address is not locked out (PA-51). The address is the one S05 defines. Each send, wrong code and refusal writes an `otp_attempt` row. Fifteen wrong codes in a day write an `otp_lock` for 1 hour and an audit entry `otp.number_locked`.
 7. **Second provider.** Within one sign-in attempt the first send and the first resend use the first provider; the second resend uses the second. A send that the first provider refuses goes to the second at once. `otp_primary_provider` swaps the order without a release.
 8. **The page.** `GET /join`: one static page, Kannada first, then English: the organisation's name, two lines of instructions, two store buttons. No script, no cookie, no form, no query value read, no link into the app.
 9. **Team tab shell.** A `(team)` route group, loaded only when opened. The tab shows for hobli leaders and above: a role holding a Team action other than `invite.sanchalaka`. The landing shows the People group with the rows the role has.
@@ -134,7 +133,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - **Create, by case.** New number: a pending invitation. The same number, role and area already pending: `already_invited` with the existing row. An active member: the assignment is granted at once (`assignment_added`); the member's name is returned only if the caller could already see that member (S23's contact view). A switched-off member: `number_inactive_member`.
 - **The list** returns invitations whose role the caller may invite and whose area lies inside the caller's scope for that role; the limit is in the query (five `scope_filter` terms joined by "or").
 - **`share_link`** is the same address for every invitation. It holds no ID, number or token.
-- **Changed, S05's routes.** OTP request: eligibility as activity 2; errors 429 with `otp_wait`, `otp_number_limit`, `otp_phone_limit`, `otp_address_limit`, `otp_number_locked`, each with `retry_after_seconds`. OTP verify: conversion as activity 5. Request and answer fields are unchanged. If S05 sends no install identifier, add the optional header `X-Install-Id` (a random UUID kept on the phone).
+- **Changed, S05's routes.** OTP request: eligibility as activity 2; errors 429 with `otp_wait`, `otp_number_limit`, `otp_phone_limit`, `otp_address_limit`, `otp_number_locked`, each with `retry_after_seconds`. OTP verify: conversion as activity 5. The fields stay as S05 defines them: conversion reads the optional `member_id`, `device_id` and `device_code` of the request (PA-51).
 
 ## UI and UX
 
@@ -159,7 +158,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - Enforce: nobody invites a role their matrix row does not give, or an area outside their own. The server decides; the role choices on the screen are only a convenience.
 - The link and the page carry no secret. Entry depends only on the invited number receiving its code.
 - One answer, `not_invited`, for every refused number. The answer and its timing do not show whether a number is known.
-- Limits count distinct numbers as well as sends, so 30 new members in one hall on one address are not locked out. An install identifier can be reset by an attacker; the per-address and per-number limits are the backstop.
+- Limits count distinct numbers as well as sends, and a number that has signed in stops counting against its address, so a hall of new members on one address is not locked out (PA-51). An install identifier can be reset by an attacker; the per-address and per-number limits are the backstop.
 - Audit: created, resent, revoked, used; every OTP refusal and lock. IDs only; a number that is not a member's is stored in the audit trail as a keyed hash.
 - Never log: a mobile number, a code, the share text. Never return: an invitee's full number in a list (last four only).
 - The create answer can show a leader that a number is already a member. This is accepted: only numbers the leader could invite, each attempt audited.
@@ -167,13 +166,13 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 
 ## Tests
 
-- **Generated permission cases** for the four `role` routes (33 each), including: a sanchalaka invites a sanchalaka in their own area only; a peer cannot cancel a peer's invitation; a taluk leader cannot invite a taluk leader; a hobli leader invites only sanchalakas in their hobli; an admin cannot invite outside their district; the data team invites nobody.
+- **Generated permission cases** for the five `role` routes (33 each, 165 in all), including: a sanchalaka invites a sanchalaka in their own area only; a peer cannot cancel a peer's invitation; a taluk leader cannot invite a taluk leader; a hobli leader invites only sanchalakas in their hobli; an admin cannot invite outside their district; the data team invites nobody.
 - **Interface (pytest, real PostgreSQL).** Create: each case and each error; repeat with the same key. Expiry: with the clock moved 7 days and 1 second, the number gets `not_invited`. Revoke, then a code request: `not_invited`, 0 messages at the stand-in. S05's eligibility cases (unknown, switched off, frozen) still answer `not_invited` with identical bodies. Used once: after conversion the invitation is `used` and a second member cannot be made from it. Two invitations for one number: both assignments exist after one sign-in. Share again on an expired invitation: the number is admitted again. Role `owner`: `needs_second_person`.
 - **Forwarded link.** A number with no invitation asks for a code: `not_invited`; the stand-in providers hold 0 messages for it.
-- **Limits**, one test per row of security.md section 10 that concerns OTP, with a frozen clock; the hall case: 30 different numbers from one address in an hour pass and the 31st is refused; 15 wrong codes lock the number for 60 minutes.
+- **Limits**, one test per row of security.md section 10 that concerns OTP, with a frozen clock; the hall case: 40 invited numbers sign in one after another from one address in an hour and none is refused; the probing case: after 30 unknown numbers from one address, a stranger's and a member's number get the same 429; 15 wrong codes lock the number for 60 minutes.
 - **Providers.** Send 1 and 2 reach `standin_a`, send 3 reaches `standin_b`; with `standin_a` failing, send 1 reaches `standin_b`; the configuration value swaps the order.
 - **The page.** The source holds no script tag, form, cookie header, number or identifier; it is the same bytes for any query string.
-- **Maestro, emulator.** `team-tab-by-role` (7 roles: 3 or 4 tabs); `invite-sanchalaka` (invite, no passcode, the share text captured by a test-build hook, pending row, cancel); `add-helper-home` (a sanchalaka adds a sanchalaka from Home by a picked contact, shares, undoes); `invited-first-sign-in` (a clean install signs in with the invited number and holds the assignment); `not-invited`.
+- **Maestro, emulator.** `team-tab-by-role` (7 roles: 3 or 4 tabs); `invite-sanchalaka` (invite, no passcode, the share text captured by a test-build hook, pending row, cancel); `add-helper-home` (a sanchalaka adds a sanchalaka from Home by a picked contact, shares, undoes); `no-lock-collect` (S19's flow, now with "Add a helper"); `invited-first-sign-in` (a clean install signs in with the invited number and holds the assignment); `not-invited`.
 - **Load marker.** In a sanchalaka's session no module under `screens/team/` is evaluated.
 - **Screenshot matrix** for the three screens and the two sheets. Fixtures: the permission world; `invitations-mixed` (pending, expired, used, revoked).
 
@@ -189,7 +188,7 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 | The code is verified a second after the invitation expires | Refused as `not_invited`; the leader shares again |
 | Two leaders invite the same number to two areas | Both stand; one sign-in grants both assignments |
 | The reply to Invite is lost | The repeat with the same key returns the first answer; one invitation exists |
-| A hall of new members shares one network address | Distinct-number limits allow it; only the 31st number in an hour waits |
+| A hall of new members shares one network address | Numbers that have signed in do not count; only the 31st number in an hour that has not signed in waits |
 
 ## Acceptance criteria
 
@@ -198,9 +197,9 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - [A] An invitation is refused 7 days and 1 second after creation, and admitted again after Share again.
 - [A] After revoke, a code request for that number answers `not_invited` and the providers hold 0 messages.
 - [A] A number with no invitation and no membership gets `not_invited` and 0 messages (the forwarded-link case).
-- [A] The first sign-in of an invited number creates 1 member and the invited assignment; the invitation is `used`; a second conversion is impossible.
+- [A] The first sign-in of an invited number creates 1 member and the invited assignment, with the member ID the phone sends when the server does not know it (PA-51); the invitation is `used`; a second conversion is impossible.
 - [A] Inviting an active member's number grants the assignment at once and writes `assignment.granted`; inviting role `owner` answers `needs_second_person`.
-- [A] Each OTP limit row of security.md section 10 is refused at its number with its code: 4th send in 15 minutes, 7th in a day, 11th from one phone in an hour, 6th number from one phone in a day, 61st send and 31st number from one address in an hour; 15 wrong codes lock for 60 minutes.
+- [A] Each OTP limit row of security.md section 10 is refused at its number with its code: 4th send in 15 minutes, 7th in a day, 11th from one phone in an hour, 6th number from one phone in a day, 61st send and 31st number from one address in an hour, counting only numbers refused or never verified (PA-51); 15 wrong codes lock for 60 minutes.
 - [A] The second resend is carried by the second provider, and a failed first provider is replaced within the same request (2 tests).
 - [A] The page source holds no script, form, cookie, number or identifier, and is byte-identical for any query string.
 - [A] `team-tab-by-role` shows 4 tabs for owner, super admin, admin, taluk leader and hobli leader, and 3 for sanchalaka and data team.
@@ -215,6 +214,8 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 - [A] An unused invitation is cancelled by its inviter and by a leader above the inviter, and a peer's cancel is refused (3 cases).
 - [A] The inviter's undo ends the assignment on day 29 and answers `undo_window_passed` on day 31; anyone else's undo is refused; the helper's households stay counted.
 - [A] Over 10 check-ins with an unchanged roles hash the phone calls `GET /v1/me/assignments` 0 times; after a role change, once.
+- [A] `no-lock-collect` goes on from Home to "Add a helper", Add and Share with 0 unlock prompts (moved from S19, PA-49).
+- [A] The 31st unknown number from one address in an hour gets 429 `otp_address_limit`; a stranger's and a member's number asked for next get the same status, code and fields; 40 invited numbers that each sign in from one address in an hour are never refused (PA-51).
 
 ## Completion conditions
 
@@ -280,4 +281,6 @@ Reached through them (each TESTED before this stage starts; not extra dependenci
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): conversion takes the phone's member ID; contacts library is S01's.
+- 2026-12-22: sign-off review (PA-49, PA-51): limits before eligibility; verified numbers stop counting; helper flow.
 - 2026-12-22: final review fix for PA-44: an undone helper with no other role is switched off from S27 on.

@@ -8,7 +8,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Goal and why it is needed
 
-**Goal.** A collector enrols a household through the five steps, drawn from the form definition by the engine: "Where are you meeting this family?" first, the household questions, "How many people in the family?", one compact row per person on one screen, "Who is answering" preset to the head, a review of every answer, Save, and a Saved screen that says thank you, shows the member's own count and the household reference, and offers Add next household with the place kept (PA-39). The fixed household, review and saved screens of S07 are gone.
+**Goal.** A collector enrols a household through the five steps, drawn from the form definition by the engine: "Where are you meeting this family?" first, the household questions, "How many people in the family?", one card per person on one screen, "Who is answering" preset to the head, a review of every answer, Save, and a Saved screen that says thank you, shows the member's own count and the household reference, and offers Add next household with the place kept (PA-39). The fixed household, review and saved screens of S07 are gone.
 
 **Why.** This flow is the whole product for ninety-nine members in a hundred (Part 3). Part 7 sets the target: a family of five in 5 to 8 minutes, with almost no typing. That is the practised figure; the bar for older members is a median under 10 minutes (S21, PA-39). Neither is measured yet. Stage 2 delivers "household and member entry, drafts, review, the saved screen" (Part 18).
 
@@ -19,9 +19,9 @@ Requirement codes delivered here: CO3 (steps 3 to 5 and the step frame; consent 
 **In scope.**
 - The collection flow service: opens a form on the usable version, holds the step, moves forward and back, and hands each answer to the draft as it is given.
 - The step frame: "Step 3 of 5", Back to the previous step, leaving without a question.
-- Screens: Household questions, Members list (one compact row per person, PA-39), Added questions, Review, Saved. S07's "Where are you meeting this family?" screen is kept as the first screen of step 1, and its answer is passed to Save as `at_home` (PA-39).
+- Screens: Household questions, Members list (one card per person, PA-39, PA-52), Added questions, Review, Saved. S07's "Where are you meeting this family?" screen is kept as the first screen of step 1, and its answer is passed to Save as `at_home` (PA-39).
 - The head typed in step 3 becomes member 1, already filled in (PA-12).
-- "How many people in the family?" before the members; the rows on one screen: add, edit and remove before Save (CO4, PA-39).
+- "How many people in the family?" before the members; the cards on one screen: add, edit and remove before Save (CO4, PA-39).
 - Exactly three preset answers, visible and changeable with one tap: gender where the relation implies it, "lives here", and "Who is answering" set to the head when the head is 18 or over. Everything else is unselected (PA-39).
 - "Who is answering", at the end of the members step, picked from the members (PA-12).
 - Review: every answer on one screen, a tap on any line changes it and returns to Review, Save. No tick row: the meeting-place question replaces it (PA-39).
@@ -44,7 +44,7 @@ Requirement codes delivered here: CO3 (steps 3 to 5 and the step frame; consent 
 - [S07](S07-core-form-save.md): the fixed core form this stage replaces in part; Save in one exclusive transaction with the tick after the flush; the household reference; the free-space check before a form opens; the Add household entry on Home; double-tap protection on Save.
 - [S11](S11-form-engine-conditions-checks.md): the engine (`usableVersion`, `buildView`, `checkStep`, `checkAll`, `finalAnswers`), `QuestionField`, `FormStep`, `SoftCheckSheet`, the check wording.
 
-Reached through them, not direct dependencies: S04 (scaffold, step header, list row, review row, dialog, screenshot harness), S06 (the record store's draft and Save calls, byte format 1), S08 (the projector), S09 (tier 1 harness, self-check screen), S10 (form version 1).
+Reached through them, not direct dependencies: S04 (scaffold, step header, list row, member card, bottom sheet, review row, dialog, screenshot harness), S06 (the record store's draft and Save calls, byte format 1), S08 (the projector), S09 (tier 1 harness, self-check screen), S10 (form version 1).
 
 **Inputs and stand-ins.**
 
@@ -70,9 +70,9 @@ Reached through them, not direct dependencies: S04 (scaffold, step header, list 
 2. **Step frame.** One layout for steps 1 to 5 with the step header and Back. The phone's back button and gesture go to the previous step. Closing the form asks nothing. S07's consent and place screens are mounted as steps 1 and 2.
 3. **Household questions.** The household-scope questions of step `household`, mandatory first and optional last (S11), in one `FormStep`. Sub-community is one list of large rows, the last used first: the sub-community of the member's most recent saved household, read like `lastPlace()` (engineering default) (PA-39). "Other" shows a name field, and an empty name counts as no answer.
 4. **Head as member 1.** On the first Next of step 3 the flow creates person 1 with the head's name and the relation Head. The draft holds the head's name once, on that person; the step 3 field reads and writes it; at Save it is written under both question codes.
-5. **Members list (PA-39).** First "How many people in the family?" (a number, 1 or more), then that many compact rows on one screen, row 1 the head. Each row holds name, relation, gender and age; the age-dependent questions open under the row once the age is given. Add one more person adds a row; Remove after a dialog that names the member. The number only sets the rows; it is not saved as an answer (engineering default).
-6. **Member questions under each row.** The remaining member-scope core questions for that person, with the age rules, mandatory first and optional last. The presets of S11's `presets` are written to the draft as ordinary answers, each marked as preset in the draft (engineering default); a tap by the collector clears the mark, and a change of relation re-sets gender only while its mark stands. Saved bytes do not record which answers were preset.
-7. **Added questions.** One screen for added questions of the household scope, shown after Household questions. Added member questions show under each member's row, after the core ones. Skipped when the version has none.
+5. **Members list (PA-39).** First "How many people in the family?" (a number, 1 or more), then that many cards on one screen, card 1 the head (PA-52). An open card holds the name at full width, relation (opens a list sheet), gender as short chips, age on the number keypad, and that person's other questions below, the age-dependent ones once the age is given. Only one card is open at a time: opening one folds the other. A finished card (no mandatory question unanswered) folds to one line with name, relation, age and a tick, and reopens on a tap; an unfinished one folds without the tick, and Next opens the first card with a problem (engineering default). Add one more person adds a card; Remove after a dialog that names the member. Lowering the number removes only untouched cards from the end; a card with anything entered goes only through Remove, and presets do not count as entered. If entered cards stop it, the number shows the cards that remain (engineering default). The number only sets the cards; it is not saved as an answer (engineering default).
+6. **Member questions in each card.** The remaining member-scope core questions for that person, with the age rules, mandatory first and optional last. The presets of S11's `presets` are written to the draft as ordinary answers, each marked as preset in the draft (engineering default); a tap by the collector clears the mark, and a change of relation re-sets gender only while its mark stands. Saved bytes do not record which answers were preset.
+7. **Added questions.** One screen for added questions of the household scope, shown after Household questions. Added member questions show in each member's card, after the core ones. Skipped when the version has none.
 8. **Who is answering.** The last screen of step 4, preset to the head when the head is 18 or over, one tap to change (PA-39): the members aged 18 or over, by the age or birth date given, as choice rows (the picker beyond seven). Mandatory (master plan Part 9, "the adult who answered"). If no member is 18 or over, a household headed by a child, the screen lists every member; Part 7's soft check `head_under_18` already flags such a record, and it is saved as Part 7 allows (engineering default). Whether such a household may be recorded, and who consents for it, is put to the lawyer (D3).
 9. **Review.** Review rows in groups: place, household, each member, the consent answers. "Not answered" shows for an asked, empty question. Passed soft checks are listed. The meeting place shows as a row like any answer. The review-step questions of the definition follow, then Save; there is no tick row (PA-39). Save runs `checkAll`, builds `finalAnswers` and calls the record store's `save(draftId, finalAnswers)` (S06), the one Save there is. The bytes carry the passed soft-check codes in `flags` (from `finalAnswers`) and the meeting-place answer as `at_home`, which the flow passes to Save with the final answers: `yes` at their home, `no` somewhere else (byte format 1, S06; PA-39). S08's projector maps both to the register.
 10. **Saved.** Tick, a thank-you line, the member's own count of households (engineering default: the count of their records that this phone lists in My entries), reference in large text, Add next household (main), Done (to Home) (PA-39).
@@ -106,7 +106,7 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 | Screen (screen map name) | Entry | Loading | Empty | Offline | Error | Success |
 | --- | --- | --- | --- | --- | --- | --- |
 | Household questions | Place step | Shape of the questions | Not applicable | Quiet strip; works | "Could not keep this answer. Your earlier answers are safe." with Try again | Moves to the members step |
-| Members list | Household questions | Shape of rows | Not applicable: member 1 is always there | Works | As above | One row per person, questions under each row |
+| Members list | Household questions | Shape of rows | Not applicable: member 1 is always there | Works | As above | One card per person, one open at a time |
 | Added questions | Household or member step | Shape | Skipped when the version has none | Works | As above | Moves on |
 | Review | Members step | Shape of rows | Not applicable | Works | "Not saved yet. Nothing is lost; your answers are still in the draft." with Try again | Opens Saved |
 | Saved | Review | None | Not applicable | Works; says the family will be sent when there is network | Not applicable | Tick, thank-you, own count, reference, Add next household |
@@ -117,7 +117,7 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 - **Review** shows the mobile number in full: it is the collector's own entry, not yet sent.
 - **Saved** never offers Change or Delete. Add next household opens step 1 of a new form with the place of this one.
 - Each step's header carries the help "?" that opens its S50 topic (PA-39); until S50, it opens a placeholder line.
-- Wording keys added under `collection.*`, `household.*`, `members.*`, `review.*`, `saved.*`. Kannada text is written by a native writer, as for all keys (OQ-16). "Family" and "household" follow S04's glossary.
+- Wording keys added under `collection.*`, `household.*`, `members.*`, `review.*`, `saved.*`. During the build the session writes everyday Kannada from the glossary and marks it awaiting review; a native reader corrects it before the gate (OQ-16, PA-52). "Family" and "household" follow S04's glossary.
 
 ## Security and privacy
 
@@ -133,17 +133,17 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 | --- | --- | --- |
 | Flow | Jest: next, back, go to a question, answer | Every answer reaches the draft before the step changes; back never loses an answer |
 | Head and member 1 | Jest and component tests | Head typed once; member 1 pre-filled; a later edit in either place shows in both; saved bytes hold the same name under both codes |
-| Members | Component tests | The number question makes that many rows; add, edit, remove (with the dialog); member 1 cannot be removed; age-dependent questions open under the row; the list and Review show the final set |
+| Members | Component tests | The number question makes that many cards; one open at a time; a finished card folds with a tick and reopens on a tap; lowering the number keeps every card with an entry; add, edit, remove (with the dialog); member 1 cannot be removed; age-dependent questions open in the card; the list and Review show the final set |
 | Presets | Component tests | Gender follows a relation that implies it and stays unselected for one that does not; "lives here" is selected; each changes with one tap and a changed gender is not reset by a later relation change; the respondent is the head when 18 or over; no other answer is selected |
 | Who is answering | Component test | Lists exactly the current members aged 18 or over; with every member under 18, lists every member and the record carries `head_under_18`; blocks Next when nothing is chosen; a removed member, or one whose age is changed below 18 while an adult is listed, is no longer the answer |
 | Review | Component tests | One row per asked question and the meeting place; "Not answered" shown; a change returns to Review; a newly visible question is asked first; no tick row; At their home saves `at_home` `yes`, Somewhere else saves `no` |
 | Checks on screen | Maestro `checks-on-screen`, fixtures `family-of-sixteen` | Each reachable hard check blocks with its text; a prepared draft with no head is refused at Save; each soft check passes with one tap and the saved bytes carry its flag |
-| Whole flow | Maestro `enrol-five` on the Android emulator and the iPhone simulator, aeroplane mode, Kannada then English | A five-member household is saved; the reference shows; Add next household opens with the same place |
+| Whole flow | Maestro `enrol-five` on the Android emulator and the iPhone simulator, aeroplane mode, Kannada then English; also on S04's small profile (Android 7, 2 GB, 320 by 568) | A five-member household is saved; the reference shows; Add next household opens with the same place |
 | Version kept | Maestro `version-kept` | A form opened on version 1, finished after version 2 starts, is saved with version 1; the next form uses version 2 |
 | Double tap | Maestro | Two fast taps on Save make one record |
 | Register | Tier 1 harness against the real server | `family-of-five` gives 1 household row and 5 person rows whose columns equal the answers; `flags` and `at_home` equal the bytes; the respondent is one of the 5 |
 | Accessibility by script | Component tests and the accessibility lint on all five screens | Every control named in both languages; reading order top to bottom; contrast and target size pass |
-| Screenshot matrix | Emulator | Five screens in 2 languages, 2 themes, 3 sizes and 200 percent |
+| Screenshot matrix | Emulator | Five screens in 2 languages, 2 themes, 3 sizes and 200 percent; each state that applies in Kannada, Light, Extra large; Members list with a card open and with all folded |
 | Timings | Self-check screen script on the emulator | Add household, step change and Save recorded as trend figures |
 
 ## Failure scenarios
@@ -157,13 +157,14 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 | A family has more than seven members | "Who is answering" uses the searchable picker; the list scrolls and draws only the rows on screen |
 | A new form version starts while a form is open | The form finishes on its own version |
 | Save is refused by a hard check on an earlier step | The collector is taken to the first problem; after fixing it, Review returns |
+| The number of people is lowered after some are entered | Only untouched cards go, from the end. A card with anything entered stays; it goes only through Remove (PA-52). |
 | Storage fills at Save | The record store's failure is shown; the draft is intact (the full proof is S13's) |
 
 ## Acceptance criteria
 
 - [A] `enrol-five` passes with the network off, in Kannada and in English, on the Android emulator and the iPhone simulator: 4 of 4 runs.
 - [A] The head's name is typed once: member 1 is pre-filled, and the saved bytes hold the same name under the household code and the person code.
-- [A] Members can be added, edited and removed before Save, as one row per person on one screen after the number question; Review and the saved bytes hold exactly the final list (tested with 1, 5 and 16 members).
+- [A] Members can be added, edited and removed before Save, as one card per person on one screen after the number question, with one card open at a time and a finished card folded to one line that reopens on a tap (PA-52); Review and the saved bytes hold exactly the final list (tested with 1, 5 and 16 members).
 - [A] "Who is answering" is asked after the members, lists only current members, and its person ID is in the saved bytes.
 - [A] Review shows one row for every asked question and none for a hidden one; a change made from Review returns to Review.
 - [A] Each of the four hard checks a collector can reach (mandatory missing, age over 120, date in the future, mobile not ten digits) blocks on its screen with its text beside the question. A prepared draft with no head is refused at Save with the `no_head` text. Each of the three soft checks that need no lookup passes with one tap and its flag is in the saved bytes.
@@ -179,10 +180,12 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 - [F] A trained tester enrols `family-of-five` in 6 minutes or less on the reference phone, in Kannada, with the network off.
 - [F] With TalkBack on and Extra large text, a tester completes a five-member household in Kannada and in English; every control and every problem is spoken.
 - [A] "Who is answering" offers only the members aged 18 or over when the household has one (Part 9); when every member is under 18, it offers every member and the saved record carries the soft-check flag `head_under_18` (Part 7; D3).
-- [A] A five-member household in `enrol-five` has exactly three kinds of preset answer and no others: gender only where the relation implies it, "lives here" on each row, and the respondent set to the head aged 18 or over; each is shown selected and changes with one tap (PA-39).
+- [A] A five-member household in `enrol-five` has exactly three kinds of preset answer and no others: gender only where the relation implies it, "lives here" on each card, and the respondent set to the head aged 18 or over; each is shown selected and changes with one tap (PA-39).
 - [A] Sub-community shows as one list of large rows with the last used first, and in every step no optional question comes before a mandatory one (PA-39).
 - [A] Of 2 test households, At their home saves `at_home` `yes` and Somewhere else saves `no`, and Review has no tick row (PA-39).
 - [A] The saved count on Saved rises by one after each of 5 saves (PA-39).
+- [A] Lowering "How many people" from 5 to 2 with persons 1 to 3 entered removes 2 untouched cards and keeps 3; a card holding only presets counts as untouched; an entered card goes only through Remove (PA-52).
+- [A] `enrol-five` passes in Kannada on the small profile (Android 7, API 24, 2 GB of memory, 320 by 568; PA-52).
 
 ## Completion conditions
 
@@ -226,7 +229,7 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 - [ ] 3 Household questions
 - [ ] 4 Head as member 1
 - [ ] 5 Members list
-- [ ] 6 Member questions under each row
+- [ ] 6 Member questions in each card
 - [ ] 7 Added questions
 - [ ] 8 Who is answering
 - [ ] 9 Review
@@ -242,4 +245,5 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-52): one card per person; lowering the number never removes entries. Criteria 3 and 19 rewritten in place; two appended.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): meeting place first, people count, rows, three presets, thanks and count. Criteria 3, 8 and 13 rewritten in place; four appended.

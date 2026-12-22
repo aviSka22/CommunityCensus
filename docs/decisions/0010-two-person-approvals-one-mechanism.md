@@ -20,5 +20,5 @@
 
 ## What follows from it
 
-- Switching off more than 20 members at once also needs a second person.
+- Switching off more than 20 members at once also needs a second person. Withdrawn 2026-12-22 (PA-44): no stop needs a second person; see the changed line above.
 - Changed 2026-12-19: PA-20, ADR-0027. The count of people for an erasure is settled and OQ-05 is closed. A leader logs the family's request. Two different people then approve it, at least one of them an owner, neither of them the person who logged it or the collector. Before: the count was open.

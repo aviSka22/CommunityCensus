@@ -38,7 +38,7 @@ Requirement codes delivered here: SY5 and SY6 (server side), QL1 in part (every 
 
 **Earlier stages.**
 - [S02](S02-server-data-foundations.md): `submission`, `household`, `person`, the ledger service and `submission.received`, the append-only triggers and the erasure exception, the route registry and the closed device-upload resolver, the audit writer, `config`, the data dictionary check.
-- [S05](S05-welcome-otp-sessions.md): `member.state`, `member.frozen`, `device.binding_state`, `device.upload_credential_hash`, the session read, the member-entry script, the state answer codes.
+- [S05](S05-welcome-otp-sessions.md): `member.state`, `member.frozen`, `member.former_ids`, `device.binding_state`, `device.upload_credential_hash`, the session read, the member-entry script, the state answer codes.
 - [S06](S06-encrypted-store-record-bytes.md): byte format 1 (its decision record, JSON schema and test vectors), from which the projector is written.
 
 Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `server` CI job, synthetic generator).
@@ -83,7 +83,7 @@ Reached through them: S01 (OpenAPI snapshot and contract check, error shape, `se
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `submission` (adds) | `auth_mode` text `session` or `credential`, not null for new rows; `arrival_hold_reason` text, null | Set at insert, never changed. They make the projector's input complete, so a rebuild gives the same rows. |
-| `household` (adds) | `flags` text array, not null, default empty (the byte format's sorted flag codes, as received); `at_home` boolean, null when the bytes hold none (the Review confirmation "I am at the family's home") | Written only by the projector, like the rest of the row (S02). S02 grants UPDATE on the table. |
+| `household` (adds) | `flags` text array, not null, default empty (the byte format's sorted flag codes, as received); `at_home` boolean, null when the bytes hold none (true when the answer to "Where are you meeting this family?" is their home; PA-39) | Written only by the projector, like the rest of the row (S02). S02 grants UPDATE on the table. |
 | `receipt_log` (new) | `id` big integer identity; `record_id` uuid, unique; `rev` integer; `payload_hash` text; `ledger_no` big integer, unique; `ledger_epoch` integer; `server_time` timestamp; `key_id` text; `signature` text (base64); `answer` text `received` or `held`; `hold_reason` text, null; `member_id`, `device_id` uuid; `issued_at` timestamp | Append-only by grants and trigger. One row per submission. |
 | `household_version` (new) | `household_id` uuid; `version` integer; primary key on both; `ledger_no` big integer; `event_type` text; `at` timestamp; `data` jsonb (the household row as written, by column) | Append-only. The erasure function may blank personal keys in `data` (same exception as `submission`, used from S39). |
 | `person_version` (new) | `person_id` uuid; `version` integer; primary key on both; `household_id` uuid; `ledger_no`, `event_type`, `at`, `data` as above | As `household_version` |
@@ -110,9 +110,9 @@ Phone database: none.
 1. Decode; an item over `sync_max_item_bytes`: `try_later(too_large)`. Hash the decoded bytes; a different hash: `try_later(hash_mismatch)`, audit `sync.hash_mismatch`, nothing stored.
 2. `erased_receipt(record_id)` returns a receipt: answer `received` with it; nothing stored.
 3. A submission with this `record_id` exists: `already_held` with the logged receipt. Audit `sync.already_held_alert` when the device differs from the first, or `rev` is lower, or `rev` is equal with a different hash. An exact repeat raises nothing.
-4. The bytes name a `member_id` or `device_id` other than the caller's: `try_later(sign_in)`, audit `sync.identity_mismatch`, nothing stored. The phone sends each member's records under that member's own session or credential.
+4. The bytes name a `member_id` that is neither the caller's nor in the caller's `former_ids`, or a `device_id` other than the caller's: `try_later(sign_in)`, audit `sync.identity_mismatch`, nothing stored. The phone sends each member's records under that member's own session or credential. A record under a former ID (a member entered again after a restore, S05; PA-51) is stored with the caller's present ID in `submission.member_id`; its bytes are unchanged.
 5. Otherwise: parse and project in memory (slow work first); decide the hold reason; append the ledger entry (`submission.received`, subject the record ID, content hash the payload hash, actor the member) under the head-row lock, which S02's service takes after the audit lock (lock order, PA-35); insert the submission with that ledger number; SAVEPOINT; write the register and version rows; on any projector error roll back to the savepoint and write a household row with only its ID, `status` `held`, `hold_reason` `unreadable`, collector, device, times and ledger number, plus its version row, and audit `sync.unreadable`; build and sign the receipt; insert `receipt_log`; COMMIT. The answer leaves the server only after COMMIT has returned.
-6. A unique-key clash on `record_id` at insert (two requests at once): roll back and answer as step 3. A lock wait over `sync_lock_wait_ms`: `try_later(busy)`.
+6. A unique-key clash on `record_id` at insert (two requests at once): roll back and answer as step 3. A lock wait over `sync_lock_wait_ms`: `try_later(busy)` with `retry_after_seconds` from `sync_busy_retry_seconds`, which S16's next run waits for.
 
 **The signed text, version 1** (engineering default; also in `data/reference/receipt/README.md`): UTF-8 lines joined by a line feed, no final line feed: `census-receipt-v1`, `record_id` (lower case with hyphens), `rev`, `payload_hash`, `ledger_no`, `ledger_epoch` (decimal), `server_time` (UTC `YYYY-MM-DDTHH:MM:SS.ffffffZ`), `key_id`. The signature is Ed25519 over those bytes, in standard base64. `key_id` is the first 16 lower-case hex characters of the SHA-256 of the raw 32-byte public key. The held answer is not inside the signed text: it changes only the member's label, never whether a record is sent.
 
@@ -142,14 +142,14 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 | Projector failure | Bytes that parse but break the mapping, and bytes that do not parse: stored, receipted, `held(unreadable)`, audited |
 | Holds | Session: `received`. Credential alone: `held(no_live_sign_in)`. Switched-off member on credential: `held(member_inactive)`. Replaced device on credential: `held(not_bound_phone)`. A locked owner's (`frozen`) session refused, credential accepted, `held(member_inactive)`. Expired session, credential: `held(no_live_sign_in)` |
 | Lock order | 10 writers with audited items (hash mismatch, unreadable) while the audit checkpoint runs every second, 5 minutes: 0 deadlocks |
-| Identity mismatch | Bytes naming another member: `try_later(sign_in)`, nothing stored |
+| Identity mismatch | Bytes naming another member: `try_later(sign_in)`, nothing stored. Bytes naming the caller's former ID: `received`, collected by the caller |
 | Erasure hook | A fake list holding the ID: `received` with the stored receipt, nothing new |
 | Concurrency | 10 requests with the same record at once: 1 submission, 10 identical receipts; 10 writers of 1,000 records each: the chain verifies with no gap |
 | Projector | All S06 vectors project to the expected rows, `flags`, `at_home`, `studying` and `study_class` included; the same input twice gives equal rows (pure) |
 | Receipt vectors | `vectors.json` regenerates identically; a receipt signed with the spare verifies by its key ID |
 | Key guard | Live start refused with no key and with a test key |
 | Auth | Anonymous 401; an expired session with no credential 401; the credential on a `member` fixture route refused |
-| Smoke load | Locust, 50 synthetic devices, batches of 20, 2 minutes |
+| Smoke load | Locust, 50 synthetic devices, batches of 20: 20 records a second for 2 minutes with 0 errors; then the rate is raised step by step and the highest one reached is recorded, not gated (PA-49) |
 
 ## Failure scenarios
 
@@ -160,7 +160,7 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 | The projector fails | The submission, ledger entry and receipt stand; the household is held `unreadable` |
 | One item of 20 is bad | That item gets its own answer; the other 19 are stored |
 | The same ID arrives from another phone | The first copy stands; `already_held`; an alert entry |
-| The ledger lock is slow | `try_later(busy)` for that item; the rest go on |
+| The ledger lock is slow | `try_later(busy)` with `retry_after_seconds` for that item; the rest go on |
 | The session has expired, or the member is switched off or is a locked owner | The phone sends on the credential; stored, receipted, held (PA-34) |
 | The receipt key is missing | The server does not start |
 
@@ -176,11 +176,12 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 - [A] Projector version 1 maps every S06 vector to the expected rows, and running it twice on the same input gives equal rows.
 - [A] The receipt vectors regenerate byte for byte, and a receipt signed with the spare key verifies by its key ID.
 - [A] The live server refuses to start without a receipt key or with a test key (2 of 2).
-- [A] Smoke load in CI: 200 records a second for 2 minutes, 0 errors, 95 in 100 answers under 1 second.
+- [A] Smoke load in CI: 20 records a second for 2 minutes, 0 errors, 95 in 100 answers under 1 second; the highest rate reached is recorded and not gated (PA-49).
 - [A] The route is in the registry as `device-upload` and in the OpenAPI snapshot; its interface tests cover good, bad and repeat input.
 - [X] The live receipt key pair is made, its private half is in the host's secret store, and the spare's private half is held offline by two named people (CI keys stand in now; G1).
 - [A] On the credential, a locked owner's (`frozen`) 20 records answer `held(member_inactive)` and an expired session's 20 records answer `held(no_live_sign_in)` (40 of 40), each with a signed receipt (PA-34, PA-45).
 - [A] 10 writers sending audited items while the audit checkpoint runs every second for 5 minutes cause 0 deadlocks, and the chain verifies (PA-35).
+- [A] Bytes naming a former ID of the caller are `received` and collected by the caller's present ID; bytes naming any other member are `try_later(sign_in)` with nothing stored (2 of 2; PA-51). A `try_later(busy)` item carries `retry_after_seconds`.
 
 ## Completion conditions
 
@@ -237,6 +238,8 @@ All pytest against a real PostgreSQL with PostGIS. Fixtures: `sync_world` (5 syn
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): a former member ID is accepted; busy answers carry a wait.
+- 2026-12-22: sign-off review (PA-49): CI smoke load gated at 20 records a second; `at_home` phrase corrected.
 - 2026-12-22: updated for PA-44 (final review): a lost or replaced phone's hold reason is checked first.
 - 2026-12-22: updated for PA-45 (owner's decisions of 2026-12-22): `frozen` now means a locked owner; holds are unchanged.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the upload resolver writes nothing to the device row on a request (PA-29, PA-32).

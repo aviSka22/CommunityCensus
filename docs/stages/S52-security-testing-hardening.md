@@ -92,8 +92,8 @@ Reached through them (TESTED before this stage starts): the scans and their allo
 7. **Dependency update routine.** `ops/runbooks/dependency-updates.md` in S46's page form: monthly, read `deps-report` (outdated libraries and advisories, both lockfiles and the image); take patch and minor fixes inside the current Expo SDK; server updates go out as a normal release; an app library waits for a store release and S53's upgrade tests; an SDK change is M01 (ADR-0028); an advisory being used against the system is rated by the severity table at once. One line in `ops/routine-calendar.md`. Rehearse once on a branch: one patch update, all CI green.
 8. **Findings register** `docs/test-records/security/findings.md`: ID, source (suite, scan, firm), what, severity (tests-ci.md scale), status, fix commit, re-test run. "Serious" means severity 1 or 2, or rated high or critical by the firm (engineering default).
 9. **Outside firm's brief** `docs/test-records/security/outside-test-brief.md`: scope (the hosted test environment's API, the release-candidate APK, the operator surface by walk-through); rules (test environment only, synthetic data only, no contact with real members, no load test, stop and report a severity 1 at once); one synthetic account per role; the attack suite's latest run as a starting map; how findings come back.
-10. **Fixes.** Each finding fixed in its owning module with a test that fails before the fix; severity 1 and 2 before this stage is TESTED; severity 3 fixed or accepted in writing by the owner.
-11. **CI** `.github/workflows/security-attacks.yml`: suites 3 and 12 on every server change; all suites nightly and on every release-candidate tag. Wording of rules files.
+10. **Fixes.** Each finding fixed in its owning module with a test that fails before the fix; severity 1 and 2 before this stage is TESTED; severity 3 fixed, or listed in the register for the owner's written acceptance (the [F] criterion, G2).
+11. **CI** `.github/workflows/security-attacks.yml`: suites 3 and 12 on every server change; all suites nightly and on every release-candidate tag. A session reads the last nightly result at the start of work and repairs a red one first (ROADMAP, "How work proceeds"). Wording of rules files.
 
 ## Files and modules
 
@@ -239,6 +239,7 @@ Fixtures: `attack-world`; S47's `extract-world`; S30's `canary-seed`; S29's rele
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48): each session reads the last nightly attack result before new work.
 - 2026-12-22: updated for PA-44, PA-45, PA-46, PA-47 (owner's decisions of 2026-12-22): direct rule and owner lock attacked; set-aside file tested whole.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the 30 quiet days case tests the idle rule only (PA-29).
 - 2026-12-21: updated for PA-34, PA-37, PA-38 (owner's decisions of 2026-12-21): lost renewals, token-only step-up, two-person stops, invitation cancel.

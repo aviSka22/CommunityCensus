@@ -39,7 +39,7 @@ Requirement codes delivered here: EN4, EN8 (completed: photo, role and area; the
 **Earlier stages.**
 - [S03](S03-deployable-package-backup-scripts.md): the file-store interface (`put`, `get`, `exists`, `link`), the `files` bucket, `files.link_seconds` 300, the stand-in S3-compatible store in the compose stack.
 - [S18](S18-home-my-entries-settings-shell.md): the Home profile row (initials and name), the Settings row registry, the tab shell, the device preferences store, the pattern of a change sent at the next contact (language).
-- [S24](S24-invitations-otp-protection.md): conversion of an invitation into a member at first sign-in; the phone table `own_profile` filled from `GET /v1/me/assignments` at sign-in and each check-in.
+- [S24](S24-invitations-otp-protection.md): conversion of an invitation into a member at first sign-in; the phone table `own_profile` filled from `GET /v1/me/assignments` at sign-in and when the roles hash in the check-in changes (PA-33).
 - [S15](S15-location-duplicate-warnings.md): "Why we ask for location" and its once-only rule, shown as an onboarding step.
 
 Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, choice row, text field, dialog, screenshot harness), S05 (Welcome and language, Mobile number, OTP, This number is not invited, the root navigator and start-up gate skeleton, `member`, sessions), S19 (Set PIN, Why we ask for alerts, `requiredPinLength`, the app-lock gate), S22 (`GET /v1/me/assignments`, `leaders_above.read`, the one check), S23 (`contact_view`, the generator, the PE8 response scan).
@@ -69,7 +69,7 @@ Reached through them, not direct dependencies: S04 (photo or initials, PIN pad, 
 2. **Metadata stripping.** `server/app/core/files/jpeg_clean.py`: a pure function that checks a JPEG (baseline or progressive, at most 512 by 512 pixels) and rewrites it keeping only the segments needed to draw it (start, quantisation and Huffman tables, frame, scan data, end, and an APP0 header); every other APPn segment (EXIF and its GPS, XMP, ICC) and every comment is dropped. No image library is needed (engineering default).
 3. **Profile service and routes** in `server/app/modules/people/profile/`: read, name, photo, remove; `photo_link(member_id)` for later stages; registry entries, `routes.yaml` rows, OpenAPI snapshot, interface tests, generated permission cases.
 4. **Phone migration** through the S06 runner: `own_profile` gains the columns below.
-5. **Profile service on the phone** (`services/profile/`): fetch at sign-in and each check-in; a pending name or photo sent at the next contact; the photo kept locally so Home draws it offline.
+5. **Profile service on the phone** (`services/profile/`): fetch `GET /v1/me/profile` at sign-in, when the roles hash in the check-in answer changes, and when the Profile screen opens, never at every check-in (PA-33); a pending name or photo sent at the next contact; the photo kept locally so Home draws it offline.
 6. **Photo capture.** Camera or gallery through the image picker; square crop; resize to 256 by 256; JPEG at quality 0.6, lowered step by step until the file is 40 KB or less (engineering default for "a few tens of KB"). The camera prompt is the phone's own, asked only when Take photo is tapped.
 7. **Profile set-up screen.**
 8. **Onboarding controller.** `services/onboarding/`: steps `signin`, `profile`, `pin`, `alerts`, `location`, `done`, stored per member in the device preferences store. It fills S05's "onboarding done" gate. It runs Profile set-up before Set PIN (Part 5 order). No app-lock gate stands before the tabs (PA-36): the `pin` step runs only when S19's check finds no fingerprint, face or screen lock on the phone, and is skipped otherwise; its wording follows S19's (ADR-0043). Alerts and location are skipped when already asked (S15, S19 rules).
@@ -147,6 +147,7 @@ All four are class `member`, own data only (derived row "a route serving only th
 | Routes | Interface tests: good, bad, repeat, signed out, upload credential, switched off | As the contract; a repeat stores one photo; one audit entry per change |
 | Permission cases | S23 generator for the four routes | Own data only; 0 differences from the oracle |
 | Leaders above | pytest with the permission world | A sanchalaka sees the hobli leader's number; an owner's or super admin's number is null; the PE8 scan finds 0 |
+| Fetch moments | Jest with a fake network | 10 check-ins with an unchanged roles hash: 0 profile requests; a changed hash: 1; opening Profile: 1 |
 | Links | pytest on the compose stack | A link works, stops after 300 seconds, and an anonymous read of the key is refused |
 | Shrinking | Jest on the photo service with a 12-megapixel fixture | 256 by 256, at most 40 KB, no EXIF |
 | Onboarding | Maestro `onboarding-clean` in both languages on a clean emulator, invited number from the S24 fixture | Reaches Home with name, photo, role and area shown |
@@ -188,6 +189,7 @@ All four are class `member`, own data only (derived row "a route serving only th
 - [X] Photos are stored and linked in the hosted file store in India, by runbook. Proven now on the S03 compose stack.
 - [A] On an emulator with a screen lock set, `onboarding-clean` reaches Home with no Set PIN step and no unlock; with no screen lock, Set PIN is shown once after Profile set-up; in both, Add household then opens with nothing asked (PA-36).
 - [A] The first start shows language and the three text sizes on one screen; the chosen size applies before the Mobile number screen and survives a restart (PA-39).
+- [A] With no screen lock on the emulator, onboarding asks a sanchalaka for a 4-digit PIN and each of the four senior roles for 6 digits (5 of 5); with a screen lock set, neither onboarding nor App lock asks for an app PIN (5 of 5) (moved from S19, PA-49).
 
 ## Completion conditions
 
@@ -246,5 +248,6 @@ All four are class `member`, own data only (derived row "a route serving only th
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48, PA-49): profile fetched only when needed; onboarding PIN criterion from S19.
 - 2026-12-22, planning session, no code: updated for PA-44, PA-45, PA-46 (owner's decisions of 2026-12-22): update ID removed from About; number change and locked owner worded. Criterion 11 rewritten in place.
 - 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): language and text size together; Set PIN only without screen lock. Two criteria appended.

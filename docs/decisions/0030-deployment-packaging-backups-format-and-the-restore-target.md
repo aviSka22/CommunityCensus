@@ -8,6 +8,7 @@
 
 - The server is packaged as one container image, run three ways: the API, the worker and the migration job. No orchestrator is used (PA-16).
 - A compose file is for local work and CI only: PostgreSQL with PostGIS, and an S3-compatible store with object lock standing in for the file store and the off-site copy.
+- Changed 2026-12-22 (PA-50): the compose file is no longer for local work and CI only: a second, live compose file runs the image on a plain Linux server; see [ADR-0054](0054-one-plain-server-per-environment-and-the-handover-package.md).
 - Configuration is typed and read from the environment. The server refuses to start when a required name is missing or a development-only option is set on live.
 - Backup, restore and verification scripts belong to the first phase. The full backup duties (OP1) are completed in the hardening phase (PA-04).
 - The nightly off-site copy is a logical dump taken from an exported snapshot. It is encrypted to a public key whose private half the two key holders keep, off the database host, and it is held write-once for 90 days.

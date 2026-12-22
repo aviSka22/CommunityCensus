@@ -6,7 +6,7 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3 and the p
 
 **PLANNED.** Planned in full; no implementation exists. Field stage: people run the pilot; engineering does the fixes.
 
-It starts when gate G1 opens (roadmap, "Release gates"), not when a session is free: it is never READY before the owner has signed G1, whatever the state of S31. No later stage depends on it: Phase 4 proceeds while the pilot runs. Its own results are rows under gate G2 in `docs/FIELD-VERIFICATION.md`, because the Android opening needs the pilot accepted.
+It starts when gate G1 opens (roadmap, "Release gates"), not when a session is free: it is never READY before the owner has signed G1, whatever the state of S31. Until G1 is signed a session changes nothing here, leaves S32 PLANNED and takes the next stage (PA-48). No later stage depends on it: Phase 4 proceeds while the pilot runs. Its own results are rows under gate G2 in `docs/FIELD-VERIFICATION.md`, because the Android opening needs the pilot accepted.
 
 ## Goal and why it is needed
 
@@ -66,6 +66,7 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 | SMS sender registered; the second OTP route working | Avi | The pilot does not start |
 | Pilot taluks, leaders, members and trainers; slips or stickers; paper tallies; a named place to sync in each pilot taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") | Committee | The pilot does not start |
 | Pilot dates clear of the national census field period: no field work from 9 to 28 February 2027 (Part 17; Part 21, "confusion with the national census") | Committee, the owner | The pilot is not held in those weeks |
+| The technical person who runs the morning check, named for the pilot | Committee, with the owner | The pilot does not start |
 | A reference phone | Avi | Timings are taken from members' phones only |
 | The owner's sign-off of gate G1 | The owner | The pilot does not start |
 
@@ -80,8 +81,8 @@ Reached through S31 (not extra dependencies): `ops/daily-check`, `ops/diagnostic
 
 Engineering's part, in order. Each numbered item leaves a dated entry in `docs/pilot/`, with IDs and numbers only.
 
-1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the form test group, and the TestFlight date is set if iPhones take part. While pilot iPhones use TestFlight, a fresh build is uploaded to it no more than 80 days after the previous one, until S57's store build replaces it (a TestFlight build stops after 90 days; release-and-operations section 4). Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
-2. **Every morning.** Run `ops/daily-check` and write its eight numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
+1. **Before day 1.** Confirm from FIELD-VERIFICATION that every row under G1 has passed and the owner has signed G1. The pilot uses the newest TESTED production build and the finished tools at the time G1 is signed (PA-48), cut with the real G1 inputs. Run the last part of `pilot-build.md`: the first owners exist on live, the pilot members are flagged as the form test group, and the TestFlight date is set if iPhones take part. While pilot iPhones use TestFlight, a fresh build is uploaded to it no more than 80 days after the previous one, until S57's store build replaces it (a TestFlight build stops after 90 days; release-and-operations section 4). Run `ops/smoke --env live`. Confirm that the first nightly copy and its heartbeat arrived.
+2. **Every morning.** The technical person named for the pilot runs `ops/daily-check` and writes its eight numbers into `docs/pilot/daily-YYYY-MM-DD.md`: reconciliation and chain results, heartbeats, the age of the off-site copy, sync success, waiting records reported, errors by code and build, phone models with their slowest timings. Add the sign-in numbers for the day: codes requested, codes verified, onboarding completed (counts from audit entries).
 3. **Every debrief.** Take the trainers' problems, give each a line in `docs/pilot/problems.md` with a severity (1, 2 or 3), an owner and a state. A family, a member or a village is never named there; a record is given by its ID or household reference.
 4. **Severity 1** (a record lost, or data seen by someone who should not see it): stop the release or fix it the same day; tell the owners the same day; start `data-breach.md` if data was seen. **Severity 2** (collection or sync blocked for many members): fix and submit a build within a day; the store's own checking time comes on top. **Severity 3**: the next weekly release.
 5. **Each fix.** Every fix to the app, wording included, is a new build with a higher number, through the full release gate with the upgrade test from the pilot build, onto the store's testing track (PA-46, [ADR-0051](../decisions/0051-app-changes-go-through-the-stores.md)). Members are told by the app's own notice and at the debrief. A wrong question, option or place name is corrected from the server as data, with no new build. A server fix goes out by the server's release. After every fix the full automated suite, the fixture replay and the canary run, and the result is recorded against the problem.
@@ -208,9 +209,14 @@ What is measured, and how. Every measure is a number.
 
 - [ ] 1 Before day 1
 - [ ] 2 Morning check, every day (entries in `docs/pilot/`)
-- [ ] 3 Debrief problems rated; 4 severity responses; 5 each fix with its regression run; 6 any unbalanced night investigated
+- [ ] 3 Debrief problems rated
+- [ ] 4 Severity responses
+- [ ] 5 Each fix with its regression run
+- [ ] 6 Any unbalanced night investigated
 - [ ] 7 Measures taken at the end of week 1 and at the end
-- [ ] 8 Form wording published; 9 pilot report; 10 after the pilot
+- [ ] 8 Form wording published
+- [ ] 9 Pilot report
+- [ ] 10 After the pilot
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded (none in this stage)
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -218,5 +224,6 @@ What is measured, and how. Every measure is a number.
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48): sessions pass over S32 until G1; newest tested build; morning check named.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): every pilot fix is a new build on the store's testing track.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the morning record holds the daily check's eight numbers, without phones not seen; the "nothing lost" check reads the still-on-phone count from each member's own phone (PA-29).

@@ -27,7 +27,7 @@ Requirement codes delivered here: none new; completes the first release and prov
 
 **Out of scope.**
 
-- New features; tablet-specific layouts (X03); the desktop application (S58 to S70, after G3); closure tools (C01).
+- New features; tablet-specific layouts (X03); the desktop application (S58 to S70; S58 may start when S57 is TESTED, G3 need not be signed); closure tools (C01).
 - Announcements and the Forms area themselves: S55, S56 (used and re-run here, not changed). Load and security tests: S51, S52 (the server is shared).
 - Uploading, Apple's review and the Play roll-out: people at G3 ([X] rows).
 
@@ -62,23 +62,23 @@ Reached through those (TESTED before this stage starts): S53 (the matrix, `devic
 
 ## Implementation activities
 
-1. **Candidate.** `tools/release/cut` makes `v1.1.0-b<N>`; S29's release job, S53's matrix and chain from every archived build (1.0.0 included), S52's candidate checks, then `gate-record` writes `docs/release-records/v1.1.0.md`.
+1. **Candidate.** `tools/release/cut` makes `v1.1.0-b<N>`; S29's release job, S53's matrix and chain from every archived build (1.0.0 included), S52's candidate checks, then `gate-record` writes `docs/release-records/v1.1.0.md`. If G1 is still open, `ops/runbooks/pilot-build.md` (S31) is refreshed here to the newest build (PA-48).
 2. **Sync failure suite on the simulator.** Run S16's and S21's tier 2 fault flows on the macOS runner: kills during Save and upload, network cut, server error after commit, the same batch twice, clock changes, storage full (test-only adapter switch), a newer schema, a failed migration. `failure-table` reports each Part 8 row as simulator-tested or real-iPhone-only.
 3. **Missing database key** (PA-47, [ADR-0052](../decisions/0052-a-file-that-will-not-open-is-set-aside.md)). The simulator test asserts: the file is set aside, never deleted or overwritten; a fresh file opens and collection carries on; the event reaches the server at the next check-in; when the key returns, every record reads and the unsent ones are sent.
 4. **Store checks.** A simulator test reads the file attributes of the database folder, migration copies and any file kept because it could not be opened: each is excluded from iCloud backup (security.md section 5). The key adapter call is asserted ("after first unlock, this device only"); `reinstall-ios` runs on the candidate.
 5. **Push and announcements on the simulator.** S41's stand-in receives Apple-format payloads; `announce-taluk-push-off`, `announce-mute` and `announce-important-open` run on the simulator, and `announce-important-open` on the emulator too.
-6. **Forms and screens.** `form-change-two-phones` with a flagged simulator; every screen of Phases 3 to 6 in the simulator's screenshot matrix and S21's accessibility script; the iPad profile in portrait and full screen.
+6. **Forms and screens.** `form-change-two-phones` with a flagged simulator; every screen of Phases 3 to 6 in the simulator's screenshot matrix and S21's accessibility script; the iPad profile in portrait and full screen. On the final commit the full screenshot matrix runs again, and `tools/release/contact-sheet` (engineering default) lays every screen and state on one sheet, Kannada beside English, attached to the release as an asset (PA-52).
 7. **App Store material** in `store/ios/`: listing text in both languages (name, subtitle, keywords, description), App Privacy answers, age rating, review notes (the reserved numbers; the code by its secret name only), the privacy address of S54, pictures from the simulator's matrix with synthetic fixtures. `check-listing --platform ios` uses Apple's published limits (engineering default: name and subtitle 30 characters, keywords 100, description 4,000; re-checked at upload).
 8. **Runbook** `ops/runbooks/store-release-iphone.md`: A inputs (D2; the bundle ID of OQ-22; the push key); B signed IPA and upload (S29 part B); C listing, App Privacy, review notes with the demonstration sign-in (S31 part D); D the unlisted-distribution request (OQ-24), with the public listing as fallback; E submission and review; F rejection or delay: record, fix, resubmit; Android opens on its date (D8); G pilot iPhones move from TestFlight to the store build before the 90-day end (S31); H `app-versions set` for iPhone; I the complete Android release on Play by S54's part E.
 9. **Protocols for people.** `docs/test-records/phase-6/device-protocol-iphone.md` (S53's protocol plus Face ID or fingerprint, push, reinstall, background sync measured and never relied on) and `listening-protocol.md` (VoiceOver on iPhone and TalkBack on Android over the collection flow, Help, Compose, Sent and the Forms screens, both languages, the largest text).
 10. **Phase 6 record** `docs/test-records/phase-6/acceptance.md` from the first table under Tests; `tools/checks/phase-codes --phase 6`.
-11. **First-release record** `docs/release-records/first-release-acceptance.md`: the evidence table below with, per code, the recorded result of each named criterion. `phase-codes --all` checks [A] criteria only: it fails a code with no delivering stage, a stage not TESTED, or a named [A] criterion without a recorded passing result. It lists each named [F] and [X] criterion with its FIELD-VERIFICATION row and state, and does not fail on them: their results arrive at G3, and the last criterion of this stage checks them there.
+11. **First-release record** `docs/release-records/first-release-acceptance.md`: the evidence table below with, per code, the recorded result of each named criterion. `phase-codes --all` checks [A] criteria only: it fails a code with no delivering stage, a stage not TESTED, or a named [A] criterion without a recorded passing result (an item ROADMAP rule 5 allows is listed as OPEN with its PROGRESS line and does not fail). It lists each named [F] and [X] criterion with its FIELD-VERIFICATION row and state, and does not fail on them: their results arrive at G3, and the last criterion of this stage checks them there.
 12. **G3 lines** in `docs/go-live-checklist.md`: Stage 6 accepted; Apple's approval, or the owners' plan-amendments row that Android opens alone and the iPhone rows move to a later iPhone release (ROADMAP, "If the whole state must open sooner"); the closing date decided (D15); `wave-check` met for waves 2 and 3. Then fixes, each rated and re-run on a new candidate.
 
 ## Files and modules
 
 - `apps/mobile/e2e/` (simulator fault flows, `icloud-exclusion`, iPad profile), `tools/fault-injection/` (the failure-table report by platform), `tools/checks/phase-codes` (`--all`), `tools/store/check-listing` (`--platform ios`).
-- `store/ios/`, `ops/runbooks/store-release-iphone.md`, `.github/workflows/` (macOS jobs on the candidate).
+- `tools/release/contact-sheet`, `store/ios/`, `ops/runbooks/store-release-iphone.md`, `.github/workflows/` (macOS jobs on the candidate).
 - `docs/test-records/phase-6/`, `docs/release-records/v1.1.0.md`, `first-release-acceptance.md`, `docs/go-live-checklist.md`. Any module a fix touches.
 
 ## Database changes
@@ -194,7 +194,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 | OP3 | [S47](S47-named-data-request-weekly-sheet.md) | [A] rehearsal: watermarked, logged file; a second district refused |
 | OP4 | [S54](S54-android-release-readiness-go-live.md), S03, S30, S45, S46 | S45 [A] 15 of 15 rules reach their recipients; S54 [A] gate record; [X] live in India |
 | LA1 | [S04](S04-design-system-gallery.md), S18 | [A] identical key sets, 0 raw keys; S18 [A] language changes without restart |
-| LA2 | [S04](S04-design-system-gallery.md), S18 | [A] 37 components in 12 cells; S18 [A] theme and size change at once |
+| LA2 | [S04](S04-design-system-gallery.md), S18 | [A] 38 components in 12 cells; S18 [A] theme and size change at once |
 | LA3 | [S21](S21-upgrade-speed-phase2-acceptance.md), S04 | [A] C10 at three window sizes, 0 clipped; here [A] the iPad profile |
 | LA4 | [S21](S21-upgrade-speed-phase2-acceptance.md) | [A] C7 download size; [F] C21 timings on the reference phone; here [F] the four timings on the 1.1.0 build |
 
@@ -218,7 +218,7 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [A] On the emulator and the simulator, an Important item stays in Home's Important slot across 2 restarts until it is opened, and then leaves (2 of 2; PA-30).
 - [A] `form-change-two-phones` passes with a flagged simulator: the testing version reaches it first, all phones after the start date.
 - [A] Every screen of Phases 3 to 6 passes the screen checklist on the simulator (2 languages, 2 themes, 3 text sizes and 200 percent, 0 clipped) and S21's accessibility script on both platforms; the iPad profile shows the form column centred and at most 600 wide, portrait and full screen.
-- [A] The 1.1.0 candidate passes S29's release job; `gate-record` finds 0 lines without evidence; S53's matrix and chain from every archived build, 1.0.0 included, show 0 differences.
+- [A] The 1.1.0 candidate passes S29's release job, or fails only on the three G1 inputs (receipt keys, API pins, the place list) and is archived as not publishable (PA-49); `gate-record` finds 0 automated lines without evidence (people's lines read OPEN, PA-49); S53's matrix and chain from every archived build, 1.0.0 included, show 0 differences.
 - [A] `check-listing --platform ios` passes the App Store listing in both languages and, with `--gate g3`, refuses the placeholder name, icon and contacts (3 of 3).
 - [A] The Phase 6 record places every Part 18, Stage 6 item with class and criterion (0 unplaced); `phase-codes --phase 6` finds AN1 to AN4, FM1, FM2 and FM4 TESTED.
 - [A] `phase-codes --all` finds 67 of 67 codes, each with a delivering stage TESTED and every [A] criterion named in the evidence table with a recorded passing result.
@@ -234,6 +234,8 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 - [F] The owners sign gate G3: the whole state opens, or Android opens it alone, recorded as a plan-amendments row that moves the iPhone rows to a later iPhone release (D8; ROADMAP).
 - [F] On the reference phone, the 1.1.0 release build in the preview variant (the production variant holds no self-check screen), with 500 records stored, meets the four timings of Part 11, each the median of 10 runs on the self-check screen: the app opens in under 3 seconds, Add household in under 1 second, a step changes in under a third of a second, Save in under 1 second (4 of 4). Stand-in: S21's nightly emulator timings (C6). Gate G3.
 - [F] Every [F] and [X] criterion named in the evidence table under Tests (among them EN7's Apple review, OP4's live deployment in India and LA4's timings on the reference phone) has a recorded passing result in FIELD-VERIFICATION (0 without one). Stand-in: the list `phase-codes --all` prints, with each row's state. Gate G3.
+- [A] The full screenshot matrix passes on the final commit, and one contact sheet attached to the release as an asset shows every screen and state in the matrix's page list, Kannada beside English (0 missing; PA-52).
+- [F] The owner looks through the contact sheet and records what he finds (PA-52). Gate G3.
 
 ## Completion conditions
 
@@ -242,13 +244,13 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 
 ## Documentation updates
 
-- `docs/test-records/phase-6/`, `docs/release-records/` (two records), `docs/go-live-checklist.md` (G3 lines), `docs/FIELD-VERIFICATION.md` (G3 rows).
+- `docs/test-records/phase-6/`, `docs/release-records/` (two records), `docs/go-live-checklist.md` (G3 lines), `docs/FIELD-VERIFICATION.md` (G3 rows). `docs/handover.md`: this stage adds its links (the first-release record, the iPhone runbook, the contact sheet; PA-50). `ops/runbooks/pilot-build.md` if G1 is still open.
 - `ops/runbooks/store-release-iphone.md` (new); `release-app.md` links to it. ADR-0029: the unlisted-distribution outcome.
 - `.claude/rules/tests-ci.md`: the simulator fault flows and `phase-codes --all`. `docs/TRACEABILITY.md`: the delivered column from the evidence table.
 
 ## Handoff
 
-- **The committee** receives the complete first release, the signed checklist and the evidence. **C01** builds on the 1.1.0 tag; **M01** reruns this stage's iPhone suite; **S58** starts from S48's contract.
+- **The committee** receives the complete first release, the signed checklist and the evidence. **C01** builds on the 1.1.0 tag; **M01** reruns this stage's iPhone suite; **S58** starts from S48's contract once S57 is TESTED; it does not wait for G3.
 - Stand-ins left: none in the build. Real accounts, Apple's answers and the device set are recorded at G3.
 
 ## Open decisions
@@ -279,5 +281,6 @@ No screen is added. Existing screens are checked on the iPhone simulator, on the
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48, PA-49, PA-50, PA-52): contact sheet for the owner; S58 does not wait for G3. Criterion 8 rewritten in place; two appended.
 - 2026-12-22, planning session, no code: updated for PA-44, PA-47 (owner's decisions of 2026-12-22): the missing-key test follows the set-aside rule; S27's route count. Criterion 2 rewritten in place.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: MA4 and AN3 rows follow PA-29 and PA-30; Important stays until opened. Criterion 5 rewritten in place.

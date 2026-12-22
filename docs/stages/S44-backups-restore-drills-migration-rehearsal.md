@@ -44,6 +44,7 @@ What is proven where:
 - The portable export inside the offline copy and the drill: [S49](S49-portable-export-data-dictionary.md).
 - Timings at full size (30 lakh people) and the 4-hour limit: [S51](S51-load-performance-testing.md).
 - The register rebuild tool and the status card screen: S43 and S42 (used here, not changed).
+- Profile photos: they are not in the backup. After a full rebuild members add a photo again and the app shows initials (accepted loss, engineering default).
 - Provisioning the hosted environments: the first-deploy runbook of S03, gate G1. The closure archive: C01.
 
 ## Dependencies and inputs
@@ -75,13 +76,13 @@ What is proven where:
 
 1. **Restore target.** `ops/restore-target/create`, `destroy` and `sweep`. The server's typed configuration refuses a database name that starts with `restore_`.
 2. **Manifest.** S03's manifest holds the highest ledger number and its entry hash, households by status, a row count for every table (so `person`, `submission` and `audit_event`), the schema revision, the PostgreSQL and PostGIS versions and the public key's fingerprint. Add only the two fields it lacks, read inside the same exported snapshot as the dump: `dump_format_version` (the `pg_dump` version and its archive format version) and `erasure_list_length` (the number of entries in `erasure_list`). The manifest's `format_version` becomes 2; every reader also accepts 1, which lacks the two fields (engineering default).
-3. **Lock and expiry.** Set a 90-day retention on each copy and manifest, read it back, and record `locked_until`. A retention job removes copies whose lock has ended, so erased details do not outlive the lock (Part 10). Engineering default: copies are removed when the lock ends.
+3. **Lock and expiry.** Set a 90-day retention on each copy and manifest, read it back, and record `locked_until`. A retention job removes copies whose lock has ended, so erased details do not outlive the lock (Part 10). Engineering default: copies are removed when the lock ends. The job never removes the newest 7 verified copies, and it touches only nightly copies and their manifests, never an erasure-list or resend-instruction object (PA-51).
 4. **Verification library** in `server/app/core/ops/`: compare a database with a manifest; verify the whole chain (S17's check); re-hash every stored submission; check every audit checkpoint; apply and confirm the erasure list. Its output is counts and hashes only.
 5. **Migration** for `backup_run` (see Database changes).
 6. **Monthly drill**, `ops/drill/run`, in the eleven steps below, run in the order listed: step 11, added later, runs after step 7.
-7. **Weekly restore-and-verify**, `ops/drill/weekly`, run inside S03's nightly copy on the night it falls (engineering default: the night to Sunday). That night the host timer (`ops/timers/`) runs `ops/drill/weekly` at 01:00, which starts the nightly copy itself, because the check needs a restore target and the worker must not control containers; the worker's 01:30 run finds the `nightly_copy` row started that Indian day and makes no second copy (engineering default). After the copy's `backup_run` row is written (S03 step 8) and before its scratch files are removed, the job runs drill steps 4 to 10 on the plain dump in the scratch folder. A failed check never changes the copy's own row. Nothing else keeps a plain dump, and the scratch files are still removed on every exit path; if the job is killed, `sweep` removes what it left in the scratch folder. On CI it runs every night with the CI key.
+7. **Weekly restore-and-verify**, `ops/drill/weekly`, run inside S03's nightly copy on the night it falls (engineering default: the night to Sunday). That night a system timer (`ops/timers/`) of the app server that S03's `provision` sets up (ADR-0054, PA-50) runs `ops/drill/weekly` at 01:00, which starts the nightly copy itself, because the check needs a restore target and the worker must not control containers; the worker's 01:30 run finds the `nightly_copy` row started that Indian day and makes no second copy (engineering default). After the copy's `backup_run` row is written (S03 step 8) and before its scratch files are removed, the job runs drill steps 4 to 10 on the plain dump in the scratch folder. A failed check never changes the copy's own row. Nothing else keeps a plain dump, and the scratch files are still removed on every exit path; if the job is killed, `sweep` removes what it left in the scratch folder. On CI it runs every night with the CI key.
 8. **Restore to a minute.** A compose profile `pitr` that archives the change log; `ops/restore/pitr --to <time>` restores into a restore target for a rehearsal, or prepares the new primary in an incident, and then writes its `restore` run.
-9. **Reopen**, `ops/restore/reopen`: the API and the worker stay stopped after a restore until, in this order: the chain is verified; the epoch is raised with the floor from this restore's `restore` run, which records the head the restore left (S17's function: the first ledger write after the restore, never reusing an epoch); the erasure list is applied, so its new ledger entries are of the new epoch; reconciliation has run; and the smoke test passes.
+9. **Reopen**, `ops/restore/reopen`: the API and the worker stay stopped after a restore until, in this order: table, column and sequence grants, function owners and triggers equal those of a database migrated from empty (PA-51); the chain is verified; the epoch is raised with the floor from this restore's `restore` run, which records the head the restore left (S17's function: the first ledger write after the restore, never reusing an epoch); the erasure list is applied, so its new ledger entries are of the new epoch; reconciliation has run; and the smoke test passes.
 10. **Full rebuild**, `ops/restore/full-rebuild`: a new empty database from the off-site copy, migrations to head, verification, then reopen. Options: `--copy previous` and `--from-drive <path>`. It writes a `restore` run with the copy's manifest head before reopen.
 11. **Offline copy**, `ops/offline-copy/make` and `retire`.
 12. **Migration rehearsal**, `ops/migration-rehearsal/run`, `ops/restore-point/mark`, and the CI release-gate check.
@@ -109,7 +110,7 @@ The weekly run (activity 7) is steps 4 to 10, not step 11, on that night's plain
 
 ## Files and modules
 
-- `ops/restore-target/`, `ops/drill/`, `ops/restore/`, `ops/offline-copy/`, `ops/migration-rehearsal/`, `ops/restore-point/`, `ops/timers/`, `ops/backup/` (manifest, lock, expiry).
+- `ops/restore-target/`, `ops/drill/`, `ops/restore/`, `ops/offline-copy/`, `ops/migration-rehearsal/`, `ops/restore-point/`, `ops/timers/` (the timers of the weekly run and the daily `sweep`, installed by S03's `provision`; PA-50), `ops/backup/` (manifest, lock, expiry).
 - `ops/runbooks/restore-drill.md`, `restore-point-in-time.md`, `full-rebuild-from-off-site-copy.md`, `monthly-offline-copy.md`, `migration-rehearsal.md` (the Steps and "How recovery is confirmed" parts; S46 finishes each page).
 - `server/app/core/ops/` (verification library, `backup_run` writer), `server/migrations/`, `server/tests/recovery/`, `tools/fault-injection/recovery/` (planted faults, beside S43's scripts), the compose file (profile `pitr`), `.github/workflows/recovery-nightly.yml`.
 
@@ -134,7 +135,7 @@ None. The status card (S42) shows the drill time and result from `backup_run`.
 
 ## Security and privacy
 
-- **The restore target and its life.** An empty PostgreSQL with PostGIS of the live major version, started for one run. On live it runs on the operations host inside the live account and private network, on an encrypted volume made for the run, listening on a private address only. It has no public address and no DNS name, and no API or worker is ever pointed at it. Test and preview builds talk only to the test host, so they cannot reach it. Its password is random, made for the run and never written. The same script destroys it on every exit path. Its hard limit is 24 hours (engineering default). `sweep` runs after every run and daily, and a leftover writes a failed `target_sweep` row. If the operations host lacks three times the database's size in free space, the runbook's alternative is a provider-made short-lived instance in the same account, under the same rules.
+- **The restore target and its life.** An empty PostgreSQL with PostGIS of the live major version, started for one run. On live it runs on the operations host, which is the app server that S03's `provision` sets up (ADR-0054), inside the live account and private network, on an encrypted volume made for the run, listening on a private address only. It has no public address and no DNS name, and no API or worker is ever pointed at it. Test and preview builds talk only to the test host, so they cannot reach it. Its password is random, made for the run and never written. The same script destroys it on every exit path. Its hard limit is 24 hours (engineering default). `sweep` runs after every run and daily, and a leftover writes a failed `target_sweep` row. If the operations host lacks three times the database's size in free space, the runbook's alternative is a provider-made short-lived instance in the same account, under the same rules.
 - Live data is never restored to the test or development environment. Every restore script refuses when the source and destination environments differ.
 - The backup private key is never on the database host, in the off-site account, in CI for live, or in a log. The decrypted dump exists only on the target's volume.
 - After any restore the erasure list is applied before the system reopens (Part 10). `reopen` enforces it.
@@ -151,6 +152,8 @@ None. The status card (S42) shows the drill time and result from `backup_run`.
 | Weekly check inside the nightly copy | Recovery suite | Runs after the copy's row is written; with the check made to fail the copy's row stays `verified`; 0 plain dump files remain after a pass and a fail, and after a killed check once `sweep` has run; the worker's run that night makes no second copy |
 | Target life | Recovery suite | No target left after a pass, a fail or a killed run; `sweep` finds a planted leftover |
 | Erasure after restore | Recovery suite | A family erased after the copy was made is blank and Erased again after step 8, with a new ledger entry of the new epoch, and in no count; a record received after the copy is sent again; `reopen` refuses before it |
+| New member and phone after the copy | Recovery suite, headless phone | After a full rebuild and an OTP sign-in, S05 and S24 make the missing rows with the member ID, phone ID and `device_code` the phone holds; every waiting and received household arrives |
+| Grants after a restore | Recovery suite | 0 differences from a database migrated from empty; one planted missing grant makes `reopen` refuse |
 | Restore to a minute | Recovery suite, profile `pitr` | Head equals the last entry at or before the chosen time; headless phones resend above the floor |
 | Full rebuild and fall-back | Recovery suite | Rebuild verifies; a corrupted latest copy is refused and the previous night's is used on the operator's flag |
 | Offline copy | Recovery suite | Read-back matches; after four runs three copies remain |
@@ -176,7 +179,7 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 ## Acceptance criteria
 
 - [A] Lock: 2 of 2 attempts (delete, overwrite) on a locked copy are refused with the store's own administrator credentials, and `backup_run` holds `locked_until` 90 days ahead.
-- [A] Expiry: a copy whose lock has ended is removed by the retention job; one whose lock has not ended is not (2 of 2).
+- [A] Expiry: a copy whose lock has ended is removed by the retention job; one whose lock has not ended is not (2 of 2). With every lock ended the newest 7 verified copies stay, and 0 erasure-list or resend-instruction objects are touched (PA-51).
 - [A] The monthly drill passes all eleven steps in nightly CI on the 10,000-household set, and the S42 status route returns that run's time and result.
 - [A] 8 of 8 planted faults fail the drill with the expected code, and each raises exactly one "failed backup" alert to every owner.
 - [A] After 20 runs (clean, failed and killed) `sweep` finds 0 targets; a planted leftover is found and reported in 1 of 1 case.
@@ -197,6 +200,8 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 - [X] A migration rehearsal on a live restore target passes before the first release that changes tables. Stand-in: the release workflow. Gate G2.
 - [F] The second technical person completes a restore alone from the runbook, with the time recorded (Part 18, Stage 5). Gate G2.
 - [F] The first monthly offline copy is on a real encrypted drive, held by an owner who holds no key; the hand-over is recorded. Gate G2.
+- [A] One member and one phone added after the copy: after a full rebuild and an OTP sign-in (the number invited again), the rows hold the phone's own member ID, phone ID and `device_code`, and all their waiting and received households arrive, 0 stuck (PA-51).
+- [A] After a restore, table, column and sequence grants, function owners and triggers equal those of a database migrated from empty (0 differences), checked before `reopen` lets the API start; with one planted difference `reopen` refuses (PA-51).
 
 ## Completion conditions
 
@@ -234,12 +239,26 @@ Fixtures: the synthetic 10,000-household set with every status (S43), seeded; th
 
 ## Progress notes
 
-- [ ] 1 Restore target; 2 manifest; 3 lock and expiry; 4 verification library; 5 migration
-- [ ] 6 monthly drill; 7 weekly restore-and-verify; 8 restore to a minute; 9 reopen; 10 full rebuild
-- [ ] 11 offline copy; 12 migration rehearsal and restore point; 13 alerts and the card; 14 fault fixtures and suite; 15 runbook steps
+- [ ] 1 Restore target
+- [ ] 2 Manifest
+- [ ] 3 Lock and expiry
+- [ ] 4 Verification library
+- [ ] 5 Migration
+- [ ] 6 Monthly drill
+- [ ] 7 Weekly restore-and-verify
+- [ ] 8 Restore to a minute
+- [ ] 9 Reopen
+- [ ] 10 Full rebuild
+- [ ] 11 Offline copy
+- [ ] 12 Migration rehearsal and restore point
+- [ ] 13 Alerts and the card
+- [ ] 14 Fault fixtures and suite
+- [ ] 15 Runbook steps
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-50, PA-51): new members after a restore, grants check, clean-up floor.

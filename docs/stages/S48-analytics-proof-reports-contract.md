@@ -174,9 +174,9 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 | --- | --- |
 | A query is too slow | Try a summary or a proof index; record what worked in the contract. The criterion is not weakened. |
 | A query needs an existing table reshaped | Recorded as a failure of the stage and raised as an open question for the owner; not worked around (Part 10, the rule for change) |
-| Queries slow sync | The stage stays IMPLEMENTED; the measured slowdown and the standby result are recorded and put to the owner |
+| Queries slow sync | The fix is made and measured again; a limit still missed on the stand-in is handled by rule 5 of ROADMAP's "How work proceeds" (PA-48), with the slowdown and the standby result recorded |
 | No readable standby can run | Queries are measured on the primary, the worse case, and this is recorded; the [X] row repeats on the host |
-| The refresh job is switched on in production by mistake | It costs worker time but changes no count; the CI check on seeds and environment examples prevents it from shipping on |
+| The refresh job is switched on in production by mistake | It costs worker time but changes no count; the CI check on seeds and environment examples prevents it from shipping on, until S63 retires that check |
 | The loader fails part-way | It resumes from the last committed batch; the chain check and reconciliation must still pass at the end |
 | A summary drifts from the register | `reports.rebuild_all` repairs it and reports the count |
 
@@ -191,7 +191,7 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 - [X] Sync interference: with the query loop running on the primary, the smoke-load level has 0 errors and its 95th percentile is within 10 percent of the run without queries and under 1 second; the same with the loop on the standby. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
 - [A] On `analytics-1l` and `overview-10k` every summary total equals the register count (0 differences), and the four change cases move the right cells within one refresh run.
 - [X] `reports.rebuild_all` on `analytics-30l` finishes within 30 minutes (engineering default) and a following run repairs 0 cells. Stand-in: `analytics-1l` on the standard CI runner, with the same limits; full size on a machine of the stated hardware or the hosted test environment. Gate G2.
-- [A] With `report_summaries_enabled` false, both jobs write 0 rows; the migration's seed row is false, and a CI check fails if any seed or environment example sets it true.
+- [A] With `report_summaries_enabled` false, both jobs write 0 rows; the migration's seed row is false, and a CI check fails if any seed or environment example sets it true (S63 retires this check when it builds the switch-on).
 - [A] The 6 reserved paths are refused to every role and the five special callers (generated tests pass), and 0 requests reach a handler body.
 - [A] `check-contract` finds 0 differences between the contract, `routes.yaml` and the OpenAPI snapshot; every row of Part 22's "What it may provide" table is mapped in the contract to a reserved path, to the desk stage that adds its path (S58 or S64, for exports), or marked "not an interface" (0 unmapped).
 - [A] No migration of this stage alters or drops an existing table or column (migration lint passes).
@@ -260,4 +260,5 @@ Fixtures: `overview-10k` (S34), `analytics-1l`, `analytics-30l`, the Locust smok
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48): a missed sync limit follows rule 5; S63 retires the switched-off check.
 - 2026-12-21, planning session, no code: desktop kept separate (owner's message of 2026-12-21 18:44). Kept for the first release: Q35 to Q38 and the change-feed check (activity 14a, its tests and two criteria). Moved to S63: Q31 to Q34, their limits and the data-set additions they need. Moved to S70: the `--desk` interference option. The reserved paths are now six (the plan's three download paths and the five export paths added earlier today are not reserved; S58 and S64 add the export paths), so every count reads six; the contract-mapping criterion names S58 and S64 for exports. Earlier today: scope, read-first, files, tests and progress notes brought in line with the change feed.

@@ -23,11 +23,11 @@ The one table of homes is in `CLAUDE.md` ("Governing documents"). Link to the ho
 
 - Use only the status words in `docs/ROADMAP.md`, with the evidence each requires.
 - Change the stage file, the roadmap line and the ledger in the same commit. If they ever disagree, the repository's actual state decides and all three are corrected.
-- In a stage file a session may add detail, tighten a criterion or correct an error, and says so in Progress notes. Removing scope, weakening or deleting a criterion, or moving a criterion from [A] to [F] needs the owner's agreement.
+- In a stage file a session may add detail, tighten a criterion or correct an error, and says so in Progress notes. Removing scope, weakening or deleting a criterion, or moving a criterion from [A] to [F] needs the owner's agreement. A criterion that cannot pass is handled by rule 5 of ROADMAP's "How work proceeds", never by rewording it.
 
 ## The handoff note
 
-Written in `docs/PROGRESS.md` at the end of every session, in this shape and under about 25 lines:
+Written in `docs/PROGRESS.md` at the end of every session, in this shape and under about 25 lines. The ledger's fixed parts above the note (Now, Next action, Open defects, Waiting for the owner, Completed stages) are updated after every activity, not only at the end, and are never archived:
 
 - Date, stage, status at the end of the session.
 - Completed this session (facts that can be checked in the repository).
@@ -43,7 +43,7 @@ Before writing a new note, move the old one to `docs/progress-archive/` unchange
 
 - `CLAUDE.md`: 100 lines, hard.
 - Each rules file: about 150 lines.
-- A stage file: about 200 lines, never over 300. `docs/PROGRESS.md`: about 120 lines. A decision file: about 40 lines. An architecture document: about 200 lines.
+- A stage file: about 200 lines, never over 300 as planned (result lines and session-log entries added during the build do not count). `docs/PROGRESS.md`: about 170 lines. A decision file: about 40 lines. An architecture document: about 200 lines.
 - Over the limit: move content to its proper home before the session ends.
 
 ## Writing

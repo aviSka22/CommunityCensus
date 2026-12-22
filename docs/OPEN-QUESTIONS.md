@@ -21,6 +21,9 @@ The one place for anything undecided, and for how each earlier question was sett
 | 2 | OQ-22: the permanent application ID for Android and iPhone, and which account publishes first | The first store upload (gate G1) | A placeholder ID is used in development and preview builds |
 | 3 | D15: the closing date and how long named data is kept | A provisional closing date at gate G2 (Part 19's go-live checklist; IN-G2-08); the decision at gate G3, and the closure tools | No closure or retention job exists |
 | 4 | Four go or no-go sign-offs: the pilot (G1), the Android opening (G2), the whole state (G3), the desktop application on live data (G4) | Each gate | Engineering continues past each gate; no one new is let in until it is signed (ROADMAP, "Release gates") |
+| 5 | Before Stage 1: make the build branch the repository's default branch, or let `main` be moved up to it (PA-48) | Stage 1 | Scheduled and hand-started CI runs only from the default branch, so nightly suites would not run. Until it is done, every session must be opened on the build branch: `main` holds no instructions. Default: work goes on, and the nightly runs are recorded as waiting (ROADMAP rule 5) |
+| 6 | Before Stage 1: a spending limit for CI minutes on the private repository (PA-48) | Stage 1 | The free allowance; when it runs out, phone checks wait and are recorded (ROADMAP rule 5) |
+| 7 | Who is the technical person after handover, and whether the closure tools (C01) and yearly upkeep (M01) are to be planned (PA-50) | Handover, after G3 | Nothing waits; `docs/handover.md` lists what still needs a technical person |
 
 Defaults the owner may wish to look at, because each is a product choice made on the owner's behalf. No action is needed for work to proceed.
 
@@ -76,7 +79,7 @@ From "Decisions that need your approval" in the master plan. The plan's wording 
 | --- | --- | --- | --- |
 | D1 | Team and money | Owner and committee; a matter between people | Not an engineering gate (PA-02) |
 | D2 | The body that owns the data and the store accounts | Input | Needed at G1 for store uploads. Placeholders until then. |
-| D3 | One adult answering for the family; children's details; the notice wording | Input: the lawyer's written view | Needed at G1, before real family data. The design follows the plan: the respondent is a member aged 18 or over whenever the household has one, and is recorded as consenting for each child as parent or guardian (Part 9). The lawyer is also asked about an adult respondent who is not a child's parent or guardian, and about a household with no adult, which is recorded with Part 7's flag `head_under_18` until the lawyer says otherwise. |
+| D3 | One adult answering for the family; children's details; the notice wording | Input: the lawyer's written view | Needed at G1, before real family data. The design follows the plan: the respondent is a member aged 18 or over whenever the household has one, and is recorded as consenting for each child as parent or guardian (Part 9). The lawyer is also asked about an adult respondent who is not a child's parent or guardian, and about a household with no adult, which is recorded with Part 7's flag `head_under_18` until the lawyer says otherwise. Also asked (PA-51, final review): if one adult asks for erasure, may the whole household's record be erased, or must one person be removable? Erasure is built per household (S39); nothing is changed until the lawyer answers. |
 | D4 | The frozen form | Default adopted: the Part 7 questions with the three additions are form version 1, with placeholder sub-community names | Final content needed at G1 |
 | D5 | Source of hobli, village and ward lists, and Kannada names | Partly answered. On 2026-12-19 Avi told the planning session to write the Kannada names of districts and taluks itself; they are in `data/reference/places/`, awaiting a native reader's check. The source for lists below taluk is an input. | Synthetic lists below taluk until supplied; real lists and the native check needed at G1 |
 | D6 | Named owners, super admins and data team, and the rule they sign | Input | Needed at G1 |
@@ -141,7 +144,7 @@ When something here changes: write the answer and who gave it, change the state,
 
 ## Part D. Inputs people supply
 
-From Parts 17 and 21 of the master plan. No input blocks a stage: each has a stand-in, and each is a row in `docs/FIELD-VERIFICATION.md` under the gate that needs it.
+From Parts 17 and 21 of the master plan. No input blocks a stage: each has a stand-in, and each is a row in `docs/FIELD-VERIFICATION.md` under the gate that needs it. Several have long waits (the registered body and its D-U-N-S number, the store accounts, the SMS sender registration, the lawyer, the village lists, signing certificates): the list in `docs/PLANNING-SIGNOFF.md` says which to start early.
 
 | Input | Who | Stand-in until it arrives | Needed at |
 | --- | --- | --- | --- |
@@ -161,7 +164,10 @@ From Parts 17 and 21 of the master plan. No input blocks a stage: each has a sta
 | Pilot taluks, leaders, trainers, slips or stickers | Committee | None needed for engineering | G1 |
 | A place to sync named in each taluk, such as a taluk meeting or a sangha office with Wi-Fi (Part 8, "a sync point") | Committee | None needed for engineering | G1 for the pilot taluks; G2 for the first wave, then each taluk as it is brought in |
 | Field dates clear of the national census: no field work from 9 to 28 February 2027 (Part 17) | Committee, the owner | None needed for engineering | G1 for the pilot dates; G2 for the order of waves |
-| A second technical person | Avi | The written runbooks | G2 |
+| A second technical person (a release reviewer and someone who can restore alone); until one is named, the one maintainer approves with a written reason (PA-49) | Avi | The written runbooks | G2 |
+| CI minutes and a spending limit for the private repository (PA-48) | Avi | The free allowance | Before S01 |
+| The technical person who runs the pilot's morning check (S32) | Avi | None needed for engineering | G1 |
+| A named contact in the organisation who receives server-down, certificate and spending alerts (PA-50) | Committee | A test address | G2 |
 | An outside security tester | Avi | The scripted attacks of S52, and of S70 for the desktop | G2; again at G4 for the desktop (S70) |
 | Boundary files: terms of use, preparer, a yes to 240 taluks (OQ-14) | Avi | The files as supplied | G2 |
 | Trainers and the committee's support people | Committee | None needed for engineering | G2 |
@@ -207,7 +213,7 @@ Each brief states the decision, what every answer shares, the options and what e
 | Risk | A member can be unable to collect in the field for days; collection time is lost; the member may be tempted to uninstall, which destroys the kept file. | A member may not notice that earlier records are trapped; the message and the check-in report are the guard. One member has two files on one phone. |
 | The plan's order of goals | Equal on "never lose a saved record"; fewer moving parts. | Equal on "never lose a saved record"; keeps collection simple for the person holding the phone. |
 
-**When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and every later stage waits. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
+*(History: written before the answer of 2026-12-22. S06 no longer waits and the placeholder route is not needed.)* **When it is needed.** Before S06 is TESTED. S06 can start and build every shared part. Its one branch, the function called when a file cannot be opened, and one acceptance criterion wait for the answer. If the rest of S06 is finished first, S06 is BLOCKED (ROADMAP's word for work waiting on an owner decision) and every later stage waits. The owner may instead choose a third way to avoid that wait: S06 becomes TESTED with answer A as a development placeholder, and the final answer is given before gate G1, when real members first carry the app (IN-G1-14). If the final answer is A, nothing is undone. If it is B, the work listed under B below (S06's branch and criterion, S16's sender for re-opened files, S17's counts) is added after those stages are TESTED, and must be TESTED before G1.
 
 **What changes once it is answered.** S06 activity 4b, its criterion 22, the gate's third message and its failure row. Under B also S16 (the sender for re-opened files) and S17 (their counts, and a file number in the key of `device_report`, which keeps only each file's latest report since PA-32). S53's seed and S57's iPhone step are written to suit either answer and stay. The text that loses, in sync-protocol section 9 or in security.md section 5 and ADR-0024, is corrected, and a row in plan-amendments.md records the answer.
 

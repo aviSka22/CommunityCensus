@@ -128,8 +128,8 @@ All Team screens fetch on open and keep answers in memory with their time. N unl
 | + Entries from outside the area | Landing, "Waiting for you" | Shape | "No entries from outside this area" | As above | As above |
 
 - **Landing.** Rows only for the actions the member holds (generated action table). "Waiting for you": Held records (S27), Entries from outside the area, then rows added by S33 to S40. "Your area": Viewing switch here; overview rows from S34, the map from S36. "People": Members, Invite, Pending invitations, Organisations. Owners and the named super admin get the status row slot (S42).
-- **Members list.** Sections by area, names in order; never ordered by any figure. Row: photo or initials, name, role and area, "Asked to leave" where so (S34 adds households counted and "Not active"). Tabs: Active, Switched off. Windowed rendering.
-- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37), Call (only where a number is returned), Actions (S27's Member actions, each done by one leader in one step, PA-44), "Records collected" only when `can_read_records`, and the activity list in words.
+- **Members list.** Sections by area, names in order; never ordered by any figure. Row: photo or initials, name, role and area, "Asked to leave" where so (S34 adds households counted and "Not active"). Tabs: Active, Paused (the API state `switched_off`; PA-52). Windowed rendering.
+- **Member profile and activity.** Photo, name, roles and areas, organisation, the phone's binding state in words, "Added by {name} on {date}" (PA-37), Call (only where a number is returned), Actions (S27's Member actions, each done by one leader in one step, PA-44; the words are "Pause access" and "Restore", the state reads "Paused", PA-52), "Records collected" only when `can_read_records`, and the activity list in words.
 - **Viewing switch.** For each area the member may set: the current switch, who set it and when, what lower levels see, and an On or Off choice through the risky-action sheet with a reason.
 - **A record in my area.** Review rows of S04; a top line "Read online. Not kept on this phone. This read is logged."; the action buttons the `can` map allows. Protected from screenshots. **Organisations**: add or rename in a sheet; lead chosen from the organisation's admins. **Invite**: an Organisation choice appears for role admin.
 - Keys under `team.landing.*`, `members.*`, `member.*`, `organisations.*`, `viewing.*`, `records.*`, `outOfArea.*`.
@@ -235,6 +235,7 @@ Fixture `team-world`: the permission world; 2 organisations with admins; 500 mem
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-52): "Pause access", "Restore" and "Paused" replace "Switched off" on screen.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): profile actions done by one leader; the owner lock named as S41's.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the members list and profile carry no last seen, waiting, not-seen or quiet fields; S17 is no longer a dependency (PA-29). Criterion 5 rewritten in place.
 - 2026-12-21: updated for PA-37, PA-38 (owner's decisions of 2026-12-21): profile shows who added the member; actions follow requests.

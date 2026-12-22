@@ -63,14 +63,14 @@ Reached through them, not direct dependencies: S02 (`config`, audit writer, rout
 
 ## Implementation activities
 
-1. **Fixed IDs.** `tools/load-places make-ids` reads the 240 name pairs of `data/boundaries/karnataka_taluks_list.csv` and writes `area-ids.csv` (columns: `level`, `district_name`, `taluk_name`, `area_id`, `changed_in`) with 272 rows and new random UUIDs. It is run once and committed. A CI check fails if a committed ID differs from the same row on the main branch.
+1. **Fixed IDs.** `tools/load-places make-ids` reads the 240 name pairs of `data/boundaries/karnataka_taluks_list.csv` and writes `area-ids.csv` (columns: `level`, `district_name`, `taluk_name`, `area_id`, `changed_in`) with 272 rows and new random UUIDs. It is run once and committed. A CI check fails if a committed ID differs from the same row at the build branch's last green commit (PA-49).
 2. **Aliases file.** `data/reference/places/aliases.csv` (`level`, `district_name`, `taluk_name`, `alias`, `kind`, `source`, `changed_in`): the two former district names in both scripts; the Kannada spellings listed in `other_spellings_or_note` (values in Kannada letters only; notes are skipped); the older KGIS spellings read from the boundary files where they differ; short forms and older English names written in the session and marked awaiting review.
 3. **Lower list format and the synthetic list.** One CSV per list in `data/reference/places/lower/`: `level` (hobli, village or ward), `district_name`, `taluk_name`, `hobli_name`, `name_en`, `name_kn`, `source_code`, `area_id`, `status`, `changed_in`. `tools/synthetic/places` writes `synthetic-1` from a fixed seed: about 30,000 rows under the real taluks, names in both scripts, IDs derived from the seed.
 4. **Migration:** `area`, `area_alias`, their triggers and indexes, two `config` rows; the data dictionary in the same commit.
 5. **`core/areas`:** `get`, `children`, `ancestors`, `is_within`, and the name helpers. No module reads the tables directly.
 6. **Loader.** `check` (every rule under Tests), `stamp` (gives new rows an ID, sets `changed_in` on added, renamed and retired rows, raises `data/reference/places/VERSION`), `load` (adds and updates rows, retires rows that left the files, never deletes; one audit entry), `load-base` (run by the migration job: the 272 rows and their aliases when `area` is empty).
 7. **Route** `GET /v1/reference/places`: registry entry, OpenAPI snapshot, interface tests.
-8. **Bundle.** `tools/load-places build-bundle` writes `places.db` from the same files; the app build includes it for its variant's list.
+8. **Bundle.** `tools/load-places build-bundle` writes `places.db` from the same files, with whole-number row keys (Database changes; PA-49); the app build includes it for its variant's list.
 9. **Phone places service.** Copy the bundled file to persistent storage at first run, or when the bundled version is higher than the copy's. `get`, `parentLine`, `children`, `search`, and the updater: pages go to a staging table, then one transaction applies them and moves the version.
 10. **Recent picks** in the member's database, written after Save.
 11. **Place screen and picker.** Replace S07's fixed screen as step 2. Wire the picker into S13's decline screen.
@@ -100,7 +100,8 @@ Reached through them, not direct dependencies: S02 (`config`, audit writer, rout
 - `household` keeps the village, hobli, taluk and district IDs as received. There is no foreign key to `area`: an unknown ID is stored, never refused.
 
 **Phone.**
-- `places.db`, a separate file that holds no personal data and no record. It is not the member's database: a newer bundled copy may replace it. Tables: `place` (`id`, `level`, `parent_id`, `district_id`, `taluk_id`, `hobli_id`, `name_kn`, `name_en`, `status`, `changed_in`); `place_word` (`word_key`, `area_id`, `level`, `taluk_id`, `district_id`, `first_word` 0 or 1, `from_alias` 0 or 1; indexes on (`level`, `taluk_id`, `word_key`) and (`level`, `word_key`)); `place_meta` (`list_id`, `version`); `place_staging`.
+- `places.db`, a separate file that holds no personal data and no record. It is not the member's database: a newer bundled copy may replace it. Tables: `place` (`row_id` integer, primary key; `id` the area's UUID as 16 bytes, unique; `level`; `parent_row`, `district_row`, `taluk_row`, `hobli_row` integers; `name_kn`, `name_en`, `status`, `changed_in`); `place_word` (`word_key`, `place_row`, `level`, `taluk_row`, `district_row`, `first_word` 0 or 1, `from_alias` 0 or 1; indexes on (`level`, `taluk_row`, `word_key`) and (`level`, `word_key`)); `place_meta` (`list_id`, `version`); `place_staging` (the route's rows, with UUIDs).
+- **Whole-number keys** (PA-49). Each place's UUID is stored once, in `place.id`; every other column points at `row_id`, which keeps the file small. Row numbers are local to this file and may differ after it is replaced, so the places service takes and returns UUIDs only: no record, draft, recent pick or request ever holds a row number.
 - In the member's database, through the S06 runner (phone schema version plus one): `place_recent` (`area_id` text, primary key; `taluk_id` text; `used_at` text).
 
 ## API changes
@@ -147,7 +148,7 @@ The loader is an operator command, not a route.
 | What | How | Expected |
 | --- | --- | --- |
 | Files | `tools/load-places check` in CI | 1 state, 31 districts, 240 taluks; every name pair equals the boundary list; every Kannada name present and in NFC; Shorapur is ಸುರಪುರ; no duplicate ID |
-| Fixed IDs | CI comparison with the main branch | No committed ID changes |
+| Fixed IDs | CI comparison with the build branch's last green commit | No committed ID changes |
 | Tables | pytest with the application login | Deletes refused; `id`, `level`, `parent_id` cannot change |
 | Loader | pytest on a real PostgreSQL, as the application login: load, then add, rename and retire one village and load again | 3 rows carry the new `changed_in`; nothing is deleted; a second identical load changes nothing; one audit entry per load |
 | Live guard | pytest | `synthetic-1` is refused when the environment is live |
@@ -157,7 +158,7 @@ The loader is an operator command, not a route.
 | Place step | Maestro `place-step` in both languages | Remembered place filled; a village chosen by search fills the hobli; a household cannot pass step 2 or Save without a village |
 | Register | Tier 1 harness | The household row carries the four IDs; an unknown village ID is stored and receipted, not refused |
 | Screenshot matrix | Emulator | Place and the picker in 2 languages, 2 themes, 3 sizes and 200 percent |
-| Size and speed | Build script; Node benchmark on the bundle | `places.db` size recorded; search time recorded |
+| Size and speed | Build script; Node benchmark on the bundle | `places.db` size measured on the built file and recorded; app download size within S21's limit; search time recorded |
 
 ## Failure scenarios
 
@@ -175,7 +176,7 @@ The loader is an operator command, not a route.
 ## Acceptance criteria
 
 - [A] `area-ids.csv` has exactly 272 rows; after `load-base` the table holds 1 state, 31 districts and 240 taluks with those IDs, each with a Kannada and an English name and the right parent.
-- [A] The check fails if any committed ID differs from the main branch.
+- [A] The check fails if any committed ID differs from the build branch's last green commit (PA-49).
 - [A] With the application login, a delete on `area` or `area_alias` fails, and so does a change of `id`, `level` or `parent_id`.
 - [A] After adding, renaming and retiring one village, exactly 3 rows carry the new version, 0 rows are deleted, and a repeated load changes 0 rows.
 - [A] The loader refuses the synthetic list on an environment marked live.
@@ -186,7 +187,7 @@ The loader is an operator command, not a route.
 - [A] Choosing a village fills its hobli, and the saved bytes carry the village, hobli, taluk and district IDs of that village.
 - [A] A household cannot pass step 2, and cannot be saved, without a village or ward from the list.
 - [A] A renamed and a retired village reach the phone after one app open with no app release; a record made earlier still shows its place; a fetch cut between pages leaves the earlier list in use.
-- [A] The picker never mounts more than 30 rows, and `places.db` with the synthetic list is no larger than 6 MB (engineering default for the plan's "a few megabytes"); the size is recorded.
+- [A] The picker never mounts more than 30 rows; the size of `places.db` with the synthetic list is measured on the built file and recorded; with it bundled, the app download for each ARM target stays within S21's limit of 40 MB (PA-49).
 - [A] The route is in the registry as `member` and in the OpenAPI snapshot, with passing tests for good input, bad input and a repeated call.
 - [A] Screen checklist for Place and the place picker: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; both work with the network off.
 - [F] On the reference phone with 30,000 places, a village search shows results in under 1 second, and memory after 100 searches is within 10 MB of the start (self-check screen).
@@ -252,4 +253,6 @@ The loader is an operator command, not a route.
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-49): whole-number keys in the places file, size measured, comparison base named.

@@ -43,7 +43,7 @@ Requirement codes delivered here: QL1 (the proof over the whole Phase 4 set: no 
 - [S41](S41-owner-alerts-digest-push-freeze.md): `raise_owner_alert` and the `on_reconciliation_result` hook raising `ledger_check_failed`; the owner lock suite; the digest checklist over the catalogue.
 - [S42](S42-status-card-ledger-checksum.md): `reconciliation_run.head_hash`, the checksum digest section, the card's states and `tools/ledger/compare-checksums`.
 
-Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_audit_checkpoints` and the refusal suite (S02); the restore-and-verify script, the manifest with `highest_entry_hash`, `backup_run` and the compose stack (S03); projector version 1, the arrival columns and `receipt_log` (S08); form versions held `unreadable` (S10); `sync.reconcile`, `ops/sync/raise-epoch` and the headless resend (S17); the release job and build archive (S29); the canary (S30); the Phase 3 build and code check (S31); approvals and the audit catalogue (S33); `overview-10k`, `daily_total` and `totals.recompute_all` (S34); `tools/boundaries/check` (S35).
+Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_audit_checkpoints` and the refusal suite (S02); the restore-and-verify script, the manifest with `highest_entry_hash`, `backup_run` and the compose stack (S03); projector version 1, the arrival columns and `receipt_log` (S08); form versions held `unreadable` (S10); `sync.reconcile`, `ops/sync/raise-epoch`, the headless resend and the release step's source rows (S17); the release job and build archive (S29); the canary (S30); the Phase 3 build and code check (S31); approvals and the audit catalogue (S33); `overview-10k`, `daily_total` and `totals.recompute_all` (S34); `tools/boundaries/check` (S35).
 
 **Inputs and stand-ins.**
 
@@ -66,11 +66,11 @@ Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_
 ## Implementation activities
 
 1. **Migration**: `rebuild_run`; three columns on `reconciliation_run`; `config` rows; every new column classed `keep` in `data/reference/erasure/columns.yaml`; data dictionary in the same commit.
-2. **Registry check** `server/app/modules/ledger/rebuild/registry_check.py`, run in CI: every type in S02's event-type registry is exactly one of `submission.received` (the projector), one of the seven applier events of S37 to S39, or listed in `NO_REGISTER_EFFECT` (at least `audit.checkpoint`, `ledger.epoch_raised`). A type in none or in two fails the build.
+2. **Registry check** `server/app/modules/ledger/rebuild/registry_check.py`, run in CI: every type in S02's event-type registry is exactly one of `submission.received` (the projector), one of the seven applier events of S17 and S37 to S39, or listed in `NO_REGISTER_EFFECT` (at least `audit.checkpoint`, `ledger.epoch_raised`). A type in none or in two fails the build.
 3. **Purity guard**: an import rule in CI: projector and applier modules, the derivation step included, import no database session, clock, settings or network module. The driver alone reads and writes, as S37's `register.derive_backfill` job does for the derivation step.
 4. **Driver** `driver.py`. Create schema `register_rebuild` with the four tables copied from the live definitions without triggers or foreign keys. Read the head (epoch, number H). Walk entries 1 to H in order, in batches of `rebuild.batch`:
    - `submission.received`: load the submission by ledger number; require entry content hash = `submission.payload_hash` = `receipt_log.payload_hash`. If `erased`, read the marker and take the projector's erased stub (S39). Else check the bytes' hash and call the projector registry by byte format with the stored arrival columns; the projector runs its derivation step (S37, S40), the same code that fills derived columns on arrival and in `register.derive_backfill`. A projector error writes the `unreadable` held row, exactly as on arrival.
-   - An applier event: load its workflow row through the applier's `source_for(ledger_no)`. For a household not on `erasure_list`, re-derive the content hash from the row's event fields and compare with the entry; a mismatch records `workflow_changed` with the number and applies nothing more to that household. For a household on the list, accept the stored content hash (the chain already verified it) and apply in kept-columns mode: only columns classed `keep` in `columns.yaml` change, so blanked values stay blank.
+   - An applier event: load its workflow row through the applier's `source_for(ledger_no)`. Every kind of release has a stored source (PA-51): a leader's decision in `held_review` (S38), and the source row of S17's release step for a sign-in after an expired session and for S38's restore job. For a household not on `erasure_list`, re-derive the content hash from the row's event fields and compare with the entry; a mismatch records `workflow_changed` with the number and applies nothing more to that household. For a household on the list, accept the stored content hash (the chain already verified it) and apply in kept-columns mode: only columns classed `keep` in `columns.yaml` change, so blanked values stay blank.
    - Any other type: counted, nothing applied.
 5. **Compare** `compare.py`: the four tables by primary key, every column; geometry compared as hex bytes, JSON in canonical form. Inside version rows' `data`, a key missing from a row written before its column existed counts as null, and derived columns (those the derivation step writes) are left out: they are compared in `household` and `person`, because `register.derive_backfill` adds no version row (engineering default). Classes: `equal`, `now_readable` (live `unreadable`, rebuilt readable: the S10 case), `missing_in_live`, `extra_in_live`, `value_differs` (with column names), `history_differs` (either version table). Writes `rebuild_run` and audit `register.rebuild_compared`.
 6. **Replace** `replace.py`: refuses unless the target has 0 `census_app` connections, the head still equals the compare run's H, and that run has no `workflow_changed` or `history_differs`. Then, as the release login in one transaction, make `household` and `person` equal to the rebuilt rows (update, insert, and remove rows with no submission behind them), audit `register.replaced`, run S34's `totals.recompute_all` and one `sync.reconcile`. The version tables are never rewritten: damaged history is a severity 1 incident handled by restore (S44).
@@ -79,7 +79,7 @@ Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_
 9. **Fixture** `tools/synthetic/phase4_world.py`, seed `phase4-10k` (below).
 10. **Fault scripts** `tools/fault-injection/recovery/`: `tamper-ledger --entry N --field F [--rechain]`, `tamper-audit --row N`, `damage-register --case C`. They refuse unless the environment is `ci` or `dev`, and are not in the container image.
 11. **Recovery suite** `server/tests/recovery/` and the nightly CI job `recovery` against the compose stack.
-12. **Phase 4 acceptance**: workflow `.github/workflows/phase4-acceptance.yml` on one candidate; tag `phase-4`; record `docs/release-records/phase4-acceptance.md`. Create `tools/checks/phase-codes --phase N` here (S31's code check is a criterion, not a tool): for each requirement code of the plan's Stage N, it reads the delivering stages in `docs/TRACEABILITY.md` section 1 and fails on a code with no delivering stage TESTED in `docs/ROADMAP.md`. Run here with `--phase 4`; S54 and S57 reuse it, and S57 adds `--all`.
+12. **Phase 4 acceptance**: workflow `.github/workflows/phase4-acceptance.yml` on one candidate; tag `phase-4`; record `docs/release-records/phase4-acceptance.md`. Create `tools/checks/phase-codes --phase N` here (S31's code check is a criterion, not a tool): for each requirement code of the plan's Stage N, it reads the delivering stages in `docs/TRACEABILITY.md` section 1 and fails on a code with no delivering stage TESTED in `docs/ROADMAP.md` or, where this stage delivers it (the stage that runs the check), its own criteria have passed (PA-49). Run here with `--phase 4`; S54 and S57 reuse it, and S57 adds `--all`.
 13. **Runbook, rules, documents.**
 
 ## Files and modules
@@ -100,7 +100,7 @@ Reached through them: the ledger, `verify_chain`, `verify_submissions`, `verify_
 - `config`: `rebuild.batch` 1000; `ledger.anchor_copies` 7 (engineering defaults).
 - Audit catalogue: `register.rebuild_compared` and `register.replaced`, both marked `digest` (actor type technical, counts and IDs only). No new owner alert kind.
 
-**Fixture `phase4-10k`** (seeded, synthetic): 2 districts, 6 taluks, 18 hoblis, 600 members, 10,000 households and their people; Active; Held for `member_inactive`, `not_bound_phone`, `no_live_sign_in` and `unreadable`; released and returned; corrected (one `applied_after_change`); a Duplicate pair and a reversed pair; Withdrawn; Erased, including a linked pair and a household corrected before erasure, with S39's canary strings; out-of-area; form versions 1 and 2; one `ledger.epoch_raised`; 500 waiting records reported by phones; 300 households stored as the pilot's are, before S37 to S40 added columns (their version rows lack those columns; no derived values), then filled by `register.derive_backfill`. The generator writes its own expected figures per area and status.
+**Fixture `phase4-10k`** (seeded, synthetic): 2 districts, 6 taluks, 18 hoblis, 600 members, 10,000 households and their people; Active; Held for `member_inactive`, `not_bound_phone`, `no_live_sign_in` and `unreadable`; released by a leader, by a sign-in after an expired session and by the restore job; returned; corrected (one `applied_after_change`); a Duplicate pair and a reversed pair; Withdrawn; Erased, including a linked pair and a household corrected before erasure, with S39's canary strings; out-of-area; form versions 1 and 2; one `ledger.epoch_raised`; 500 waiting records reported by phones; 300 households stored as the pilot's are, before S37 to S40 added columns (their version rows lack those columns; no derived values), then filled by `register.derive_backfill`. The generator writes its own expected figures per area and status.
 
 Phone database: none.
 
@@ -176,7 +176,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 
 ## Acceptance criteria
 
-- [A] The rebuild of `phase4-10k` gives 0 differences in `household`, `person`, `household_version` and `person_version`, every column, with every status of the fixture present.
+- [A] The rebuild of `phase4-10k` gives 0 differences in `household`, `person`, `household_version` and `person_version`, every column, with every status of the fixture present and all three kinds of release (a leader's decision, a sign-in after an expired session, the restore job) re-derived from their stored sources with 0 `workflow_changed` (PA-51).
 - [A] The rebuild uses the projector and applier registries themselves: the registry check and purity guard pass, and an unregistered and a doubly registered event type each fail CI (2 of 2).
 - [A] Every erased household rebuilds to its stub from the marker, its events' stored content hashes are accepted without re-derivation, and `tools/erasure/scan` finds 0 canary strings after the rebuild; every withdrawn household rebuilds as Withdrawn.
 - [A] A changed workflow row of a household not erased is reported as `workflow_changed` with its ledger number, and replace refuses (1 of 1).
@@ -192,7 +192,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 - [A] The rebuild of 10,000 households finishes within 10 minutes on the CI runner (engineering default), with seconds per 1,000 households recorded.
 - [A] `phase4-acceptance` on the tagged candidate passes every [A] row of the trace table with 0 failures, and the canary finds 0 marked values over the run.
 - [A] Each Stage 4 code (CO11, MA1 to MA5, QL2 to QL9, OP2) has a delivering stage TESTED in the roadmap (script check: `tools/checks/phase-codes --phase 4`).
-- [A] The candidate passes the S29 release job, including upgrade from the Phase 1, 2 and 3 builds with 0 differences.
+- [A] The candidate passes the S29 release job, or fails only on the three G1 inputs and is archived as not publishable (PA-49), including upgrade from the Phase 1, 2 and 3 builds with 0 differences (Phase 3's is the build S31 archived as not publishable, run as its stand-in build; S29 activity 7).
 - [X] On live, the monthly rebuild compare on a restore target gives 0 differences. Stand-in: nightly CI. Runbook: `register-rebuild.md`. Gate G2.
 - [X] The Phase 4 build reaches the pilot leaders on the closed track. Stand-in: the release job's artefacts on the emulator. Runbook: `pilot-build.md` part B. Gate G2.
 - [F] On live, a taluk leader counts the households of one pilot hobli from the collectors' own lists, and the count equals the Area overview's figure with waiting shown apart (gate G2).
@@ -213,7 +213,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 
 ## Handoff
 
-- **S44** uses `tools/register/rebuild` unchanged, `phase4-10k`, and `tamper-ledger` for its planted fault "one ledger entry altered" (S44 names `tools/fault/`; the scripts are in `tools/fault-injection/recovery/`).
+- **S44** uses `tools/register/rebuild` unchanged, `phase4-10k`, and `tamper-ledger` for its planted fault "one ledger entry altered" (`tools/fault-injection/recovery/`).
 - **S45** uses the tamper test and `phase4-10k`, routes `anchor_mismatch` to the technical team and adds cause `reconciliation_difference`. **S46** turns the runbook into the one-page form and puts the monthly rebuild compare in the routine calendar.
 - **S51** times the rebuild at full size against the rate recorded here. **S54** takes the Phase 4 record into the go-live checklist. The closure tools (C01) reuse the rebuild and anchors for the final ledger checksum.
 - Stand-ins left: synthetic pilot-shaped data (real review on live, G2); compose stack for hosted runs (D14, G2); Kannada names awaiting review (G2).
@@ -254,5 +254,7 @@ All against real PostgreSQL with PostGIS on the compose stack, fixture `phase4-1
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-49, PA-51): every release has a source; Phase 3 build named; `phase-codes` accepts the running stage.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the freeze suite is now the owner lock suite; trace rows reworded.

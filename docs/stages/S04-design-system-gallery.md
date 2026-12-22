@@ -20,13 +20,13 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 - `tokens.ts`: every value of design-system sections 1 to 3, and the list of colour pairs that may be used together.
 - Theme provider (Light, Dark, Same as phone; default Light) and text-scale provider (Normal, Large, Extra large, multiplied by the phone's own scale, capped).
 - Noto Sans Kannada and Noto Sans, regular and semibold, shipped in the app. One outline icon set as vector files.
-- The 37 components of design-system section 4, and the five screen-state pieces of section 5.
+- The 38 components of design-system section 4, and the five screen-state pieces of section 5.
 - The adaptive layout primitive: a centred column from 320 by 568 up to a tablet.
 - Language mechanics: `en.json` and `kn.json` with identical keys, i18next with a bundled plural rule, the app's own date, time and number formatters, the glossary, the fallback rule, `tools/i18n`.
 - A device preferences store for device-level settings and flags with no personal data (here language, theme and text size), readable before sign-in.
 - Lint rules against hard-coded text, colour, size and text cutting.
 - The gallery, in development and preview builds only.
-- The screenshot harness and layout probe on the emulator; the contrast script; the touch-target test.
+- The screenshot harness, the test-build route that forces a screen's state, and the layout probe on the emulator; the contrast script; the touch-target test.
 - Moving the text of S01's placeholder screen into the language files.
 
 **Out of scope.**
@@ -72,16 +72,16 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 7. **Base pieces.** `AppText` (the only way to draw text: takes a key or already-formatted text, a type role and a colour role; never cuts text), `AppPressable` (minimum 48 by 48, spoken name required), `Icon`.
 8. **Language mechanics.** i18next with `en.json` and `kn.json`, plural keys ending `_one` and `_other`, a bundled plural rule, and types generated from the key file so an unknown key fails the type check. `setLanguage` applies at once with no restart and saves to the preferences store. A missing Kannada text falls back to English; in test builds it is shown with a marker and counted.
 9. **Formatters** (`src/i18n/format/`): date ("19 Dec 2026", "19 ಡಿಸೆಂ 2026"), 12-hour time, always Indian time whatever the phone's zone, numbers grouped as lakh and crore, Latin digits in both languages. Nothing uses the phone's own formatting.
-10. **Glossary.** About 40 fixed terms in both languages in `src/i18n/glossary.json` (household, family, member, the four record-state words, the three answer words, sent, on this phone and so on), each with words to avoid. Written before any component text.
-11. **`tools/i18n`:** `check` (identical keys, equal placeholders, no empty text, every key used in code exists, glossary words-to-avoid); `export-review` (a sheet of key, English, Kannada, prefix and status); `mark-reviewed` (stores the hash of the Kannada text a native reader checked in `review.json`; a changed text becomes unreviewed again); `report` (unreviewed count by prefix and by source). Both read every source listed in `tools/i18n/sources.yaml`: here the two app files and the server's fallback sentences; later stages add theirs (S05 the SMS text, S10 the form files, S24 the invitation page, S41 the push titles), so no Kannada escapes review (PA-26).
+10. **Glossary.** About 40 fixed terms in both languages in `src/i18n/glossary.json` (household, family, member, the four record-state words, the three answer words, sent, on this phone, the pair "Pause access" and "Restore" with the state "Paused" (PA-52), and so on), each with words to avoid. The four tab words are chosen to fit unbroken at 320 wide. Written before any component text.
+11. **`tools/i18n`:** `check` (identical keys, equal placeholders, no empty text, every key used in code exists, glossary words-to-avoid); `export-review` (a sheet of key, English, Kannada, prefix, status and the name of a screenshot that shows the key, from the list the harness writes; PA-52); `mark-reviewed` (stores the hash of the Kannada text a native reader checked in `review.json`; a changed text becomes unreviewed again); `report` (unreviewed count by prefix and by source). Both read every source listed in `tools/i18n/sources.yaml`: here the two app files and the server's fallback sentences; later stages add theirs (S05 the SMS text, S10 the form files, S24 the invitation page, S41 the push titles), so no Kannada escapes review (PA-26).
 12. **Components**, group by group in the order of the table below, each with its tests and its gallery entry in the same commit.
 13. **Screen-state pieces** and a `ScreenStates` wrapper through which a screen declares its five states.
 14. **Adaptive layout.** `AdaptiveColumn` inside the screen scaffold: full width with a 16 edge on a phone; a centred column of at most 600 (engineering default) on wider screens; buttons keep their size inside it.
 15. **Lint rules** in the app's ESLint set, with fixtures: no text literal in a screen or component; no colour literal, font size, weight, radius or spacing number outside `tokens.ts`; no `numberOfLines` or ellipsis; no upper-casing, italics or letter-spacing; text only through `AppText`, presses only through `AppPressable`; accessibility lint on.
-16. **Layout probe**, in test builds only: `AppText` and `AppPressable` report their measured boxes; the probe counts texts whose content is larger than their box or cut by a parent, and pressables smaller than 48 in either direction. A screen shows the two counts to the harness under fixed test IDs.
-17. **Gallery** under a development route group: pages Foundations (colours with their pairs and ratios, type, the conjunct card with ಸ್ತ್ರೀ, ಕ್ಷ್ಮ, ಷ್ಟ್ರ, spacing), one page per component group, States, Formats, Layout. A bar at the top switches language, theme and text size. A button on S01's placeholder screen opens it. The production variant registers no gallery route.
-18. **Screenshot harness** (`apps/mobile/e2e/screens/`): a shared Maestro flow that takes a list of pages, sets language, theme and text size through the preferences store, sets the phone's font scale, opens each page, asserts the probe's two counts are 0, and saves an image named by page, language, theme, size and scale. A CI job step uploads the images.
-19. **Small and wide profiles.** Add to the emulator job a 320 by 568 profile and a tablet profile; run the probe on both.
+16. **Layout probe**, in test builds only: `AppText` and `AppPressable` report their measured boxes; the probe counts texts whose content is larger than their box or cut by a parent, pressables smaller than 48 in either direction, and words broken across lines (a line that ends inside a word; PA-52). A screen shows the three counts to the harness under fixed test IDs.
+17. **Gallery** under a development route group: pages Foundations (colours with their pairs and ratios, type, the conjunct card with ಸ್ತ್ರೀ, ಕ್ಷ್ಮ, ಷ್ಟ್ರ, spacing), one page per component group, States, Formats, Layout. A bar at the top switches language, theme and text size. A button on S01's placeholder screen opens it. Beside it, one route takes a screen, a state (loading, empty, error, offline, too-old version) and a fixture, and opens that screen in that state (PA-52). The production variant registers neither route.
+18. **Screenshot harness** (`apps/mobile/e2e/screens/`): a shared Maestro flow that takes a list of pages (each a screen, a state and a fixture, PA-52), sets language, theme and text size through the preferences store, sets the phone's font scale, opens each page, asserts the probe's three counts are 0, and saves an image named by page, language, theme, size and scale, with the keys it shows. A CI job step uploads the images. A change to `kn.json` or to a file in `data/reference/forms/` runs it (form files from S11 on).
+19. **Small and wide profiles.** Add to the emulator job a 320 by 568 profile on an Android 7 (API 24) image with 2 GB of memory, and a tablet profile; run the probe on both. Pages marked as leaders' screens are also captured on the small one, Extra large, Kannada (PA-52); S12 runs `enrol-five` on it.
 20. **Documents:** the rules file and ADR-0033, as under Documentation updates.
 
 **The values file** (design-system sections 1 to 3; the document is the source, the test in activity 1 keeps them equal).
@@ -115,7 +115,7 @@ Requirement codes delivered here: LA1 and LA2 (the mechanics; the in-app control
 | Choices | Choice row, tick row, short chips, switch, searchable picker with recent picks | 5 |
 | Entry | Text field, multi-line field, number field, date-or-age field (age first; optional day, month, year boxes; no phone date picker), OTP field (one field, six digits, autofill hints), PIN pad | 6 |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time | 7 |
-| Records | Review row, record summary, stacked record comparison | 3 |
+| Records | Review row, member card (open, and folded to one line with a tick; PA-52), record summary, stacked record comparison | 4 |
 | People | Photo or initials | 1 |
 | Map | District and taluk shapes (drawn from a small synthetic fixture here), legend with patterns | 2 |
 | Screen states | Loading (shape, message after 5 seconds), empty, offline strip, error (what went wrong, what was kept safe, one retry button), success (tick, reference, next action) | 5 pieces |
@@ -159,7 +159,7 @@ None.
 | --- | --- | --- |
 | Tokens equal the document | Jest, `tokens.test.ts` | Every colour, size and step equals `design-system.md` |
 | Contrast | `tools/design/contrast` in CI | 16 text pairs in each theme at 4.5 or better; 2 non-text pairs in each theme at 3 or better; table saved |
-| Components | Jest with React Native Testing Library, fixture `matrix` (2 languages, 2 themes, 3 sizes) | Each of the 37 components and 5 state pieces renders in all 12 cells, exposes a role and a spoken name in both languages, and declares a minimum size of 48 on every pressable |
+| Components | Jest with React Native Testing Library, fixture `matrix` (2 languages, 2 themes, 3 sizes) | Each of the 38 components and 5 state pieces renders in all 12 cells, exposes a role and a spoken name in both languages, and declares a minimum size of 48 on every pressable |
 | Scale caps | Jest | In-app 1.3 with phone scale 2.0 gives 2.0 for body text and 1.3 for bar labels |
 | Reduced motion | Jest | Motion is 0 when the phone asks for reduced motion |
 | Language files | `tools/i18n check`, fixtures `missing-key`, `placeholder-mismatch`, `empty-text` | The real files pass; each fixture fails |
@@ -167,10 +167,10 @@ None.
 | Formatters | Jest, vector file `format-vectors.json` | Dates, times and numbers match in both languages; a phone set to another zone still shows Indian time; 1234567 shows as 12,34,567 |
 | Lint | Jest running ESLint on fixtures | A hard-coded text, a colour literal, a raw font size, `numberOfLines`, upper-casing and a bare `Text` are each rejected |
 | Preferences | Jest | A choice survives a restart; a half-written file is ignored and defaults apply |
-| Screenshot matrix | Maestro on the Android emulator | Every gallery page in 12 cells at phone scale 1.0, and in 4 cells (2 languages, 2 themes) at phone scale 2.0: probe counts 0 and 0; images saved |
-| Small and wide | Maestro, 320 by 568 profile and tablet profile | Probe counts 0 and 0 in both languages at Extra large; on the tablet the column is centred and no wider than 600 |
+| Screenshot matrix | Maestro on the Android emulator | Every gallery page in 12 cells at phone scale 1.0, and in 4 cells (2 languages, 2 themes) at phone scale 2.0; each state that applies in Kannada, Light, Extra large: probe counts 0, 0 and 0; images saved |
+| Small and wide | Maestro, 320 by 568 profile and tablet profile | Probe counts 0, 0 and 0 in both languages at Extra large; on the tablet the column is centred and no wider than 600 |
 | Live switch | Maestro | Language, theme and text size change on the open gallery page with no restart |
-| iPhone | Maestro on the simulator | The gallery opens in Kannada, light, Normal; probe counts 0 and 0; the conjunct card is saved as an image |
+| iPhone | Maestro on the simulator | The gallery opens in Kannada, light, Normal; probe counts 0, 0 and 0; the conjunct card is saved as an image |
 | Production variant | Jest over the resolved route list | No gallery route and no probe in the production variant |
 
 ## Failure scenarios
@@ -190,25 +190,30 @@ None.
 
 - [A] `tokens.test.ts` passes: 0 differences between `tokens.ts` and `docs/architecture/design-system.md`.
 - [A] The contrast script reports all 16 text pairs at 4.5 to 1 or better and both non-text pairs at 3 to 1 or better, in both themes; the table is saved with the run.
-- [A] All 37 components and the 5 state pieces pass their component tests in 12 cells each (2 languages, 2 themes, 3 text sizes).
+- [A] All 38 components and the 5 state pieces pass their component tests in 12 cells each (2 languages, 2 themes, 3 text sizes).
 - [A] Every component exposes a spoken name in Kannada and in English, and every pressable declares at least 48 by 48.
 - [A] Every status in the gallery shows an icon and a word; a test fails a status pill given colour alone.
 - [A] `tools/i18n check` passes: identical key sets, equal placeholders, 0 empty texts, 0 undefined keys; its three fixtures fail.
 - [A] The fallback test passes: 0 raw keys can reach the screen.
 - [A] The formatter vectors pass in both languages, including lakh and crore grouping and Indian time on a phone in another zone.
 - [A] Each of the six lint fixtures is rejected.
-- [A] The screenshot matrix passes on the Android emulator: every gallery page in 16 cells with 0 clipped texts and 0 small targets, and all images uploaded.
-- [A] At 320 by 568 and Extra large the probe reports 0 and 0 in both languages; on the tablet profile the form column is centred and at most 600 wide.
+- [A] The screenshot matrix passes on the Android emulator: every gallery page in 16 cells with 0 clipped texts, 0 small targets and 0 broken words, and all images uploaded.
+- [A] At 320 by 568 and Extra large the probe reports 0, 0 and 0 in both languages; on the tablet profile the form column is centred and at most 600 wide.
 - [A] Language, theme and text size each change on screen without a restart, and survive a restart.
-- [A] The gallery opens on the iPhone simulator with probe counts 0 and 0.
+- [A] The gallery opens on the iPhone simulator with probe counts 0, 0 and 0.
 - [A] The production variant contains no gallery route and no probe.
 - [A] Screen checklist for the gallery: its five states exist; both languages with no hard-coded text; both themes; three text sizes and 200 percent scale in the matrix; every control named; every target at least 48 by 48; it works with aeroplane mode on.
-- [A] `tools/i18n report` prints the unreviewed count by prefix, and `export-review` writes a sheet with one row per key.
+- [A] `tools/i18n report` prints the unreviewed count by prefix, and `export-review` writes a sheet with one row per key, each naming a screenshot that shows it or saying "not pictured".
 - [F] A person looks through the saved matrix images and confirms every component shows correctly in both languages, both themes and three text sizes (Part 18, Stage 1, "Accepted when"). Gate G1.
 - [F] A native reader checks the conjunct card, the glossary and the gallery's Kannada, and the results are recorded with `mark-reviewed`. Gate G1.
 - [F] The gallery is walked with TalkBack on a real Android phone at the largest text size, in both languages. Gate G1.
 - [F] The gallery is walked with VoiceOver on a real iPhone. Gate G3.
 - [A] `tokens.ts` holds questions and answers at 18 and labels at 16, and `tokens.test.ts` finds 0 text tokens below 16 (PA-39).
+- [A] The forced-state route opens a sample screen in each of the 5 states (loading, empty, error, offline, too-old version), each captured in Kannada, Light, Extra large; the route is absent from the production variant (PA-52).
+- [A] The probe catches a planted broken word (1 of 1), and the four tab words show 0 broken words at 320 wide in both languages (PA-52).
+- [A] The small profile runs Android 7 (API 24) with 2 GB of memory, and a page marked as a leaders' screen is captured on it, Extra large, Kannada (PA-52).
+- [A] A change to `kn.json` alone, and one to a file in `data/reference/forms/` alone, each start the matrix (2 of 2; PA-52).
+- [A] Progress notes hold the five-point look of design-system section 10 for every gallery page, Kannada, Light, at Normal and 200 percent, all passed (PA-52).
 
 ## Completion conditions
 
@@ -219,7 +224,7 @@ None.
 
 ## Documentation updates
 
-- `.claude/rules/ui-i18n.md`: component names; how to add a component, a key and a gallery page; how to run the harness; the probe's two counts.
+- `.claude/rules/ui-i18n.md`: component names; how to add a component, a key and a gallery page; how to run the harness and the forced-state route; the probe's three counts.
 - ADR-0033: the font result of activity 3, the icon family, the column width, the probe. ADR-0018 only if a matrix cell could not run in CI.
 - `.claude/rules/tests-ci.md`: the commands for the contrast script, `tools/i18n` and the screenshot matrix. `.claude/rules/mobile-app.md`: the preferences store holds device-level settings and flags with no personal data, and a stage that adds a flag adds its key to the typed list and its module to the lint allow-list.
 - `docs/FIELD-VERIFICATION.md`: the four [F] rows.
@@ -276,5 +281,6 @@ None.
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-52): member card, forced states, broken-word count, small profile, session's look. Criteria 3, 10, 11, 13 and 16 rewritten in place, five appended.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): interface wording reaches phones only in a store build.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): larger default text (questions 18, labels 16); help "?" on step header. One criterion appended.

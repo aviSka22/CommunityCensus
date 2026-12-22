@@ -12,7 +12,7 @@ Testing is not a final stage. Every stage file lists its own tests and criteria,
 | [F] Field | A person, a physical phone, real members or an outside firm | Timings on the reference phone, TalkBack and VoiceOver by ear, older members' trial, the outside security test, the pilot |
 | [X] External | A real account, credential or hosted service; proven now against a stand-in | A real OTP by SMS, a store upload, a hosted deployment, a real push |
 
-A development session runs in a cloud container with no phone, no emulator and no Xcode. Everything shaped like a phone therefore runs in CI: an Android emulator, and an iPhone simulator on a macOS runner. S01 proves both CI jobs work. If CI cannot run an emulator, the affected criteria become [F] and ADR-0018 is updated; nothing is silently skipped.
+A development session runs in a cloud container with no phone, no emulator and no Xcode. Everything shaped like a phone therefore runs in CI: an Android emulator, and an iPhone simulator on a macOS runner. S01 proves both CI jobs work. If CI cannot run an emulator, the affected criteria become [F] and ADR-0018 is updated; nothing is silently skipped. A used-up allowance or an outage is not "cannot run"; it is handled by rule 5 of ROADMAP's "How work proceeds" (PA-48). The phone jobs and the long kill loops run when app code changes, at stage close and nightly.
 
 ## 2. Test levels
 
@@ -25,7 +25,7 @@ A development session runs in a cloud container with no phone, no emulator and n
 | Contract | The committed OpenAPI file; CI fails on a removed or changed route or field; app types are generated from it | S01 | CI, every change |
 | Permission matrix | Tests generated from the matrix files: every route, every role, in and out of area, own and not own, five special callers | S22, S23 | CI, every change |
 | Component | React Native Testing Library; accessibility lint; contrast script; every pressable at least 48 by 48 | S04 | Session and CI |
-| Screenshot matrix | Emulator flows capture each screen in 2 languages, 2 themes, 3 text sizes and 200 percent system scale, on development or preview builds, where screen protection is off (PA-26) | S04 | CI; images kept for a native reader |
+| Screenshot matrix | Emulator flows capture each screen in 2 languages, 2 themes, 3 text sizes and 200 percent system scale, on development or preview builds, where screen protection is off (PA-26); each state that applies is forced by a test-build route; the probe's three counts (texts clipped, small targets, words broken across lines) are 0; the small profile is Android 7 with 2 GB of memory (design-system section 10; PA-52) | S04 | CI; images kept for a native reader |
 | End to end on a phone | Maestro flows on the Android emulator and the iPhone simulator | S01 (one smoke flow), then each screen stage | CI |
 | Sync faults, tier 1 | The engine and record store run headless against the real server with fault switches; property tests | S09, S16 | CI, every change to storage or sync |
 | Sync faults, tier 2 | Emulator: force-stop, network off, clock change, storage full | S16 | CI, nightly |
@@ -59,7 +59,7 @@ A development session runs in a cloud container with no phone, no emulator and n
 | --- | --- |
 | The app opens in under 3 seconds | Release build, cold start, median of 10 runs, reference phone |
 | Poor connection | 50 kbit/s, 1 second delay, 5 percent loss |
-| Smoke-load level | 200 records a second for 2 minutes, no errors, 95 in 100 answers under 1 second |
+| Smoke-load level | 20 records a second for 2 minutes, no errors, 95 in 100 answers under 1 second; the highest rate reached is recorded and not gated (PA-49) |
 | About 40 MB | Play download size for each ARM target, reported by the bundle tool |
 | By a wide margin | More than double a limit |
 | The reference phone | An entry-level Android phone with 2 GB of memory, several years old, Android 7 or later (master plan Part 11) |

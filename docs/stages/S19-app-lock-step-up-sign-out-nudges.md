@@ -77,7 +77,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 10. **Reminder service.** From the saved time of the oldest record that is On this phone, schedule two local alerts with fixed identifiers at 24 and 48 hours; cancel both when nothing waits. Re-plan at app open, Save, a stored receipt, the end of a sync run, and a language change. Title only, no count and no family data. A tap opens Sync details, which is not locked.
 11. **Home banner.** In S18's slot: a reminder from 24 hours, a warning from 48, each with Sync now, worked out from the database whether or not alerts are allowed.
 12. **Guarded sign-out.** The screen described under UI and UX. Signing out ends the session with S05's route (or locally when offline) and removes the session tokens only.
-13. **Screenshot blocking.** A `protect` flag on the screen scaffold, a list of protected routes, and a test that fails when a route that draws the record components is missing from the list. The flag reads a "practice active" value that is false until S20 sets it. Protection is also a build constant, `SCREEN_PROTECTION`: always on in the production variant, off in development and preview builds, which only ever hold synthetic data, so the screenshot matrix captures record screens instead of black images (PA-26). S29's release checks refuse a production build with it off.
+13. **Screenshot blocking.** A `protect` flag on the screen scaffold, a list of protected routes, and a test that fails when a route that draws the record components is missing from the list. The flag reads a "practice active" value that is false until S20 sets it. Protection is also a build constant, `SCREEN_PROTECTION`: always on in the production variant, off in development and preview builds, which only ever hold synthetic data, so the screenshot matrix captures record screens instead of black images (PA-26). To test it, CI makes one CI-only build of the preview variant with `SCREEN_PROTECTION` on, because a production build cannot sign in before G1 (its key list is empty; PA-49). S29's `assert-build` checks the constant in the production build.
 14. **iPhone reinstall.** With no first-run marker (S06), a PIN hash, counter and step-up secret left in the key store are ignored and replaced after the OTP sign-in.
 15. **Wording, flows and documents.**
 
@@ -125,7 +125,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 
 - **Sign out, with anything on the phone.** Says "3 families are not yet sent" and "1 draft is not finished". Main button: Sync now. Then: "They stay on this phone, locked, and are sent when you sign in here again. If the app is removed or its data is cleared, they are destroyed and cannot be brought back." A warning button, Sign out anyway, asks once more. With nothing on the phone: one confirmation.
 - **Risky-action sheet.** Its last step calls the step-up service: the phone's unlock or the app PIN, then the request. Offline, it says the action needs network.
-- **Protected screens at this stage:** Household questions, Members (rows on one screen, PA-39), Added questions, Review, Possible duplicate, Resume draft, My entries list, Record view, Held or returned record. Not protected: Home, Settings, Sync details, Where are you meeting this family?, Consent notice, Place, Saved, practice (S20) and Help (S50). On iPhone a screenshot cannot be refused; the library hides the screen in recordings only.
+- **Protected screens at this stage:** Household questions, Members (one card per person, PA-52), Added questions, Review, Possible duplicate, Resume draft, My entries list, Record view, Held or returned record. Not protected: Home, Settings, Sync details, Where are you meeting this family?, Consent notice, Place, Saved, practice (S20) and Help (S50). On iPhone a screenshot cannot be refused; the library hides the screen in recordings only.
 - Empty states do not apply to these screens. Wording keys under `lock.*`, `pin.*`, `alerts.*`, `reminder.*`, `signOut.*`, `stepUp.*`.
 
 ## Security and privacy
@@ -141,8 +141,8 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 
 - **Unit (Jest).** PIN set, verify, change; both lengths; the wait table; a clock moved forward a day during a wait; a restart of the phone; the count kept across an app kill; the protected places closed at 900 seconds after an unlock and open at 899; the reminder plan for save, receipt, nothing waiting and a language change; the banner thresholds; proof bytes against shared test vectors (TypeScript and Python); stale key-store entries ignored without the first-run marker.
 - **Interface (pytest, real PostgreSQL).** Step-up: a good proof once; replay; expiry at 121 seconds with a frozen clock; a changed body; another member's and another device's challenge; missing headers; two parallel uses; an audit entry per failure; a repeat of a completed action. Registration: a token alone refused for a first secret and for a replacement; accepted within 10 minutes of an OTP; upload credential refused. Start-up: the live configuration with the probe enabled does not start.
-- **Maestro, emulator and iPhone simulator.** `lock-basic` (aeroplane mode: a protected place unlocked by PIN and by sensor, 10 runs each); `no-lock-collect` (cold start, Add household, a form left at step 3 for 20 minutes, Save, Add a helper: no unlock prompt); `lock-return` (a My entries record, away past the window, unlock, same record); `pin-wrong` (5 and 10 tries, then OTP, fixture `five-saved-two-drafts` intact by hash; a household added and sent while locked out); `forgot-pin`; `sensor-changed`; `step-up-probe`; `alerts-ask` (granted and refused); `sign-out-waiting`; `reinstall-ios`.
-- **Tier 2, nightly.** Aeroplane mode on, 3 records waiting, clock moved 24 hours and 1 minute, then 48 hours and 1 minute: the alerts are posted (read from the notification dump); after sync both are cancelled. On a production-variant build, the secure window flag is present on each protected screen and absent on Home, Settings and Sync details.
+- **Maestro, emulator and iPhone simulator.** `lock-basic` (aeroplane mode: a protected place unlocked by PIN and by sensor, 10 runs each); `no-lock-collect` (cold start, Add household, a form left at step 3 for 20 minutes, Save: no unlock prompt; S24 adds the "Add a helper" step, PA-49); `lock-return` (a My entries record, away past the window, unlock, same record); `pin-wrong` (5 and 10 tries, then OTP, fixture `five-saved-two-drafts` intact by hash; a household added and sent while locked out); `forgot-pin`; `sensor-changed`; `step-up-probe`; `alerts-ask` (granted and refused); `sign-out-waiting`; `reinstall-ios`.
+- **Tier 2, nightly.** Aeroplane mode on, 3 records waiting, clock moved 24 hours and 1 minute, then 48 hours and 1 minute: the alerts are posted (read from the notification dump); after sync both are cancelled. On a CI-only build of the preview variant with `SCREEN_PROTECTION` on, the secure window flag is present on each protected screen and absent on Home, Settings and Sync details.
 - **Screenshot matrix** for the six screens, on a preview build where protection is off, and a log scan for PIN digits, the secret, nonces and proofs.
 
 ## Failure scenarios
@@ -165,7 +165,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 
 - [A] A 4-digit and a 6-digit PIN can each be set and confirmed; a mismatch is refused; a scan of the app's storage and logs after the flow finds no PIN.
 - [A] With aeroplane mode on, a protected place unlocks by the app PIN 10 times in 10 and by the emulator's fingerprint 10 times in 10.
-- [A] Cold start opens Home with no unlock, and Add household, the form, a draft and Add a helper show 0 unlock prompts, also with a form left open 20 minutes (`no-lock-collect`); a protected place closes 900 seconds after an unlock and not at 899 (unit); after closing, the member returns to the same record (`lock-return`).
+- [A] Cold start opens Home with no unlock, and Add household, the form and a draft show 0 unlock prompts, also with a form left open 20 minutes (`no-lock-collect`; completed for "Add a helper" in S24, PA-49); a protected place closes 900 seconds after an unlock and not at 899 (unit); after closing, the member returns to the same record (`lock-return`).
 - [A] Tries 1 to 4 bring no wait; tries 5 to 9 bring 30 seconds, 1, 5, 15 and 30 minutes; a clock moved forward one day shortens no wait; a phone restart restarts the wait; an app kill keeps the count.
 - [A] After 10 wrong PINs only an OTP sign-in is offered; after it and a new PIN, all 5 saved records and 2 drafts are present with identical hashes.
 - [A] Forgot PIN ends with a new PIN, and the database file, its key, the drafts and the upload credential are unchanged.
@@ -178,7 +178,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 - [A] With alerts refused, Home shows the reminder banner from 24 hours and the warning from 48, and neither once all are sent.
 - [A] The system prompt for alerts is requested at most once, only after the explaining screen; Alert preferences shows the true state after a grant and after a refusal.
 - [A] Sign-out with 3 waiting records and 1 draft names both counts, offers Sync now first and shows the removal sentence in both languages; after Sign out anyway and a new sign-in, the 3 records and the draft are present with identical hashes and the 3 upload.
-- [A] On a production-variant build on the CI emulator, the secure flag is set on all 9 protected screens and on none of Home, Settings and Sync details; on a preview build it is set on none; the list test fails when a record screen is left out.
+- [A] On a CI-only build of the preview variant with `SCREEN_PROTECTION` on, on the CI emulator, the secure flag is set on all 9 protected screens and on none of Home, Settings and Sync details; on an ordinary preview build it is set on none (PA-49); the list test fails when a record screen is left out.
 - [A] With 3 records waiting and network on, the 3 become Sent while a protected place's Unlock screen is still showing.
 - [A] Without the first-run marker, a stale PIN hash in the key store is ignored and an OTP is asked (`reinstall-ios`).
 - [A] Screen checklist for Set PIN, Unlock, Why we ask for alerts, App lock, Alert preferences and Sign out: five states where they apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
@@ -187,7 +187,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 - [F] On the reference phone, left unopened in aeroplane mode with records waiting, the 24-hour and 48-hour alerts arrive; for any phone that drops them, the Home banner is seen instead and the phone model is recorded.
 - [F] On a real Android phone with a production-variant build (the pilot build), a screenshot of Review is refused or comes out blank.
 - [A] After 10 wrong PINs with aeroplane mode on, 3 households are added and saved with 0 unlock prompts, and all 3 are sent when network returns (PA-36).
-- [A] On an emulator with a screen lock set, onboarding and App lock never ask for an app PIN; with no screen lock, they ask for 4 digits, or 6 for the four senior roles.
+- [A] On an emulator with a screen lock set, App lock settings never ask for an app PIN; with no screen lock, they ask for 4 digits, and `requiredPinLength` returns 6 for each of the four senior roles and 4 for the rest (unit). Completed for onboarding, with real roles, in S25 (PA-49).
 
 ## Completion conditions
 
@@ -205,7 +205,7 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 
 ## Handoff
 
-- S24 receives `require_step_up` and the phone's `prove()`, and uses them on inviting a taluk leader or higher (PA-36); S27, S28, S33 and every later risky action do the same. S23 maps the routes and adds the special callers.
+- S24 completes `no-lock-collect` with "Add a helper" and receives `require_step_up` and the phone's `prove()`, and uses them on inviting a taluk leader or higher (PA-36); S27, S28, S33 and every later risky action do the same. S23 maps the routes and adds the special callers.
 - S25 composes Set PIN and "Why we ask for alerts" into onboarding, feeds roles to `requiredPinLength`, and asks a member whose role now needs 6 digits for a new PIN, where the app PIN is in use.
 - S20 sets the "practice active" value that lifts screenshot blocking and keeps practice out of the reminder plan. S21 verifies the pair, and the sign-out and uninstall rows of the Part 8 failure table.
 - S26 adds the session answers that end a session on this phone. S41 registers for push after this stage's permission and removes the registration at sign-out. S55 adds muting to Alert preferences. S28, S37, S38, S39 and S40 add their record screens to the protected list.
@@ -251,4 +251,6 @@ Reached through S18 (each TESTED before this stage starts; not extra dependencie
 - 2026-12-21: updated for PA-34, PA-36 (owner's decisions of 2026-12-21): lock only on saved records and leaders' areas; step-up list; OTP-only secret.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the step-up list has no panel decision; it includes the owner lock.
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-49): S24 and S25 parts moved; screen protection tested on a preview build.

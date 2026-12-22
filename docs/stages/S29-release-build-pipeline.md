@@ -53,7 +53,7 @@ Reached through S21 (each TESTED before this stage starts; not extra dependencie
 | Permanent application ID and bundle ID (OQ-22) | S01's placeholder IDs. The upload preflight refuses a placeholder. |
 | Android upload key and Play App Signing, in the organisation's account (D2) | A signing key made inside each CI run. The upgrade job re-signs the old and the new build with that one key, so no stored key is needed. |
 | Apple account, distribution certificate, App Store Connect key (D2) | The iPhone simulator build, and an unsigned device archive that proves the device build compiles |
-| Build service account | The local build path in CI |
+| The organisation's build account, if one is used (optional; no criterion needs it) | The local build path in CI, which is the normal path |
 | The reference phone and one 32-bit ARM phone | Emulator install; the [F] rows wait for a person |
 | App name and icon (D17) | S04's placeholders |
 
@@ -83,11 +83,11 @@ Reached through S21 (each TESTED before this stage starts; not extra dependencie
    - one iPhone simulator build in release configuration, and one unsigned iPhone device archive (compile proof only);
    - a signed iPhone archive (IPA) only when Apple credentials exist ([X]);
    - JavaScript source maps for both platforms; `SHA256SUMS`; `build-info.json`; the request fixtures of this build (S09's recorder).
-5. **Checks on the release build.** `tools/release/assert-build` reads the built manifest, the APK contents and the iPhone property list and fails unless: the build is not debuggable; operating-system backup and device transfer are off (S06); no clear-text traffic is allowed; the SQLCipher library is present for every target; the production variant holds no gallery, self-check screen, development menu or stand-in marker switch; the build is signed. For the production variant also: the receipt-key list is not empty and holds no key made in CI (S09); the API pin list, S26's `api-pins.production.json`, is not empty and holds no CI pin; the bundled place list is not the synthetic one (S14); the network configuration trusts no CI certificate authority (S05); screen protection is on (S19, PA-26). It reports the Play download size for each ARM target and fails above 40 MB. Eleven deliberately bad fixture builds, one per check, prove that each check can fail, and one good fixture build, made with fixture keys and pins, proves they can all pass. Until the G1 inputs exist (the live receipt keys, the TLS key's pins, the official place lists), the real tagged production artefacts fail exactly those checks and the release job publishes nothing; the report names what is missing.
-6. **Install, smoke, upgrade.** The same job installs the APK set on the emulator and the simulator build on the iPhone simulator, runs S01's smoke flow with the start-up cipher check, then runs S21's upgrade test from every build in the index.
-7. **Archive.** After every check passes, the artefacts of step 4 are attached to the tag as release assets, and the job verifies that the index entry matches. S09's Phase 1 build and S21's Phase 2 build are moved into the same archive with their checksums. A build that failed a check is never archived.
-8. **Build-service profiles.** `eas.json` profiles for the three variants, validated in CI. Running them on the service is [X].
-9. **Stores only.** The release checks look for an update client in the dependency list, the built manifest and the property list, and find none (PA-46). A roll-out in the store console goes out by shares (engineering default 10, then 50, then everyone, at least one day apart). Stop conditions are in the release checklist.
+5. **Checks on the release build.** `tools/release/assert-build` reads the built manifest, the APK contents and the iPhone property list and fails unless: the build is not debuggable; operating-system backup and device transfer are off (S06); no clear-text traffic is allowed; the SQLCipher library is present for every target; the production variant holds no gallery, self-check screen, development menu or stand-in marker switch; the build is signed. For the production variant also: the receipt-key list is not empty and holds no key made in CI and no test-only key (S09); the API pin list, S26's `api-pins.production.json`, is not empty and holds no CI pin; the bundled place list is not the synthetic one (S14); the network configuration trusts no CI certificate authority (S05); screen protection is on (S19's constant `SCREEN_PROTECTION` is true; PA-26). It reports the Play download size for each ARM target and fails above 40 MB. Eleven deliberately bad fixture builds, one per check, prove that each check can fail, and one good fixture build, made with fixture keys and pins, proves they can all pass. Until the G1 inputs exist (the live receipt keys, the TLS key's pins, the official place lists), the real tagged production artefacts fail exactly those checks. The report names what is missing, the job ends green, and activity 7 archives the build marked "not publishable" (PA-49).
+6. **Install, smoke, upgrade.** The same job installs the APK set on the emulator and the simulator build on the iPhone simulator, runs S01's smoke flow with the start-up cipher check, then runs S21's upgrade test from every build in the index. Until the G1 inputs exist, these runs and every later acceptance flow use the stand-in build: a production-variant build of the same commit made with stand-in hosts and places and S09's fixed test-only keys (PA-49). It is what "the tagged build" means below for anything that must run.
+7. **Archive.** When every check passes, or when a production build fails only the three G1 inputs (receipt keys, API pins, the place list), the artefacts of step 4 are attached to the tag as release assets, and the job verifies that the index entry matches. In the second case the index entry and `build-info.json` say "not publishable", `tools/release/preflight` refuses the build for any upload, and the stand-in build is archived beside it for later upgrade tests (PA-49; the last point is an engineering default). S09's Phase 1 build and S21's Phase 2 build are moved into the same archive with their checksums; kept builds use S09's fixed test-only keys. A build that failed any other check is never archived. Cutting and archiving a build needs no person.
+8. **Build-service profiles.** `eas.json` profiles for the three variants, validated in CI. The service is optional: CI builds by the local path. Running the profiles on it is [X].
+9. **Stores only.** The release checks look for an update client in the dependency list, the built manifest and the property list, and find none (PA-46). At this stage the session also checks the stores' current minimum target level; if the pinned SDK no longer meets it, the SDK upgrade is done here, with S21's upgrade test (ADR-0028, PA-51). A roll-out in the store console goes out by shares (engineering default 10, then 50, then everyone, at least one day apart). Stop conditions are in the release checklist.
 10. **Newer-build signal.** The check-in answer gains the fields under API changes; the phone keeps them in `phone_status`, where S18's update-status service reads them. The Update screen's button opens the store link when the phone has a store app that handles it, and the direct link otherwise. `ops/release/app-versions` sets the values and writes an audit entry.
 11. **Documents.** `docs/release-checklist.md`; `ops/runbooks/release-app.md`; the secrets inventory entries; ADR-0029 completed; the real commands in the rules files.
 
@@ -122,7 +122,7 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 ## Security and privacy
 
 - Enforce: real keys and certificates are referenced by secret name only; values live in CI's secret store and with the two key holders. Nothing signing-related is committed.
-- Enforce: a build is made and signed only by the release job in CI, after a second person's review of the release checklist. The app has no other way to receive code (PA-46). Stored records are never part of going back from a bad build.
+- Enforce: a build is made and signed only by the release job in CI. Before a build is uploaded to a store, a second person reviews the release checklist; while only one technical person is named, that person may approve after the automated guard passes, and writes the reason (PA-49). The app has no other way to receive code (PA-46). Stored records are never part of going back from a bad build.
 - Enforce: one signing identity per platform for the whole census. No instruction, screen or runbook ever tells a member to uninstall.
 - Log: the five header values with each request line; every change of latest or minimum build (audit).
 - Never log or store: key material, passwords. The build service carries code only, never family data.
@@ -142,7 +142,7 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 | What goes wrong | What the system does |
 | --- | --- |
 | A release build is debuggable, lacks SQLCipher or allows clear text | `assert-build` fails the job. Nothing is archived. |
-| A production build would ship with no pinning, a CI receipt key, the synthetic place list, a CI certificate authority or screen protection off | `assert-build` fails the job and names the check; nothing is archived or published. |
+| A production build would ship with no pinning, a CI receipt key, the synthetic place list, a CI certificate authority or screen protection off | `assert-build` names the check. If only G1 inputs are missing (keys, pins, places), the build is archived as not publishable and the preflight refuses it; any other failure fails the job and nothing is archived (PA-49). |
 | The archived build and the new build carry different signatures | The upgrade job re-signs both with the run's key before installing |
 | A wording mistake or a small fault is found | It is fixed in the next build and waits for the store and for each member to update (accepted by the owner, PA-46). A wrong question, option or place name is corrected from the server as data (S10, S14). |
 | A bad store build reaches a share of members | Halt the staged roll-out; release a fixed build with a higher number. A store build is never replaced by an older one. |
@@ -153,10 +153,10 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 
 - [A] The three variants install side by side on one emulator, and each reports its own variant and server through the version module and in its `build-info.json` (3 of 3); development and preview also show them on the self-check screen.
 - [A] A release tag produces every artefact of activity 4 (10 kinds without the IPA); the job fails if one is missing or a checksum differs.
-- [A] `assert-build` passes on the good fixture production build and fails with the right reason on each of the 11 bad fixture builds; on the tagged production artefacts made before the G1 inputs exist, it fails only on the receipt keys, the API pins and the place list, and names each.
+- [A] `assert-build` passes on the good fixture production build and fails with the right reason on each of the 11 bad fixture builds; on the tagged production artefacts made before the G1 inputs exist, it fails only on the receipt keys, the API pins and the place list, names each, and the build is archived marked "not publishable" (PA-49).
 - [A] The Play download size is at most 40 MB for `armeabi-v7a` and for `arm64-v8a`; both numbers are recorded.
-- [A] The tagged APK set passes the smoke flow, with the cipher check, on the emulator; the simulator build passes it on the iPhone simulator; the unsigned device archive compiles.
-- [A] Upgrade from each archived build (Phase 1, Phase 2) to the tagged build: every revision hash equal and every draft reopened (2 of 2 builds, 0 differences).
+- [A] The tagged APK set (the stand-in build of activity 6 until the G1 inputs exist, PA-49) passes the smoke flow, with the cipher check, on the emulator; the simulator build passes it on the iPhone simulator; the unsigned device archive compiles.
+- [A] Upgrade from each archived build (Phase 1, Phase 2) to the tagged build: every revision hash equal and every draft reopened (2 of 2 builds, 0 differences). Kept builds use S09's fixed test-only keys (PA-49).
 - [A] A tag whose build number is not higher than every number in the index fails; the app configuration holds no hand-written build number (lint).
 - [A] Every request in the smoke flow carries the five headers (100 percent, from the emulator's network log); the Phase 1 fixtures, which have none, still pass.
 - [A] Replay of the fixtures of every archived build passes (0 failures), and the tagged build's fixtures are stored in the archive.
@@ -167,13 +167,13 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 - [A] The OpenAPI snapshot has no `X-Update-Id` header, no `update_id` field and no `update_channel` field (0 of 3; PA-46).
 - [A] With `latest_build` above the build the available mode shows, with the store link on an image that has a store app and the direct link on one that has none; with it equal, nothing shows.
 - [A] `app-versions set` stores the values, writes 1 audit entry, and refuses a minimum above the latest and a build that is not in the index.
-- [A] The upload preflight refuses a placeholder application ID and a build that is not in the archive (2 of 2).
+- [A] The upload preflight refuses a placeholder application ID, a build that is not in the archive and a build archived as not publishable (3 of 3; PA-49).
 - [A] `eas.json` and the app configuration pass validation.
 - [A] Screen checklist for Update available or required in its available mode: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; works offline as the screen map says.
 - [A] `docs/release-checklist.md` holds the lines listed under Completion conditions, and every automated line names its command.
 - [X] The Android build is signed with the organisation's upload key and the app is enrolled in Play App Signing (`release-app.md`, part A). Stand-in: the run's key.
 - [X] A signed IPA is built with the organisation's Apple credentials (`release-app.md`, part B). Stand-in: the simulator build and the unsigned archive. Needed for an iPhone pilot only if the Apple account is ready (S31); required at Gate G3.
-- [X] The same tag builds on the build service (`release-app.md`, part C). Stand-in: the local path.
+- [X] If the organisation uses a build service, the same tag builds on it (`release-app.md`, part C); otherwise it is recorded that none is used. Stand-in: the local path.
 - [A] `release-app.md` gives the way back from a bad build (halt the roll-out in the store console; release a fixed build with a higher number), and `ops/runbooks/` holds no `ota-update.md` (PA-46).
 - [A] `ops/secrets-inventory.md`, `ops/env/` and the workflows name no update certificate, update signing key or update-service token (0 found; PA-46).
 - [X] The Play-signed universal APK can be downloaded, and installs over a Play install with no uninstall (`release-app.md`, part D). Not verified until the first upload; if Play does not offer it, the direct route is recorded as unavailable.
@@ -184,7 +184,7 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 
 ## Completion conditions
 
-- `docs/release-checklist.md` exists with these lines: candidate tag and change list; database, phone-schema or byte-format change (yes or no); all automated tests; upgrade test; fixture replay; database change rehearsed on a restore target (PA-13); restore point marked; build checks and sizes; staged roll-out plan with its watchers and stop conditions; smoke test; the written way back and who decides; timing (one planned release a week at most, never on the busiest collection day); keys and the second person's review; after the release (latest build raised only at 100 percent, archive entry complete).
+- `docs/release-checklist.md` exists with these lines: candidate tag and change list; database, phone-schema or byte-format change (yes or no); all automated tests; upgrade test; fixture replay; database change rehearsed on a restore target (PA-13); restore point marked; build checks and sizes; staged roll-out plan with its watchers and stop conditions; smoke test; the written way back and who decides; timing (one planned release a week at most, never on the busiest collection day); keys; before an upload, the second person's review or, while only one technical person is named, that person's approval with the reason (PA-49); after the release (latest build raised only at 100 percent, archive entry complete).
 - Stop conditions written in the checklist (engineering defaults): sync success for the new build under 98 in 100 over 15 minutes; any severity 1 report; fatal app errors in more than 1 session in 100; any migration or receipt error from the new build.
 - The way back is written as release-and-operations section 5 defines it: halt the roll-out, or release a fixed build with a higher number. The server's way back is the previous image (PA-16).
 - The limits of each distribution route (release-and-operations section 4) are copied into no file; the runbooks link to that section.
@@ -192,7 +192,7 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 ## Documentation updates
 
 - `docs/release-checklist.md` (new; handed over with the system, Part 20). `ops/runbooks/release-app.md` (new).
-- `ops/secrets-inventory.md`: upload key, Play App Signing, Apple certificate and App Store Connect key, build-service token, with holders and rotation.
+- `ops/secrets-inventory.md`: upload key, Play App Signing, Apple certificate and App Store Connect key, build-service token if one is used, with holders and rotation.
 - ADR-0029: variants, the pilot build as the production variant, version scheme, archive.
 - OpenAPI snapshot (headers; check-in fields). `docs/data-dictionary.md` (config keys). `docs/architecture/screen-map.md` (Update screen note).
 - `.claude/rules/ops.md` and `tests-ci.md`: the real release and upgrade commands. `docs/FIELD-VERIFICATION.md`: the five [X] and two [F] rows.
@@ -240,4 +240,5 @@ One screen changes: **Update available or required** (screen map, Home group; fr
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49, PA-51): not-publishable archive, review only before an upload, target level checked.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): over-the-air channels, publish job, guard and stand-in server removed; twelve criteria rewritten in place.

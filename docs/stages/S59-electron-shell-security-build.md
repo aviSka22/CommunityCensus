@@ -8,7 +8,7 @@ Phase 7: Desktop foundation (master plan Part 22; PA-40). Template and rules: [R
 
 ## Goal and why it is needed
 
-**Goal.** `apps/desktop/` exists as an Electron application for Windows and Mac that opens a "Not signed in" window, asks the test environment's desk host for `GET /v1/health` through a main-process client that pins the desk host's two keys from the desktop's own pin file and follows the computer's proxy settings, and shows the answer. It installs for one Windows user with one click and no administrator rights, quits when its window closes, and leaves nothing running. Every point of the security baseline in desktop-application section 4 is set and checked by an automated CI test. CI builds Windows and Mac installers on every change, unsigned for now; a release tag produces archived builds, and signed updates are published from CI only after a second person's review. English and Kannada, desktop design tokens and the first desktop components follow the phone's mechanics. There is no sign-in yet.
+**Goal.** `apps/desktop/` exists as an Electron application for Windows and Mac that opens a "Not signed in" window, asks the test environment's desk host for `GET /v1/health` through a main-process client that pins the desk host's two keys from the desktop's own pin file and follows the computer's proxy settings, and shows the answer. It installs for one Windows user with one click and no administrator rights, quits when its window closes, and leaves nothing running. Every point of the security baseline in desktop-application section 4 is set and checked by an automated CI test. CI builds Windows and Mac installers on every change, unsigned for now; a release tag produces archived builds, and signed updates are published from CI only after the guard passes and a second person's review (while only one technical person is named, that person may approve after the automated guard passes, and writes the reason: PA-49). English and Kannada, desktop design tokens and the first desktop components follow the phone's mechanics. There is no sign-in yet.
 
 **Why.** Part 22 lists installers, signing certificates and updates as the price of a desktop application. The owner chose Electron (PA-40); ADR-0044 makes its security baseline part of this stage, tested again in S70. A renderer that can reach the network, Node or a token would undo the server's controls. The desktop's updates are published under its own two-person rule, built in this stage (engineering default; the phone app has no updates outside the stores, PA-46), and the Electron version follows ADR-0028's upgrade rule.
 
@@ -23,7 +23,7 @@ Requirement codes delivered here: none; supports PA-40 and master plan Part 22.
 - The main-process API client with two-pin certificate checking; the typed bridge with schema checks on every message.
 - i18n mechanics (en and kn, identical keys), the desktop design tokens and a first component set, keyboard and contrast rules.
 - The "Not signed in" shell, the Settings panel (language, theme, text size), the update notice.
-- CI builds for Windows (x64) and Mac (arm64 and x64); the release job, archive and checksums; signing with stand-ins; the update host and the publish job with its two-person rule; staged roll-out and halt.
+- CI builds for Windows (x64) and Mac (arm64 and x64); the release job, archive and checksums; signing with stand-ins; the update host and the publish job with its reviewer rule; staged roll-out and halt.
 - The Electron version policy and its CI check.
 - Separation from the phone app (desktop-application section 9): the import boundary and CI path filters.
 - The traffic rules of desktop-application section 10 for the shell: no timer calls the server; the shared retry helper.
@@ -52,8 +52,8 @@ Reached through them (TESTED before this stage starts): the API pin list and its
 | --- | --- |
 | Windows code-signing certificate (on a hardware or cloud key) | Unsigned builds; for the update test, a self-signed certificate made in each CI run and trusted only on that runner |
 | Apple Developer ID and notarisation key (the organisation's Apple account) | Ad hoc signed Mac builds, not notarised; Mac update tests wait ([X]) |
-| The update host (D14) | `tools/release/desktop-update-standin/`, a static HTTPS server on the runner |
-| A second person to review a publish | The publish job's own check that approver and requester differ |
+| The update host (D14): a separate bucket of the existing file store, readable by anyone and holding only installers and update metadata, never a photo or export; no extra server (engineering default) | `tools/release/desktop-update-standin/`, a static HTTPS server on the runner |
+| A second person to review a publish | The guard's rule for one named technical person (activity 15; PA-49) |
 | Windows and Mac test computers | CI's Windows and Mac runners |
 | The live desk host's TLS key (D14) | The local stack's keys from `make-keys`; production pins empty and refused by the release checks |
 | Kannada wording by a native reader (OQ-16) | Written in the session, marked awaiting review |
@@ -81,15 +81,17 @@ Reached through them (TESTED before this stage starts): the API pin list and its
 12. **Builds in CI** `.github/workflows/desktop.yml` on changes under `apps/desktop/` only (the phone's workflows gain `paths-ignore: apps/desktop/**`); `tools/checks/app-boundary` fails on any import between `apps/desktop/` and `apps/mobile/`; lint, unit, component, security suite, packaged builds on `windows-latest` (NSIS one-click installer, x64, per user, no administrator rights, `deleteAppDataOnUninstall` on) and `macos-latest` (dmg and zip, arm64 and x64), the end-to-end smoke against the local stack.
 13. **Release job** `.github/workflows/desktop-release.yml` on a tag `desktop-vMAJOR.MINOR.PATCH`: build number from the index `ops/release/desktop-builds.json` (only rising), signs when the certificate secret names are set and says which in `build-info.json`, notarises the Mac build when the Apple key exists, writes `SHA256SUMS`, archives installers, update metadata and source maps beside the phone archive.
 14. **Updates**: electron-updater checks the update host at start and every 6 hours while the window is open and unlocked (never the desk host, never while locked); downloads in the background; verifies the code signature (Windows publisher name equals the organisation's certificate subject; Mac code signature of the same team) and the SHA-512 in the metadata; installs only after the person presses "Restart now" or at the next quit. While a save is being written (S66), Restart now waits and says "Finishing your save first"; a download in progress (S65) is told and continues from its next part after the restart. Unsigned builds never apply an update. Downgrades refused.
-15. **Publish job and guard** `.github/workflows/desktop-publish.yml`, started by hand with target build, action (`publish <share>`, `promote <share>`, `halt`) and requester; it runs in the protected environment `desktop-release`, whose reviewer is not the requester; `tools/release/desktop-publish-guard` refuses an unarchived build, an unsigned build, a build number not above the published one, and an approver equal to the requester. Share uses the metadata's staging percentage. The way back is halt and a fixed build with a higher number.
+15. **Publish job and guard** `.github/workflows/desktop-publish.yml`, started by hand with target build, action (`publish <share>`, `promote <share>`, `halt`) and requester; it runs in the protected environment `desktop-release`; `tools/release/desktop-publish-guard` refuses an unarchived build, an unsigned build and a build number not above the published one. The approver is a second person; while only one technical person is named, that person may approve after the automated guard passes, and writes the reason (PA-49). The guard reads the named technical people from `ops/release/desktop-publishers.json` (engineering default) and refuses an approver equal to the requester when two are named, or when no reason is given; the reason is kept in the build index. Share uses the metadata's staging percentage. The way back is halt and a fixed build with a higher number.
 16. **Electron version policy** (ADR-0028): a scheduled CI job each month compares the pinned major with the supported window published by the Electron project and fails when the pinned major has under 60 days of support left; an upgrade is a planned item, never a side effect.
-17. **Documents**: `ops/runbooks/release-desktop.md` (sign, notarise, publish, halt); release checklist lines for the desktop; secrets inventory names.
+17. **Documents**: `ops/runbooks/release-desktop.md` (sign, notarise, publish, halt); release checklist lines for the desktop; secrets inventory names; the update bucket and its DNS record in the "Desk part" of `ops/runbooks/first-deploy.md` (S58; PA-50).
+
+**Yearly costs this stage adds** (figures to be confirmed by the owner; none is stated here): the Windows code-signing certificate with its hardware or cloud key, and the Apple Developer membership (the same one the iPhone app needs).
 
 ## Files and modules
 
 - `apps/desktop/main/` (`index.ts`, `window.ts`, `protocol.ts`, `ipc.ts`, `api/client.ts`, `updates.ts`, `settings.ts`), `apps/desktop/preload/bridge.ts`, `apps/desktop/renderer/` (`app/`, `design/`, `screens/shell/`, `i18n/en.json`, `kn.json`), `apps/desktop/config/desk-pins.*.json`, `main/capture.ts`, `main/api/retry.ts`, `renderer/help/`, `apps/desktop/electron-builder.yml`, `apps/desktop/tests/` (`unit/`, `component/`, `security/`, `e2e/`).
 - `.github/workflows/desktop.yml`, `desktop-release.yml`, `desktop-publish.yml`, `desktop-electron-support.yml`.
-- `tools/release/desktop-publish-guard`, `tools/checks/app-boundary`, `tools/release/desktop-update-standin/`, `tools/i18n/` (desktop paths); `ops/release/desktop-builds.json`; `ops/runbooks/release-desktop.md`; `ops/secrets-inventory.md`; `.claude/rules/desktop-app.md`.
+- `tools/release/desktop-publish-guard`, `tools/checks/app-boundary`, `tools/release/desktop-update-standin/`, `tools/i18n/` (desktop paths); `ops/release/desktop-builds.json`, `desktop-publishers.json`; `ops/runbooks/release-desktop.md`, `first-deploy.md` (desk part); `ops/secrets-inventory.md`; `.claude/rules/desktop-app.md`.
 
 ## Database changes
 
@@ -136,7 +138,7 @@ None. The shell calls `GET /v1/health` on the desk host (S01's answer: status, s
 | Screens | Component and screenshot matrix | 3 screens × 5 states × 2 languages × 2 themes × 3 text sizes and 200 percent zoom; axe finds 0 violations; keyboard-only flow reaches every control |
 | Release | CI, tag on a test branch | Installers, metadata, `SHA256SUMS`, `build-info.json` for both platforms; a lower build number fails |
 | Updates | End to end on Windows runner, stand-in host | Run-signed build updates to a higher run-signed build after "Restart now"; a build signed by another certificate, an unsigned one and a lower version are refused (3 of 3) |
-| Publish guard | Unit | Good case passes; 4 bad cases refused |
+| Publish guard | Unit | 2 good cases pass (another approver; the one named person with a reason); 5 bad cases refused (unarchived, unsigned, number not higher, own approval with two people named, own approval with no reason) |
 | Halt and variants | Unit and end to end, stand-in host | `halt` sets the share to 0 and the host stops offering the build; a development or preview build refuses the production host, and an unsigned build refuses the production variant (3 of 3) |
 | Electron support | Unit, fixture support table | A pinned major with 59 days left fails the job; 61 days passes |
 | Office network | Integration, local CONNECT proxy and an inspecting proxy | Through the system proxy the health check succeeds; through the inspecting proxy it is refused with its message; with the clock 2 years ahead the clock message appears; with the clock 10 minutes off the banner appears and the shell works (4 of 4) |
@@ -169,11 +171,11 @@ Fixtures: the local stack of S03 with the desk process (S58); `make-keys` TLS pa
 - [A] Desktop screen checklist for Not signed in, Settings and the update notice: five states, both languages, both themes, three text sizes and 200 percent zoom, keyboard-only use, screen-reader names, contrast at least 4.5 to 1, targets at least 32 by 32 (axe: 0 violations).
 - [A] A tag produces Windows and Mac installers, update metadata, `SHA256SUMS` and `build-info.json`, archived and indexed; a tag with a build number not above the index fails.
 - [A] On the Windows runner, a run-signed build updates to a higher run-signed build only after "Restart now", and refuses another certificate, an unsigned build and a lower version (3 of 3).
-- [A] The publish guard passes the good case and refuses 4 bad ones (5 of 5), and an unsigned build never applies an update.
+- [A] The publish guard passes the 2 good cases and refuses the 5 bad ones listed under Tests (7 of 7; PA-49), and an unsigned build never applies an update.
 - [A] The privacy canary finds 0 marked values in the desktop's logs from the end-to-end run.
 - [X] Windows installers are signed with the organisation's certificate and Mac builds are signed with its Developer ID and notarised; both install on a clean computer without a warning. Stand-in: unsigned and ad hoc signed builds on CI runners. Gate G4.
 - [X] A Mac build updates from the hosted update host after signature checks. Stand-in: the Windows update test on the stand-in host. Gate G4.
-- [X] The production publish runs in the protected environment with a reviewer who is not the requester, against the hosted update host. Stand-in: the guard's check on the stand-in host. Gate G4.
+- [X] The production publish runs in the protected environment with a second person's approval, or, while only one technical person is named, that person may approve after the automated guard passes, and writes the reason (PA-49), against the hosted update host. Stand-in: the guard's check on the stand-in host. Gate G4.
 - [F] On one real Windows computer and one real Mac, a person installs the signed build, sees the Not signed in screen connect to the test environment, and uses it by keyboard alone in both languages. Gate G4.
 - [A] `halt` stops the stand-in host offering a build, a development or preview build refuses the production host, an unsigned build refuses the production variant (3 of 3), and the Electron support job fails at 59 days left and passes at 61.
 - [A] Through a system proxy the shell connects; an inspecting proxy, a clock 2 years off and a clock 10 minutes off each give their own plain message or banner (4 of 4), and none says only "did not answer".
@@ -241,5 +243,6 @@ Fixtures: the local stack of S03 with the desk process (S58); `make-keys` TLS pa
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49, PA-50): one named maintainer may approve; updates served from the file store.
 - 2026-12-22: updated for PA-46 (owner's decision of 2026-12-22): the publish job, guard and two-person rule are the desktop's own, not S29's.
 - 2026-12-21, planning revalidation (owner's message of 18:44: simple, no added load, completely separate from the phone app). Added proxy and clock handling, the retry helper and no-timer rule, quit on close, per-user installer and clean uninstall, no printing, capture protection, the Help frame, the separation checks, and tests and criteria for halt, variants and the Electron policy (which had none). The pin criterion's "the desktop's production pins equal the phone's" now reads "its own pin file holds 2 distinct pins": that coupling is removed by the owner's instruction that the desktop share nothing with the phone app but the server and the data. No code exists.

@@ -64,7 +64,7 @@ S21 depends on this stage, S15 and S19 and proves them together.
 
 ## Implementation activities
 
-1. **Collection context.** In `services/collection-context/`, one provider that hands the collection screens what they use today: the record store, the declined-tally writer, the online duplicate helper (a no-op until S15 supplies one), and a `practice` flag. The real provider wraps the existing services with no change of behaviour; the suites of S12, S13, S16 and S18 must pass untouched.
+1. **Collection context.** In `services/collection-context/`, one provider that hands the collection screens what they use today: the record store, the declined-tally writer, the online duplicate helper of S15, and a `practice` flag. The real provider wraps the existing services with no change of behaviour; the suites of S12, S13, S16 and S18 must pass untouched.
 2. **Practice store.** In `services/practice/`: a store over the file `practice-<member id>.db` in the database folder, encrypted like the member's file, with its own 32-byte random key in the secure store. It is created at the current structure by the same table-creation code and holds rows only in `draft`, `record`, `revision`, `declined_tally` and its own counter in `phone_status`. It does not go through the migration runner: a missing key, an unreadable file or an older structure means the file and its key are removed and made again.
 3. **Empty and recreate, fenced.** `emptyPractice()` and `recreatePractice()` take no path. They build the practice file name themselves and refuse to act if that name is not the practice name. This is the only code in the app that may delete a database, and it cannot name a member's file.
 4. **Practice session.** `services/practice/session`: `practiceActive` and a count of families this session, in memory only. `start()` empties the file and switches on; `finish()` and `leave()` empty it and switch off. At app start the value is off and a leftover file is not read.
@@ -157,7 +157,7 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 - [A] With the practice key removed, and with the file made unreadable, Start practice succeeds, and the check-in reports no `key_absent` or `file_unreadable` event.
 - [A] The seeded import violation fails the build, and the type test shows the sync engine and the read models refuse the practice store.
 - [A] With 0 real records waiting and 5 practice families held, the waiting queries return 0 after 24 and 48 hours, and no reminder is scheduled and no Home banner shows.
-- [A] On a production-variant build on the CI emulator, the secure flag is absent on every screen under the practice provider and present on Review in real mode straight after Finish practice.
+- [A] On S19's CI-only build of the preview variant with `SCREEN_PROTECTION` on, on the CI emulator (PA-49), the secure flag is absent on every screen under the practice provider and present on Review in real mode straight after Finish practice.
 - [A] Guarded sign-out after a practice session names 0 families and 0 drafts from practice.
 - [A] With two members on one phone, each has their own practice file, and neither session opens the other's.
 - [A] In aeroplane mode, and with the sign-in expired, a practice family of five is completed from Start practice to Finish practice.
@@ -225,5 +225,6 @@ None. Practice makes no request and no route accepts practice data. The OpenAPI 
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49): screen protection tested on a preview build; S15 helper named.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): no publish guard; practice file outside release checks.
 - 2026-12-21, planning session, no code: updated for PA-36, PA-39 (owner's decisions of 2026-12-21): no lock during a practice form; practice follows the new flow.

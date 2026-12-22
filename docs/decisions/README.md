@@ -6,7 +6,7 @@ One short file per architecture decision, with its reason. The master plan stays
 - **Owner requirement** means the owner's final revalidation brief asked for it.
 - **Engineering default** means planning chose it where the plan is silent; it stands until the owner overrules it.
 - **Assumption** means planning proposed it and the owner has not yet confirmed it.
-- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0048, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
+- New decisions made during implementation get the next number. A decision is never edited to mean something else: write a new file that replaces it and mark the old one "Replaced by ADR-NNNN". The one exception: while a record is still open to the owner's review (records 0017 to 0054, and earlier records changed by the revalidations), a correction made by a row in plan-amendments is written into it as a dated "Changed" line that cites the row, so the record and the register agree and the old wording stays visible.
 - Keep each file under about 40 lines.
 - The detailed designs live in [`docs/architecture/`](../architecture/system-overview.md). The records here say why each choice was made and what was rejected.
 
@@ -16,7 +16,7 @@ An invited member records a household on a phone with no network. The phone keep
 
 ## Index
 
-Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47).
+Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In their rows, "Owner requirement" means the owner's final revalidation brief asked for it, and "Engineering default" means it was adopted in that revalidation and is open to the owner's review. Record 0039 was written on 2026-12-21, after the owner's review, for the server-load review he asked for (PA-32). Records 0044 to 0048 were written on 2026-12-21 for the desktop application (PA-40 to PA-43) and are open to the owner's review. Records 0049 to 0052 were written on 2026-12-22 for the owner's final decisions of that day (PA-44 to PA-47). Records 0053 and 0054 were written the same day in the final sign-off review (PA-48 to PA-50).
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -72,3 +72,5 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0050](0050-the-owner-lock-and-owner-changes-on-the-server.md) | The owner lock, and owner changes on the server | Owner decision (PA-45); mechanism is an engineering default |
 | [0051](0051-app-changes-go-through-the-stores.md) | Every change to the phone app goes through the stores | Owner decision (PA-46) |
 | [0052](0052-a-file-that-will-not-open-is-set-aside.md) | A member's file that cannot be opened is set aside, and collection carries on | Owner decision (PA-47) |
+| [0053](0053-the-build-runs-unattended.md) | The build runs unattended | Owner requirement (PA-48, PA-49); mechanism is an engineering default |
+| [0054](0054-one-plain-server-per-environment-and-the-handover-package.md) | One plain Linux server per environment, set up by script; one handover package | Engineering default (PA-50) |

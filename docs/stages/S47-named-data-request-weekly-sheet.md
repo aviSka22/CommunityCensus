@@ -63,7 +63,7 @@ Reached through them or earlier in the roadmap: the file-store interface and `fi
 2. **Field list** `data/reference/extract/fields.yaml` with schema and loader: code, the register column it reads, row level (`household` or `person`), labels in both languages. Household examples: head's name, contact mobile, sub-community, ration card type. Person examples: name, relation, gender, age. Never: consent details, collector, location, notes, erased values.
 3. **Kind** `named_data_request`: `register_kind` with its description (district names, field labels, purpose code, request number; the purpose text as the request's note) and its effect (state `approved`, `approved_at`; `send_alert("extract_approved", counts, run_id = job ID)` to the technical team; owner alert `approved`). Set `enabled: true`.
 4. **Routes** to raise, list and read requests (API changes). Raising creates the `extract_job` and the approval request in one transaction and raises owner alert `asked`.
-5. **Script** `ops/extract/run --request <id>`, in the server image, run with a named personal account: refuse unless the job is `approved`, approved within 7 days, extracts not frozen, the area is exactly one district; read Active households (the counted filter) of that district only, with an assertion that every row's district equals it; write UTF-8 CSV (with byte-order mark, RFC 4180 quoting), columns `request_number`, `requested_by`, `household_reference`, `district`, `taluk`, `hobli`, `village_or_ward`, then the chosen fields in file order; one row per household, or per person when a person field is chosen; put it in the file store; record SHA-256, bytes, rows, `produced_at`, `expires_at` (+72 hours); audit `extract.produced`; notice `named_request_ready` to the requester; owner alert `produced`. `ops/extract/rehearse` runs the same on synthetic data and prints the checks.
+5. **Script** `ops/extract/run --request <id>`, in the server image, run with a named personal account: refuse unless the job is `approved`, approved within 7 days, extracts not frozen, the area is exactly one district; read Active households (the counted filter) of that district only, with an assertion that every row's district equals it; write UTF-8 CSV (with byte-order mark, RFC 4180 quoting), columns `request_number`, `requested_by`, `household_reference`, `district`, `taluk`, `hobli`, `village_or_ward`, then the chosen fields in file order; one row per household, or per person when a person field is chosen; a cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return is written as text with a leading apostrophe, as S66 does (PA-51); put it in the file store; record SHA-256, bytes, rows, `produced_at`, `expires_at` (+72 hours); audit `extract.produced`; notice `named_request_ready` to the requester; owner alert `produced`. `ops/extract/rehearse` runs the same on synthetic data and prints the checks.
 6. **Delivery**: ticket route (step-up), file route (requester's session and an unused ticket), each download audited and counted. The file-store interface gains `delete(key)`; job `extract.expire` hourly deletes files past `expires_at`, sets `deleted_at` and state `expired`. A job past 7 days in `approved` becomes `lapsed`.
 7. **Extract freeze**: route and table; while frozen, raising, approving (the effect raises), the script and downloads are refused. Unfreeze by a different owner (engineering default).
 8. **Weekly sheet**: job `weekly_sheet.build`, Mondays 07:00 Indian time: for each district and taluk, counted households and people up to Sunday 23:59 Indian time and the week's additions, summed from `daily_total`; one `weekly_sheet`; notice `weekly_sheet_ready` to every active owner and super admin.
@@ -133,6 +133,7 @@ Real PostgreSQL with fixture `extract-world`: S41's `owners-world`, two district
 | Raise and approve | Interface | Super admin raises; the same person cannot approve (S33); a second super admin approves; owners get `asked` and `approved` once each |
 | Script refusals | Command tests | Not approved, declined, lapsed (8 days), frozen, an area that is a taluk or two districts: each refused with its code and audited; nothing written |
 | Script output | Command test | Rows equal the district's Active households (or their people); 0 rows of the other district or of other statuses; every row holds the number and the requester's name; checksum matches |
+| Formula cells | Command test, names beginning `=1+1`, `+91`, `-5`, `@SUM(A1)`, a tab and a carriage return | Each is text in the CSV (6 of 6) |
 | Delivery | Interface | Requester with proof: ticket; ticket used twice: `ticket_used`; at 301 seconds: `ticket_expired`; approver or another owner: `not_requester`; after 72 hours: `expired` and the object gone |
 | Freeze switch | Interface | Frozen: raise, the approval effect, the script and download each refused (4 of 4); unfreeze by the same owner refused; by another allowed |
 | Digest and alerts | Interface | Asked, approved, produced each alert every owner once; request, approval, delivery and each download in the next digest |
@@ -164,6 +165,7 @@ Real PostgreSQL with fixture `extract-world`: S41's `owners-world`, two district
 - [A] Screen checklist for "+ Named data request" and "+ Weekly totals sheet": five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; controls named for screen readers; targets at least 48 by 48; offline as the screen map says.
 - [X] On the hosted test environment the technical team runs the route end to end from the runbook. Stand-in: the compose stack. Runbook: `named-extract.md`. Gate G2.
 - [F] A real super admin and a second approver rehearse the route on the test environment, and the requester opens the file in a spreadsheet app with Kannada shown correctly.
+- [A] Cells that begin with `=`, `+`, `-`, `@`, a tab or a carriage return are written as text (6 of 6), and the file holds 0 cells a spreadsheet would run as a formula (PA-51).
 
 ## Completion conditions
 
@@ -214,5 +216,7 @@ Real PostgreSQL with fixture `extract-world`: S41's `owners-world`, two district
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-51): formula cells in the named CSV are written as text.
 - 2026-12-22: updated for PA-45 (owner's decisions of 2026-12-22): the extract freeze no longer cites the account freeze.

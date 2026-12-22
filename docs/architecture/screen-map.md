@@ -54,7 +54,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | + Family declined: confirm the village | All | Consent notice | W | S13 |
 | Place | All | Consent | W | S07 fixed; S14 |
 | Household questions (sub-community as one list of large rows, optional questions last) | All | Place | W | S07 fixed; S12 |
-| Members list ("How many people in the family?", then one compact row per person, questions under each row, presets visible, PA-39) | All | Household questions | W | S12 |
+| Members list ("How many people in the family?", then one card per person holding that person's questions, one card open at a time, presets visible, PA-39, PA-52) | All | Household questions | W | S12 |
 | Added questions | All | Household step | W | S12 |
 | Location status (no reading when met somewhere else) | All | Any step | W | S15 |
 | Review | All | Members step | W | S07 fixed; S12 |
@@ -107,7 +107,7 @@ Opening the tab asks for an unlock (PA-36; S19). The landing has three fixed gro
 | + Expected households | T and above | Area overview | N | S34 |
 | Members list | L and above | Landing | N | S28 |
 | Member profile and activity | L and above | Members list | N | S28 |
-| + Member actions (stop, restore, give or end a role, move, replace a leader, change a number, lost phone; undo your own addition within 30 days). One leader above the member does it alone, in one step (PA-44) | L and above | Member profile | N | S27 |
+| + Member actions (Pause access, Restore, give or end a role, move, replace a leader, change a number, lost phone; undo your own addition within 30 days). One leader above the member does it alone, in one step (PA-44) | L and above | Member profile | N | S27 |
 | Invite | L and above | Home second button "Add people"; Landing; taluk card | N | S24 |
 | Pending invitations | L and above | Landing | N | S24 |
 | Organisations | S | Landing | N | S28 |

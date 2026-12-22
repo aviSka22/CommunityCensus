@@ -4,7 +4,7 @@ One file per stage. A session reads only the stage it is working on, after `CLAU
 
 - **Naming.** `SNN-short-name.md`, where `NN` is the stage number in the roadmap. Numbers are never reused. If a stage is ever split, the first half keeps the number and the new half takes the next free number; the roadmap decides the order.
 - **Later work.** Items after the first release (`M..`, `C..`, `A..`, `X..`) live in [after-first-release-outline.md](after-first-release-outline.md) until they are planned properly.
-- **Size.** About 200 lines; never more than 300. Finished session logs move to `docs/progress-archive/` with one line left pointing there.
+- **Size.** About 200 lines; never more than 300 as planned. Result lines and session-log entries added during the build do not count towards the limit. Finished session logs move to `docs/progress-archive/` with one line left pointing there.
 - **What does not go here.** The order of stages and the status words (roadmap). The current position (ledger). The text of open questions (OPEN-QUESTIONS). Designs shared by several stages (`docs/architecture/`). Standing conventions (rules files). Link to them; do not copy them.
 
 ## Who may change what
@@ -12,7 +12,7 @@ One file per stage. A session reads only the stage it is working on, after `CLAU
 | Section | Changed when |
 | --- | --- |
 | Status | The status really changes, with the evidence the roadmap requires. Change ROADMAP and PROGRESS in the same commit. |
-| Goal to Handoff | A session may add detail, tighten a criterion or correct an error, and says so in Progress notes. Removing scope, weakening or deleting a criterion, or moving a criterion from [A] to [F] needs the owner's agreement. |
+| Goal to Handoff | A session may add detail, tighten a criterion or correct an error, and says so in Progress notes. Removing scope, weakening or deleting a criterion, or moving a criterion from [A] to [F] needs the owner's agreement, except where the stage file or ADR-0018 already allows the move. A criterion that cannot pass is never reworded by the session that fails it: it is handled by rule 5 of ROADMAP's "How work proceeds" (PA-48). |
 | Progress notes | Every session that works on the stage. |
 
 ## Template
@@ -44,7 +44,7 @@ Requirement codes delivered here: ... (or "none; supports ...").
 The architecture documents (with section), decision records and rules files this stage must follow.
 
 ## Implementation activities
-Numbered, in the order they are done. Each is one piece of work that can be committed.
+Numbered, in the order they are done. Each is one piece of work that is committed and pushed when it is done, with its line ticked in Progress notes (PA-48). An activity that is people's work (a walkthrough, a hosted run, an upload) is done, for a session, when its script, brief or runbook is written and its stand-in has run.
 
 ## Files and modules
 Paths that will be created or changed.

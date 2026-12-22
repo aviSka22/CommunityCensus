@@ -39,7 +39,7 @@ Requirement codes delivered here: QL9 (alerts and the daily digest; the audit tr
 **Earlier stages.**
 - [S26](S26-phone-binding-sessions-pinning-inbox.md): `announcement`, `announcement_recipient`, `send_notice`, the kind registries on both sides, `inbox_item`, Inbox and Announcement or notice, `leaders_directly_above` (all active owners), `end_sessions`, `replace_device`, `mark_device_lost`, the `frozen` (locked owner) banner and the phone's sending on the credential, the general-notice fallback.
 - [S33](S33-approvals-audit-trail.md): the audit catalogue `data/reference/audit/actions.yaml` with its `owner_alert` and `digest` marks and coverage checks; the three approval notice kinds; the risky-action pattern with step-up.
-- [S40](S40-quality-marker-verification-calls.md): through it S37 to S39 are ancestors. This stage marks S39's catalogue entries `household.erased` and `family_request.past_limit`, gives push to the notice kinds registered by S38, S39 and S40, and calls S38's `release_member_holds`.
+- [S40](S40-quality-marker-verification-calls.md): through it S37 to S39 are ancestors. This stage marks S39's catalogue entries `household.erased` and `family_request.past_limit`, and gives push to the notice kinds registered by S38, S39 and S40.
 
 Reached through them, or earlier in the roadmap and TESTED before this stage starts: the audit writer and `job`, `job_schedule`, `config` (S02); `backup_run` (S03); `member.frozen` and the session read (S05); `form.version_published` (S10); `reconciliation_run` and `on_reconciliation_result` (S17); the alerts permission, "Why we ask for alerts", sign-out and `prove()` (S19); `account.freeze`, `account.unfreeze`, `grant_assignment`, `end_assignment` and `assignment.granted` (S22); `access.refused` and the special callers (S23); the onboarding alerts step (S25); switch-off (S27); Member profile and the browsing read `record.read_named` without a task (S28); `send_alert` and the privacy canary (S30).
 
@@ -266,6 +266,7 @@ All against real PostgreSQL with fixture `owners-world`: S33's `approvals-world`
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-45): an unlock no longer calls the release job.
 - 2026-12-22: final review fix for PA-45: an unlock releases no household by itself.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): the owner lock replaces suspension; owner-change command added; switch-off notice blocks nothing.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: S55 adds no read counts, only the number each announcement was addressed to (PA-30).

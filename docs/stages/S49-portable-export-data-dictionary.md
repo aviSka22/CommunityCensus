@@ -77,9 +77,9 @@ Reached through them (TESTED before this stage starts): the ledger and its two h
 11. **Audit, alerts, digest**: catalogue the actions below with `digest: true`, and `owner_alert: true` on asked, approved and produced; S41's alert kind `export_release` with operation `asked`, `approved` or `produced`.
 12. **Screen** "+ Ask to release a full export", its owner-only row on the Team landing (shown only while the kind is enabled), wording keys, screenshot and Maestro flows.
 13. **Data dictionary completed**: every server table and column with its meaning, type, rule and code list; the phone database; every code list (statuses, event types, roles, kinds, reason codes, hold reasons); the two hash rules and the byte format; the export package, file by file. `tools/datadict/check` made strict.
-14. **Runbooks**: `ops/runbooks/export-release.md` in the page form; the export step in `monthly-offline-copy.md` and step 12 in `restore-drill.md`; `docs/handover.md` marks the dictionary complete.
+14. **Runbooks**: `ops/runbooks/export-release.md` in the page form; the export step in `monthly-offline-copy.md` and step 12 in `restore-drill.md`; `docs/handover.md` marks the dictionary complete and gains this stage's links (the dictionary, `export-release.md`, data-export.md; PA-50).
 
-**Fixed formatting** (engineering defaults): UTF-8 without a byte-order mark; comma separator; RFC 4180 quoting; LF line ends; a header row; timestamps in UTC as ISO 8601 with `Z`; dates `YYYY-MM-DD`; booleans `true` and `false`; coordinates as decimal degrees to 6 places in `latitude` and `longitude`. Codes, not labels, in data files. In every answer column an empty cell means "not asked" and the reserved token `_not_answered` means asked and not answered; "Not said" is its option code. The exporter takes this from the register where kept (added answers: key absent or null) and, for core columns, from the projector's derivation of the newest stored bytes (S08). `submissions.jsonl` carries each submission's bytes in Base64 with its hash. Erased households are empty numbered rows as in the register. Every real run is a full export.
+**Fixed formatting** (engineering defaults): UTF-8 without a byte-order mark; comma separator; RFC 4180 quoting; LF line ends; a header row; timestamps in UTC as ISO 8601 with `Z`; dates `YYYY-MM-DD`; booleans `true` and `false`; coordinates as decimal degrees to 6 places in `latitude` and `longitude`. Codes, not labels, in data files. In every answer column an empty cell means "not asked" and the reserved token `_not_answered` means asked and not answered; "Not said" is its option code. A value in the register always wins, so a corrected answer exports as corrected (PA-51). Only where the register holds no value does the exporter tell "not asked" from "not answered": by the key being absent or null for added answers, and by the projector's derivation of the newest stored bytes (S08) for core columns. `submissions.jsonl` carries each submission's bytes in Base64 with its hash. Erased households are empty numbered rows as in the register. Every real run is a full export.
 
 **The `workflow/` folder**: `duplicate_candidates.csv` (S37); `held_reviews.csv`, `correction_requests.csv`, `correction_items.csv` with question codes but no new values (S38); `approval_requests.csv` and `approval_decisions.csv`, which carry withdrawals, erasures and duplicate marks (S33); `privacy_requests.csv` and `erasure_list.csv` (S39); `verification_calls.csv` (S40). IDs, codes, states and times only; never a note or a blanked value.
 
@@ -152,7 +152,7 @@ Confirming is S33's `POST /v1/approvals/{id}/decisions`; the description functio
 | Standalone verify | CI | Imports only the standard library (import scan); runs in a fresh container with no PostgreSQL |
 | Planted faults | Integration | One byte changed in a file; a row removed; a ledger entry altered; a submission's bytes altered; a missing foreign key target: each fails with its own code |
 | Restored equals live | Recovery suite | At the same ledger number every data file's SHA-256 is equal |
-| Answer states, erasure | Integration | Answered, not answered, not asked and Not said come out distinct for a core and an added question; an erased household is an empty numbered row; its submission is a marker with its hash |
+| Answer states, erasure | Integration | Answered, not answered, not asked and Not said come out distinct for a core and an added question; a corrected core answer comes out corrected; an erased household is an empty numbered row; its submission is a marker with its hash |
 | Determinism | Integration | Two exports of one snapshot give identical data files |
 | Source guard | Integration | A restore target without the erasure step is refused; the live primary is refused under the live setting |
 | Drill and offline copy | Recovery suite | Step 12 passes; the offline copy holds the encrypted package; its ledger number equals the dump manifest's |
@@ -183,7 +183,7 @@ Confirming is S33's `POST /v1/approvals/{id}/decisions`; the description functio
 - [A] Verify imports only the Python standard library and passes in a container with no PostgreSQL and no application code.
 - [A] 5 of 5 planted faults fail verify with their own codes.
 - [A] The export of a restored backup equals the export of the live stand-in at the same ledger number: every data file's SHA-256 is equal.
-- [A] The four answer states are distinct in the package, and an erased household appears as an empty numbered row with its submission as a marker whose hash still checks.
+- [A] The four answer states are distinct in the package, a corrected core answer exports its corrected value (PA-51), and an erased household appears as an empty numbered row with its submission as a marker whose hash still checks.
 - [A] `check-map` reports 0 unmapped columns at migration head and fails on a planted new column.
 - [A] A restore target without the erasure step, and the live primary under the live setting, are refused (2 refusals).
 - [A] The drill's step 12 (export verify, after step 8) and the offline copy's export step pass in the nightly recovery suite when it is started by hand three times in a row, as S03 (the stage does not wait for three nights); the offline copy's package ledger number equals its dump manifest's.
@@ -256,4 +256,6 @@ Confirming is S33's `POST /v1/approvals/{id}/decisions`; the description functio
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-50, PA-51): a register value wins in the export; handover links.

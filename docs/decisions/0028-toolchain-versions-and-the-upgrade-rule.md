@@ -14,6 +14,7 @@
 - The encrypted database is `expo-sqlite` with the build option `useSQLCipher: true`. The team works with development builds from the first day; Expo Go cannot run it.
 - An upgrade is a planned item (M01 in the roadmap), never a side effect of other work.
 - The minimum Android and iOS versions are not raised during the count.
+- Changed 2026-12-22 (PA-51): the CI runner, Xcode and emulator images are pinned in S01 with the versions above; the stores' minimum target levels are checked in S29 and S54, where an SDK upgrade is done if one is needed; see [plan-amendments](../plan-amendments.md).
 
 ## Reason
 

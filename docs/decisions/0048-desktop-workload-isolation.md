@@ -8,6 +8,7 @@
 
 - A reading login, `census_reader`: SELECT only, no access to submission bytes, a 20-second statement timeout and a 30-second idle-transaction timeout.
 - A desk login, `census_desk`, for the desk process's writes: grants only on the desk tables (its own session and OTP tables included) and audit, plus inserting a viewer's member row; it can never write submissions, the ledger, the register or history.
+- Changed 2026-12-22 (PA-51): `census_desk` also gets INSERT on `job` (S61, one worker job for the owner alert) and SELECT on four columns of `audit_event` (S69, the renewal check); see [plan-amendments](../plan-amendments.md).
 - A desk process: the same image in a fourth mode, `desk`, with its own host name and pool. It mounts only routes declared `client: desk`; the phone API mounts none.
 - The desk process reads the readable standby where the host gives one, and writes its own rows to the primary through a tiny pool. A chunk is served only once the standby has replayed to the run's H.
 - Nothing runs for the desktop while nobody uses it: pools open on demand, summaries refresh only after a desk request in the last 24 hours, alarms are counted in the desk process.

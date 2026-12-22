@@ -1,6 +1,6 @@
 # Release and operations
 
-How the app is built, signed, distributed and updated, and how the server is deployed, backed up and watched. Source: master plan Parts 11, 15, 19 and 20, with PA-07, PA-08, PA-13, PA-16 and PA-46. Conventions are in `.claude/rules/ops.md`. Decisions: ADR-0028 (toolchain), ADR-0029 (build and distribution), ADR-0051 (updates through the stores), ADR-0030 (deployment), ADR-0031 (observability).
+How the app is built, signed, distributed and updated, and how the server is deployed, backed up and watched. Source: master plan Parts 11, 15, 19 and 20, with PA-07, PA-08, PA-13, PA-16, PA-46 and PA-50. Conventions are in `.claude/rules/ops.md`. Decisions: ADR-0028 (toolchain), ADR-0029 (build and distribution), ADR-0051 (updates through the stores), ADR-0030 and ADR-0054 (deployment), ADR-0031 (observability).
 
 Nothing here claims a deployment has happened. Everything is built and proven against stand-ins, and the real step is a written runbook run when the account or credential exists. Each such step is an [X] row in `docs/FIELD-VERIFICATION.md`.
 
@@ -16,16 +16,16 @@ Nothing here claims a deployment has happened. Everything is built and proven ag
 | Encrypted database | `expo-sqlite` with the build option `useSQLCipher: true`. Without it the key instruction silently does nothing. Not usable in Expo Go. | Expo SQLite page |
 | Background work | At the phone's discretion, at least 15 minutes apart, stops when the app is swiped away | Expo BackgroundTask page |
 
-**Rule.** S01 uses the latest stable Expo SDK on the day it starts and records the exact SDK, Node, Python and PostgreSQL versions in ADR-0028. Lockfiles are committed. The full list of native libraries for the first release is installed in S01, so the binary is stable before the pilot. An upgrade is a planned item (M01), never a side effect. The minimum Android and iOS versions are not raised during the count.
+**Rule.** S01 uses the latest stable Expo SDK on the day it starts and records the exact SDK, Node, Python and PostgreSQL versions in ADR-0028. Lockfiles are committed. The full list of native libraries for the first release is installed in S01, so the binary is stable before the pilot. An upgrade is a planned item (M01), never a side effect; S29 and S54 check the stores' minimum target level and upgrade there if needed (PA-51). The minimum Android and iOS versions are not raised during the count.
 
 ## 2. Builds
 
 - **Three variants** with different application IDs, so they install side by side: development, preview (testers, on the test environment), production. The pilot build is the production variant: it talks to live, carries no test screens and keeps the permanent ID, so pilot members update in place to the store release (S29; PA-26). The production application ID is permanent once the pilot build is uploaded; it is a decision for the owner before the first store upload (gate G1; OQ-22). Until then a placeholder is used.
 - **Version.** A version members can see, plus a build number that only ever rises, set by CI. Every request carries version, build number, platform and system version; the check-in keeps the latest of them for each phone (PA-32).
-- **What CI produces on every release tag:** a signed Android App Bundle for Google Play; signed APKs for 32-bit and 64-bit ARM phones; an iPhone simulator build on every change; and a signed iPhone archive (IPA) once Apple credentials exist. CI uses a throwaway signing key; real keys are referenced by secret name only.
+- **What CI produces on every release tag:** a signed Android App Bundle for Google Play; signed APKs for 32-bit and 64-bit ARM phones; an iPhone simulator build whenever app code changes (S01; PA-48); and a signed iPhone archive (IPA) once Apple credentials exist. CI uses a throwaway signing key; real keys are referenced by secret name only.
 - **CI checks on the release build:** not debuggable; operating-system backup off; no clear-text traffic; SQLCipher present; download size reported for both ARM targets (limit about 40 MB).
 - **Archive.** Every released build, its source maps and checksum are kept. Upgrade tests install them.
-- **Build service.** Expo's build service by default, which the plan budgets, with a local path kept working in CI (native project generation, then Gradle, and Xcode on a macOS runner) so there is no lock-in. The service carries code, never family data. The phone app uses no update service and no update plan is paid for (PA-46).
+- **Build service.** CI builds by the local path (native project generation, then Gradle, and Xcode on a macOS runner). Expo's build service, which the plan budgets, is optional and never required (PA-49), so there is no lock-in. The service carries code, never family data. The phone app uses no update service and no update plan is paid for (PA-46).
 
 ## 3. Signing and key custody
 
@@ -58,14 +58,17 @@ There is no way to install an iPhone app outside these routes in India.
 - **Way back from a bad build.** A store build cannot be replaced by an older one. Halt the roll-out, or release a fixed build with a higher number. Stored records are never part of what is rolled back.
 - **Old versions** keep uploading for the whole census. A minimum version applies to new collection only and never stops a saved household from being sent (PA-34). CI replays the recorded requests of every released version against the current server.
 
-## 6. Deployment (PA-16)
+## 6. Deployment (PA-16, PA-50)
 
-- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator. From S58 a fourth way, the desk process for the desktop application (ADR-0048). The desktop's installers, code signing and signed updates are built in S59 and are published from CI only after a second person's review; desktop release steps are added to this file by S59 and S70.
-- **A compose file for local work and CI only:** PostgreSQL with PostGIS, and an S3-compatible store with object lock standing in for the file store and the off-site copy.
+- **One container image**, run three ways: the API, the worker, and the migration job. No orchestrator. From S58 a fourth way, the desk process for the desktop application (ADR-0048). The desktop's installers, code signing and signed updates are built in S59 and are published from CI after the automated guard passes and a second person has reviewed them; while only one technical person is named, that person may approve after the automated guard passes, and writes the reason (PA-49). Desktop release steps are added to this file by S59 and S70.
+- **One plain Linux server per environment** ([ADR-0054](../decisions/0054-one-plain-server-per-environment-and-the-handover-package.md)). `ops/compose/live.yaml` runs the API, the worker and the migration job from the image, with no database and no store in it: the database is the provider's managed PostgreSQL, and files and the off-site copy use object storage. System timers (`ops/timers/`) run the scheduled jobs that are outside the worker.
+- **A second compose file for local work and CI** (`compose.yaml`) adds PostgreSQL with PostGIS, and an S3-compatible store with object lock standing in for the file store and the off-site copy.
+- **`ops/deploy/provision`** takes a blank Ubuntu LTS server to a running system: runtime, service user, timers, configuration from an environment file, migrate, deploy, smoke test. It can be run again safely. CI proves it on a blank machine from S03, and S70 proves it for every process.
+- **The certificate** is renewed by a timer on the same key, so the pinned hashes do not change.
 - **Configuration** is typed and read from the environment; the server refuses to start when a required name is missing or when a development-only option is set on live. `ops/env/` holds example files with names only.
 - **Environments:** development, test (mirrors live, synthetic data only), live. Real family data exists only on live.
 - **Provider checklist** (`ops/provider-checklist.md`): region in India; PostgreSQL version; PostGIS and each extension used; no superuser needed; point-in-time restore; a standby in another zone that loses no committed transaction on failover, or else a failover is handled as a restore (sync-protocol section 10); write-once storage in a second account; TLS ending on a key the team holds, with a certificate chain that Android 7.0's own trust store accepts (or its root shipped as a trust anchor in the app's network security configuration), because Android 7.0 is the floor; a connection limit above the pool sizes.
-- **First deployment** is `ops/runbooks/first-deploy.md`: provision, set secrets, migrate, deploy, smoke test. The smoke test (`ops/smoke/`) uses the demonstration sign-in and a synthetic record on test, and read-only checks on live.
+- **First deployment** is `ops/runbooks/first-deploy.md`: a short numbered checklist of what a person must do in the consoles (account, managed database, object storage, DNS record, secrets, the SMS provider's low-balance alert, the organisation's contact for alerts), then one run of `provision`. Alerts for server down, certificate expiry and spending also go to that contact (S45). The smoke test (`ops/smoke/`) uses the demonstration sign-in and a synthetic record on test, and read-only checks on live.
 - **Each release** follows the release checklist: all automated tests pass; the upgrade test; any database change rehearsed on a restore target; a restore point marked; a staged roll-out; the smoke test; a written way back.
 - **Technical-team access:** named personal accounts, two-step sign-in on every provider, database access only through a logged route.
 
@@ -79,6 +82,8 @@ Five layers, as master plan Part 15. In detail:
 4. An automated restore-and-verify runs weekly; the full drill runs monthly: restore to a restore target, compare the household count, the last ledger number and its hash, verify the whole chain, apply the erasure list, record the time and result on the status card.
 5. **Restore target** (PA-13): a short-lived, isolated database inside the live account, unreachable by test builds, destroyed after the run, with the destruction logged.
 6. The monthly offline copy also carries the portable export ([data-export.md](data-export.md)). The last three offline copies are kept.
+
+After any restore, grants, function owners and triggers are compared with a database migrated from empty and the chain is verified before the epoch is raised; the retention job never removes the newest 7 verified copies (PA-51, S44).
 
 Targets: lose no more than 5 minutes of data; be running again within 4 hours.
 
@@ -97,7 +102,7 @@ One page each, in `ops/runbooks/`: the ten of master plan Part 15, plus changing
 
 ## 10. Sizing
 
-A busy day is under one submission a second on average. One small application server and a small managed database are expected to be enough; "the server carries 10,000 members" is a hypothesis until S51 measures it (PA-35). Targets, measured in S51: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; the basic overview under 2 seconds; 10,000 check-ins in an hour. Every route is measured at the 50th, 95th and 99th percentile and the maximum, with the ledger lock's held and waited times on the database with its synchronous standby, uploads during the nightly copy, the first-marker trim wave, a restore followed by every phone sending again, an inbox fetch storm, an aged database, an 8-hour run and a deadlock test. The lock times with the standby, the nightly-copy run, the trim wave, a scaled restore storm and the deadlock test are required before gate G1. Load runs follow the check-in moments of PA-33, not a check-in per save. CI holds a smoke level from S08: 200 records a second for 2 minutes.
+A busy day is under one submission a second on average. One small application server and a small managed database are expected to be enough; "the server carries 10,000 members" is a hypothesis until S51 measures it (PA-35). Targets, measured in S51: 100 submissions a second for 10 minutes with no errors and 95 in 100 answers under 1 second; the basic overview under 2 seconds; 10,000 check-ins in an hour. Every route is measured at the 50th, 95th and 99th percentile and the maximum, with the ledger lock's held and waited times on the database with its synchronous standby, uploads during the nightly copy, the first-marker trim wave, a restore followed by every phone sending again, an inbox fetch storm, an aged database, an 8-hour run and a deadlock test. The lock times with the standby, the nightly-copy run, the trim wave, a scaled restore storm and the deadlock test are required before gate G1. Load runs follow the check-in moments of PA-33, not a check-in per save. CI holds a smoke level from S08: 20 records a second for 2 minutes; the highest rate reached is recorded, not gated (PA-49).
 
 ## 11. Handed over with the system
 

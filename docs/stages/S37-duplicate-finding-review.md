@@ -65,7 +65,7 @@ Reached through them: `household`, `person`, the ledger and its head-row lock (S
 2. **Name-pair set.** `tools/synthetic/name-pairs/pairs-v1.csv`: 300 pairs that are the same name and 300 that are not, with the script that measures found and false-alarm rates. Tune the threshold on it and record the result.
 3. **Migration.** `duplicate_candidate`, `duplicate_scan_state`, the new `household` and `person` columns, `config` rows; data dictionary in the same commit.
 4. **Derived columns and the derive-only backfill.** Add the projector's derivation step `derive.py`: a pure function from a household's register row and its person rows to their derived columns. The projector calls it on arrival and in a rebuild, and an applier that changes an answer calls it after (S38). Here it fills `name_key` and `name_key_version` for the head and each person. Add the job `register.derive_backfill`, part of the projector: it reads households already stored, `register.derive_batch` at a time in ledger order, runs the same derivation step on each under its row lock (so a corrected household gets keys from its corrected values, as a rebuild would), and writes only the derived columns named in its payload. It adds no version row and no ledger entry. Each run queues the next with its position, so a restart carries on; the last run writes one `register.backfilled` audit entry with the columns and counts. It is the one way to fill a derived column for households already on the server (engineering default); S40 reuses it. Queue it once after this stage's migration, for the two name-key columns, so households received before this stage get their keys.
-5. **Event appliers.** `server/app/modules/ledger/register_events.py`: a registry keyed by event type. Each applier is a pure function from the current rows and one workflow row to new rows and version rows; `apply_register_event` takes the head-row lock, writes the ledger entry (content hash over the workflow row's event fields) and applies it in one transaction. The registry is new here; S08's projector registry, keyed by byte format, stays separate. Register the two duplicate events.
+5. **Event appliers.** `server/app/modules/ledger/register_events.py`: a registry keyed by event type. Each applier is a pure function from the current rows and one workflow row to new rows and version rows; `apply_register_event` takes the head-row lock, writes the ledger entry (content hash over the workflow row's event fields) and applies it in one transaction. The registry is new here; S08's projector registry, keyed by byte format, stays separate. Register the two duplicate events, and adopt S17's existing `household.released` applier into this registry (PA-34).
 6. **Scoring job** `duplicates.score` (every 2 minutes): walk ledger entries above `scored_up_to_ledger_no`; for each household that arrived or changed, compare and insert candidates; move the mark. The scoring backfill is the same job starting from zero, in batches, run after `register.derive_backfill` has finished, so every household it compares has its name key.
 7. **Routes**: list, pair view, mark, dismiss, reverse; registry, `routes.yaml`, OpenAPI snapshot, interface tests.
 8. **Kind `duplicate_mark`** registered with S33: description, both effects, reason codes; collectors of both records excluded; the request's `area_id` as under "Who reviews a pair".
@@ -175,7 +175,7 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 | One of the two records is withdrawn, erased or already marked | The open candidate becomes `superseded`; a waiting request fails with `effect_failed` and returns nothing |
 | A corrected name or number (S38) makes a pair likely | The correction is a ledger event, so the job scores the household again |
 | The name key method changes | `key_version` rises; `register.derive_backfill` recomputes the keys and the scan mark is reset; existing decisions stay |
-| The target rates are not met after tuning | The stage stays IMPLEMENTED; the measured rates are recorded and put to the owner. The criterion is not weakened without his agreement. |
+| The target rates are not met after tuning | The measured rates are recorded and the miss is handled by rule 5 of ROADMAP's "How work proceeds" (PA-48). The criterion is not weakened. |
 
 ## Acceptance criteria
 
@@ -212,7 +212,7 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 
 ## Handoff
 
-- **S38** registers `household.released`, `household.returned` and `household.corrected` in the applier registry. **S39** registers `household.withdrawn` and `household.erased`, erases confirmed-linked duplicates together, and blanks name keys and candidate notes.
+- **S38** registers `household.returned` and `household.corrected` in the applier registry, where S17's `household.released` already is (activity 5). **S39** registers `household.withdrawn` and `household.erased`, erases confirmed-linked duplicates together, and blanks name keys and candidate notes.
 - **S40** reads `duplicate_candidate` (state `marked`) for the check "a high share of duplicates", adds `form_seconds` to the derivation step and fills it for earlier households with `register.derive_backfill`.
 - **S43** replays the ledger through the registry, with the same derivation step, for the rebuild, and runs the matcher criterion in the Phase 4 acceptance list. **S48** uses the name key for the record-search proof. **S49** exports `duplicate_candidate` and the links.
 - Stand-ins left: name pairs awaiting a native reader (G2); the synthetic pilot-shaped set (real pilot duplicates are reviewed on live only).
@@ -250,4 +250,6 @@ Fixtures: `pairs-v1.csv`; `pilot-shaped` (2 taluks, 1,200 households, 40 members
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-48): S17's release applier adopted; a missed rate follows rule 5.

@@ -32,6 +32,7 @@
 ## What follows from it
 
 - Every submission passes the ledger lock, so CI holds a smoke load of 200 records a second for 2 minutes.
+- Changed 2026-12-22 (PA-49): on the shared CI machine the smoke load gates at 20 records a second; the highest rate reached is recorded and not gated; see [ADR-0053](0053-the-build-runs-unattended.md).
 - A release that touches tables is first run against last night's backup on a restore target (ADR-0030).
 - Every migration updates `docs/data-dictionary.md` in the same commit, and CI checks it.
 - The role and area rows arrive with the permission matrix (ADR-0026). Until then a route's class is its only gate.

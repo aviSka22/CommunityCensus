@@ -109,7 +109,7 @@ Success states do not apply: these screens only inform.
 | # | Topic | Must say |
 | --- | --- | --- |
 | 1 | Install and sign in | Your leader shares the invitation link. Install from the store, choose the language, enter your own number, type the code, set a PIN only if your phone has no screen lock (PA-36). "This number is not invited": ask your leader. |
-| 2 | Enrol a family | Add household; say where you are meeting the family; read the notice aloud; confirm the place (a hamlet that is missing: choose its main village); household; how many people; one row per person, checking the answers already filled in; review; Save; give the family the reference; Add next household (PA-39). |
+| 2 | Enrol a family | Add household; say where you are meeting the family; read the notice aloud; confirm the place (a hamlet that is missing: choose its main village); household; how many people; one card per person (PA-52), checking the answers already filled in; review; Save; give the family the reference; Add next household (PA-39). |
 | 3 | Unsent records and sync | Home shows how many families are not yet sent; Sync now; the four words Draft, On this phone, Sent, Needs attention ("Sent, with your leader" needs nothing from you, PA-34); reminders after 24 and 48 hours; removing the app or clearing its data destroys unsent families. |
 | 4 | Mistakes and corrections | Before a family is sent: Change. After: ask for a correction from the record. A family entered by mistake: the correction kind for a record that should not exist. An unfinished form can be discarded. After sending, a family is finished (OQ-29, option A, PA-39): a person found later is entered as a new entry; a wrong village: ask the leader, who withdraws the record so the household can be entered again. |
 | 5 | The notice and consent | Read the notice in Kannada first; the two answers; if the family says no, nothing about it is kept; who is answering; a family can later ask to correct or erase its details: tell your leader. |
@@ -166,7 +166,7 @@ Success states do not apply: these screens only inform.
 - [A] The Practice row in Help opens the Practice screen, and Start practice shows the banner (`help-to-practice`).
 - [A] With a topic open, a language change redraws it in the other language with that language's stills.
 - [A] When a still is made to fail, its description shows and the steps stay in order.
-- [A] On a production-variant build on the CI emulator, the secure flag is absent on Help and Help topic and present on Record view straight after.
+- [A] On S29's stand-in production-variant build on the CI emulator (PA-49), the secure flag is absent on Help and Help topic and present on Record view straight after.
 - [A] A scan of the Help keys and the training documents finds 0 runs of ten digits, apart from the synthetic-form numbers on the practice cards.
 - [A] Screen checklist for Help, Help topic and the Practice Finish state: the states that apply; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped in the screenshot matrix; every control and still named for screen readers; every target at least 48 by 48; works offline as the screen map says.
 - [A] The six video scripts pass the check: purpose, shot list, narration in both languages, an English narration of 250 to 400 words, a closing rule, and the awaiting-review mark (6 of 6).
@@ -244,6 +244,7 @@ Success states do not apply: these screens only inform.
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-52): training topic 2 says one card per person.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): a Help wording fix goes out with the next store build.
 - 2026-12-21, planning session, no code: updated for PA-34, PA-36, PA-39 (owner's decisions of 2026-12-21): help "?" on each form step; new flow in topic 2; OQ-29 option A. One criterion appended.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: no audio in the app in this release; voice announcements dropped altogether (PA-31).

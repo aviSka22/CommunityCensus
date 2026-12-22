@@ -64,8 +64,8 @@ Requirement codes delivered here: QL1 in part (the database half: no login the s
 ## Implementation activities
 
 1. **Database access.** SQLAlchemy 2 with psycopg 3 in `app/core/db/`: one engine per login, a session per request, a transaction helper. The pool size is a typed setting (default 10; checked against the host's connection limit in S03).
-2. **Bootstrap script** (`server/migrations/bootstrap/`): creates `census_release` (owns the schema, may create objects), `census_app` (may connect and use the schema) `census_erasure` (no login; will own the erasure function) and `census_retention` (no login; owns the retention function), creates the PostGIS extension, and sets default privileges. It is the only step that needs an admin account. It is safe to run twice.
-3. **Alembic** set up to connect only as `census_release`, with the downgrade of every revision raising an error. A pre-check stops with a plain message when PostGIS or a login is missing.
+2. **Bootstrap script** (`server/migrations/bootstrap/`): creates `census_release` (owns the schema, may create objects), `census_app` (may connect and use the schema) `census_erasure` (no login; will own the erasure function) and `census_retention` (no login; owns the retention function), creates the PostGIS extension, and sets default privileges. It is the only step that needs an admin account. It is safe to run twice. S58 adds the two desk logins to it (PA-50).
+3. **Alembic** set up to connect only as `census_release`, with the downgrade of every revision raising an error. A pre-check stops with a plain message when PostGIS or a login is missing. **A committed revision is frozen** (PA-51): `server/migrations/versions.lock` (engineering default name) holds the SHA-256 of every revision file, a new revision adds its line, and CI fails on an edited, renamed or deleted revision, on a changed or removed line, and on a second head.
 4. **Revision 0001:** `member` and `device` shells, `ledger_head` with its one row, `ledger_entry`, `submission`, their grants and triggers. **Revision 0002:** `household`, `person`, indexes. **Revision 0003:** `audit_event`, `audit_checkpoint`, `idempotency_key`, `config`, `job`, `job_schedule`, seed rows. Three revisions, so that the from-data test has an earlier schema to start from.
 5. **Append-only triggers** on `submission`, `ledger_entry`, `audit_event` and `audit_checkpoint`: refuse UPDATE, DELETE and TRUNCATE, with the one exception in activity 8. A trigger on `ledger_head` refuses a second row, a delete, a number that does not rise by exactly one and an epoch that falls.
 6. **Ledger service** in `app/modules/ledger/`: `append(event_type, subject_id, content_hash, actor)` inside the caller's transaction, by the rule under Database changes, taking the shared audit lock before the head row (PA-35). An event-type registry in code; this stage registers `audit.checkpoint`, and `submission.received` for S08.
@@ -77,7 +77,7 @@ Requirement codes delivered here: QL1 in part (the database half: no login the s
 12. **Repeat-key helper** in `app/core/idempotency/`, and the registry rule that a write route with no repeat rule fails CI.
 13. **Configuration table reader** in `app/core/settings/`: typed getters, a 60-second cache, a code registry of keys with type, default and bounds, and `tools/ops/config-set` for the technical team.
 14. **Worker** in `app/worker/`: the loop, the scheduler tick, retries (waits of 1, 5, 30 and 60 minutes, the last repeated for a job that allows more attempts; after `max_attempts` attempts the job is `failed`), the stale-lock rule. Started as `python -m app.worker`.
-15. **Readiness checks** added to S01's list: `database`, `schema` (the database is at the code's head revision), `logins`, `ledger_head`, `config`. At start the server also refuses to run if its login is a superuser or holds DELETE on `submission`.
+15. **Readiness checks** added to S01's list: `database`, `schema` (fails only when the database is behind the code: its revision is one the code knows and is not the head; a newer revision, which the code does not know, passes, because migrations only add; PA-51), `logins`, `ledger_head`, `config`. At start the server also refuses to run if its login is a superuser or holds DELETE on `submission`, and on live when `synchronous_commit` is off for its login (PA-51).
 16. **Data dictionary** and `tools/datadict/check`; the migration tests; the documentation updates.
 
 ## Files and modules
@@ -110,7 +110,7 @@ Types in words. Every time is a timestamp with zone, set by the server. Every ha
 
 **Indexes of Part 10, created now.** `household`: (`district_id`, `status`), (`taluk_id`, `status`), (`village_id`, `status`), (`collected_by`, `collected_at`), (`mobile`), (`name_key`). `person`: (`household_id`), (`name_key`). `submission`: `ledger_no` and `record_id` are already unique. Report indexes wait for the desktop application.
 
-**Register columns.** The columns are the sketch of Part 10 plus one coded column for each core question of Part 7. S06 fixes the question codes and S08 maps them. If S06 names a core question with no column here, S08 adds the column by an additive migration.
+**Register columns.** The columns are the sketch of Part 10 plus one coded column for each core question of Part 7. S06 fixes the question codes and S08 maps them. If S06 names a core question with no column here, S08 adds the column by an additive migration. Every `household` column that S08's unreadable row does not fill is nullable, `reference` and `collected_at` included: that row holds only the ID, status, hold reason, version, collector, device, received time and ledger number (PA-51).
 
 **Grants to `census_app`.** SELECT and INSERT on every table. UPDATE only on `ledger_head`, `household`, `person`, `member`, `device`, `idempotency_key`, `config`, `job`, `job_schedule`. DELETE, TRUNCATE, REFERENCES and TRIGGER on nothing; no CREATE on the schema. Default privileges give later tables SELECT and INSERT only, so each later migration must state any UPDATE grant.
 
@@ -176,6 +176,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 | Settings | A missing declared key fails the `config` readiness check; a change through `config-set` is seen within 60 seconds and writes one audit entry |
 | Worker | A due job runs once; a failing job (default `max_attempts` 5) is retried after 1, 5, 30 and 60 minutes and then marked `failed`; a job left `running` past the stale limit is run again; a restart mid-slot queues no second job for the same slot |
 | Migration from data | Build revision 0001, load `synthetic_submissions(200)`, migrate to head: counts and every hash are unchanged and the chain verifies |
+| Frozen migrations | Fixtures: one byte of a committed revision changed, a revision renamed, one deleted, a second head: the check fails on each. A new revision with its own line passes. |
 | Data dictionary | `tools/datadict/check` passes; with one column removed from the document it fails |
 
 ## Failure scenarios
@@ -209,10 +210,11 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 - [A] The worker runs a due job exactly once, retries a failing one 4 times (after 1, 5, 30 and 60 minutes; 5 attempts in all, the default `max_attempts`) before marking it failed, and re-runs a stale one.
 - [A] Migration from revision 0001 with 200 synthetic submissions to head keeps every count and hash, as a non-superuser.
 - [A] `tools/datadict/check` passes on the real schema and fails when a table or column is missing from `docs/data-dictionary.md`.
-- [A] `GET /v1/health/ready` answers 200 with the five new checks passing, and 503 when the database is at an older revision than the code.
-- [A] The server refuses to start when its database login is a superuser or holds DELETE on `submission`.
+- [A] `GET /v1/health/ready` answers 200 with this stage's checks passing, 503 when the database is at an older revision than the code, and 200 when it is at a newer, additive one (PA-51).
+- [A] The server refuses to start when its database login is a superuser or holds DELETE on `submission`, and on live when `synchronous_commit` is off (3 of 3; PA-51).
 - [A] One retention run prunes 100 percent of the seeded `idempotency_key` rows and finished `job` rows older than 30 days, 0 rows younger, 0 queued or running jobs and 0 rows of any other table, and writes exactly 1 `retention.pruned` audit entry (PA-35).
 - [A] With checkpoints every second and 8 writers appending ledger entries that then write audit entries for 10 minutes, PostgreSQL counts 0 deadlocks and the chain and checkpoints verify (PA-35).
+- [A] CI compares the hash of every committed migration file with the committed lock file and fails on an edited, a renamed and a deleted revision and on a second head (4 of 4 fixtures; PA-51).
 
 ## Completion conditions
 
@@ -225,7 +227,7 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 
 - `docs/data-dictionary.md` (new): all 13 tables, the grants, the triggers, the two hash rules, the retention function and its list.
 - `server/openapi/v1.json`: the `Idempotency-Key` header and the new codes.
-- `.claude/rules/database.md`: the commands for bootstrap and migration, the default-privileges rule. `.claude/rules/server-api.md`: how to declare a route and a repeat rule. `.claude/rules/access-audit.md`: how to declare an audit action and its detail keys.
+- `.claude/rules/database.md`: the commands for bootstrap and migration, the default-privileges rule, the lock file. `.claude/rules/server-api.md`: how to declare a route and a repeat rule. `.claude/rules/access-audit.md`: how to declare an audit action and its detail keys.
 - `docs/architecture/data-model.md` section 2: confirm that the Operations group lists `audit_checkpoint`.
 - No screen-map change. No [F] or [X] row for `docs/FIELD-VERIFICATION.md`.
 
@@ -278,5 +280,6 @@ All run by pytest against a real PostgreSQL with PostGIS, in the session and in 
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): frozen migrations, readiness only when behind, nullable household columns, `synchronous_commit` check.
 - 2026-12-21, planning session, no code: the route registry's `client` field, `wrong_client` and the mount test, added earlier today, moved to S58 so that the phone app's stages stay as the owner approved them (desktop kept separate, owner's message of 2026-12-21 18:44); that criterion had no result.
 - 2026-12-21: updated for PA-33, PA-35 (owner's decisions of 2026-12-21): lock order, retention function and job, check-in uses no repeat key.

@@ -67,7 +67,7 @@ Reached through them, not direct dependencies: S01 (Jest, pytest, CI emulator), 
 5. **Checks.** `checkField` (format, run when a field is left), `checkStep` (hard and soft problems of one step, run on Next) and `checkAll` (every step, run before Save). Each problem names its kind, its question code, the member where it applies, and a wording key.
 6. **The final answer set.** `finalAnswers(definition, answers, passedSoft)`: text normalised, digits converted, hidden questions absent, asked and unanswered questions present and empty, and the list of soft-check flag codes. S12 hands this to the record store's Save.
 7. **Form components.** `QuestionField` maps a question type to its S04 component. `FormStep` lays the questions of a step in one scroll and owns Next. `SoftCheckSheet` lists the soft problems once, with one button to pass them. Each is added to the gallery.
-8. **Form preview.** A screen in test builds, reached from the gallery: pick a definition (version 1 or a fixture) and fill it. Nothing is saved.
+8. **Form preview.** A screen in test builds, reached from the gallery: pick a definition (version 1 or a fixture) and fill it. Nothing is saved. A change to any file in `data/reference/forms/` runs the screenshot matrix on this screen with that file, and S10's review steps need the pass before publishing (PA-52).
 9. **Wording.** Keys for every check in `en.json` and `kn.json`; the three answer words come from S04's glossary.
 10. **Tests, timings on the self-check screen, documents.**
 
@@ -99,7 +99,7 @@ No release screen is added. The screens that use these components are built in S
 | Rule | Where |
 | --- | --- |
 | The label sits above the field and stays visible. A mandatory question says "required" in words. | `QuestionField` |
-| Up to seven options show as choice rows; more use the searchable picker. Several-choice questions use tick rows. The `sub_community` type is the exception: always one list of large choice rows, the last used first (PA-39). | `QuestionField` |
+| Up to seven options show as choice rows; more use the searchable picker. Several-choice questions use tick rows. The `sub_community` type is the exception: always one list of large choice rows, the last used first (PA-39). In a member card, relation opens a list sheet and gender shows as short chips (PA-52). | `QuestionField` |
 | `number` and `mobile` open the number keypad. `name` and `short_text` accept any script, with autocorrect off. | `QuestionField` |
 | `birth_or_age` asks the age first, with optional day, month and year boxes. The phone's date picker is not used. | `QuestionField` |
 | A retired option is not offered. An answer already held with a retired option still shows its label. | `QuestionField` |
@@ -150,8 +150,9 @@ Wording keys added under `check.hard.*`, `check.soft.*` and `form.*` ("required"
 | Understood | Jest, `form-newer-format` | Not understood; `usableVersion` returns the version before it |
 | Not asked, not answered | Jest | A hidden question is absent; an asked, unanswered one is present and empty |
 | One engine, two forms | Jest | Version 1 and `form-all-types` both build a view with no type-specific branch outside `QuestionField` |
-| Components | React Native Testing Library | Each rule of the behaviour table; every pressable at least 48 by 48; spoken names present |
-| Screenshot matrix | Emulator, Form preview | Every question type in 2 languages, 2 themes, 3 sizes and 200 percent, nothing clipped |
+| Components | React Native Testing Library | Each rule of the behaviour table except the keyboard rule; every pressable at least 48 by 48; spoken names present |
+| Button above the keyboard | Maestro, Form preview, S04's small profile (320 by 568) | With the keyboard open on a text and a number question, the main button is fully visible |
+| Screenshot matrix | Emulator, Form preview | Every question type in 2 languages, 2 themes, 3 sizes and 200 percent, nothing clipped, no word broken; the same for a changed form file (PA-52) |
 | Presets and order | Jest, every relation code of version 1; a member with optional questions | Gender is preset only for a relation in `relation-gender-v1`; "lives where" is lives here; the respondent is the head only when the head is 18 or over; no other question has a preset; mandatory questions come before optional ones |
 | Engine speed | Jest benchmark, fixture `household-12-members` | `buildView` plus `checkAll` under 20 ms (median of 100) on the CI runner |
 
@@ -182,12 +183,13 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 - [A] In the final answer set a question not asked is absent and one asked and not answered is present and empty.
 - [A] A mobile number typed in Kannada digits passes the ten-digit check and is held as Latin digits. Text is unchanged while the field has focus.
 - [A] The same engine builds version 1 and `form-all-types` (all six added types, one condition, one retired option, a list of nine options).
-- [A] Component tests pass for every row of the behaviour table, including Next scrolling to the first problem and the main button staying above the keyboard at 320 by 568.
+- [A] Component tests pass for every row of the behaviour table, including Next scrolling to the first problem; the keyboard rule is checked by Maestro on the small emulator profile (320 by 568), where the main button stays fully visible above the open keyboard (PA-52).
 - [A] Checklist for the form components on the Form preview screen: both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; works with the network off.
 - [A] `buildView` plus `checkAll` for a 12-member household takes under 20 ms on the CI runner (engineering default; a guard against regressions).
 - [F] On the reference phone, a step change on the Form preview screen with a 12-member household takes under a third of a second (self-check screen, median of 10).
 - [A] `presets` returns at most three preset answers (gender where the relation implies it, "lives where", the respondent), and for version 1 no other question is ever preset: every relation code tested, 0 other presets (PA-39).
 - [A] In every step of version 1 and `form-all-types`, no optional question is shown before a mandatory one (PA-39).
+- [A] A change to a form file alone runs the matrix on the Form preview with that file, and a fixture form with a word too long for 320 wide fails it (PA-52).
 
 ## Completion conditions
 
@@ -204,7 +206,7 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 
 ## Handoff
 
-- **S12** receives the engine, the three components and the final answer set, and builds Household questions, the Members list (one row per member, PA-39), Added questions and Review on them, using `presets` for the three preset answers.
+- **S12** receives the engine, the three components and the final answer set, and builds Household questions, the Members list (one card per member, PA-52), Added questions and Review on them, using `presets` for the three preset answers.
 - **S13** uses `usableVersion` when a draft is created and keeps a resumed draft on its own version.
 - **S14** uses `comparisonKey` for place search, on the phone and in the loader. **S15** supplies the `mobile_on_phone` lookup and uses the key for the head's-name match.
 - **S21** times the real flow on the reference phone. **S37** builds the name key on the Python comparison key.
@@ -243,4 +245,5 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-52): keyboard check on the small emulator; form files run the matrix. Criterion 12 rewritten in place; one appended.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): three presets proposed by the engine; optional questions last; sub-community rows. Two criteria appended.

@@ -189,8 +189,8 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 
 ## Documentation updates
 
-- `docs/data-dictionary.md`: two tables, the `config` and schedule rows. OpenAPI snapshot: ten routes. `routes.yaml`.
-- [data-model.md](../architecture/data-model.md) section 2: the new tables (`form_draft`, `form_draft_editor`). An export map entry for each new table (S49's `check-map`): mapped, or left out with a coded reason.
+- `docs/data-dictionary.md`: the three tables (`form_draft`, `form_draft_editor`, `form_try`), the `config` and schedule rows. OpenAPI snapshot: ten routes. `routes.yaml`.
+- [data-model.md](../architecture/data-model.md) section 2: the new tables (`form_draft`, `form_draft_editor`, `form_try`). An export map entry for each new table (S49's `check-map`): mapped, or left out with a coded reason.
 - [screen-map.md](../architecture/screen-map.md): the five rows confirmed; the Forms row on the Data team landing; "New form version" under "What a notice opens".
 - `.claude/rules/forms-collection.md` and `access-audit.md` (the `form_change` kind, `core_questions_only`). `docs/FIELD-VERIFICATION.md`: the [F] row.
 
@@ -239,5 +239,6 @@ Real PostgreSQL with fixture `forms-world`: S41's `owners-world` plus 3 data tea
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49): `form_try` added to the documentation list, with the other tables.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): the update-pilot flag is gone; form changes from the server stay.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: phones per form version from the latest reports; "Tried first" reads a small insert-once table, `form_try`, because the latest report alone would forget a version tried before another (PA-32).

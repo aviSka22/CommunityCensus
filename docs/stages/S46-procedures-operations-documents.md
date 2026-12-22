@@ -74,12 +74,12 @@ Reached through them (TESTED before this stage starts): `first-deploy.md`, `ops/
 5. **Routine calendar.** One table per rhythm. Each line: what, who (a role), time needed, the evidence that it was done (a table row, a command's output or a record), and the page. Automatic lines are checked against `job_schedule` and `ops/timers/` in CI. Among the lines: weekly, S44's restore-and-verify inside the nightly copy; monthly, S44's drill with its register rebuild from the restored copy's submissions (step 11; Part 16, test 13), evidence the `drill` row of `backup_run`; and, while any member uses a TestFlight build, a fresh TestFlight build uploaded at most every 80 days until S57's store build (the rule of S32 activity 1; who: the technical lead; evidence: the upload date recorded by S31's `pilot-build.md` part C; Apple stops a build after 90 days, release-and-operations section 4).
 6. **Renewals.** The expiry check of S30 reads a list of dated renewals from `config` (`ops.renewal.<name>.expires_on`) and alerts at 30, 14 and 7 days, as it does for the domain. Names: domain, TLS certificate, Apple membership, SMS sender registration, build service plan, monitoring service.
 7. **Secrets inventory and rotation.** For every secret: what it is, the two holders (roles), where the value lives, how often it is rotated, the rotation steps, and what stops if it is lost. `tools/docs/check-secrets` compares the names with `ops/env/` and the CI workflow files. Rotation is rehearsed on the stand-in (Tests).
-8. **Access policy.** Named personal accounts; two-step sign-in on every provider; the database reached only through the logged route; every operator command names its operator and writes an audit entry; no live data on a laptop; a restore only into a restore target; the provider's own access log read monthly; joining and leaving steps. `ops/scripts.yaml` lists every operator command with: changes state, reads named data, audited.
+8. **Access policy.** Named personal accounts; two-step sign-in on every provider; the database reached only through the logged route; every operator command names its operator and writes an audit entry; no live data on a laptop; a restore only into a restore target; the provider's own access log read monthly; joining and leaving steps. `ops/scripts.yaml` lists every command under `tools/` and `ops/` that can run against live, the owner commands included, with: changes state, reads named data, audited.
 9. **Audit search.** Extend S33's `tools/audit/search`, the one audit search tool: it now requires the reference of the owner's written request and pages its output, 500 rows a page; it still prints IDs, action codes, times and devices only and writes S33's one `audit.searched` entry. No second tool. Page: `audit-search-on-request.md`. **Owner commands** (PA-45, [ADR-0050](../decisions/0050-the-owner-lock-and-owner-changes-on-the-server.md)). Page `owner-commands.md` (engineering default) covers `ops/people/unfreeze`, for when no other owner can unlock, and `ops/people/owner-change`, which ends or replaces an owner. Each is run only on the committee's written request, by a named technical person, with its reference; both are in `ops/scripts.yaml`.
 10. **Support process.** The three lines of Part 19, what each handles, when a case moves up, what a helper may never ask for (an OTP, a PIN), the fault note a second-line person sends the technical team (device code, app version, time, screen, what happened; a record's reference only), the severity scale, and how the support backlog is counted for the wave rule of Part 19.
 11. **Roles and duties.** Owners, the named super admin, the technical lead, the second technical person: duties, and which pages each must have read.
 12. **Breach page, final.** Who decides; the 6-hour and 72-hour reports; how families are told; stopping a member (S27, PA-44) and locking an owner (S41, PA-45); a line reserved for the extract freeze, which S47 fills; what evidence to keep.
-13. **Architecture review and hand-over index.** Read each file in `docs/architecture/` against the code, correct drift, and list in `docs/handover.md` each document of Part 20 with its path and the stage that completes it.
+13. **Architecture review and hand-over index.** Read each file in `docs/architecture/` against the code, correct drift, and list in `docs/handover.md` each document of Part 20 with its path and the stage that completes it. The page also holds (PA-50, [ADR-0054](../decisions/0054-one-plain-server-per-environment-and-the-handover-package.md)): (a) a table of every account and secret, the repository and the CI secrets included: who holds it now and which two named holders in the organisation receive it (role words here, names in the owners' private copy); (b) "What still needs a technical person": app releases, library and security updates, new place lists, store rule changes (target level), restore drills, and closing the census (no tool is planned yet: C01); (c) the other sections, each a list of links that S49, S54, S57, S69 and S70 extend: the deployment procedure (`first-deploy.md`), the administrator and user guides (S50, S55, S56, S69), the known limitations, the open FIELD-VERIFICATION rows by gate, and the start guide (S70).
 14. **Walk-through suite** in `server/tests/runbooks/` and a weekly CI workflow; FIELD-VERIFICATION rows.
 
 **The twelve procedures.**
@@ -137,7 +137,7 @@ None. Members reach support through their leaders: Profile's "Your leaders" show
 | Calendar | CI | Every `job_schedule` row and every host timer has a calendar line, and every automatic calendar line has a job |
 | Renewals | Interface | A date 29 days ahead raises one alert; a placeholder date is reported as a placeholder by `ops/daily-check` |
 | Secrets | `check-secrets` | Every secret name used in `ops/env/` and the workflows is in the inventory with two holder roles and rotation steps; none has a value |
-| Rotation rehearsal | Recovery and interface suites | Receipt key to the spare; TLS certificate renewed on the same key; a new backup key pair while older copies still decrypt with the old key; both database passwords; file-store keys; SMS, push and alert-channel credentials: each rotates with 0 failed smoke checks |
+| Rotation rehearsal | Recovery and interface suites | Eight: (1) receipt key to the spare; (2) TLS certificate renewed on the same key; (3) a new backup key pair while older copies still decrypt with the old key; (4) both database passwords; (5) file-store keys; (6) SMS credentials; (7) push credentials; (8) the alert-channel credential. Each rotates with 0 failed smoke checks |
 | Operator commands | Interface | Every command in `ops/scripts.yaml` marked "changes state" or "reads named data" writes one audit entry and refuses without an operator |
 | Audit search | Interface | Refused without a reference; output has IDs only; one audit entry; a page of 500 from the 10,000-household set's audit rows |
 | Privacy | The canary of S30 over the output of every command here | 0 hits |
@@ -159,12 +159,12 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 
 - [A] 12 of 12 procedure pages exist and pass `check-runbooks`: six headings, 70 lines or fewer, 0 dead commands, 0 credentials.
 - [A] 5 of 5 planted bad pages fail the checker.
-- [A] The scripted walk-through of each of the 12 pages passes on the compose stack, and the weekly workflow has passed twice in a row.
+- [A] The scripted walk-through of each of the 12 pages passes on the compose stack, and the weekly workflow passes when started by hand twice in a row; the stage does not wait for the calendar (PA-49).
 - [A] Every alert kind of S30 and S45 maps to an existing page (0 unmapped).
 - [A] The calendar and the scheduled jobs agree both ways (0 differences), and it has a line for each item of Part 15's routine table (as PA-29 leaves it: no chasing of phones not seen) and Part 20's upkeep table, plus the monthly register rebuild of S44's drill and the 80-day TestFlight upload line of activity 5.
 - [A] A renewal date 29 days ahead raises exactly 1 alert; all 6 renewals are in `config`.
 - [A] Every secret name in use is in the inventory with two holder roles, a rotation interval and steps (0 missing), and the secret scan finds 0 values.
-- [A] 7 of 7 rotation rehearsals finish with 0 failed smoke checks, and receipts signed with the spare key verify on every archived build.
+- [A] 8 of 8 rotation rehearsals finish with 0 failed smoke checks, and receipts signed with the spare key verify on every archived build.
 - [A] Every operator command marked in `ops/scripts.yaml` writes exactly 1 audit entry per run and refuses without an operator (0 exceptions).
 - [A] The audit search is refused without a request reference (1 of 1), returns 0 names or numbers, and writes 1 audit entry.
 - [A] `docs/handover.md` lists the six documents of Part 20 and every path in it exists or names the stage that completes it.
@@ -176,6 +176,7 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 - [F] The lawyer has read the final breach page (D3). The draft was read before the pilot (S30). Gate G2.
 - [F] The committee's support people are named and have read the support process in Kannada. Gate G2.
 - [A] `owner-commands.md` passes `check-runbooks`, and its walk-through on the compose stack ends one synthetic owner with a reference, is refused where fewer than two owners would remain, and writes 1 audit entry (PA-45).
+- [A] `docs/handover.md` holds the table of accounts and secrets, which lists every name in `ops/secrets-inventory.md` with its present holder and two receiving holders, and the list of what still needs a technical person (6 items), with 0 empty rows; and the sections deployment procedure, administrator and user guides, known limitations, open FIELD-VERIFICATION rows by gate, and start guide, each with its link or the stage that completes it (7 of 7 sections; PA-50).
 
 ## Completion conditions
 
@@ -231,9 +232,20 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 
 ## Progress notes
 
-- [ ] 1 Page form and checker; 2 walker; 3 the twelve pages; 4 alert pages and index
-- [ ] 5 routine calendar; 6 renewals; 7 secrets inventory and rotation; 8 access policy; 9 audit search
-- [ ] 10 support process; 11 roles and duties; 12 breach page; 13 architecture review and hand-over index; 14 walk-through suite
+- [ ] 1 Page form and checker
+- [ ] 2 Walker
+- [ ] 3 The twelve pages
+- [ ] 4 Alert pages and index
+- [ ] 5 Routine calendar
+- [ ] 6 Renewals
+- [ ] 7 Secrets inventory and rotation
+- [ ] 8 Access policy
+- [ ] 9 Audit search and owner commands
+- [ ] 10 Support process
+- [ ] 11 Roles and duties
+- [ ] 12 Breach page
+- [ ] 13 Architecture review and hand-over page
+- [ ] 14 Walk-through suite
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -241,6 +253,8 @@ Fixtures: the 10,000-household set of S43; the fault switches of S09 and the fau
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-50): the handover page's seven sections named as S70 checks them.
+- 2026-12-22: sign-off review (PA-49, PA-50): handover tables, workflow run by hand, eight rotations.
 - 2026-12-22: updated for PA-44, PA-45, PA-46 (owner's decisions of 2026-12-22): stop and owner lock, owner commands page, no update runbook.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the weekly routine has no chasing of phones not seen (PA-29); the calendar criterion says so in place.
 - 2026-12-21: updated for PA-38 (owner's decisions of 2026-12-21): the breach and takeover pages say suspension, not freeze.

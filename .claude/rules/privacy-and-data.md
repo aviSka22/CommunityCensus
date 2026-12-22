@@ -22,5 +22,5 @@ The register will hold names, mobile numbers, sub-community (caste), location an
 
 ## If something goes wrong
 
-- If personal data or a secret is found in the repository, stop, tell the user at once, and do not try to hide it by rewriting history without their instruction.
-- A record lost, or data seen by someone who should not see it, is severity 1: it is reported to the user the same session.
+- If personal data or a secret is found in the repository, stop that work and tell the user at once. In an unattended build (PA-48): remove it in a new commit, treat a secret as leaked (stop using it, note that it must be replaced), and write it under "Waiting for the owner" in PROGRESS without repeating the value. Do not try to hide it by rewriting history without the user's instruction.
+- A record lost, or data seen by someone who should not see it, is severity 1: it is reported to the user the same session (in an unattended build, in PROGRESS under "Open defects" and "Waiting for the owner").

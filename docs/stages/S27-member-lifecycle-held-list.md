@@ -8,7 +8,7 @@ Phase 3: People, roles and access, then the pilot (master plan Stage 3 and the p
 
 ## Goal and why it is needed
 
-**Goal.** One leader, alone and in one step, can stop and restore a member below them, give, move or end a role, replace a leader, change a number and mark a phone lost (PA-44, [ADR-0049](../decisions/0049-one-administrator-manages-access-below-them.md)). A member can ask to leave from Settings, and one leader completes it. A member changes their own number with an OTP to the new number. Ending a leader role leaves a sanchalaka in that area. The stopped person gets one plain notice. Each action has a reason and an audit entry, and step-up where security.md section 3 lists it. Records from a switched-off member or a lost or replaced phone arrive on the upload credential and wait in a read-only held list for taluk leaders and above, outside the counts. One shared "counted" filter is the only definition of "in the counts". Each member has a short activity history.
+**Goal.** One leader, alone and in one step, can stop and restore a member below them, give, move or end a role, replace a leader, change a number and mark a phone lost (PA-44, [ADR-0049](../decisions/0049-one-administrator-manages-access-below-them.md)). A member can ask to leave from Settings, and one leader completes it. A member changes their own number with an OTP to the new number. Ending a leader role leaves a sanchalaka in that area. The stopped person sees one plain banner on Home (S26). Each action has a reason and an audit entry, and step-up where security.md section 3 lists it. Records from a switched-off member or a lost or replaced phone arrive on the upload credential and wait in a read-only held list for taluk leaders and above, outside the counts. One shared "counted" filter is the only definition of "in the counts". Each member has a short activity history.
 
 **Why.** Members leave, lose phones and change numbers every week in a body of 5,000 to 10,000 (Part 2, gap 19; Part 4, "A member's life in the system"). A switched-off member's waiting records must still arrive, and must not count until a leader has looked at them (Part 8 failure table; Part 10 statuses; D12). Part 12's guard rails give every reversible action an undo. This is a friendly organisation: a stop loses nothing and is undone in one step, so it needs no second person and no cap (PA-44). Part 18 accepts Stage 3 only when a switched-off member's waiting records arrive in the held list and replacing a taluk leader changes nothing below.
 
@@ -22,7 +22,7 @@ Requirement codes delivered here: PE5, PE3 (managing the levels below), PE9 (the
 - Ending a member's last open role, directly or by replacing them, switches the member off in the same transaction through the one `switch_off` function, so it writes `member.switched_off` (engineering default; their records then arrive held, never refused). Ending a leader role (hobli leader and above) grants a sanchalaka assignment on that area in the same transaction, so it is never the last role (PA-44).
 - No notice kind for a stop: a stopped member's session is refused, so an inbox notice could not reach them. S26's Home banner tells them, in plain words and with no button: access is paused, saved families are safe, please speak to your leader (PA-44).
 - No cap and no second person, however many members one leader stops (PA-44).
-- Number change (SEC-18), by the member with an OTP to the new number, or by one leader above, alone (for example after a lost SIM): uniqueness against members and pending invitations, sessions ended, live codes cancelled, all owners told when the member holds super admin or data team.
+- Number change (SEC-18), by the member with an OTP to the new number, or by one leader above, alone (for example after a lost SIM): uniqueness against members and pending invitations, sessions ended, live codes cancelled, all owners told when the member is an owner, a super admin or in the data team.
 - "Ask to leave" (TRA-11): the Settings row, the screen, the route, a notice to the leaders directly above; then one leader stops the member.
 - The held list (TRA-08), read only: `GET /v1/held`, the Held records screen, its row and count in a "Waiting for you" group on S24's Team landing.
 - The shared "counted" filter in `server/app/core/register/counted.py`, with a CI search for any second definition.
@@ -67,7 +67,7 @@ Reached through them: S22 (`member.manage` and its two `same_as` rows, `held.rev
 3. **Manage rule** `core/permissions/manage.py`: `can_manage(caller, assignment)` is true when `authorize(member.manage)` covers the assignment's area and the caller holds the invite action for its role there (S24's map). Acting on a whole member needs every open assignment manageable; a member with no open assignment is judged by their last ended one, and one who never had an assignment (a desk viewer, S58) is managed by owners only (engineering default), so the rule is never true by emptiness. Nobody acts on themselves (`own_member`); owners are managed by no route here, and the assign route refuses an owner as its member as well.
 4. **Lifecycle service** `modules/people/lifecycle/`: one function per action, each in one transaction with its audit entry: `switch_off`, `reactivate`, `assign`, `end_role`, `move`, `replace`, `change_number`, `phone_lost`. Switch-off sets `state`, ends sessions, cancels live codes and closes a leave request; assignments stay open, so reactivation restores them. Every write checks and raises `member.version`; a stale one is refused `changed_meanwhile` with the current state, and nothing is merged (PA-35).
 5. **One leader, one step** (PA-44): every lifecycle route applies the manage rule and takes effect at once. Every path that switches someone off calls the one `switch_off` function; S24's undo, changed here, calls it too when it ends the helper's last role. The person learns of it from S26's Home banner. Nothing counts or limits how many members one leader stops. Any leader who could have stopped a member may reactivate them; roles return as they were.
-6. **Number change**, by one leader or by the member after an OTP to the new number (S05's code service, purpose `number_change`, the same limits): refuse a number held by another member or a pending invitation; set `mobile` and `mobile_changed_at`; end sessions; cancel live codes; send `member_number_changed` to all active owners when the member holds super admin or data team.
+6. **Number change**, by one leader or by the member after an OTP to the new number (S05's code service, purpose `number_change`, the same limits; the member's own change also needs the step-up proof on the first call, and the second accepts only the code that call sent; PA-51): refuse a number held by another member or a pending invitation; set `mobile` and `mobile_changed_at`; end sessions; cancel live codes; send `member_number_changed` to all active owners when the member is an owner, a super admin or in the data team (PA-51).
 7. **Ask to leave**: the route; `member_asked_to_leave` to `leaders_directly_above`, source key `leave:<member>:<requested_at>`. **Kept file** (PA-47): when the check-in (S17's handler, changed here) writes a `phone_event` of kind `store_event`, it also sends `member_file_kept` to that member's `leaders_directly_above`, source key `kept:<member>:<file_no>`, so one notice for each kept file and no new request.
 8. **Held list**: the query over `household` with `scope_filter` on `held.review`, reasons `member_inactive`, `not_bound_phone`, `no_live_sign_in` only, oldest received first.
 9. **Activity**: `activity(member_id)` reads `audit_event` by subject for the listed actions (API changes), newest first, 50 a page.
@@ -113,7 +113,7 @@ All `role` routes take `Idempotency-Key` for writes; switch-off, ending a role, 
 | `GET /v1/members/{id}/activity` | `team.read`; member | `cursor` | `items[]` (`at`, `code`, `actor_name`, `role`, `area_id`, `reason_code`); `next_cursor` | 422 `bad_cursor` | none |
 | `GET /v1/held` | `held.review`; list | `area_id`, `cursor`, `limit` 1 to 50 | `items[]`: `household_id`, `reference`, village and taluk names, `hold_reason`, `collected_by` (`member_id`, `name`), `collected_on`, `received_at`; `total`, `by_reason`; `next_cursor`; `fetched_at` | 422 `bad_cursor` | none (no named record) |
 | `POST /v1/me/leave-request` | `member`; `own_data.use` | `ask` (true or false), `reason_code` | `leave_requested_at` or null | none | `member.leave_requested` or `member.leave_withdrawn` |
-| `POST /v1/me/number`, `POST /v1/me/number/verify` | `member`; `member.change_own_number` | `mobile`; then `code` | `sent`; then `mobile_last4` | 429 OTP limits; 409 `number_in_use`; 422 `bad_code` | `member.number_changed` |
+| `POST /v1/me/number`, `POST /v1/me/number/verify` | `member`; `member.change_own_number` | `mobile`, with the step-up proof (PA-51); then `code` | `sent`; then `mobile_last4` | 403 step-up codes; 429 OTP limits; 409 `number_in_use`; 422 `bad_code` | `member.number_changed` |
 
 - Activity lists these audit actions only: invitation used, assignment granted, ended, moved, replaced, switched off, reactivated, number changed, phone marked lost, new-phone sign-in, leave requested and withdrawn. Never a number, code or note.
 - A replace by `mobile` calls S24's create with `replaces_assignment_id`; the old role ends at once. No answer holds a full mobile number; names come through `contact_view`.
@@ -127,12 +127,12 @@ All `role` routes take `Idempotency-Key` for writes; switch-off, ending a role, 
 | + Ask to leave | Settings | Shape while the state loads | Not applicable | N | As above |
 | Team landing ("Waiting for you" group added) | Tab | S24 | S24 | L | S24 |
 
-- **Member actions.** Name, state, roles and areas, the phone's binding state in words (in use, replaced, reported lost), a leave request if any. Nothing says when the phone was last seen or what it holds (PA-29). Buttons by `can`: Stop, Restore, Give a role, End this role, Move, Replace, Change number, Phone lost. Each opens the risky-action sheet: what will change in words, a coded reason, then "Confirm it is you" where security.md section 3 lists it. Stop says "Their records stay. Anything still on their phone will arrive for review. You can restore them at any time." Ending a leader role says the person stays a sanchalaka there. Phone lost says "Families not yet sent from that phone are lost. Visit them again from the paper tally."
+- **Member actions.** Name, state, roles and areas, the state reading "Paused" when access is paused (PA-52), the phone's binding state in words (in use, replaced, reported lost), a leave request if any. Nothing says when the phone was last seen or what it holds (PA-29). Buttons by `can`: Pause access, Restore, Give a role, End this role, Move, Replace, Change number, Phone lost. Each opens the risky-action sheet: what will change in words, a coded reason, then "Confirm it is you" where security.md section 3 lists it. Pause access says "Their records stay. Anything still on their phone will arrive for review. You can restore them at any time." Ending a leader role says the person stays a sanchalaka there. Phone lost says "Families not yet sent from that phone are lost. Visit them again from the paper tally. If the SIM is gone too, press Pause access until they have a new SIM."
 - **Held records.** Rows: reference, village, collector, reason in words, collected date; counts by reason on top; one line: "These families are safe and not counted. Reviewing them arrives in a later version." No family name.
 - **Notice to a leader** (`member_file_kept`, PA-47): "Some earlier saved work on [name]'s phone could not be opened. It is kept safe and they can carry on. If families turn out to be missing, those houses may need another visit."
 - **Home banner for a stopped member** (S26's banner, worded here): "Your access is paused. Your saved families are safe. Please speak to your leader." No button, no blame and no reason shown (PA-44).
-- **Ask to leave.** What happens (your records stay; a leader will switch you off; anything waiting will still be sent), an optional reason, Send; when sent, "Your leaders have been told" and Withdraw.
-- Keys under `lifecycle.*`, `held.list.*`, `leave.*`, `notices.memberAskedToLeave.*`, `notices.memberNumberChanged.*`, `notices.accessStopped.*`.
+- **Ask to leave.** What happens (your records stay; a leader will pause your access; anything waiting will still be sent), an optional reason, Send; when sent, "Your leaders have been told" and Withdraw.
+- Keys under `lifecycle.*`, `held.list.*`, `leave.*`, `notices.memberAskedToLeave.*`, `notices.memberNumberChanged.*`. The banner's words are under S26's `home.account.*`.
 
 ## Security and privacy
 
@@ -157,7 +157,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 | Last role ended | pytest | Member switched off in the same transaction; a later upload is held |
 | One leader is enough | pytest, fake clock | A stop, a role end, a move, a replacement and a number change by one leader above each apply at once; a leader at the same level, a leader outside the area and the person themselves are refused; 25 stops by one leader in an hour all apply |
 | Leader role ended; versions | pytest | The holder keeps a sanchalaka assignment on that area; two concurrent changes on one member: 1 applies, 1 `changed_meanwhile` |
-| Number change | pytest | By one leader and by the member's own OTP: old number `not_invited` and 0 messages; new number gets a code; sessions ended; owners told for a super admin, not for a sanchalaka; duplicate refused |
+| Number change | pytest | By one leader and by the member's own OTP: old number `not_invited` and 0 messages; new number gets a code; sessions ended; owners told for an owner and a super admin, not for a sanchalaka; the member's own change without a proof refused; duplicate refused |
 | Counted filter | pytest, all five statuses; CI search | Only Active counted; a planted second definition fails CI |
 | Held list | Interface; field scan | Scope by area; `unreadable` absent; no head name or mobile in any answer |
 | Activity and audit | pytest | Each action writes 1 audit row and appears once in activity; no number in either |
@@ -184,7 +184,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 - [A] Replacing a taluk leader leaves the assignments, access answers and records of all 10 members below unchanged.
 - [A] After "phone lost", the next request from that phone's session is refused `phone_lost`, while an upload on its credential is stored and held.
 - [A] An upload on the credential 45 days after switch-off is stored and held, and the credential is refused on every non-upload route.
-- [A] After a number change the old number gets `not_invited` with 0 messages, the new number gets a code, all sessions have ended, and owners receive 1 notice for a super admin or data team member and 0 otherwise.
+- [A] After a number change the old number gets `not_invited` with 0 messages, the new number gets a code, all sessions have ended, and owners receive 1 notice for an owner, super admin or data team member and 0 otherwise.
 - [A] No switch-off cap exists (PA-44): 25 stops by one leader within 60 minutes all apply at once with no second person, and no `bulk_cap` code or cap row exists.
 - [A] Generated cases for the 14 routes show 0 differences; no route lets a member act on themselves or on an owner.
 - [A] Every lifecycle action writes exactly 1 audit entry with no number and appears once in the member's activity.
@@ -193,7 +193,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 - [A] Ask to leave sends 1 notice to each leader directly above; a repeat sends 0.
 - [A] Screen checklist for Member actions, Held records, Ask to leave and the changed Team landing: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; targets at least 48 by 48; offline as the screen map says; screen map updated.
 - [F] With two physical phones, a member switched off with waiting records sees the banner, and the records reach the leader's held list.
-- [A] After reactivation the member's next OTP sign-in succeeds (it answered `not_invited` while switched off), and the 5 records held `member_inactive` stay Held and outside the counts (0 of 5 changed by the reactivation), because the job `held.release_member` does not exist yet; S38 builds that job and rewrites this check to expect their release (PA-44).
+- [A] After reactivation the member's next OTP sign-in succeeds (it answered `not_invited` while switched off), and the 5 records held `member_inactive` stay Held and outside the counts (0 of 5 changed by the reactivation), because the job `held.release_member` does not exist yet; S38 builds that job and rewrites this check, S27's reactivation criterion (the 14th in this list), to expect their release (PA-44).
 - [A] A move between taluks ends the old assignment with reason `moved` and starts the new one, and every household the member collected keeps its area IDs (0 changed).
 - [A] One leader above stops a member, ends a role, moves, replaces and changes a number, and each takes effect in that one call (5 of 5) with 1 audit entry naming the leader; a leader at the same level, a leader outside the area and the member themselves are refused (3 of 3). The generated route list has 0 paths under `/v1/access-requests` and the schema has no `access_request` table (PA-44).
 - [A] A member who asked to leave is stopped by one leader at once; a member changes their own number after an OTP to the new number, with no leader involved.
@@ -204,6 +204,8 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 - [A] A check-in that reports a kept file (a `store_event` with a `file_no`) sends exactly 1 `member_file_kept` notice to each leader directly above that member; the same event sent again sends 0 (PA-47).
 - [A] After a stop the member's 5 already-received households are still Active and in the counts (0 changed); after the restore the same assignments are open again; a leader of another area is refused the restore, and a member with no open assignment is judged by their last ended one (a leader outside it is refused; PA-44).
 - [A] Replacing a district admin leaves the old holder a sanchalaka in the taluk named by `sanchalaka_area_id`, and the route refuses the replacement without it (PA-44).
+- [A] `POST /v1/me/number` without a step-up proof is refused `step_up_required`, sends 0 codes and changes 0 rows; with a proof the change completes (PA-51).
+- [A] An owner's change of their own number sends exactly 1 `member_number_changed` notice to every active owner (PA-51).
 
 ## Completion conditions
 
@@ -243,7 +245,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 - [ ] 2 Counted filter and its CI search
 - [ ] 3 Manage rule
 - [ ] 4 Lifecycle service
-- [ ] 5 One leader, one step; the one `switch_off` and its notice (PA-44)
+- [ ] 5 One leader, one step; the one `switch_off` and the Home banner (PA-44)
 - [ ] 6 Number change
 - [ ] 7 Ask to leave
 - [ ] 8 Held list
@@ -258,6 +260,7 @@ Fixture `lifecycle-world`: the permission world plus a taluk leader with 10 memb
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51, PA-52): proof on own number change; owners told; "Pause access" words.
 - 2026-12-22: final review fixes for PA-44: Home banner instead of a notice; undo switches off; members with no open role; replace names the taluk.
 - 2026-12-22: updated for PA-47 (owner's decisions of 2026-12-22): the leader directly above is told of a kept file.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): one leader acts alone; requests, objection and panel removed; restore job handed to S38.

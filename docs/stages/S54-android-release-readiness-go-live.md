@@ -69,8 +69,8 @@ Reached through those (TESTED before this stage starts): S29 (`cut`, the release
 
 ## Implementation activities
 
-1. **Candidate.** `tools/release/cut` makes `v1.0.0-b<N>` in the production variant; S29's release job runs in full on it, then S53's matrix and S52's candidate checks.
-2. **Gate record.** `tools/release/gate-record --tag <tag>` reads the lines of `docs/release-checklist.md` and finds, for each automated line, the passing CI run that proves it: the release job, the upgrade matrix and chain (S53), the replay of every archived build, a `migration_rehearsal` row for every migration added since the pilot build (S44), a `restore_point` row, the build checks and sizes, the smoke test. It writes `docs/release-records/v1.0.0-android.md` and fails when an automated line has no passing run or a person's line (roll-out plan with its watchers, the way back and who decides, timing, the second reviewer) is blank. People fill their lines by role.
+1. **Candidate.** `tools/release/cut` makes `v1.0.0-b<N>` in the production variant; S29's release job runs in full on it, then S53's matrix and S52's candidate checks. The session checks the stores' current minimum target level here too; if the pinned SDK no longer meets it, the SDK upgrade is done here with S21's upgrade test ([ADR-0028](../decisions/0028-toolchain-versions-and-the-upgrade-rule.md); PA-51).
+2. **Gate record.** `tools/release/gate-record --tag <tag>` reads the lines of `docs/release-checklist.md` and finds, for each automated line, the passing CI run that proves it: the release job, the upgrade matrix and chain (S53), the replay of every archived build, a `migration_rehearsal` row for every migration added since the pilot build (S44), a `restore_point` row, the build checks and sizes, the smoke test. It writes `docs/release-records/v1.0.0-android.md` and fails when an automated line has no passing run. A person's unfilled line (roll-out plan with its watchers, the way back and who decides, timing, the reviewer) prints "OPEN, person" and passes at candidate level; only `--gate g2` fails on it (PA-49). People fill their lines by role. The reviewer line: while only one technical person is named, that person may approve after the automated guard passes, and writes the reason (PA-49).
 3. **Minimum version in use.** `tools/release/minimum-rehearsal` on the stand-in: `app-versions set` gives Android production a latest and a minimum equal to the candidate; an emulator holding the pilot build with 5 waiting records and 1 draft checks in; then the minimum returns to the pilot build. The release checklist gains the line: raising the minimum is recorded with its reason, and it never blocks upload (Part 8).
 4. **Privacy page.** `GET /privacy` renders `data/reference/legal/privacy-policy.kn.md` and `.en.md`, Kannada first, with S24's page rules: no script, form, cookie or outside resource. Content: who runs the count (placeholder organisation), what is kept about families and members and why, that data stays in India, who sees it by role, how a family asks to correct or erase (S39), how a member asks to leave (S27), how long data is kept (left to D15, said plainly), a contact. Version and date shown; the "awaiting legal review" line stays until the D3 row is recorded.
 5. **Listing material** in `store/android/`: `listing.kn.json` and `listing.en.json` (title, short description, full description); `content-rating.md`; `data-safety.md` (what is collected and why, encrypted in transit, nothing sold or shared for advertising, how deletion is asked); `app-access.md` (the three reserved numbers from `data/reference/demo/demo-members.json` and the code named only by its secret name `DEMO_FIXED_CODE`, given to the reviewer in the console); `contact.json`; `target-audience.md` (adults only). The full description says that this is the community's own count, for invited members, names the organisation, and names no government body.
@@ -143,7 +143,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 | Test | Level and tool | Expected |
 | --- | --- | --- |
 | Release job and candidate checks | CI on the tag | Every artefact; checks pass; sizes recorded |
-| Gate record | Script tests, CI | Complete on the candidate; 4 planted gaps caught |
+| Gate record | Script tests, CI | Complete on the candidate; 3 planted gaps caught; a blank person's line reads OPEN and fails only with `--gate g2` |
 | Minimum version | Emulator, stand-in | As the criterion |
 | Privacy page | Interface, generated permission cases | 200, no script, both languages, same for every caller |
 | Listing | `check-listing`, 6 planted bad listings | Each caught; the real listing passes |
@@ -169,9 +169,9 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 
 ## Acceptance criteria
 
-- [A] The candidate passes S29's release job: every artefact, `assert-build`, a download size of at most 40 MB for each ARM target, install and smoke on the emulator and the iPhone simulator.
-- [A] `gate-record` writes the candidate's record with every automated line of the release checklist backed by a passing run (0 lines without evidence), naming the count of builds in the upgrade matrix and a `migration_rehearsal` row for each migration added since the pilot build.
-- [A] `gate-record` fails on each of 4 planted gaps: a missing run, a failed run, a blank person's line, a migration without a rehearsal row (4 of 4).
+- [A] The candidate passes S29's release job, or fails only on the three G1 inputs (receipt keys, API pins, the place list) and is archived as not publishable (PA-49): every artefact, `assert-build`, a download size of at most 40 MB for each ARM target, install and smoke on the emulator and the iPhone simulator.
+- [A] `gate-record` writes the candidate's record with every automated line of the release checklist backed by a passing run (0 automated lines without evidence), each person's unfilled line reading "OPEN, person" (PA-49), naming the count of builds in the upgrade matrix and a `migration_rehearsal` row for each migration added since the pilot build.
+- [A] `gate-record` fails on each of 3 planted gaps: a missing run, a failed run, a migration without a rehearsal row (3 of 3). A blank person's line passes at candidate level and fails with `--gate g2` (2 of 2; PA-49).
 - [A] With the minimum raised to the candidate, the pilot-build emulator shows Update required with Add household disabled, uploads 5 of 5 waiting records as Received, and resumes and saves its draft; with the minimum lowered Add household returns; `app-versions` wrote 2 audit entries.
 - [A] `GET /privacy` answers 200 with both languages, Kannada first, 0 scripts, forms, cookies or ten-digit runs, byte-identical for any query string and for every caller; it is in the registry, `routes.yaml` and the OpenAPI snapshot.
 - [A] `check-listing` passes the listing in both languages and fails each of 6 planted bad listings (over-long title, missing language, government word, unlisted picture, ten-digit number, missing invited-members sentence).
@@ -179,7 +179,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 - [A] Every store picture is in `pictures.json` with a synthetic fixture; at least 4 per language for the phone size and 4 for the tablet size.
 - [A] A deployment on `live-standin` runs the smoke test by itself and passes the release checks; with the privacy page broken the deploy restores the previous digest (1 of 1); the live smoke leaves every table's row count unchanged.
 - [A] `docs/go-live-checklist.md` holds all 8 lines of Part 19 and the 9 added lines of the table under Tests (17 of 17), with every go-live line promised by S43 to S53 placed in one of them, each with a class, an evidence pointer and a signer role; `golive-check` finds 0 dangling pointers and, with `--gate g2`, exits non-zero while any line is open and zero on an all-met fixture.
-- [A] The Phase 5 record places every Part 18, Stage 5 item with its class and criterion (0 unplaced), and `phase-codes --phase 5` finds OP1, OP3 and OP4 each with a delivering stage TESTED.
+- [A] The Phase 5 record places every Part 18, Stage 5 item with its class and criterion (0 unplaced), and `phase-codes --phase 5` finds OP1, OP3 and OP4 each with a delivering stage TESTED or, where this stage delivers it (OP4), its own criteria have passed (PA-49).
 - [A] `wave-check` on `waves-14` says met; it says not met for one unbalanced night (naming it), a broken chain, and a backlog over 1 day (3 of 3); each run writes 1 audit entry with 0 names.
 - [A] `store-release-android.md` and the usability protocol pass `check-runbooks`' link and command checks, and the canary finds 0 marked values in every output of this stage.
 - [X] The listing, pictures, content rating, data safety, target audience and access note are entered under the organisation's Play account and the app passes Play's review for production. Stand-in: `check-listing`. Runbook parts B to D. Gate G2.
@@ -201,7 +201,7 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 
 - `docs/release-checklist.md` (the minimum-version line; the gate record step). `docs/release-records/v1.0.0-android.md`. `docs/go-live-checklist.md`, `docs/launch/waves.md` (new).
 - OpenAPI snapshot and `routes.yaml` (`GET /privacy`). [security.md](../architecture/security.md) section 6: the privacy page joins the examples of the `public` class. `docs/data-dictionary.md`: no table change; the audit action listed. `ops/runbooks/store-release-android.md` (new); `release-app.md` links to it.
-- `docs/handover.md`: the release checklist and the go-live checklist. `.claude/rules/ops.md`: the gate record, the listing check and the smoke after deployment.
+- `docs/handover.md`: this stage adds its links (the release checklist, the go-live checklist, the wave plan, the privacy page and `store-release-android.md`; PA-50). `.claude/rules/ops.md`: the gate record, the listing check and the smoke after deployment.
 - `docs/FIELD-VERIFICATION.md`: this stage's [X] and [F] rows and the G2 checklist lines. `docs/test-records/phase-5/`.
 
 ## Handoff
@@ -243,5 +243,6 @@ No app screen is added or changed. Update required (S18) and the Update screen's
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49, PA-50, PA-51): people's lines read OPEN until gate G2; store target level checked. Criteria 1, 2, 3 and 11 rewritten in place.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): no update rehearsal or publish guard; fixed build is the way back.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: `wave-check` no longer reads a phones-not-seen count, which PA-29 drops; Part 19's wave rule never needed it.

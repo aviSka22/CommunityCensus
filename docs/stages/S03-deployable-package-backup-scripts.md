@@ -8,7 +8,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Goal and why it is needed
 
-**Goal.** The server is one container image that runs as the API, the worker and the migration job. A compose stack for local work and CI stands in for a host: PostgreSQL with PostGIS, and an S3-compatible store with object lock for files and for the off-site copy. A nightly-copy script writes an encrypted logical dump with a manifest, reads it back and records the run. A restore-and-verify script restores that copy into an empty database and proves counts, the last ledger number, its hash and the whole chain. A smoke test, a first-deploy runbook, a provider checklist, an access policy and a secrets inventory are written. Nothing here claims that a host exists.
+**Goal.** The server is one container image that runs as the API, the worker and the migration job. A compose stack for local work and CI stands in for a host: PostgreSQL with PostGIS, and an S3-compatible store with object lock for files and for the off-site copy. A nightly-copy script writes an encrypted logical dump with a manifest, reads it back and records the run. A restore-and-verify script restores that copy into an empty database and proves counts, the last ledger number, its hash and the whole chain. A smoke test, a first-deploy runbook, a provider checklist, an access policy and a secrets inventory are written. One command, `provision`, takes a blank Linux server to the running, migrated, smoke-tested system (PA-50). Nothing here claims that a host exists.
 
 **Why.** Part 18 Stage 1 asks for "test and live servers in India, backups on from the first day" and is accepted when "one backup has been restored". Hosting is an input with a stand-in (PA-02, D14), so the scripts are built and proven now and the real step is a runbook (PA-04, PA-16, [ADR-0030](../decisions/0030-deployment-packaging-backups-format-and-the-restore-target.md)). Phones later trim records on the strength of the off-site copy, so the manifest must name exactly what the copy holds ([sync-protocol](../architecture/sync-protocol.md), section 10).
 
@@ -19,6 +19,7 @@ Requirement codes delivered here: OP1 in part (backup and restore scripts, prove
 **In scope.**
 - One image with four commands: `api`, `worker`, `migrate`, `ops`.
 - The compose stack and a deploy script that works on it: migrate, replace, smoke, put back.
+- The live shape of [ADR-0054](../decisions/0054-one-plain-server-per-environment-and-the-handover-package.md): one plain Linux server per environment, a live compose file, `ops/deploy/provision`, and certificate renewal by a timer (PA-50).
 - TLS that ends on a key the team holds: the API serves TLS itself; a script makes the live key and a spare and prints their two public-key hashes.
 - `ops/env/` example files for development, test and live, with names only.
 - The file-store interface with a local adapter and an S3-compatible adapter.
@@ -56,7 +57,7 @@ Reached through S02 (not an extra dependency): S01's typed configuration, health
 
 ## Read first
 
-- [release-and-operations](../architecture/release-and-operations.md), sections 3, 6, 7 and 11. [ADR-0030](../decisions/0030-deployment-packaging-backups-format-and-the-restore-target.md), [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md), [ADR-0019](../decisions/0019-defaults-for-open-decisions-and-stand-ins-for-inputs.md).
+- [release-and-operations](../architecture/release-and-operations.md), sections 3, 6, 7 and 11. [ADR-0030](../decisions/0030-deployment-packaging-backups-format-and-the-restore-target.md), [ADR-0054](../decisions/0054-one-plain-server-per-environment-and-the-handover-package.md), [ADR-0022](../decisions/0022-receipt-and-marker-signing-epochs-tls-key-and-pinning.md), [ADR-0019](../decisions/0019-defaults-for-open-decisions-and-stand-ins-for-inputs.md).
 - [security](../architecture/security.md), section 7. [sync-protocol](../architecture/sync-protocol.md), section 10. [data-model](../architecture/data-model.md), sections 3 and 9.
 - [test-strategy](../architecture/test-strategy.md), section 1 (what [X] means) and the Recovery row of section 2.
 - Master plan Part 15 (layers 1 to 3, "also backed up", who is responsible), Part 11 (hosting, file store, deliberately left out), Part 9 (database layer, the technical team, where data sits), Part 19 (environments).
@@ -68,7 +69,7 @@ Reached through S02 (not an extra dependency): S01's typed configuration, health
 2. **Image** (`ops/image/Dockerfile`): the pinned Python of ADR-0028, the server installed from its lockfile, the PostgreSQL client tools of the server's major version, and the encryption tool. It runs as a non-root user with a read-only file system apart from the scratch folder. One entry script takes `api`, `worker`, `migrate` or `ops <command>`. No setting has a value inside the image. The tag is the commit; the digest is recorded by CI.
 3. **Compose stack** (`ops/compose/compose.yaml`, local and CI only): `db` (PostgreSQL with PostGIS, same major version as ADR-0028, initialised by S02's bootstrap script), `store` (S3-compatible, engineering default MinIO pinned by digest, with a `files` bucket and an `offsite` bucket that has object lock on and a different access key), `migrate`, `api`, `worker`. The last three use the same image digest. `api` and `worker` receive only `DATABASE_URL_APP`.
 4. **TLS.** The `api` command serves TLS from `TLS_KEY_FILE` and `TLS_CERT_FILE` and refuses plain connections on test and live. `ops/tls/make-keys` makes the key and a spare and prints the SHA-256 of each public key (the two values the app pins in S26). `ops/tls/renew-check` proves that a new certificate over the same key keeps the same hash.
-5. **Deploy script** (`ops/deploy/deploy`), the steps a host's deployment will follow: take an image digest; run `migrate`; stop if it fails; replace `api` and `worker`; run the smoke test; on failure put the previous digest back. It records both digests.
+5. **Deploy script** (`ops/deploy/deploy`), the real deployment for a server, used on the stack and on every host with the compose file it is given (PA-50): take an image digest; run `migrate`; stop if it fails; replace `api` and `worker`; run the smoke test; on failure put the previous digest back. It records both digests. When the failed version added a migration, the old image runs on the newer schema and answers ready (S02).
 6. **File-store interface** (`server/app/core/files/`): `put(key, bytes, content_type)`, `get(key)`, `exists(key)`, `link(key, seconds)`. Keys are random IDs made by the server, never a name or a number. The S3-compatible adapter gives links that expire (default 300 seconds, `config` key `files.link_seconds`). The local-folder adapter is for unit tests and gives no links. Add a `file_store` readiness check.
 7. **Migration** for `backup_run`, with the data dictionary.
 8. **Nightly copy** (`ops <command>` `backup nightly-copy`; code in `server/app/core/ops/backup.py`), by the steps under "The nightly copy".
@@ -77,6 +78,11 @@ Reached through S02 (not an extra dependency): S01's typed configuration, health
 11. **Status and smoke.** `ops status` prints numbers only: schema revision, ledger head number and epoch, the time of the last audit checkpoint, the last `backup_run` of each kind, pool sizes and the database's connection limit. `ops/smoke/run` calls, from outside, both health routes over TLS, checks every readiness check by name, the standard error shape on an unknown route, and that plain HTTP is refused. Where it is given a database address it also runs `ops status` and fails if the pools plus 5 exceed the connection limit.
 12. **CI.** A `stack` job on every change, and the same job on a nightly schedule: build the image, start the stack, deploy, append 500 synthetic submissions and 200 audit rows, run the nightly copy, run restore-and-verify, run the fault cases under Tests, run the smoke test. A scan of the image's layers for secrets.
 13. **Documents:** the provider checklist, the access policy, the secrets inventory and the first-deploy runbook, as described under Security and privacy and Documentation updates.
+14. **Live server by script** (PA-50).
+    - `ops/compose/live.yaml`: `api`, `worker` and `migrate` from one image digest, and no database and no store. `api` and `worker` read one environment file; the release login is in a second, root-only file that `migrate` alone reads.
+    - `ops/deploy/provision`, run on a blank Ubuntu LTS server: installs the container runtime; makes the service user; installs the system timers in `ops/timers/` for the scheduled jobs that run outside the worker (certificate renewal now, S44's later); checks the environment file by name; runs S02's bootstrap script when an admin address is given for that one run, and never stores it; then migrate, deploy, smoke. A second run changes nothing.
+    - `ops/tls/renew`, run daily by its timer: asks the certificate authority (ACME) for a certificate when there is none yet or under 30 days are left, with the held key, never a new one; runs `renew-check`; the `api` takes it up with no stop. Port 80 answers only the authority's challenge, and only during a renewal. (Engineering defaults.)
+    - In CI the blank server is a fresh Ubuntu LTS system inside the job, with the stack's `db` and `store` beside it for the managed ones, and the certificate authority is a local ACME test server (engineering defaults).
 
 **The nightly copy.** Each step either succeeds or ends the run as failed.
 
@@ -97,7 +103,7 @@ Reached through S02 (not an extra dependency): S01's typed configuration, health
 
 ## Files and modules
 
-- `ops/image/Dockerfile`, `ops/image/entry`, `ops/compose/compose.yaml`, `ops/deploy/deploy`, `ops/tls/`, `ops/smoke/run`.
+- `ops/image/Dockerfile`, `ops/image/entry`, `ops/compose/compose.yaml`, `ops/compose/live.yaml`, `ops/deploy/deploy`, `ops/deploy/provision`, `ops/timers/`, `ops/tls/`, `ops/smoke/run`.
 - `ops/env/development.env.example`, `test.env.example`, `live.env.example` (replacing S01's single example file).
 - `ops/provider-checklist.md`, `ops/access-policy.md`, `ops/secrets-inventory.md`, `ops/runbooks/first-deploy.md`.
 - `server/app/core/files/` (`interface.py`, `local.py`, `s3.py`), `server/app/core/ops/` (`backup.py`, `restore.py`, `status.py`, `cli.py`), `server/app/worker/jobs/nightly_copy.py`, `server/migrations/versions/` (one revision).
@@ -150,7 +156,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 | Test | Expected |
 | --- | --- |
 | Image | The three services report the same image digest; the process is not root; the layer scan finds no secret |
-| Deploy | Two deploys in a row need no manual step. A deploy whose `migrate` fails leaves the earlier `api` answering 200. A deploy whose smoke test fails puts the earlier digest back. |
+| Deploy | Two deploys in a row need no manual step. A deploy whose `migrate` fails leaves the earlier `api` answering 200. A deploy whose smoke test fails puts the earlier digest back, also when it had added a migration: the old image answers readiness 200. |
 | Start-up | `api` refuses to start on test and live without a TLS key; `api` started with `DATABASE_URL_RELEASE` set refuses |
 | Nightly copy | A `verified` row; the manifest's highest ledger number, hash and counts equal a query made inside the same snapshot; 50 submissions appended while the dump runs are not counted in the manifest and not in the restored copy |
 | Read-back | With `tampered_object` (one byte changed in the store between upload and read-back): the run is `failed`, no manifest is written |
@@ -161,13 +167,15 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 | TLS | The smoke test connects over TLS and the served key's hash equals the one `make-keys` printed; `renew-check` shows the same hash for a renewed certificate; plain HTTP is refused |
 | Smoke and status | Smoke passes on a healthy stack and fails, naming the check, when the store is stopped; `ops status` prints no row content |
 | Hygiene | The CI log of the whole job holds no key and no database password (scan with the run's own secrets as needles) |
+| Provision (PA-50) | On the blank system: running, migrated, smoke passed, with no manual step. A second run: same image digest, same containers, same files, 0 changes. A name missing from the environment file: it stops before migrating and names it. |
+| Renewal (PA-50) | The timer's unit, started with a certificate near its end, installs a new one from the test authority under steady requests: same key hash, 0 failed requests |
 
 ## Failure scenarios
 
 | What goes wrong | What must happen |
 | --- | --- |
 | A deployment's migration fails | The script stops; the previous version keeps serving; additive migrations keep the old image working |
-| The new version fails its smoke test | The previous image digest is put back and the failure is recorded |
+| The new version fails its smoke test | The previous image digest is put back and the failure is recorded. If a migration had been applied, the schema stays and the old image is ready on it (PA-51) |
 | The nightly copy fails or its checksum differs | Recorded as `failed`, never as done; no manifest; the secured marker (S17) cannot move |
 | The run dies before its row is written | No `verified` row exists for that night; S45 alerts on the copy's age |
 | The scratch folder is full | The run stops at step 1 with code `no_space` |
@@ -175,12 +183,13 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 | Someone points a restore at another environment or a non-empty database | Refused before any data is fetched |
 | The host changes its TLS key at renewal | Not allowed: the checklist requires a key the team holds; `renew-check` proves the hash before a certificate is installed |
 | A required setting is missing on the host | The server refuses to start and names it (S01) |
+| A certificate renewal fails | The old certificate stays in use; the timer tries again the next day; S45 alerts before the end date |
 
 ## Acceptance criteria
 
 - [A] CI builds one image, and `api`, `worker` and `migrate` in the stack all run from the same digest as a non-root user.
 - [A] Two deploys in a row on the stack pass with 0 manual steps, each ending in a passing smoke test.
-- [A] A deploy with a failing migration leaves the previous `api` answering 200 on both health routes; a deploy with a failing smoke test restores the previous digest.
+- [A] A deploy with a failing migration leaves the previous `api` answering 200 on both health routes; a deploy with a failing smoke test, one that added a migration included, restores the previous digest, and the old image answers readiness 200 on the newer schema (PA-51).
 - [A] A nightly copy of the seeded stack ends `verified`; its manifest's highest ledger number, entry hash and every row count equal the values read inside the dump's own snapshot.
 - [A] 50 submissions appended during the dump are in neither the manifest's counts nor the restored copy.
 - [A] With one byte of the stored object changed, the run is recorded `failed` and 0 manifests are written.
@@ -197,6 +206,8 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [X] On the hosted test environment the nightly copy has run on 2 consecutive nights with `verified` rows, and one copy has been restored and verified there. Proven now on the stack. Gate G1.
 - [X] Every line of `ops/access-policy.md` and the custody rows of `ops/secrets-inventory.md` is ticked with a named person. Stand-in: placeholder roles. Gate G1.
 - [X] From outside the private network the database port cannot be reached. Stand-in: the checklist line. Gate G1.
+- [A] On a blank Linux machine in CI, `ops/deploy/provision` goes from empty to migrated and smoke-tested with 0 manual steps, and a second run changes nothing (PA-50).
+- [A] The certificate renewal timer renews against a local test authority on the same key: the public-key hash is unchanged and 0 requests fail (PA-50).
 
 ## Completion conditions
 
@@ -208,7 +219,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 ## Documentation updates
 
 - `docs/data-dictionary.md`: `backup_run`, the two `config` keys, the schedule row.
-- `ops/runbooks/first-deploy.md` (new): provision by the checklist; run the bootstrap script with the provider's admin account; set secrets by name; `migrate`; deploy; smoke; switch on the nightly copy; run the first restore-and-verify; record each step in `docs/FIELD-VERIFICATION.md`.
+- `ops/runbooks/first-deploy.md` (new): a numbered checklist of the steps left to a person (PA-50): 1 the hosting account and a blank server, by the provider checklist; 2 the managed database; 3 the object storage and the second account; 4 the DNS record; 5 the secrets, by name, in the environment files; 6 the SMS provider's low-balance alert; 7 the organisation's named contact for alerts; 8 run `provision`; 9 switch on the nightly copy and run the first restore-and-verify; 10 record each step in `docs/FIELD-VERIFICATION.md`.
 - `ops/provider-checklist.md`, `ops/access-policy.md`, `ops/secrets-inventory.md` (new).
 - `.claude/rules/ops.md`: commands; the rule that a manifest exists only after read-back. ADR-0030: the tools chosen.
 - `docs/FIELD-VERIFICATION.md`: the four [X] rows. No OpenAPI change beyond the readiness check name; no screen-map change.
@@ -219,7 +230,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - **S17** receives verified `backup_run` rows and manifests; it signs the secured marker only from a manifest, and adds the epoch and resend rules. Until a real off-site store exists the marker stays at zero on live.
 - **S25** receives the file-store interface and the `files` bucket. **S26** receives the two public-key hashes and `renew-check`.
 - **S29** and **S30** receive the stack, the inventory and the access policy. **S31** receives the deploy script and smoke test for its restore drill and pilot build.
-- **S44** receives the copy and restore scripts, `backup_run`, the `offsite` bucket with object lock, and the checklist; it adds the lock, the drills and the restore target, raises the manifest to `format_version` 2 with two more fields (readers accept 1), and on the weekly night starts this nightly copy from a host timer so the weekly check runs on the plain dump before it is deleted. **S46** finishes the runbook pages and rotation steps.
+- **S44** receives the copy and restore scripts, `backup_run`, the `offsite` bucket with object lock, and the checklist; it adds the lock, the drills and the restore target, adds its timers to `ops/timers/`, raises the manifest to `format_version` 2 with two more fields (readers accept 1), and on the weekly night starts this nightly copy from a host timer so the weekly check runs on the plain dump before it is deleted. **S46** finishes the runbook pages and rotation steps. **S58** adds the desk process to `live.yaml`, `provision` and the checklist, and **S70** proves them for every process (PA-50).
 - **Stand-ins left in place:** the compose stack for hosting (D14, G1); CI-made backup and TLS keys (real keys and holders at G1, D6); placeholder holders in the inventory (G1); the second bucket for the second account (G1).
 
 ## Open decisions
@@ -253,6 +264,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 - [ ] 11 Status and smoke
 - [ ] 12 CI `stack` job and nightly schedule
 - [ ] 13 Documents
+- [ ] 14 Live compose file, `provision`, certificate renewal
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -260,4 +272,5 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-50, PA-51): live compose file, `provision`, renewal timer, first-deploy checklist, rollback after a migration.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): no update signing key in the secrets inventory.

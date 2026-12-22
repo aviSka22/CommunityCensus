@@ -8,7 +8,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Goal and why it is needed
 
-**Goal.** An empty but working project. The Expo and TypeScript app builds in three variants with every native library of the first release already inside it. The FastAPI server starts, answers two health routes and returns errors in one standard shape. Every change runs lint, type checks, unit tests, the contract check, an Android emulator smoke flow, an iPhone simulator smoke flow and three security scans.
+**Goal.** An empty but working project. The Expo and TypeScript app builds in three variants with every native library of the first release already inside it. The FastAPI server starts, answers two health routes and returns errors in one standard shape. Every change runs lint, type checks, unit tests, the contract check and three security scans; an Android emulator and an iPhone simulator smoke flow run whenever app code changes, at stage close and nightly (PA-48).
 
 **Why.** Part 18 Stage 1 begins with "project set-up with automatic builds and tests for Android and iPhone". The encrypted database does not work in Expo Go, so the team needs its own builds from the first day (Part 11). A development session has no phone and no emulator, so CI must prove both phone jobs now; every later [A] criterion about a screen rests on them ([test-strategy](../architecture/test-strategy.md), section 1).
 
@@ -54,6 +54,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 | Apple developer account | Not needed. Simulator builds need no account. |
 | Firebase configuration file for Android push | None. Push registration is S41 and arrives with a store release. |
 | A real Android phone | The CI emulator. One [F] row records the install on a real phone. |
+| CI minutes and a spending limit, set by the owner before S01 | The free allowance; when it runs out: rule 5 of [ROADMAP](../ROADMAP.md) "How work proceeds", never a move to [F] (PA-48) |
 
 ## Read first
 
@@ -66,7 +67,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 
 ## Implementation activities
 
-1. **Check the facts on the day.** Confirm the latest stable Expo SDK and its React Native, React and Node versions, a supported Python, and a PostgreSQL and PostGIS pair that managed hosts in India offer. Write the exact versions in ADR-0028. Pin Node and Python in version files.
+1. **Check the facts on the day.** Confirm the latest stable Expo SDK and its React Native, React and Node versions, a supported Python, and a PostgreSQL and PostGIS pair that managed hosts in India offer. Write the exact versions in ADR-0028, with the CI runner images, the Xcode version and the emulator system images beside them, and pin each in the workflows: never "latest" (PA-51). Pin Node and Python in version files.
 2. **Layout.** Create `apps/mobile`, `server`, `tools`, `ops`, `data` (already present) with a one-line README in each new top folder. Add `.gitignore`, `.editorconfig` and `.gitattributes`.
 3. **App shell.** Expo with TypeScript strict. `app.config.ts` reads `APP_VARIANT` and sets name, application ID, bundle ID and API base address per variant. Android 7 (API 24) and iOS 16.4 as floors. Portrait only. New Architecture on. Android backup off and clear-text traffic off. One Expo Router route showing the placeholder screen.
 4. **Native libraries.** Install the list below with the SDK's own installer so versions match. Add each config plugin. Add permission purpose texts in both languages as placeholders awaiting review (OQ-16). Record the list in ADR-0028.
@@ -77,12 +78,12 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 9. **Server skeleton.** A Python project in `server/` with a lockfile. A FastAPI application factory, a `/v1` router, and empty packages `signin`, `people`, `forms`, `sync`, `ledger`, `quality`, `overview`, `announcements`, `reports` under `app/modules/`.
 10. **Typed configuration** in `app/core/config/`. Every setting is declared once with its type and three flags: required, secret, development-only. `ENVIRONMENT` is `development`, `test` or `live`. The server refuses to start, naming the setting and never its value, when a required name is missing, a value has the wrong type, or a development-only setting is set on live.
 11. **Health, errors, logs.** The two health routes. An error catalogue (code, HTTP status, Kannada sentence, English sentence) and handlers that turn every failure into the standard shape. A request ID on every request and response. JSON logs with the fields of [release-and-operations](../architecture/release-and-operations.md), section 8, and a redaction step: bodies, query strings and the `Authorization` header are never logged, and any key on the deny list is dropped.
-12. **Contract.** A command writes `server/openapi/v1.json` from the running code. A second writes `apps/mobile/src/network/generated/api-types.ts` from it. A third compares the snapshot with the one on the base branch and fails on a removed route, method, field or enum value, a changed type, or a new required request field (default tool: oasdiff; record the choice).
+12. **Contract.** A command writes `server/openapi/v1.json` from the running code. A second writes `apps/mobile/src/network/generated/api-types.ts` from it. A third compares the snapshot with the one at the build branch's last green commit and fails on a removed route, method, field or enum value, a changed type, or a new required request field (default tool: oasdiff; record the choice).
 13. **Server quality tools.** Ruff for lint and format, mypy in strict mode, pytest with real tests for activities 10 and 11, and one test that reaches PostgreSQL and reads the PostGIS version.
 14. **A database for sessions.** `tools/dev/db-up` starts PostgreSQL with PostGIS for a development session: a container where a container runtime is running, the system package otherwise.
 15. **Synthetic generator skeleton** in `tools/synthetic/`: given a seed and a count, it writes households with members, with names in Kannada and in English. Mobile numbers are ten digits beginning with 0, a form no Indian mobile number takes (engineering default).
-16. **CI workflows** in `.github/workflows/`, the six jobs below, with dependency caches and lockfile-only installs.
-17. **Prove CI is alive.** Push a deliberately failing test on a throwaway branch, record the red run, drop the branch. Record whether each phone job ran. If CI cannot run an emulator or a simulator, record it, move the affected criteria to [F], and update ADR-0018; nothing is skipped silently.
+16. **CI workflows** in `.github/workflows/`, the jobs below, with dependency caches and lockfile-only installs. The phone emulator, iPhone simulator and long kill-loop jobs, those of later stages included, run when app code changes, at stage close and nightly, not on every change; the rest run on every change. A newer push cancels a superseded run of the same workflow. Each run writes its minutes, by job, to the CI summary (PA-48). `repo-checks` holds two checks in `tools/checks/`: the test guard, which compares skip markers and the number of tests with the build branch's last green commit and reads `tests/skip-reasons.md` (engineering default name), and the stage-results checker, which reads the result lines of `.claude/rules/tests-ci.md`.
+17. **Prove CI is alive.** Push a deliberately failing test on a throwaway branch, record the red run, drop the branch. Record whether each phone job ran. If CI cannot run an emulator or a simulator, record it, move the affected criteria to [F], and update ADR-0018; nothing is skipped silently. A used-up allowance or a passing outage is not "cannot run": it is handled by rule 5 of ROADMAP's "How work proceeds" (PA-48).
 18. **Write it down.** `docs/dev-setup.md` (from a clean clone to a running app and server) and the real commands in `.claude/rules/tests-ci.md`.
 
 **Native libraries installed now.** The first ten are the list of [release-and-operations](../architecture/release-and-operations.md), section 1. The rest are engineering defaults added so that no later stage changes the binary; each serves something the plan already requires.
@@ -106,6 +107,7 @@ Requirement codes delivered here: none; supports all of them (Part 16 tests 1, 2
 | `expo-device`, `expo-application` | Phone model, system and app versions at check-in | S05, S17 |
 | `expo-network` (or NetInfo, by activity 7) | The "network returned" trigger, the offline strip | S04, S16 |
 | `expo-screen-capture` | Blocking screenshots on record screens (Part 9) | S19 |
+| `expo-contacts` (engineering default) | Picking one number from the phone's contacts, in the phone's own picker | S24 |
 | `expo-build-properties`, `expo-splash-screen`, `expo-system-ui` | Build levels and the shell | S01 |
 
 A later stage that finds it needs another native library records it in ADR-0028 as a planned change to the binary. It never arrives as a side effect.
@@ -120,8 +122,9 @@ A later stage that finds it needs another native library records it in ADR-0028 
 | `android-emulator` | Builds the preview variant in release mode with a throwaway key; starts an emulator; runs the Maestro smoke flow on the newest stable image and on API 24 | The app really builds, installs and starts on Android, on the floor version too, and the binary contains SQLCipher |
 | `ios-simulator` | On a macOS runner: builds for the simulator, installs, runs the same smoke flow | The app really builds and starts on iPhone, with no Apple account |
 | `security-scans` | Secret scan, dependency scan for both lockfiles, static code scan | No secret is committed; no library with a known serious flaw is shipped |
+| `repo-checks` | The test guard and the stage-results checker of activity 16, each with its fixtures | No test is quietly skipped or removed, and no stage is TESTED without its results |
 
-Scan thresholds: any secret fails. A high or critical advisory with a fix available fails. A high-severity code finding fails. An advisory with no fix may be allowed by an entry that states a reason and an expiry date; CI fails when the date passes.
+Scan thresholds: any secret fails. A high or critical advisory with a fix available fails. A high-severity code finding fails. An advisory with no fix may be allowed by an entry that states a reason and an expiry date; CI fails when the date passes. A patch or minor update inside the current SDK goes in its own commit with the full suite; when the fix needs a new SDK, a dated allow entry is written and the upgrade waits for S29 or S54 (ADR-0028; PA-51).
 
 ## Files and modules
 
@@ -171,6 +174,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 | Import rules | Jest running ESLint on two fixture files | Both fixtures are rejected |
 | Smoke flow | Maestro, `e2e/smoke.yaml` | The app starts; the placeholder name shows; all five toolchain lines read "ok"; the cipher version is not empty |
 | Generator | pytest | Same seed gives byte-identical output; 10,000 households hold names in both scripts and only synthetic numbers |
+| Repository checks | CI `repo-checks` job; fixtures `added-skip`, `removed-test`, `tested-without-results` | Each fixture fails; the first two pass once listed in `tests/skip-reasons.md` (PA-48) |
 | Scans | CI `security-scans` job | The secret scan finds a dummy key written at run time into a scratch folder, and finds nothing in the repository |
 
 ## Failure scenarios
@@ -182,7 +186,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 | The build option for SQLCipher is lost | The smoke flow fails on an empty cipher version, so the build never passes CI |
 | A library brings an update client in | The check of activity 5 fails; the library is replaced or its client left out |
 | A native library does not support the New Architecture | The build or `expo-doctor` fails; an alternative is chosen and recorded in ADR-0028 |
-| CI cannot run an emulator or a simulator | Recorded; the affected criteria become [F]; ADR-0018 updated |
+| CI cannot run an emulator or a simulator | Recorded; the affected criteria become [F]; ADR-0018 updated. A used-up allowance or an outage: rule 5 of ROADMAP instead (PA-48) |
 | Someone tests in Expo Go | Not valid evidence. The project declares the development client and no criterion can be met in Expo Go. |
 | An advisory has no fix | An allow entry with a reason and an expiry date; CI fails when it expires |
 
@@ -208,6 +212,9 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 - [A] A deliberately failing test turned a CI run red; the run is linked in Progress notes.
 - [A] The download size of the 32-bit and 64-bit ARM builds is printed by CI and recorded as the baseline (the limit is checked in S29).
 - [F] The preview APK built by CI installs on a real phone running Android 7 or later and shows all five toolchain lines "ok". Gate G1.
+- [A] The test guard fails when a skip marker is added or the number of tests falls, unless `tests/skip-reasons.md` lists it: a fixture that adds a skip and one that removes a test both fail, and each passes once listed (4 of 4; PA-48).
+- [A] The stage-results checker fails a fixture stage file marked TESTED whose Progress notes lack a result line for one [A] criterion, and passes it with every line present (2 of 2; PA-48).
+- [A] One scheduled CI run and one run started by hand, both green, are linked in Progress notes. Both need the build branch to be the repository's default branch (PA-48).
 
 ## Completion conditions
 
@@ -219,7 +226,7 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 ## Documentation updates
 
-- ADR-0028: exact versions, the native library list, the tools chosen (CI service, scanners, contract check, network-state library).
+- ADR-0028: exact versions, the CI runner, Xcode and emulator images, the native library list, the tools chosen (CI service, scanners, contract check, network-state library).
 - ADR-0002: the layout as built. ADR-0018 only if a phone job could not run.
 - `.claude/rules/tests-ci.md`: commands, the CI location, the synthetic number range. `.claude/rules/server-api.md`: the error shape and the header names.
 - `docs/dev-setup.md` (new). `server/openapi/v1.json` (first snapshot).
@@ -279,4 +286,5 @@ One placeholder screen, not in the screen map: the placeholder name, and in deve
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48, PA-51): CI triggers and minutes, test guard, results checker, pinned images, contacts picker.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): update client, channel, certificate and header removed; two criteria rewritten.

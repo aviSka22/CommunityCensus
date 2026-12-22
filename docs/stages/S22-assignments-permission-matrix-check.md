@@ -73,7 +73,7 @@ Reached through them: the route registry, audit writer, `config` table and repea
 9. Refusals: the answer codes and one `access.refused` audit entry each.
 10. `grant_assignment` and `end_assignment` in `server/app/modules/people/`: the only code that writes the table. Each writes its audit entry.
 11. `GET /v1/me/assignments`, with interface tests and the OpenAPI snapshot.
-12. `tools/people/`: `bootstrap-owners` and `grant-assignment`.
+12. `tools/people/`: `bootstrap-owners` and `grant-assignment`. `grant-assignment` refuses the role `owner` once two owners exist: a further owner is added in the app with a second owner (S33), or by `ops/people/owner-change` (S41) (PA-51).
 13. `tools/permissions/generate`: writes the action table as a TypeScript file for the app. CI fails when it is stale.
 14. The permission-world fixture in `tools/synthetic/`.
 15. Documentation updates.
@@ -194,7 +194,7 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 | Refusal audit | Interface | Exactly one `access.refused` row per refusal, with IDs only |
 | Role and level trigger | Database | Each wrong pairing is refused, using the application login |
 | `GET /v1/me/assignments` | Interface | Good, signed out, switched off; the answer lists only live rows |
-| Scripts | Integration | One owner alone is refused; two are created; a second run changes nothing |
+| Scripts | Integration | One owner alone is refused; two are created; a second run changes nothing; `grant-assignment` then refuses a third owner |
 | Generated file | CI | Stale file fails |
 
 ## Failure scenarios
@@ -222,7 +222,7 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 - [A] Each refusal writes exactly 1 `access.refused` audit row holding no name or number.
 - [A] The trigger refuses every wrong role and area-level pairing (at least 7 cases) and the partial unique index refuses a second open row.
 - [A] `GET /v1/me/assignments` passes its interface tests and is in the OpenAPI snapshot and `routes.yaml`.
-- [A] `bootstrap-owners` refuses a single owner, creates two, and is harmless when repeated.
+- [A] `bootstrap-owners` refuses a single owner, creates two, and is harmless when repeated; with two owners present `grant-assignment` refuses the role `owner` and changes 0 rows (PA-51).
 - [A] `authorize` adds no more than 10 milliseconds at the 95th percentile over 1,000 calls, with 10,000 members and 12,000 assignments loaded.
 - [X] The first-owners runbook is run on live with the committee's written list (stand-in now: the local stack with synthetic owners).
 - [A] A sanchalaka is allowed `invite.sanchalaka` in their own area and gets `not_found` outside it; a peer's `invitation.revoke` is refused and the inviter's and a higher leader's are allowed (4 cases).
@@ -291,5 +291,6 @@ All against a real PostgreSQL, with the permission world: 2 districts, 2 taluks 
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): the assignment script refuses a third owner.
 - 2026-12-22: updated for PA-44, PA-45 (owner's decisions of 2026-12-22): one leader manages alone; confirm and panel actions removed; freeze is owner-only.
 - 2026-12-21, planning session, no code: the five desk actions added earlier today were withdrawn (S58 adds them, so this stage keeps the plan's four reserved actions; owner's message of 2026-12-21 18:44). Kept: the loader exception for S48's `reserved: true` entries and the matching correction of the reserved-actions criterion, since S48 declares its reserved paths with these four actions.

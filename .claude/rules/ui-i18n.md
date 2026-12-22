@@ -27,7 +27,8 @@ Every screen, before its stage is TESTED:
 
 - Defines the five states: loading, empty, offline, error, success.
 - Works in both languages with no hard-coded text, in both themes.
-- Shows nothing clipped at three text sizes and 200 percent system scale, proven in the screenshot matrix.
+- Shows nothing clipped and no word broken across lines, at three text sizes and 200 percent system scale, with each state that applies captured, proven in the screenshot matrix.
+- Has had its Kannada pictures opened by the session and the five points recorded (`docs/architecture/design-system.md` section 10).
 - Names every control for screen readers, in reading order.
 - Has every touch target at least 48 by 48.
 - Behaves offline as its row in the screen map says.
@@ -41,7 +42,7 @@ Every screen, before its stage is TESTED:
 ## Language
 
 - Two files, `en.json` and `kn.json`, with identical keys. CI fails on a missing key, a mismatched placeholder or text written inside a screen. A missing Kannada text falls back to English, never to a raw key.
-- Kannada is written first, by a native speaker, in everyday spoken words. It is not machine translated. Any Kannada produced in a coding session is marked as awaiting review in `tools/i18n` and is never presented as final.
+- During the build the session writes everyday Kannada from the glossary and marks it awaiting review; a native reader corrects it before the gate. The mark is kept in `tools/i18n`, and unreviewed Kannada is never presented as final. `export-review` names a screenshot for each key, so the reader sees it in place.
 - Use the terms in the glossary. Do not mix "household" and "family" for the same thing.
 - Text wraps to a second line. It is never cut with dots, because a cut Kannada word can change meaning.
 - Never transform text while it is being typed: that breaks Kannada keyboards. Normalise at Save.

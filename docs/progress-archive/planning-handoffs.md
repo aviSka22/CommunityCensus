@@ -2,6 +2,21 @@
 
 Older handoff notes from planning sessions, newest first. Moved here unchanged from PROGRESS.md.
 
+## Handoff note moved from PROGRESS on 2026-12-22, at the final planning sign-off
+
+**2026-12-22. Planning session that applied the owner's final decisions after a final architecture review. No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**
+
+- Started from `claude/project-thread-aszziu` at 60016b1, as the owner asked; worked and pushed only there. Planning documents only.
+- Completed: PA-44 to PA-47 with decision records [0049](../decisions/0049-one-administrator-manages-access-below-them.md), [0050](../decisions/0050-the-owner-lock-and-owner-changes-on-the-server.md), [0051](../decisions/0051-app-changes-go-through-the-stores.md) and [0052](../decisions/0052-a-file-that-will-not-open-is-set-aside.md); ADR-0042 and ADR-0029 marked partly replaced; dated changed lines in 13 older records; about 50 stage files, eight architecture documents, four rules files, OPEN-QUESTIONS, ROADMAP (three titles), TRACEABILITY and FIELD-VERIFICATION.
+- In short: one leader stops, changes and restores anyone below them in their own area, alone, with a reason and an audit entry; no request, second leader, objection, panel or suspension (PA-44). Only owners can be locked, by another owner; ending or replacing an owner is an operator command (PA-45). Every change to the phone app goes through the stores; no over-the-air updates (PA-46). A file that cannot be opened is set aside and collection carries on (PA-47).
+- Not changed, on purpose: the two-person approvals for data actions; the second owner's confirmation of a desk export right; the desktop application's own updater (S59); adding people (PA-37).
+- Tests run: `check_stages.py` 70 of 70, 0 problems, criteria 1060 [A], 149 [F], 133 [X]. `build_codes.py` and `--ids` equal TRACEABILITY sections 1 and 8. FIELD-VERIFICATION regenerated: G1 93, G2 101, G3 20, G4 55 rows, pilot 13; rows FV-S29-04, FV-S29-05 and FV-S53-01 retired, no other row ID changed. An independent review of the result was made before the push; its twelve findings (none a blocker) were fixed or answered in the same commit. No code exists; nothing is measured.
+- Stopping point: done and pushed. Nothing is half-written.
+- New questions: none. Closed: OQ-27, OQ-28. No new rows in FIELD-VERIFICATION.
+- Still the owner's: the instruction to start, OQ-22, D15, the gate sign-offs, the lawyer's view (OQ-37) and the database host (D14, by G1).
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger. If the owner's instruction to start building is quoted here, start S01; if not, wait.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that any figure is measured; that any Kannada text has been checked by a native reader.
+
 ## Handoff note moved from PROGRESS on 2026-12-22, when the owner's final decisions were applied
 
 **2026-12-21. Planning session that planned the desktop application, then revised it at the owner's request of 18:44 (Opus model). No stage. Mode at the end: planning, finished; waiting for the owner's review and his instruction to start building.**

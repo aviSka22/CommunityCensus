@@ -34,7 +34,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 ## The collection flow
 
 - Five steps: consent, place, household, members, review. The first question, on step 1, is "Where are you meeting this family?"; "somewhere else" takes no location reading (PA-39). Form steps show "Step 2 of 5". On-screen behaviour is `docs/architecture/design-system.md` section 7.
-- The head typed in the household step becomes member 1, already filled in. "How many people in the family?" comes before one compact row per person. "Who is answering" is asked at the end of the members step, preset to the head when 18 or over. Only three answers are ever preset: that one, gender from the relation, and "lives here" (PA-39).
+- The head typed in the household step becomes member 1, already filled in. "How many people in the family?" comes before the people, shown as one card per person, one open at a time (PA-52). "Who is answering" is asked at the end of the members step, preset to the head when 18 or over. Only three answers are ever preset: that one, gender from the relation, and "lives here" (PA-39).
 - Every answer is written to storage as it is given. Leaving a form never asks a question, because the draft is already saved.
 - Nothing times out while a form is open.
 - A sent household is finished: nothing is added to it or changed from the phone; a person found later is a new entry (OQ-29 option A, PA-39).

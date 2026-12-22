@@ -26,8 +26,8 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 - The Correction request screen: questions from the record's form version; the old value shown only when the phone still has it; pre-filled from the difference when the record carries `change_not_sent`.
 - Approval by a taluk leader or above in the area, never the requester or the collector.
 - The data team's "Corrections to apply" list and view; applying one correction at a time, naming the version it was made against; a decision when the record changed in between.
-- Register events `household.returned` and `household.corrected`; `household.released` comes from S17 (PA-34).
-- Release of one member's held households together, by one job on S02's job table, on every reactivation (S27), whatever its reason code (PA-44, [ADR-0049](../decisions/0049-one-administrator-manages-access-below-them.md)), and later on S41's unlock of an owner. Households held for a lost or replaced phone still wait for a leader.
+- Register events `household.returned` and `household.corrected`; `household.released` comes from S17 (PA-34) and is already in S37's registry.
+- Release of one member's held households together, by one job on S02's job table, on every reactivation (S27), whatever its reason code (PA-44, [ADR-0049](../decisions/0049-one-administrator-manages-access-below-them.md)); S41's unlock of an owner releases nothing (PA-45). Households held for a lost or replaced phone still wait for a leader.
 - A system notice to the collector with the result.
 
 **Out of scope.**
@@ -44,7 +44,7 @@ Requirement codes delivered here: CO11 (the correction request; changing a recor
 - [S27](S27-member-lifecycle-held-list.md): the read-only held list and its route, the Held records screen, the hold reasons on the household, the action `held.review`, and the shared "counted" filter.
 - [S33](S33-approvals-audit-trail.md): `assert_not_own`, the risky-action pattern with a step-up proof on every decision, the audit catalogue and its coverage check, the approval notice pattern.
 - [S34](S34-daily-totals-basic-overview.md): the Data team landing and its row registry; the recomputation of totals after an applier runs.
-- [S37](S37-duplicate-finding-review.md): the event-applier registry (`register_events.py`) and `apply_register_event`, into which this stage writes its three appliers.
+- [S37](S37-duplicate-finding-review.md): the event-applier registry (`register_events.py`) and `apply_register_event`. The registry already holds S17's `household.released`; this stage adds two appliers.
 
 Reached through them: the projector, the version tables and the register (S02, S08); form definitions on the server and the phone (S10); the own-record status list, `status_events.register` and the `server_status` flag (S17); Record view and "Held or returned record" (S18); the actions `correction.raise`, `correction.approve`, `correction.apply`, `task.read.held`, `task.read.correction`, `task.read.correction_apply` (S22); system notices (S26); "A record in my area", `register_task_kind`, `register_waiting`, `register_record_action` and the generic task read (S28).
 
@@ -66,8 +66,8 @@ Reached through them: the projector, the version tables and the register (S02, S
 ## Implementation activities
 
 1. Migration: `held_review`, `correction_request`, `correction_item`, `household.returned_reason_code`; append-only trigger on `held_review`; data dictionary.
-2. Register the three event appliers. `household.corrected` validates each new value against the record's own form version (type, option exists, the hard checks of Part 7), writes the values, recomputes derived columns with the projector's own derivation step, and adds version rows for the household and each person changed.
-3. Held review: `GET /v1/held/{household_id}`, release, return; coded reasons; the notice to the collector. `release_member_holds(member_id, cause_id, since)` enqueues one `held.release_member` job, which releases, through the `household.released` applier with reason `member_restored` and the restoring leader as actor, every household of that member held `member_inactive` or `no_live_sign_in` and received since the stop began; households held `not_bound_phone` are left for a leader, and so are households a leader has returned (`returned_reason_code` set) and any from a phone now marked lost or replaced; a repeat of the same cause releases nothing more (engineering default). This stage calls it from S27's `reactivate`, in the same transaction, for every reason code, with the reactivation's audit entry as `cause_id` and `member.switched_off_at`, read before it is cleared, as `since` (PA-44).
+2. Register two event appliers, `household.returned` and `household.corrected`; `household.released` is S17's, adopted by S37. `household.corrected` validates each new value against the record's own form version (type, option exists, the hard checks of Part 7), writes the values, recomputes derived columns with the projector's own derivation step, and adds version rows for the household and each person changed.
+3. Held review: `GET /v1/held/{household_id}`, release, return; coded reasons; the notice to the collector. `release_member_holds(member_id, cause_id, since)` enqueues one `held.release_member` job, which releases, through the `household.released` applier with reason `member_restored` and the restoring leader as actor, every household of that member held `member_inactive` or `no_live_sign_in` and received since the stop began; households held `not_bound_phone` are left for a leader, and so are households a leader has returned (`returned_reason_code` set) and any from a phone now marked lost or replaced; a repeat of the same cause releases nothing more (engineering default). This stage calls it from S27's `reactivate`, in the same transaction, for every reason code, with the reactivation's audit entry as `cause_id` and `member.switched_off_at`, read before it is cleared, as `since` (PA-44). Each release by the job writes the source row that S17's release step writes for every release, in the same transaction, so S43's rebuild can re-derive it (PA-51). This stage rewrites in place S27's reactivation test and its criterion that after a reactivation the 5 records held `member_inactive` stay Held: they are now released.
 4. Correction routes for the requester: the correction form, raise, list, view.
 5. Approval route with the rules below; forwarding of `should_not_exist`.
 6. Data team routes: to-apply list, apply view, apply. A row lock on the household serialises applications.
@@ -211,7 +211,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 - [A] The eleven routes are in the registry, `routes.yaml` and the OpenAPI snapshot with good, bad and repeat tests; every audit action is in the catalogue with a test.
 - [A] Screen checklist for Held records, Corrections and requests, Correction request, Held or returned record and Corrections to apply: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent in the screenshot matrix; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [F] A trained tester raises a correction on a physical phone for a record older than 8 days, and a second and third person approve and apply it.
-- [A] After a reactivation with each reason code, one `held.release_member` job releases all 5 of that member's households held since the stop (5 of 5 Active, 5 ledger entries), leaves their 2 households held `not_bound_phone`, 1 a leader had returned and those held before the stop as they were, and a second run for the same reactivation releases 0 (PA-44).
+- [A] After a reactivation with each reason code, one `held.release_member` job releases all 5 of that member's households held since the stop (5 of 5 Active, 5 ledger entries, 5 source rows; PA-51), leaves their 2 households held `not_bound_phone`, 1 a leader had returned and those held before the stop as they were, and a second run for the same reactivation releases 0 (PA-44).
 - [A] No route or phone path adds a person to, or changes the village of, a sent household; a person found later is saved as a new entry (PA-39).
 
 ## Completion conditions
@@ -255,7 +255,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 ## Progress notes
 
 - [ ] 1 Migration and data dictionary
-- [ ] 2 Three event appliers
+- [ ] 2 Two event appliers
 - [ ] 3 Held view, release, return
 - [ ] 4 Requester routes
 - [ ] 5 Approval and forwarding
@@ -272,6 +272,7 @@ Fixture `corrections-world`: the permission world of S22 with 200 households, 12
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-51): two appliers; the restore job writes source rows.
 - 2026-12-22: final review fix for PA-44: the release job leaves returned households and lost-phone households held.
 - 2026-12-22: updated for PA-44 (owner's decisions of 2026-12-22): every restore releases that member's held households together, by one job.
 - 2026-12-21: updated for PA-38, PA-39 (owner's decisions of 2026-12-21): OQ-29 answered option A; release held households together on reversal.

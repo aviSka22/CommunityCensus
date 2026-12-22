@@ -75,9 +75,9 @@ Reached through those (not extra dependencies): S03 (restore-and-verify script, 
 6. **Sender isolation.** The network client and the sync engine take the profile of the database they are sending from. A record is only ever sent to its own profile's host, and a receipt or secured marker is checked only against its own profile's keys.
 7. **What the reviewer sees.** In the demonstration profile Home shows a banner, "Demonstration. Sample data only.", and the about screen shows the same line. Sign-out returns the app to the live profile. Records saved earlier under the other profile stay and keep uploading to their own host.
 8. **Smoke test.** `ops/smoke --env test` signs in with the first demonstration number and the fixed code read by secret name, saves and syncs one synthetic household, and checks the receipt. `--env live` makes read-only checks.
-9. **Candidate.** `tools/release/cut` makes `v0.9.0-b<N>`; the release job of S29 runs in full on it.
+9. **Candidate.** `tools/release/cut` makes `v0.9.0-b<N>`; the release job of S29 runs in full on it. Until the G1 inputs exist the candidate is archived as not publishable, and the acceptance run uses S29's stand-in build of the same commit (S29 activities 6 and 7, PA-49). When the inputs arrive, a new build is cut with them for the pilot (`pilot-build.md` part A).
 10. **Acceptance run**, workflow `phase3-acceptance`, on the candidate: the suites and flows in the table under Tests, the pilot rehearsal, and the canary over all of it.
-11. **Phone examined.** `tools/inspect-phone` pulls the app's storage from the emulator, opens each database with the test key, lists the member IDs it holds, and scans every file for marked values.
+11. **Phone examined.** `tools/inspect-phone` runs on a preview build: it asks S09's self-check route, on the phone, for the member IDs each open database holds, then pulls the app's storage from the emulator and scans every file's bytes for marked values. No key leaves the key store.
 12. **Restore drill.** S03's restore-and-verify on the stack as the rehearsal left it.
 13. **Pilot preflight**, `tools/release/pilot-preflight`: refuses a placeholder application ID or host, a CI signing key, an empty demonstration list, a stand-in OTP route configured for live, a build not in the archive, and (with `--gate g1`) any unreviewed Kannada in the collection flow, from every source in `tools/i18n/sources.yaml`: the app's keys, the live form version's labels and the SMS text (PA-26).
 14. **Store links.** `ops/release/app-versions set` takes the closed-track and TestFlight links; the invitation page (S24) shows the button for the visitor's platform from those values.
@@ -180,8 +180,8 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 - [A] Restore drill on the stand-in: household count, every table's row count, the last ledger number and its hash are equal, and the whole chain verifies.
 - [A] Pilot rehearsal: 600 of 600 households are in the register, 0 twice; reconciliation balances on 3 of 3 nights; `ops/daily-check` exits clean each day.
 - [A] The canary of S30 finds 0 marked values over the whole acceptance run.
-- [A] The candidate passes the S29 release job: every artefact, the build checks, both download sizes at most 40 MB, install and smoke on the emulator and the simulator, and upgrade from the Phase 1 and Phase 2 builds with 0 differences.
-- [A] The build checks confirm on the production artefact: the error reporter is present; no update client, update address or channel is present (PA-46); the key hashes of both hosts in the Android network configuration and the iPhone setting.
+- [A] The candidate passes every check of the S29 release job, or fails only on the three G1 inputs (receipt keys, API pins, the place list) and is archived as not publishable (PA-49): every artefact, the build checks, both download sizes at most 40 MB, install and smoke on the emulator and the simulator, and upgrade from the Phase 1 and Phase 2 builds with 0 differences.
+- [A] The build checks confirm on the production artefact: the error reporter is present; no update client, update address or channel is present (PA-46); the key hashes of both hosts in the Android network configuration and the iPhone setting (checked on S29's stand-in build until the G1 inputs exist; PA-49).
 - [A] `pilot-preflight` refuses each of its 7 bad fixtures (one per refusal of activity 13) and passes the complete one (8 of 8).
 - [A] The invitation page shows the store button for each platform from the configured links (2 of 2), and carries no secret.
 - [A] Each of the 14 codes of Stage 3 (EN3, EN4, EN6, EN7, CO2, PE1 to PE9) has a delivering stage other than S31 that is TESTED in the roadmap, or, where S31 delivers it alone (EN7), its own criteria here have passed (script check).
@@ -236,9 +236,21 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 
 ## Progress notes
 
-- [ ] 1 Demonstration members; 2 fixed code and guards; 3 profiles; 4 choosing the profile; 5 separate storage
-- [ ] 6 sender isolation; 7 banner and about line; 8 smoke test; 9 candidate; 10 acceptance run
-- [ ] 11 phone examined; 12 restore drill; 13 pilot preflight; 14 store links; 15 runbook and record
+- [ ] 1 Demonstration members
+- [ ] 2 Fixed code and guards
+- [ ] 3 Environment profiles
+- [ ] 4 Choosing the profile
+- [ ] 5 Separate storage
+- [ ] 6 Sender isolation
+- [ ] 7 Banner and about line
+- [ ] 8 Smoke test
+- [ ] 9 Candidate
+- [ ] 10 Acceptance run
+- [ ] 11 Phone examined
+- [ ] 12 Restore drill
+- [ ] 13 Pilot preflight
+- [ ] 14 Store links
+- [ ] 15 Runbook and record
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -246,4 +258,5 @@ The Stage 3 list of Part 18, classed and traced. Every [A] line runs in `phase3-
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-49): candidate may fail only on the G1 inputs; one tick per activity.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): update channels, update key and pilot flag removed; two criteria rewritten.

@@ -39,7 +39,7 @@ Requirement codes delivered here: QL3, QL4.
 **Earlier stages.**
 
 - [S33](S33-approvals-audit-trail.md): `register_kind`, `create_request`, the decision route with its step-up proof and `excluded_member_ids`, the Approvals screen and request view, the 7-day expiry with the erasure exception, the audit catalogue and its coverage check.
-- [S38](S38-held-records-corrections.md): the `forwarded` list of `should_not_exist` corrections, `POST /v1/corrections` (a leader raising for a record in the area), `correction_request` states, the Corrections and requests screen, the reasons files and the three held and correction appliers.
+- [S38](S38-held-records-corrections.md): the `forwarded` list of `should_not_exist` corrections, `POST /v1/corrections` (a leader raising for a record in the area), `correction_request` states, the Corrections and requests screen, the reasons files and the held and correction appliers.
 - [S34](S34-daily-totals-basic-overview.md): the refresh of `daily_total` from ledger events, after a withdrawal or an erasure.
 - [S37](S37-duplicate-finding-review.md): the event-applier registry and `apply_register_event`; `duplicate_candidate` and `duplicate_of_household_id`, so erasing a household also clears its duplicate links and supersedes open candidates.
 
@@ -73,7 +73,7 @@ Reached through them: `submission`, `household`, `person`, the ledger and S02's 
 8. **Routes** for withdrawals and families' requests, with registry, `routes.yaml`, OpenAPI snapshot and interface tests; the additive `family_request_id` field on S38's raise route.
 9. **Registrations on earlier registries.** S28: `register_record_action` for "Propose withdrawal" (`withdrawal.propose` over the household; status Active or Held) and "Log a family's request" (`family_request.log` over the household's area) on "A record in my area". S17: `status_events.register` for `household.withdrawn` (`withdrawn`) and `household.erased` (`erased`), so the collector's phone shows the status and hides an erased record's details after a check-in. No task kind: a withdrawal's confirmer reads the record through "A record in my area" (UI and UX), and an erasure shows no family detail. No new waiting row: the two new segments sit inside S38's Corrections and requests row.
 10. **Jobs**: `erasure.offsite` (write each new list entry to write-once storage, read back, record the copy); `family_requests.remind` (daily, 08:00 Indian time).
-11. **Tools**: `tools/erasure/reapply` (read every object from write-once storage, verify the entry chain, append missing entries as the release login, call `reapply_erasure_list()`, print counts only) and `tools/erasure/scan` (search every text, jsonb and bytea column for given strings; prints table and column names and counts only).
+11. **Tools**: `tools/erasure/reapply` (read every object from write-once storage, verify the entry chain, append missing entries as the release login, apply `household.erased` for each listed household that is not Erased, then call `reapply_erasure_list()`, print counts only) and `tools/erasure/scan` (search every text, jsonb and bytea column for given strings; prints table and column names and counts only).
 12. **Phone**: final wording for `withdrawn` and `erased`; an erased record shows its reference and status only; S17's trim step keeps no head's name for an erased record.
 13. **Screens**: two segments on Corrections and requests; Log a family's request; Family request; Propose a withdrawal; the actions on "A record in my area"; descriptions in the Approval request view.
 14. Audit catalogue entries with `owner_alert` and `digest` marks, notice kinds, wording keys, flows, documentation.
@@ -116,7 +116,7 @@ Indexes: `state, taluk_id`; `state, district_id`; `household_id`; `due_limit_on`
 
 **What erasure blanks** (the catalogue decides; this is the first-release content). `household`: name, keys, mobile, sub-community, the coded profile answers, location and accuracy, contact consent, respondent, added answers. `person`: every answer column. The same personal keys inside the `data` column of every `household_version` and `person_version` row (S08). `submission.payload`: replaced by the marker (format `erasure-marker-1`: record ID, request ID, time, and the kept values that only the bytes held: reference, the four area IDs and the phone's saved time; never a name, number or answer), `payload_hash` kept, `erased`, `erased_at`, `erasure_request_id` set. Notes and values: `correction_item.new_value`; the notes of `correction_request`, `held_review`, `duplicate_candidate`, `approval_request` and `privacy_request` whose subject is the household. Kept: IDs, reference, status, version, area IDs, collector, device, times, form version, ledger numbers, codes of workflows. Status Erased.
 
-**`erase_household(request_id)`**, security definer owned by `census_erasure`: refuses unless the request is kind `erasure`, state `approved`, with two `confirm` decisions by two different deciders, at least one with role `owner`, neither the requester nor in `excluded_member_ids`; then, for each household in `params.household_ids` not already erased, blanks as above and appends to `erasure_list`, and queues one `erasure.offsite` job. `reapply_erasure_list()`, executable by the release login only: for every listed household that is not Erased, because a restore went back past its erasure, it first applies `household.erased` through the applier, with the request ID from the list entry (status, version row and a new ledger entry, so the collector's phone is told again and the household leaves every count); then it blanks every listed household still holding a `blank` column. It does nothing else. `sync.reconcile`'s list of trimmed records above a floor (S17) leaves out listed households, so no erased family is visited again (PA-25).
+**`erase_household(request_id)`**, security definer owned by `census_erasure`: refuses unless the request is kind `erasure`, state `approved`, with two `confirm` decisions by two different deciders, at least one with role `owner`, neither the requester nor in `excluded_member_ids`; then, for each household in `params.household_ids` not already erased, blanks as above and appends to `erasure_list`, and queues one `erasure.offsite` job. After a restore the tool `tools/erasure/reapply` applies the event first: for every listed household that is not Erased, because the restore went back past its erasure, it applies `household.erased` through the applier, with the request ID from the list entry (status, version row and a new ledger entry, so the collector's phone is told again and the household leaves every count). Then it calls the database function `reapply_erasure_list()`, executable by the release login only, which only blanks every listed household still holding a `blank` column (PA-51). `sync.reconcile`'s list of trimmed records above a floor (S17) leaves out listed households, so no erased family is visited again (PA-25).
 
 Phone database: none. The phone uses `record.server_status` (S06, S17).
 
@@ -183,6 +183,7 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 | Write-once | Integration, stand-in store | Overwriting or deleting a list object is refused; a changed object fails the chain check |
 | Sync | Interface | A resend of an erased record answers `received` with the first receipt and adds 0 rows; first arrival after a restore stores a marker only |
 | Rebuild | Integration | Replaying submissions and events gives the same rows, erased and withdrawn households included |
+| Four changes at once | Interface, 100 parallel runs on one household | Each ends applied or refused with its own code; 0 deadlocks; 0 lost updates |
 | Two people | Interface | Withdrawal: collector, proposer and an admin refused as confirmers. Erasure: logger, collector, two super admins (`role_needed`); super admin and owner complete |
 | Due dates | Interface, injected clock | 15 and 90 days; one reminder at target and one 7 days before the limit; one `past_limit` entry |
 | Phone | Jest; Maestro `erased-record` | After a check-in the erased record shows its reference only; after trim no name remains in the phone database |
@@ -217,6 +218,7 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 - [A] Screen checklist for Corrections and requests, Log a family's request, Family request, Propose a withdrawal and the changed record screens: five states; both languages with no hard-coded text; both themes; three text sizes and 200 percent with nothing clipped; every control named for screen readers; every target at least 48 by 48; offline behaviour as the screen map says.
 - [X] On the hosted live environment, the erasure list is written to the provider's write-once storage and survives an attempted delete (runbook step; proven now on the stand-in).
 - [F] The lawyer's view on erasure by blanking and on who may ask for a family (D3) is recorded before G1.
+- [A] A correction, a duplicate mark, a release and a withdrawal run at the same moment on one household, 100 runs: 0 deadlocks and 0 lost updates, with the locks taken in the order `.claude/rules/database.md` gives (PA-51).
 
 ## Completion conditions
 
@@ -279,4 +281,6 @@ Fixture `erasure-world`: the permission world of S22 with 300 households; a cana
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-51): concurrency criterion added; the reapply tool applies the event first.

@@ -83,8 +83,8 @@ Reached through them (TESTED before this stage starts): the pool setting `DB_POO
 8. **Full-size timings** `tools/load/timings`: on the pre-loaded database run S03's nightly copy, S44's `full-rebuild` from that copy through reopen, S43's register rebuild with its comparison, S17's reconciliation and chain check, `totals.recompute_all`, `tools/audit/verify`, S47's extract on the largest district, and S49's export and verify; record each duration from `backup_run`, `export_run` and job results.
 9. **Alert check.** During the passing mixed run, read `alert_event`. Then a planted slow period (S09 switch `delay` of 1,500 ms on 1 request in 10, at 2 requests a second for 20 minutes) and a held-connections period (a tool holding connections above 80 percent of the limit for 7 minutes) to see `requests.slow` and `db.connections` raise and clear.
 10. **Speed work.** Each limit missed becomes a fix: a query rewrite, an additive index, a pool or setting change, a batch commit change. Each is re-measured with before and after numbers in the summary. A fix never weakens a criterion or a durability step (one transaction per record and the receipt after COMMIT stay as S08 built them).
-11. **CI.** `load-smoke` (S08) stays. Its rate, 200 records a second for 2 minutes, is above the full target of 100 a second for 10 minutes on purpose: a short burst at twice the rate checks headroom on a small database, while the long run on the pre-loaded database proves the sustained target. A new job `load-smoke-extra` on every change to `server/app/modules/sync/`, `overview/`, `map/` or `core/db/`, and nightly: 1,000 check-ins in 2 minutes, the readers at the same rate on `overview-10k`, the pool-timeout case. A manually started workflow `load-full.yml` runs the full profiles on a large runner.
-12. **Added runs** (PA-35; engineering defaults; on the sized stack with S48's compose profile `standby`, a synchronous standby): `locks`, the ledger service's held and waited times, recorded on non-live environments only, at 100 households a second; `nightcopy`, `upload` while S03's nightly copy runs; `trimwave`, every phone's check-in after the first marker, with the trim cap; `restorestorm`, a restore then 10,000 phones sending about 100,000 records again (a scaled run in S30 for the pilot, full here); `inboxstorm`, 10,000 inbox fetches in 60 seconds; `aged`, the `mixed` profile on a database aged with six months of by-products as the retention function leaves them, run for 8 hours with the API and worker memory sampled each minute; `deadlocks`, PostgreSQL's deadlock count read after every run.
+11. **CI.** `load-smoke` (S08) stays. It gates at 20 records a second for 2 minutes, and the highest rate reached is recorded and not gated (PA-49, as S08); the runs on the pre-loaded database prove the sustained target of 100 a second. A new job `load-smoke-extra` on every change to `server/app/modules/sync/`, `overview/`, `map/` or `core/db/`, and nightly: 1,000 check-ins in 2 minutes, the readers at the same rate on `overview-10k`, the pool-timeout case. A manually started workflow `load-full.yml` runs the full profiles on a large runner.
+12. **Added runs** (PA-35; engineering defaults; on the sized stack with S48's compose profile `standby`, a synchronous standby): `locks`, the ledger service's held and waited times, recorded on non-live environments only, at 100 households a second; `nightcopy`, `upload` while S03's nightly copy runs; `trimwave`, every phone's check-in after the first marker, with the trim cap; `restorestorm`, a restore then 10,000 phones sending about 100,000 records again (a scaled run in S30 for the pilot, full here); `inboxstorm`, 10,000 inbox fetches in 60 seconds; `aged`, the `mixed` profile on a database aged with six months of by-products as the retention function leaves them, run for 8 hours with the API and worker memory sampled each minute (its stand-in is a 2-hour aged run on profile `scaled`: PA-49); `deadlocks`, PostgreSQL's deadlock count read after every run.
 13. **Documents.** `ops/sizing.md` (the sizing record); `ops/runbooks/load-test-hosted.md`; `docs/test-records/load/` summaries; FIELD-VERIFICATION rows.
 
 ## Files and modules
@@ -124,7 +124,7 @@ None.
 | Seed refusal | Unit | `seed-phones` and `preload` refuse under the live setting |
 | Sizing check | Unit and `ops/smoke/run` | Fails when processes × pool + worker pool + 5 exceeds the limit |
 | Smoke levels | CI (`load-smoke`, `load-smoke-extra`) | S08's level holds; 1,000 check-ins and the readers meet the limits below |
-| Profile `scaled` | The stand-in for every full-size row: the same rates and the same error, p95, correctness and reconciliation limits, on S48's `analytics-1l` pre-loaded database on the standard CI runner; limits that depend on size (the two 4-hour rebuilds, the nightly jobs, the extract) are a thirtieth of the full-size ones. Results are marked `scaled`. | Each [X] row below passes against it |
+| Profile `scaled` | The stand-in for every full-size row: the same rates and the same error, p95, correctness and reconciliation limits, on S48's `analytics-1l` pre-loaded database on the standard CI runner; limits that depend on size (the two 4-hour rebuilds, the nightly jobs, the extract) are a thirtieth of the full-size ones. Runner: at least 4 processor cores, 16 GB memory and 20 GB free disk (engineering default). A smaller runner uses a smaller scale: rates, phones and rows are cut by one factor, which `tools/load/hardware` records with the results. Results are marked `scaled`. | Each [X] row below passes against it |
 | Sustained upload | `tools/load/run --profile upload` on the pre-loaded database | The criterion below |
 | Check-in hour | Profile `checkin` | As below |
 | Readers under load | Profile `readers` with `upload` | As below |
@@ -142,17 +142,17 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 
 | What goes wrong | What the system must do |
 | --- | --- |
-| A target is missed | The stage stays IMPLEMENTED; the fix is made and re-measured; the criterion is never weakened |
+| A target is missed | The fix is made and re-measured; the criterion is never weakened; one still missed on the stand-in with correct code is handled by rule 5 of ROADMAP's "How work proceeds" (PA-48) |
 | The pool is exhausted | 503 `try_later` within the pool timeout; phones wait and send again; nothing is lost |
 | The ledger lock is slow under load | `try_later(busy)` for that item (S08); the rest of the batch goes on |
 | The server is unavailable, then returns | Phones keep collecting; their random offsets spread the return; the step-up result shows the headroom |
 | The worker falls behind | `queue.delay` raises; figures show their true older time (S34) |
 | A rebuild exceeds 4 hours | Severity 2 fix before G2; the measured steps show where the time goes |
-| A fix needs a table reshaped | Raised as an open question for the owner, not worked around (Part 10, the rule for change) |
+| A fix needs a table reshaped | The additive option is taken (`.claude/rules/database.md`) and written in OPEN-QUESTIONS as a default for the owner; never worked around silently (Part 10, the rule for change; PA-48) |
 
 ## Acceptance criteria
 
-- [A] CI keeps S08's smoke level (200 records a second for 2 minutes, 0 errors, p95 under 1 second), and `load-smoke-extra` passes: 1,000 check-ins in 2 minutes and the readers on `overview-10k`, each with 0 server errors and p95 under 1 second.
+- [A] CI keeps S08's smoke level (20 records a second for 2 minutes, 0 errors, p95 under 1 second; the highest rate reached is recorded, not gated), and `load-smoke-extra` passes: 1,000 check-ins in 2 minutes and the readers on `overview-10k`, each with 0 server errors and p95 under 1 second.
 - [X] The pre-loaded database holds 30,00,000 people (±1 percent) and 6,00,000 households; after a restore from the cached dump the ledger head hash equals the recorded one and the chain verifies. Stand-in: profile `scaled` (see Tests); full size on a machine of the stated size or the hosted test environment by `load-test-hosted.md`. Gate G2.
 - [X] Sustained upload on the pre-loaded database with the stated limits: 100 records a second for 10 minutes (60,000 records); 0 server errors, 0 `try_later` answers, p95 under 1 second; afterwards 0 records lost, 0 doubled, reconciliation 0 differences. Stand-in: profile `scaled` (see Tests); full size on a machine of the stated size or the hosted test environment by `load-test-hosted.md`. Gate G2.
 - [X] Check-in hour: 10,000 of 10,000 phones check in within 60 minutes, one in ten of them twice, with the evening burst; 0 server errors; p95 under 1 second; 10,000 `device_report` rows at the end, one per phone (PA-32). Stand-in: profile `scaled` (see Tests); full size on a machine of the stated size or the hosted test environment by `load-test-hosted.md`. Gate G2.
@@ -179,7 +179,7 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 - [X] Restore storm, full: 10,000 phones send about 100,000 records again within 3 hours; 0 lost, 0 doubled. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
 - [X] Inbox storm: 10,000 fetches in 60 seconds with the 95th percentile under 2 seconds. Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
 - [A] PostgreSQL counts 0 deadlocks after every run of this stage, the scaled runs in CI included (PA-35; required before gate G1 through S02's and S08's lock-order tests).
-- [X] The 8-hour run on the aged database meets every limit above, and API and worker memory in the last hour is within 10 percent of the first (flat). Stand-in: profile `scaled` with `standby`; full size as above. Gate G2.
+- [X] The 8-hour run on the aged database meets every limit above, and API and worker memory in the last hour is within 10 percent of the first (flat). Stand-in: a 2-hour aged run on profile `scaled` with `standby`, with the same memory rule (PA-49); the 8-hour run at full size as above. Gate G2.
 
 ## Completion conditions
 
@@ -226,6 +226,7 @@ Fixtures: `analytics-30l` (S48 recipe) and its cached dump; `overview-10k` (S34)
 
 Session log (newest first):
 
+- 2026-12-22: sign-off review (PA-48, PA-49): 2-hour aged stand-in, smoke gate at 20 a second, runner size stated.
 - 2026-12-21, planning session, no code: the desk loop added earlier today (scope, profile `desk`, test and criterion) moved to S70, which runs it on the hosted environment, so this first-release stage is again as approved (owner's message of 2026-12-21 18:44). That criterion had no result.
 - 2026-12-21, planning session, no code: changed by the owner's decisions of 2026-12-21: the check-in hour counts one report row per phone, with one phone in ten checking in twice so that the replacement is tested (PA-32).
 - 2026-12-21, planning session, no code: updated for PA-33, PA-35 (owner's decisions of 2026-12-21): percentiles, lock, copy, trim, restore, inbox, aged, deadlock runs. Nine criteria appended.

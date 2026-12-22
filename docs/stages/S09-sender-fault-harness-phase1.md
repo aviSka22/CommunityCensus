@@ -48,7 +48,7 @@ Reached through them: S06 (record store, `readRevision`, `countWaiting`, the `re
 | The reference phone and a tester (Part 18 "Depends on") | The CI emulator and simulator; [F] rows for a person |
 | A test server real phones can reach (D14) | The compose stack on a laptop on the same Wi-Fi, with fault switches |
 | A real SMS for the tester's sign-in | The stand-in code read with `otp-peek`; the real SMS is S05's [X] row |
-| Live receipt public keys (D6) | Keys made in each CI run, passed to the build; the production list stays empty until G1 |
+| Live receipt public keys (D6) | Keys made in each CI run, passed to the build; a kept build takes the fixed test-only pair of activity 12 (PA-49); the production list stays empty until G1 |
 | Kannada wording (OQ-16) | Written in the session, marked awaiting review |
 
 ## Read first
@@ -60,21 +60,23 @@ Reached through them: S06 (record store, `readRevision`, `countWaiting`, the `re
 ## Implementation activities
 
 1. **Phone migration to structure version 2** through S06's runner: `sync_attempt`; `phone_status` keys `ledger_epoch` (absent means 1), `failed_receipts`, `last_sync_at`, `last_sync_result`.
-2. **Trusted keys** `apps/mobile/src/services/sync/keys.ts`: a list of `{key_id, public_key}` from the build's configuration (`RECEIPT_PUBLIC_KEYS`), current and spare. Development and CI builds take the stack's pair; the production variant reads `apps/mobile/config/receipt-keys.production.json`, empty until G1.
+2. **Trusted keys** `apps/mobile/src/services/sync/keys.ts`: a list of `{key_id, public_key}` from the build's configuration (`RECEIPT_PUBLIC_KEYS`), current and spare. Development and CI builds take the stack's pair, and a kept build the fixed test-only pair of activity 12; the production variant reads `apps/mobile/config/receipt-keys.production.json`, empty until G1.
 3. **Receipt checks** `receipt-check.ts`: all of section 5, in this order: `record_id` is the record's own; `payload_hash` equals the stored hash of a retained revision and `rev` is that revision's number; the key ID is trusted and the Ed25519 signature verifies over S08's signed text; `ledger_epoch` is the phone's (S17 adds the floor rule for an older epoch, sync-protocol section 5; a newer one fails until the phone has applied its resend instruction). Each failure has a code.
 4. **Sender** `sender.ts` with a `Transport` port, `runOnce(memberId)`: take up to 20 Saved records, oldest first, latest revision each; send with the session; on 403 `member_switched_off`, `phone_replaced` or `phone_lost` send the same batch again with the upload credential alone; on 401 after the client's one refresh, stop with `sign_in_needed`. For each answer: `received`, `held` or `already_held` with a passing receipt moves the record, in one exclusive transaction, to Received (or Held when the answer, or `original_answer`, is held), storing the receipt, `received_rev` and `hold_reason`; a receipt matching an earlier revision than the latest also sets `change_not_sent`. A failed check adds one to `failed_receipts`; `try_later`, a timeout (30 seconds), an error or an unreadable reply leaves every record of the batch Saved. Continue while a batch fully succeeds and records wait. Every attempt is written to `sync_attempt`.
 5. **Triggers**: app opened or brought to the front, after a Save, and Sync now; only with a signed-in member or a credential fallback in force; a second trigger during a run is ignored.
-6. **Minimal Home additions**: Sync now and one status line (Sending now; All sent; n not yet sent; n need attention; Sign in again to send, opening S05's sign-in).
+6. **Minimal Home additions**: Sync now and one status line (Sending now; All sent; n not yet sent; held families count as sent, PA-34; Sign in again to send, opening S05's sign-in).
 7. **Server fault switches** `server/app/modules/sync/faults.py` and `PUT /v1/test/faults` (below). They exist only when the environment is development or test and `FAULT_SWITCHES_ENABLED` is true; live refuses to start with the flag.
 8. **Tier 1 harness** `tools/fault-injection/`: a Node runner using S06's Node adapter, the real sender and a fetch transport with client faults (no connection, cut before the reply, timeout, partial reply), against the compose stack; one named test per row under Tests; a CI job `sync-faults` on every change to storage or sync.
 9. **Tier 2 flows** on the emulator and simulator: Maestro with `adb` force-stop and aeroplane mode, below.
 10. **Recorder and replay**: server middleware `server/app/core/testing/recorder.py`, on only with `REQUEST_RECORDER_DIR` set (refused on live); it saves method, path, body and client headers, with tokens, the credential and codes removed. `tools/fixtures/replay` seeds members and devices with the fixture's IDs, gives them fresh sessions and credentials, replays, and checks each answer's kind and stored hash. Fixtures in `server/tests/fixtures/requests/phase-1/`; CI replays every archived set on every change.
 11. **Self-check screen** `apps/mobile/src/dev/self-check/`, grown from S01's toolchain check, in development and preview only: toolchain lines; build, variant and embedded key IDs; the four timings (app open from process start to Home, Add household, step change, Save; median of the last 10); Ed25519 verification time (median of 100 over S08's vectors) and the vectors' pass count; counts per state and hashes verified; "Enter 20 households" (fixture `phase1-households-20` through the flow service); "Send now and report" (received, held, failed checks). Keys under `selfcheck.*`, both languages.
 12. **Phase-gate run and tag**: on one commit, every suite of S01 to S09 on the emulator and simulator, then the acceptance run; tag `phase-1`; attach the preview APK (release configuration), the simulator build, `SHA256SUMS`, `build-info.json` (commit, versions, receipt key IDs) and the request fixtures as CI release assets until S29's archive takes them.
+    - **Fixed test-only keys** (PA-49). `phase-1` and every later kept test build trust one fixed receipt key pair and one fixed certificate authority, so a kept build can still talk to a test server in any later run. Both are committed, private halves included, as published test vectors in `data/reference/test-only-keys/` (engineering default) and are on the secret scan's allow list by exact path and hash. They are not real keys: CLAUDE.md rule 4 is about real ones. The receipt key's public half is added to S08's `test-public-keys.json`, so live refuses to start with it, and no production build trusts either.
 13. **Records** in `docs/test-records/phase-1/`: `acceptance.md`, `receipt-review.md`, `loss-paths.md`.
 
 ## Files and modules
 
+- `data/reference/test-only-keys/` (activity 12).
 - `apps/mobile/src/services/sync/` (`sender.ts`, `receipt-check.ts`, `keys.ts`, `transport.ts`, `triggers.ts`, tests); `src/storage/migrations/0002-sync-attempt.ts`; `src/screens/home/` (additions); `src/dev/self-check/`; `apps/mobile/config/receipt-keys.production.json`; `src/i18n/en.json`, `kn.json`.
 - `server/app/modules/sync/faults.py`, `server/app/core/testing/recorder.py`, `server/tests/fixtures/requests/phase-1/`.
 - `tools/fault-injection/` (`runner/`, `transport-faults.ts`, `suite/`, `compare`), `tools/fixtures/replay`; Maestro flows `phase1-end-to-end`, `kill-during-upload`, `network-lost-during-upload`; `.github/workflows/ci.yml` (jobs `sync-faults`, `fixture-replay`, the tag job); `docs/test-records/phase-1/`.
@@ -98,7 +100,7 @@ No other route changes. The phone sends S08's request unchanged.
 
 ## UI and UX
 
-**Home (minimal, S07), changed.** Works offline (W). Sync now is a secondary button under Add household. The status line follows design-system section 6: "Sending now" while a request is in flight; "All sent"; "3 families not yet sent"; "2 families need attention" (Held); "Sign in again to send", with a button to S05's sign-in. Offline: the quiet strip, and Sync now says it needs network. Error: "Could not send. Your families are safe on this phone." with Try again. Keys under `home.sync.*`.
+**Home (minimal, S07), changed.** Works offline (W). Sync now is a secondary button under Add household. The status line follows design-system section 6: "Sending now" while a request is in flight; "All sent"; "3 families not yet sent"; held families are counted as sent, because "Sent, with your leader" asks nothing of the collector (PA-34); "Sign in again to send", with a button to S05's sign-in. Offline: the quiet strip, and Sync now says it needs network. Error: "Could not send. Your families are safe on this phone." with Try again. Keys under `home.sync.*`.
 
 **Self-check** is a test-build tool, not a member screen: not in the screen map; it uses S04's components and the language files.
 
@@ -123,7 +125,7 @@ Tier 1 (`tools/fault-injection/suite/`, against the compose stack; fixture `phas
 | `cut-after-7-answers` | Partial reply: all stay Saved; resend gives 7 `already_held` and 13 `received`; 20 Received |
 | `receipt-bad-signature`, `-wrong-hash`, `-wrong-id`, `-unknown-key`, `-old-epoch` | 0 Received; `failed_receipts` rises by the count; records sent again later |
 | `receipt-spare-key` | Received |
-| `held-on-credential` | `member_switched_off`, then credential alone: Held with `no_live_sign_in` |
+| `held-on-credential` | `member_switched_off`, then credential alone: Held with `member_inactive` |
 | `kill-during-upload` | Child process killed at a random moment of a run, 100 runs: 0 lost, 0 doubled |
 | `kill-during-receipt-write` | Killed while receipts are written, 100 runs: each record Received with its receipt or Saved |
 
@@ -167,10 +169,11 @@ This stage:
 - [A] The `phase-1` tag carries the APK, the simulator build, `SHA256SUMS`, `build-info.json` and the fixtures, and the checksums verify.
 - [F] On the reference phone, release configuration: the app opens in under 3 seconds (median of 10, self-check), and the Ed25519 verification time is recorded. The other three timings are S07's [F] rows, measured on the same screen.
 - [F] The technical lead (D6) reads `receipt-review.md` and signs it before G1.
+- [A] The kept `phase-1` build trusts exactly the committed test-only receipt key and certificate authority: against a stack started in a later CI run with them, 1 household ends Received; live refuses to start with that receipt key (PA-49).
 
 ## Completion conditions
 
-- **The receipt design is reviewed line by line** (Part 18, Stage 1, "Before moving on"): `receipt-review.md` is written by a session that did not write S08's or this stage's code. One line each for the four conditions of Part 8, every receipt field, the signed text, the key-ID rule, key custody, every step of S08's item handling, every check of section 5, every answer, the held mark lying outside the signature, the epoch, the spare: where it is in the code, which test proves it, and a verdict. Every finding is fixed or recorded in OPEN-QUESTIONS.
+- **The receipt design is reviewed line by line** (Part 18, Stage 1, "Before moving on"): `receipt-review.md` is written by a fresh subagent or a new session that has not edited the files of S08 or of this stage; the session log names it (PA-49). One line each for the four conditions of Part 8, every receipt field, the signed text, the key-ID rule, key custody, every step of S08's item handling, every check of section 5, every answer, the held mark lying outside the signature, the epoch, the spare: where it is in the code, which test proves it, and a verdict. Every finding is fixed or recorded in OPEN-QUESTIONS.
 - **No known way to lose a saved record**: `loss-paths.md` lists every row of Part 8's failure table and sync-protocol section 9 with the test that covers it, the later stage that covers it, or "cannot be designed away" (uninstall, a lost phone) with its safeguards. The case of a file that cannot be opened (key missing, or file damaged) is written as PA-47 decides it: S06's tests prove that the file is set aside unchanged and collection carries on; S16 and S17 cover its sending when it opens again and its report. Records never sent from a file whose key never returns cannot be saved by any design; the paper tally is the safeguard. No row is open without a named stage.
 - `acceptance.md` has one result line for every item of Part 18, Stage 1, from "Tests" to "Before moving on", with command and run, or the FIELD-VERIFICATION row.
 
@@ -222,6 +225,8 @@ This stage:
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
-Session log (newest first): none yet.
+Session log (newest first):
+
+- 2026-12-22: sign-off review (PA-49): fixed test-only keys for kept builds, held wording, who reviews receipts.
 - 2026-12-22: updated for PA-47 (owner's decisions of 2026-12-22): the loss-paths line for a file that cannot be opened.
 - 2026-12-21: updated for PA-34 (owner's decisions of 2026-12-21): the expired-session behaviour here is replaced by S16.
