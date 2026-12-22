@@ -264,6 +264,12 @@ class OperatorSettings(Declaring):
     ]
 
 
+class FormSettings(OperatorSettings):
+    """What the commands of the form read. Live has rules of its own for them."""
+
+    environment: Annotated[Environment, Declared("ENVIRONMENT", required=True)]
+
+
 class StandinSettings(Declaring):
     """What reads the stand-in's messages. On live it is refused with its folder's name."""
 

@@ -27,6 +27,8 @@ class Kind(Enum):
     FLAG = "flag"
     SETTING = "setting"
     KEYED_HASH = "keyed hash"
+    # Of a text that everybody may read. Never of a number, a name or a record.
+    PUBLIC_HASH = "public hash"
     ROUTE = "route"
 
     def fits(self, value: object) -> bool:
@@ -47,6 +49,7 @@ _FORMS = {
     Kind.CODE: re.compile(r"[a-z][a-z_]*(\.[a-z_]+)*"),
     Kind.ROUTE: re.compile(r"/v1(/[a-z0-9_-]+|/\{[a-z_]+\})*"),
     Kind.KEYED_HASH: re.compile(r"[0-9a-f]{64}"),
+    Kind.PUBLIC_HASH: re.compile(r"[0-9a-f]{64}"),
 }
 
 
@@ -73,6 +76,13 @@ _ACTIONS = (
     Action("device.bound"),
     Action("device.credential_issued"),
     Action("device.replaced"),
+    Action("form.test_group_changed", {"in_group": Kind.FLAG}),
+    Action(
+        "form.version_loaded",
+        {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH, "status": Kind.CODE},
+    ),
+    Action("form.version_published", {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH}),
+    Action("form.version_withdrawn", {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH}),
     Action("member.created"),
     Action("ops.used", {"command": Kind.CODE}),
     Action("otp.failed", {"number": Kind.KEYED_HASH}),
