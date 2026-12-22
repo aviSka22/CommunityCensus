@@ -1,0 +1,271 @@
+/** @jest-environment node */
+import { copyFileSync, readdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
+
+import { openStoreOn } from '@/services/record-store/testing';
+import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
+
+import { openCopyToSearch } from './file';
+import { APP_LIST, carriedList, FakePlaces, listIn, startPlaces, updateFrom } from './testing';
+
+const COPY = 'places.db';
+const FIRST = carriedList();
+const versioned = (version: number, ...more: readonly string[]) =>
+  carriedList(`UPDATE place_meta SET version = ${version}`, ...more);
+/** The same list later: a village in it has another name. */
+const SECOND = versioned(2, `UPDATE place SET name_en = 'Second' WHERE name_en = 'Bellipura'`);
+const OTHER_LIST = carriedList(`UPDATE place_meta SET list_id = 'karnataka-1'`);
+
+const mysuru = new FakePlaces(FIRST).named('Mysuru');
+const heldOn = (phone: PhoneFolder) => listIn(phone.path(COPY));
+/** The names in the folder. SQLite leaves a log beside a file that is open. */
+const filesOn = (phone: PhoneFolder) =>
+  readdirSync(phone.folder)
+    .filter((name) => !/-(wal|shm)$/.test(name))
+    .sort();
+/** What an app writes, from its start until it can answer. */
+async function stepsOf(phone: PhoneFolder, carried: string) {
+  const steps: string[] = [];
+  phone.fault = (step) => void steps.push(step);
+  const about = await startPlaces(phone, carried).about();
+  phone.fault = () => undefined;
+  return { about, steps };
+}
+
+describe('the copy that is searched', () => {
+  it('is the list of the app, brought out once', async () => {
+    const phone = new PhoneFolder();
+    const first = await stepsOf(phone, FIRST);
+    expect(first.about).toEqual({
+      ...{ listId: 'synthetic-1', version: 1 },
+      count: listIn(FIRST).places.length,
+    });
+    expect(first.steps.filter((step) => step.startsWith('bring'))).toHaveLength(1);
+    expect(heldOn(phone)).toEqual(listIn(FIRST));
+    expect(filesOn(phone)).toEqual([expect.stringMatching(/^places\.compared-/), COPY]);
+
+    const later = await stepsOf(phone, FIRST);
+    expect(later.about).toEqual(first.about);
+    expect(later.steps.filter((step) => !/^places\.db: (PRAGMA|SELECT)/.test(step))).toEqual([
+      'open places.db',
+    ]);
+  });
+
+  it('is opened by the first who asks, and once for all who ask together', async () => {
+    const phone = new PhoneFolder();
+    const places = startPlaces(phone, FIRST);
+    expect(filesOn(phone)).toEqual([]);
+    const opened: string[] = [];
+    phone.fault = (step) => void (step === `open ${COPY}` && opened.push(step));
+    const answers = await Promise.all([places.get(mysuru.id), places.about(), places.about()]);
+    expect(answers[0]?.names.en).toBe('Mysuru');
+    expect(opened).toHaveLength(1);
+  });
+
+  it('cannot be changed by who searches', async () => {
+    const phone = new PhoneFolder();
+    const parts = { ...phone.parts(), carried: phone.carrying(FIRST) };
+    const connection = await openCopyToSearch(parts);
+    await expect(connection.run('UPDATE place_meta SET version = 9')).rejects.toThrow('storage');
+    await connection.close();
+    expect(heldOn(phone).version).toBe(1);
+  });
+});
+
+describe('an app that is installed over another one', () => {
+  it('brings its list where that is later, and where it is another list', async () => {
+    for (const next of [SECOND, OTHER_LIST]) {
+      const phone = new PhoneFolder();
+      await startPlaces(phone, FIRST).about();
+      const { about, steps } = await stepsOf(phone, next);
+      expect({ ...listIn(next), count: about.count }).toMatchObject(about);
+      expect(steps.filter((step) => step.startsWith('bring'))).toHaveLength(1);
+      expect(heldOn(phone)).toEqual(listIn(next));
+      // The mark of the app before is gone with its list.
+      expect(filesOn(phone)).toHaveLength(2);
+    }
+  });
+
+  it.each([
+    ['an earlier one', FIRST],
+    ['the same one again', versioned(2, `UPDATE place SET name_en = 'Not this' WHERE row_id = 1`)],
+  ])('leaves what was fetched since, where its list is %s', async (_which, carried) => {
+    const phone = new PhoneFolder();
+    const places = startPlaces(phone, FIRST);
+    const server = new FakePlaces(FIRST);
+    server.load([{ id: server.named('Bellipura').id, name_en: 'Fetched' }]);
+    await updateFrom(server, places);
+    const before = heldOn(phone);
+    expect(before.places.map((place) => place.name_en)).toContain('Fetched');
+
+    await startPlaces(phone, carried).about();
+    expect(heldOn(phone)).toEqual(before);
+    // It is not brought out again to be compared.
+    const { steps } = await stepsOf(phone, carried);
+    expect(steps.filter((step) => step.startsWith('bring'))).toEqual([]);
+  });
+
+  it('brings its list where it cannot read the tables of the other app', async () => {
+    const phone = new PhoneFolder();
+    copyFileSync(versioned(7, 'PRAGMA user_version = 2', 'DROP TABLE place'), phone.path(COPY));
+    expect(await startPlaces(phone, FIRST).about()).toMatchObject({ version: 1 });
+  });
+});
+
+describe('a copy that is damaged', () => {
+  const spoil: Record<string, (path: string) => void> = {
+    'is no database': (path) => writeFileSync(path, 'No list of places.'.repeat(1000)),
+    'is empty': (path) => truncateSync(path),
+    'is cut short': (path) => truncateSync(path, 8192),
+    'has no version': (path) => copyFileSync(carriedList('DELETE FROM place_meta'), path),
+  };
+  it.each(Object.keys(spoil))('is replaced where it %s', async (how) => {
+    const phone = new PhoneFolder();
+    await startPlaces(phone, FIRST).about();
+    const later = phone.twin();
+    spoil[how]?.(later.path(COPY));
+    const places = startPlaces(later, FIRST);
+    expect((await places.get(mysuru.id))?.names.en).toBe('Mysuru');
+    expect(heldOn(later)).toEqual(listIn(FIRST));
+  });
+
+  it('is replaced when that shows only in the middle of a question', async () => {
+    const phone = new PhoneFolder();
+    const places = startPlaces(phone, FIRST);
+    await places.about();
+    let isDamaged = true;
+    phone.fault = (step) => {
+      if (step === `bring places.new.db`) isDamaged = false;
+      else if (isDamaged) failing(/place_word/, 11)(step);
+    };
+    const search = () => places.search('mys', { level: 'taluk', language: 'en' });
+    // Two who type at once both get their answer from the one new copy.
+    const found = await Promise.all([search(), search()]);
+    expect(found.map(({ places: rows }) => rows.map(({ names }) => names.en))).toEqual([
+      ['Mysuru'],
+      ['Mysuru'],
+    ]);
+    expect(isDamaged).toBe(false);
+    expect(heldOn(phone)).toEqual(listIn(FIRST));
+  });
+
+  it('is not asked without an end, where the list of the app has the same fault', async () => {
+    const phone = new PhoneFolder();
+    const places = startPlaces(phone, FIRST);
+    let brought = 0;
+    phone.fault = (step) => {
+      if (step.startsWith('bring')) brought += 1;
+      failing(/FROM place_word/, 11)(step);
+    };
+    await expect(places.search('', { level: 'taluk', language: 'en' })).rejects.toThrow(
+      'unreadable',
+    );
+    expect(brought).toBe(2);
+  });
+
+  it('takes nothing of a member with it', async () => {
+    const phone = new PhoneFolder();
+    const { member } = await openStoreOn(phone);
+    await member.database.close();
+    await startPlaces(phone, FIRST).about();
+    const others = ({ look }: PhoneFolder) =>
+      Object.entries(look.call(phone)).filter(([name]) => !name.startsWith('places.'));
+    const before = others(phone);
+    expect(before.length).toBeGreaterThan(1);
+    writeFileSync(phone.path(COPY), 'x');
+    await startPlaces(phone, SECOND).about();
+    expect(others(phone)).toEqual(before);
+  });
+});
+
+describe('a trouble that passes', () => {
+  it('leaves the copy as it is, and the next question is answered', async () => {
+    const phone = new PhoneFolder();
+    const server = new FakePlaces(FIRST);
+    server.load([{ id: server.named('Bellipura').id, name_en: 'Fetched' }]);
+    await updateFrom(server, startPlaces(phone, FIRST));
+    const before = heldOn(phone);
+    for (const step of [/^open places\.db/, /FROM place_meta/, /WHERE p\.id/]) {
+      const places = startPlaces(phone, FIRST);
+      phone.fault = failing(step);
+      await expect(places.get(mysuru.id)).rejects.toThrow('storage failed');
+      phone.fault = () => undefined;
+      expect(await places.get(mysuru.id)).not.toBeNull();
+      expect(heldOn(phone)).toEqual(before);
+    }
+  });
+
+  it('on a full phone, the list that is there goes on until there is room for the later one', async () => {
+    const phone = new PhoneFolder();
+    await startPlaces(phone, FIRST).about();
+    phone.fault = failing(/^bring/, 13);
+    expect(await startPlaces(phone, SECOND).about()).toMatchObject({ version: 1 });
+    phone.fault = () => undefined;
+    expect(await startPlaces(phone, SECOND).about()).toMatchObject({ version: 2 });
+  });
+
+  it('where there is no list yet, nobody is told that there are no places', async () => {
+    const phone = new PhoneFolder();
+    const places = startPlaces(phone, FIRST);
+    phone.fault = failing(/^bring/, 13);
+    await expect(places.search('', { level: 'district', language: 'en' })).rejects.toThrow('full');
+    phone.fault = () => undefined;
+    expect((await places.search('', { level: 'district', language: 'en' })).places).toHaveLength(3);
+  });
+});
+
+/** Half of the file is there when the app is ended in the middle of the copying. */
+const endInTheMiddle = (phone: PhoneFolder, carried: string) => (step: string) => {
+  if (!step.startsWith('bring ')) return;
+  const bytes = readFileSync(carried);
+  writeFileSync(phone.path(step.slice(6)), bytes.subarray(0, bytes.length / 2));
+};
+
+describe('wherever the app is ended while the list comes', () => {
+  it.each([
+    ['for the first time', null, SECOND],
+    ['in the place of an earlier one', FIRST, SECOND],
+    ['in the place of another list', OTHER_LIST, SECOND],
+    ['to be compared with a later one', SECOND, FIRST],
+  ])('%s, the next start has a whole one', async (_when, before, carried) => {
+    const start = new PhoneFolder();
+    if (before !== null) await startPlaces(start, before).about();
+    const settled = start.twin();
+    await startPlaces(settled, carried).about();
+    const { listId, version, places } = heldOn(settled);
+
+    let kills = 0;
+    for (let at = 1; ; at += 1) {
+      const phone = start.twin();
+      let steps = 0;
+      phone.fault = (step) => {
+        steps += 1;
+        if (steps < at) return;
+        endInTheMiddle(phone, carried)(step);
+        phone.kill();
+      };
+      const isOver = await startPlaces(phone, carried)
+        .about()
+        .then(
+          () => true,
+          (error: unknown) => {
+            if (!(error instanceof Killed)) throw error;
+            return false;
+          },
+        );
+      phone.fault = () => undefined;
+      await startPlaces(phone, carried).about();
+      expect(heldOn(phone)).toMatchObject({ listId, version, places });
+      expect(filesOn(phone)).toEqual(filesOn(settled));
+      if (isOver) break;
+      kills += 1;
+    }
+    expect(kills).toBeGreaterThan(10);
+  });
+});
+
+it('holds every place of the list that this checkout carries', async () => {
+  const phone = new PhoneFolder();
+  const { version, count } = await startPlaces(phone, APP_LIST).about();
+  expect(version).toBe(1);
+  expect(count).toBeGreaterThan(30_000);
+});
