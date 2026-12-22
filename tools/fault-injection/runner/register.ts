@@ -88,6 +88,8 @@ export const register = {
   /** What a leader does from S22, and what only time does. */
   change: (memberId: string, to: 'switched_off' | 'session_run_out') =>
     ask<object>({ ask: to, member_id: memberId }),
+  /** Two more versions of the form, both of which have started. The second is withdrawn again. */
+  addForms: () => ask<{ in_use: number; withdrawn: number }>({ ask: 'forms' }),
   /**
    * The server stops in the middle of this phone's batch until `letGo`: so many records are
    * stored, and the next one waits for the ledger.

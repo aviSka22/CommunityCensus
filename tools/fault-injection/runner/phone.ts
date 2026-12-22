@@ -42,6 +42,7 @@ interface Running {
 export interface Answered {
   readonly record_id: string;
   readonly answer: string;
+  readonly reason?: string;
   readonly receipt?: Receipt;
 }
 export type Counts = Readonly<Record<string, number>>;
@@ -195,10 +196,10 @@ export class TestPhone {
   }
 
   /** Every answer through the draft and then Save, as the form does it. */
-  async save(households: readonly Household[]): Promise<void> {
+  async save(households: readonly Household[], formVersion = 1): Promise<void> {
     const { store } = this.app;
     for (const { at_home: atHome, place, answers } of households) {
-      const { recordId, createdAt: at } = await store.createDraft(1, 'meeting');
+      const { recordId, createdAt: at } = await store.createDraft(formVersion, 'meeting');
       await store.putProgress(recordId, { atHome, consentAt: at });
       for (const [code, answer] of Object.entries(answers)) {
         await store.putAnswer(recordId, null, code, answer);

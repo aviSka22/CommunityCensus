@@ -8,6 +8,7 @@ It reads one question a line, as JSON, and writes one answer a line:
   {"ask": "phone"}                                     a new member, signed in on a phone
   {"ask": "switched_off", "member_id": ...}            what a leader does from S22
   {"ask": "session_run_out", "member_id": ...}         what only time does
+  {"ask": "forms"}                                     two more versions of the form
   {"ask": "hold_ledger", "device_id": ...}             the server stops in the middle of a batch
   {"ask": "let_go"}                                    and can go on
   {"ask": "compare", "device_id": ..., "records": []}  what is not as it has to be on both sides
@@ -22,6 +23,7 @@ import secrets
 import sys
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
@@ -33,11 +35,14 @@ from app.core.db import make_engine, transaction
 from app.core.instants import as_utc_text
 from app.core.receipt_key import key_id_of, public_half, receipt_key
 from app.core.settings import ConfigTable
+from app.modules.forms.publish import load, publish, withdraw
+from app.modules.forms.review import Review
 from app.modules.ledger.verify import verify_chain, verify_submissions
 from app.modules.people.add_member import add_member
 from app.modules.signin.devices import Findings, Held, Phone, bind_device
 from app.modules.signin.sessions import SessionService, no_roles, start_session
 from app.modules.sync.receipts import signed_text
+from tests.forms.samples import next_after
 
 type Json = dict[str, Any]
 
@@ -48,6 +53,7 @@ _CHANGES = {
     "switched_off": text("UPDATE member SET state = 'switched_off' WHERE id = :id"),
     "session_run_out": text("UPDATE session SET access_expires_at = now() WHERE member_id = :id"),
 }
+_NEWEST_FORM = text("SELECT definition_text FROM form_version ORDER BY version_no DESC LIMIT 1")
 # As the server does it for every record that it stores.
 _HOLD_LEDGER = text("SELECT 1 FROM ledger_head WHERE id = 1 FOR UPDATE")
 _STORED_SO_FAR = text("SELECT count(*) FROM submission WHERE device_id = :device_id")
@@ -86,6 +92,22 @@ def new_phone(engine: Engine, sessions: SessionService) -> Json:
         "refresh_token": tokens.refresh_token,
         "upload_credential": device.upload_credential,
     }
+
+
+def add_forms(engine: Engine) -> Json:
+    """As if the team had gone on without the phones: both versions started yesterday, and the
+    second has been withdrawn since."""
+    now = datetime.now(UTC)
+    loaded_at, starts_at = now - timedelta(days=3), now - timedelta(days=1)
+    numbers = []
+    with transaction(engine) as db:
+        for _ in range(2):
+            file = next_after(db.execute(_NEWEST_FORM).scalar_one().encode())
+            number = load(db, file, live=False, review=Review({}, {}), now=loaded_at).number
+            publish(db, number, starts_at, live=False, lead_hours=48, now=loaded_at)
+            numbers.append(number)
+        withdraw(db, numbers[1], now=now)
+    return {"in_use": numbers[0], "withdrawn": numbers[1]}
 
 
 def hold_ledger(db: Connection, device_id: str) -> int:
@@ -203,6 +225,8 @@ def main() -> None:
                     with transaction(engine) as db:
                         db.execute(_CHANGES[change], {"id": asked["member_id"]})
                     answer = {}
+                case "forms":
+                    answer = add_forms(engine)
                 case "hold_ledger":
                     with engine.connect() as db:
                         stored = hold_ledger(db, asked["device_id"])
