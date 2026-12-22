@@ -2,9 +2,9 @@
 
 from collections.abc import Mapping
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
-from app.core.config.settings import Settings, declared_settings
+from app.core.config.settings import Declaring, Settings, declared_settings
 
 
 class ConfigurationError(Exception):
@@ -20,7 +20,7 @@ def load_settings(environ: Mapping[str, str]) -> Settings:
     return load(Settings, environ)
 
 
-def load[S: BaseModel](model: type[S], environ: Mapping[str, str]) -> S:
+def load[S: Declaring](model: type[S], environ: Mapping[str, str]) -> S:
     """Check every declared setting. A setting that is present but empty counts as not set."""
     declared = declared_settings(model)
     given = {
@@ -31,6 +31,10 @@ def load[S: BaseModel](model: type[S], environ: Mapping[str, str]) -> S:
         for field, flags in declared.items()
         if flags.required and field not in given
     ]
+    problems += [
+        f"{name} may not be given here." for name in model.never_given if environ.get(name)
+    ]
+    problems += model.disagreements(given)
     if given.get("environment") == "live":
         problems += [
             f"{declared[field].name} is for development only and may not be set on live."

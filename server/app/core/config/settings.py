@@ -1,12 +1,15 @@
 """Every setting of the server, declared once with its type and its three flags."""
 
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from pathlib import Path
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr
 
 type Environment = Literal["development", "test", "live"]
 type LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
+type FileStoreKind = Literal["local", "s3"]
 
 
 def _is_postgres(address: SecretStr) -> SecretStr:
@@ -17,6 +20,19 @@ def _is_postgres(address: SecretStr) -> SecretStr:
 
 
 _POSTGRES = AfterValidator(_is_postgres)
+
+
+def _is_http(address: str | None) -> str | None:
+    if address is not None and not address.startswith(("https://", "http://")):
+        raise ValueError("not a web address")
+    return address
+
+
+_HTTP = AfterValidator(_is_http)
+# A person's own account name; the audit trail keeps it.
+_ACCOUNT_NAME = Field(pattern=r"^[a-z][a-z0-9._-]{1,62}$")
+# An optional secret is empty when it is not set, so that a secret is always a SecretStr.
+_NOT_SET = SecretStr("")
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,14 +50,31 @@ class Declared:
     development_only: bool = False
 
 
-class _Declaring(BaseModel):
+class Declaring(BaseModel):
     """The checked settings of one program. Its name goes into ``ops/env/`` too."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
 
+    # Names that a program must not be given at all.
+    never_given: ClassVar[Collection[str]] = ()
 
-class Settings(_Declaring):
+    @classmethod
+    def disagreements(cls, _given: Mapping[str, str]) -> list[str]:
+        """What is wrong between settings that are each right, by field name. No value in it."""
+        return []
+
+
+_FILE_STORE = ("file_store_endpoint", "file_store_access_key", "file_store_secret_key")
+_OFFSITE = (
+    "offsite_endpoint", "offsite_access_key", "offsite_secret_key", "backup_public_key",
+    "backup_scratch_dir",
+)  # fmt: skip
+
+
+class Settings(Declaring):
     """What the API and the worker read. Add a setting here; nowhere else."""
+
+    never_given: ClassVar[Collection[str]] = ("DATABASE_URL_RELEASE", "DATABASE_URL_ADMIN")
 
     environment: Annotated[Environment, Declared("ENVIRONMENT", required=True)]
     database_url_app: Annotated[
@@ -58,11 +91,55 @@ class Settings(_Declaring):
     db_pool_worker: Annotated[int, Declared("DB_POOL_WORKER"), Field(ge=1, le=100)] = 10
     api_host: Annotated[str, Declared("API_HOST")] = "127.0.0.1"
     api_port: Annotated[int, Declared("API_PORT"), Field(ge=1, le=65535)] = 8000
+    tls_key_file: Annotated[Path | None, Declared("TLS_KEY_FILE")] = None
+    tls_cert_file: Annotated[Path | None, Declared("TLS_CERT_FILE")] = None
+    # With the kind "local" the bucket is a folder, and the other three are not used.
+    file_store_kind: Annotated[FileStoreKind, Declared("FILE_STORE_KIND", required=True)]
+    file_store_bucket: Annotated[str, Declared("FILE_STORE_BUCKET", required=True)]
+    file_store_endpoint: Annotated[str | None, Declared("FILE_STORE_ENDPOINT"), _HTTP] = None
+    file_store_access_key: Annotated[SecretStr, Declared("FILE_STORE_ACCESS_KEY", secret=True)] = (
+        _NOT_SET
+    )
+    file_store_secret_key: Annotated[SecretStr, Declared("FILE_STORE_SECRET_KEY", secret=True)] = (
+        _NOT_SET
+    )
+    # Without a bucket there is no nightly copy. With one, the five below are needed too.
+    offsite_bucket: Annotated[str | None, Declared("OFFSITE_BUCKET")] = None
+    offsite_endpoint: Annotated[str | None, Declared("OFFSITE_ENDPOINT"), _HTTP] = None
+    offsite_access_key: Annotated[SecretStr, Declared("OFFSITE_ACCESS_KEY", secret=True)] = _NOT_SET
+    offsite_secret_key: Annotated[SecretStr, Declared("OFFSITE_SECRET_KEY", secret=True)] = _NOT_SET
+    backup_public_key: Annotated[
+        str | None, Declared("BACKUP_PUBLIC_KEY"), Field(pattern=r"^age1[0-9a-z]+$")
+    ] = None
+    backup_scratch_dir: Annotated[Path | None, Declared("BACKUP_SCRATCH_DIR")] = None
+    # Written by ops/deploy/deploy, so that a copy says which program made it.
+    image_digest: Annotated[str | None, Declared("IMAGE_DIGEST")] = None
     log_level: Annotated[LogLevel, Declared("LOG_LEVEL")] = "INFO"
     api_docs_enabled: Annotated[bool, Declared("API_DOCS_ENABLED", development_only=True)] = False
 
+    @classmethod
+    def disagreements(cls, given: Mapping[str, str]) -> list[str]:
+        names = {field: flags.name for field, flags in declared_settings(cls).items()}
+        found = []
+        kind = given.get("file_store_kind")
+        if kind == "local" and given.get("environment") != "development":
+            found.append(f"{names['file_store_kind']} may be local in development only.")
+        if kind == "s3":
+            found += [f"{names[field]} is missing." for field in _FILE_STORE if field not in given]
+        if "offsite_bucket" in given:
+            found += [f"{names[field]} is missing." for field in _OFFSITE if field not in given]
+        if ("tls_key_file" in given) != ("tls_cert_file" in given):
+            found.append(f"{names['tls_key_file']} and {names['tls_cert_file']} go together.")
+        if given.get("environment") == "live":
+            found += [
+                f"{names[field]} must begin with https:// on live."
+                for field in ("file_store_endpoint", "offsite_endpoint")
+                if field in given and not given[field].startswith("https://")
+            ]
+        return found
 
-class MigrationSettings(_Declaring):
+
+class MigrationSettings(Declaring):
     """What a migration reads. The API and the worker are never given this address."""
 
     database_url_release: Annotated[
@@ -72,7 +149,7 @@ class MigrationSettings(_Declaring):
     ]
 
 
-class BootstrapSettings(_Declaring):
+class BootstrapSettings(Declaring):
     """What the one admin step reads. The admin address is given for that run, never kept."""
 
     database_url_admin: Annotated[
@@ -92,7 +169,7 @@ class BootstrapSettings(_Declaring):
     ]
 
 
-class OperatorSettings(_Declaring):
+class OperatorSettings(Declaring):
     """What a tool of the technical team reads. The audit trail names the operator."""
 
     database_url_app: Annotated[
@@ -103,7 +180,17 @@ class OperatorSettings(_Declaring):
     operator_id: Annotated[
         str,
         Declared("OPERATOR_ID", required=True),
-        Field(pattern=r"^[a-z][a-z0-9._-]{1,62}$"),
+        _ACCOUNT_NAME,
+    ]
+
+
+class CommandSettings(Settings):
+    """What a command of ``app.core.ops`` reads: what the worker has, and who runs it."""
+
+    operator_id: Annotated[
+        str,
+        Declared("OPERATOR_ID", required=True),
+        _ACCOUNT_NAME,
     ]
 
 

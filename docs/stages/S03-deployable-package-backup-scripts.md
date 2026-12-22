@@ -251,7 +251,7 @@ Run by pytest inside the `stack` job against the compose stack. Fixtures: `seede
 
 ## Progress notes
 
-- [ ] 1 Settings and example files
+- [x] 1 Settings and example files
 - [ ] 2 Image
 - [ ] 3 Compose stack
 - [ ] 4 TLS key, spare and renew check

@@ -1,7 +1,6 @@
 # Secrets and keys: never in the repository. Example files hold names only.
 .env
 .env.*
-!*.example.env
 *.pem
 *.key
 *.p8

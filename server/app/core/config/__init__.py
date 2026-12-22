@@ -3,6 +3,7 @@
 from app.core.config.loader import ConfigurationError, load, load_settings
 from app.core.config.settings import (
     BootstrapSettings,
+    CommandSettings,
     Declared,
     MigrationSettings,
     OperatorSettings,
@@ -12,6 +13,7 @@ from app.core.config.settings import (
 
 __all__ = [
     "BootstrapSettings",
+    "CommandSettings",
     "ConfigurationError",
     "Declared",
     "MigrationSettings",

@@ -22,6 +22,12 @@ STARTING_ENVIRONMENT = {
     "ENVIRONMENT": "test",
     "DATABASE_URL_APP": "postgresql://database.example/census",
     "IDENTIFIER_HASH_KEY": secrets.token_hex(32),
+    # Nothing answers there. A test that stores files has a store of its own.
+    "FILE_STORE_KIND": "s3",
+    "FILE_STORE_BUCKET": "files",
+    "FILE_STORE_ENDPOINT": "https://store.example",
+    "FILE_STORE_ACCESS_KEY": secrets.token_hex(8),
+    "FILE_STORE_SECRET_KEY": secrets.token_hex(16),
 }
 
 

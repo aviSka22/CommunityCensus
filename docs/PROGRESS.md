@@ -35,12 +35,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S03, activity 1: settings and example files. |
+| Stage and activity | S03, activity 2: the image (`ops/image/`). |
 | Last green commit and CI run | None. GitHub has started no job yet ("Waiting for the owner"). Session checks last passed on b506d00. |
 
 ## Next action
 
-[S03](stages/S03-deployable-package-backup-scripts.md), activity 1: finish the settings in `server/app/core/config/settings.py`, their tests and the three example files in `ops/env/`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
+[S03](stages/S03-deployable-package-backup-scripts.md), activity 2: `ops/image/Dockerfile` and `ops/image/entry`. If CI starts again: its first run, S01 activities 7 and 17 and the open criteria of S01 and S02 (A20) come first.
 
 ## Open defects
 

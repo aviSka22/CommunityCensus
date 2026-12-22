@@ -47,7 +47,13 @@ def assert_refused(result: subprocess.CompletedProcess[str], name: str, *values:
 
 
 def test_there_are_required_settings() -> None:
-    assert REQUIRED == ["DATABASE_URL_APP", "ENVIRONMENT", "IDENTIFIER_HASH_KEY"]
+    assert REQUIRED == [
+        "DATABASE_URL_APP",
+        "ENVIRONMENT",
+        "FILE_STORE_BUCKET",
+        "FILE_STORE_KIND",
+        "IDENTIFIER_HASH_KEY",
+    ]
 
 
 @pytest.mark.parametrize("missing", REQUIRED)
@@ -85,6 +91,75 @@ def test_names_every_problem_at_once() -> None:
     with pytest.raises(ConfigurationError) as refused:
         load_settings({"API_PORT": "eighty"})
     assert len(refused.value.problems) == len(REQUIRED) + 1
+
+
+@pytest.mark.parametrize("name", ["DATABASE_URL_RELEASE", "DATABASE_URL_ADMIN"])
+def test_refuses_an_address_that_is_not_the_servers(name: str) -> None:
+    assert_refused(
+        start({**STARTING_ENVIRONMENT, name: SECRET_VALUE}),
+        f"{name} may not be given",
+        SECRET_VALUE,
+    )
+
+
+OFFSITE = {
+    "OFFSITE_BUCKET": "offsite",
+    "OFFSITE_ENDPOINT": "https://second.example",
+    "OFFSITE_ACCESS_KEY": "synthetic-access",
+    "OFFSITE_SECRET_KEY": "synthetic-hidden-part",
+    "BACKUP_PUBLIC_KEY": "age1synthetic",
+    "BACKUP_SCRATCH_DIR": "/scratch",
+}
+
+
+def test_the_nightly_copy_needs_all_of_its_settings_or_none() -> None:
+    assert load_settings(STARTING_ENVIRONMENT).offsite_bucket is None
+    assert load_settings({**STARTING_ENVIRONMENT, **OFFSITE}).offsite_bucket == "offsite"
+    for name in OFFSITE.keys() - {"OFFSITE_BUCKET"}:
+        with pytest.raises(ConfigurationError, match=f"^[^.]+start. {name} is missing.$"):
+            load_settings({**STARTING_ENVIRONMENT, **OFFSITE, name: ""})
+
+
+def test_the_file_store_needs_its_address_and_keys() -> None:
+    for name in ("FILE_STORE_ENDPOINT", "FILE_STORE_ACCESS_KEY", "FILE_STORE_SECRET_KEY"):
+        with pytest.raises(ConfigurationError, match=f"{name} is missing"):
+            load_settings({**STARTING_ENVIRONMENT, name: ""})
+
+
+@pytest.mark.parametrize("environment", ["development", "test", "live"])
+def test_a_local_file_store_is_for_development_only(environment: str) -> None:
+    given = {
+        **{name: STARTING_ENVIRONMENT[name] for name in REQUIRED},
+        "ENVIRONMENT": environment,
+        "FILE_STORE_KIND": "local",
+        "FILE_STORE_BUCKET": "/files",
+    }
+    if environment == "development":
+        assert load_settings(given).file_store_kind == "local"
+    else:
+        with pytest.raises(ConfigurationError, match="FILE_STORE_KIND may be local in development"):
+            load_settings(given)
+
+
+def test_live_speaks_to_its_stores_over_tls_only() -> None:
+    plain = {
+        **STARTING_ENVIRONMENT,
+        **OFFSITE,
+        "FILE_STORE_ENDPOINT": "http://store.example",
+        "OFFSITE_ENDPOINT": "http://second.example",
+    }
+    load_settings(plain)
+    with pytest.raises(ConfigurationError) as refused:
+        load_settings({**plain, "ENVIRONMENT": "live"})
+    assert refused.value.problems == [
+        "FILE_STORE_ENDPOINT must begin with https:// on live.",
+        "OFFSITE_ENDPOINT must begin with https:// on live.",
+    ]
+
+
+def test_a_key_goes_with_its_certificate() -> None:
+    with pytest.raises(ConfigurationError, match="TLS_KEY_FILE and TLS_CERT_FILE go together"):
+        load_settings({**STARTING_ENVIRONMENT, "TLS_KEY_FILE": "/tls/key.pem"})
 
 
 def test_a_secret_is_not_shown_by_the_settings_object() -> None:
