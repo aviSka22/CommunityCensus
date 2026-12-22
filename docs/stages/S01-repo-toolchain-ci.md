@@ -296,7 +296,7 @@ Results. A<n> counts the [A] criteria from the top. `open` waits for CI; its lin
 - A8 | pass | 3 of 3 variants; 3 application IDs, 3 bundle IDs; 0 update settings | `npm test`, `config/app-config.test.ts` | 15247c3 | none | 2026-12-22
 - A9 | pass | Every library is in the lockfile; `expo-doctor` 20 of 20, the version check "up to date": 0 problems | `ci.yml`, job `mobile` | e230897 | 51101993542 | 2026-12-22
 - A10 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
-- A11 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A11 | pass | Built and signed for the machine only on GitHub's Mac (Xcode 26.6), installed on an iPhone 17 with iOS 26.5; the smoke flow passed in 1 min 34 s | `phone.yml`, `tools/phone/ios-smoke` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
 - A12 | pass | Both installed on one emulator (API 24); `org.example.communitycensus.dev` and `org.example.communitycensus.preview` listed | `phone.yml`, `tools/phone/android-smoke` | 2d428e7 | 51114863109 | 2026-12-22
 - A13 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
 - A14 | pass | In neither; the fixture that adds it fails the check | `npm test`, `config/checks/update-client.test.ts` | 15247c3 | none | 2026-12-22

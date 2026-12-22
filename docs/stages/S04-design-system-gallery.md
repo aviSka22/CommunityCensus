@@ -293,7 +293,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A10 | open | Not run on an emulator. The harness passes against a played `adb`: 294 pictures planned, faults and silence found | `tools/phone/screens phone` | 8cd217f | none | 2026-12-22
 - A11 | open | Not run on an emulator | `tools/phone/screens small,tablet` | 8cd217f | none | 2026-12-22
 - A12 | open | In Jest, not on a phone: all three change at once and are read back after a restart. The flow is written | `npx jest src/design-system/theme src/storage`; `e2e/android/gallery.yaml` | 8cd217f | none | 2026-12-22
-- A13 | open | Not run on a simulator. The flow is written; Maestro accepts its syntax | `e2e/ios/gallery.yaml` | 8cd217f | none | 2026-12-22
+- A13 | pass | On an iPhone 17 with iOS 26.5 the gallery opened with 0, 0 and 0 on 5 of 5 pages (foundations, structure, entry, records, states); 1 min 2 s | `e2e/ios/gallery.yaml` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
 - A14 | pass | Routes in production: 1 of 5, the start screen. The production bundle holds 0 of 4 marks of the gallery, the route and the probe; the preview bundle 4 | `npx jest config`; `tools/phone/production-bundle` | 8cd217f | none | 2026-12-22
 - A15 | open | The states, languages, themes, names and targets pass in Jest; the matrix and aeroplane mode wait for the emulator | `npx jest src/dev`; `e2e/android/gallery.yaml` | 8cd217f | none | 2026-12-22
 - A16 | pass | 203 of 203 await review, by 19 prefixes; 203 rows, 135 naming a picture, 68 "not pictured" | `tools/i18n/report`; `tools/phone/screen-keys`; `tools/i18n/export-review` | 8cd217f | none | 2026-12-22
