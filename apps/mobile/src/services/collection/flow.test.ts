@@ -296,7 +296,18 @@ describe('the draft', () => {
   });
 });
 
-describe('a family that does not agree', () => {
+/** Back, as often as there are pages. On the first one it leaves the form. */
+async function backOut({ flow }: App) {
+  for (let page = 0; page < 6; page += 1) {
+    flow.back();
+    await quiet();
+  }
+}
+
+describe.each([
+  ['by the button', ({ flow }: App) => flow.next()],
+  ['by Back', backOut],
+])('a family that does not agree, when the member leaves %s', (_how, leave) => {
   it.each([
     ['at once', 'consent' as const, () => undefined],
     [
@@ -315,7 +326,7 @@ describe('a family that does not agree', () => {
     await fillUpTo(app, page);
     before(app);
     flow.choose('consent_count', 'no');
-    await flow.next();
+    await leave(app);
     expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true });
     expect(flow.state().answers).toEqual({});
     expect(await store.listDrafts()).toEqual([]);
@@ -324,7 +335,9 @@ describe('a family that does not agree', () => {
     await flow.start();
     expect(flow.state()).toMatchObject({ page: 'meeting', atHome: null, isDeclined: false });
   });
+});
 
+describe('a family that does not agree', () => {
   it('has no refusal written down, and no yes from before it', async () => {
     const phone = new PhoneFolder();
     const app = await appOn(phone);
@@ -359,6 +372,32 @@ describe('a family that does not agree', () => {
     phone.fault = () => undefined;
     await flow.tryAgain();
     expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
+    expect(await store.listDrafts()).toEqual([]);
+  });
+
+  it('is told of before the member leaves it on a phone that cannot erase', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store } = app;
+    await fillUpTo(app, 'consent');
+    flow.choose('consent_count', 'no');
+    await quiet();
+    phone.fault = failing(BROKEN);
+    const troubles: unknown[] = [];
+    while (flow.state().stage === 'form' && troubles.length < 4) {
+      flow.back();
+      await quiet();
+      troubles.push(flow.state().trouble?.at);
+    }
+    // The page before was not written down, the answers were not erased, and then Home.
+    expect(troubles).toEqual(['answer', 'decline', undefined]);
+    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: false });
+    // It is still the unfinished family, without a yes, and can be ended when the phone can.
+    phone.fault = () => undefined;
+    await flow.start();
+    expect(flow.state()).toMatchObject({ page: 'consent', answers: { consent_count: null } });
+    flow.choose('consent_count', 'no');
+    await flow.next();
     expect(await store.listDrafts()).toEqual([]);
   });
 });

@@ -381,6 +381,19 @@ describe('a family that does not agree', () => {
     await press('back');
     expect(screen.queryByTestId('nothing-stored')).toBeNull();
   });
+
+  it('leaves nothing either when the member goes away by Back', async () => {
+    const { app } = await openHome();
+    await press('add-household');
+    await fillIn();
+    await press('review-consent_count');
+    await answer('consent_count', 'no');
+    // To Review, page by page to the first one, and Home.
+    for (let page = 0; page < 6; page += 1) await act(() => router.back());
+    expect(app.getPathname()).toBe('/');
+    expect(screen.getByTestId('nothing-stored')).toBeOnTheScreen();
+    expect(await stored()).toEqual({ drafts: 0, records: 0 });
+  });
 });
 
 describe('the consent notice', () => {

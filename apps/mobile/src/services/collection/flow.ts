@@ -81,7 +81,7 @@ export interface Collection {
   save(): Promise<void>;
   /** After trouble. */
   tryAgain(): Promise<void>;
-  /** The member leaves the form, or the screen after it. A draft stays, unless it is empty. */
+  /** The member leaves the form, or the screen after it. A draft stays if it holds a family. */
   close(): Promise<void>;
 }
 
@@ -280,6 +280,10 @@ export function createCollection(parts: CollectionParts): Collection {
     // What still cannot be written was told, and is not in the draft.
     await settle();
     if (form !== left) return;
+    // Back ends a refused form as the button does. A phone that cannot erase it says so once.
+    if (left !== null && state.answers[COUNT.code] === 'no' && state.trouble?.at !== 'decline') {
+      return forget(left);
+    }
     const isEmpty = state.atHome === null;
     form = null;
     unwritten.clear();
