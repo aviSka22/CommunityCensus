@@ -37,7 +37,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S08: whole and reviewed in a worktree, being checked together with S07 before it is joined. At the same time, in worktrees: S09 (both halves written), and S10 to S14 of Phase 2. |
-| Last green commit and CI run | `ci.yml`: 2d428e7, run 51114863199, all six jobs. `phone.yml`: none yet. Run 51128797842: the app starts on API 24, and the three flows still fail there, most likely for reasons of their own (lines below the fold, a link sent before the app had started), which the next run has to show; the image of API 37.2 did not start within ten minutes. The iPhone job has had a Mac since that run and has not passed yet. |
+| Last green commit and CI run | `ci.yml`: 2d428e7, run 51114863199, all six jobs. `phone.yml`: none yet. Run 51128797842: the app starts on API 24, and the three flows still fail there, most likely for reasons of their own (lines below the fold, a link sent before the app had started), which the next run has to show; the image of API 37.2 did not come up, because with the emulator 37.3.10 its display service aborts every 15 seconds or so, as that of API 36.1 does. iPhone, run 51135702214: the app is built for the simulator and installed there; Maestro's own helper did not start in time on GitHub's Mac, so no flow ran. |
 
 ## Next action
 
@@ -56,14 +56,14 @@ Fixed:
 
 - DEF-01, severity 3 because no real data exists (it would have been 1 with real numbers), found while planning S10 to S21, made in S02: the repeat-key table kept a plain hash of a request, from which a mobile number could be guessed back. `test_what_is_kept_to_know_a_repeat_does_not_give_the_number_away`. Fixed in the commit that adds this line.
 - DEF-02 to DEF-08 come from the independent review of S06 and S07, DEF-10 from the work on S12. Each was repaired before S07 was joined, in a commit of its own with a test that failed before it. No real data existed:
-  - DEF-02, severity 1 by its words, not reachable until a second structure exists, S06: a stop while a failed structure change was put back left the member's file out of reach. f6bbecf.
-  - DEF-03, severity 1 by its words, a window of milliseconds, S07: an earlier member's draft could show on the next member's screen when the member changed while the form opened. 3562c64.
-  - DEF-04, severity 3, S07: the second tap of a double tap on a choice or a Review row answered the question that moved under the finger, consent included. 59fa08e.
-  - DEF-05, severity 3, S07: an answer changed while Save ran was lost under the tick and jammed the next form. 2f09e69.
-  - DEF-06, severity 3, S07: a family that said No stayed in the draft when the member left by Back. 410c90b.
-  - DEF-07, severity 3, S06: an empty folder listing set a healthy file aside; its records were safe. 7b1a191.
-  - DEF-08, severity 3, S04: VoiceOver announced no problem, trouble or tick on iPhone. 2809910; no iPhone has spoken it yet.
-  - DEF-10, severity 1 by its words, S07: a sign-in during Save made a record with every answer empty and closed its draft. d076ebd.
+  - DEF-02, severity 1 by its words, not reachable until a second structure exists, S06: a stop while a failed structure change was put back left the member's file out of reach. 2c99a78.
+  - DEF-03, severity 1 by its words, a window of milliseconds, S07: an earlier member's draft could show on the next member's screen when the member changed while the form opened. a59fd5d.
+  - DEF-04, severity 3, S07: the second tap of a double tap on a choice or a Review row answered the question that moved under the finger, consent included. 30d9555.
+  - DEF-05, severity 3, S07: an answer changed while Save ran was lost under the tick and jammed the next form. 459418d.
+  - DEF-06, severity 3, S07: a family that said No stayed in the draft when the member left by Back. def9d6b.
+  - DEF-07, severity 3, S06: an empty folder listing set a healthy file aside; its records were safe. df88eaa.
+  - DEF-08, severity 3, S04: VoiceOver announced no problem, trouble or tick on iPhone. 5fb4189; no iPhone has spoken it yet.
+  - DEF-10, severity 1 by its words, S07: a sign-in during Save made a record with every answer empty and closed its draft. 3709978.
 
 ## Waiting for the owner
 
