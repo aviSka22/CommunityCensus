@@ -13,7 +13,7 @@ NEW_VERSION = FLOW.parents[2] / "server/tests/forms/fixtures/form-v0002.json"
 MEMBERS = ["0900000001", "0900000002", "0900000003"]
 IDS = ["id-one", "id-two", "id-three"]
 CALL = re.compile(
-    r"phone: test --env APP_ID=org\.example\.app(.*) --debug-output \S+ \S+/e2e/(\S+)"
+    r"phone: test .*--debug-output \S+ --env APP_ID=org\.example\.app(.*) \S+/e2e/(\S+)"
 )
 
 

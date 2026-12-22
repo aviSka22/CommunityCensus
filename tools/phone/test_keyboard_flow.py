@@ -27,7 +27,9 @@ def run(folder: Path, *, shown: str = "true", fails_at: str = "") -> tuple[int, 
     maestro = play(
         folder,
         "maestro",
-        f'flow="$(basename "${{!#}}" .yaml) $5 $7"; echo "$flow" >>"{told}"',
+        'flow="$(basename "${!#}" .yaml)"',
+        'for one in "$@"; do [[ "$one" != CODE=* && "$one" != TEXT=* ]] || flow+=" $one"; done',
+        f'echo "$flow" >>"{told}"',
         f'[[ "$flow" != "{fails_at}" ]]',
     )
     environment = os.environ | {

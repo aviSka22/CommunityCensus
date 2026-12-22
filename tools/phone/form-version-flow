@@ -15,8 +15,6 @@ readonly app_id server debug root
 readonly new_version="$root/server/tests/forms/fixtures/form-v0002.json"
 
 job_server="${JOB_SERVER:-$root/tools/phone/job-server}"
-MAESTRO="${MAESTRO:-$("$root/tools/dev/fetch-tool" maestro)}"
-export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
 forms() { "$job_server" forms "$server" "$@"; }
 # flow parts/open.yaml NAME=value …
@@ -24,7 +22,7 @@ flow() {
   local file="$1" given=(--env "APP_ID=$app_id") one
   shift
   for one in "$@"; do given+=(--env "$one"); done
-  "$MAESTRO" test "${given[@]}" --debug-output "$debug" "$root/apps/mobile/e2e/$file"
+  "$root/tools/phone/maestro" "$debug" "${given[@]}" "$root/apps/mobile/e2e/$file"
 }
 
 forms load "$new_version"
