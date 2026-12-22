@@ -22,6 +22,7 @@ from app.modules.signin import routes as signin
 from app.modules.signin.otp import OtpService
 from app.modules.signin.sessions import SessionService, no_roles
 from app.modules.signin.sms import SmsProvider, make_sms_provider
+from app.modules.sync import faults
 from app.modules.sync import routes as sync
 from app.modules.sync.receipts import ReceiptSigner
 from app.modules.sync.resolver import uploader_of
@@ -110,6 +111,8 @@ def create_app(
     _add_readiness_checks(app, settings)
 
     install_error_handlers(app)
+    if settings.fault_switches_enabled:
+        extra = [*extra, faults.router]
     app.include_router(_version_one(extra))
     check_served_routes(app, live=settings.environment == "live")
     app.state.route_templates = route_templates(app)

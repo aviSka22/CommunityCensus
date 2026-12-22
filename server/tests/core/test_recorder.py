@@ -12,11 +12,13 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 from tools.fixtures.replay import UnusableSetError, replay
+from tools.synthetic.format1_records import Phone, format1_records
 
 from app.core.actor import Actor, acting_as
 from app.core.config import load_settings
+from app.core.db import transaction
 from app.core.files import FileStore
 from app.main import create_app
 from app.modules.people.add_member import add_member
@@ -147,12 +149,10 @@ def test_only_what_an_app_sends_is_kept(client: TestClient, folder: Path) -> Non
 
 
 def test_a_packed_request_is_kept_unpacked(client: TestClient, folder: Path) -> None:
-    client.post(
-        "/v1/signin/refresh",
-        content=gzip.compress(b'{"refresh_token": "ccr_synthetic"}'),
-        headers={"X-App-Version": "1.0.0", "Content-Encoding": "gzip"},
-    )
-    assert kept_in(folder)[0]["body"] == {"refresh_token": "[secret]"}
+    headers = {"X-App-Version": "1.0.0", "Content-Encoding": "gzip"}
+    for sent in (gzip.compress(b'{"refresh_token": "ccr_synthetic"}'), b"no gzip at all"):
+        assert client.post("/v1/signin/refresh", content=sent, headers=headers).status_code == 422
+    assert [request["body"] for request in kept_in(folder)] == [{"refresh_token": "[secret]"}]
 
 
 def test_no_other_server_has_the_recorder(app: FastAPI) -> None:
@@ -167,6 +167,40 @@ def test_an_older_app_is_answered_as_before(signed_in: tuple[App, str], folder: 
     app.post("signin/refresh", {"refresh_token": "ccr_nobody"}, **another)
     result = replay(folder)
     assert (result.requests, result.failures) == (4, [])
+
+
+def test_records_are_answered_and_stored_as_before(
+    signed_in: tuple[App, str], folder: Path, engine: Engine
+) -> None:
+    """Three households, the same three again, and one of a member who was switched off."""
+    app, _code = signed_in
+    phone = Phone(
+        uuid.UUID(app.kept["member_id"]), uuid.UUID(app.kept["device_id"]), app.kept["device_code"]
+    )
+    *three, last = (record.as_item() for record in format1_records(4, 9, phone))
+    session = {"Authorization": f"Bearer {app.kept['access_token']}"}
+    credential = {"X-Upload-Credential": app.kept["upload_credential"]}
+    said = [app.post("sync/batch", {"items": three}, **session) for _ in range(2)]
+    with transaction(engine) as db:
+        db.execute(text("UPDATE member SET state = 'switched_off'"))
+    refused = app.post("sync/batch", {"items": [last]}, **session)
+    said.append(app.post("sync/batch", {"items": [last]}, **credential))
+    assert [item["answer"] for one in said for item in one["items"]] == [
+        *["received"] * 3, *["already_held"] * 3, "held"
+    ]  # fmt: skip
+    assert refused["error"]["code"] == "member_switched_off"
+
+    result = replay(folder)
+    assert (result.requests, len(result.records), result.failures) == (6, 4, [])
+
+    # The receipt of then is for other bytes than those that are sent now.
+    sent = folder / "0003.json"
+    kept = json.loads(sent.read_text("utf-8"))
+    kept["answer"]["body"]["items"][1]["receipt"]["payload_hash"] = "0" * 64
+    sent.write_text(json.dumps(kept), "utf-8")
+    assert replay(folder).failures == [
+        f"0003.json: {three[1]['record_id']} is stored with other bytes"
+    ]
 
 
 def change(file: Path, status: int) -> None:

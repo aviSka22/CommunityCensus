@@ -10,6 +10,7 @@ a list, so an unknown header is left out.
 
 import gzip
 import json
+import zlib
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
@@ -79,11 +80,11 @@ class RequestRecorder:
     def _keep(self, scope: Scope, body: bytes, status: int, answer: bytes) -> None:
         headers = Headers(scope=scope)
         caller: Caller = scope.get("state", {}).get("caller", NOBODY)
-        if headers.get("content-encoding") == "gzip":
-            body = gzip.decompress(body)
         try:
+            if headers.get("content-encoding") == "gzip":
+                body = gzip.decompress(body)
             asked, answered = json.loads(body or b"null"), json.loads(answer or b"null")
-        except ValueError:
+        except (ValueError, OSError, EOFError, zlib.error):
             return  # No app sends such a thing, and no secret could be found in it.
         query = scope["query_string"].decode()
         kept = {

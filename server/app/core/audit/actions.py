@@ -97,6 +97,8 @@ _ACTIONS = (
     Action("sync.hash_mismatch"),
     Action("sync.identity_mismatch"),
     Action("sync.unreadable"),
+    # Of the tests' own route (S09): how many switches are on. 0 when all went off.
+    Action("test.faults_set", {"switches": Kind.NUMBER}),
 )
 
 ACTIONS: Mapping[str, Action] = MappingProxyType({action.name: action for action in _ACTIONS})

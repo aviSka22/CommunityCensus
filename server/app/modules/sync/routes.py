@@ -5,13 +5,14 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import Request
+from fastapi import Request, Response
 from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.errors import ApiError, ErrorField, ErrorResponse
 from app.core.instants import as_utc_text
 from app.core.routes import declare, gated_router
 from app.core.settings import KEYS
+from app.modules.sync import faults
 from app.modules.sync.batch import Answer, BatchHandler, Item
 from app.modules.sync.receipts import Receipt
 
@@ -102,6 +103,7 @@ class BatchAnswer(BaseModel):
 
 @router.post(
     "/batch",
+    response_model=BatchAnswer,
     response_model_exclude_none=True,
     responses={
         401: {"model": ErrorResponse, "description": "No live session and no upload credential"},
@@ -118,7 +120,7 @@ class BatchAnswer(BaseModel):
     "sync.already_held_alert or sync.unreadable.",
     largest_body=_LARGEST_BODY,
 )
-def send_batch(request: Request, sent: RecordBatch) -> BatchAnswer:
+def send_batch(request: Request, sent: RecordBatch) -> BatchAnswer | Response:
     """Store records and sign for each. One that cannot be stored now never fails the others."""
     state = request.app.state
     if len(sent.items) > state.config_table.integer("sync_max_items"):
@@ -133,6 +135,8 @@ def send_batch(request: Request, sent: RecordBatch) -> BatchAnswer:
         waiting_since=request.state.waiting_since,
     )
     items = [Item(one.record_id, one.rev, one.payload_hash, one.payload) for one in sent.items]
+    if state.settings.fault_switches_enabled:
+        return faults.answer_batch(handler, items, _reply)
     return _reply(handler.handle(items))
 
 
