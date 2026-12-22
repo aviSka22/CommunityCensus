@@ -207,26 +207,60 @@ This stage:
 
 ## Progress notes
 
-- [ ] 1 Phone structure version 2
-- [ ] 2 Trusted keys
-- [ ] 3 Receipt checks
-- [ ] 4 Sender
-- [ ] 5 Triggers
-- [ ] 6 Minimal Home additions
-- [ ] 7 Server fault switches
-- [ ] 8 Tier 1 harness and named tests
+- [x] 1 Phone structure version 2
+- [x] 2 Trusted keys
+- [x] 3 Receipt checks
+- [x] 4 Sender
+- [x] 5 Triggers
+- [x] 6 Minimal Home additions
+- [x] 7 Server fault switches
+- [x] 8 Tier 1 harness and named tests
 - [ ] 9 Tier 2 flows
-- [ ] 10 Recorder and replay
+- [x] 10 Recorder and replay
 - [ ] 11 Self-check screen
-- [ ] 12 Phase-gate run and tag
+- [ ] 12 Phase-gate run and tag (the fixed test-only keys are there)
 - [ ] 13 Acceptance record, receipt review, loss paths
-- [ ] tests written and run; actual results recorded below
+- [x] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
+
+Results. A<n> counts the [A] criteria from the top. Run in a session: the harness with `tools/fault-injection/run` against the container stack, 31 of 31 cases, 0 skipped, 279 seconds, twice with other seeds (887938, 965709); each of its 17 named tests went red with a fault planted for it.
+
+- A1 (P1-1) | open | Needs an emulator and a simulator (activity 9)
+- A2 (P1-2) | open | Tier 1: 100 of 100 kills during upload, 0 lost, 0 doubled (23 before the request was with the server, 45 while it worked, 32 while receipts were checked). On the emulator: not run | `run kill-during-upload` | 95ca1c8 | none | 2026-12-22
+- A3 (P1-3) | open | On the tagged commit (activity 12)
+- A4 (P1-4) | open | On the tagged commit (activity 12)
+- A5 (P1-5) | open | After `phase1-end-to-end` (activity 9)
+- A6 | pass | 5 of 5 mark 0 records sent; the spare key's receipt marks the record Received | `run receipt-`; `npx jest src/services/sync/sender` | 95ca1c8 | none | 2026-12-22
+- A7 | open | All pass here with the job's own command; the job `sync-faults` has not run yet | `tools/fault-injection/run` | 95ca1c8 | none | 2026-12-22
+- A8 | pass | 20 of 20 hashes verified after the change to structure 2; a stop half-way restores the copy with the same checksum | `npx jest src/storage` | 95ca1c8 | none | 2026-12-22
+- A9 | pass | 4 of 4 | `npx jest src/services/sync/triggers src/navigation/sending` | 95ca1c8 | none | 2026-12-22
+- A10 | open | Activity 11
+- A11 | open | 9 requests with 23 records, 0 failures here; the job `fixture-replay` has not run yet | `tools/fixtures/replay` | 95ca1c8 | none | 2026-12-22
+- A12 | pass | 20 of 20 Held after the second sending on the credential; with an expired session 0 requests, and the line says "Sign in again to send" | `run held-on-credential`; `npx jest src/services/sync` | 95ca1c8 | none | 2026-12-22
+- A13 | open | Live refuses to start with the switches and with the recorder (2 of 2). The production bundle has 0 hits; the self-check route joins the search with activity 11 | `uv run pytest tests/core/test_configuration.py`; `tools/phone/production-bundle` | 95ca1c8 | none | 2026-12-22
+- A14 | open | Component tests pass, 220 pictures in a browser with 0 findings; the matrix on the emulator has not run | `npx jest src/screens/home` | 95ca1c8 | none | 2026-12-22
+- A15 | open | Activity 12
+- A16 | open | Live refuses the published key; a kept build does not exist yet | `uv run pytest tests/core/test_configuration.py -k receipt_key` | 95ca1c8 | none | 2026-12-22
+
+Beside the named tests: 100 of 100 kills over the 169 statements that run after the reply, each record Received with its receipt or Saved; 41 kills in Jest with 1,035 households, 0 lost, 0 sent twice.
+
+Engineering choices made here, each open to change:
+
+- Only a 200 with exactly one answer for each household, in order, counts as an answer. Busy, no answer and a refused session count against no household.
+- A run belongs to one member and never starts another; it goes on only while every household gets through. A receipt for an earlier revision marks that one sent and sets `change_not_sent`.
+- Without a credential or a session of that member nothing is sent, and the line asks for a sign-in. Offline, Sync now is there, cannot be pressed and says why. Home's heading counts all families, its line those that wait.
+- A database of structure 1 can send; it only keeps no attempts.
+- The fault switches are one `config` row, may be limited to one device code, and change only the answer. An altered receipt is signed again, so that exactly one check can find it. A delay comes after the commit.
+- The kills during upload take a random moment from a seed that is printed; those during receipt writing take a statement's number.
+- The fixture set of Phase 1 is made by the app's own services under Node. It can be made again with `tools/fixtures/record` until the tag exists, and never after.
+
+For later stages: **S16** twenty households that are never taken hold back the later ones; a locked owner's households wait, because `frozen` is not among the three answers that switch to the credential; S16's `last_run_result` and `last_run_at` repeat `last_sync_result` and `last_sync_at`; it adds a switch for a single item. **S17** after a restore of the server every receipt of the new epoch fails until its resend instruction is applied, and nothing is lost; the receipt table refuses the same receipt twice.
 
 Session log (newest first):
 
+- 2026-12-22: activities 1 to 8 and 10 and the fixed keys of 12 joined after S08. 863 tests of the server and `tools/` pass together with S07 and S08; of 2,147 of the app all pass, one of them only when the machine is not busy (`household.test.tsx`, 28 of 28 alone). Open: 9, 11, 12, 13.
 - 2026-12-22: sign-off review (PA-49): fixed test-only keys for kept builds, held wording, who reviews receipts.
 - 2026-12-22: updated for PA-47 (owner's decisions of 2026-12-22): the loss-paths line for a file that cannot be opened.
 - 2026-12-21: updated for PA-34 (owner's decisions of 2026-12-21): the expired-session behaviour here is replaced by S16.
