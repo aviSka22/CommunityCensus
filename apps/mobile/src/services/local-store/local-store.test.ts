@@ -172,6 +172,22 @@ describe('a sign-in', () => {
     expect(await references(store)).toEqual(['K7FM-0001', 'K7FM-0002', 'K7FM-0003']);
   });
 
+  it("leaves every draft in its member's own file, out of reach of anybody else", async () => {
+    const { phone, auth, store } = await phoneOfAnna();
+    const { recordId } = await recordsOf(store).createDraft(1, 'meeting');
+    await recordsOf(store).putAnswer(recordId, null, 'mobile', '0123456789');
+    const drafts = await recordsOf(store).listDrafts();
+    await signIn(phone, auth, BINA, { device_code: 'M2QX' });
+    expect(await recordsOf(store).listDrafts()).toEqual([]);
+    await recordsOf(store).discardDraft(recordId);
+    await recordsOf(store).decline(recordId, PLACE.village_id);
+    expect(await recordsOf(store).declinedTally()).toEqual([]);
+    await signIn(phone, auth, ANNA);
+    expect(await recordsOf(store).listDrafts()).toEqual(drafts);
+    const { store: later } = await start(phone);
+    expect(await recordsOf(later).listDrafts()).toEqual(drafts);
+  });
+
   it('changes no store until the new member is in', async () => {
     const { phone, auth, store } = await phoneOfAnna();
     phone.silent = /^member\.current$/;
