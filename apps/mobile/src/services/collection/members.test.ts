@@ -116,6 +116,19 @@ describe('the cards', () => {
     expect(flow.state()).toMatchObject({ page: 'members', openCard: null });
   });
 
+  it('take what is wrong with a person along when they go', async () => {
+    const app = await atMembers();
+    const { flow } = app;
+    flow.setPeople(3);
+    answerFor(flow, idAt(app, 0), familyOf(1).people[0] ?? {});
+    await flow.next();
+    const [, second, third] = idsOf(app);
+    const wrong = () => new Set(flow.state().problems.map(({ person }) => person));
+    expect(wrong()).toEqual(new Set([second, third]));
+    flow.removePerson(second ?? '');
+    expect(wrong()).toEqual(new Set([third]));
+  });
+
   it('keep the head: nobody else can be it, and nothing takes it away', async () => {
     const app = await atMembers();
     const { flow } = app;

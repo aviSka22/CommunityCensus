@@ -8,7 +8,7 @@ import type { FinalAnswers } from '@/services/record-store/types';
 
 import { isEmpty } from './acts';
 import { askedOn, isRefused, problemsOn, softIn } from './checks';
-import { CLOSED, isFull, keyOf, type Desk } from './desk';
+import { isFull, keyOf, type Desk } from './desk';
 import { PAGES, type Page } from './pages';
 import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
 
@@ -72,9 +72,7 @@ export function createReviewing(desk: Desk): Reviewing {
           problem === undefined
             ? askedOn(page, state()).find(isNew)
             : { at: problem.question, person: problem.person };
-        if (look === undefined) continue;
-        asSeen(page);
-        return { page, look };
+        if (look !== undefined) return { page, look };
       }
       return { page: 'review', look: null };
     },
@@ -126,10 +124,7 @@ export function createReviewing(desk: Desk): Reviewing {
         const { reference } = await records.save(draftId, final);
         const ownCount = await countOwn(records);
         // The household is with its member. Whoever is here now is told nothing of it.
-        if (!isHere()) return;
-        desk.form = null;
-        desk.dropUnwritten();
-        set({ ...CLOSED, stage: 'saved', saved: { reference, ownCount } });
+        if (isHere()) desk.leave({ stage: 'saved', saved: { reference, ownCount } });
       } catch (error) {
         timing.forget();
         if (isHere()) set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });

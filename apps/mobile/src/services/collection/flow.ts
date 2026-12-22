@@ -108,9 +108,8 @@ export function createCollection(parts: CollectionParts): Collection {
       return forget(desk, left);
     }
     const isEmpty = state().atHome === null;
-    desk.form = null;
-    desk.dropUnwritten();
-    if (state().stage !== 'closed') set(CLOSED);
+    // Nothing is open after a refusal, and what it said stays for the page that comes.
+    if (state().stage !== 'closed') desk.leave();
     // An empty draft is no family. If it stays after all, it is opened again next time.
     if (left !== null && isEmpty) {
       await left.records.eraseEmptyDraft(left.draftId).catch(() => undefined);
@@ -143,10 +142,7 @@ export function createCollection(parts: CollectionParts): Collection {
     start: () => start(false),
     addNext: () => start(true),
     followMember() {
-      if (desk.form === null || desk.form.records === parts.records()) return;
-      desk.dropUnwritten();
-      desk.form = null;
-      set(CLOSED);
+      if (desk.form !== null && desk.form.records !== parts.records()) desk.leave();
     },
 
     ...createWhere(desk),

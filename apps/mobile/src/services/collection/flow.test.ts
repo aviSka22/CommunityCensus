@@ -141,23 +141,27 @@ describe('a household from the first question to the tick', () => {
     const { flow, store } = app;
     await fillUpTo(app, 'review');
     const { save } = store;
-    let during = flow.state();
+    const before = flow.state();
+    let during = before;
     jest.spyOn(store, 'save').mockImplementation(async (...given) => {
       const saving = save(...given);
       // A row of Review is tapped while Save is under way, and whatever else can be.
       flow.change('household', 'land');
       flow.answer('land', 'upto_2_acres');
       flow.addPerson();
-      flow.removePerson(during.persons[1]?.id ?? '');
+      flow.setPeople(9);
+      flow.removePerson(before.persons[1]?.id ?? '');
+      flow.openCard(before.persons[1]?.id ?? '');
       flow.meetAt('no');
       flow.choosePlace(THERE);
+      flow.back();
+      await flow.next();
       during = flow.state();
       return saving;
     });
     await flow.save();
     await quiet();
-    expect(during).toMatchObject({ stage: 'saving', page: 'review', isChanging: false });
-    expect(during.persons).toHaveLength(5);
+    expect(during).toEqual({ ...before, stage: 'saving' });
     expect(flow.state()).toMatchObject({ stage: 'saved', trouble: null });
     const { answers, at_home: atHome, place } = await lastSaved(store);
     expect([answers['land'], atHome, place]).toEqual([null, 'yes', HERE]);
@@ -166,6 +170,25 @@ describe('a household from the first question to the tick', () => {
     flow.meetAt('yes');
     await flow.next();
     expect(flow.state()).toMatchObject({ page: 'consent', trouble: null });
+  });
+
+  it('says when the family agreed, which is when the first answer was given', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store, world } = app;
+    await fillUpTo(app, 'consent');
+    world.now = new Date('2027-03-08T05:50:12.345Z');
+    flow.answer('consent_count', 'yes');
+    world.now = new Date('2027-03-08T05:51:00Z');
+    flow.answer('consent_contact', 'no');
+    await fillUpTo(app, 'review');
+    flow.change('consent', 'consent_contact');
+    world.now = new Date('2027-03-08T06:30:00Z');
+    flow.answer('consent_contact', 'yes');
+    await flow.next();
+    await flow.save();
+    const { consent, answers } = await lastSaved(store);
+    expect(consent).toEqual({ at: '2027-03-08T05:50:12Z', notice_version: 1 });
+    expect(answers).toMatchObject({ consent_contact: 'yes' });
   });
 
   it('says where the family was met', async () => {
@@ -349,6 +372,39 @@ describe('the draft', () => {
     flow.back();
     expect(await page()).toBe('review');
     expect(flow.state().isChanging).toBe(false);
+  });
+
+  it('takes one tap at a time from a page to another', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow } = app;
+    await fillUpTo(app, 'household');
+    flow.back();
+    await quiet();
+    expect(flow.state().page).toBe('place');
+    flow.back();
+    await flow.next();
+    await quiet();
+    expect(flow.state().page).toBe('consent');
+    const going = flow.next();
+    flow.back();
+    await going;
+    await quiet();
+    expect(flow.state().page).toBe('place');
+  });
+
+  it('is not written again when it is opened with nothing to add', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow } = app;
+    await fillUpTo(app, 'respondent');
+    await flow.close();
+    const steps: string[] = [];
+    phone.fault = (step) => steps.push(step);
+    await flow.start();
+    await quiet();
+    expect(flow.state()).toMatchObject({ page: 'respondent', stage: 'form' });
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.filter((step) => /BEGIN|UPDATE|INSERT/.test(step))).toEqual([]);
   });
 });
 
@@ -651,6 +707,27 @@ describe('a phone in trouble', () => {
     expect(draft?.persons).toMatchObject([{ answers: { name: 'Sample', relation: 'head' } }]);
   });
 
+  it('gets what it did not keep in the order in which it was done', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store } = app;
+    await fillUpTo(app, 'members');
+    const head = flow.state().persons[0]?.id;
+    phone.fault = failing(BROKEN);
+    // The name of the head stands in two places, and the last one that was written counts.
+    flow.answer('name', 'First', head);
+    flow.leaveField('name', head);
+    flow.answer('head_name', 'Second');
+    flow.leaveField('head_name');
+    flow.answer('name', 'Third', head);
+    flow.leaveField('name', head);
+    await quiet();
+    phone.fault = () => undefined;
+    await flow.tryAgain();
+    expect(flow.state()).toMatchObject({ trouble: null, answers: { head_name: 'Third' } });
+    expect((await store.listDrafts())[0]?.persons[0]?.answers['name']).toBe('Third');
+  });
+
   it('lets the member leave, with the answers before the trouble', async () => {
     const phone = new PhoneFolder();
     const app = await appOn(phone);
@@ -760,6 +837,27 @@ describe('another member on the same phone', () => {
       expect(kept.persons.map(({ id }) => id)).toEqual(persons.map(({ id }) => id));
     },
   );
+
+  it('is told nothing of an answer that the phone could not keep before they signed in', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, world } = app;
+    await fillUpTo(app, 'household');
+    const { store: bina } = await appOn(phone, BINA);
+    phone.fault = (step) => {
+      world.store = bina;
+      flow.followMember();
+      failing(BROKEN)(step);
+    };
+    flow.answer('sub_community', 'sc02');
+    await quiet();
+    phone.fault = () => undefined;
+    expect(flow.state()).toMatchObject({ stage: 'closed', trouble: null });
+    await flow.start();
+    flow.meetAt('yes');
+    await flow.next();
+    expect(flow.state()).toMatchObject({ page: 'consent', trouble: null });
+  });
 
   it('opens nothing while nobody is in', async () => {
     const { flow, world } = await appOn(new PhoneFolder());

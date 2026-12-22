@@ -75,7 +75,8 @@ export interface Desk {
   endPause(what: string): void;
   /** What is still being typed is an answer too, before anything is decided on the answers. */
   settle(): Promise<boolean>;
-  dropUnwritten(): void;
+  /** Closes the form. What is not on the storage yet is not waited for any more. */
+  leave(change?: Partial<CollectionState>): void;
   /** Erases the draft of a family that does not agree. False when that could not be done yet. */
   forget(form: Form): Promise<boolean>;
   /** Shows a page: at its beginning, or at the question that `change` looks at. */
@@ -120,6 +121,11 @@ export function createDesk(parts: CollectionParts): Desk {
   }
 
   const endPauses = () => [...pauses.keys()].forEach((what) => desk.endPause(what));
+  function dropUnwritten(): void {
+    for (const { timer } of pauses.values()) clearTimeout(timer);
+    pauses.clear();
+    unwritten.clear();
+  }
 
   /** An answer takes the problem of its own question away, and whoever goes takes theirs. */
   function showAct(what: string, changed: DraftContent): void {
@@ -180,13 +186,13 @@ export function createDesk(parts: CollectionParts): Desk {
       endPauses();
       return writeDown();
     },
-    dropUnwritten() {
-      for (const { timer } of pauses.values()) clearTimeout(timer);
-      pauses.clear();
-      unwritten.clear();
+    leave(change = {}) {
+      desk.form = null;
+      dropUnwritten();
+      set({ ...CLOSED, ...change });
     },
     forget({ records, draftId }) {
-      desk.dropUnwritten();
+      dropUnwritten();
       unwritten.set(DECLINE, () => records.forgetDeclined(draftId));
       return writeDown();
     },

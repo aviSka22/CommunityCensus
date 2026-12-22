@@ -55,6 +55,9 @@ describe('content that holds the name with the household', () => {
     const once = withHeadOnce(ID, TODAY)(record);
     expect(once.answers).toEqual({});
     expect(once.persons).toMatchObject([head]);
+    // The name on the head is the one that counts.
+    const other = { answers: { head_name: 'Another sample' }, persons: [head] };
+    expect(withHeadOnce(ID, TODAY)(other)).toEqual(once);
     // Whoever has no name yet gets it.
     const nameless = { id: 'p1', answers: { relation: 'head' } };
     expect(withHeadOnce(ID, TODAY)({ ...record, persons: [nameless] }).persons).toMatchObject([

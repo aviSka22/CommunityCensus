@@ -133,8 +133,24 @@ describe('a change from Review', () => {
       const { flow } = app;
       const look = { at: 'q004', person: idAt(app, 0) };
       expect(flow.state()).toMatchObject({ page: 'members', isChanging: true, look, problems: [] });
+      // The draft is still at Review, where it would open again.
+      expect((await app.store.listDrafts())[0]?.step).toBe('review');
       await flow.next();
       expect(flow.state()).toMatchObject({ page: 'review', isChanging: false });
+    });
+
+    it('does not lead to one that has its answer from before', async () => {
+      const app = await answeredNo(true);
+      const { flow } = app;
+      flow.answer('q004', 'yes', idAt(app, 0));
+      await flow.next();
+      for (const answer of ['no', 'yes']) {
+        flow.change('added', 'q002');
+        flow.answer('q002', answer);
+        await flow.next();
+        expect(flow.state()).toMatchObject({ page: 'review', isChanging: false });
+      }
+      expect(flow.state().persons[0]?.answers['q004']).toBe('yes');
     });
 
     it('does not let go of a mandatory one', async () => {
@@ -268,6 +284,7 @@ describe('a soft check', () => {
     const { soft } = flow.state();
     const id = idAt(app, 0);
     flow.change('members', 'birth', id);
+    expect(flow.state().soft).toEqual([]);
     flow.answer('birth', { age: 16 }, id);
     await flow.next(soft);
     await flow.save();
