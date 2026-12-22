@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# For a few hours only: starts Maestro again and again, and says where it stands when it does not
-# begin. The network is left alone: the first trial hung without it.
+# For a few hours only: starts Maestro again and again on Android 7. It hung in 2 of 60 starts, each
+# time while it put its own helper on the phone, and the three starts after a hang failed. `keep`
+# leaves the helper on the phone, `again` puts it there at every start, as Maestro does by itself,
+# and tells all about the starts that fail.
 #
-#   .github/phone-trial/trial old out/android
+#   .github/phone-trial/trial keep|again out/android
 set -uo pipefail
 builds="$(cd "$2" && pwd)"
+options=()
+[ "$1" = keep ] && options=(--no-reinstall-driver)
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 app=org.example.communitycensus.preview
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
@@ -47,7 +51,7 @@ examine() {
 run() {
   local words from=$SECONDS
   words="$(mktemp)"
-  "$maestro" test --env "APP_ID=$app" --debug-output "$builds/trial" "$root/apps/mobile/e2e/$1" \
+  "$maestro" test "${options[@]}" --env "APP_ID=$app" --debug-output "$builds/trial" "$root/apps/mobile/e2e/$1" \
     >"$words" 2>&1 &
   started=$!
   while kill -0 "$started" 2>/dev/null && ! grep -q "Running on" "$words"; do
@@ -55,15 +59,22 @@ run() {
     sleep 1
   done
   echo "  began after $((SECONDS - from)) s"
-  wait "$started" || { echo "  ended with $?" && tail -4 "$words" | cut -c1-160; }
+  wait "$started" && return 0
+  echo "  ended with $?, $(date +%T). Its words:"
+  cut -c1-220 "$words"
+  find "$builds/trial" -name "maestro.log" -mmin -1 -print -exec grep -E "ERROR|WARN|FAILED|xception" {} \; | cut -c1-300 | tail -40
+  timeout 20 adb shell pm list packages | grep -E "maestro|communitycensus"
+  timeout 20 adb logcat -d -t 400 | grep -iE "maestro|communitycensus|instrument" | cut -c1-200 | tail -40
+  return 2
 }
 
 adb install -r "$builds/preview-emulator.apk"
-hangs=0
-for round in $(seq 1 60); do
+hangs=0 fails=0
+for round in $(seq 1 90); do
   ((SECONDS > 2100)) && break
-  echo "== round $round"
-  run android/network.yaml || { hangs=$((hangs + 1)) && echo "  once more:" && run android/network.yaml; }
+  echo "== round $round, $(date +%T)"
+  run android/network.yaml
+  case $? in 1) hangs=$((hangs + 1)) ;; 2) fails=$((fails + 1)) ;; esac
   ((hangs >= 4)) && break
 done
-echo "$hangs starts hung in $round rounds"
+echo "$hangs starts hung and $fails failed in $round rounds"

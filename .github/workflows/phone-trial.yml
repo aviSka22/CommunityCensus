@@ -21,10 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - which: old
-            api: "24"
-            options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+        which: [keep, again]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,12 +45,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 24
           arch: x86_64
           target: google_apis
           cores: 4
-          ram-size: ${{ matrix.which == 'old' && '2048M' || '4096M' }}
+          ram-size: 2048M
           disk-size: 8G
-          profile: ${{ matrix.profile }}
-          emulator-options: ${{ matrix.options }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: .github/phone-trial/trial ${{ matrix.which }} out/android
