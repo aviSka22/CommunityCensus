@@ -14,6 +14,13 @@ import withLeanNativeConfig from './plugins/with-lean-native-config.ts';
 import withNetworkTrust from './plugins/with-network-trust.ts';
 import withNoBackup from './plugins/with-no-backup.ts';
 
+/**
+ * What the shrinking of a release build must leave, beyond what the libraries say themselves.
+ * Android's own store of background work makes its database by name, and the rule that comes with
+ * it keeps the class but not its constructor: without this no release build starts (DEF-09).
+ */
+const KEPT_BY_NAME = '-keep class * extends androidx.room.RoomDatabase { <init>(); }';
+
 /** The lowest phones the app runs on. Not raised during the count (ADR-0028). */
 const ANDROID_MIN_SDK = 24;
 const IOS_MIN_VERSION = '16.4';
@@ -89,6 +96,7 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
             buildToolsVersion: '37.0.0',
             usesCleartextTraffic: false,
             networkInspector: isDevelopment,
+            extraProguardRules: KEPT_BY_NAME,
           },
           ios: { networkInspector: isDevelopment },
         },

@@ -56,7 +56,7 @@ Open, all from the independent review of S06 and S07, under repair on S07's bran
 - DEF-06, severity 3, S07: a family that said No stays in the draft when the member leaves by Back.
 - DEF-07, severity 3, S06: an empty folder listing sets a healthy file aside; its records are safe.
 - DEF-08, severity 3, S04: VoiceOver announces no problem, trouble or tick on iPhone.
-- DEF-09, severity 2, S01: on Android 7 (API 24) the preview build stops at its start ("has stopped", run 51120655444). Cause not known yet; `tools/phone/explain-failure` writes the crash into the job's log from 09e4f98 on. Not yet tried on a newer Android.
+- DEF-09, severity 2, S01: no release build starts on any Android ("has stopped", run 51124413605 on API 24). Shrinking removed the constructor of the background-work library's database, which that library calls by name. The rule that keeps it is in `app.config.ts`; closed when the smoke flow passes in `phone.yml`. The newest image (API 37) was not tried so far: its packages carry another name than the job asked for.
 
 Fixed:
 

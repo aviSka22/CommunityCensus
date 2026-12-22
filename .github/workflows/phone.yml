@@ -26,12 +26,22 @@ permissions:
 
 env:
   UV_VERSION: "0.11.32"
+  # The packages of Android have carried the minor version since Android 16.
+  NEWEST_ANDROID: "37.0"
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  # For one run: which images there are.
+  android-images:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          tool="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)"
+          "$tool" --list --channel=0 2>/dev/null | grep -E '(platforms|system-images);android-3[67]' | cut -d'|' -f1,2
+
   android-emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -101,7 +111,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 37
+          api-level: ${{ env.NEWEST_ANDROID }}
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
@@ -172,7 +182,7 @@ jobs:
       - name: The newest stable image
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 37
+          api-level: ${{ env.NEWEST_ANDROID }}
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
