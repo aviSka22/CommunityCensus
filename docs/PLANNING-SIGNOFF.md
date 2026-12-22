@@ -10,7 +10,7 @@ The record of the final planning review, made on 2026-12-22 at the owner's reque
 | --- | --- |
 | Project | CommunityCensus: the Arya Idiga community census application (phone app, server, later a read-only desktop application) |
 | Repository and build branch | `aviSka22/CommunityCensus`, branch `claude/project-thread-aszziu` |
-| Planning baseline | BASELINE_COMMIT on that branch (the commit before the one that wrote this line). Everything in the plan is in that commit. |
+| Planning baseline | Commit `253f44a` on that branch. Everything in the plan is in that commit; the commit after it only writes this line. |
 | Master plan | `docs/master-plan.md`, as first committed in 3aa0192 (2026-12-19). Its text is unchanged since; dbb4b03 added only a two-line pointer to the amendments. |
 | Amendments | 52 rows, PA-01 to PA-52, in [plan-amendments](plan-amendments.md). An amendment wins where it differs from the plan. |
 | Decision records | 54, in [decisions/](decisions/README.md) |
