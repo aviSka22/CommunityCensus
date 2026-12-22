@@ -40,8 +40,8 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - Nothing times out while a form is open.
 - A sent household is finished: nothing is added to it or changed from the phone; a person found later is a new entry (OQ-29 option A, PA-39).
 - If the family does not agree to be counted, nothing about it is stored. The app shows the remembered village with a Change button and adds one to that village's declined tally.
-- The app never removes a draft by itself. A member may discard their own unfinished draft after a confirmation; it is then erased. A saved record can never be discarded.
-- Each household stores its consent record: time, notice version, the two answers, the adult who answered, the collector.
+- The app never removes a draft by itself, at whatever age. Three acts of the member take one away: Save closes it, a confirmed decline erases it, and so does Discard after a dialog that names the family (how: `offline-sync.md`). A saved record can never be discarded.
+- Each household stores its consent record: time, notice version, the two answers, the adult who answered, the collector. The store refuses to save one without a yes to being counted, or without the number of the notice (`consent_missing`), whatever a screen forgot.
 - Hard checks block Next with the reason beside the question. Soft checks warn, can be passed with one tap, and flag the record.
 - Names are the only free typing in the core form. Number questions open the number keypad.
 - Text is normalised (NFC, trimmed, spaces collapsed) at Save, never while typing. Same-name and duplicate checks use the shared comparison key, which has one set of test vectors for the phone and the server.

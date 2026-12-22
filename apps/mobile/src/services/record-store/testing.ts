@@ -69,8 +69,9 @@ export function syntheticHouseholds(count: number, seed = 6): SyntheticHousehold
     .map((line) => JSON.parse(line) as SyntheticHousehold);
 }
 
+/** Of a family that agreed to be counted: no other one is saved. */
 export const finalOf = (answers: Answers, persons: FinalAnswers['persons'] = {}): FinalAnswers => ({
-  answers,
+  answers: { consent_count: 'yes', ...answers },
   persons,
   consent: { at: '2027-03-08T05:40:12Z', notice_version: 1 },
   location: { reason: 'rule_off' },

@@ -47,6 +47,11 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
     draft: Draft,
     final: FinalAnswers,
   ): Promise<Saved> {
+    // The last look, whatever a screen forgot: the family said yes, to a notice that has a number.
+    const hasAgreed = final.answers['consent_count'] === 'yes';
+    if (!hasAgreed || !(final.consent.notice_version >= 1)) {
+      throw new RecordStoreError('consent_missing');
+    }
     const { recordId, formVersion, place, persons } = draft;
     // Somebody whom only the caller knows of would be left out, and nobody would ever see it.
     const isOfDraft = Object.keys(final.persons).length === persons.length;
