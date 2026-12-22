@@ -45,7 +45,7 @@ jest.mock('../components/structure/InSight', () => {
   return { ...actual, InSight: Recorded };
 });
 
-const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
 /** Time goes on between two taps, also from one test to the next. */
 let now = 0;
 beforeEach(() => {
@@ -164,7 +164,7 @@ describe('Next with something wrong', () => {
       expect(errors()).toEqual([words]);
       expect(mockLooks).toEqual([step === 'members' ? `p1 ${beside}` : beside]);
       const label = question(VERSION_1, beside).label[language];
-      expect(spoken.mock.calls).toEqual([[`${label}, ${words}`]]);
+      expect(spoken.mock.calls).toEqual([[`${label}, ${words}`, { queue: true }]]);
     },
   );
 
@@ -247,7 +247,9 @@ describe('a check of the form', () => {
     expect(errors()).toEqual([]);
     await fireEvent(field, 'blur');
     expect(besideOf(VERSION_1, 'mobile')).toEqual(['A mobile number has ten digits.']);
-    expect(spoken).toHaveBeenCalledWith('Mobile number, A mobile number has ten digits.');
+    expect(spoken).toHaveBeenCalledWith('Mobile number, A mobile number has ten digits.', {
+      queue: true,
+    });
     // The page stays where the member is.
     expect(mockLooks).toEqual([]);
     await fireEvent.changeText(field, '012345');
@@ -424,7 +426,7 @@ describe('a question that the screen wants to show', () => {
     expect(show.mock.calls).toEqual([['p1']]);
     const problem = translate('en', 'check.hard.age_over_120');
     expect(errors()).toEqual([problem]);
-    expect(spoken.mock.calls).toEqual([[expect.stringContaining(problem)]]);
+    expect(spoken.mock.calls).toEqual([[expect.stringContaining(problem), { queue: true }]]);
   });
 
   it('has only its own problem shown, and none where nothing is wrong', async () => {

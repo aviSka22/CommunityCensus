@@ -172,7 +172,11 @@ function Page({
 
   function speak({ question, words }: HardProblem) {
     const label = definition.questions.find(({ code }) => code === question)?.label[language];
-    AccessibilityInfo.announceForAccessibility(say(spoken({ text: label ?? '' }, words)));
+    // An iPhone says it after the name of the button that was tapped, and not over it.
+    AccessibilityInfo.announceForAccessibilityWithOptions(
+      say(spoken({ text: label ?? '' }, words)),
+      { queue: true },
+    );
   }
 
   function change(question: Question, person: string | null, answer: Answer) {
