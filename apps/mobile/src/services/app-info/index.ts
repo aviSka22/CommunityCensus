@@ -2,6 +2,7 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 
 import { readApiBaseUrl, readVariant, type Variant } from '../../../config/identity';
+import type { ReceiptKey } from '../../../config/receipt-keys';
 
 export interface AppInfo {
   readonly variant: Variant;
@@ -11,10 +12,11 @@ export interface AppInfo {
   readonly apiBaseUrl: string;
 }
 
+const readExtra = () => (Constants.expoConfig?.extra ?? {}) as Readonly<Record<string, unknown>>;
+
 /** What this build is. The variant comes from the build itself, never from the server. */
 export function readAppInfo(): AppInfo {
-  const said = (Constants.expoConfig?.extra ?? {}) as Readonly<Record<string, unknown>>;
-  const { variant: saidVariant, apiBaseUrl } = said;
+  const { variant: saidVariant, apiBaseUrl } = readExtra();
   // A build that does not say what it is shows no test screens.
   const variant = typeof saidVariant === 'string' ? readVariant(saidVariant) : 'production';
   return {
@@ -24,4 +26,10 @@ export function readAppInfo(): AppInfo {
     version: Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '',
     buildNumber: Application.nativeBuildVersion ?? '',
   };
+}
+
+/** Whose receipts this build believes. They were checked when it was made (config/receipt-keys.ts). */
+export function readReceiptKeys(): readonly ReceiptKey[] {
+  const { receiptKeys } = readExtra();
+  return Array.isArray(receiptKeys) ? (receiptKeys as ReceiptKey[]) : [];
 }

@@ -9,6 +9,8 @@ import {
   readVariant,
 } from './config/identity.ts';
 import purposeTexts from './config/locales/en.json';
+import productionKeys from './config/receipt-keys.production.json';
+import { readReceiptKeys } from './config/receipt-keys.ts';
 import { version } from './package.json';
 import withLeanNativeConfig from './plugins/with-lean-native-config.ts';
 import withNetworkTrust from './plugins/with-network-trust.ts';
@@ -154,7 +156,11 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
       ...(isDevelopment ? ['expo-dev-client'] : []),
     ],
     experiments: { typedRoutes: true },
-    extra: { variant, apiBaseUrl: readApiBaseUrl(variant, process.env.API_BASE_URL) },
+    extra: {
+      variant,
+      apiBaseUrl: readApiBaseUrl(variant, process.env.API_BASE_URL),
+      receiptKeys: readReceiptKeys(variant, process.env.RECEIPT_PUBLIC_KEYS, productionKeys),
+    },
   };
   const testAuthority = process.env.TEST_AUTHORITY || undefined;
   const lean = withNoBackup(withLeanNativeConfig(config, { isDevelopment }));

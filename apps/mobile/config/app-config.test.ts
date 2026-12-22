@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
+import published from '../../../data/reference/receipt/test-public-keys.json';
 import { findUpdateSettings } from './checks/update-client';
 import {
   IDENTITY,
@@ -30,7 +31,7 @@ interface ResolvedConfig extends Record<string, unknown> {
   orientation: string;
   android: { package: string; versionCode: number };
   ios: { bundleIdentifier: string; buildNumber: string };
-  extra: { apiBaseUrl: string; router: Record<string, unknown> };
+  extra: { apiBaseUrl: string; receiptKeys: unknown; router: Record<string, unknown> };
   _internal: {
     modResults: {
       android: {
@@ -244,6 +245,16 @@ describe('what a build may talk to', () => {
       expect(() => networkRules({ variant, testAuthority: 'authority.pem' })).toThrow('preview');
     }
   });
+});
+
+describe('whose receipts a build believes (S09)', () => {
+  const [key] = published.map(({ key_id, public_key }) => ({ key_id, public_key }));
+
+  it("is in the build: nobody's unless it is told, and those that a test build is told", async () => {
+    for (const variant of VARIANTS) expect(resolved[variant].extra.receiptKeys).toEqual([]);
+    const told = await resolve('preview', { RECEIPT_PUBLIC_KEYS: JSON.stringify([key]) });
+    expect(told.extra.receiptKeys).toEqual([key]);
+  }, 60_000);
 });
 
 describe('build inputs', () => {

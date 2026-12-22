@@ -26,7 +26,7 @@ All settings are named in `ops/env/development.env.example` and declared in `ser
 `db-up` starts an empty database server that holds synthetic data only. `db-up --fresh` throws it away and starts again. `db-prepare` makes the tables in it, by the two steps of a real host: `python -m migrations bootstrap` with the admin account, then `python -m migrations` with the release login. It prints the settings for the server, whose own login can do neither. The keys among them are new each time, `RECEIPT_SIGNING_KEY` too, which signs the receipts. A phone app knows only the key it was built with, so keep one pair for as long as that build is in use:
 
 ```
-tools/keys/receipt-keypair /tmp/receipt.key                       # prints the public half and its ID
+tools/keys/receipt-keypair /tmp/receipt.key > /tmp/receipt-public.json   # the public half and its ID
 echo "RECEIPT_SIGNING_KEY=$(cat /tmp/receipt.key)" >> /tmp/settings   # after db-prepare > /tmp/settings
 ```
 
@@ -53,6 +53,7 @@ To sign in on a development build, start the server and enter a synthetic member
 tools/dev/db-prepare > /tmp/settings
 (set -a; . /tmp/settings; cd server; uv run python -m app)
 (set -a; . /tmp/settings; OPERATOR_ID=me tools/people/add-member --mobile 0912345678 --name 'Synthetika Udaharane' --language kn)
+export RECEIPT_PUBLIC_KEYS="[$(cat /tmp/receipt-public.json)]"   # without it nothing is ever marked sent
 API_BASE_URL=http://10.0.2.2:8000 npx expo run:android       # in apps/mobile
 (set -a; . /tmp/settings; tools/ops/otp-peek --mobile 0912345678)
 ```

@@ -98,6 +98,26 @@ export interface Revision {
   readonly savedAt: string;
 }
 
+/** The one name of a revision's bytes. */
+export type RevisionHash = Pick<Revision, 'rev' | 'hash'>;
+
+/** What the server signs to say that it holds one revision, under the names it is sent with. */
+export interface Receipt {
+  readonly record_id: string;
+  readonly rev: number;
+  readonly payload_hash: string;
+  readonly ledger_no: number;
+  readonly ledger_epoch: number;
+  /** The server's clock, as it wrote it. */
+  readonly server_time: string;
+  readonly key_id: string;
+  readonly signature: string;
+}
+
+declare const passed: unique symbol;
+/** A receipt that passed every check. Nothing but `receipt-check.ts` of the sender makes one. */
+export type VerifiedReceipt = Receipt & { readonly [passed]: true };
+
 /** What Save gives back: the same however often it is asked. */
 export interface Saved extends Revision {
   readonly reference: string;

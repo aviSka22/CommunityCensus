@@ -75,8 +75,10 @@ jobs:
           cache-dependency-glob: "**/uv.lock"
       - run: npm ci --no-audit --no-fund
         working-directory: apps/mobile
-      - name: The test authority of this run
-        run: tools/phone/job-server authority out/server
+      - name: The test authority of this run, and the key of its receipts
+        run: |
+          tools/phone/job-server authority out/server
+          echo "RECEIPT_PUBLIC_KEYS=[$(<out/server/receipt-public.json)]" >> "$GITHUB_ENV"
       - name: Build the preview variant
         env:
           API_BASE_URL: https://localhost:8443

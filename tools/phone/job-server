@@ -11,8 +11,8 @@
 #   tools/phone/job-server stop out/server
 #
 # The app is built with API_BASE_URL=https://localhost:8443 and
-# TEST_AUTHORITY=<folder>/authority.pem. <folder>/receipt-public.json is the public half of the
-# receipt key. <folder>/members holds the three numbers, one a line.
+# TEST_AUTHORITY=<folder>/authority.pem, and with RECEIPT_PUBLIC_KEYS as the list of what is in
+# <folder>/receipt-public.json. <folder>/members holds the three numbers, one a line.
 # Everything else in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
 command="${1:?usage: tools/phone/job-server authority|start|code|stop <folder>}"
