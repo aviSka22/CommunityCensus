@@ -2,12 +2,10 @@ import type { Language } from '@/i18n';
 import type { Place } from '@/services/record-store/types';
 
 import fixed from './fixed-places.json';
+import { LEVELS, type Level } from './types';
 
+export { LEVELS, type Level };
 export type { Place };
-
-/** From the widest to the narrowest. The last one names a household's place; the others lead to it. */
-export const LEVELS = ['district', 'taluk', 'hobli', 'village'] as const;
-export type Level = (typeof LEVELS)[number];
 
 export interface NamedPlace {
   readonly id: string;
