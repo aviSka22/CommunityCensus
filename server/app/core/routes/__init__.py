@@ -1,12 +1,13 @@
 """The route registry: closed by default (ADR-0025, security.md section 6)."""
 
-from app.core.routes.callers import Caller, Resolver, address_key, closed
+from app.core.routes.callers import UPLOAD_CREDENTIAL, Caller, Resolver, address_key
 from app.core.routes.declaration import Declaration, declare
 from app.core.routes.gated import Db, GatedRoute, gated_router
-from app.core.routes.member_resolver import member_of
+from app.core.routes.member_resolver import live_session, member_of
 from app.core.routes.walk import RouteRefusedError, check_served_routes, undeclared_routes
 
 __all__ = [
+    "UPLOAD_CREDENTIAL",
     "Caller",
     "Db",
     "Declaration",
@@ -15,9 +16,9 @@ __all__ = [
     "RouteRefusedError",
     "address_key",
     "check_served_routes",
-    "closed",
     "declare",
     "gated_router",
+    "live_session",
     "member_of",
     "undeclared_routes",
 ]

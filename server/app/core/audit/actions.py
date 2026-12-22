@@ -93,6 +93,10 @@ _ACTIONS = (
     Action("session.token_reuse"),
     Action("signin.held_id_refused", {"member": Kind.FLAG, "device": Kind.FLAG}),
     Action("signin.rows_recreated", {"member": Kind.FLAG, "device": Kind.FLAG}),
+    Action("sync.already_held_alert"),
+    Action("sync.hash_mismatch"),
+    Action("sync.identity_mismatch"),
+    Action("sync.unreadable"),
 )
 
 ACTIONS: Mapping[str, Action] = MappingProxyType({action.name: action for action in _ACTIONS})

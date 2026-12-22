@@ -1,0 +1,368 @@
+"""The records of one request. Each is stored in its own transaction and gets its own answer.
+
+The steps and their order are those of sync-protocol.md section 4. A receipt is signed and logged
+inside the transaction of its record; the answer leaves only after COMMIT has returned.
+"""
+
+import base64
+import hashlib
+import logging
+import time
+import uuid
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
+import psycopg
+from sqlalchemy import Engine, Row, text
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import TimeoutError as NoFreeConnectionError
+from sqlalchemy.orm import Session
+
+from app.core import audit
+from app.core.db import transaction
+from app.core.errors import ApiError
+from app.core.settings import ConfigTable
+from app.modules.ledger.service import append
+from app.modules.sync import erasure_hook
+from app.modules.sync.holds import reason_to_hold
+from app.modules.sync.projector import (
+    Arrival,
+    Parsed,
+    UnreadableRecord,
+    parse,
+    project,
+    project_unreadable,
+    write,
+)
+from app.modules.sync.receipts import Receipt, ReceiptSigner
+from app.modules.sync.resolver import Uploader
+
+_logger = logging.getLogger("app.sync")
+
+# A phone gives up after 30 seconds (sync-protocol section 6), and the answers of all the other
+# records with it. So the records of one request wait for locks no longer than this in all.
+_LONGEST_WAIT_SECONDS = 20
+
+# Where two requests with the same record meet.
+_SAME_RECORD = "submission_record_id_key"
+# Another transaction was in the way of this record. The next record may get through.
+_IN_THE_WAY = (psycopg.errors.LockNotAvailable, psycopg.errors.DeadlockDetected)
+
+_LOCK_WAIT = text("SELECT set_config('lock_timeout', :milliseconds, true)")
+_FIND = text("""
+    SELECT record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time, key_id, signature,
+        answer, hold_reason, device_id
+    FROM receipt_log WHERE record_id = :record_id
+""")
+_ADD_SUBMISSION = text("""
+    INSERT INTO submission
+        (record_id, rev, payload, payload_hash, device_id, member_id, form_version, received_at,
+         ledger_no, auth_mode, arrival_hold_reason)
+    VALUES
+        (:record_id, :rev, :payload, :payload_hash, :device_id, :member_id, :form_version,
+         :received_at, :ledger_no, :auth_mode, :arrival_hold_reason)
+""")
+_ADD_RECEIPT = text("""
+    INSERT INTO receipt_log
+        (record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time, key_id, signature,
+         answer, hold_reason, member_id, device_id)
+    VALUES
+        (:record_id, :rev, :payload_hash, :ledger_no, :ledger_epoch, :server_time, :key_id,
+         :signature, :answer, :hold_reason, :member_id, :device_id)
+""")
+
+
+@dataclass(frozen=True, slots=True)
+class Item:
+    """One record as the phone sent it, its bytes still in base64."""
+
+    record_id: uuid.UUID
+    rev: int
+    payload_hash: str
+    payload: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Answer:
+    """What the phone is told about one record."""
+
+    record_id: uuid.UUID
+    answer: Literal["received", "held", "already_held", "try_later"]
+    reason: str | None = None
+    receipt: Receipt | None = None
+    # When the record was here already: what the phone was told, or should have been, back then.
+    original_answer: Literal["received", "held"] | None = None
+    hold_reason: str | None = None
+    retry_after_seconds: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BatchHandler:
+    """Handles the records of one caller, one after the other.
+
+    before_commit: called when everything of a record is written and nothing is committed yet. An
+        ``ApiError`` from it ends the whole request. It is for the fault switches of S09.
+    """
+
+    engine: Engine
+    config: ConfigTable
+    signer: ReceiptSigner
+    uploader: Uploader
+    before_commit: Callable[[], None] | None = None
+
+    def handle(self, items: Sequence[Item]) -> list[Answer]:
+        """One answer for each record, in their order. One bad record never fails the others."""
+        wait_until = time.monotonic() + _LONGEST_WAIT_SECONDS
+        database_is_away = False
+        answers = []
+        for item in items:
+            started = time.perf_counter()
+            if database_is_away:
+                answer = self._busy(item)
+            else:
+                try:
+                    answer = self._handle_one(item, wait_until)
+                except ApiError:
+                    raise
+                except Exception as error:
+                    # Nothing of this record is stored, or nobody knows, so the phone sends it
+                    # again. A fault of our own in one record must not keep back the others.
+                    answer = self._busy(item)
+                    cause = error.orig if isinstance(error, DBAPIError) else None
+                    if not isinstance(cause, _IN_THE_WAY):
+                        _logger.exception("sync_item_failed", extra=_fields(item))
+                        database_is_away = isinstance(
+                            error, (OperationalError, NoFreeConnectionError)
+                        )
+            answers.append(answer)
+            took = round((time.perf_counter() - started) * 1000, 1)
+            _logger.info(
+                "sync_item",
+                extra=_fields(item, result=answer.answer, reason=answer.reason, ms=took),
+            )
+        return answers
+
+    def _busy(self, item: Item) -> Answer:
+        wait = self.config.integer("sync_busy_retry_seconds")
+        return Answer(
+            record_id=item.record_id, answer="try_later", reason="busy", retry_after_seconds=wait
+        )
+
+    def _handle_one(self, item: Item, wait_until: float) -> Answer:
+        payload = _decoded(item.payload)
+        if payload is not None and len(payload) > self.config.integer("sync_max_item_bytes"):
+            return Answer(record_id=item.record_id, answer="try_later", reason="too_large")
+        if payload is None or hashlib.sha256(payload).hexdigest() != item.payload_hash:
+            with self._transaction(wait_until) as db:
+                audit.write(db, "sync.hash_mismatch", subject=_subject(item), outcome="refused")
+            return Answer(record_id=item.record_id, answer="try_later", reason="hash_mismatch")
+        try:
+            return self._find_or_store(item, payload, wait_until)
+        except IntegrityError as error:
+            if not _is_same_record(error):
+                raise
+            # Another request stored it while this one waited for the ledger. Now it is found.
+            return self._find_or_store(item, payload, wait_until)
+
+    @contextmanager
+    def _transaction(self, wait_until: float) -> Iterator[Session]:
+        """In which no lock is waited for longer than the setting says and the request allows."""
+        left = int((wait_until - time.monotonic()) * 1000)
+        # Never 0: that would be no limit at all.
+        longest = max(1, min(self.config.integer("sync_lock_wait_ms"), left))
+        with transaction(self.engine) as db:
+            db.execute(_LOCK_WAIT, {"milliseconds": str(longest)})
+            yield db
+
+    def _find_or_store(self, item: Item, payload: bytes, wait_until: float) -> Answer:
+        with self._transaction(wait_until) as db:
+            erased = erasure_hook.erased_receipt(db, item.record_id)
+            if erased is not None:
+                return Answer(record_id=item.record_id, answer="received", receipt=erased)
+            found = db.execute(_FIND, {"record_id": item.record_id}).one_or_none()
+            if found is not None:
+                return self._already_held(db, item, found)
+            # The slow work comes before the first lock.
+            parsed = _parsed(payload)
+            if isinstance(parsed, Parsed):
+                stranger = self._stranger(parsed)
+                if stranger is not None:
+                    audit.write(
+                        db,
+                        "sync.identity_mismatch",
+                        subject=_subject(item),
+                        outcome="refused",
+                        reason_code=stranger,
+                    )
+                    return Answer(record_id=item.record_id, answer="try_later", reason="sign_in")
+            return self._store(db, item, payload, parsed)
+
+    def _already_held(self, db: Session, item: Item, found: Row[Any]) -> Answer:
+        """The first copy stands, and its receipt is given again. An exact repeat is no news."""
+        if found.device_id != self.uploader.device_id:
+            alarm = "other_device"
+        elif item.rev < found.rev:
+            alarm = "lower_revision"
+        elif item.rev == found.rev and item.payload_hash != found.payload_hash:
+            alarm = "other_content"
+        else:
+            alarm = None
+        if alarm is not None:
+            audit.write(db, "sync.already_held_alert", subject=_subject(item), reason_code=alarm)
+        return Answer(
+            record_id=item.record_id,
+            answer="already_held",
+            receipt=Receipt(
+                record_id=found.record_id,
+                rev=found.rev,
+                payload_hash=found.payload_hash,
+                ledger_no=found.ledger_no,
+                ledger_epoch=found.ledger_epoch,
+                server_time=found.server_time,
+                key_id=found.key_id,
+                signature=found.signature,
+            ),
+            original_answer=found.answer,
+            hold_reason=found.hold_reason,
+        )
+
+    def _stranger(self, parsed: Parsed) -> str | None:
+        """Who else wrote this record down. A phone sends each member's records as that member."""
+        sender = self.uploader
+        if parsed.member_id != sender.member_id and parsed.member_id not in sender.former_ids:
+            return "other_member"
+        return "other_device" if parsed.device_id != sender.device_id else None
+
+    def _store(self, db: Session, item: Item, payload: bytes, parsed: Parsed | str) -> Answer:
+        """The submission, its ledger entry, the register and the receipt, or nothing at all.
+
+        From ``append`` on every other record of the census waits for this one.
+        """
+        sender = self.uploader
+        arrival_hold = reason_to_hold(sender)
+        entry = append(
+            db,
+            "submission.received",
+            subject_id=item.record_id,
+            content_hash=item.payload_hash,
+            actor=sender.actor(),
+        )
+        db.execute(
+            _ADD_SUBMISSION,
+            {
+                "record_id": item.record_id,
+                "rev": item.rev,
+                "payload": payload,
+                "payload_hash": item.payload_hash,
+                "device_id": sender.device_id,
+                "member_id": sender.member_id,
+                "form_version": parsed.form_version if isinstance(parsed, Parsed) else None,
+                "received_at": entry.at,
+                "ledger_no": entry.ledger_no,
+                "auth_mode": sender.auth_mode,
+                "arrival_hold_reason": arrival_hold,
+            },
+        )
+        arrival = Arrival(
+            record_id=item.record_id,
+            rev=item.rev,
+            member_id=sender.member_id,
+            device_id=sender.device_id,
+            received_at=entry.at,
+            ledger_no=entry.ledger_no,
+            hold_reason=arrival_hold,
+        )
+        hold_reason = _write_register(db, arrival, parsed)
+        receipt = self.signer.receipt(
+            record_id=item.record_id,
+            rev=item.rev,
+            payload_hash=item.payload_hash,
+            ledger_no=entry.ledger_no,
+            ledger_epoch=entry.epoch,
+            server_time=entry.at,
+        )
+        answer: Literal["received", "held"] = "received" if hold_reason is None else "held"
+        db.execute(
+            _ADD_RECEIPT,
+            {
+                **asdict(receipt),
+                "answer": answer,
+                "hold_reason": hold_reason,
+                "member_id": sender.member_id,
+                "device_id": sender.device_id,
+            },
+        )
+        if self.before_commit is not None:
+            self.before_commit()
+        return Answer(record_id=item.record_id, answer=answer, reason=hold_reason, receipt=receipt)
+
+
+def _write_register(db: Session, arrival: Arrival, parsed: Parsed | str) -> str | None:
+    """Gives the reason for which the household is held, if it is.
+
+    The savepoint keeps a projector that fails from costing the submission and its receipt.
+    """
+    if isinstance(parsed, Parsed):
+        try:
+            with db.begin_nested(), _faults_make_it_unreadable():
+                write(db, project(arrival, parsed))
+        except UnreadableRecord as error:
+            parsed = error.code
+        else:
+            return arrival.hold_reason
+    unreadable = project_unreadable(arrival)
+    write(db, unreadable)
+    audit.write(
+        db,
+        "sync.unreadable",
+        subject=("household", arrival.record_id),
+        outcome="failed",
+        reason_code=parsed,
+    )
+    return unreadable.household.hold_reason
+
+
+def _parsed(payload: bytes) -> Parsed | str:
+    """What the bytes say, or the code of why they cannot be read."""
+    try:
+        with _faults_make_it_unreadable():
+            return parse(payload)
+    except UnreadableRecord as error:
+        return error.code
+
+
+@contextmanager
+def _faults_make_it_unreadable() -> Iterator[None]:
+    """A fault of our own in the projector, too: the bytes are kept, and can be read again later.
+
+    Only what the database itself has to say goes on as it is.
+    """
+    try:
+        yield
+    except (UnreadableRecord, SQLAlchemyError):
+        raise
+    except Exception as error:
+        _logger.exception("projector_failed")
+        raise UnreadableRecord("projector_failed") from error
+
+
+def _decoded(payload: str) -> bytes | None:
+    try:
+        return base64.b64decode(payload, validate=True)
+    except ValueError:
+        return None
+
+
+def _is_same_record(error: IntegrityError) -> bool:
+    cause = error.orig
+    return isinstance(cause, psycopg.Error) and cause.diag.constraint_name == _SAME_RECORD
+
+
+def _subject(item: Item) -> tuple[str, uuid.UUID]:
+    return "household", item.record_id
+
+
+def _fields(item: Item, **more: object) -> dict[str, dict[str, object]]:
+    return {"fields": {"record": str(item.record_id), **more}}

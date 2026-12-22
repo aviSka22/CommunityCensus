@@ -124,10 +124,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sync/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Batch
+         * @description Store records and sign for each. One that cannot be stored now never fails the others.
+         */
+        post: operations["send_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * BatchAnswer
+         * @description One answer for each record, in the order in which they were sent.
+         */
+        BatchAnswer: {
+            /** Items */
+            items: components["schemas"]["RecordAnswer"][];
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+        };
         /**
          * ErrorBody
          * @description What went wrong.
@@ -307,6 +340,63 @@ export interface components {
             ok: boolean;
         };
         /**
+         * RecordAnswer
+         * @description What became of one record. Nothing is refused for what it says.
+         */
+        RecordAnswer: {
+            /**
+             * Answer
+             * @enum {string}
+             */
+            answer: "received" | "held" | "already_held" | "try_later";
+            /**
+             * Hold Reason
+             * @description With already_held: why the first copy was held, if it was
+             */
+            hold_reason?: string | null;
+            /**
+             * Original Answer
+             * @description With already_held: the answer to the first copy
+             */
+            original_answer?: ("received" | "held") | null;
+            /**
+             * Reason
+             * @description Why it is held, or why it is to be sent again. New ones may be added.
+             * @example not_bound_phone
+             * @example member_inactive
+             * @example no_live_sign_in
+             * @example unreadable
+             * @example hash_mismatch
+             * @example too_large
+             * @example sign_in
+             * @example busy
+             */
+            reason?: string | null;
+            /** @description Not with try_later */
+            receipt?: components["schemas"]["SignedReceipt"] | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Retry After Seconds
+             * @description With busy
+             */
+            retry_after_seconds?: number | null;
+        };
+        /**
+         * RecordBatch
+         * @description The oldest records that wait, each in its latest revision.
+         */
+        RecordBatch: {
+            /**
+             * Items
+             * @description At most 20
+             */
+            items: components["schemas"]["SentRecord"][];
+        };
+        /**
          * RenewedSession
          * @description A new pair of tokens. The earlier refresh token works until this one is first used.
          */
@@ -325,6 +415,29 @@ export interface components {
              * Format: date-time
              */
             server_time: string;
+        };
+        /**
+         * SentRecord
+         * @description One revision of a household, exactly as the phone wrote it down at Save.
+         */
+        SentRecord: {
+            /**
+             * Payload
+             * @description The bytes, in base64
+             */
+            payload: string;
+            /**
+             * Payload Hash
+             * @description SHA-256 of the bytes
+             */
+            payload_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Rev */
+            rev: number;
         };
         /**
          * SessionRenewal
@@ -375,6 +488,38 @@ export interface components {
              * @description Only when a new one was made
              */
             upload_credential: string | null;
+        };
+        /**
+         * SignedReceipt
+         * @description The server's word that it holds these bytes. It never expires.
+         */
+        SignedReceipt: {
+            /** Key Id */
+            key_id: string;
+            /** Ledger Epoch */
+            ledger_epoch: number;
+            /** Ledger No */
+            ledger_no: number;
+            /** Payload Hash */
+            payload_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Rev */
+            rev: number;
+            /**
+             * Server Time
+             * @description As it stands in the signed text, with six decimals
+             * @example 2026-01-31T18:30:00.000000Z
+             */
+            server_time: string;
+            /**
+             * Signature
+             * @description Ed25519, in base64
+             */
+            signature: string;
         };
     };
     responses: never;
@@ -756,6 +901,88 @@ export interface operations {
             };
             /** @description Switched off, locked, or signed in on another phone */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_batch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description The phone's upload credential. It counts when no live session is sent. */
+                "X-Upload-Credential"?: string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAnswer"];
+                };
+            };
+            /** @description No live session and no upload credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Switched off, locked, or signed in on another phone, and no upload credential */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

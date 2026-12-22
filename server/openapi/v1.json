@@ -1,6 +1,29 @@
 {
   "components": {
     "schemas": {
+      "BatchAnswer": {
+        "description": "One answer for each record, in the order in which they were sent.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordAnswer"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "items"
+        ],
+        "title": "BatchAnswer",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "What went wrong.",
         "properties": {
@@ -332,6 +355,124 @@
         "title": "ReadyCheck",
         "type": "object"
       },
+      "RecordAnswer": {
+        "description": "What became of one record. Nothing is refused for what it says.",
+        "properties": {
+          "answer": {
+            "enum": [
+              "received",
+              "held",
+              "already_held",
+              "try_later"
+            ],
+            "title": "Answer",
+            "type": "string"
+          },
+          "hold_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With already_held: why the first copy was held, if it was",
+            "title": "Hold Reason"
+          },
+          "original_answer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "received",
+                  "held"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With already_held: the answer to the first copy",
+            "title": "Original Answer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is held, or why it is to be sent again. New ones may be added.",
+            "examples": [
+              "not_bound_phone",
+              "member_inactive",
+              "no_live_sign_in",
+              "unreadable",
+              "hash_mismatch",
+              "too_large",
+              "sign_in",
+              "busy"
+            ],
+            "title": "Reason"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignedReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not with try_later"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With busy",
+            "title": "Retry After Seconds"
+          }
+        },
+        "required": [
+          "record_id",
+          "answer"
+        ],
+        "title": "RecordAnswer",
+        "type": "object"
+      },
+      "RecordBatch": {
+        "description": "The oldest records that wait, each in its latest revision.",
+        "properties": {
+          "items": {
+            "description": "At most 20",
+            "items": {
+              "$ref": "#/components/schemas/SentRecord"
+            },
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RecordBatch",
+        "type": "object"
+      },
       "RenewedSession": {
         "description": "A new pair of tokens. The earlier refresh token works until this one is first used.",
         "properties": {
@@ -361,6 +502,41 @@
           "server_time"
         ],
         "title": "RenewedSession",
+        "type": "object"
+      },
+      "SentRecord": {
+        "description": "One revision of a household, exactly as the phone wrote it down at Save.",
+        "properties": {
+          "payload": {
+            "description": "The bytes, in base64",
+            "title": "Payload",
+            "type": "string"
+          },
+          "payload_hash": {
+            "description": "SHA-256 of the bytes",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Payload Hash",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "rev": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Rev",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "record_id",
+          "rev",
+          "payload_hash",
+          "payload"
+        ],
+        "title": "SentRecord",
         "type": "object"
       },
       "SessionRenewal": {
@@ -456,6 +632,61 @@
           "first_on_this_phone"
         ],
         "title": "SignedInSession",
+        "type": "object"
+      },
+      "SignedReceipt": {
+        "description": "The server's word that it holds these bytes. It never expires.",
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "ledger_epoch": {
+            "title": "Ledger Epoch",
+            "type": "integer"
+          },
+          "ledger_no": {
+            "title": "Ledger No",
+            "type": "integer"
+          },
+          "payload_hash": {
+            "title": "Payload Hash",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "rev": {
+            "title": "Rev",
+            "type": "integer"
+          },
+          "server_time": {
+            "description": "As it stands in the signed text, with six decimals",
+            "examples": [
+              "2026-01-31T18:30:00.000000Z"
+            ],
+            "title": "Server Time",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Ed25519, in base64",
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "rev",
+          "payload_hash",
+          "ledger_no",
+          "ledger_epoch",
+          "server_time",
+          "key_id",
+          "signature"
+        ],
+        "title": "SignedReceipt",
         "type": "object"
       }
     }
@@ -1338,6 +1569,183 @@
         "summary": "Refresh Session",
         "tags": [
           "signin"
+        ]
+      }
+    },
+    "/v1/sync/batch": {
+      "post": {
+        "description": "Store records and sign for each. One that cannot be stored now never fails the others.",
+        "operationId": "send_batch",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          },
+          {
+            "description": "The phone's upload credential. It counts when no live session is sent.",
+            "in": "header",
+            "name": "X-Upload-Credential",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No live session and no upload credential"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Switched off, locked, or signed in on another phone, and no upload credential"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Send Batch",
+        "tags": [
+          "sync"
         ]
       }
     }

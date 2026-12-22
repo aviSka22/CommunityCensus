@@ -3,11 +3,11 @@
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from fastapi import Request
 
 from app.core.actor import SYSTEM, Actor
-from app.core.errors import ApiError
 from app.core.keyed_hash import keyed_hash
 from app.core.request import network_address
 
@@ -32,10 +32,14 @@ type Resolver = Callable[[Request], Caller]
 
 NOBODY = Caller()
 
-
-def closed(_request: Request) -> Caller:
-    """Refuses everyone. S08 puts the resolver of the upload credential in its place."""
-    raise ApiError("sign_in_required")
+UPLOAD_CREDENTIAL = "X-Upload-Credential"
+UPLOAD_CREDENTIAL_PARAMETER: dict[str, Any] = {
+    "name": UPLOAD_CREDENTIAL,
+    "in": "header",
+    "required": False,
+    "description": "The phone's upload credential. It counts when no live session is sent.",
+    "schema": {"type": "string"},
+}
 
 
 def caller_key(request: Request, caller: Caller) -> str:

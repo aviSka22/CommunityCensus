@@ -23,7 +23,8 @@ from app.core.actor import acting_as
 from app.core.db import transaction
 from app.core.errors import ApiError, ErrorResponse
 from app.core.idempotency import REPEAT_KEY_PARAMETER, answer_once
-from app.core.routes.callers import NOBODY, Caller, caller_key
+from app.core.routes.body import ENCODING_PARAMETER, opened
+from app.core.routes.callers import NOBODY, UPLOAD_CREDENTIAL_PARAMETER, Caller, caller_key
 from app.core.routes.declaration import Declaration, declaration_of
 
 _logger = logging.getLogger("app.routes")
@@ -59,6 +60,8 @@ class GatedRoute(APIRoute):
     @override
     def get_route_handler(self) -> _Handler:
         handler = super().get_route_handler()
+        floor = self.declaration.answer_floor if self.declaration else None
+        largest = self.declaration.largest_body if self.declaration else None
 
         async def gated(request: Request) -> Response:
             try:
@@ -67,21 +70,30 @@ class GatedRoute(APIRoute):
                 await run_in_threadpool(_record_refusal, request, refusal.entry.code)
                 raise
             request.state.caller = caller
+            if largest is not None:
+                request = await opened(request, largest)
             with acting_as(caller.actor()):
                 return await _in_one_transaction(request, self.declaration, handler)
 
-        floor = self.declaration.answer_floor if self.declaration else None
         return gated if floor is None else _never_sooner(floor, gated)
 
 
 def _add_to_contract(declaration: Declaration, route: dict[str, Any]) -> None:
     answers: dict[int, str] = {}
+    headers: list[dict[str, Any]] = []
     if declaration.route_class != "public":
         answers |= {401: "Nobody is signed in", 403: "This caller may not do this"}
+    if declaration.route_class == "device-upload":
+        headers.append(UPLOAD_CREDENTIAL_PARAMETER)
     if declaration.repeat == "key":
         answers |= {400: "The Idempotency-Key is missing", 409: "The key was used for another"}
+        headers.append(REPEAT_KEY_PARAMETER)
+    if declaration.largest_body is not None:
+        answers |= {413: "The body is too large"}
+        headers.append(ENCODING_PARAMETER)
+    if headers:
         extra = dict(route.get("openapi_extra") or {})
-        extra["parameters"] = [*extra.get("parameters", []), REPEAT_KEY_PARAMETER]
+        extra["parameters"] = [*extra.get("parameters", []), *headers]
         route["openapi_extra"] = extra
     described = {
         status: {"model": ErrorResponse, "description": text} for status, text in answers.items()

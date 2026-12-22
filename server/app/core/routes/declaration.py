@@ -24,6 +24,7 @@ class Declaration:
     test_only: it exists in development and test, and never on live.
     answer_floor: the setting with the least time, in milliseconds, that every answer takes, so
         that the time tells nothing. The request holds no connection while it waits.
+    largest_body: the most bytes of a body, as sent and once opened. Such a body may come in gzip.
     """
 
     route_class: RouteClass
@@ -35,6 +36,7 @@ class Declaration:
     reads_named_record: bool = False
     test_only: bool = False
     answer_floor: str | None = None
+    largest_body: int | None = None
 
     def __post_init__(self) -> None:
         if self.write == (self.repeat == "none"):
@@ -65,6 +67,7 @@ def declare[F: Callable[..., object]](
     reads_named_record: bool = False,
     test_only: bool = False,
     answer_floor: str | None = None,
+    largest_body: int | None = None,
 ) -> Callable[[F], F]:
     """Stands directly above the function, below the router's own decorator."""
     declaration = Declaration(
@@ -77,6 +80,7 @@ def declare[F: Callable[..., object]](
         reads_named_record=reads_named_record,
         test_only=test_only,
         answer_floor=answer_floor,
+        largest_body=largest_body,
     )
 
     def remember(function: F) -> F:
