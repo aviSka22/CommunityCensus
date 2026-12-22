@@ -251,6 +251,8 @@ A record is **unreadable** when no such rows can be made of it. The code is the 
 | `refused_by_database` | A value that PostgreSQL does not take, such as the ID of a person whom another household has |
 | `projector_failed` | Our own fault, not the record's: the log says where. A rebuild with a better projector reads the bytes again |
 
+Bytes that name another member or another phone are not stored, also when nothing else in them can be read: the phone sends them again as that member.
+
 ## People and access
 
 `mobile_key` and `address_key` are the keyed hash of a mobile number or a network address: HMAC-SHA256 with `IDENTIFIER_HASH_KEY`. The audit trail names an unknown number the same way.

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from uuid import UUID
 
-from app.modules.sync.format1 import Record1, UnreadableRecord, read_format1
+from app.modules.sync.format1 import ID, Record1, UnreadableRecord, read_format1
 from app.modules.sync.projector import v1
 from app.modules.sync.projector.rows import Arrival, HouseholdRow, Projection
 
@@ -41,12 +41,29 @@ class Parsed:
         return self.record.form_version
 
 
+@dataclass(frozen=True, slots=True)
+class Named:
+    """Who wrote a record down, as far as its bytes say it."""
+
+    member_id: UUID | None
+    device_id: UUID | None
+
+
 def parse(payload: bytes) -> Parsed:
     """The slow part, for before any lock. Raises ``UnreadableRecord``."""
     byte_format = _byte_format(payload)
     if byte_format not in _FORMATS:
         raise UnreadableRecord("unknown_format")
     return Parsed(byte_format, _FORMATS[byte_format].read(payload))
+
+
+def named_in(payload: bytes) -> Named:
+    """For bytes that ``parse`` refuses. A record of a later format says whose it is, too."""
+    try:
+        content = _content(payload)
+    except UnreadableRecord:
+        return Named(None, None)
+    return Named(_id(content.get("member_id")), _id(content.get("device_id")))
 
 
 def project(arrival: Arrival, parsed: Parsed) -> Projection:
@@ -72,11 +89,20 @@ def project_unreadable(arrival: Arrival) -> Projection:
 
 def _byte_format(payload: bytes) -> int:
     """What the bytes call themselves. The reader of that format then reads them from the start."""
+    byte_format = _content(payload).get("format")
+    if not isinstance(byte_format, int):
+        raise UnreadableRecord("unknown_format")
+    return byte_format
+
+
+def _content(payload: bytes) -> dict[str, object]:
+    """The JSON object, whichever format it is in. Anything else has nothing in it."""
     try:
         content: object = json.loads(payload.decode("utf-8"))
     except (ValueError, RecursionError):
         raise UnreadableRecord("not_json") from None
-    byte_format = content.get("format") if isinstance(content, dict) else None
-    if not isinstance(byte_format, int):
-        raise UnreadableRecord("unknown_format")
-    return byte_format
+    return content if isinstance(content, dict) else {}
+
+
+def _id(value: object) -> UUID | None:
+    return UUID(value) if isinstance(value, str) and ID.fullmatch(value) else None

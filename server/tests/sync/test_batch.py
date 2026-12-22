@@ -265,6 +265,68 @@ def test_a_record_of_somebody_else_is_not_stored(sync_world: SyncWorld) -> None:
     ]
 
 
+def test_bytes_that_cannot_be_read_may_still_say_whose_they_are(sync_world: SyncWorld) -> None:
+    """A later format, and one blank too many. Whoever sends them would be their collector for good,
+    because what a submission says of its sender is never changed.
+    """
+    sender, other, earlier = sync_world.senders[:3]
+    now = sync_world.sign_in(earlier.phone.member_id)
+
+    def unreadable(phone: Sender) -> list[Record]:
+        one, two = phone.records(2)
+        return [
+            carrying(one, one.payload.replace(b'"format":1,', b'"format":2,')),
+            carrying(two, two.payload + b" "),
+        ]
+
+    theirs, left_behind = unreadable(other), unreadable(earlier)
+    answers = [*sender.answers(*theirs), *now.answers(*left_behind)]
+    assert [(answer["answer"], answer["reason"]) for answer in answers] == [
+        ("try_later", "sign_in")
+    ] * 4
+    assert sync_world.counts() == NOTHING
+    assert [row[2] for row in sync_world.audited()] == ["other_member"] * 2 + ["other_device"] * 2
+    # Their own phone brings them in.
+    assert [answer["reason"] for answer in other.answers(*theirs)] == ["unreadable"] * 2
+
+
+def test_bytes_that_name_nobody_are_held(sync_world: SyncWorld) -> None:
+    sender = sync_world.senders[0]
+    nobody = (
+        b"[]", b"7", b"{}", b'{"member_id":7,"device_id":null}',
+        b'{"member_id":"' + b"9" * 36 + b'","device_id":"K7F2"}',
+    )  # fmt: skip
+    records = [
+        carrying(record, payload)
+        for record, payload in zip(sender.records(len(nobody)), nobody, strict=True)
+    ]
+    assert [answer["reason"] for answer in sender.answers(*records)] == ["unreadable"] * len(nobody)
+    assert sync_world.rows("SELECT DISTINCT collected_by, device_id FROM household") == [
+        (sender.phone.member_id, sender.phone.device_id)
+    ]
+
+
+@pytest.mark.parametrize("way", ["session", "alone"])
+def test_what_is_out_of_order_is_written_down_with_who_sent_it(
+    sync_world: SyncWorld, way: str
+) -> None:
+    sender, other = sync_world.senders[:2]
+    damaged, strange = sender.records(2)
+    sender.answers(
+        {**damaged.as_item(), "payload_hash": "0" * 64},
+        other.record(0),
+        carrying(strange, b"no record"),
+        headers=getattr(sender, way),
+    )
+    assert sync_world.rows(
+        "SELECT action, actor_type, actor_id, device_id FROM audit_event"
+        " WHERE action LIKE 'sync.%' ORDER BY id"
+    ) == [
+        (action, "member", sender.phone.member_id, sender.phone.device_id)
+        for action in ("sync.hash_mismatch", "sync.identity_mismatch", "sync.unreadable")
+    ]
+
+
 @pytest.mark.parametrize("way", ["session", "alone"])
 def test_a_former_id_of_the_member_is_the_member(sync_world: SyncWorld, way: str) -> None:
     """After a restore the member has a new ID, and the phone still writes the old one (PA-51)."""

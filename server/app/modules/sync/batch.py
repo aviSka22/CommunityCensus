@@ -29,8 +29,10 @@ from app.modules.sync import erasure_hook
 from app.modules.sync.holds import reason_to_hold
 from app.modules.sync.projector import (
     Arrival,
+    Named,
     Parsed,
     UnreadableRecord,
+    named_in,
     parse,
     project,
     project_unreadable,
@@ -186,17 +188,16 @@ class BatchHandler:
                 return self._already_held(db, item, found)
             # The slow work comes before the first lock.
             parsed = _parsed(payload)
-            if isinstance(parsed, Parsed):
-                stranger = self._stranger(parsed)
-                if stranger is not None:
-                    audit.write(
-                        db,
-                        "sync.identity_mismatch",
-                        subject=_subject(item),
-                        outcome="refused",
-                        reason_code=stranger,
-                    )
-                    return Answer(record_id=item.record_id, answer="try_later", reason="sign_in")
+            stranger = self._stranger(parsed if isinstance(parsed, Parsed) else named_in(payload))
+            if stranger is not None:
+                audit.write(
+                    db,
+                    "sync.identity_mismatch",
+                    subject=_subject(item),
+                    outcome="refused",
+                    reason_code=stranger,
+                )
+                return Answer(record_id=item.record_id, answer="try_later", reason="sign_in")
             return self._store(db, item, payload, parsed)
 
     def _already_held(self, db: Session, item: Item, found: Row[Any]) -> Answer:
@@ -228,12 +229,15 @@ class BatchHandler:
             hold_reason=found.hold_reason,
         )
 
-    def _stranger(self, parsed: Parsed) -> str | None:
-        """Who else wrote this record down. A phone sends each member's records as that member."""
+    def _stranger(self, named: Parsed | Named) -> str | None:
+        """Who else wrote this record down. A phone sends each member's records as that member.
+
+        Bytes that name nobody are the sender's own.
+        """
         sender = self.uploader
-        if parsed.member_id != sender.member_id and parsed.member_id not in sender.former_ids:
+        if named.member_id not in {None, sender.member_id, *sender.former_ids}:
             return "other_member"
-        return "other_device" if parsed.device_id != sender.device_id else None
+        return "other_device" if named.device_id not in {None, sender.device_id} else None
 
     def _store(self, db: Session, item: Item, payload: bytes, parsed: Parsed | str) -> Answer:
         """The submission, its ledger entry, the register and the receipt, or nothing at all.
