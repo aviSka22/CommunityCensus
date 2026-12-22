@@ -223,7 +223,9 @@ describe('the driver, with a phone that is played', () => {
     const page = 'gallery-entry.ready.default.kn.light.normal.100';
     const { status, stdout } = run('look', `${page}=0 0 1 0 0`);
     expect(status).toBe(1);
-    expect(stdout).toContain(`${real.length * 2} pages shown, 1 wrong\n- ${page}: broken 1`);
+    expect(stdout).toContain(
+      `${real.length * 2} pages shown, 1 wrong\n- ${page}: broken 1\n    a text of 16 letters, in lines of 10,6\n`,
+    );
   }, 60_000);
 
   it('fails when a page does not show', () => {

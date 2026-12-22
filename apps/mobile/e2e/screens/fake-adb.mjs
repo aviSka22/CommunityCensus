@@ -32,12 +32,14 @@ if (verb === 'shell') {
     const page = pageOf(command);
     const [, planted = '0 0 0 0 0'] =
       Object.entries(PLANTED).find(([name]) => fault !== 'blind' && page.includes(name)) ?? [];
-    const [broken, instead] = fault.split('=');
-    if (fault !== 'dead' && page !== broken) {
+    const [wrong, instead] = fault.split('=');
+    if (fault !== 'dead' && page !== wrong) {
       appendFileSync(spoken, `probe ${page} ${planted}\n`);
     } else if (instead !== undefined) {
-      const cut = instead.startsWith('0') ? '' : `cut ${page} needs 9.0x9.0 wide\n`;
-      appendFileSync(spoken, `${cut}probe ${page} ${instead}\n`);
+      const [clipped, , broken] = instead.split(' ');
+      const cut = clipped === '0' ? '' : `cut ${page} needs 9.0x9.0 wide\n`;
+      const words = broken === '0' ? '' : `broken ${page} 16 10,6\n`;
+      appendFileSync(spoken, `${cut}${words}probe ${page} ${instead}\n`);
     }
   }
 } else if (verb === 'exec-out') {

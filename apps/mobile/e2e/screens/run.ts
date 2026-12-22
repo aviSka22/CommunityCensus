@@ -48,12 +48,15 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
         shell(`settings put system font_scale ${scale}.0`);
         shell(`am force-stop ${appId}`);
       }
-      const cuts: string[] = [];
+      // What the probe says of each text that is cut or has a broken word, before its counts.
+      const faults: string[] = [];
       const counts = await log.after(
         () => openAddress(addressOf(shot, appId), appId),
         ([mark, page, ...found]) => {
-          if (mark === 'cut' && page === name) cuts.push(found.join(' '));
-          return mark === 'probe' && page === name ? found.map(Number) : null;
+          if (page !== name) return null;
+          if (mark === 'cut') faults.push(found.join(' '));
+          if (mark === 'broken') faults.push(`a text of ${found.join(' letters, in lines of ')}`);
+          return mark === 'probe' ? found.map(Number) : null;
         },
         starts ? FIRST_MS : NEXT_MS,
       );
@@ -68,7 +71,7 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
       silent = 0;
       taken += 1;
       const found = verdict(shot, counts);
-      if (found !== null) wrong.push([`${name}: ${found}`, ...cuts].join('\n    '));
+      if (found !== null) wrong.push([`${name}: ${found}`, ...faults].join('\n    '));
     }
   } finally {
     log.stop();
