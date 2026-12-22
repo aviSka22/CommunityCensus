@@ -323,6 +323,7 @@ What the session saw, in a browser like S04's and not on a phone, in Kannada, Li
 
 Session log (newest first):
 
+- 2026-12-22: two faults from the independent review repaired, each with a test that failed before: a stop while a failed change of the structure is put back (DEF-02, 2c99a78), and a folder that could not be read (DEF-07, df88eaa).
 - 2026-12-22: sign-off review (PA-51): only "corrupt" or "not a database" sets a file aside; rename order.
 - 2026-12-22: updated for PA-47 (owner's decisions of 2026-12-22): a file that will not open is set aside; collection carries on in a fresh one.
 - 2026-12-21: updated for PA-39 (owner's decisions of 2026-12-21): `at_home` comes from the first question; location reason `met_elsewhere`.

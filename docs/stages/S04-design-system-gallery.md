@@ -318,6 +318,7 @@ Engineering choices made here, each open to change:
 
 Session log (newest first):
 
+- 2026-12-22: after S07's review an iPhone is told what is to be read aloud by itself, which React Native does on Android only (DEF-08, 5fb4189; tested on a component). For FV-S04-04, on the real iPhone: the reason beside a question after Next, the tick with its reference, a trouble, and the words that there is no network are spoken by themselves, each once. The last of them may be heard twice when another page lies underneath.
 - 2026-12-22: built, activities 1 to 20. IMPLEMENTED; the ten open criteria need an emulator, a simulator or a CI run.
 - 2026-12-22: sign-off review (PA-52): member card, forced states, broken-word count, small profile, session's look. Criteria 3, 10, 11, 13 and 16 rewritten in place, five appended.
 - 2026-12-22: updated for PA-46 (owner's decisions of 2026-12-22): interface wording reaches phones only in a store build.
