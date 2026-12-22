@@ -65,6 +65,19 @@ describe('toolchain check', () => {
     expect(await failing({ isOutOfBackup: () => false })).toEqual(['backup']);
   });
 
+  it('answers on every line where the folder of the databases cannot be read', async () => {
+    const { storage, files } = new PhoneFolder().parts();
+    const names = () => {
+      throw new StorageError(14);
+    };
+    const parts = { ...workingParts(), storage, files: { ...files, names } };
+    const results = await runToolchainChecks(parts);
+    expect(results.filter(({ ok }) => !ok).map(formatCheck)).toEqual([
+      'Database writer: error: failed',
+    ]);
+    expect(results).toHaveLength(8);
+  });
+
   it('fails on a wrong hash', async () => {
     expect(await failing({ sha256: () => Promise.resolve(new Uint8Array(32)) })).toEqual([
       'hash',
