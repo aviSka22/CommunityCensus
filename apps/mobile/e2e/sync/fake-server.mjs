@@ -4,7 +4,7 @@
  * answers what it holds. FAKE_FAULT says what is wrong with it.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -53,7 +53,10 @@ function holds() {
 }
 
 if (command === 'serve') serve();
-else if (command === 'start') {
+else if (command === 'authority') {
+  mkdirSync(folder);
+  writeFileSync(path.join(folder, 'authority'), number);
+} else if (command === 'start') {
   writeFileSync(path.join(folder, 'members'), `${MEMBERS.join('\n')}\n`);
   const { pid } = spawn(process.execPath, [import.meta.filename, 'serve', folder], {
     detached: true,

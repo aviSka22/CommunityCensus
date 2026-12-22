@@ -96,4 +96,5 @@ else if (verb === 'reboot') {
 } else if (verb === 'reverse') {
   told(`reverse ${rest[0]}`);
   change(() => ({ road: Number(rest[1].replace('tcp:', '')) }));
-} else process.stdout.write('a picture');
+} else if (verb.endsWith('install')) told([verb, path.basename(rest[0])].join(' '));
+else process.stdout.write('a picture');
