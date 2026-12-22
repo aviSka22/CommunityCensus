@@ -4,6 +4,7 @@ appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
+- runFlow: ../parts/started.yaml
 - runFlow:
     file: ../parts/open.yaml
     env:

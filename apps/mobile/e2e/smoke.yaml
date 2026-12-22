@@ -7,40 +7,43 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: 'Community Census'
     timeout: 60000
-- runFlow:
-    file: parts/open.yaml
-    env:
-      PAGE: toolchain
-- extendedWaitUntil:
-    visible:
-      id: 'check-keystore'
-    timeout: 30000
+- runFlow: parts/started.yaml
+- runFlow: parts/toolchain.yaml
 # A version number must stand between the name and "ok": an empty one means no SQLCipher.
-- assertVisible:
-    id: 'check-cipher'
-    text: "Database cipher: [0-9]+\\.[0-9]+\\.[0-9]+.*: ok"
-- assertVisible:
-    id: 'check-writer'
-    text: 'Database writer: 1 row, without the key closed: ok'
-- assertVisible:
-    id: 'check-backup'
-    text: 'Backup: left out: ok'
-- assertVisible:
-    id: 'check-hash'
-    text: '.+: ok'
-- assertVisible:
-    id: 'check-record'
-    text: 'Record bytes: 40 of 40: ok'
-- assertVisible:
-    id: 'check-signature'
-    text: '.+: ok'
-- assertVisible:
-    id: 'check-keystore'
-    text: '.+: ok'
-- assertVisible:
-    id: 'check-font'
-    text: 'Fonts: both linked: ok'
-- assertVisible:
-    id: 'check-network'
-    text: 'Network: on: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-cipher'
+      text: "Database cipher: [0-9]+\\.[0-9]+\\.[0-9]+.*: ok"
+- scrollUntilVisible:
+    element:
+      id: 'check-writer'
+      text: 'Database writer: 1 row, without the key closed: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-backup'
+      text: 'Backup: left out: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-hash'
+      text: '.+: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-record'
+      text: 'Record bytes: 40 of 40: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-signature'
+      text: '.+: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-keystore'
+      text: '.+: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-font'
+      text: 'Fonts: both linked: ok'
+- scrollUntilVisible:
+    element:
+      id: 'check-network'
+      text: 'Network: on: ok'
 - takeScreenshot: smoke

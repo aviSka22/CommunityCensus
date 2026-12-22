@@ -1,0 +1,8 @@
+# Just after `launchApp` on a phone where nobody is signed in: the first screen stands. A link that
+# comes while the app is still starting is lost, so no flow opens one before.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'welcome'
+    timeout: 60000

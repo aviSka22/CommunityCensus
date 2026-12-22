@@ -37,7 +37,7 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S07, activities 11 and 12. At the same time, in worktrees: S08 (three agents), the phone's half of S09, an independent review of S06 and S07, and the work packages of Phase 2. |
-| Last green commit and CI run | `ci.yml`: 2d428e7, run 51114863199, all six jobs. `phone.yml`: none yet. Runs 51114863109 and 51120655444: both Android variants build and install on API 24, but the app stops at its start there (DEF-09), so no flow passes. The iPhone job has found no free Mac at GitHub, twice. |
+| Last green commit and CI run | `ci.yml`: 2d428e7, run 51114863199, all six jobs. `phone.yml`: none yet. Run 51128797842: the app starts on API 24, and the three flows still fail there, most likely for reasons of their own (lines below the fold, a link sent before the app had started), which the next run has to show; the image of API 37.2 did not start within ten minutes. The iPhone job has had a Mac since that run and has not passed yet. |
 
 ## Next action
 
@@ -56,7 +56,7 @@ Open, all from the independent review of S06 and S07, under repair on S07's bran
 - DEF-06, severity 3, S07: a family that said No stays in the draft when the member leaves by Back.
 - DEF-07, severity 3, S06: an empty folder listing sets a healthy file aside; its records are safe.
 - DEF-08, severity 3, S04: VoiceOver announces no problem, trouble or tick on iPhone.
-- DEF-09, severity 2, S01: no release build starts on any Android ("has stopped", run 51124413605 on API 24). Shrinking removed the constructor of the background-work library's database, which that library calls by name. The rule that keeps it is in `app.config.ts`; closed when the smoke flow passes in `phone.yml`. The newest image (API 37) was not tried so far: its packages carry another name than the job asked for.
+- DEF-09, severity 2, S01: no release build started on any Android ("has stopped", run 51124413605 on API 24). Shrinking removed the constructor of the background-work library's database, which that library calls by name; the rule that keeps it is in `app.config.ts` (a7521dc). Run 51128797842: the app starts on API 24 and shows Welcome. Closed when the smoke flow passes there and on the newest image.
 
 Fixed:
 

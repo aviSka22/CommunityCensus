@@ -3,15 +3,12 @@
 appId: ${APP_ID}
 ---
 - launchApp
-- runFlow:
-    file: ../parts/open.yaml
-    env:
-      PAGE: toolchain
-- extendedWaitUntil:
-    visible:
+- runFlow: ../parts/started.yaml
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
       id: "check-network"
       text: "Network: on: ok"
-    timeout: 60000
 - setAirplaneMode: enabled
 - extendedWaitUntil:
     visible:

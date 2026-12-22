@@ -5,6 +5,7 @@ appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
+- runFlow: ../parts/started.yaml
 - runFlow:
     file: ../parts/open.yaml
     env:
@@ -38,6 +39,7 @@ appId: ${APP_ID}
 - takeScreenshot: switch-2-english-dark-large
 - stopApp
 - launchApp
+- runFlow: ../parts/started.yaml
 - runFlow:
     file: ../parts/open.yaml
     env:

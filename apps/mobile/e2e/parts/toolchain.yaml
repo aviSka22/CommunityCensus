@@ -1,0 +1,12 @@
+# Open the toolchain page and wait for its answers. They come all at once and push down what stands
+# below them; on a small phone the last lines are reached by scrolling only.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: open.yaml
+    env:
+      PAGE: toolchain
+- extendedWaitUntil:
+    visible:
+      id: 'check-cipher'
+    timeout: 30000
