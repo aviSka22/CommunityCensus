@@ -9,6 +9,13 @@ import { isExcludedFromBackup } from '../../../modules/backup-exclusion';
 
 import type { ToolchainParts } from './checks';
 
+/**
+ * React Native draws with whatever font file the app carries in this folder. `getLoadedFonts` asks
+ * for the folder with a slash behind its name, and Android 7 answers that with an empty list.
+ */
+const fontsInTheApp = () =>
+  new Directory('asset:///fonts').list().map((file) => file.name.replace(/\.ttf$/, ''));
+
 export const phoneParts: ToolchainParts = {
   storage: expoStorage,
   files: expoFiles,
@@ -17,5 +24,5 @@ export const phoneParts: ToolchainParts = {
     Platform.OS !== 'ios' || isExcludedFromBackup(new Directory(Paths.document, 'census-db').uri),
   sha256: expoSha256,
   keyStore: { ...expoKeyStore, remove: (key) => SecureStore.deleteItemAsync(key) },
-  fonts: getLoadedFonts,
+  fonts: () => (Platform.OS === 'android' ? fontsInTheApp() : getLoadedFonts()),
 };
