@@ -8,7 +8,7 @@ import { PhoneFolder } from '@/storage/node/phone';
 import { StorageError } from '@/storage/ports';
 
 import { createCollection, LOW_SPACE_BYTES, TYPING_PAUSE_MS } from './flow';
-import { createTiming } from './timing';
+import { createTiming } from '../timing';
 
 /** The first or the last place on every level of the fixed list. */
 function placeAt(end: 0 | -1): Place {

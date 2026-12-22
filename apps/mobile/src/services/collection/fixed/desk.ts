@@ -4,7 +4,7 @@ import type { Answer, Draft } from '@/services/record-store/types';
 import type { Page } from './fixed-form';
 import type { Problems } from './hard-checks';
 import { CLOSED, type CollectionState } from './state';
-import type { Timing } from './timing';
+import type { Timing } from '../timing';
 
 /** A typed answer is written down this long after the last key, or when its field is left. */
 export const TYPING_PAUSE_MS = 1000;

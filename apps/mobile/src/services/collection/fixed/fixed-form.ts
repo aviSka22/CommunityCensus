@@ -1,7 +1,7 @@
 import type { TextKey, Words } from '@/i18n';
 import type { Answers } from '@/services/record-store/types';
 
-import codes from '../../../../../data/reference/forms/core-codes-v1.json';
+import codes from '../../../../../../data/reference/forms/core-codes-v1.json';
 
 /**
  * The household part of master plan Part 7, written down here until the form comes as a versioned

@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { createCollection } from '@/services/collection/flow';
+import { createCollection } from '@/services/collection/fixed/flow';
 import { createTiming } from '@/services/collection/timing';
 import { openStoreOn } from '@/services/record-store/testing';
 import { isFormatOne } from '@/services/record-store/testing-format';

@@ -1,4 +1,4 @@
-import type { Collection } from '@/services/collection/flow';
+import type { Collection } from '@/services/collection/fixed/flow';
 import type { Answers, Place, YesOrNo } from '@/services/record-store/types';
 
 import households from '../../../../../tools/synthetic/phase1-households-20.json';

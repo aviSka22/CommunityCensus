@@ -25,7 +25,10 @@ interface CodeFile {
   }[];
 }
 const file = JSON.parse(
-  readFileSync(join(__dirname, '../../../../../data/reference/forms/core-codes-v1.json'), 'utf8'),
+  readFileSync(
+    join(__dirname, '../../../../../../data/reference/forms/core-codes-v1.json'),
+    'utf8',
+  ),
 ) as CodeFile;
 const questions = [...CONSENT, ...HOUSEHOLD];
 

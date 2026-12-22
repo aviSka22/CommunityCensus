@@ -10,7 +10,7 @@ import { createWhere, keepPlace, type Where } from './place';
 import { createAnswering, type Answering } from './questions';
 import { createReviewing, type Reviewing } from './review';
 import { CLOSED, type CollectionState } from './state';
-import type { Timing } from './timing';
+import type { Timing } from '../timing';
 
 export { TYPING_PAUSE_MS } from './desk';
 export type { CollectionState, Trouble } from './state';

@@ -3,12 +3,12 @@ import { useSyncExternalStore } from 'react';
 import { localStore } from '@/services/local-store';
 import { expoClock, expoFiles } from '@/storage/expo';
 
-import { createCollection, type CollectionState } from './flow';
+import { createCollection, type CollectionState } from './fixed/flow';
 import { createTiming } from './timing';
 
-export type { Collection, CollectionState, Trouble } from './flow';
-export * from './fixed-form';
-export { isGiven, type Problem, type Problems } from './hard-checks';
+export type { Collection, CollectionState, Trouble } from './fixed/flow';
+export * from './fixed/fixed-form';
+export { isGiven, type Problem, type Problems } from './fixed/hard-checks';
 export { MARKS, median, type Mark } from './timing';
 
 export const collection = createCollection({

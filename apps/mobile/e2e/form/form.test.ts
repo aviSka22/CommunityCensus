@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { CONSENT, HOUSEHOLD } from '@/services/collection/fixed-form';
+import { CONSENT, HOUSEHOLD } from '@/services/collection/fixed/fixed-form';
 
 import households from '../../../../tools/synthetic/phase1-households-20.json';
 
