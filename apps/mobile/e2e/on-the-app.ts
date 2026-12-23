@@ -61,12 +61,10 @@ function thingOf(piece: TestInstance, depth: number): Shown {
 /**
  * What a view holds stands beside it on a phone, and not in it, unless something keeps it there
  * (React Native's `ViewShadowNode`). These are the things that the pages of this app use for it.
+ * `accessibilityViewIsModal` is one on an iPhone alone: Android's list of props does not have it.
  */
 const isGroup = ({ type, props }: TestInstance): boolean =>
-  type !== 'View' ||
-  props['collapsable'] === false ||
-  props['accessible'] === true ||
-  props['accessibilityViewIsModal'] === true;
+  type !== 'View' || props['collapsable'] === false || props['accessible'] === true;
 
 /** A sheet or a list over the page leaves nothing of it in reach. */
 const onTop = (): TestInstance =>

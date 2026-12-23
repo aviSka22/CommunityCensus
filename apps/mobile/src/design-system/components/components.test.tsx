@@ -33,6 +33,7 @@ import { RecordComparison } from './records/RecordComparison';
 import { ReviewRow } from './records/ReviewRow';
 import { BottomSheet } from './structure/BottomSheet';
 import { Card } from './structure/Card';
+import { Dialog } from './structure/Dialog';
 
 const nothing = () => undefined;
 
@@ -344,9 +345,24 @@ describe('actions', () => {
   });
 });
 
-it('a card holds what stands on it, on a phone too, where the flows look', async () => {
-  await renderIn({}, <Card testID="card">{null}</Card>);
-  expect(screen.getByTestId('card')).toHaveProp('collapsable', false);
+it('a card and a dialog hold what stands on them, on a phone too, where the flows look', async () => {
+  await renderIn(
+    {},
+    <>
+      <Card testID="card">{null}</Card>
+      <Dialog
+        open
+        title="gallery.days"
+        body="gallery.days"
+        actions={null}
+        onClose={nothing}
+        testID="dialog"
+      />
+    </>,
+  );
+  for (const one of ['card', 'dialog']) {
+    expect(screen.getByTestId(one)).toHaveProp('collapsable', false);
+  }
 });
 
 describe('a sheet', () => {
