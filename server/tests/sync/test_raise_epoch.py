@@ -153,7 +153,7 @@ def test_a_new_epoch_has_no_marker_until_its_first_copy(
     raised(copies, recorded(copies, run))
     copies.publish()
     assert markers(copies.engine) == [(1, 4, "standin")]
-    assert sender.check_in()["secured"] is None
+    assert "secured" not in sender.check_in()
 
     copies.make()
     copies.publish()

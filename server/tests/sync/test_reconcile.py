@@ -7,10 +7,11 @@ from typing import Any
 import pytest
 from sqlalchemy import event
 
+from app.core.actor import SYSTEM, acting_as
 from app.core.db import transaction
 from app.core.settings import ConfigTable
 from app.modules.sync import reconcile as module
-from app.modules.sync.reconcile import last_run, reconcile
+from app.modules.sync.reconcile import ReconciliationRun, last_run, reconcile
 from app.worker.jobs import handlers
 from app.worker.jobs.audit_checkpoint import write_checkpoint
 from app.worker.registry import JobRun
@@ -20,6 +21,16 @@ from tests.sync.test_raise_epoch import raised, recorded, restore
 
 # One night's statements when nothing is wrong, those that begin and end its row included.
 NIGHT = 12
+
+
+# What keeps the bytes and their hash together, so a changed byte needs more than a query.
+NO_CHECK = "ALTER TABLE submission DROP CONSTRAINT submission_bytes_match_hash"
+
+
+def a_night(world: SyncWorld) -> ReconciliationRun:
+    """One run, as the worker makes it."""
+    with acting_as(SYSTEM):
+        return reconcile(world.engine)
 
 
 def report(sender: Sender, highest: Json | None = None, **counts: int) -> None:
@@ -55,7 +66,7 @@ def nothing_but(**found: object) -> Json:
 
 
 def test_a_whole_register_balances(world: SyncWorld) -> None:
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert run.result == "balanced"
     assert run.totals == {
         "submissions": 9, "receipts": 9, "entries": 9, "unmatched_receipts": 0,
@@ -70,7 +81,7 @@ def test_a_whole_register_balances(world: SyncWorld) -> None:
 
 
 def test_a_register_with_nothing_in_it(sync_world: SyncWorld) -> None:
-    assert reconcile(sync_world.engine).result == "balanced"
+    assert a_night(sync_world).result == "balanced"
 
 
 def test_records_that_arrive_meanwhile_are_no_difference(
@@ -90,7 +101,7 @@ def test_records_that_arrive_meanwhile_are_no_difference(
 
     for name in ("verify_submissions", "verify_audit_checkpoints", "verify_chain"):
         while_a_phone_sends(name)
-    run = reconcile(world.engine)
+    run = a_night(world)
     # Where the next run begins: what came later may not have been looked at.
     assert (run.result, run.head_no) == ("balanced", 9)
 
@@ -110,13 +121,25 @@ def of(world: SyncWorld, ledger_no: int) -> str:
     return str(device_id)
 
 
+def test_a_record_without_its_receipt(world: SyncWorld) -> None:
+    """Criterion A9, the first of its three faults. The phone counts one more than it was given."""
+    world.without_guards("DELETE FROM receipt_log WHERE ledger_no = 4")
+    run = a_night(world)
+    device_id = of(world, 4)
+    assert run.device_differences == [
+        {"ledger_no": 4, "device_id": device_id, "what": "no_receipt"}
+    ]
+    assert run.phone_differences == [
+        {"device_id": device_id, "file_no": 1, "receipted": 3, "issued": 2, "lost": 0}
+    ]
+    assert told(world) == [
+        ("reconciliation.difference", nothing_but(unmatched_receipts=1, files=1))
+    ]
+
+
 @pytest.mark.parametrize(
     ("damage", "what", "found"),
     [
-        (
-            "DELETE FROM receipt_log WHERE ledger_no = 4",
-            "no_receipt", {"unmatched_receipts": 1},
-        ),
         (
             "UPDATE receipt_log SET payload_hash = repeat('ab', 32) WHERE ledger_no = 4",
             "other_receipt", {"unmatched_receipts": 1},
@@ -138,9 +161,8 @@ def of(world: SyncWorld, ledger_no: int) -> str:
 def test_a_record_that_does_not_fit_is_named_with_its_phone(
     world: SyncWorld, damage: str, what: str, found: Json
 ) -> None:
-    """Criterion A9, the first of its three faults, and the ones like it."""
-    world.without_guards(damage)
-    run = reconcile(world.engine)
+    world.without_guards(NO_CHECK, damage)
+    run = a_night(world)
     assert run.result == "difference"
     assert run.device_differences[0] == {"ledger_no": 4, "device_id": of(world, 4), "what": what}
     assert len(run.device_differences) == sum(found.values())
@@ -155,7 +177,7 @@ def test_a_receipt_of_another_phone(world: SyncWorld) -> None:
         "UPDATE receipt_log SET device_id = %(other)s WHERE ledger_no = 5",
         other=world.senders[0].phone.device_id,
     )
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert run.device_differences == [
         {"ledger_no": 5, "device_id": of(world, 5), "what": "other_receipt"}
     ]
@@ -171,7 +193,7 @@ def test_a_record_that_is_gone_with_its_receipt(world: SyncWorld) -> None:
     world.without_guards(
         "DELETE FROM submission WHERE ledger_no = 5", "DELETE FROM receipt_log WHERE ledger_no = 5"
     )
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert (run.totals["submissions"], run.totals["receipts"], run.totals["entries"]) == (8, 8, 9)
     assert run.device_differences == [{"ledger_no": 5, "what": "wrong_submission"}]
     assert run.phone_differences == [
@@ -183,7 +205,7 @@ def test_a_record_that_is_gone_with_its_receipt(world: SyncWorld) -> None:
 def test_a_phone_that_says_it_has_more_receipts_than_were_given(world: SyncWorld) -> None:
     """Criterion A9, the second fault."""
     report(world.senders[1], None, received=1, held=1, secured=1, trimmed=1, stuck=7, saved=9)
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert run.result == "difference"
     assert run.phone_differences == [
         {"device_id": str(world.senders[1].phone.device_id), "file_no": 1, "receipted": 4,
@@ -199,7 +221,7 @@ def test_a_phone_that_says_it_has_more_receipts_than_were_given(world: SyncWorld
 def test_a_phone_whose_newest_receipt_nobody_gave(world: SyncWorld, newest: Json) -> None:
     """Number 6 is of another phone, and there was no epoch 2."""
     report(world.senders[1], newest, received=3)
-    (found,) = reconcile(world.engine).phone_differences
+    (found,) = a_night(world).phone_differences
     assert found == {
         "device_id": str(world.senders[1].phone.device_id), "file_no": 1, "receipted": 3,
         "issued": 3, "lost": 0, "unknown_receipt": newest["ledger_no"],
@@ -218,7 +240,7 @@ def test_a_phone_whose_newest_receipt_nobody_gave(world: SyncWorld, newest: Json
 def test_a_changed_ledger(world: SyncWorld, damage: str, first_bad: int) -> None:
     """Criterion A9, the third fault: whoever can switch the triggers off still leaves a trace."""
     world.without_guards(damage)
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert (run.result, run.chain_ok, run.chain_first_bad) == ("difference", False, first_bad)
     assert told(world)[0] == ("ledger.chain_break", {"ledger_no": first_bad})
     # A changed line alone is no loss of a record. A missing one is.
@@ -232,7 +254,7 @@ def test_a_changed_audit_trail(world: SyncWorld) -> None:
         "UPDATE audit_event SET reason_code = 'synthetic'"
         " WHERE id = (SELECT min(id) FROM audit_event)"
     )
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert (run.result, run.checkpoints_ok, run.chain_ok) == ("difference", False, True)
     assert told(world) == [("reconciliation.difference", nothing_but(checkpoints_ok=False))]
 
@@ -241,8 +263,9 @@ def test_many_differences_are_counted_and_the_first_ones_named(
     world: SyncWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(module, "_MOST", 2)
-    world.without_guards("DELETE FROM receipt_log", "UPDATE submission SET payload = 'x'")
-    run = reconcile(world.engine)
+    damage = ("DELETE FROM receipt_log", "UPDATE submission SET payload = 'x'")
+    world.without_guards(NO_CHECK, *damage)
+    run = a_night(world)
     assert [(one["ledger_no"], one["what"]) for one in run.device_differences] == [
         (1, "no_receipt"), (2, "no_receipt"), (1, "wrong_submission"), (2, "wrong_submission"),
     ]  # fmt: skip
@@ -274,7 +297,7 @@ def test_a_difference_is_told_every_night_until_it_is_gone(world: SyncWorld) -> 
         "UPDATE receipt_log SET payload_hash = repeat('ab', 32) WHERE ledger_no = 4"
     )
     for _ in range(3):
-        run = reconcile(world.engine)
+        run = a_night(world)
         assert [(one["ledger_no"], one["what"]) for one in run.device_differences] == [
             (4, "other_receipt")
         ]
@@ -284,7 +307,7 @@ def test_a_difference_is_told_every_night_until_it_is_gone(world: SyncWorld) -> 
         "UPDATE receipt_log r SET payload_hash = s.payload_hash FROM submission s"
         " WHERE s.ledger_no = r.ledger_no"
     )
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
     assert len(told(world)) == 3
 
 
@@ -292,18 +315,18 @@ def test_a_phone_is_told_until_it_says_something_else(world: SyncWorld) -> None:
     sender = world.senders[1]
     report(sender, None, received=4)
     for _ in range(3):
-        run = reconcile(world.engine)
+        run = a_night(world)
         assert [one["receipted"] for one in run.phone_differences] == [4]
         a_night_passes(world)
     report(sender, None, received=3)
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
 
 
 def test_each_night_begins_where_the_last_right_one_ended(
     world: SyncWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The owner's rule: nothing is read again where its number is enough."""
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
     a_night_passes(world)
     sender = world.senders[0]
     report(sender, sender.answers(*sender.records(2))[-1]["receipt"], received=4)
@@ -320,7 +343,7 @@ def test_each_night_begins_where_the_last_right_one_ended(
 
     for name in ("verify_submissions", "verify_audit_checkpoints", "verify_chain"):
         watch(name)
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
     # The chain is always read from its first entry.
     assert begun == {
         "verify_submissions": (10,), "verify_audit_checkpoints": (10,), "verify_chain": (),
@@ -328,27 +351,27 @@ def test_each_night_begins_where_the_last_right_one_ended(
 
 
 def test_an_older_record_that_is_gone_is_found_by_the_totals(world: SyncWorld) -> None:
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
     a_night_passes(world)
     world.without_guards("DELETE FROM receipt_log WHERE ledger_no = 2")
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert run.device_differences == [
         {"ledger_no": 2, "device_id": of(world, 2), "what": "no_receipt"}
     ]
 
 
 def test_only_phones_that_reported_since_are_compared(world: SyncWorld) -> None:
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
     a_night_passes(world)
     damage = "UPDATE device_report SET counts = counts || '{\"received\": 99}'"
     world.without_guards(damage)
-    assert reconcile(world.engine).result == "balanced"
+    assert a_night(world).result == "balanced"
     # One that came in while the last run was reading counts as one that came since.
     world.without_guards(
         "UPDATE device_report SET received_at = ("
         " SELECT max(started_at) - interval '4 minutes' FROM reconciliation_run)"
     )
-    assert len(reconcile(world.engine).phone_differences) == 3
+    assert len(a_night(world).phone_differences) == 3
 
 
 def test_what_a_phone_reports_once_is_told_once(world: SyncWorld) -> None:
@@ -376,7 +399,7 @@ def test_what_a_phone_reports_once_is_told_once(world: SyncWorld) -> None:
         ]
     )
     one, other = (str(sender.phone.device_id) for sender in (first, second))
-    run = reconcile(world.engine)
+    run = a_night(world)
     # A phone that lost a file has not made the server wrong.
     assert run.result == "balanced"
     assert sorted(run.store_events, key=str) == sorted(
@@ -397,7 +420,7 @@ def test_what_a_phone_reports_once_is_told_once(world: SyncWorld) -> None:
     )
     a_night_passes(world)
     second.check_in(events=[event_of("failed_receipts", count=9)])
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert run.store_events == [{"device_id": other, "kind": "failed_receipts", "how_many": 9}]
     assert run.lost_above_floor == []
 
@@ -415,14 +438,14 @@ def test_a_night_that_broke_off_is_no_night(
     with monkeypatch.context() as broken:
         broken.setattr(module, "verify_chain", break_off)
         with pytest.raises(ConnectionResetError):
-            reconcile(world.engine)
+            a_night(world)
     assert world.one(
         "SELECT result, submissions_ok, chain_ok, chain_first_bad FROM reconciliation_run"
     ) == ("failed", True, None, None)
     assert told(world) == []
     assert "reconciliation_failed" in world.log.text
     a_night_passes(world)
-    run = reconcile(world.engine)
+    run = a_night(world)
     assert (run.result, len(run.store_events)) == ("balanced", 1)
 
 
@@ -435,7 +458,7 @@ def test_a_night_costs_the_same_few_statements(world: SyncWorld) -> None:
 
     def of_one_night() -> int:
         statements.clear()
-        assert reconcile(world.engine).result == "balanced"
+        assert a_night(world).result == "balanced"
         cost = len(statements)
         a_night_passes(world)
         return cost
@@ -479,7 +502,7 @@ def test_what_a_restore_took_is_no_difference(sync_world: SyncWorld) -> None:
         events=[{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",
                  "detail": {"record_ids": gone}}],
     )  # fmt: skip
-    run_after = reconcile(sync_world.engine)
+    run_after = a_night(sync_world)
     assert (run_after.result, run_after.ledger_epoch) == ("balanced", 2)
     assert run_after.lost_above_floor == [
         {"device_id": str(let_go.phone.device_id), "record_ids": sorted(gone)}
@@ -490,7 +513,7 @@ def test_what_a_restore_took_is_no_difference(sync_world: SyncWorld) -> None:
     let_go.check_in(
         markers=heard, counts=NO_RECORDS | {"received": 2, "trimmed": 3}, highest_receipt=None
     )
-    found = reconcile(sync_world.engine).phone_differences
+    found = a_night(sync_world).phone_differences
     assert sorted((one["receipted"], one["issued"], one["lost"]) for one in found) == [
         (4, 2, 0), (5, 2, 2),
     ]  # fmt: skip
@@ -507,10 +530,12 @@ def test_the_job_leaves_a_row_and_the_command_shows_it(world: SyncWorld) -> None
     assert shown() is None
     config = ConfigTable(world.engine)
     job = JobRun(1, "sync.reconcile", {}, 1, world.engine, config)
-    handlers(settings_of(world.database))["sync.reconcile"](job)
-    # A difference is a result. The job has not failed, and is not tried again.
-    world.without_guards("DELETE FROM receipt_log WHERE ledger_no = 4")
-    handlers(settings_of(world.database))["sync.reconcile"](job)
+    run = handlers(settings_of(world.database))["sync.reconcile"]
+    with acting_as(SYSTEM):
+        run(job)
+        # A difference is a result. The job has not failed, and is not tried again.
+        world.without_guards("DELETE FROM receipt_log WHERE ledger_no = 4")
+        run(job)
     newest = shown()
     assert newest is not None
     assert (newest["result"], newest["totals"]["receipts"]) == ("difference", 8)

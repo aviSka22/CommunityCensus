@@ -376,7 +376,7 @@ def _server_stopped() -> Iterator[None]:
 
 
 def settings_from_host() -> dict[str, str]:
-    environment = from_host()
+    environment = {**from_host(), "BACKUP_SCRATCH_DIR": "/scratch"}
     del environment["DATABASE_URL_ADMIN"]
     return environment
 

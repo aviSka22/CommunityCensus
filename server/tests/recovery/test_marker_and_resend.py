@@ -69,7 +69,9 @@ def of_a_register_after(statement: str) -> Damage:
         with new_database() as other:
             with alone_with_the_roles():
                 restore_dump(file, other.admin)
-            without_guards(other, statement)
+            # What keeps the bytes and their hash together, so a changed byte is no mere query.
+            check = "ALTER TABLE submission DROP CONSTRAINT submission_bytes_match_hash"
+            without_guards(other, check, statement)
             run_program("pg_dump", *arguments, environ=postgres_environment(other.app))
 
     return damage
@@ -159,7 +161,7 @@ def store(settings: Settings) -> Iterator[OffsiteStore]:
 
 def send(phone: Sender, records: list[Record]) -> list[Json]:
     """The receipts, for as many records as a phone sends at once."""
-    batches = batched(records, 25, strict=False)
+    batches = batched(records, 20, strict=False)
     return [answer["receipt"] for some in batches for answer in phone.answers(*some)]
 
 
