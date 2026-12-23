@@ -12,6 +12,7 @@ It reads one question a line, as JSON, and writes one answer a line:
   {"ask": "hold_ledger", "device_id": ...}             the server stops in the middle of a batch
   {"ask": "let_go"}                                    and can go on
   {"ask": "compare", "device_id": ..., "records": []}  what is not as it has to be on both sides
+  {"ask": "household", "record_id": ...}               one as the register has it, with its people
   {"ask": "verify"}                                    the ledger and all bytes, from the first on
   {"ask": "whole"}                                     all that is held, whichever phone sent it
 """
@@ -71,6 +72,12 @@ _STORED = text("""
     WHERE CAST(:device_id AS uuid) IS NULL OR s.device_id = :device_id
 """)
 _OF_ALL_PHONES = {"device_id": None}
+_HOUSEHOLD = text("""
+    SELECT to_jsonb(h) AS household,
+        (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.position)
+         FROM person p WHERE p.household_id = h.id) AS persons
+    FROM household h WHERE h.id = :id
+""")
 _ONCE_IN = ("receipts", "households", "entries")
 
 
@@ -166,6 +173,13 @@ def _not_once(row: Row[Any]) -> list[str]:
     ]
 
 
+def household(engine: Engine, record_id: str) -> Json:
+    """Every column of its rows, by name."""
+    with transaction(engine) as db:
+        row = db.execute(_HOUSEHOLD, {"id": record_id}).one()
+    return {"household": row.household, "persons": row.persons or []}
+
+
 def verify(engine: Engine) -> Json:
     with transaction(engine) as db:
         return {"broken_at": verify_chain(db), "wrong": verify_submissions(db)}
@@ -235,6 +249,8 @@ def main() -> None:
                     answer = {}
                 case "compare":
                     answer = compare(engine, asked["device_id"], asked["records"])
+                case "household":
+                    answer = household(engine, asked["record_id"])
                 case "verify":
                     answer = verify(engine)
                 case "whole":

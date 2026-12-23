@@ -9,7 +9,7 @@ import { createAuth, type ThisDevice } from '@/services/auth/auth';
 import { INSTALL_ID, openEntries } from '@/services/auth/entries';
 import { openRecordStore, type RecordStore } from '@/services/record-store/store';
 import { rowsOf } from '@/services/record-store/testing';
-import type { Receipt } from '@/services/record-store/types';
+import type { Receipt, RecordContent } from '@/services/record-store/types';
 import { trustedKeys } from '@/services/sync/keys';
 import { createSender, type Run, type Sender } from '@/services/sync/sender';
 import { createTransport, type SentRecord, type Transport } from '@/services/sync/transport';
@@ -19,6 +19,7 @@ import { mustBeOpen, PhoneFolder } from '@/storage/node/phone';
 
 import { throughNetwork, type Exchange, type NetworkFault } from '../transport-faults';
 
+import { enrolIn } from './enrol';
 import type { Household } from './households';
 import { register, type OnPhone } from './register';
 import { failWith, STACK, type ReceiptKey, type Switch } from './stack';
@@ -210,6 +211,13 @@ export class TestPhone {
       await store.save(recordId, { answers, persons: {}, consent, flags: [], location, atHome });
       this.#promised.add(recordId);
     }
+  }
+
+  /** A family of `tools/synthetic/`, through the pages of the form. Gives what the bytes say. */
+  async enrol(family: string): Promise<RecordContent> {
+    const said = await enrolIn(this.app.store, family);
+    this.#promised.add(said.record_id);
+    return said;
   }
 
   /** The server fails in these ways for this phone, and for no other. */

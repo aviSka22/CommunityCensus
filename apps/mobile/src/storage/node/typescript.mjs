@@ -18,6 +18,8 @@ registerHooks({
     const ending = ENDINGS.find(
       (one) => /\.\w+$/.test(wanted.href + one) && existsSync(fileURLToPath(wanted.href + one)),
     );
-    return next(ending === undefined ? name : wanted.href + ending, context);
+    const found = next(ending === undefined ? name : wanted.href + ending, context);
+    // The app's own bundler knows a list by its name. Node wants to be told.
+    return found.url.endsWith('.json') ? { ...found, importAttributes: { type: 'json' } } : found;
   },
 });
