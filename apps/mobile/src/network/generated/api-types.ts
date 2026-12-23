@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Form Versions
-         * @description The form versions that changed after a marker, so that a phone asks for no more than that.
+         * @description The form versions and location rules that changed after a marker.
          */
         get: operations["form_versions"];
         put?: never;
@@ -297,11 +297,13 @@ export interface components {
         };
         /**
          * FormChanges
-         * @description The versions that changed, in the order of their changes, each once.
+         * @description What changed, in the order of the changes, each once.
          */
         FormChanges: {
             /** Has More */
             has_more: boolean;
+            /** Location Rules */
+            location_rules: components["schemas"]["LocationRule"][];
             /**
              * Marker
              * @description Send it as `since` once this page is stored
@@ -356,6 +358,25 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * LocationRule
+         * @description Whether phones look for their location while a form is open, as it stands now.
+         */
+        LocationRule: {
+            /**
+             * Area Id
+             * Format: uuid
+             * @description A district, or the state: its rule is that of every district without one
+             */
+            area_id: string;
+            /** Change Seq */
+            change_seq: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "off" | "try" | "required";
         };
         /** @description Ten digits, without the country code */
         Mobile: string;

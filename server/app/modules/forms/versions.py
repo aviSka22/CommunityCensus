@@ -1,4 +1,4 @@
-"""What the phones and the sync route ask about the versions that are loaded."""
+"""What the phones and the sync route ask about the form versions and location rules of a server."""
 
 import uuid
 from collections.abc import Sequence
@@ -13,18 +13,34 @@ from app.core.errors import ApiError
 _IS_LOADED = text("SELECT EXISTS (SELECT FROM form_version WHERE version_no = :number)")
 _WHO_ASKS = text("""
     SELECT form_test_group AS in_group,
-        (SELECT coalesce(max(change_seq), 0) FROM form_version) AS last_change
+        greatest(
+            0,
+            (SELECT max(change_seq) FROM form_version),
+            (SELECT max(change_seq) FROM location_rule)
+        ) AS last_change
     FROM member WHERE id = :member_id
 """)
-# With its text every time. A phone may have passed the number under which a version was loaded and
-# still not have the version: it was only tried out then, or it changed again and stood on a later
-# page.
+# Versions and rules have numbers of one sequence, and the marker says that a phone has all up to
+# it. So both come from one statement, which sees one moment: with two, a version that is loaded
+# between them would have a lower number than a rule after it, and would be passed for ever.
+#
+# A version comes with its text every time. A phone may have passed the number under which it was
+# loaded and still not have it: it was only tried out then, or it changed again and stood on a
+# later page.
 _CHANGES = text("""
-    SELECT version_no, status, starts_at, definition_hash, change_seq, definition_text
-    FROM form_version
-    WHERE change_seq > :since AND (status <> 'testing' OR :in_group)
+    (
+        SELECT change_seq, version_no, status, starts_at, definition_hash, definition_text,
+            NULL AS area_id, NULL AS rule
+        FROM form_version
+        WHERE change_seq > :since AND (status <> 'testing' OR :in_group)
+        ORDER BY change_seq
+        LIMIT :most
+    )
+    UNION ALL
+    SELECT change_seq, NULL, NULL, NULL, NULL, NULL, area_id, rule
+    FROM location_rule
+    WHERE change_seq > :since AND status = 'active'
     ORDER BY change_seq
-    LIMIT :most
 """)
 
 
@@ -40,13 +56,17 @@ class Changes:
 
     in_group: bool
     versions: Sequence[Row[Any]]
+    location_rules: Sequence[Row[Any]]
     has_more: bool
     # The number to ask from the next time.
     marker: int
 
 
 def changes_since(db: Session, member_id: uuid.UUID, since: int, most: int) -> Changes:
-    """The versions that changed after change number ``since``, each once and as it stands now.
+    """What changed after change number ``since``, each once and as it stands now.
+
+    ``most`` counts versions. A rule comes with the versions around it, for rules are few and
+    small.
 
     Refuses a number that was never given. After a restore a phone can hold one, and would
     otherwise wait for the server to come past it.
@@ -57,10 +77,13 @@ def changes_since(db: Session, member_id: uuid.UUID, since: int, most: int) -> C
     found = db.execute(
         _CHANGES, {"in_group": asker.in_group, "since": since, "most": most + 1}
     ).all()
-    page = found[:most]
+    versions = [change for change in found if change.area_id is None]
+    later = versions[most:]
+    page = [change for change in found if not later or change.change_seq < later[0].change_seq]
     return Changes(
         in_group=asker.in_group,
-        versions=page,
-        has_more=len(found) > most,
+        versions=versions[:most],
+        location_rules=[change for change in page if change.area_id is not None],
+        has_more=bool(later),
         marker=page[-1].change_seq if page else since,
     )
