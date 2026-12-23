@@ -117,10 +117,11 @@ it('brings the location rule of a district in one opening, and the others keep t
     const { collection, places } = running;
     const household = { ...inMysuru, place: { ...inMysuru.place, village_id: villageId } };
     await act(() => fillForm(collection, places, household));
+    const rule = collection.state().location?.rule;
     await act(() => collection.save());
-    const { stage, isAskedWhy, location } = collection.state();
+    const { stage, isAskedWhy } = collection.state();
     await act(() => collection.close());
-    return { stage, isAskedWhy, rule: location?.rule };
+    return { stage, isAskedWhy, rule };
   }
   await openApp(phone);
   await hasCome(server, ANNA_ID);
