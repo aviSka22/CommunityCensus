@@ -81,5 +81,6 @@ Every screen, before its stage is TESTED:
 
 - The route `capture?screen=&state=&fixture=&language=&theme=&textSize=` forces a state through `ForcedStateContext`. It, the gallery and the probe are in test builds only (`metro.config.js`).
 - The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses the page of planted faults.
+- For the look (design-system section 10) without the files of a job: the pictures of the profile `look` stand small in the log of the job `android-emulator (newest)`, and `node apps/mobile/e2e/look/run.ts read <log> <folder>` takes them out (S04).
 - The session's look uses the pictures of the profile `look`: Kannada, Light, at Normal and at 200 percent, to the end of the page.
 - For a page that did not show the driver prints the end of the phone's log: without an `opened` line the address never reached the page; a `restless` line says how often its texts, controls and columns changed, and how many went.
