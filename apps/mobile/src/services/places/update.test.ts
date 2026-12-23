@@ -1,11 +1,12 @@
 /** @jest-environment node */
 import { statSync } from 'node:fs';
 
+import type { Place } from '@/services/record-store/types';
 import { wordKeys } from '@/services/text/word-keys';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 
 import {
-  APP_LIST,
+  appList,
   carriedList,
   FakePlaces,
   listIn,
@@ -139,6 +140,34 @@ describe('the next version of the list', () => {
     server.load([{ id: retired.id, status: 'active' }]);
     await updateFrom(server, places);
     expectInStep(phone, server);
+  });
+
+  it('offers nothing that lies in a retired hobli, and all of it again with the hobli', async () => {
+    const { phone, places, server } = await setUp();
+    const [hobli, village] = [server.named('Sample Parijata'), server.named('Kogilekoppa')];
+    const before = await villages(places, '');
+    const ofHobli = listIn(APP).places.filter(({ hobli_id }) => hobli_id === hobli.id);
+    server.load([{ id: hobli.id, status: 'retired' }]);
+    await updateFrom(server, places);
+    expectInStep(phone, server);
+
+    expect(ofHobli).toHaveLength(6);
+    expect(await villages(places, '')).toEqual(
+      before.filter((name) => !ofHobli.some(({ name_en }) => name_en === name)),
+    );
+    expect(await villages(places, 'kogilek')).toEqual([]);
+    const where = { level: 'village', within: hobli.id, language: 'en' } as const;
+    expect((await places.search('', where)).places).toEqual([]);
+    // For the household that was begun there: its village is not offered, and its taluk still is.
+    expect(await places.get(village.id)).toMatchObject({ level: 'village', isRetired: true });
+    const { taluk_id, district_id } = village;
+    const itsPlace = { village_id: village.id, hobli_id: hobli.id, taluk_id, district_id } as Place;
+    expect(await places.stillOffered(itsPlace)).toMatchObject({ level: 'taluk', id: taluk_id });
+
+    server.load([{ id: hobli.id, status: 'active' }]);
+    await updateFrom(server, places);
+    expect(await villages(places, '')).toEqual(before);
+    expect(await places.stillOffered(itsPlace)).toMatchObject({ id: village.id, isRetired: false });
   });
 
   it('changes the other names of a place, and finds it by those that are left', async () => {
@@ -462,8 +491,8 @@ it('lets everybody search while it writes', async () => {
 
 it('takes a version in which every place of the state changed', async () => {
   const phone = new PhoneFolder();
-  const places = startPlaces(phone, APP_LIST);
-  const server = new FakePlaces(APP_LIST);
+  const places = startPlaces(phone, appList());
+  const server = new FakePlaces(appList());
   server.pageSize = 1e6;
   const { areas } = server.page('synthetic-1', 0, null) as PlacesPage;
   server.load(areas.map((area) => ({ id: area.id, name_en: `${area.name_en} two` })));

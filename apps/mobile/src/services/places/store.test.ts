@@ -7,7 +7,7 @@ import type { Storage } from '@/storage/ports';
 
 import { openCopyToSearch } from './file';
 import { createPlaces } from './store';
-import { APP_LIST, carriedList, FakePlaces, listIn, startPlaces, updateFrom } from './testing';
+import { appList, carriedList, FakePlaces, listIn, startPlaces, updateFrom } from './testing';
 
 const COPY = 'places.db';
 const FIRST = carriedList();
@@ -313,7 +313,7 @@ describe('wherever the app is ended while the list comes', () => {
 
 it('holds every place of the list that this checkout carries', async () => {
   const phone = new PhoneFolder();
-  const { version, count } = await startPlaces(phone, APP_LIST).about();
+  const { version, count } = await startPlaces(phone, appList()).about();
   expect(version).toBe(1);
   expect(count).toBeGreaterThan(30_000);
 });

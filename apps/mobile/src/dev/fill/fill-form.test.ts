@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { appOn, lastSaved } from '@/services/collection/testing';
+import { appOn, lastSaved, villageAt } from '@/services/collection/testing';
 import { isFormatOne } from '@/services/record-store/testing-format';
 import { PhoneFolder } from '@/storage/node/phone';
 
@@ -14,12 +14,21 @@ const family = (name: string) => {
   return one;
 };
 
+/** An app whose list of places has the villages of the fixture. */
+async function appWithVillages(phone: PhoneFolder) {
+  const app = await appOn(phone);
+  app.world.villages = Array.from({ length: 20 }, (_, number) =>
+    villageAt(givenHousehold(number).place, number),
+  );
+  return app;
+}
+
 describe('the form that is filled for the flows', () => {
   it('takes each of the 20 households, and saves what they answered in format 1', async () => {
-    const { store, flow: form } = await appOn(new PhoneFolder());
+    const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
     for (let number = 0; number < 20; number += 1) {
       const household = givenHousehold(number);
-      expect(await fillForm(form, household)).toBe('filled');
+      expect(await fillForm(form, places, household)).toBe('filled');
       await form.save();
       expect(form.state().stage).toBe('saved');
       const content = await lastSaved(store);
@@ -46,8 +55,10 @@ describe('the form that is filled for the flows', () => {
 
   it('says after a restart whether the unfinished form still holds that household', async () => {
     const phone = new PhoneFolder();
-    const again = async (number: number) =>
-      fillForm((await appOn(phone)).flow, givenHousehold(number));
+    const again = async (number: number) => {
+      const { flow, places } = await appWithVillages(phone);
+      return fillForm(flow, places, givenHousehold(number));
+    };
     expect(await again(4)).toBe('filled');
     expect(await again(4)).toBe('kept');
     expect(await again(5)).toBe('other');
@@ -71,9 +82,9 @@ describe('the form that is filled for the flows', () => {
   });
 
   it('takes a family of five, and saves what each of them answered', async () => {
-    const { store, flow: form } = await appOn(new PhoneFolder());
-    expect(await fillForm(form, family('family-of-five'))).toBe('filled');
-    expect(await fillForm(form, family('family-of-five'))).toBe('kept');
+    const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
+    expect(await fillForm(form, places, family('family-of-five'))).toBe('filled');
+    expect(await fillForm(form, places, family('family-of-five'))).toBe('kept');
     await form.save();
     const { persons, answers, flags } = await lastSaved(store);
     expect(flags).toEqual([]);
@@ -83,15 +94,15 @@ describe('the form that is filled for the flows', () => {
   });
 
   it('stops at the cards, with everybody on them', async () => {
-    const { flow: form } = await appOn(new PhoneFolder());
-    expect(await fillForm(form, family('family-of-sixteen'), 'members')).toBe('filled');
+    const { flow: form, places } = await appWithVillages(new PhoneFolder());
+    expect(await fillForm(form, places, family('family-of-sixteen'), 'members')).toBe('filled');
     const { page, persons, soft } = form.state();
     expect([page, persons.length, soft]).toEqual(['members', sixteen.people.length, []]);
   });
 
   it('leaves a family without a head, which Save refuses until there is one', async () => {
-    const { store, flow: form } = await appOn(new PhoneFolder());
-    await fillForm(form, family('family-of-five'));
+    const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
+    await fillForm(form, places, family('family-of-five'));
     await takeHeadAway(form, store);
     expect(form.state()).toMatchObject({ stage: 'form', page: 'review' });
     await form.save();

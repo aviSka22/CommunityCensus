@@ -1,6 +1,7 @@
 """The committed answers for the first form are what the seed gives, and answer that form."""
 
 import csv
+import io
 import json
 import re
 import subprocess
@@ -8,11 +9,12 @@ from itertools import pairwise
 from pathlib import Path
 
 from tools.synthetic.phase1 import make_answers
+from tools.synthetic.place_list import place_list
 
 HERE = Path(__file__).parent
 FIXTURE = HERE / "phase1-households-20.json"
 CODES = HERE.parents[1] / "data/reference/forms/core-codes-v1.json"
-PLACES = HERE.parents[1] / "data/reference/places/earlier-test-places.csv"
+IDS = HERE.parents[1] / "data/reference/places/area-ids.csv"
 
 
 def test_the_committed_file_is_what_the_seed_gives() -> None:
@@ -46,14 +48,23 @@ def test_every_answer_is_one_that_the_form_offers() -> None:
     assert {one["answers"]["sub_community"] for one in households} > {"other"}
 
 
-def test_the_families_live_in_villages_of_the_made_up_list() -> None:
-    with PLACES.open(encoding="utf-8", newline="") as file:
-        parent_of = {place["area_id"]: place["parent_id"] for place in csv.DictReader(file)}
+def test_the_families_live_in_villages_that_the_made_up_list_offers() -> None:
+    with IDS.open(encoding="utf-8", newline="") as file:
+        named = {
+            row["area_id"]: (row["level"], row["district_name"], row["taluk_name"])
+            for row in csv.DictReader(file)
+        }
+    lower = {row["area_id"]: row for row in csv.DictReader(io.StringIO(place_list()))}
     places = [make_answers(1, number)["place"] for number in range(30)]
     for place in places:
         assert isinstance(place, dict)
-        chain = [place[f"{level}_id"] for level in ("village", "hobli", "taluk", "district")]
-        assert [parent_of[one] for one in chain] == [*chain[1:], ""]
+        village, hobli = lower[place["village_id"]], lower[place["hobli_id"]]
+        assert (village["level"], village["status"]) == ("village", "active")
+        assert (hobli["level"], hobli["name_en"]) == ("hobli", village["hobli_name"])
+        for row in (village, hobli):
+            within = (row["district_name"], row["taluk_name"])
+            assert named[place["taluk_id"]] == ("taluk", *within)
+            assert named[place["district_id"]] == ("district", within[0], "")
     # The place of the last household is right for the next one, most of the time.
     changes = sum(before != after for before, after in pairwise(places))
     assert changes == 4

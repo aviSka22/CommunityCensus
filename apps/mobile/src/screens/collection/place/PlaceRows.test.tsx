@@ -1,19 +1,19 @@
-import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import { newPhone } from '@/dev/form-on-phone';
 import { choose, renderIn } from '@/dev/render';
-import type { Language } from '@/i18n';
+import type { Language, TextKey } from '@/i18n';
 import { createPlaceLists } from '@/services/places/recent';
-import { APP_LIST, carriedList, FakePlaces, startPlaces } from '@/services/places/testing';
+import { appList, carriedList, FakePlaces, startPlaces } from '@/services/places/testing';
 import type { Found, PlaceLists, PlaceRow } from '@/services/places/types';
-import { PhoneFolder } from '@/storage/node/phone';
 
 import { PlaceRows } from './PlaceRows';
 
 const small = carriedList();
 const named = new FakePlaces(small);
-const phone = new PhoneFolder();
+const phone = newPhone();
 const places = startPlaces(phone, small);
 /** What the member chose before, the last one first. */
 let before: string[] = [];
@@ -40,12 +40,12 @@ beforeEach(() => chosen.mockClear());
 
 interface Start {
   readonly first?: PlaceRow | null;
-  readonly isMissing?: boolean;
+  readonly reason?: TextKey | null;
   readonly lists?: PlaceLists;
   readonly language?: Language;
 }
 /** The rows as a page has them: what is chosen stands in them. */
-function Page({ first = null, isMissing = false, lists = ofPhone }: Start) {
+function Page({ first = null, reason = null, lists = ofPhone }: Start) {
   const [place, setPlace] = useState(first);
   return (
     <PlaceRows
@@ -54,7 +54,8 @@ function Page({ first = null, isMissing = false, lists = ofPhone }: Start) {
         chosen(one);
         setPlace(one);
       }}
-      isMissing={isMissing}
+      reason={reason}
+      look={null}
       lists={lists}
     />
   );
@@ -68,22 +69,26 @@ const ROWS: readonly Row[] = ['district', 'taluk', 'hobli', 'village'];
 const rows = () =>
   ROWS.map((level) => String(screen.getByTestId(`place-${level}`).props['accessibilityLabel']));
 
-/** The list of a row, once it is read. */
-async function openRow(level: Row): Promise<void> {
-  await userEvent.press(screen.getByTestId(`place-${level}`));
-  await listIsRead();
+/** What was asked of the list has been answered, and is on the screen. */
+const answered = () =>
+  act(async () => {
+    for (let turn = 0; turn < 50; turn += 1) await new Promise(setImmediate);
+  });
+async function tap(element: ReturnType<typeof screen.getByTestId>): Promise<void> {
+  await fireEvent.press(element);
+  await answered();
 }
-const listIsRead = () =>
-  screen.findByTestId(/^(choice-|picker-nothing|state-error)/, undefined, { timeout: 5000 });
-/** Each letter finds something else, so this waits until the first row is another one. */
+/** The row, and the list that opens from it. */
+const openRow = (level: Row) => tap(screen.getByTestId(`place-${level}`));
+const press = (name: string) => tap(screen.getByRole('button', { name }));
 async function type(text: string): Promise<void> {
   await fireEvent.changeText(screen.getByTestId('picker-search'), text);
-  await act(() => new Promise((goOn) => setTimeout(goOn, 50)));
+  await answered();
 }
 /** Name and parent line of every row that the list shows. */
 const listed = () =>
   screen.queryAllByRole('radio').map(({ props }) => String(props['accessibilityLabel']));
-const pick = (name: string) => userEvent.press(screen.getAllByRole('radio', { name })[0]!);
+const pick = (name: string) => tap(screen.getAllByRole('radio', { name })[0]!);
 
 it('begins with four empty rows, and fills them from the widest one down', async () => {
   await open();
@@ -120,7 +125,7 @@ it('names every place in the language of the app, with what it lies in', async (
   await openRow('hobli');
   expect(listed()).toHaveLength(2);
   expect(listed()[0]).toMatch(/, ಬೆಂಗಳೂರು ಉತ್ತರ ತಾಲ್ಲೂಕಿನ ಹೋಬಳಿ$/);
-  await userEvent.press(screen.getByRole('button', { name: 'ಹಿಂದೆ' }));
+  await press('ಹಿಂದೆ');
   await openRow('village');
   expect(listed()[0]).toMatch(/ ಹೋಬಳಿ, ಬೆಂಗಳೂರು ಉತ್ತರ ತಾಲ್ಲೂಕು$/);
 });
@@ -130,7 +135,7 @@ it('tells the taluk and the district Bengaluru North apart', async () => {
   await openRow('district');
   await type('bengaluru no');
   expect(listed()).toEqual(['Bengaluru North, District']);
-  await userEvent.press(screen.getByRole('button', { name: 'Back' }));
+  await press('Back');
   await openRow('taluk');
   await type('bengaluru no');
   expect(listed()).toEqual(['Bengaluru North, Taluk in Bengaluru Urban']);
@@ -232,7 +237,7 @@ describe('the words under and in place of the list', () => {
     await type('no such village');
     expect(screen.getByText(help)).toBeOnTheScreen();
     expect(screen.getByText('Nothing found. Try fewer letters.')).toBeOnTheScreen();
-    await userEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await press('Back');
     await openRow('hobli');
     await type('no such hobli');
     expect(screen.queryByText(help)).toBeNull();
@@ -244,14 +249,13 @@ describe('the words under and in place of the list', () => {
       await openRow(level);
       expect(screen.getByTestId('picker-nothing')).toHaveTextContent('Choose the taluk first.');
       expect(screen.queryByTestId('picker-below')).toBeNull();
-      await userEvent.press(screen.getByRole('button', { name: 'Back' }));
+      await press('Back');
     }
   });
 
   it('say so where more was found than is shown', async () => {
-    const whole = new PhoneFolder();
-    const all = startPlaces(whole, APP_LIST);
-    const found = await all.search('savadatti', { level: 'taluk', language: 'en' });
+    const all = startPlaces(newPhone(), appList());
+    const found = await all.search('saragur', { level: 'taluk', language: 'en' });
     await open({
       first: found.places[0]!,
       lists: createPlaceLists(all, () => recent),
@@ -265,24 +269,18 @@ describe('the words under and in place of the list', () => {
   });
 });
 
-describe('Next without a village', () => {
-  const missing = (level: Row) =>
-    within(screen.getByTestId('rows-in-question')).queryByTestId(level);
-  it('is explained beside the first row that is empty, and never beside the hobli', async () => {
-    const firsts = [null, await row('Mysuru', 'district'), await row('Mysuru', 'taluk')];
-    const said: number[] = [];
-    for (const first of firsts) {
-      const { unmount } = await open({ first, isMissing: true });
-      expect(screen.getAllByTestId('question-error')).toHaveLength(1);
-      expect(missing).toBeDefined();
-      const all = screen.getAllByText(
-        /^(Choose the place of the family\.|District|Taluk|Hobli|Village or ward)$/,
-      );
-      said.push(all.findIndex(({ props }) => props.children === 'Choose the place of the family.'));
-      await unmount();
-    }
-    expect(said).toEqual([1, 2, 4]);
-  });
+it('says beside the first empty row why a place is wanted, and never beside the hobli', async () => {
+  const WORDS = /^(Choose the place of the family\.|District|Taluk|Hobli|Village or ward)$/;
+  const said: number[] = [];
+  for (const first of [null, await row('Mysuru', 'district'), await row('Mysuru', 'taluk')]) {
+    const { unmount } = await open({ first, reason: 'place.missing' });
+    const words = screen.getAllByText(WORDS).map(({ props }) => String(props['children']));
+    expect(words.filter((one) => one.startsWith('Choose the place'))).toHaveLength(1);
+    said.push(words.indexOf('Choose the place of the family.'));
+    await unmount();
+  }
+  // After the labels District, Taluk, and Village or ward.
+  expect(said).toEqual([1, 2, 4]);
 });
 
 describe('a list that is slow or cannot be read', () => {
@@ -306,7 +304,7 @@ describe('a list that is slow or cannot be read', () => {
       await row('Bengaluru North', 'district'),
     ];
     await open({ lists });
-    await userEvent.press(screen.getByTestId('place-district'));
+    await openRow('district');
     expect(screen.getByTestId('state-loading')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByTestId('picker-search'), 'm');
     await fireEvent.changeText(screen.getByTestId('picker-search'), 'be');
@@ -323,14 +321,14 @@ describe('a list that is slow or cannot be read', () => {
   it('says that the answers are safe where the list cannot be opened, and tries what was typed again', async () => {
     const { asked, lists } = slow();
     await open({ lists });
-    await userEvent.press(screen.getByTestId('place-district'));
+    await openRow('district');
     await act(() => asked[0]?.answer({ places: [], isCut: false }));
     await fireEvent.changeText(screen.getByTestId('picker-search'), 'mys');
     await act(() => asked[1]?.fail());
     expect(screen.getByText('Could not open the place list.')).toBeOnTheScreen();
     expect(screen.getByText('Your answers are safe.')).toBeOnTheScreen();
 
-    await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await press('Try again');
     expect(screen.getByTestId('state-loading')).toBeOnTheScreen();
     expect(asked.map(({ typed }) => typed)).toEqual(['', 'mys', 'mys']);
     await act(async () =>
@@ -343,16 +341,16 @@ describe('a list that is slow or cannot be read', () => {
   it('shows nothing of another district while the list of this one is read', async () => {
     const { asked, lists } = slow();
     await open({ first: await row('Mysuru', 'district'), lists });
-    await userEvent.press(screen.getByTestId('place-taluk'));
+    await openRow('taluk');
     const taluk = await row('Nanjangud', 'taluk');
     await act(() => asked[0]?.answer({ places: [taluk], isCut: false }));
-    await userEvent.press(screen.getByRole('button', { name: 'Back' }));
-    await userEvent.press(screen.getByTestId('place-district'));
+    await press('Back');
+    await openRow('district');
     await act(async () =>
       asked[1]?.answer({ places: [await row('Bengaluru Urban', 'district')], isCut: false }),
     );
     await pick('Bengaluru Urban, District');
-    await userEvent.press(screen.getByTestId('place-taluk'));
+    await openRow('taluk');
     expect(listed()).toEqual([]);
     expect(screen.getByTestId('state-loading')).toBeOnTheScreen();
   });

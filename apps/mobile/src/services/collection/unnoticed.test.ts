@@ -64,7 +64,7 @@ it('a family that said No is shown no Yes while its answers are erased', async (
   flow.answer('consent_count', 'no');
   await flow.next();
   phone.fault = FULL;
-  const going = flow.decline(HERE.village_id);
+  const going = flow.decline(HERE.id);
   flow.answer('consent_count', 'yes');
   await going;
   flow.answer('consent_count', 'yes');

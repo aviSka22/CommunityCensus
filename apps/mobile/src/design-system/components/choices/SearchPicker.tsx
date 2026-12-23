@@ -16,7 +16,7 @@ import { ChosenField } from './ChosenField';
 
 /** However long the list is, the phone holds no more rows of it at a time (S14). */
 export const MOST_MOUNTED = 30;
-/** The first rows stay mounted wherever the list stands, and these fill a phone. */
+/** The first rows stay mounted wherever a longer list stands, and these fill a phone. */
 const FIRST_ROWS = 8;
 /** One row reaches over the edge at each end. */
 const ROWS_OVER_THE_EDGE = 2;
@@ -97,6 +97,7 @@ export function SearchPicker<Id extends string>({
   const [typed, setTyped] = useState('');
   const [windowSize, setWindowSize] = useState(1);
   const list = useRef<FlatListInstance>(null);
+  const lines = instead === undefined ? linesOf(found, typed === '' ? recent : []) : [];
 
   function search(text: string) {
     setTyped(text);
@@ -141,9 +142,9 @@ export function SearchPicker<Id extends string>({
           </AdaptiveColumn>
           <FlatList
             ref={list}
-            data={instead === undefined ? linesOf(found, typed === '' ? recent : []) : []}
+            data={lines}
             keyExtractor={(line) => line.id}
-            initialNumToRender={FIRST_ROWS}
+            initialNumToRender={lines.length > MOST_MOUNTED ? FIRST_ROWS : undefined}
             windowSize={windowSize}
             onLayout={({ nativeEvent }) => setWindowSize(windowIn(nativeEvent.layout.height))}
             keyboardShouldPersistTaps="handled"

@@ -126,7 +126,7 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
 
   // An unfinished form is the member's own. It is counted by its step, and nothing is put into it.
   await act(async () => {
-    expect(await fillForm(running.collection, givenHousehold(4))).toBe('filled');
+    expect(await fillForm(running.collection, running.places, givenHousehold(4))).toBe('filled');
   });
   await doIt('enter-households', 'check-records-entered');
   expect(said('records')).toMatchObject({ entered: '0 of 20', stopped: 'form_open' });

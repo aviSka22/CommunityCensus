@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { VERSION_1, VERSION_2 } from '@/services/form-engine/testing';
+import { placeOf } from '@/services/places/place';
 import { ANNA, BINA, openStoreOn, rowsIn } from '@/services/record-store/testing';
 import { RecordStoreError } from '@/services/record-store/trouble';
 import { failing, PhoneFolder } from '@/storage/node/phone';
@@ -76,7 +77,7 @@ describe('Add household', () => {
         ...both,
         id: ids[0],
         headName: null,
-        place: null,
+        village: null,
         startedAt: '2027-03-08T07:46:03Z',
         changedAt: '2027-03-08T07:46:03Z',
         step: 1,
@@ -85,7 +86,7 @@ describe('Add household', () => {
         ...both,
         id: ids[1],
         headName: 'Sample name',
-        place: THERE,
+        village: THERE.names,
         startedAt: '2027-03-08T06:46:03Z',
         changedAt: '2027-03-08T06:46:03Z',
         step: 3,
@@ -94,7 +95,7 @@ describe('Add household', () => {
         ...both,
         id: ids[2],
         headName: HEAD,
-        place: HERE,
+        village: HERE.names,
         startedAt: '2027-03-08T05:46:03Z',
         changedAt: '2027-03-08T05:46:03Z',
         step: 5,
@@ -160,7 +161,7 @@ describe('Add household', () => {
     await app.flow.start();
     expect(app.flow.state()).toMatchObject({
       stage: 'choose',
-      drafts: [{ headName: null, place: null, step: 1 }],
+      drafts: [{ headName: null, village: null, step: 1 }],
     });
     phone.fault = WORKING;
     await app.flow.resume(shown(app)[0] ?? '');
@@ -234,7 +235,7 @@ describe('an unfinished household on a form that this app cannot draw', () => {
     const app = await appOn(phone);
     const { store, world } = app;
     const { recordId: unknown } = await store.createDraft(9, 'meeting');
-    await store.putPlace(unknown, HERE);
+    await store.putPlace(unknown, placeOf(HERE));
     await store.putProgress(unknown, { atHome: 'yes', step: 'of_a_later_app' });
     await store.putAnswer(unknown, null, 'head_name', 'Sample');
     await store.putAnswer(unknown, null, 'q900', 'yes');
@@ -246,7 +247,7 @@ describe('an unfinished household on a form that this app cannot draw', () => {
     const { flow, phone, unknown } = await withUnknown();
     const before = await rowsOn(phone);
     await flow.start();
-    const line = { id: unknown, headName: 'Sample', place: HERE, step: 1 };
+    const line = { id: unknown, headName: 'Sample', village: HERE.names, step: 1 };
     const { stage, drafts } = flow.state();
     expect(stage).toBe('choose');
     expect(drafts).toMatchObject([{ ...line, canOpen: false, canDiscard: false }]);

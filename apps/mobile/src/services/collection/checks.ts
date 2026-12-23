@@ -7,6 +7,7 @@ import {
   type HardProblem,
   type SoftProblem,
 } from '@/services/form-engine';
+import { placeOf } from '@/services/places/place';
 
 import { pageOf, PAGES, stepOfPage, type Page } from './pages';
 import type { CollectionState, Lookups, QuestionAt } from './types';
@@ -40,7 +41,7 @@ export function problemsOn(
   if (page === 'meeting') {
     return atHome === null ? [missing(AT_HOME)] : [];
   }
-  if (page === 'place') return place === null ? [missing(PLACE, 'place.missing')] : [];
+  if (page === 'place') return placeOf(place) === null ? [missing(PLACE, 'place.missing')] : [];
   if (definition === null || (page === 'consent' && isRefused(state))) return [];
   const { hard } = checkStep(definition, state, today, stepOfPage(page), isOnThisPhone);
   const isHere = ({ question }: HardProblem) =>

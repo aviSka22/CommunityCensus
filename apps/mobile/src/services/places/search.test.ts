@@ -8,12 +8,12 @@ import { PhoneFolder } from '@/storage/node/phone';
 import type { Value } from '@/storage/ports';
 
 import { searchIn } from './search';
-import { APP_LIST, carriedList, listIn, startPlaces, type PlaceSent } from './testing';
+import { appList, carriedList, listIn, startPlaces, type PlaceSent } from './testing';
 import type { Found, Level, PlaceRow } from './types';
 
 /** The list of 30,000 places that the app of this checkout carries. */
-const list = listIn(APP_LIST);
-const places = startPlaces(new PhoneFolder(), APP_LIST);
+const list = listIn(appList());
+const places = startPlaces(new PhoneFolder(), appList());
 
 const named = (level: string, name: string): PlaceSent => {
   const [place, ...others] = list.places.filter(
@@ -300,7 +300,7 @@ describe('what a household was given', () => {
 });
 
 describe('how the list is read', () => {
-  const database = new DatabaseSync(APP_LIST, { readOnly: true });
+  const database = new DatabaseSync(appList(), { readOnly: true });
   const plans: string[] = [];
   const from = {
     all: <Row extends object>(statement: string, ...values: Value[]) => {

@@ -13,10 +13,8 @@ import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
 import type { LocalStore } from '@/services/local-store/local-store';
-import { createPlaceLists } from '@/services/places/recent';
 import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
-import type { PlaceLists } from '@/services/places/types';
 import { progressOf } from '@/services/sending/progress';
 import type { TrustedKeys } from '@/services/sync/keys';
 import { createSender, type Sender } from '@/services/sync/sender';
@@ -33,7 +31,6 @@ export interface Running {
   store: LocalStore;
   collection: Collection;
   places: HeldPlaces;
-  placeLists: PlaceLists;
   sender: Sender;
   sending: Triggers;
 }
@@ -74,9 +71,6 @@ export const appForm = {
 export const appPlaces = {
   get places() {
     return running.places;
-  },
-  get placeLists() {
-    return running.placeLists;
   },
 };
 export const sending = {
@@ -135,6 +129,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   hasNetwork = true;
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
+  running.places = startPlaces(phone.disk, listOfApp());
   running.collection = createCollection({
     records: () => running.store.records(),
     forms: () => running.store.forms(),
@@ -143,10 +138,10 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
     lookups: {},
+    places: running.places,
+    recentPlaces: () => running.store.recentPlaces(),
   });
   running.store.subscribe(running.collection.followMember);
-  running.places = startPlaces(phone.disk, listOfApp());
-  running.placeLists = createPlaceLists(running.places, () => running.store.recentPlaces());
   const { server } = phone;
   running.server = server;
   running.sender = createSender({

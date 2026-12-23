@@ -12,15 +12,17 @@ export function namedIn(place: PlaceRow | null, level: Level): Named | null {
   return level === 'village' ? null : place[level];
 }
 
-/** The IDs that a household carries. Null for a place that is no village and no ward. */
-export function placeOf(place: PlaceRow): Place | null {
+/** The IDs that a household carries. Null for a place that is no village and no ward, and for none. */
+export function placeOf(place: PlaceRow | null): Place | null {
   const [district, taluk, hobli, village] = LEVELS.map((level) => namedIn(place, level)?.id);
   if (!district || !taluk || !hobli || !village) return null;
   return { district_id: district, taluk_id: taluk, hobli_id: hobli, village_id: village };
 }
 
+/** What a village or ward lies in, the nearest first. */
+export const outerLine = ({ hobli, taluk, district }: PlaceRow, language: Language): string =>
+  [hobli, taluk, district].flatMap((outer) => outer?.names[language] ?? []).join(', ');
+
 /** The village or ward first, then what it lies in. */
 export const placeLine = (place: PlaceRow, language: Language): string =>
-  LEVELS.toReversed()
-    .flatMap((level) => namedIn(place, level)?.names[language] ?? [])
-    .join(', ');
+  `${place.names[language]}, ${outerLine(place, language)}`;

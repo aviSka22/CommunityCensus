@@ -1,7 +1,7 @@
 import { typedWordKeys } from '@/services/text/word-keys';
 import type { Transaction } from '@/storage/database';
 
-import { FROM_ID, PLACE, placeIn, WITH_ABOVE, type Row } from './rows';
+import { FROM_ID, IS_OFFERED, PLACE, placeIn, WITH_ABOVE, type Row } from './rows';
 import type { Found, Level, Where } from './types';
 
 /** Of what fits a typed text. A longer list helps nobody: one letter more does. */
@@ -55,7 +55,7 @@ function statementFor({ level, language }: Where, { column }: Inside, words: num
       GROUP BY place_row
     )
     SELECT ${PLACE} FROM fits JOIN place p ON p.row_id = fits.place_row ${WITH_ABOVE}
-    WHERE ?2 IS NULL OR p.hobli_row = ?2
+    WHERE (?2 IS NULL OR p.hobli_row = ?2) AND ${IS_OFFERED}
     ORDER BY fits.is_later, p.name_${language} COLLATE NOCASE, p.row_id
     LIMIT ?3`;
 }

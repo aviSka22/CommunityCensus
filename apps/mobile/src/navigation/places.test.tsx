@@ -45,7 +45,7 @@ async function openUntil(phone: Phone, version: number) {
 }
 const found = async (typed: string, within: string) => {
   const where = { level: 'village', within, language: 'en' } as const;
-  return (await running.placeLists.search(typed, where)).places.map(({ names }) => names.en);
+  return (await running.places.search(typed, where)).places.map(({ names }) => names.en);
 };
 
 loadPages();

@@ -5,7 +5,6 @@ import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { draw, keptOn, newPhone, press, setFault } from '@/dev/form-on-phone';
 import { scalePhone, type Cell } from '@/dev/render';
 import { appOn, familyOf, fillUpTo, THERE } from '@/services/collection/testing';
-import { find } from '@/services/places';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: () => undefined }),
@@ -32,7 +31,6 @@ afterEach(() => jest.restoreAllMocks());
 const ONE = familyOf(1);
 const HEAD = String(ONE.household['head_name']);
 const HOUR_MS = 60 * 60 * 1000;
-const village = (language: 'en' | 'kn') => find(THERE.village_id)?.names[language] ?? '';
 
 /**
  * Three unfinished households, an hour apart: at Review with a name, without a name but with its
@@ -86,7 +84,7 @@ describe('the unfinished households', () => {
       ...['Resume', 'Discard'],
     ]);
     expect(wordsOf(2)).toEqual([
-      ...['No name yet', village('en'), 'Last changed: 8 Mar 2027, 12:16 PM', 'Step 3 of 5'],
+      ...['No name yet', THERE.names.en, 'Last changed: 8 Mar 2027, 12:16 PM', 'Step 3 of 5'],
       ...['Resume', 'Discard'],
     ]);
     expect(wordsOf(3)).toEqual([
@@ -111,7 +109,7 @@ describe('the unfinished households', () => {
     await openList();
     const names = [
       'a family with no name yet, started 8 Mar 2027, 1:16 PM',
-      `${village('en')}, started 8 Mar 2027, 12:16 PM`,
+      `${THERE.names.en}, started 8 Mar 2027, 12:16 PM`,
       HEAD,
     ];
     expect(named('resume')).toEqual(names.map((name) => `Resume, ${name}`));
@@ -158,7 +156,7 @@ describe('the unfinished households', () => {
 describe('Discard', () => {
   it.each([
     ['its head', 3, HEAD],
-    ['its village and the time', 2, `${village('en')}, started 8 Mar 2027, 12:16 PM`],
+    ['its village and the time', 2, `${THERE.names.en}, started 8 Mar 2027, 12:16 PM`],
     ['the time alone', 1, 'a family with no name yet, started 8 Mar 2027, 1:16 PM'],
   ])('names the family by %s, and takes it away on the second tap', async (_by, number, name) => {
     const { phone, ids } = await openList();
@@ -180,7 +178,7 @@ describe('Discard', () => {
     await press('discard-2');
     const [title] = within(screen.getByTestId('discard-question')).getAllByRole('header');
     expect(title).toHaveTextContent(/^\S.*, ಆರಂಭಿಸಿದ್ದು 8 ಮಾರ್ಚ್ 2027, .*12:16.*: ಈ ಕರಡನ್ನು ಅಳಿಸಬೇಕೇ\?$/);
-    expect(title).toHaveTextContent(new RegExp(`^${village('kn')}, `));
+    expect(title).toHaveTextContent(new RegExp(`^${THERE.names.kn}, `));
   });
 
   it.each(['the button', 'the phone'])('keeps everything after Keep by %s', async (by) => {

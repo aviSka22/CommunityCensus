@@ -6,13 +6,15 @@ import { DatabaseSync } from 'node:sqlite';
 import type { PhoneFolder } from '@/storage/node/phone';
 
 import { FORMAT } from './file';
+import { namedIn } from './place';
 import { createPlaces, type HeldPlaces } from './store';
+import { LEVELS, type PlaceRow, type Places } from './types';
 import type { PlacesPage } from './update';
 
 /** For the tests of this service and of those above it. */
 
 /** The list that the app of this checkout carries. `tools/load-places/build-bundle` writes it. */
-export const APP_LIST = join(__dirname, '../../../assets/places/places.db');
+export const appList = () => join(__dirname, '../../../assets/places/places.db');
 
 /** What a small list has of it: enough that every level has a neighbour, and all that is retired. */
 const SMALL = `
@@ -49,7 +51,7 @@ export function carriedList(...changes: readonly string[]): string {
   made.push(folder);
   const path = join(folder, 'places.db');
   const list = new DatabaseSync(path);
-  list.exec(`ATTACH '${APP_LIST}' AS app`);
+  list.exec(`ATTACH '${appList()}' AS app`);
   const tables = list.prepare('SELECT sql FROM app.sqlite_master WHERE sql IS NOT NULL').all();
   for (const statement of [
     ...tables.map(({ sql }) => String(sql)),
@@ -64,6 +66,43 @@ export function carriedList(...changes: readonly string[]): string {
 /** The app is started on this phone, with the list that it carries. */
 export const startPlaces = (phone: PhoneFolder, carried: string): HeldPlaces =>
   createPlaces({ ...phone.parts(), carried: phone.carrying(carried) });
+
+/** A place, and each that it lies in: from the district down to itself. */
+export function chainOf(place: PlaceRow): readonly PlaceRow[] {
+  const outer: PlaceRow[] = [];
+  const within = { district: null, taluk: null, hobli: null };
+  for (const level of ['district', 'taluk', 'hobli'] as const) {
+    const named = place[level];
+    if (named === null) break;
+    outer.push({ ...named, level, ...within, isRetired: false });
+    Object.assign(within, { [level]: named });
+  }
+  return [...outer, place];
+}
+
+/** A list in memory, for tests that are not about it: these places and what they lie in. */
+export function placesIn(chosen: () => readonly PlaceRow[]): Places {
+  const all = () => [
+    ...new Map(chosen().flatMap((one) => chainOf(one).map((place) => [place.id, place]))).values(),
+  ];
+  const find = (id: string) => all().find((place) => place.id === id) ?? null;
+  return {
+    get: async (id) => find(id),
+    stillOffered: async ({ village_id, hobli_id, taluk_id, district_id }) =>
+      [village_id, hobli_id, taluk_id, district_id]
+        .map(find)
+        .find((place) => place?.isRetired === false) ?? null,
+    async search(typed, { level, within }) {
+      const isFound = (place: PlaceRow) =>
+        !place.isRetired &&
+        namedIn(place, level)?.id === place.id &&
+        (within === undefined || LEVELS.some((outer) => namedIn(place, outer)?.id === within)) &&
+        Object.values(place.names).some((name) => name.includes(typed));
+      return { places: all().filter(isFound), isCut: false };
+    },
+    about: async () => ({ listId: 'made-up', version: 1, count: all().length }),
+  };
+}
 
 /** The ID in the form that the server gives it, or nothing. */
 const idOf = (table: string) => {

@@ -1,4 +1,6 @@
 import type { Collection, Page } from '@/services/collection';
+import { placeOf } from '@/services/places/place';
+import type { Places } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
 
@@ -72,9 +74,13 @@ function isThisFamily(persons: readonly DraftPerson[], { answers, people }: Give
 /** Where the form is left: with the cards filled in, or with nothing to do but Save. */
 export type Until = 'members' | 'review';
 
-/** Gives every answer of a household as a member does, page by page. */
+/**
+ * Gives every answer of a household as a member does, page by page. Its village is one of the list
+ * that the app of this checkout carries.
+ */
 export async function fillForm(
   form: Collection,
+  places: Pick<Places, 'get'>,
   household: GivenHousehold,
   until: Until = 'review',
 ): Promise<Filled> {
@@ -86,7 +92,8 @@ export async function fillForm(
       now.stage === 'form' &&
       now.page === until &&
       now.atHome === atHome &&
-      isSame(now.place ?? {}, place) &&
+      now.place !== null &&
+      isSame(placeOf(now.place) ?? {}, place) &&
       isSame(given, answers) &&
       isThisFamily(now.persons, household) &&
       (until === 'members' || respondent === now.persons[0]?.id)
@@ -104,11 +111,13 @@ export async function fillForm(
     }
   };
   const { consent_count = null, consent_contact = null, ...ofTheFamily } = answers;
+  const village = await places.get(place.village_id);
+  if (village === null) return 'other';
   /** The other pages ask nothing that must be answered: who is answering stands there already. */
   const on: Partial<Record<Page, () => void>> = {
     meeting: () => form.meetAt(atHome),
     consent: () => give({ consent_count, consent_contact }),
-    place: () => form.choosePlace(place),
+    place: () => form.choosePlace(village),
     household: () => give(ofTheFamily),
     members() {
       form.setPeople(people.length);

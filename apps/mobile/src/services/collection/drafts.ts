@@ -1,6 +1,7 @@
 import { CORE, headOf, type FormDefinition } from '@/services/form-engine';
 import { isOld } from '@/services/record-store/draft-age';
-import type { Draft } from '@/services/record-store/types';
+import type { Places } from '@/services/places/types';
+import type { Draft, Place } from '@/services/record-store/types';
 import { normaliseForSave } from '@/services/text/normalise';
 
 import { isBehind, isPage, stepNumber, type Page } from './pages';
@@ -33,14 +34,24 @@ export function opensAt(
   return { page, look: page === stood && code !== null ? { at: code, person } : null };
 }
 
+/** A list of places that cannot be opened keeps nobody from the household itself. */
+const villageIn = (places: Pick<Places, 'get'>, { village_id: id }: Place) =>
+  places.get(id).catch(() => null);
+
 /** What the list says of a draft. Null for a version that this app cannot draw. */
-export function lineOf(draft: Draft, now: Date, definition: FormDefinition | null): DraftLine {
+export async function lineOf(
+  draft: Draft,
+  places: Pick<Places, 'get'>,
+  now: Date,
+  definition: FormDefinition | null,
+): Promise<DraftLine> {
   const { recordId, baseRev, place, createdAt, updatedAt } = draft;
+  const village = place === null ? null : await villageIn(places, place);
   const canOpen = definition !== null;
   return {
     id: recordId,
     headName: headNameIn(draft),
-    place,
+    village: village?.names ?? null,
     startedAt: createdAt,
     changedAt: updatedAt,
     step: stepNumber(canOpen ? opensAt(draft, definition).page : pageLeft(draft)),

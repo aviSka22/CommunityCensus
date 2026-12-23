@@ -11,6 +11,7 @@ import { isEmpty } from './acts';
 import { askedOn, isRefused, missing, problemsOn, softIn } from './checks';
 import { isFull, keyOf, type Desk } from './desk';
 import { PAGES, type Page } from './pages';
+import { notePlace } from './place';
 import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
 
 /** The last page: from it to one question, and to the household that is saved for good. */
@@ -129,7 +130,9 @@ export function createReviewing(desk: Desk): Reviewing {
         const { reference } = await records.save(draftId, final);
         const ownCount = await countOwn(records);
         // The household is with its member. Whoever is here now is told nothing of it.
-        if (isHere()) desk.leave({ stage: 'saved', saved: { reference, ownCount } });
+        if (!isHere()) return;
+        notePlace(desk);
+        desk.leave({ stage: 'saved', saved: { reference, ownCount } });
       } catch (error) {
         if (!isHere()) return;
         timing.forget();

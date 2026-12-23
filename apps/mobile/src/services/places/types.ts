@@ -23,7 +23,7 @@ export interface PlaceRow extends Named {
   readonly district: Named | null;
   readonly taluk: Named | null;
   readonly hobli: Named | null;
-  /** It is not offered any more. Its name stays, for the records that hold it. */
+  /** It, or what it lies in, is not offered any more. Its name stays, for the records that hold it. */
   readonly isRetired: boolean;
 }
 

@@ -6,8 +6,9 @@ import type {
   SoftProblem,
   StoredVersion,
 } from '@/services/form-engine';
+import type { Named, PlaceLists, PlaceRow, Places, RecentPlaces } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
-import type { Answer, Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
+import type { Answer, Answers, DraftPerson, YesOrNo } from '@/services/record-store/types';
 import type { Clock, Random } from '@/storage/ports';
 
 import type { Page } from './pages';
@@ -31,7 +32,8 @@ export interface DraftLine {
   readonly id: string;
   /** As it would be saved now, or null while the head has no name. */
   readonly headName: string | null;
-  readonly place: Place | null;
+  /** The names of the village or ward, or null while there is none, or none that can be read. */
+  readonly village: Named['names'] | null;
   readonly startedAt: string;
   /** When something was last written in it. */
   readonly changedAt: string;
@@ -60,8 +62,18 @@ export interface CollectionState {
   /** The day in India, on the phone's clock. */
   readonly today: string;
   readonly atHome: YesOrNo | null;
-  /** The remembered place stands here until the member goes on from it, or takes another. */
-  readonly place: Place | null;
+  /**
+   * What is chosen so far: a village or ward, or what one is still to be chosen in. The remembered
+   * place stands here until the member goes on from it, or takes another.
+   */
+  readonly place: PlaceRow | null;
+  /** The list of places could not be opened, so nothing is known yet of the place that stood here. */
+  readonly isPlaceUnread: boolean;
+  /**
+   * The place in which this household was begun is not offered any more: what is left of it stands
+   * here, and another one is asked for. The draft keeps the old one until then.
+   */
+  readonly isPlaceGone: boolean;
   /** The name of the head stands here too, although the draft holds it once, on the head. */
   readonly answers: Answers;
   /** In the order of the cards. The first one is the head. */
@@ -96,6 +108,8 @@ export interface Collection {
   readonly timing: Timing;
   /** What the engine asks of the phone, for the pages that check with it. */
   readonly lookups: Lookups;
+  /** Where the lists of places look that a page opens. */
+  readonly placeLists: PlaceLists;
   /** What is left on the phone, when that is little. */
   lowSpace(): number | null;
 
@@ -114,8 +128,8 @@ export interface Collection {
   followMember(): void;
 
   meetAt(atHome: YesOrNo): void;
-  /** Null while a new place is only half chosen: the old one must not stand in for it. */
-  choosePlace(place: Place | null): void;
+  /** The draft holds a village or ward, or none: a wider place is only on the way to one. */
+  choosePlace(place: PlaceRow): void;
   /** Of the household, or of one person. A tap is kept at once, a typed text after a pause. */
   answer(code: string, answer: Answer, person?: string | null): void;
   /** The field was left, so its text is kept now. */
@@ -184,4 +198,7 @@ export interface CollectionParts {
   readonly random: Pick<Random, 'uuid'>;
   readonly timing: Timing;
   readonly lookups: Lookups;
+  readonly places: Places;
+  /** Of who is signed in. */
+  readonly recentPlaces: () => RecentPlaces;
 }

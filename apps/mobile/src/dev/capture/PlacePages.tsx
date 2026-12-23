@@ -8,30 +8,26 @@ import type { PlaceLists } from '@/services/places/types';
 
 import { nothing } from '../gallery/Example';
 
-import { TALUKS, VILLAGES } from './places';
+import { listsOf, LONG_VILLAGE, TALUKS, VILLAGES } from './places';
 import type { CapturedScreenProps } from './screens';
 
 /** The list that opens from the row of the `village`, or of the `taluk`: there more were found. */
 export function PlacePickerPage({ fixture }: CapturedScreenProps) {
   const state = useContext(ForcedStateContext);
   const isTaluk = fixture === 'taluk';
-  const lists: PlaceLists = useMemo(
-    () => ({
-      search() {
-        if (state === 'loading') return new Promise(() => undefined);
-        if (state === 'error') return Promise.reject(new Error('A picture has no list.'));
-        const places = state === 'empty' ? [] : isTaluk ? TALUKS : VILLAGES;
-        return Promise.resolve({ places, isCut: isTaluk });
-      },
-      recent: () => Promise.resolve(state === 'empty' ? [] : VILLAGES.slice(6)),
-    }),
-    [state, isTaluk],
-  );
+  const lists: PlaceLists = useMemo(() => {
+    if (state === 'loading') return { ...listsOf([]), search: () => new Promise(() => undefined) };
+    if (state === 'error') {
+      return { ...listsOf([]), search: () => Promise.reject(new Error('A picture has no list.')) };
+    }
+    if (state === 'empty') return listsOf([]);
+    return isTaluk ? listsOf(TALUKS, [], true) : listsOf(VILLAGES, VILLAGES.slice(6));
+  }, [state, isTaluk]);
   return (
     <Screen top={<TopBar title="home.add" onBack={nothing} />} testID="place-picker">
       <PlacePicker
         level={isTaluk ? 'taluk' : 'village'}
-        chosen={VILLAGES[6] ?? null}
+        chosen={LONG_VILLAGE}
         onChoose={nothing}
         lists={lists}
         startOpen

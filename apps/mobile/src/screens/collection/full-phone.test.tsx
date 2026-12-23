@@ -3,8 +3,8 @@ import { screen } from '@testing-library/react-native';
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { answer, openForm, press, setFull, write } from '@/dev/form-on-phone';
 import type { Collection, Page } from '@/services/collection';
-import { familyOf } from '@/services/collection/testing';
-import { LEVELS, list } from '@/services/places';
+import { familyOf, HERE } from '@/services/collection/testing';
+import { chainOf } from '@/services/places/testing';
 import { openStoreOn, rowsIn } from '@/services/record-store/testing';
 
 jest.mock('expo-router', () => ({
@@ -31,14 +31,11 @@ async function draftsOn({ phone }: Pick<Awaited<ReturnType<typeof openForm>>, 'p
   return rows;
 }
 
-/** The first place of the list, from the district down to the village. */
+/** From the district down to the village. */
 async function choosePlace() {
-  let parent: string | null = null;
-  for (const level of LEVELS) {
-    const [first] = list(level, parent);
-    parent = first?.id ?? '';
+  for (const { level, id } of chainOf(HERE)) {
     await press(`place-${level}`);
-    await press(`choice-${parent}`);
+    await press(`choice-${id}`);
   }
 }
 
