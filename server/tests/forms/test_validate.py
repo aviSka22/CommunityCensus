@@ -98,6 +98,7 @@ BY_ITSELF: list[tuple[str, Change]] = [
     ("label_missing", lambda form: question(form, "q001")["label"].pop("en")),
     ("label_missing", lambda form: option(form, "q002", "light").pop("kn")),
     ("label_missing", lambda form: option(form, "sub_community", "sc02").update(en=" ")),
+    ("label_missing", lambda form: option(form, "sub_community", "sc02").update(en="\ufeff ")),
     ("no_kannada_letter", lambda form: question(form, "q001")["label"].update(kn="Electricity?")),
     ("options_missing", make("q002", options=None)),
     ("options_missing", make("q002", options=[])),
