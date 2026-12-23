@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IN PROGRESS.** Begun 2026-12-22 in worktrees (PA-54). S03, S07 and S08 are IMPLEMENTED and lack only CI runs, so this stage may start (ROADMAP rule 5).
+**IN PROGRESS.** Begun 2026-12-22 in worktrees (PA-54). Open: the tag `phase-1` (activity 12), and with it A3, A4, A15 and A16. The phone run on a120032 is green with every job, and that commit is to get the tag. GitHub refused the tag from the build's environment (403), so it waits for the owner; the work goes on with S10 (ROADMAP rule 5).
 
 ## Goal and why it is needed
 
@@ -229,8 +229,8 @@ Results. A<n> counts the [A] criteria from the top. Run in a session: the harnes
 
 - A1 (P1-1) | pass | 2 of 2 platforms. The newest Android and the iPhone simulator: signed in by code, 20 of 20 saved without a network, there after a restart, sent with Sync now, each once on the server with a receipt that it signed, 20 received on the phone (152 s and 600 s) | `tools/phone/sync-flows … phase1-end-to-end` | f25f96e | run 51245407783, `android-emulator` (newest) and `ios-simulator` | 2026-12-23
 - A2 (P1-2) | pass | Tier 1: 100 of 100 during upload. Emulator (Android 7): 100 of 100, 54 before the server had stored anything new, 6 before a receipt was on the phone, 40 with some receipts kept; 680 households, 0 lost, 0 doubled | `tools/fault-injection/run`; `tools/phone/sync-flows … kill-during-upload` | 82439f7 | run 51208580200, `sync-faults`; run 51208580240, `android-emulator` (oldest) | 2026-12-23
-- A3 (P1-3) | open | On the tagged commit (activity 12)
-- A4 (P1-4) | open | On the tagged commit (activity 12)
+- A3 (P1-3) | open | Shown on a120032, the commit that is to get the tag: such a build shows the first message at every link and never reaches Add household. A pass once the tag stands there | `tools/phone/no-cipher` | a120032 | run 51310585192, `no-cipher` | 2026-12-23
+- A4 (P1-4) | open | Shown on a120032: 1,037 of 1,037, 36 of 36, 126 of 126 and 46 of 46 pages, 0 wrong, no address sent twice. A pass once the tag stands there | `tools/phone/screens phone,tablet,look` and `small` | a120032 | run 51310585192, both `android-emulator` jobs | 2026-12-23
 - A5 (P1-5) | pass | 20 submissions, last ledger number 20, its hash and the chain verified, on another server; with one row changed or missing it fails | `tools/phone/restore-copy out/server 20` | 82439f7 | run 51208580240, `android-emulator` (newest) | 2026-12-23
 - A6 | pass | 5 of 5 mark 0 records sent; the spare key's receipt marks the record Received | `run receipt-`; `npx jest src/services/sync/sender` | 95ca1c8 | none | 2026-12-22
 - A7 | pass | Every named test, 31 of 31 cases, and the restore after them | `tools/fault-injection/run` | 7b5aa9f | run 51198748870, `sync-faults` | 2026-12-22
@@ -241,7 +241,7 @@ Results. A<n> counts the [A] criteria from the top. Run in a session: the harnes
 - A12 | pass | 20 of 20 Held after the second sending on the credential; with an expired session 0 requests, and the line says "Sign in again to send" | `run held-on-credential`; `npx jest src/services/sync` | 95ca1c8 | none | 2026-12-22
 - A13 | pass | The production bundle holds none of 9 words (route, switches, test keys), the preview bundle all 9; live refuses to start with the switches and with the recorder (2 of 2) | `tools/phone/production-bundle`; `uv run pytest tests/core/test_configuration.py` | 7b5aa9f | run 51198748870, `mobile` and `server` | 2026-12-22
 - A14 | pass | 132 of 132 pictures of Home shown, 0 wrong; states, names, keys and targets in component tests; without a network Home counts what waits | `tools/phone/screens phone`; `npx jest src/screens/home` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
-- A15 | open | Activity 12
+- A15 | open | Activity 12: the tag was refused with 403, see PROGRESS, "Waiting for the owner"
 - A16 | open | Live refuses the published key; a kept build does not exist yet | `uv run pytest tests/core/test_configuration.py -k receipt_key` | 95ca1c8 | none | 2026-12-22
 
 Beside the named tests: 100 of 100 kills over the 169 statements that run after the reply, each record Received with its receipt or Saved; 41 kills in Jest with 1,035 households, 0 lost, 0 sent twice.
