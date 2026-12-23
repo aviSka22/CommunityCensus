@@ -71,8 +71,12 @@ const FAULTS = {
   full: failing(WRITING, 13),
   broken: failing(WRITING, 10),
   unreadable: failing(/SELECT/, 10),
+  unsearched: failing(/household_key AS other/, 10),
 } as const;
-/** From now on the phone writes nothing more, or reads nothing, or works again. */
+/**
+ * From now on the phone writes nothing more, or reads nothing, or cannot look for a household like
+ * this one, or works again.
+ */
 export function setFault(phone: PhoneFolder, how: keyof typeof FAULTS) {
   phone.fault = FAULTS[how];
 }

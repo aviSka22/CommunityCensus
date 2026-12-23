@@ -1,11 +1,10 @@
 import { screen, within } from '@testing-library/react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { draw, keptOn, newPhone, press } from '@/dev/form-on-phone';
+import { draw, keptOn, newPhone, press, setFault } from '@/dev/form-on-phone';
 import { renderIn, type Cell } from '@/dev/render';
 import { appOn, familyOf, fillPage, fillUpTo, HERE, type App } from '@/services/collection/testing';
 import type { OnlineCheck } from '@/services/record-store/types';
-import { failing } from '@/storage/node/phone';
 
 import { PossibleDuplicateView } from './PossibleDuplicate';
 
@@ -161,7 +160,7 @@ it('the change of a saved household cannot be discarded from here', async () => 
 
 it('a phone that cannot look at its families says that the answers are safe, and goes on', async () => {
   const { phone } = await openHousehold();
-  phone.fault = failing(/FROM household_key/);
+  setFault(phone, 'unsearched');
   await press('next');
   expect(screen.getByText("Could not check this phone's families.")).toBeOnTheScreen();
   expect(screen.getByText('The answers are safe.')).toBeOnTheScreen();
@@ -173,7 +172,7 @@ it('a phone that cannot look at its families says that the answers are safe, and
 
 it('says that too where the server has said yes', async () => {
   const { phone } = await openHousehold({ online: YES });
-  phone.fault = failing(/FROM household_key/);
+  setFault(phone, 'unsearched');
   await press('next');
   expect(screen.getByTestId('counted')).toBeOnTheScreen();
   expect(within(screen.getByTestId('unread')).getByText('The answers are safe.')).toBeTruthy();
