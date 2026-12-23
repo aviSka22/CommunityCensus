@@ -17,6 +17,9 @@ from app.worker.loop import Worker
 from app.worker.registry import JobError, JobRun
 from app.worker.schedule import latest_slot, queue_due_jobs
 
+# What the migrations schedule. The nightly copy is off until live has its own store (S03).
+EVERY_KIND = ["audit.checkpoint", "ops.retention", "sync.publish_marker", "sync.reconcile"]
+
 
 def queue(engine: Engine, kind: str = "fixture", late: timedelta = timedelta(0)) -> int:
     with transaction(engine) as db:
@@ -172,7 +175,6 @@ def waiting(engine: Engine) -> list[str]:
 
 
 def test_a_slot_is_queued_once_even_after_a_restart(engine: Engine) -> None:
-    every_kind = ["audit.checkpoint", "ops.retention"]
     with transaction(engine) as db:
         # A long interval, so that no new slot begins while the test runs.
         db.execute(
@@ -181,11 +183,11 @@ def test_a_slot_is_queued_once_even_after_a_restart(engine: Engine) -> None:
     with ThreadPoolExecutor(4) as pool:
         for done in [pool.submit(queue_due_jobs, engine) for _ in range(12)]:
             done.result()
-    assert waiting(engine) == every_kind
+    assert waiting(engine) == EVERY_KIND
     with transaction(engine) as db:
         db.execute(text("UPDATE job SET state = 'done', finished_at = now()"))
     queue_due_jobs(engine)
-    assert waiting(engine) == every_kind
+    assert waiting(engine) == EVERY_KIND
 
 
 def test_a_new_slot_waits_for_the_job_of_the_last_one(engine: Engine) -> None:
@@ -193,7 +195,7 @@ def test_a_new_slot_waits_for_the_job_of_the_last_one(engine: Engine) -> None:
     with transaction(engine) as db:
         db.execute(text("UPDATE job_schedule SET last_slot = last_slot - interval '2 days'"))
     queue_due_jobs(engine)
-    assert waiting(engine) == ["audit.checkpoint", "ops.retention"]
+    assert waiting(engine) == EVERY_KIND
 
 
 def test_a_schedule_that_is_off_queues_nothing(engine: Engine) -> None:

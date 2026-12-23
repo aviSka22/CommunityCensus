@@ -176,8 +176,9 @@ def test_the_audit_trail_can_name_every_key(engine: Engine) -> None:
             changed: int | str
             if isinstance(key.default, str):
                 changed = f"{key.default}-1"
+            elif isinstance(key.default, bool):
+                changed = not key.default
             else:
-                assert not isinstance(key.default, bool)
                 changed = key.default + (1 if key.default < key.most else -1)
             assert change(engine, name, changed) == key.default
     with transaction(engine) as db:
