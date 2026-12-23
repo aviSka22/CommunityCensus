@@ -9,7 +9,7 @@ import { createAuth, type ThisDevice } from '@/services/auth/auth';
 import { INSTALL_ID, openEntries } from '@/services/auth/entries';
 import { openRecordStore, type RecordStore } from '@/services/record-store/store';
 import { rowsOf } from '@/services/record-store/testing';
-import type { Receipt } from '@/services/record-store/types';
+import type { FinalAnswers, Receipt, YesOrNo } from '@/services/record-store/types';
 import { trustedKeys } from '@/services/sync/keys';
 import { createSender, type Run, type Sender } from '@/services/sync/sender';
 import { createTransport, type SentRecord, type Transport } from '@/services/sync/transport';
@@ -27,6 +27,27 @@ const PACKAGE = join(import.meta.dirname, '../../../apps/mobile/package.json');
 const { version } = JSON.parse(readFileSync(PACKAGE, 'utf8')) as { version: string };
 const APP = { build: 1, version };
 const SYSTEM = { platform: 'android', osVersion: '14' } as const;
+
+/**
+ * What the form knows at Save of where a family was met. At home it is in turn that nobody looked,
+ * that nothing was found under Required, and a reading. Somewhere else nobody ever looks.
+ */
+function located(
+  atHome: YesOrNo,
+  turn: number,
+  at: string,
+): Pick<FinalAnswers, 'location' | 'flags'> {
+  if (atHome === 'no') return { location: { reason: 'met_elsewhere' }, flags: [] };
+  const found = { lat_ud: 12_971_601 + turn, lon_ud: 77_594_603 - turn, accuracy_m: turn, at };
+  switch (turn % 3) {
+    case 0:
+      return { location: { reason: 'rule_off' }, flags: [] };
+    case 1:
+      return { location: { reason: 'no_signal_indoors' }, flags: ['location_missing'] };
+    default:
+      return { location: found, flags: [] };
+  }
+}
 
 /** What the app has while it runs. */
 interface Running {
@@ -206,8 +227,8 @@ export class TestPhone {
       }
       await store.putPlace(recordId, place);
       const consent = { at, notice_version: 1 };
-      const location = { reason: 'rule_off' } as const;
-      await store.save(recordId, { answers, persons: {}, consent, flags: [], location, atHome });
+      const { location, flags } = located(atHome, this.#promised.size, at);
+      await store.save(recordId, { answers, persons: {}, consent, location, flags, atHome });
       this.#promised.add(recordId);
     }
   }
