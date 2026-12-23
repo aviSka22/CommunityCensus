@@ -344,6 +344,12 @@ describe('the files in which nobody is at work', () => {
     const { sending, close } = await lentFrom(later, later.others.list()[0]);
     expect(await sending.pick(20)).toHaveLength(2);
     await close();
+    // While the file in use does not open they wait with it. On her credential they would be held,
+    // though she is signed in.
+    phone.silent = new RegExp(`^${KEY}\\.2`);
+    const { store: silent } = await start(phone);
+    expect(silent.state().protection).toBe('no_answer');
+    expect(listed(silent)).toEqual([]);
   });
 
   it.each([
