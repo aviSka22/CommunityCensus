@@ -83,3 +83,12 @@ appId: ${APP_ID}
     visible:
       id: 'step-household'
     timeout: 10000
+# That family does not agree after all: a form that was left open would stand in the way of the flow
+# that comes next on this phone.
+- runFlow:
+    file: ../form/leave.yaml
+    env:
+      DISTRICT: 53c25e59-f5f2-4956-a4f0-da0a3cbfbb43 # Mysuru
+      TALUK: a41a2361-0cc3-4b39-a769-76466f90cf15 # Mysuru
+      TYPED: Navilukatte
+      VILLAGE: 59226e32-1c5a-427d-b4e2-a1feab9b41ab

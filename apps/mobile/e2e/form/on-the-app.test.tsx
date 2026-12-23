@@ -19,7 +19,7 @@ import { playerOn, type Env } from '../player';
 
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
 import { familyIn, textsIn, twentyIn } from './given';
-import { flow, levelsOf, throughTheForm, type Flow, type Household } from './household';
+import { agree, flow, levelsOf, throughTheForm, type Flow, type Household } from './household';
 import { ELSEWHERE, placeStep } from './place-step';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
@@ -196,9 +196,11 @@ it('bring a new, a renamed and a retired village with one opening, and ask again
   ]);
   await run([flow('../places/held', { VERSION: '2' }), flow('../places/changed')]);
   expect(pictures).toEqual(['places-version', 'place-update']);
-  const [draft, ...others] = (await running.store.records()?.listDrafts()) ?? [];
-  expect(others).toEqual([]);
-  expect(draft).toMatchObject({ place: { village_id: '59226e32-1c5a-427d-b4e2-a1feab9b41ab' } });
+  // The household went on in the new village, where it is counted now that it did not agree.
+  const villageId = '59226e32-1c5a-427d-b4e2-a1feab9b41ab';
+  expect(await running.store.records()?.declinedTally()).toEqual([{ villageId, count: 1 }]);
+  // The family of five comes next on the oldest phone, and wants a new form at once.
+  await run([agree(ONE)]);
 }, 120_000);
 
 it('keep the version that a form was begun on, and take the new one for the next', async () => {
