@@ -13,6 +13,7 @@ import { useAuth } from '@/services/auth';
 import { localStore, useLocalStore } from '@/services/local-store';
 import { reference } from '@/services/reference';
 import { sending } from '@/services/sending';
+import { settings } from '@/services/settings';
 
 if (readAppInfo().variant !== 'production') markMissingText();
 
@@ -62,8 +63,8 @@ function LinkWatch() {
 
 export default function RootLayout() {
   useEffect(() => {
-    // Before the gate looks, so that a file which opens finds both ready.
-    const stops = [reference.start(), sending.start()];
+    // Before the gate looks, so that a file which opens finds all of them ready.
+    const stops = [settings.start(), reference.start(), sending.start()];
     void localStore.check();
     return () => stops.forEach((stop) => stop());
   }, []);

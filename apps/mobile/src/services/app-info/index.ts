@@ -28,6 +28,12 @@ export function readAppInfo(): AppInfo {
   };
 }
 
+/** Where a test build has its own checks. Production has no such page, and does not name one. */
+export function readTestPage(): string | null {
+  const { testPage } = readExtra();
+  return typeof testPage === 'string' ? testPage : null;
+}
+
 /** Whose receipts this build believes. They were checked when it was made (config/receipt-keys.ts). */
 export function readReceiptKeys(): readonly ReceiptKey[] {
   const { receiptKeys } = readExtra();

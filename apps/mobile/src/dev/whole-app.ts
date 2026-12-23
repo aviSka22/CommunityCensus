@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
+import { BackHandler } from 'react-native';
 
 import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import type { Client } from '@/network/client';
@@ -126,6 +127,26 @@ const front = new Set<(isInFront: boolean) => void>();
 export const leaveApp = () => act(() => front.forEach((listener) => listener(false)));
 /** The app was behind another one. */
 export const bringToFront = () => act(() => front.forEach((listener) => listener(true)));
+
+/** Android asks who wants its Back button, the last one who listens first. */
+const wantBack = new Set<() => boolean | null | undefined>();
+/** For a `beforeEach`: from here on the test can press that button. */
+export function followBack(): void {
+  wantBack.clear();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    const wants = () => handler({} as never);
+    wantBack.add(wants);
+    return { remove: () => void wantBack.delete(wants) };
+  });
+}
+/** False: nobody in the app wanted it, so the phone leaves the app. */
+export async function pressBack(): Promise<boolean> {
+  let isTaken = false;
+  await act(() => {
+    isTaken = [...wantBack].reverse().some((wants) => wants() === true);
+  });
+  return isTaken;
+}
 
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;

@@ -167,6 +167,8 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
         productionKeys,
         publishedKeys,
       ),
+      // Settings leads a tester to the checks of the build. Production has no such page.
+      ...(variant === 'production' ? {} : { testPage: '/self-check' }),
     },
   };
   const testAuthority = process.env.TEST_AUTHORITY || undefined;

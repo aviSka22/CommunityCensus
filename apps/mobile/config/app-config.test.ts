@@ -32,7 +32,12 @@ interface ResolvedConfig extends Record<string, unknown> {
   orientation: string;
   android: { package: string; versionCode: number };
   ios: { bundleIdentifier: string; buildNumber: string };
-  extra: { apiBaseUrl: string; receiptKeys: unknown; router: Record<string, unknown> };
+  extra: {
+    apiBaseUrl: string;
+    receiptKeys: unknown;
+    testPage?: string;
+    router: Record<string, unknown>;
+  };
   _internal: {
     modResults: {
       android: {
@@ -200,6 +205,12 @@ describe('the three variants', () => {
 
   it.each(VARIANTS)('%s: the router adds no page of its own', (variant) => {
     expect(resolved[variant].extra.router).toMatchObject({ sitemap: false });
+  });
+
+  it('name the page with their own checks, but the real app has none', () => {
+    expect(resolved.development.extra.testPage).toBe('/self-check');
+    expect(resolved.preview.extra.testPage).toBe('/self-check');
+    expect(resolved.production.extra).not.toHaveProperty('testPage');
   });
 
   it('keep the developer launcher text and local network out of test and real builds', () => {

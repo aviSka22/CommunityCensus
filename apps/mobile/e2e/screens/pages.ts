@@ -206,6 +206,11 @@ export const PAGES: readonly Page[] = [
     // The other tabs, with nothing in them yet (S18).
     ['entries', ['ready', 'offline'], 'none'],
     ['announcements', ['ready', 'offline'], 'none'],
+    ['settings', ['ready', 'offline'], 'default'],
+    ['language', ['ready', 'offline'], 'default'],
+    ['language', ['ready'], 'not-kept'],
+    ['theme-text-size', ['ready', 'offline'], 'default'],
+    ['theme-text-size', ['ready'], 'not-kept'],
   ]),
   // Every type of question there is.
   formPage('form-all-types-household', { states: ['ready', 'offline'] }),

@@ -1,11 +1,19 @@
 import { act, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { BackHandler } from 'react-native';
 
 import { onceForTwo } from '@/design-system/base/second-tap';
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { loadPages, openApp, press, signInOn, tap, user } from '@/dev/whole-app';
+import {
+  followBack,
+  loadPages,
+  openApp,
+  press,
+  pressBack,
+  signInOn,
+  tap,
+  user,
+} from '@/dev/whole-app';
 
 import { TABS } from './tabs';
 
@@ -20,27 +28,11 @@ loadPages();
 type Page = 'home' | 'entries' | 'announcements';
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 
-/** What the app asks of an Android phone when its Back button is pressed. */
-const listening = new Set<() => boolean | null | undefined>();
 beforeEach(async () => {
-  listening.clear();
-  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-    const heard = () => handler({} as never);
-    listening.add(heard);
-    return { remove: () => void listening.delete(heard) };
-  });
+  followBack();
   await act(() => choose({ language: 'en', languageChosen: 'yes' }));
 });
 afterEach(() => jest.restoreAllMocks());
-
-/** False: nobody in the app wanted it, so the phone leaves the app. */
-async function pressBack(): Promise<boolean> {
-  let isTaken = false;
-  await act(() => {
-    isTaken = [...listening].reverse().some((heard) => heard() === true);
-  });
-  return isTaken;
-}
 
 const signedInPhone = () => signInOn(new Phone(), ANNA_ID, undefined, { device_id: ANNA_ID });
 const open = async (address?: string) => openApp(await signedInPhone(), address);

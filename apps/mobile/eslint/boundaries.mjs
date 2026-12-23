@@ -23,6 +23,7 @@ const MAY_IMPORT_PREFERENCES = [
   'src/i18n/index.ts', // the language
   'src/design-system/theme/appearance.tsx', // the theme and the text size
   'src/services/location/platform*.ts', // whether this phone was asked for its location
+  'src/services/settings/**', // where all three are chosen, and whether the server has the language
   'src/dev/**', // the gallery's switches, the capture route and the tests' matrix
 ];
 const SCREEN_MESSAGE = 'A screen never imports storage or the network. Go through a service.';

@@ -34,7 +34,7 @@ afterEach(() => jest.restoreAllMocks());
 
 /**
  * The self-check screen on a phone where Anna is signed in, without a network until it gets one.
- * It is opened from Home, or by a link in an app that was closed.
+ * It is opened from Home, by its row in Settings, or by a link in an app that was closed.
  */
 async function openCheck(link?: string) {
   const phone = await signInOn(new Phone(), ANNA, undefined, { device_id: ANNA });
@@ -45,6 +45,7 @@ async function openCheck(link?: string) {
   }
   await openApp(phone, link ?? '/', server.keys);
   if (link === undefined) await act(() => router.navigate('/self-check'));
+  if (link === '/settings') await press('settings-test-page');
   await until('check-receipts-verify');
   return { phone, server };
 }
@@ -154,6 +155,11 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
   expect(everythingSaid().length).toBeGreaterThan(100);
   expect(answersIn(everythingSaid())).toEqual([]);
 }, 120_000);
+
+it('is opened by the last row of Settings', async () => {
+  await openCheck('/settings');
+  expect(screen.getByTestId('self-check')).toBeOnTheScreen();
+});
 
 it.each([
   ['its button', '/self-check'],
