@@ -12,11 +12,15 @@ import { tenDigits } from '@/services/auth/mobile';
 import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
+import { pageOf } from '@/services/form-engine/definitions/testing';
 import type { LocalStore } from '@/services/local-store/local-store';
 import { progressOf } from '@/services/sending/progress';
 import { phoneClock } from '@/services/sync/adapters/clock';
+import { createCheckin } from '@/services/sync/checkin';
+import { FACTS, FakeCheckins, newId } from '@/services/sync/checkin-testing';
 import { createEngine, type Engine } from '@/services/sync/engine';
 import type { TrustedKeys } from '@/services/sync/keys';
+import { FakeServer } from '@/services/sync/testing';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, type Triggers } from '@/services/sync/triggers';
 import { nodeRandom } from '@/storage/node';
@@ -136,13 +140,18 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;
   running.server = server;
+  const transport = createTransport({ server, credentialOf: running.auth.uploadCredential });
+  // The app's own. It is loaded here, where the test has said what stands in for the store.
+  const { reference } =
+    jest.requireActual<typeof import('@/services/reference')>('@/services/reference');
   running.engine = createEngine({
-    open: running.store,
-    transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
-    keys,
-    clock: phoneClock,
+    ...{ open: running.store, transport, keys, clock: phoneClock },
     chance: Math.random,
     serverTime: running.auth.serverTime,
+    afterBatches: createCheckin({
+      ...{ open: running.store, transport, keys, now: phoneClock.now },
+      ...{ facts: () => Promise.resolve(FACTS), reference, newId },
+    }),
   });
   running.sending = createTriggers({
     engine: running.engine,
@@ -189,6 +198,25 @@ export async function openApp(phone: Phone, initialUrl = '/', keys?: TrustedKeys
     if (store.state().protection === 'checking') await store.check();
   });
   return app;
+}
+
+/**
+ * From here on the phone finds a server for its households, which says at each check-in what the
+ * servers of the reference data have for this member that the phone does not (S17).
+ */
+export function censusFor(phone: Phone, member: string): FakeServer {
+  const census = new FakeServer();
+  census.sessions.set(`cca_${member}`, member);
+  const checkins = new FakeCheckins();
+  checkins.more = ({ memberId, report: { markers } }) => {
+    if (phone.reference === null) return {};
+    const { marker, test_group } = pageOf(phone.reference, memberId, markers.forms);
+    const places = { list_id: 'synthetic-1', version: 1 };
+    return { form_test_group: test_group, reference: { forms_marker: marker, places } };
+  };
+  census.checkIn = checkins.answer;
+  phone.census = census;
+  return census;
 }
 
 /** A member has signed in on this phone, and the app is closed. */
