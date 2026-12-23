@@ -44,6 +44,26 @@ it('says why before the system asks, goes Home by Back, and says it no second ti
   expect(phone.location.wanted).toEqual(['ask']);
 });
 
+it('wants nothing of the phone on Home, in five minutes before a household or after one', async () => {
+  const phone = await signedInPhone();
+  const { location } = phone;
+  const app = await openApp(phone);
+  const fiveMinutesOnHome = async () => {
+    expect(app.getPathname()).toBe('/');
+    const before = [...location.wanted];
+    await act(() => jest.advanceTimersByTimeAsync(5 * 60_000));
+    expect(location.wanted).toEqual(before);
+    expect(location.listeners).toBe(0);
+  };
+  await fiveMinutesOnHome();
+  await act(() => fillForm(running.collection, running.places, givenHousehold(0)));
+  await press('add-household');
+  expect(location.listeners).toBe(1);
+  await press('save');
+  await press('done');
+  await fiveMinutesOnHome();
+});
+
 it('writes where the house is into its record, and nowhere else', async () => {
   const phone = await signedInPhone();
   const census = new FakeServer();
