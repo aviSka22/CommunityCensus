@@ -1,4 +1,5 @@
 import type { Transaction } from '@/storage/database';
+import { StorageError, type Value } from '@/storage/ports';
 
 import type { Draft, DraftContent, Place, Position, YesOrNo } from './types';
 
@@ -70,24 +71,29 @@ const contentOf = (structure: number, draft: Draft) => {
   };
 };
 
-export async function addDraft(
-  transaction: Transaction,
-  structure: number,
-  draft: Draft,
-): Promise<void> {
-  const columns = {
-    record_id: draft.recordId,
-    base_rev: draft.baseRev,
-    form_version: draft.formVersion,
-    created_at: draft.createdAt,
-    ...contentOf(structure, draft),
-  };
+/** Every value of one row, by the name of its column. */
+type Columns = Readonly<Record<string, Value>>;
+
+async function insertRow(transaction: Transaction, columns: Columns): Promise<void> {
   const names = Object.keys(columns);
   await transaction.run(
     `INSERT INTO draft (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
     ...Object.values(columns),
   );
 }
+
+export const addDraft = (
+  transaction: Transaction,
+  structure: number,
+  draft: Draft,
+): Promise<void> =>
+  insertRow(transaction, {
+    record_id: draft.recordId,
+    base_rev: draft.baseRev,
+    form_version: draft.formVersion,
+    created_at: draft.createdAt,
+    ...contentOf(structure, draft),
+  });
 
 /** The one statement that changes a draft. Whose it is, and its version, never change. */
 export async function writeDraft(
@@ -105,8 +111,28 @@ export async function writeDraft(
 }
 
 /**
- * The one statement that removes a draft. It asks nothing, so whoever calls it has made sure, in
- * the same transaction, that this draft may go: Save, and the ways out in `draft-erase.ts`.
+ * Removes the draft of a household that is saved: what it says stands in the record. This and
+ * `eraseEveryWord` are all that removes a draft. Neither asks anything, so whoever calls it has
+ * made sure, in the same transaction, that this draft may go.
  */
 export const eraseDraft = (transaction: Transaction, draftId: string): Promise<void> =>
   transaction.run('DELETE FROM draft WHERE record_id = ?', draftId);
+
+/**
+ * Removes the draft of a family of which nothing may stay, for the ways out in `draft-erase.ts`.
+ * SQLite overwrites what it removes. But while forms grow it moves them from one page of the file
+ * to another, and what it moved still stands where it was. Only a table that is emptied has all of
+ * its pages cleared, so the other drafts are taken out too and put back as they stood.
+ */
+export async function eraseEveryWord(transaction: Transaction, draftId: string): Promise<void> {
+  const others = () =>
+    transaction.all<Columns>(
+      'SELECT rowid, * FROM draft WHERE record_id <> ? ORDER BY rowid',
+      draftId,
+    );
+  const before = await others();
+  await transaction.run('DELETE FROM draft');
+  for (const row of before) await insertRow(transaction, row);
+  // Nobody gave these up. If one did not stand as it did before, all of this would be undone.
+  if (JSON.stringify(await others()) !== JSON.stringify(before)) throw new StorageError(null);
+}

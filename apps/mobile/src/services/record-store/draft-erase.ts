@@ -1,7 +1,7 @@
 import type { Transaction } from '@/storage/database';
 
 import { countDeclined, tallyIn } from './declined-tally';
-import { draftIn, eraseDraft, WITH_POSITION } from './draft-rows';
+import { draftIn, eraseEveryWord, WITH_POSITION } from './draft-rows';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
 import type { Declined, Draft } from './types';
@@ -62,14 +62,14 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
         if (canCount) await countDeclined(transaction, villageId, now());
-        await eraseDraft(transaction, draftId);
+        await eraseEveryWord(transaction, draftId);
         return true;
       }),
     declinedTally: async () => (canCount ? tallyIn(member.database) : []),
     discardDraft: (draftId) =>
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
-        await eraseDraft(transaction, draftId);
+        await eraseEveryWord(transaction, draftId);
         return true;
       }),
     async eraseEmptyDraft(draftId) {
@@ -78,7 +78,7 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
         const draft = await draftIn(transaction, draftId);
         isGone = draft === null || isUntouched(draft);
         if (draft === null || !isGone) return false;
-        await eraseDraft(transaction, draftId);
+        await eraseEveryWord(transaction, draftId);
         return true;
       });
       return isGone;

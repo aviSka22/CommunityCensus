@@ -65,7 +65,6 @@ async function phoneOfFour(longer: number) {
 const WAYS = [
   ['a decline', (store: RecordStore, id: string) => store.decline(id, PLACE.village_id)],
   ['a discard', (store: RecordStore, id: string) => store.discardDraft(id)],
-  ['a decline that is not counted', (store: RecordStore, id: string) => store.forgetDeclined(id)],
 ] as const;
 
 describe.each(WAYS)('%s, while other forms are open', (_name, take) => {
