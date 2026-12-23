@@ -82,9 +82,9 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S10](stages/S10-versioned-form-definitions.md) | Versioned form definitions | PLANNED | S08, S09 |
-| [S11](stages/S11-form-engine-conditions-checks.md) | Form engine: conditions, checks and form behaviour | PLANNED | S04, S10 |
-| [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | PLANNED | S07, S11 |
+| [S10](stages/S10-versioned-form-definitions.md) | Versioned form definitions | IMPLEMENTED | S08, S09 |
+| [S11](stages/S11-form-engine-conditions-checks.md) | Form engine: conditions, checks and form behaviour | IMPLEMENTED | S04, S10 |
+| [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | IMPLEMENTED | S07, S11 |
 | [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | PLANNED | S12 |
 | [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | PLANNED | S10, S12, S13 |
 | [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | PLANNED | S13, S14 |
