@@ -135,9 +135,9 @@ it('the same family, begun before: the way leads to that draft', async () => {
 
 it.each([
   ['en' as const, YES, /already on a household counted in Far on 27 Feb 2027\.$/],
-  ['kn' as const, YES, /27 ಫೆಬ್ರವರಿ 2027 ರಂದು ದೂರ ತಾಲ್ಲೂಕಿನಲ್ಲಿ ಗಣತಿಯಾದ/],
+  ['kn' as const, YES, /27 ಫೆಬ್ರ 2027 ರಂದು ದೂರ ತಾಲ್ಲೂಕಿನಲ್ಲಿ ಗಣತಿಯಾದ/],
   ['en' as const, { ...YES, taluk: null }, /already on a household counted on 27 Feb 2027\.$/],
-  ['kn' as const, { ...YES, taluk: null }, /27 ಫೆಬ್ರವರಿ 2027 ರಂದು ಗಣತಿಯಾದ/],
+  ['kn' as const, { ...YES, taluk: null }, /27 ಫೆಬ್ರ 2027 ರಂದು ಗಣತಿಯಾದ/],
 ])('a yes of the server adds one line (%s)', async (language, online, words) => {
   await openHousehold({ before: 'nothing', online, language });
   await press('next');

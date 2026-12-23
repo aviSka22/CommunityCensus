@@ -630,7 +630,7 @@ describe('a family that may be counted already', () => {
     await aboutTheFamily();
     expect(screen.getByTestId('possible-duplicate')).toBeOnTheScreen();
     expect(screen.getByTestId('counted')).toHaveTextContent(
-      'This mobile number is already on a household counted in Mysuru on 22 December 2026.',
+      'This mobile number is already on a household counted in Mysuru on 22 Dec 2026.',
     );
     // This household alone: the server names no other.
     expect(screen.getAllByTestId(/^record-/)).toHaveLength(1);
