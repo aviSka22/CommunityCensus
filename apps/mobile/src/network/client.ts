@@ -129,8 +129,12 @@ export function createClient(parts: ClientParts): Client {
     outside?.addEventListener('abort', end);
     try {
       if (outside?.aborted === true) throw new NoAnswer('stopped');
-      const response = await parts.fetch(url, { ...init, signal: stop.signal });
-      return { status: response.status, text: await response.text() };
+      // Also where the phone does not heed the signal: a request that never ends would be the last.
+      const response = await unlessStopped(
+        parts.fetch(url, { ...init, signal: stop.signal }),
+        stop.signal,
+      );
+      return { status: response.status, text: await unlessStopped(response.text(), stop.signal) };
     } catch {
       // The reason that the phone gives can name the address, so it goes nowhere.
       if (outside?.aborted === true) throw new NoAnswer('stopped');

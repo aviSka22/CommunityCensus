@@ -150,6 +150,8 @@ describe('the network client', () => {
       (_url, init) =>
         Promise.resolve({ status: 200, text: () => untilCut(init?.signal) } as unknown as Response),
     ],
+    // One request that never ends would be the last one: no run of the engine could follow it.
+    ['the phone does not heed that it is called off', () => new Promise(() => undefined)],
   ])('gives up after its time limit where %s', async (_what, fetch) => {
     jest.useFakeTimers();
     try {
