@@ -30,6 +30,7 @@ AUTHORITY = (ROOT / "data/reference/test-only-keys/authority.pem").read_bytes()
 BUILDER = """#!/usr/bin/env python3
 import json, os, sys, zipfile
 from pathlib import Path
+assert "quick" not in sys.argv, "a kept build takes nothing from an earlier one"
 out = Path(sys.argv[-1])
 keys = json.loads(os.environ["RECEIPT_PUBLIC_KEYS"])
 extra = {"variant": sys.argv[1], "apiBaseUrl": os.environ["API_BASE_URL"], "receiptKeys": keys}

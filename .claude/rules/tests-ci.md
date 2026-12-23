@@ -90,6 +90,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Kept builds | `tools/phone/phase-build android\|ios\|finish <tag> <folder>`: the test app of a phase, from the commit of its tag, with the published keys (CI jobs `phase-*`, on a tag `phase-*` only; it stays with the tag as a pre-release of GitHub). `tools/phone/kept-build <tag> <folder>` tries it on a phone against today's server |
 
 - "Changed" and "fell" always mean against the last green commit of the build branch (`tools/checks/last-green`), never the last push.
+- Between two runs CI keeps downloads and, for the iPhone job, the compiler's results of the libraries (`ios-build … quick`). It never keeps an app, a setting or a key there, and a kept build of a phase takes nothing from it (`tools/phone/test_ios_build.py`).
 - Outside programs are pinned with their hash in `tools/dev/tools.lock`; Actions by commit; the database image by digest in `tools/dev/db-image`.
 
 ## Conventions added during implementation

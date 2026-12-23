@@ -38,7 +38,7 @@
 | Load on the server (S08) | Locust 2.48.0, in the dependency group `load` and an environment of its own. The image, the server and its tests never have it | `server/uv.lock` |
 | Contract | oasdiff 1.46.0, with the rules it is mild about raised to errors; types by openapi-typescript 7.13.0 | `tools/dev/tools.lock`; `tools/openapi/severity-levels.txt`; `package-lock.json` |
 | Scans | gitleaks 8.30.1 (secrets); osv-scanner 2.8.1 (both lockfiles); semgrep 1.190.0 with its public rules at one commit (our code) | `tools/dev/tools.lock`; `tools/scan/` |
-| Phone tools | Maestro 2.14.0; bundletool 1.18.3 | `tools/dev/tools.lock` |
+| Phone tools | Maestro 2.14.0; bundletool 1.18.3; ccache 4.14.4 for the Macs of CI, where it keeps the compiler's results between the builds of the iPhone job. It is no part of any app, and a kept build does not use it | `tools/dev/tools.lock` |
 | Network state | `expo-network` | `package.json` |
 
 ## Reason
