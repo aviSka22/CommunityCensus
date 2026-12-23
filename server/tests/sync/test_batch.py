@@ -112,6 +112,47 @@ def test_the_register_holds_the_consent_record_that_the_bytes_hold(sync_world: S
     ) == [(41, True), (7, False), (16, False)]
 
 
+def test_the_register_holds_the_location_that_the_bytes_hold(sync_world: SyncWorld) -> None:
+    """The reading, or why there is none, and the flags. PostgreSQL reads the bytes here too."""
+    sender = sync_world.senders[0]
+    farthest = {"lat_ud": -90_000_000, "lon_ud": 180_000_000, "accuracy_m": 0}
+    records = [
+        *(sender.record(number) for number in range(3)),
+        sender.record(3, location={**farthest, "at": "2027-03-08T23:59:59Z"}),
+    ]
+    reasons = ("rule_off", "no_reading", "met_elsewhere", "permission_refused", "entered_later")
+    records += [
+        sender.record(4 + number, location={"reason": reason})
+        for number, reason in enumerate(reasons)
+    ]
+    # Under the rule Required the collector says why, and the record is flagged.
+    records.append(
+        sender.record(
+            9, location={"reason": "no_signal_indoors"}, flags=["age_order", "location_missing"]
+        )
+    )
+    assert {answer["answer"] for answer in sender.answers(*records)} == {"received"}
+
+    same = sync_world.rows("""
+        SELECT said ->> 'record_id', location_reason, flags
+        FROM household h JOIN submission s ON s.record_id = h.id,
+            LATERAL CAST(convert_from(s.payload, 'UTF8') AS jsonb) AS said
+        WHERE (CAST(round(ST_Y(location) * 1000000) AS integer),
+               CAST(round(ST_X(location) * 1000000) AS integer), location_accuracy, location_at,
+               location_reason)
+            IS NOT DISTINCT FROM
+              (CAST(said #>> '{location,lat_ud}' AS integer),
+               CAST(said #>> '{location,lon_ud}' AS integer),
+               CAST(said #>> '{location,accuracy_m}' AS integer),
+               CAST(said #>> '{location,at}' AS timestamptz), said #>> '{location,reason}')
+            AND to_jsonb(flags) = said -> 'flags'
+        ORDER BY said ->> 'saved_at'
+    """)
+    assert [key for key, _, _ in same] == [str(record.record_id) for record in records]
+    assert [reason for _, reason, _ in same] == [None] * 4 + [*reasons, "no_signal_indoors"]
+    assert [flags for _, _, flags in same] == [[]] * 9 + [["age_order", "location_missing"]]
+
+
 def test_a_repeated_batch_gets_the_very_same_receipts(sync_world: SyncWorld) -> None:
     sender = sync_world.senders[0]
     records = sender.records(20)
