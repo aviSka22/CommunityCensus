@@ -36,6 +36,10 @@ function cellOf(at: number) {
 }
 
 describe('what the list holds', () => {
+  // The list mounts more after a while, which a busy machine would stretch or skip.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
   /** A phone's list of this height, whose rows are as low as a row can be. */
   function listOf(height: number) {
     const row = size.choiceRow + size.touchGap;
@@ -46,10 +50,12 @@ describe('what the list holds', () => {
       for (let before: number[] = []; before.join() !== mounted().join();) {
         before = mounted();
         for (const at of before) {
+          // What the list has let go while the others were laid out needs no place any more.
+          if (screen.queryByTestId(`choice-${at}`) === null) continue;
           const layout = { x: 0, y: at * row, width: 320, height: row };
           await fireEvent(cellOf(at), 'layout', { nativeEvent: { layout } });
         }
-        await act(() => new Promise((goOn) => setTimeout(goOn, 60)));
+        await act(() => jest.advanceTimersByTimeAsync(60));
         most.rows = Math.max(most.rows, mounted().length);
       }
     }
