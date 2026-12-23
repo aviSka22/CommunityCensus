@@ -80,7 +80,9 @@ async function shell(command) {
   else if (command.startsWith('getprop')) print('1');
   else if (command.includes('airplane-mode')) {
     change(() => ({ offline: command.endsWith('enable') }));
-  } else if (command.includes('uiautomator')) {
+  } else if (command === 'am force-stop dev.mobile.maestro') change(() => ({ helper: false }));
+  // Nobody can read the screen while Maestro's helper runs.
+  else if (command.includes('uiautomator') && !phone().helper) {
     const about = `enabled="${!phone().offline}" bounds="[40,500][280,560]"`;
     print(`<hierarchy><node text="" resource-id="sync-now" class="x" ${about} /></hierarchy>`);
   }

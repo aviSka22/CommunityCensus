@@ -53,6 +53,7 @@ function shell(command) {
   const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
   const [, mode] = /airplane-mode (\w+)/.exec(command) ?? [];
   if (address !== undefined) open(address);
+  else if (command === 'am force-stop dev.mobile.maestro') phone.helper = false;
   else if (command.startsWith('am force-stop')) phone.address = null;
   else if (after !== undefined) kill(after - before);
   else if (command.startsWith('date')) {
@@ -65,7 +66,7 @@ function shell(command) {
   else if (command.startsWith('cat /proc')) process.stdout.write(`start-${phone.start}\n`);
   else if (command.startsWith('getprop')) process.stdout.write('1\n');
   else if (command.includes('user-state')) process.stdout.write('RUNNING_UNLOCKED\n');
-  else if (command.includes('uiautomator')) process.stdout.write(screen());
+  else if (command.includes('uiautomator')) process.stdout.write(phone.helper ? '' : screen());
   else if (mode !== undefined) phone.offline = mode === 'enable';
 }
 

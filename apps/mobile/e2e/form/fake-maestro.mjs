@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fault, keep, phone, save, told } from './fake-phone.mjs';
 
 phone.address = null;
+phone.helper = true;
 const steps = JSON.parse(readFileSync(process.argv.at(-1), 'utf8').split('\n---\n')[1]);
 
 /** Whether the flow finds what it looks for. */
