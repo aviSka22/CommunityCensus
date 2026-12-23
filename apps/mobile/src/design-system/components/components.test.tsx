@@ -32,6 +32,7 @@ import { MemberCard } from './records/MemberCard';
 import { RecordComparison } from './records/RecordComparison';
 import { ReviewRow } from './records/ReviewRow';
 import { BottomSheet } from './structure/BottomSheet';
+import { Card } from './structure/Card';
 
 const nothing = () => undefined;
 
@@ -341,6 +342,11 @@ describe('actions', () => {
     await userEvent.press(screen.getByTestId('risky-action-confirm'));
     expect(confirmed).toHaveBeenCalledWith('moved');
   });
+});
+
+it('a card holds what stands on it, on a phone too, where the flows look', async () => {
+  await renderIn({}, <Card testID="card">{null}</Card>);
+  expect(screen.getByTestId('card')).toHaveProp('collapsable', false);
 });
 
 describe('a sheet', () => {
