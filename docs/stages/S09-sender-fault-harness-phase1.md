@@ -215,11 +215,11 @@ This stage:
 - [x] 6 Minimal Home additions
 - [x] 7 Server fault switches
 - [x] 8 Tier 1 harness and named tests
-- [ ] 9 Tier 2 flows
+- [ ] 9 Tier 2 flows (`tools/phone/sync-flows`): written, on both images and the simulator; the kills and the lost network have not passed on a phone image yet
 - [x] 10 Recorder and replay
-- [ ] 11 Self-check screen
+- [x] 11 Self-check screen (link `self-check`; the local module `modules/process-start` says when the process began, ADR-0028)
 - [ ] 12 Phase-gate run and tag (the fixed test-only keys are there)
-- [ ] 13 Acceptance record (open), [receipt review](../test-records/phase-1/receipt-review.md) and [loss paths](../test-records/phase-1/loss-paths.md) (written)
+- [ ] 13 Acceptance record (written, its last lines open), [receipt review](../test-records/phase-1/receipt-review.md) and [loss paths](../test-records/phase-1/loss-paths.md) (written)
 - [x] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION
@@ -233,13 +233,13 @@ Results. A<n> counts the [A] criteria from the top. Run in a session: the harnes
 - A4 (P1-4) | open | On the tagged commit (activity 12)
 - A5 (P1-5) | open | After `phase1-end-to-end` (activity 9)
 - A6 | pass | 5 of 5 mark 0 records sent; the spare key's receipt marks the record Received | `run receipt-`; `npx jest src/services/sync/sender` | 95ca1c8 | none | 2026-12-22
-- A7 | open | All pass here with the job's own command; the job `sync-faults` has not run yet | `tools/fault-injection/run` | 95ca1c8 | none | 2026-12-22
+- A7 | pass | Every named test, 31 of 31 cases, and the restore after them | `tools/fault-injection/run` | 7b5aa9f | run 51198748870, `sync-faults` | 2026-12-22
 - A8 | pass | 20 of 20 hashes verified after the change to structure 2; a stop half-way restores the copy with the same checksum | `npx jest src/storage` | 95ca1c8 | none | 2026-12-22
 - A9 | pass | 4 of 4 | `npx jest src/services/sync/triggers src/navigation/sending` | 95ca1c8 | none | 2026-12-22
-- A10 | open | Activity 11
-- A11 | open | 9 requests with 23 records, 0 failures here; the job `fixture-replay` has not run yet | `tools/fixtures/replay` | 95ca1c8 | none | 2026-12-22
+- A10 | open | In Jest: 20 of 20 saved and verified, 18 of 18 receipt vectors, the four timings measured. The emulator is open | `npx jest src/dev/self-check src/services/app-open` | 7b5aa9f | run 51198748870, `mobile` | 2026-12-22
+- A11 | pass | 9 requests with 23 records, 0 failures; the job runs on every change | `tools/fixtures/replay` | 7b5aa9f | run 51198748870, `fixture-replay` | 2026-12-22
 - A12 | pass | 20 of 20 Held after the second sending on the credential; with an expired session 0 requests, and the line says "Sign in again to send" | `run held-on-credential`; `npx jest src/services/sync` | 95ca1c8 | none | 2026-12-22
-- A13 | open | Live refuses to start with the switches and with the recorder (2 of 2). The production bundle has 0 hits; the self-check route joins the search with activity 11 | `uv run pytest tests/core/test_configuration.py`; `tools/phone/production-bundle` | 95ca1c8 | none | 2026-12-22
+- A13 | pass | The production bundle holds none of 9 words (route, switches, test keys), the preview bundle all 9; live refuses to start with the switches and with the recorder (2 of 2) | `tools/phone/production-bundle`; `uv run pytest tests/core/test_configuration.py` | 7b5aa9f | run 51198748870, `mobile` and `server` | 2026-12-22
 - A14 | open | Component tests pass, 220 pictures in a browser with 0 findings; the matrix on the emulator has not run | `npx jest src/screens/home` | 95ca1c8 | none | 2026-12-22
 - A15 | open | Activity 12
 - A16 | open | Live refuses the published key; a kept build does not exist yet | `uv run pytest tests/core/test_configuration.py -k receipt_key` | 95ca1c8 | none | 2026-12-22
@@ -254,11 +254,12 @@ Engineering choices made here, each open to change:
 - A database of structure 1 can send; it only keeps no attempts.
 - The fault switches are one `config` row, may be limited to one device code, and change only the answer. An altered receipt is signed again, so that exactly one check can find it. A delay comes after the commit.
 - The kills during upload take a random moment from a seed that is printed; those during receipt writing take a statement's number.
+- The time to open the app does not count a start by a link, through the sign-in or past a closed gate. "Send now" on the self-check screen waits for a run that is under way and tells of that one.
 - The fixture set of Phase 1 is made by the app's own services under Node. It can be made again with `tools/fixtures/record` until the tag exists, and never after.
 
 Review of the sender by a session that wrote none of it (2026-12-22, on e3c0464): 400 random runs and 200 with two members, no household lost and none marked sent without a receipt that passed every check. Of 74 faults planted in the code the tests missed 12; those that could matter have a test now (`src/services/sending/wiring.test.ts` runs the app's own sender, store and sign-in together). Repaired: Home's count (DEF-12), and a production build that would have taken a published test key. Its record is `receipt-review.md` (activity 13).
 
-For later stages: **S16** a trigger that comes while an old request is dying starts nothing afterwards, so the household waits for the next trigger; reading the credential and keeping a new token have no time limit of their own, so a key store that never answers would stop sending until the app is opened again; twenty of the largest households are about 7 MB, more than the 6 MB that the server takes, so the batch must also be cut by size; Home counts the households of a kept file as last counted, and as none where the device index was lost too; twenty households that are never taken hold back the later ones; a locked owner's households wait, because `frozen` is not among the three answers that switch to the credential; S16's `last_run_result` and `last_run_at` repeat `last_sync_result` and `last_sync_at`; it adds a switch for a single item. **S17** after a restore of the server every receipt of the new epoch fails until its resend instruction is applied, and nothing is lost; the receipt table refuses the same receipt twice.
+For later stages: **S16** a trigger that comes while an old request is dying starts nothing afterwards, so the household waits for the next trigger; reading the credential and keeping a new token have no time limit of their own, so a key store that never answers would stop sending until the app is opened again; twenty of the largest households are about 7 MB, more than the 6 MB that the server takes, so the batch must also be cut by size; Home counts the households of a kept file as last counted, and as none where the device index was lost too; twenty households that are never taken hold back the later ones; a locked owner's households wait, because `frozen` is not among the three answers that switch to the credential; S16's `last_run_result` and `last_run_at` repeat `last_sync_result` and `last_sync_at`; it adds a switch for a single item; a start in the background must not count as opening the app. **S17** after a restore of the server every receipt of the new epoch fails until its resend instruction is applied, and nothing is lost; the receipt table refuses the same receipt twice.
 
 Session log (newest first):
 
