@@ -112,11 +112,15 @@ describe('a district that wants a reading, and there is none', () => {
   });
 
   it('asks last of all, and the record has the flags of everything that was asked', async () => {
-    const family = familyOf(16);
-    const app = await atReview('required', new PhoneFolder(), true, family);
+    const app = await atReview('required', new PhoneFolder(), true, familyOf(16));
     const { flow, store } = app;
     const { recordId } = await store.createDraft(1, 'meeting');
-    await store.putAnswer(recordId, null, 'mobile', String(family.household['mobile']));
+    await store.putAnswer(recordId, null, 'mobile', '0000000002');
+    // The number is changed to that of the other household, and Next has not looked for it.
+    flow.change('household', 'mobile');
+    flow.answer('mobile', '0000000002');
+    flow.back();
+    await quiet();
     await flow.save();
     expect(flow.state()).toMatchObject({ stage: 'duplicate', soft: [], isAskedWhy: false });
     await flow.passDuplicate();
