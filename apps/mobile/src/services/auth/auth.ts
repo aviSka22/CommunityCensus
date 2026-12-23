@@ -117,7 +117,10 @@ export function createAuth(parts: AuthParts): Auth {
   const replaced = new Set<string>();
   let signingIn = false;
   let renewing: Promise<string | null> | null = null;
-  /** The newest write of a session. Two at once could end in the wrong order. */
+  /**
+   * The newest write of a session. Two at once could end in the wrong order, but one that never
+   * ends must not keep anybody from signing in.
+   */
   let writing: Promise<void> = Promise.resolve();
   // An act whose answer was lost is repeated with its own key, so that it happens once.
   let asking: { mobile: string; key: string } | null = null;
@@ -150,7 +153,7 @@ export function createAuth(parts: AuthParts): Auth {
 
   function keepSession(memberId: string, tokens: SessionEntry): Promise<void> {
     const write = () => here().entries.writeOf('session', memberId, tokens);
-    writing = writing.then(write, write);
+    writing = inTime(writing).then(write, write);
     return writing;
   }
 

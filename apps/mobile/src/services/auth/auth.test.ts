@@ -389,4 +389,18 @@ describe('a key store that does not answer', () => {
     expect(phone.sent.map(({ body }) => body['refresh_token'])).toEqual(['ccr_anna', 'ccr_anna']);
     expect((await phone.open()).accessToken()).toBe('cca_new_2');
   });
+
+  it('keeps nobody from signing in, though the tokens of the one before are never written', async () => {
+    const { phone, auth } = await signedInPhone();
+    phone.hanging = /^session\.anna/;
+    phone.replies = [renewed(1)];
+    const renewal = expect(auth.renew('cca_anna')).rejects.toThrow(KeyStoreSilent);
+    await jest.advanceTimersByTimeAsync(KEY_STORE_LIMIT_MS);
+    await renewal;
+    const signing = signIn(phone, auth, BELA, signedIn('bela'));
+    await jest.advanceTimersByTimeAsync(KEY_STORE_LIMIT_MS);
+    await signing;
+    expect(auth.accessToken('bela')).toBe('cca_bela');
+    expect((await phone.open()).accessToken('bela')).toBe('cca_bela');
+  });
 });
