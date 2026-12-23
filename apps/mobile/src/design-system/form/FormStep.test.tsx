@@ -25,6 +25,7 @@ import type { Answer } from '@/services/record-store/types';
 
 import { SECOND_TAP_MS } from '../base/second-tap';
 import { MemberCard } from '../components/records/MemberCard';
+import { space } from '../tokens';
 
 import { FormStep, type FormStepProps } from './FormStep';
 
@@ -205,7 +206,8 @@ describe('Next with something wrong', () => {
     });
     await draw(VERSION_1, draftOf({}), 'household');
     await press('next');
-    expect(scrolled.mock.calls).toEqual([[{ y: 640, animated: false }]]);
+    // The gap above it is the one at the top of the page.
+    expect(scrolled.mock.calls).toEqual([[{ y: 640 - space.lg, animated: false }]]);
   });
 
   it('is never switched off', async () => {
