@@ -146,6 +146,9 @@ export const PAGES: readonly Page[] = [
     ['place', ['ready'], 'missing'],
     ['place', ['ready'], 'remembered'],
     ['place', ['error'], 'not-kept'],
+    // The list that opens from a row (S14). `taluk` has found more than it shows.
+    ['place-picker', ['ready', 'loading', 'empty', 'error'], 'village'],
+    ['place-picker', ['ready'], 'taluk'],
     ['household', ['ready', 'loading', 'offline'], 'new'],
     ['household', ['ready'], 'missing'],
     ['household', ['ready'], 'wrong'],
