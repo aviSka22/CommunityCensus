@@ -63,3 +63,4 @@ xcrun simctl install "$device" "$out/preview.app"
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/reinstalled.yaml
 
 "$root/tools/phone/sync-flows" "$app_id" "$server" "$out/sync" --iphone "$device"
+"$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/measured.yaml

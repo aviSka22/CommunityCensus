@@ -17,6 +17,7 @@ const FLOWS = {
     save();
     return `${phone.records}` === COUNT && !(fault === 'not counted' && phone.records === 7);
   },
+  measured: () => phone.added > 0 && fault !== 'a receipt is wrong',
   decline: ({ COUNT }) => {
     if (fault === 'stores a no') phone.records += 1;
     return `${phone.records}` === COUNT || fault === 'stores a no';
