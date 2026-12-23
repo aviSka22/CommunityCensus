@@ -1,9 +1,9 @@
 /** @jest-environment node */
 import { ANNA, BELA, Phone, refusal, renewed, sentCode, signedIn, type Reply } from '@/dev/phone';
 import { NoAnswer } from '@/network/errors';
-import { KeyStoreSilent } from '@/storage/key-manager';
+import { KEY_STORE_LIMIT_MS, KeyStoreSilent } from '@/storage/key-manager';
 
-import { KEY_STORE_LIMIT_MS, type SignedIn } from './auth';
+import type { SignedIn } from './auth';
 
 async function signIn(
   phone: Phone,

@@ -69,8 +69,11 @@ describe('SQL that would remove or change what was saved', () => {
     expect(refusedAt(asPath).states).toEqual([...writesState, replaces]);
   });
 
-  it('writes the state in the one file that asks for the evidence, and removes nothing there', () => {
-    const { saved, drafts, states } = refusedAt('src/services/record-store/moves.ts');
+  it.each([
+    ['the one file that asks for the evidence', 'src/services/record-store/moves.ts'],
+    ['what the tests of the storage share', 'src/storage/testing.ts'],
+  ])('writes the state in %s, and removes nothing there', (_what, asPath) => {
+    const { saved, drafts, states } = refusedAt(asPath);
     expect(states).toEqual([]);
     expect(saved).toEqual(refused);
     expect(drafts).toContain(removesDraft);

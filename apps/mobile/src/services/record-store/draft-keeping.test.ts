@@ -64,6 +64,7 @@ const OTHERS: Readonly<Record<string, Call>> = {
   getRecord: (store, { saved }) => store.getRecord(saved.recordId),
   listRecords: (store) => store.listRecords(),
   countWaiting: (store) => store.countWaiting(),
+  countStuck: (store) => store.countStuck(),
   countByState: (store) => store.countByState(),
   readRevision: (store, { saved }) => store.readRevision(saved.recordId, 1),
   verifyAllHashes: (store) => store.verifyAllHashes(),

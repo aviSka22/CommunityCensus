@@ -1,3 +1,4 @@
+import type { SendableFile } from '@/storage/lending';
 import type { Sha256 } from '@/storage/ports';
 
 import { anHourAfter, createAttempts, type Failure } from './attempts';
@@ -134,7 +135,7 @@ function fitting(rows: readonly Waiting[], most: number, { bytes, except }: Limi
 }
 
 export function createSending(
-  { member, now, write, tell }: StoreTools,
+  { member, now, write, tell }: StoreTools<SendableFile>,
   inFlight: InFlight,
   sha256: Sha256,
 ): Sending {

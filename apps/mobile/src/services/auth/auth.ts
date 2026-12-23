@@ -2,7 +2,7 @@ import type { Language } from '@/i18n';
 import type { Client, Credentials } from '@/network/client';
 import { ServerError } from '@/network/errors';
 import type { FirstRun } from '@/storage/first-run';
-import { KeyStoreSilent } from '@/storage/key-manager';
+import { inTime } from '@/storage/key-manager';
 import type { KeyStore } from '@/storage/ports';
 
 import {
@@ -85,8 +85,6 @@ interface Opened {
 
 /** A token goes for a new one this long before its end, or at half its time if that comes later. */
 const RENEW_BEFORE_SECONDS = 5 * 60;
-/** The key store answers at once or not at all. Sending waits no longer for it. */
-export const KEY_STORE_LIMIT_MS = 10_000;
 
 const isNearlyOver = ({ givenAt, lastsSeconds }: SessionEntry, now: number): boolean => {
   if (givenAt === undefined || lastsSeconds === undefined) return false;
@@ -94,13 +92,6 @@ const isNearlyOver = ({ givenAt, lastsSeconds }: SessionEntry, now: number): boo
   // Of a clock that went back since, this says no. The server then refuses the token in its time.
   return now - givenAt >= until * 1000;
 };
-
-function inTime<T>(answer: Promise<T>): Promise<T> {
-  return new Promise((done, fail) => {
-    const timer = setTimeout(() => fail(new KeyStoreSilent()), KEY_STORE_LIMIT_MS);
-    void answer.then(done, fail).finally(() => clearTimeout(timer));
-  });
-}
 
 const NOBODY: AuthState = {
   stage: 'opening',

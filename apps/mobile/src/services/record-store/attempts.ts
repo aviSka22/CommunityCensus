@@ -1,4 +1,5 @@
 import type { Transaction } from '@/storage/database';
+import type { SendableFile } from '@/storage/lending';
 
 import { readStatus, writeStatus } from './phone-status';
 import type { StoreTools } from './tools';
@@ -25,7 +26,7 @@ export const anHourAfter = (at: string): string =>
   `${new Date(Date.parse(at) + HOUR_MS).toISOString().slice(0, 19)}Z`;
 
 /** How often each household was tried, and which of them is stuck. It moves no state. */
-export function createAttempts({ member, now }: Pick<StoreTools, 'member' | 'now'>) {
+export function createAttempts({ member, now }: Pick<StoreTools<SendableFile>, 'member' | 'now'>) {
   // The file of a phone where the change of structure failed still sends its households. It holds
   // no row of an attempt, so nothing in it is ever stuck.
   const canCount = member.structure >= 2;

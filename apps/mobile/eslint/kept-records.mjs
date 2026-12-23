@@ -14,6 +14,8 @@ const STATE = 'The state of a household is written by applyMove alone, with the 
 
 const ERASES_DRAFTS = 'src/services/record-store/draft-rows.ts';
 const MAKES_MOVES = 'src/services/record-store/moves.ts';
+/** The tests of the storage put a household there without a store above it. */
+const TESTS_STORAGE = 'src/storage/testing.ts';
 
 const REFUSED = [
   String.raw`/\bDELETE\s+FROM\b(?!\s+draft\b)/i`,
@@ -42,7 +44,7 @@ export default [
   {
     name: 'communitycensus/kept-records',
     files: ['src/**/*.ts'],
-    ignores: ['**/*.test.ts', ERASES_DRAFTS, MAKES_MOVES],
+    ignores: ['**/*.test.ts', ERASES_DRAFTS, MAKES_MOVES, TESTS_STORAGE],
     rules: { 'no-restricted-syntax': ['error', ...always, ...drafts, ...states] },
   },
   {
@@ -52,7 +54,7 @@ export default [
   },
   {
     name: 'communitycensus/kept-records/moves',
-    files: [MAKES_MOVES],
+    files: [MAKES_MOVES, TESTS_STORAGE],
     rules: { 'no-restricted-syntax': ['error', ...always, ...drafts] },
   },
 ];

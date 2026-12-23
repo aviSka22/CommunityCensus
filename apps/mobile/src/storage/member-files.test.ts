@@ -1,91 +1,31 @@
 /** @jest-environment node */
 import * as fs from 'node:fs';
 
-import { NoCipher, readCipherVersion, type Database } from './database';
+import { NoCipher, readCipherVersion } from './database';
 import { withFile } from './device-index';
-import { currentName, keptName } from './member-files';
-import { failing, Killed, mustBeOpen, PhoneFolder } from './node/phone';
-import { toHex } from './hex';
+import { keptName } from './member-files';
 import { openFile } from './migrations/runner';
 import { STEPS, STRUCTURE_VERSION } from './migrations/steps';
 import { nodeSha256 } from './node';
+import { failing, mustBeOpen, PhoneFolder } from './node/phone';
+import {
+  ANNA,
+  damage,
+  FILE,
+  FIRST_KEY,
+  idsIn,
+  KEPT,
+  killedAtEveryStep,
+  phoneWithKeptFile,
+  phoneWithRecords,
+  putRecord,
+  restart,
+} from './testing';
 import { verifyHashes } from './verify-hashes';
-
-const ANNA = 'anna';
-const FILE = currentName(ANNA);
-const KEPT = keptName(ANNA, 1);
-const FIRST_KEY = `dbkey.${ANNA}`;
-
-/** What S06's Save writes, as far as the storage cares. */
-async function putRecord(database: Database, id: string): Promise<void> {
-  const bytes = new TextEncoder().encode(`{"record_id":"${id}"}`);
-  const hash = toHex(await nodeSha256(bytes));
-  await database.write(async ({ run }) => {
-    await run(
-      `INSERT INTO record (id, reference, state, latest_rev, form_version, village_id, first_saved_at, last_saved_at)
-       VALUES (?, ?, 'saved', 1, 1, 'v', 't', 't')`,
-      id,
-      id,
-    );
-    await run('INSERT INTO revision VALUES (?, 1, ?, ?, 1, ?)', id, bytes, hash, 't');
-  });
-}
-const idsIn = async (database: Database) =>
-  (await database.all<{ id: string }>('SELECT id FROM record ORDER BY id')).map(({ id }) => id);
-
-/** A phone on which Anna saved three households, ended by the system: the log is not in the file. */
-async function phoneWithRecords(): Promise<PhoneFolder> {
-  const phone = new PhoneFolder();
-  const { index, members } = await phone.start();
-  const { database } = mustBeOpen(await members.open(ANNA));
-  for (const id of ['one', 'two', 'three']) await putRecord(database, id);
-  await index.change(ANNA, (here) => ({
-    ...withFile(here, 1, { waiting: 3 }),
-    refReservedTo: 10,
-  }));
-  expect(() => phone.kill()).toThrow(Killed);
-  return phone;
-}
-
-/** The app started again, as often as it is asked. */
-async function restart(phone: PhoneFolder, steps = STEPS) {
-  const { index, members } = await phone.start(steps);
-  return { index, opened: await members.open(ANNA) };
-}
 
 /** What a newer app would bring, made up for these tests. */
 const NEWEST = STRUCTURE_VERSION + 1;
 const NEWER = [...STEPS, { to: NEWEST, statements: ['CREATE TABLE later (key TEXT PRIMARY KEY)'] }];
-
-/** A twin of the phone for each step of `act`, killed there. How many there were. */
-async function killedAtEveryStep(
-  phone: PhoneFolder,
-  act: (twin: PhoneFolder) => Promise<unknown>,
-  afterwards: (twin: PhoneFolder) => Promise<void>,
-  fault: (step: string) => void = () => undefined,
-): Promise<number> {
-  for (let at = 1; ; at += 1) {
-    const twin = phone.twin();
-    let step = 0;
-    twin.fault = (now) => {
-      step += 1;
-      if (step === at) twin.kill();
-      fault(now);
-    };
-    await act(twin).catch(() => undefined);
-    if (step < at) return at - 1;
-    twin.fault = () => undefined;
-    await afterwards(twin);
-  }
-}
-
-/** Spoils a file from its end back to its first page, or that page too. */
-function damage(path: string, { withFirstPage = false } = {}): void {
-  const file = fs.openSync(path, 'r+');
-  const from = withFirstPage ? 0 : 4096;
-  fs.writeSync(file, Buffer.alloc(fs.fstatSync(file).size - from, 0x55), 0, undefined, from);
-  fs.closeSync(file);
-}
 
 /** How the two kinds come about, and the checksums that the kept file must have for ever. */
 const KINDS = {
@@ -314,20 +254,6 @@ describe.each(kinds)('a file that will not open: %s', (kind) => {
 });
 
 describe('a file that is kept aside', () => {
-  async function phoneWithKeptFile() {
-    const phone = await phoneWithRecords();
-    // Opened and closed once more, so that nothing is in the log and the file is whole in itself.
-    await mustBeOpen((await restart(phone)).opened).database.close();
-    const key = phone.keys.get(FIRST_KEY) ?? '';
-    phone.keys.delete(FIRST_KEY);
-    const { index, opened } = await restart(phone);
-    const { database } = mustBeOpen(opened);
-    await putRecord(database, 'four');
-    await index.change(ANNA, (here) => withFile(here, 2, { waiting: 1 }));
-    await database.close();
-    return { phone, key };
-  }
-
   it('opens again when its key returns, and the member stays in the current file', async () => {
     const { phone, key } = await phoneWithKeptFile();
     phone.keys.set(FIRST_KEY, key);

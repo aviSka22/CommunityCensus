@@ -1,3 +1,5 @@
+import type { Database } from '@/storage/database';
+
 import { move } from './moves';
 
 /**
@@ -16,6 +18,18 @@ export interface InFlight {
   take(recordIds: readonly string[]): void;
   /** Their request is over, and all that came of it is on the storage, or nothing. */
   letGo(recordIds: readonly string[]): void;
+}
+
+const registries = new WeakMap<Database, InFlight>();
+
+/**
+ * One for each open file, whoever works on it: a member who signs in again gets a second store on
+ * the same file, and what the first one has on its way must not be opened to be changed there.
+ */
+export function inFlightIn(database: Database): InFlight {
+  const known = registries.get(database) ?? createInFlight();
+  registries.set(database, known);
+  return known;
 }
 
 export function createInFlight(): InFlight {
