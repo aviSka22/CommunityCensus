@@ -90,6 +90,8 @@ _ACTIONS = (
     Action("household.already_counted_checked", {"counted": Kind.FLAG}),
     # Never the number, nor its hash: the reason says what was wrong.
     Action("household.already_counted_refused"),
+    # A phone showed the receipt of an entry of this epoch that the server does not have.
+    Action("ledger.behind_phone", {"ledger_no": Kind.NUMBER, "ledger_epoch": Kind.NUMBER}),
     Action("member.created"),
     Action("ops.used", {"command": Kind.CODE}),
     Action("otp.failed", {"number": Kind.KEYED_HASH}),

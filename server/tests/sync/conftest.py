@@ -6,6 +6,7 @@ import json
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx2
@@ -48,6 +49,15 @@ _SIGNED = (
 
 type Json = dict[str, Any]
 
+# A phone that was just installed, and has heard nothing from the server.
+FIRST_MARKERS: Json = {
+    "ledger_epoch": 1, "secured_up_to": 0, "status": {"epoch": 1, "ledger_no": 0}, "forms": 0,
+    "places_version": None,
+}  # fmt: skip
+NO_RECORDS = dict.fromkeys(
+    ("saved", "received", "held", "secured", "trimmed", "stuck", "change_not_sent"), 0
+)
+
 
 @dataclass
 class Sender:
@@ -59,6 +69,9 @@ class Sender:
     token: str
     credential: str
     made: int = 0
+    # Of the member's files on this phone, and how many reports they made.
+    file_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    reported: int = 0
 
     @property
     def session(self) -> dict[str, str]:
@@ -100,6 +113,30 @@ class Sender:
         ]
         assert [item["record_id"] for item in items] == sent
         return items
+
+    def report(self, **changes: Any) -> Json:  # noqa: ANN401
+        """The next report of this phone. ``changes`` replace whole parts of it."""
+        self.reported += 1
+        return {
+            "app_version": "1.4.2", "app_build": 142, "platform": "android", "os_version": "14",
+            "model": "Synthetic One", "schema_version": 7, "byte_format": 1,
+            "form_version_in_use": 1, "cipher_version": "4.12.0 community", "rooted": False,
+            "counts": NO_RECORDS, "highest_receipt": None, "file_id": str(self.file_id),
+            "file_no": 1, "report_counter": self.reported, "kept_files": [], "events": [],
+            "held_listed": [], "declined": [], "free_space_mb": 5120, "trim_due": [],
+            "phone_time": "2027-03-08T11:30:00.000Z", "markers": FIRST_MARKERS,
+        } | changes  # fmt: skip
+
+    def check_in(
+        self,
+        headers: dict[str, str] | None = None,
+        /,
+        **changes: Any,  # noqa: ANN401
+    ) -> Json:
+        """The answer to the next report, or the test fails."""
+        answer = self.world.check_in(self.report(**changes), headers or self.session)
+        assert answer.status_code == 200, answer.text
+        return dict(answer.json())
 
     def send_in_parts(self, receive: Receive, *, packed: bool = False) -> list[Message]:
         """What the server says when the body comes as ``receive`` gives it."""
@@ -168,6 +205,10 @@ class SyncWorld:
             change(self.engine, key, value)
         self.app.state.config_table._refresh()
 
+    def check_in(self, report: Json, headers: dict[str, str]) -> httpx2.Response:
+        """What the server says to a report, whatever it is."""
+        return self.client.post("/v1/sync/checkin", json=report, headers=headers)
+
     def as_admin(self, statement: str, *given: object) -> int:
         """For what no route does yet: switch a member off, lose a phone, end a session."""
         with psycopg.connect(self.database.admin) as admin:
@@ -198,18 +239,66 @@ class SyncWorld:
     def signs_for(self, answer: Json, record: Record) -> bool:
         """The check of a phone, from the words of the answer alone."""
         receipt = answer["receipt"]
-        signed = "\n".join(["census-receipt-v1", *(str(receipt[name]) for name in _SIGNED)])
-        try:
-            Ed25519PublicKey.from_public_bytes(self.public_key).verify(
-                base64.b64decode(receipt["signature"], validate=True), signed.encode()
-            )
-        except InvalidSignature:
-            return False
         return (receipt["record_id"], receipt["rev"], receipt["payload_hash"]) == (
             str(record.record_id),
             record.rev,
             record.payload_hash,
-        ) and receipt["key_id"] == key_id_of(self.public_key)
+        ) and self.signed(receipt, "census-receipt-v1", *(receipt[name] for name in _SIGNED))
+
+    def signed(self, answer: Json, *lines: object) -> bool:
+        """Whether the signature in this answer is this server's, over exactly these lines."""
+        try:
+            Ed25519PublicKey.from_public_bytes(self.public_key).verify(
+                base64.b64decode(answer["signature"], validate=True),
+                "\n".join(map(str, lines)).encode(),
+            )
+        except InvalidSignature:
+            return False
+        return bool(answer["key_id"] == key_id_of(self.public_key))
+
+    def lose_after(self, floor: int) -> None:
+        """What the server took in after this entry is gone, and nobody tells it (a failover)."""
+        self.without_guards(
+            *(
+                f"DELETE FROM {table} WHERE ledger_no > %(floor)s"
+                for table in (
+                    "submission", "receipt_log", "person_version", "household_version",
+                    "household_release", "ledger_entry",
+                )
+            ),
+            "DELETE FROM person WHERE id NOT IN (SELECT person_id FROM person_version)",
+            "DELETE FROM household WHERE id NOT IN (SELECT household_id FROM household_version)",
+            "UPDATE household SET (status, hold_reason, version, ledger_no) = ("
+            " SELECT data ->> 'status', data ->> 'hold_reason', version, ledger_no"
+            " FROM household_version WHERE household_id = household.id"
+            " ORDER BY version DESC LIMIT 1)",
+            "UPDATE ledger_head SET (last_no, last_entry_hash) = ("
+            " SELECT ledger_no, entry_hash FROM ledger_entry WHERE ledger_no = %(floor)s)",
+            floor=floor,
+        )  # fmt: skip
+
+    def raise_epoch(self, floor: int) -> int:
+        """As ``ops/sync/raise-epoch`` leaves it after a restore whose head was ``floor``."""
+        (epoch,) = self.one("SELECT epoch + 1 FROM ledger_head")
+        issued_at = datetime.now(UTC)
+        signed = self.app.state.receipt_signer.resend(
+            ledger_epoch=epoch, floor=floor, issued_at=issued_at
+        )
+        self.as_admin(
+            "INSERT INTO resend_instruction"
+            " (ledger_epoch, floor, issued_at, reason_code, key_id, signature)"
+            " VALUES (%s, %s, %s, 'restore', %s, %s)",
+            epoch, floor, issued_at, signed.key_id, signed.signature,
+        )  # fmt: skip
+        self.without_guards("UPDATE ledger_head SET epoch = %(epoch)s", epoch=epoch)
+        return int(epoch)
+
+    def without_guards(self, *statements: str, **given: object) -> None:
+        """What no login of the server may do."""
+        with psycopg.connect(self.database.admin) as admin:
+            admin.execute("SET session_replication_role = replica")
+            for statement in statements:
+                admin.execute(statement.encode(), given)
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-"""Sending: records come in, signed receipts go out (sync-protocol.md section 4)."""
+"""Sending, and the check-in that follows it (sync-protocol.md section 4)."""
 
 import uuid
 from dataclasses import asdict
@@ -10,15 +10,18 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from app.core.errors import ApiError, ErrorField, ErrorResponse
 from app.core.instants import as_utc_text
-from app.core.routes import declare, gated_router
+from app.core.routes import Db, declare, gated_router
 from app.core.settings import KEYS
 from app.modules.sync import faults
 from app.modules.sync.batch import Answer, BatchHandler, Item
+from app.modules.sync.checkin import CheckIn, CheckinAnswer, CheckinReport, assemble
 from app.modules.sync.receipts import Receipt
 
 router = gated_router("/sync", "sync")
 
 _LARGEST_BODY = 6 * 1024 * 1024
+# Every list of a report at its longest fits.
+_LARGEST_REPORT = 3 * 1024 * 1024
 # What the column of the revision holds.
 _LARGEST_REVISION = 2**31 - 1
 
@@ -160,3 +163,31 @@ def _reply(answers: list[Answer]) -> BatchAnswer:
 
 def _signed(receipt: Receipt) -> SignedReceipt:
     return SignedReceipt(**asdict(receipt) | {"server_time": as_utc_text(receipt.server_time)})
+
+
+@router.post(
+    "/checkin",
+    response_model=CheckinAnswer,
+    response_model_exclude_unset=True,
+    responses={
+        400: {"model": ErrorResponse, "description": "A marker is none: ask with the lowest ones"},
+        401: {"model": ErrorResponse, "description": "No live session and no upload credential"},
+        403: {"model": ErrorResponse, "description": _STATES},
+    },
+)
+@declare(
+    "device-upload",
+    write=True,
+    repeat="natural",
+    repeat_reason="A report replaces only one with a lower counter, and an event is stored once by "
+    "its ID. The answer is worked out afresh.",
+    no_audit_reason="The row of device_report and those of phone_event are its record. A receipt "
+    "for a lost entry is written as ledger.behind_phone.",
+    largest_body=_LARGEST_REPORT,
+)
+def check_in(request: Request, db: Db, report: CheckinReport) -> BaseModel:
+    """Report how a phone stands, and hear what is new for its households."""
+    state = request.app.state
+    return assemble(
+        CheckIn(db, request.state.caller, report, state.config_table, state.receipt_signer)
+    )

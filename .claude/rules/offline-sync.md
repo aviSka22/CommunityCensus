@@ -92,6 +92,16 @@ The phone checks in this order (`services/sync/receipt-check.ts`), stops at the 
 - **Hook points**: `before_commit` of `BatchHandler`, and `_reply` in `routes.py`, the one place where answers become the reply (fault switches, S09); `erased_receipt` in `erasure_hook.py` (S39).
 - **In tests**, `sync_world` (`server/tests/sync/conftest.py`) is a server with five signed-in phones; `sender.answers(*sender.records(20))` sends new households. After each test its log and audit trail are searched for what the phones hold and what the families said.
 
+**The check-in on the server (S17)** is `server/app/modules/sync/checkin/`: what a phone says is `report.py`, and the answer is put together from `parts/`.
+
+- **A new matter** is one file in `parts/` and one line in `PARTS`: the fields that it adds, and `settle`, which does the work and answers. The order is that of the work. What writes comes first, because the head of the ledger is read once, after it.
+- **On the credential** only the parts with `on_credential` run. A phone without a session may hear what to keep and what to send again, and reads nothing else. In a part that such a phone does not get every field is None by default: a phone reads "not told", never a 0 or a false.
+- **Nothing in a report is proof.** What changes the state of the server rests on the caller (whose file, whose households) or on a signature of its own (`signer.gave`). An event that cannot be read is not acknowledged and keeps nothing else back.
+- **What a check-in costs** is counted in `test_what_a_check_in_costs_the_database`: seven statements when nothing is new, four on the credential. A part that adds one says so there.
+- **A later event of a household** (S26, S37 to S39) is a type `household.<word>` in `ledger/events.py` and a call of `status_events.register`, which says what the phone shows and where the reason stands. The phone is told the newest one for each household. A test fails for a type without its status.
+- **A release** is `release(...)` in `release.py`: source row, ledger entry and new version in the caller's transaction, the last thing in it. Its hash is taken over the source row, by a text that never changes (PA-51).
+- **In tests** `sender.check_in(...)` reports and gives the answer, `world.lose_after(number)` takes the last entries away as a bad failover does, and `world.raise_epoch(floor=number)` leaves what a restore leaves.
+
 **Failures on purpose (S09).** A server fails when it is told to (`server/app/modules/sync/faults.py`), and `tools/fault-injection/` runs the app's own store and sender against it.
 
 - **The switches** and their route `PUT` and `DELETE /v1/test/faults` exist only where `FAULT_SWITCHES_ENABLED` is true, and live refuses to start with that. They change the answer that a phone gets, never what is stored. They stand in one row of `config`, because every process of a server has to see the same ones, and each request that sends records uses one up.
