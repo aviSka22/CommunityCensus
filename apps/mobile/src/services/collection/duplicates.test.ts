@@ -400,6 +400,22 @@ it('a phone that cannot look at its households says so once, and the form goes o
   expect((await lastSaved(store)).flags).toEqual([]);
 });
 
+it('a phone that can look again by the time of Save does so then', async () => {
+  const phone = new PhoneFolder();
+  const app = await appOn(phone);
+  const { flow } = app;
+  await saveOne(app);
+  await atHousehold(app);
+  phone.fault = failing(/household_key AS other/);
+  await flow.next();
+  await flow.passDuplicate();
+  phone.fault = () => undefined;
+  await fillUpTo(app, 'review');
+  await flow.save();
+  expect(standsAt(app)).toEqual(['duplicate', 'review']);
+  expect(flow.state().alike?.onPhone).toHaveLength(1);
+});
+
 it('while the page is written away, the member sees why it stays', async () => {
   const phone = new PhoneFolder();
   const app = await appOn(phone);
