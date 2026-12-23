@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { AppearanceProvider } from '@/design-system/theme/appearance';
 import { markMissingText } from '@/i18n';
 import { firstStop } from '@/navigation/gates';
+import { UpdateGate, useUpdateGate } from '@/navigation/update-gate';
 import { EncryptionGateScreen } from '@/screens/entry/EncryptionGate';
 import { readAppInfo } from '@/services/app-info';
 import { appOpen } from '@/services/app-open';
@@ -15,20 +16,28 @@ import { sending } from '@/services/sending';
 
 if (readAppInfo().variant !== 'production') markMissingText();
 
-// The picture of the start, the app's mark, stays until the first gate has looked.
+// The picture of the start, the app's mark, stays until the gates have looked.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** The gates run at every start and at every change of who is signed in, a link into the app included. */
 function Start() {
   const { protection } = useLocalStore();
   const { memberId } = useAuth();
-  const hasLooked = protection !== 'checking';
+  const { updateNotice, pass } = useUpdateGate(protection === 'open', memberId);
+  const stop = firstStop({ protection, memberId, updateNotice });
+  const hasLooked = protection !== 'checking' && stop !== 'looking';
   useEffect(() => {
     if (hasLooked) SplashScreen.hideAsync().catch(() => undefined);
   }, [hasLooked]);
+  // The member reads or signs in first, and then the time until Home says nothing.
+  const isStopped = hasLooked && stop !== null;
+  useEffect(() => {
+    if (isStopped) appOpen.passOver();
+  }, [isStopped]);
 
-  const stop = firstStop({ protection, memberId });
   if (stop === 'encryption') return <EncryptionGateScreen />;
+  if (stop === 'looking') return null;
+  if (stop === 'update') return <UpdateGate onContinue={pass} />;
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected
@@ -42,11 +51,9 @@ function Start() {
   );
 }
 
-/** A closed gate or a link leads elsewhere first, and then the time until Home says nothing. */
-function OpeningWatch() {
-  const pathname = usePathname();
-  const { protection } = useLocalStore();
-  const isElsewhere = pathname !== '/' || (protection !== 'checking' && protection !== 'open');
+/** Nor does it when a link leads elsewhere first. */
+function LinkWatch() {
+  const isElsewhere = usePathname() !== '/';
   useEffect(() => {
     if (isElsewhere) appOpen.passOver();
   }, [isElsewhere]);
@@ -63,7 +70,7 @@ export default function RootLayout() {
   return (
     <AppearanceProvider>
       <Start />
-      <OpeningWatch />
+      <LinkWatch />
     </AppearanceProvider>
   );
 }

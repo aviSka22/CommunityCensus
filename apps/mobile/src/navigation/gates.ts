@@ -4,10 +4,15 @@ import type { Protection } from '@/services/local-store';
 export interface StartState {
   readonly protection: Protection;
   readonly memberId: string | null;
+  /** Whether a newer app is to be told of (`update-gate.tsx`). */
+  readonly updateNotice: 'looking' | 'due' | 'passed';
 }
 
-/** `welcome` is a screen of `app/(entry)/`. The encryption gate stands in place of all screens. */
-export type Stop = 'encryption' | 'welcome';
+/**
+ * `welcome` is a screen of `app/(entry)/`. The encryption gate and the update notice stand in place
+ * of all screens. At `looking` the picture of the start stays.
+ */
+export type Stop = 'encryption' | 'welcome' | 'looking' | 'update';
 
 /** Lets the member pass, or names the screen that comes first. */
 type Gate = (state: StartState) => Stop | null;
@@ -23,7 +28,10 @@ export const GATES = {
   encryption: ({ protection }) => (protection === 'open' ? null : 'encryption'),
   signedIn: ({ memberId }) => (memberId === null ? 'welcome' : null),
   onboardingDone: passes, // S25
-  updateNotice: passes, // S18
+  updateNotice({ updateNotice }) {
+    if (updateNotice === 'passed') return null;
+    return updateNotice === 'due' ? 'update' : 'looking';
+  },
 } as const satisfies Readonly<Record<string, Gate>>;
 
 /** The first gate that does not let the member pass, or null: the app opens. */
