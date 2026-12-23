@@ -14,6 +14,8 @@ EXPLAINED = "dumpsys window windows"
 HELPER_ASKED = "pm list packages dev.mobile.maestro"
 # After every run, or nothing else could read the screen.
 HELPER_STOPPED = "am force-stop dev.mobile.maestro"
+# After every flow, also after one that failed: the job prints it in its log.
+PICTURE = "screencap -p"
 
 
 def play(folder: Path, name: str, *lines: str) -> Path:
@@ -71,19 +73,27 @@ def test_each_question_is_typed_into_and_next_is_tapped_while_the_keyboard_is_op
                 HELPER_ASKED,
                 f"{flow} {question}",
                 HELPER_STOPPED,
+                PICTURE,
                 "dumpsys input_method",
             )
         ],
         *RESET,
     ]
+    pictures = sorted((tmp_path / "out").glob("*.png"))
+    assert [picture.stem for picture in pictures] == [
+        f"keyboard-{question}-{flow}"
+        for question in ("head_name", "mobile")
+        for flow in ("next", "open")
+    ]
+    assert all(picture.read_text() for picture in pictures)
 
 
 def test_it_fails_where_no_keyboard_is_open(tmp_path: Path) -> None:
     code, told = run(tmp_path, shown="false")
     assert code == 1
     flow = "open CODE=head_name TEXT=Sample"
-    asked = [HELPER_ASKED, flow, HELPER_STOPPED, "dumpsys input_method"]
-    assert told[2:7] == [*asked, EXPLAINED]
+    asked = [HELPER_ASKED, flow, HELPER_STOPPED, PICTURE, "dumpsys input_method"]
+    assert told[2:8] == [*asked, EXPLAINED]
     assert told.count(EXPLAINED) == 1
     assert told[-2:] == RESET
 
@@ -94,6 +104,6 @@ def test_it_fails_with_a_flow_says_why_and_leaves_the_phone_as_it_was(
 ) -> None:
     code, told = run(tmp_path, fails_at=flow)
     assert code == 1
-    assert told[told.index(flow) + 1 :][:2] == [HELPER_STOPPED, EXPLAINED]
+    assert told[told.index(flow) + 1 :][:3] == [HELPER_STOPPED, PICTURE, EXPLAINED]
     assert told.count(EXPLAINED) == 1
     assert told[-2:] == RESET

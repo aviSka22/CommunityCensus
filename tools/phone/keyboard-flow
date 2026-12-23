@@ -8,11 +8,16 @@ app_id="$1"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id out root
-cd "$out" # the pictures of the flows are written where Maestro is started
 
 flow() {
+  local result=0
   "$root/tools/phone/maestro" "$out/maestro" \
-    --env "APP_ID=$app_id" --env "CODE=$2" --env "TEXT=$3" "$root/apps/mobile/e2e/keyboard/$1.yaml"
+    --env "APP_ID=$app_id" --env "CODE=$2" --env "TEXT=$3" "$root/apps/mobile/e2e/keyboard/$1.yaml" ||
+    result=$?
+  # Also of a flow that failed. Maestro's own pictures go to a folder of its own, which the job
+  # does not print.
+  adb exec-out screencap -p >"$out/keyboard-$2-$1.png"
+  return "$result"
 }
 # An emulator can type with the keyboard of its own machine. The tap would then prove nothing.
 must_be_open() {
