@@ -1,5 +1,6 @@
 """Asking whether a family with a mobile number is counted already."""
 
+import json
 import threading
 import time
 import uuid
@@ -72,6 +73,17 @@ def test_the_earliest_household_that_counts_is_told(desk: Desk) -> None:
     assert desk.told(NUMBER)["date"] == "2027-03-08"
     desk.world.as_admin("UPDATE household SET status = 'withdrawn'")
     assert desk.told(NUMBER)["counted"] is False
+
+
+def test_the_number_of_one_person_in_a_family_is_not_told(desk: Desk) -> None:
+    """Only the number that stands for the household, or anybody could look for one person."""
+    persons = json.loads(desk.world.senders[2].record(1).payload)["persons"]
+    persons[0]["answers"]["own_mobile"] = OTHER_NUMBER
+    desk.counts(1, NUMBER, persons=persons)
+    in_the_register = desk.world.rows("SELECT mobile FROM person WHERE mobile IS NOT NULL")
+    assert in_the_register == [(OTHER_NUMBER,)]
+    assert desk.told(OTHER_NUMBER) == {**NO, "checks_left": 39}
+    assert desk.told(NUMBER)["counted"] is True
 
 
 @pytest.mark.parametrize(
@@ -382,10 +394,10 @@ def test_only_a_member_who_is_signed_in_may_ask(desk: Desk, standard_error: Erro
         assert refusal.status_code == 401
         assert standard_error(refusal.json())["code"] == "sign_in_required"
     assert (desk.kept(), desk.audited()) == ([], [])
-    declaration = declaration_of(routes.already_counted)
-    assert declaration is not None
-    assert (declaration.route_class, declaration.write, declaration.repeat) == (
-        "member", True, "natural",
+    declared = declaration_of(routes.already_counted)
+    assert declared is not None
+    assert (declared.route_class, declared.write, declared.repeat, declared.audit) == (
+        "member", True, "natural", CHECKED
     )  # fmt: skip
 
 
