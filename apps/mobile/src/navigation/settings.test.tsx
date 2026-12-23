@@ -24,6 +24,7 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 loadPages();
@@ -117,7 +118,7 @@ describe('Settings', () => {
 describe('a choice in Settings', () => {
   it('changes every open page at once, and a form that is open keeps every answer', async () => {
     const { app } = await open();
-    const filled = await act(() => fillForm(running.collection, FAMILY_OF_FIVE));
+    const filled = await act(() => fillForm(running.collection, running.places, FAMILY_OF_FIVE));
     expect(filled).toBe('filled');
     await press('add-household');
     await press('review-head_name');
@@ -148,6 +149,27 @@ describe('a choice in Settings', () => {
     expect(app.getPathname()).toBe('/household');
     expect(screen.getByTestId('field-head_name')).toHaveDisplayValue(typed);
     expect(running.collection.state()).toMatchObject({ answers, persons, place, atHome, page });
+  });
+
+  it('is the one that its page marks, in the words of the member', async () => {
+    const marked = (page: string) =>
+      within(screen.getByTestId(page))
+        .getAllByRole('radio', { checked: true })
+        .map(({ props }) => props['accessibilityLabel'] as string);
+    await openSettings();
+    await press('settings-theme-text-size');
+    expect(marked('settings-look-page')).toEqual(['Light', 'Normal']);
+    await press('choice-dark');
+    await press('choice-large');
+    expect(marked('settings-look-page')).toEqual(['Dark', 'Large']);
+    await backOn('settings-look-page');
+    await press('settings-language');
+    expect(marked('settings-language-page')).toEqual(['English']);
+    await press('choice-kn');
+    expect(marked('settings-language-page')).toEqual(['ಕನ್ನಡ']);
+    await backOn('settings-language-page');
+    await press('settings-theme-text-size');
+    expect(marked('settings-look-page')).toEqual(['ಗಾಢ ಬಣ್ಣ', 'ದೊಡ್ಡದು']);
   });
 
   it('in dark theme reaches the ground on which a page comes', async () => {
