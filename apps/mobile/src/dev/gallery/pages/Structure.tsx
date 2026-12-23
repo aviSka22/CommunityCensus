@@ -9,6 +9,7 @@ import {
   WarningButton,
 } from '@/design-system/components/actions/buttons';
 import { StatusPill } from '@/design-system/components/feedback/StatusPill';
+import { PhotoOrInitials } from '@/design-system/components/people/PhotoOrInitials';
 import { AppMark } from '@/design-system/components/structure/AppMark';
 import { BottomSheet } from '@/design-system/components/structure/BottomSheet';
 import { Card } from '@/design-system/components/structure/Card';
@@ -19,8 +20,10 @@ import { Questions } from '@/design-system/components/structure/Questions';
 import { StepHeader } from '@/design-system/components/structure/StepHeader';
 import { TabBar, type Tab } from '@/design-system/components/structure/TabBar';
 import { TopBar } from '@/design-system/components/structure/TopBar';
+import { useLanguage } from '@/i18n';
 
 import { Example, Kept, nothing } from '../Example';
+import { heads, nameOf } from '../family';
 
 type TabId = 'home' | 'entries' | 'team' | 'news';
 
@@ -33,6 +36,7 @@ export const SAMPLE_TABS: readonly Tab<TabId>[] = [
 
 /** The scaffold itself, `Screen`, is what this page stands in. */
 export function StructurePage() {
+  const language = useLanguage();
   return (
     <>
       <Example name="AppMark">
@@ -58,6 +62,12 @@ export function StructurePage() {
       </Example>
       <Example name="ListRow">
         <ListRow title="gallery.short" onPress={nothing} />
+        <ListRow
+          title="gallery.short"
+          detail="gallery.place"
+          leading={<PhotoOrInitials name={nameOf(heads[0], language)} />}
+          onPress={nothing}
+        />
         <ListRow
           title="gallery.long"
           detail="gallery.place"

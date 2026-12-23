@@ -55,6 +55,7 @@ export function ScreenStates({
   offlineWords,
   tooOld: isTooOld,
   notices,
+  rows,
   children,
   ...screen
 }: ScreenStatesProps) {
@@ -69,7 +70,11 @@ export function ScreenStates({
     return children;
   }
   return (
-    <Screen {...screen} strip={offline ? <OfflineStrip words={offlineWords} /> : undefined}>
+    <Screen
+      {...screen}
+      strip={offline ? <OfflineStrip words={offlineWords} /> : undefined}
+      rows={state === 'ready' ? rows : undefined}
+    >
       {tooOld === undefined ? null : (
         <Banner
           kind="waiting"

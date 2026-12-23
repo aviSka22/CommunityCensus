@@ -15,6 +15,8 @@ export interface ListRowProps {
   readonly title: Words;
   readonly detail?: Words;
   readonly icon?: IconName;
+  /** What says more than an icon could: a member's initials, or an icon in the tone of a status. */
+  readonly leading?: ReactNode;
   /** A status pill or a figure, under the words so that they keep the width. */
   readonly extra?: ReactNode;
   readonly onPress: () => void;
@@ -23,7 +25,16 @@ export interface ListRowProps {
   readonly testID?: string;
 }
 
-export function ListRow({ title, detail, icon, extra, onPress, name, testID }: ListRowProps) {
+export function ListRow({
+  title,
+  detail,
+  icon,
+  leading,
+  extra,
+  onPress,
+  name,
+  testID,
+}: ListRowProps) {
   const { color } = useAppearance();
   const spoken = useSpoken();
   return (
@@ -34,6 +45,7 @@ export function ListRow({ title, detail, icon, extra, onPress, name, testID }: L
       style={[styles.row, { borderBottomColor: color.border }]}
     >
       <View style={styles.inside}>
+        {leading}
         {icon === undefined ? null : <Icon name={icon} tone="textSecondary" />}
         <View style={styles.words}>
           <AppText words={title} />
