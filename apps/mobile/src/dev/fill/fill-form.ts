@@ -1,5 +1,5 @@
-import { pageOf, type Collection, type Page } from '@/services/collection';
-import { isBehind } from '@/services/collection/pages';
+import type { Collection, Page } from '@/services/collection';
+import { isBehind, pageOf } from '@/services/collection/pages';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
 

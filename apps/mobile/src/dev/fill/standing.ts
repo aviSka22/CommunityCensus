@@ -1,4 +1,5 @@
-import { PLACE, type CollectionState } from '@/services/collection';
+import type { CollectionState } from '@/services/collection';
+import { PLACE } from '@/services/collection/checks';
 import type { Answers } from '@/services/record-store/types';
 
 import { shortHash } from '../hash';
