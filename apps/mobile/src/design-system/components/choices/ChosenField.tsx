@@ -51,7 +51,7 @@ const styles = StyleSheet.create({
     borderRadius: shape.radius,
   },
   inside: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  // As in a row of the list: at 200 percent the longest name of a taluk needs all of the width.
+  // As in a row of the list: at 200 percent the longest Kannada name of a taluk needs the width.
   closeField: { paddingHorizontal: space.sm },
   closeInside: { gap: space.xs },
   words: { flex: 1 },

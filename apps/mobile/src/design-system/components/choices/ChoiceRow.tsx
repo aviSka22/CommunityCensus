@@ -52,7 +52,7 @@ function MarkedRow({
       <View style={[styles.inside, stacks && styles.closeInside]}>
         <Icon name={marked ? marks.on : marks.off} tone={marked ? 'brand' : 'textSecondary'} />
         <View style={styles.words}>
-          {/* A place at 200 percent: the longest name is as wide as the smallest phone lets it be. */}
+          {/* A place: at 200 percent its longest Kannada name just fits the smallest phone so. */}
           <AppText words={words} role={stacks && detail !== undefined ? 'label' : 'question'} />
           {detail === undefined ? null : <AppText words={detail} tone="textSecondary" />}
         </View>
