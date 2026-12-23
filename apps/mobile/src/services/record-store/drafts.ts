@@ -16,7 +16,8 @@ export interface Drafts {
    * given what stands on the storage, so it says what it sets, and not what it found before.
    */
   updateDraft(draftId: string, update: (content: DraftContent) => DraftContent): Promise<void>;
-  putPlace(draftId: string, place: Place): Promise<void>;
+  /** Null takes it away: another one is only half chosen. */
+  putPlace(draftId: string, place: Place | null): Promise<void>;
   /** Where the form stands, and the two things it notes that are no answers to its questions. */
   putProgress(
     draftId: string,

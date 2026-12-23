@@ -7,7 +7,7 @@ import { forget } from './consent';
 import { CLOSED, createDesk, isFull } from './desk';
 import { withHeadOnce } from './head-member';
 import { createMembers } from './members';
-import { isPage, type Page } from './pages';
+import { isPage, PAGES, type Page } from './pages';
 import { createWhere, keepPlace } from './place';
 import { createAnswering } from './questions';
 import { createReviewing } from './review';
@@ -63,16 +63,20 @@ export function createCollection(parts: CollectionParts): Collection {
       if (records === null) throw new Error('No store is open.');
       const { draft, definition } =
         (wantsNew ? null : await unfinishedIn(records)) ?? (await newIn(records));
-      const place = draft.place ?? (await remembered(records));
+      const { recordId: draftId, atHome, step, answers, persons, presets } = draft;
+      const page = isPage(step) ? step : 'meeting';
+      // It is offered up to its page. Behind that one a draft without a place has none: another one
+      // was half chosen when the form was left.
+      const isOffered = PAGES.indexOf(page) <= PAGES.indexOf('place');
+      const place = draft.place ?? (isOffered ? await remembered(records) : null);
       const lastSubCommunity = await records.lastSubCommunity();
       if (isLeft()) return set(CLOSED);
-      const { recordId: draftId, atHome, step, answers, persons, presets } = draft;
       const headId = random.uuid();
       desk.form = { records, draftId, definition, headId };
       desk.consentAt = draft.consentAt;
       desk.show({ answers, persons, presets }, { definition, atHome, place, lastSubCommunity });
       desk.act('head', withHeadOnce(headId, desk.today()));
-      desk.enter(isPage(step) ? step : 'meeting', { stage: 'form' });
+      desk.enter(page, { stage: 'form' });
     } catch (error) {
       timing.forget();
       set(isLeft() ? CLOSED : { trouble: { at: 'start', isFull: isFull(error) } });
