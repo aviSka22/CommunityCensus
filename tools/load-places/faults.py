@@ -9,6 +9,7 @@ from app.core.place_files import (
     BASE,
     PlaceList,
     RefusedPlacesError,
+    gone,
     moved,
     read_places,
     unstamped,
@@ -59,8 +60,5 @@ def _of_fixed_places(base: PlaceList, text: str, ids: Iterable[str]) -> Iterable
 def _beside(before: PlaceList, now: PlaceList) -> Iterable[str]:
     yield from moved(before, now)
     yield from unstamped(before, now)
-    stay = {area.id for area in now.areas}
-    for area in before.areas:
-        if area.id not in stay:
-            # The app carries these files, and an earlier record still shows its village.
-            yield f"{area.level} {area.name_en} ({area.id}) is gone. A row stays, as retired"
+    # The app carries these files, and an earlier record still shows its village.
+    yield from gone(before, now)

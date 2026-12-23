@@ -119,7 +119,7 @@ For completeness; the boundary files also name these.
 3. `tools/load-places/check` says what is wrong, beside the files as they were committed before. CI runs it too. Then commit.
 4. Each server takes it with `places load <list>`, a command of the image (`ops/image/entry`), or from a checkout with `tools/load-places/load <list>`. Phones get it at their next contact, and the next build of the app carries it (`tools/load-places/build-bundle`).
 
-The server refuses files that are older than what it has, and a change that is not stamped: phones would never hear of it.
+The server refuses files that are older than what it has, files that lost a row of the list that it has, and a change that is not stamped: phones would never hear of it.
 
 ## Review record
 
