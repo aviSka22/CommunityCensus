@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# The display of the oldest emulator: 320 by 640 points, as it has them without a phone's profile,
+# but of 640 by 1280 dots. Its own 320 by 640 dots were too few: Android 7 gives a flow no picture
+# of a display that was set larger than the real one, as the profile "small" of
+# apps/mobile/e2e/screens/cells.ts does.
+#
+#   tools/phone/small-display set     after the emulator was made, and before it starts
+#   tools/phone/small-display check   on the running emulator, before the first flow
+set -euo pipefail
+readonly width=640 height=1280 density=320
+
+case "${1:-}" in
+  set)
+    config="${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.avd/config.ini"
+    [[ -f "$config" ]] || { echo "small-display: there is no emulator at $config" >&2; exit 1; }
+    sed -i -E '/^hw\.lcd\.(width|height|density) *=/d' "$config"
+    printf 'hw.lcd.%s\n' "width=$width" "height=$height" "density=$density" >>"$config"
+    ;;
+  check)
+    said="$({ adb shell wm size; adb shell wm density; } 2>&1 | tr -d '\r')" || true
+    for wanted in "Physical size: ${width}x$height" "Physical density: $density"; do
+      if ! grep -qxF "$wanted" <<<"$said"; then
+        echo "small-display: the emulator did not start with the display that this job needs." >&2
+        printf 'It should say "%s", and says:\n%s\n' "$wanted" "$said" >&2
+        exit 1
+      fi
+    done
+    echo "the display is ${width} by $height dots, $density to the inch"
+    ;;
+  *)
+    echo "usage: tools/phone/small-display set|check" >&2
+    exit 2
+    ;;
+esac

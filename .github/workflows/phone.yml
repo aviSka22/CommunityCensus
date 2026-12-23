@@ -128,8 +128,10 @@ jobs:
           target: google_apis
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          pre-emulator-launch-script: tools/phone/small-display set
           script: >-
             tools/phone/each
+            'tools/phone/small-display check'
             'tools/phone/android-smoke out/android out/server'
             'tools/phone/form-flows org.example.communitycensus.preview out/android/form enrol-five-small'
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync'
