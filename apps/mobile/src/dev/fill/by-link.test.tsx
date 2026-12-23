@@ -10,6 +10,8 @@ jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('expo-network', () => mockWhole().network);
+// The page of the pictures also draws the forms of the repository, which the app's bundler finds.
+jest.mock('@/dev/form-preview/form-files');
 // What needs a phone. The lines about the store are the real ones.
 jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
 jest.mock('@/dev/self-check/toolchain/checks', () => ({
