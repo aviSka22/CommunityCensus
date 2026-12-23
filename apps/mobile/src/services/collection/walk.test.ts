@@ -16,6 +16,7 @@ import {
   fillUpTo,
   HERE,
   lastSaved,
+  openNewest,
   quiet,
   THERE,
   type App,
@@ -99,7 +100,7 @@ async function walk(seed: number, length: number): Promise<void> {
       if (isFull) return NONE;
       flow.back();
       await quiet();
-      await flow.start();
+      await openNewest(flow);
       return NONE;
     },
     people(): Keys {
@@ -134,7 +135,7 @@ async function walk(seed: number, length: number): Promise<void> {
       const { page, isChanging } = flow.state();
       world.store = { ...store };
       flow.followMember();
-      await flow.start();
+      await openNewest(flow);
       expect(flow.state().page).toBe(isChanging ? 'review' : page);
       return NONE;
     },
@@ -167,7 +168,7 @@ async function walk(seed: number, length: number): Promise<void> {
     await quiet();
     if (flow.state().stage === 'saved') {
       await expectSaved(app, stood, where);
-      await flow.addNext();
+      await flow.startNew();
       continue;
     }
     const after = answered(app);

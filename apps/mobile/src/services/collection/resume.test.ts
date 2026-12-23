@@ -3,7 +3,17 @@ import type { Answer } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
 import type { Page } from './pages';
-import { appOn, familyOf, fillPage, fillUpTo, HERE, quiet, THERE, type App } from './testing';
+import {
+  appOn,
+  familyOf,
+  fillPage,
+  fillUpTo,
+  HERE,
+  openNewest,
+  quiet,
+  THERE,
+  type App,
+} from './testing';
 
 const FAMILY = familyOf(5);
 
@@ -11,7 +21,7 @@ const FAMILY = familyOf(5);
 async function reopened(phone: PhoneFolder) {
   await quiet();
   const { flow } = await appOn(phone.twin());
-  await flow.start();
+  await openNewest(flow);
   const { stage, page, look, openCard, trouble } = flow.state();
   expect({ stage, trouble }).toEqual({ stage: 'form', trouble: null });
   return { page, look, openCard };

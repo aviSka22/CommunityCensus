@@ -13,6 +13,7 @@ import {
   fillPage,
   fillUpTo,
   lastSaved,
+  openNewest,
   problemsOf,
   quiet,
   type App,
@@ -47,7 +48,7 @@ describe('a change from Review', () => {
     await quiet();
     // The phone dies here: the answer is there, and the form opens at Review again.
     const later = await appOn(phone.twin());
-    await later.flow.start();
+    await openNewest(later.flow);
     expect(later.flow.state()).toMatchObject({ page: 'review', isChanging: false });
     expect(later.flow.state().persons[3]?.answers['study_class']).toBe('class_10');
 
@@ -242,7 +243,7 @@ describe('a hard check', () => {
       answers: { ...answers, head_name: 'Sample' },
       persons: persons.slice(1),
     }));
-    await flow.start();
+    await openNewest(flow);
     await flow.save();
     const first = idAt(app, 0);
     expect(flow.state()).toMatchObject({ stage: 'form', page: 'members', openCard: first });
@@ -382,7 +383,7 @@ it('a draft of Phase 1, which knows no persons, is finished in this form', async
 
   const app = await appOn(phone);
   const { flow, store } = app;
-  await flow.start();
+  await openNewest(flow);
   expect(flow.state()).toMatchObject({ page: 'review', answers: household });
   const [head] = flow.state().persons;
   expect(head?.answers).toEqual({
@@ -392,7 +393,7 @@ it('a draft of Phase 1, which knows no persons, is finished in this form', async
   });
   // It is the same person the next time, and the name stands once.
   await flow.close();
-  await flow.start();
+  await openNewest(flow);
   expect(flow.state().persons).toEqual([head]);
   expect((await store.listDrafts())[0]?.answers).not.toHaveProperty('head_name');
 

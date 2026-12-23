@@ -15,9 +15,16 @@ export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveF
     const { definition, headId } = form;
     const today = desk.today();
     const here = { at: code, person };
+    const question = definition.questions.find((one) => one.code === code);
+    const isOnNotice = question !== undefined && pageOf(question) === 'consent';
 
+    // What was said to the notice stands with a household that was saved (S16): its record may be
+    // with the server already, and is not taken out of the register by the form.
+    if (isOnNotice && form.baseRev > 0) return;
     if (code === definition.consent.count_question && answer === 'no') {
-      // A refusal is not written down, and a yes from before does not stay. Next then erases all.
+      // A refusal is not written down, and a yes from before does not stay. Next asks for the
+      // village, and all goes when that is confirmed.
+      desk.isTurnedBack = false;
       desk.act(here, answerTo(null, code, answer, today), answerTo(null, code, null, today));
       return;
     }
@@ -27,8 +34,7 @@ export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveF
       const isHead = headOf(persons)?.id === person;
       if (isHead ? answer !== HEAD : answer === HEAD && persons[0]?.id !== person) return;
     }
-    const question = definition.questions.find((one) => one.code === code);
-    if (question !== undefined && pageOf(question) === 'consent') noteConsent(desk);
+    if (isOnNotice) noteConsent(desk);
     const act =
       code === CORE.headName && person === null
         ? nameHead(answer, headId, today)

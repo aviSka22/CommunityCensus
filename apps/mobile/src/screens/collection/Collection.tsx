@@ -32,7 +32,7 @@ export function CollectionScreen() {
   const flow = useFlow();
   const form = useCollection();
   const offline = useOffline();
-  const { add, sheet } = useAddHousehold(() => void flow.addNext());
+  const { add, sheet } = useAddHousehold(() => void flow.startNew());
   const { stage, page, saved } = form;
   const isOver = stage === 'closed' || stage === 'saved';
 

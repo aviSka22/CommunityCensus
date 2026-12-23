@@ -13,6 +13,7 @@ export const TYPING_PAUSE_MS = 1000;
 
 export const CLOSED: CollectionState = {
   stage: 'closed',
+  drafts: [],
   page: 'meeting',
   definition: null,
   today: '',
@@ -38,6 +39,8 @@ export const keyOf = (code: string, person: string | null): string => `${person 
 export interface Form {
   readonly records: CollectionRecords;
   readonly draftId: string;
+  /** 0 for a household that was never saved, or the revision that is being changed (S16). */
+  readonly baseRev: number;
   readonly definition: FormDefinition;
   /** Of the person whom the first letter of the head's name makes. One for each form. */
   readonly headId: string;
@@ -45,11 +48,7 @@ export interface Form {
 
 type Write = (records: CollectionRecords, draftId: string) => Promise<void>;
 
-interface Waiting {
-  readonly write: () => Promise<void>;
-  /** What did not work where it fails. */
-  readonly at: 'answer' | 'decline';
-}
+const NOTHING: DraftContent = { answers: {}, persons: [] };
 
 /** What the pages of the form share: what stands on the screen, and what is not written down yet. */
 export interface Desk {
@@ -58,11 +57,19 @@ export interface Desk {
   form: Form | null;
   /** The time of the first answer to the notice. */
   consentAt: string | null;
+  /** The village was asked for the No that stands, and the member came back without confirming it. */
+  isTurnedBack: boolean;
   state(): CollectionState;
   set(change: Partial<CollectionState>): void;
   subscribe(listener: () => void): () => void;
-  /** The member can answer: not while Save runs, nor once the draft of a refusal is to go. */
+  /** The member can answer: not while Save runs, nor while the village of a refusal is asked. */
   isOpen(): boolean;
+  /**
+   * One thing at a time: whoever taps again before it is done taps nothing. Closing the form ends
+   * it too, so that nobody waits for what the member before has begun.
+   */
+  alone(does: () => Promise<void>): Promise<void>;
+  isBusy(): boolean;
   /** The answers and the people as the draft holds them. */
   content(): DraftContent;
   /** What an act makes of them, on the screen alone. */
@@ -83,10 +90,8 @@ export interface Desk {
   endTyping(question: QuestionAt): void;
   /** What is still being typed is an answer too, before anything is decided on the answers. */
   settle(): Promise<boolean>;
-  /** Closes the form. What is not on the storage yet is not waited for any more. */
+  /** Closes the form, and holds no word of it. What is not written yet is not waited for. */
   leave(change?: Partial<CollectionState>): void;
-  /** Erases the draft of a family that does not agree. False when that could not be done yet. */
-  forget(form: Form): Promise<boolean>;
   /** Shows a page: at its beginning, or at the question that `change` looks at. */
   enter(page: Page, change?: Partial<CollectionState>): void;
 }
@@ -97,15 +102,15 @@ export const isFull = (error: unknown): boolean =>
 export function createDesk(parts: CollectionParts): Desk {
   const listeners = new Set<() => void>();
   let state = CLOSED;
-  let content: DraftContent = { answers: {}, persons: [] };
+  let content = NOTHING;
   /**
    * What is not on the storage yet, in the order in which it was done. None is left out for a newer
    * one: so what the storage holds in the end is what stands on the screen, whatever was done.
    */
-  let waiting: Waiting[] = [];
+  let waiting: (() => Promise<void>)[] = [];
   let writing: Promise<boolean> = Promise.resolve(true);
-  /** The family does not agree: nothing more is answered or written until the form is closed. */
-  let isForgetting = false;
+  /** What is under way, one object for each. */
+  let underWay: object | null = null;
   /** The text that is being typed, in one field at a time: all its letters since the last pause. */
   let typing: {
     readonly what: string;
@@ -124,11 +129,11 @@ export function createDesk(parts: CollectionParts): Desk {
     writing = writing.then(async () => {
       for (let first = waiting[0]; first !== undefined; first = waiting[0]) {
         try {
-          await first.write();
+          await first();
         } catch (error) {
           // Dropped meanwhile: it is no trouble of whoever is here now.
           if (waiting[0] !== first) continue;
-          set({ trouble: { at: first.at, isFull: isFull(error) } });
+          set({ trouble: { at: 'answer', isFull: isFull(error) } });
           return false;
         }
         if (waiting[0] === first) waiting.shift();
@@ -159,10 +164,6 @@ export function createDesk(parts: CollectionParts): Desk {
     const typed = stopTyping();
     if (typed !== null) keepAct(typed.act, typed.at);
   }
-  function dropUnwritten(): void {
-    stopTyping();
-    waiting = [];
-  }
 
   /** An answer takes the problem of its own question away, and whoever goes takes theirs. */
   function showAct(what: string | null, changed: DraftContent): void {
@@ -178,13 +179,25 @@ export function createDesk(parts: CollectionParts): Desk {
     parts,
     form: null,
     consentAt: null,
+    isTurnedBack: false,
     state: () => state,
     set,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    isOpen: () => state.stage === 'form' && !isForgetting,
+    isOpen: () => state.stage === 'form',
+    async alone(does) {
+      if (underWay !== null) return;
+      const own = {};
+      underWay = own;
+      try {
+        await does();
+      } finally {
+        if (underWay === own) underWay = null;
+      }
+    },
+    isBusy: () => underWay !== null,
     content: () => content,
     today: () => dayInIndia(parts.clock.now()),
     show(now, change = {}) {
@@ -196,11 +209,12 @@ export function createDesk(parts: CollectionParts): Desk {
     },
 
     keep(write) {
-      if (desk.form === null || isForgetting) return;
+      // Of a family that does not agree nothing more is written.
+      if (desk.form === null || state.stage === 'declining') return;
       const { records, draftId } = desk.form;
       // What is still being typed came before it, also where the form goes on to another page.
       endTyping();
-      waiting.push({ write: () => write(records, draftId), at: 'answer' });
+      waiting.push(() => write(records, draftId));
       void writeDown();
     },
     act(question, act, kept = act) {
@@ -230,15 +244,13 @@ export function createDesk(parts: CollectionParts): Desk {
     },
     leave(change = {}) {
       desk.form = null;
-      isForgetting = false;
-      dropUnwritten();
+      desk.consentAt = null;
+      desk.isTurnedBack = false;
+      content = NOTHING;
+      stopTyping();
+      waiting = [];
+      underWay = null;
       set({ ...CLOSED, ...change });
-    },
-    forget({ records, draftId }) {
-      isForgetting = true;
-      dropUnwritten();
-      waiting.push({ write: () => records.forgetDeclined(draftId), at: 'decline' });
-      return writeDown();
     },
 
     enter(page, change = {}) {

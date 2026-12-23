@@ -19,7 +19,10 @@ export const PLACE = 'place';
 export const isRefused = ({ definition, answers }: CollectionState): boolean =>
   definition !== null && answers[definition.consent.count_question] === 'no';
 
-const missing = (question: string, words: TextKey): HardProblem => ({
+export const missing = (
+  question: string,
+  words: TextKey = 'check.hard.mandatory_missing',
+): HardProblem => ({
   kind: 'hard',
   code: 'mandatory_missing',
   question,
@@ -35,7 +38,7 @@ export function problemsOn(
 ): readonly HardProblem[] {
   const { definition, today, atHome, place } = state;
   if (page === 'meeting') {
-    return atHome === null ? [missing(AT_HOME, 'check.hard.mandatory_missing')] : [];
+    return atHome === null ? [missing(AT_HOME)] : [];
   }
   if (page === 'place') return place === null ? [missing(PLACE, 'place.missing')] : [];
   if (definition === null || (page === 'consent' && isRefused(state))) return [];

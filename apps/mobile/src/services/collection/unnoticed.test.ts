@@ -1,8 +1,8 @@
 /** @jest-environment node */
-import { openStoreOn } from '@/services/record-store/testing';
+import { openStoreOn, PLACE } from '@/services/record-store/testing';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
-import { appOn, familyOf, fillUpTo, lastSaved, problemsOf, quiet, type Family } from './testing';
+import { appOn, familyOf, fillUpTo, HERE, lastSaved, problemsOf, type Family } from './testing';
 
 /** What the form does, and no other test would notice if it did not: found by planted faults. */
 
@@ -36,7 +36,10 @@ it('an unfinished family is opened though a newer draft cannot be drawn by this 
   await flow.close();
   world.now = new Date(world.now.getTime() + 60_000);
   await store.createDraft(9, 'household');
+  await store.putProgress((await store.listDrafts())[0]?.recordId ?? '', { atHome: 'yes' });
   await flow.start();
+  expect(flow.state().drafts).toMatchObject([{ canOpen: false }, { canOpen: true }]);
+  await flow.resume(flow.state().drafts[1]?.id ?? '');
   expect(flow.state()).toMatchObject({
     page: 'members',
     persons: [{ answers: { relation: 'head' } }],
@@ -59,9 +62,9 @@ it('a family that said No is shown no Yes while its answers are erased', async (
   const { flow } = app;
   await fillUpTo(app, 'consent');
   flow.answer('consent_count', 'no');
-  await quiet();
+  await flow.next();
   phone.fault = FULL;
-  const going = flow.next();
+  const going = flow.decline(HERE.village_id);
   flow.answer('consent_count', 'yes');
   await going;
   flow.answer('consent_count', 'yes');
@@ -86,6 +89,7 @@ it('a refusal never erases the change of a household that is saved', async () =>
   const { recordId } = await store.createDraft(1, 'consent');
   // No screen of this build begins a change yet.
   await member.database.write((transaction) => transaction.run('UPDATE draft SET base_rev = 1'));
-  await store.forgetDeclined(recordId);
+  const refused = { trouble: 'has_saved_revision' };
+  await expect(store.decline(recordId, PLACE.village_id)).rejects.toMatchObject(refused);
   expect(await store.listDrafts()).toMatchObject([{ recordId }]);
 });

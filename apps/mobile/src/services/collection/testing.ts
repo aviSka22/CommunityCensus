@@ -153,9 +153,16 @@ const FILL: Readonly<Record<Page, (flow: Collection, family: Family) => void>> =
 export const fillPage = (flow: Collection, family = familyOf(5)): void =>
   FILL[flow.state().page](flow, family);
 
+/** Add household, and where households are unfinished the newest of them. */
+export async function openNewest(flow: Collection): Promise<void> {
+  await flow.start();
+  const [newest] = flow.state().drafts;
+  if (newest !== undefined) await flow.resume(newest.id);
+}
+
 /** From wherever the form stands up to a page. */
 export async function fillUpTo({ flow }: App, until: Page, family = familyOf(5)): Promise<void> {
-  await flow.start();
+  await openNewest(flow);
   while (flow.state().page !== until) {
     const { page } = flow.state();
     fillPage(flow, family);

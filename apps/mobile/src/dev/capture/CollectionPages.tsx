@@ -98,6 +98,7 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
   const persons = usePeople(FAMILY);
   const form: CollectionState = {
     stage: 'form',
+    drafts: [],
     page,
     definition: VERSION_1,
     today: TODAY,

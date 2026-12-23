@@ -1,7 +1,16 @@
 /** @jest-environment node */
 import { PhoneFolder } from '@/storage/node/phone';
 
-import { appOn, familyOf, fillUpTo, HERE, lastSaved, problemsOf, quiet } from './testing';
+import {
+  appOn,
+  familyOf,
+  fillUpTo,
+  HERE,
+  lastSaved,
+  openNewest,
+  problemsOf,
+  quiet,
+} from './testing';
 
 const FAMILY = familyOf(1);
 
@@ -16,7 +25,7 @@ it('a place that is half chosen is no place after the app was away either', asyn
   expect(app.flow.state().place).toBeNull();
 
   const { flow, store } = await appOn(phone);
-  await flow.start();
+  await openNewest(flow);
   expect(flow.state()).toMatchObject({ page: 'review', place: null });
   await flow.save();
   expect(await store.listRecords()).toEqual([]);
@@ -34,7 +43,7 @@ it('a place that is half chosen when Review is left is no place when it is opene
   await quiet();
   expect(flow.state()).toMatchObject({ page: 'review', place: null });
   await flow.close();
-  await flow.start();
+  await openNewest(flow);
   await flow.save();
   const placeOfRecord =
     (await store.listRecords()).length === 0 ? null : (await lastSaved(store)).place;

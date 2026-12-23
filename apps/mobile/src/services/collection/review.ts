@@ -4,10 +4,11 @@ import {
   type HardProblem,
   type SoftProblem,
 } from '@/services/form-engine';
+import { RecordStoreError } from '@/services/record-store/trouble';
 import type { FinalAnswers } from '@/services/record-store/types';
 
 import { isEmpty } from './acts';
-import { askedOn, isRefused, problemsOn, softIn } from './checks';
+import { askedOn, isRefused, missing, problemsOn, softIn } from './checks';
 import { isFull, keyOf, type Desk } from './desk';
 import { PAGES, type Page } from './pages';
 import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
@@ -28,6 +29,10 @@ const countOwn = (records: CollectionRecords): Promise<number | null> =>
     (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0),
     () => null,
   );
+
+/** The store saves no household without the yes of the family, whatever the checks here let through. */
+const isConsentMissing = (error: unknown): boolean =>
+  error instanceof RecordStoreError && error.trouble === 'consent_missing';
 
 const answerAt = ({ answers, persons }: CollectionState, { at, person }: QuestionAt) =>
   (person === null ? answers : persons.find(({ id }) => id === person)?.answers)?.[at];
@@ -128,7 +133,10 @@ export function createReviewing(desk: Desk): Reviewing {
       } catch (error) {
         if (!isHere()) return;
         timing.forget();
-        set({ stage: 'form', trouble: { at: 'save', isFull: isFull(error) } });
+        const isMissing = isConsentMissing(error);
+        set({ stage: 'form', trouble: isMissing ? null : { at: 'save', isFull: isFull(error) } });
+        // Trying again would be refused again. The question that is missing helps.
+        if (isMissing) reviewing.stopAt('consent', [missing(count)], true);
       }
     },
   };

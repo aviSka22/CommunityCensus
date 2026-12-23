@@ -16,27 +16,33 @@ import {
 } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
 
+/** What is done before a page of the form stands, or after it. */
+type NotOfAPage =
+  | ('state' | 'subscribe' | 'timing' | 'lowSpace' | 'followMember')
+  | ('start' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close');
+
 /** What every page of the form is given: what stands, and what the member can do. */
 export interface StepProps {
   readonly form: CollectionState;
-  readonly flow: Omit<
-    Collection,
-    'state' | 'subscribe' | 'timing' | 'lowSpace' | 'start' | 'addNext' | 'followMember' | 'close'
-  >;
+  readonly flow: Omit<Collection, NotOfAPage>;
   readonly offline: boolean;
 }
 
 /** What went wrong, and what was kept safe. */
 const TROUBLE: Readonly<Record<Trouble['at'], readonly [what: Words, keptSafe: Words]>> = {
   start: ['meeting.not_started', 'meeting.not_started_safe'],
+  drafts: ['drafts.unread', 'drafts.unread_safe'],
+  discard: ['drafts.not_discarded', 'drafts.not_discarded_safe'],
   answer: ['household.not_kept', 'household.not_kept_safe'],
-  decline: ['consent.not_erased', 'consent.not_erased_safe'],
+  decline: ['declined.not_noted', 'declined.not_noted_safe'],
   save: ['review.not_saved', 'review.not_saved_safe'],
 };
 const FULL: Readonly<Record<Trouble['at'], Words>> = {
   start: 'space.full_nothing_lost',
+  drafts: 'space.full_nothing_lost',
+  discard: 'drafts.not_discarded_safe',
   answer: 'space.full_earlier',
-  decline: 'consent.not_erased_safe',
+  decline: 'declined.not_noted_safe',
   save: 'space.full_draft',
 };
 

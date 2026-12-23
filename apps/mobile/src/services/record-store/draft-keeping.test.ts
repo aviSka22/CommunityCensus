@@ -39,7 +39,6 @@ const WAYS_OUT: Readonly<Record<string, Call>> = {
   },
   decline: (store, { draftId }) => store.decline(draftId, VILLAGE),
   discardDraft: (store, { draftId }) => store.discardDraft(draftId),
-  forgetDeclined: (store, { draftId }) => store.forgetDeclined(draftId),
 };
 
 /** Everything else that the store can do. A new function needs its line here. */

@@ -26,8 +26,6 @@ export interface Erasing {
   discardDraft(draftId: string): Promise<void>;
   /** Only a draft in which nothing was ever given. Says whether it is gone. */
   eraseEmptyDraft(draftId: string): Promise<boolean>;
-  /** A decline that is not counted, until the form asks for the village. */
-  forgetDeclined(draftId: string): Promise<void>;
 }
 
 const isUntouched = ({ baseRev, answers, persons, atHome, place, consentAt }: Draft): boolean =>
@@ -85,13 +83,5 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
       });
       return isGone;
     },
-    forgetDeclined: (draftId) =>
-      erasing(async (transaction) => {
-        // Never the change of a household that is saved: that one was counted.
-        const draft = await draftIn(transaction, draftId);
-        if (draft === null || draft.baseRev > 0) return false;
-        await eraseDraft(transaction, draftId);
-        return true;
-      }),
   };
 }
