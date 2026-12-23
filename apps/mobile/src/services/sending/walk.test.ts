@@ -428,6 +428,11 @@ async function begin(seed: number) {
   async function allIsWell(): Promise<void> {
     stepsLeft = Infinity;
     [way, isFull, phone.silent] = ['good', false, null];
+    if (isDead) {
+      // The last act was over already when it was ended.
+      end();
+      await start();
+    }
     await app.toFront();
     for (const member of [...MEMBERS, ANNA] as const) {
       await signIn(member);
