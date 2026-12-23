@@ -343,6 +343,8 @@ describe('the rule', () => {
         fillPage(app.flow, FAMILY);
         if (app.flow.state().page === 'place') app.flow.choosePlace(place);
         await app.flow.next();
+        // It is the family that was saved before.
+        await app.flow.passDuplicate();
       }
       await app.flow.save();
       return app.flow.state();
