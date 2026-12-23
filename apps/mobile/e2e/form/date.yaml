@@ -6,8 +6,10 @@ appId: ${APP_ID}
       id: 'day'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'day'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'day'
 - inputText: ${DAY}
 - tapOn:
     id: 'month'

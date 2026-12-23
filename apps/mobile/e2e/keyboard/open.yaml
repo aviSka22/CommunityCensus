@@ -15,8 +15,10 @@ appId: ${APP_ID}
       id: 'field-${CODE}'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'field-${CODE}'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'field-${CODE}'
 - inputText: ${TEXT}
 - assertNotVisible:
     id: 'question-error'

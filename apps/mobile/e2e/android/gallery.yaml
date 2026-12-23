@@ -13,8 +13,10 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element:
       id: 'open-actions'
-- tapOn:
-    id: 'open-actions'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'open-actions'
 - extendedWaitUntil:
     visible:
       id: 'turn-language'

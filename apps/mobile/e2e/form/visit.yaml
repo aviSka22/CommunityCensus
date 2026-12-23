@@ -8,8 +8,10 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element:
       id: 'choice-${AT_HOME}'
-- tapOn:
-    id: 'choice-${AT_HOME}'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'choice-${AT_HOME}'
 - tapOn:
     id: 'next'
 - extendedWaitUntil:

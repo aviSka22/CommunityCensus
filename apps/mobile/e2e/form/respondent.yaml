@@ -7,6 +7,18 @@ appId: ${APP_ID}
       text: '${NAME}.*'
     direction: DOWN
     timeout: 60000
+# As in ../parts/tap.yaml.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'choice-.*'
+            text: '${NAME}.*'
+          direction: DOWN
+          timeout: 60000
+          centerElement: true
 - tapOn:
     id: 'choice-.*'
     text: '${NAME}.*'

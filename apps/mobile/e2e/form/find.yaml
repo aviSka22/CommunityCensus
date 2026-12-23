@@ -7,8 +7,10 @@ appId: ${APP_ID}
       id: 'place-village'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'place-village'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'place-village'
 - tapOn:
     id: 'picker-search'
 - inputText: ${TYPED}

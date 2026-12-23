@@ -6,12 +6,16 @@ appId: ${APP_ID}
       id: 'field-relation'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'field-relation'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'field-relation'
 - scrollUntilVisible:
     element:
       id: 'choice-${OPTION}'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'choice-${OPTION}'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'choice-${OPTION}'

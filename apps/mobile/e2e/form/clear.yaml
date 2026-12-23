@@ -6,8 +6,10 @@ appId: ${APP_ID}
       id: ${FIELD}
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: ${FIELD}
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: ${FIELD}
 - eraseText: 10
 - runFlow:
     file: keyboard-away.yaml

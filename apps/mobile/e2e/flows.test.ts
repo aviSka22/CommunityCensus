@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { callOf, everyStep, namesIn, stepsIn, type Call } from './flow-file';
+import { callOf, everyStep, namesIn, stepsIn, type Call, type Step } from './flow-file';
 
 const PROGRAMS = path.resolve(__dirname, '../../../tools/phone');
 const PAGES = path.resolve(__dirname, '../app');
@@ -13,6 +13,7 @@ const filesIn = (folder: string) =>
 const FLOWS = filesIn(__dirname).filter((file) => file.endsWith('.yaml'));
 
 interface Flow {
+  readonly steps: readonly Step[];
   /** Those that stand in the file itself, also in what it gives to other flows. */
   readonly names: readonly string[];
   readonly calls: readonly Call[];
@@ -20,9 +21,10 @@ interface Flow {
 const flows = new Map<string, Flow>();
 beforeAll(async () => {
   for (const file of FLOWS) {
-    const steps = everyStep(await stepsIn(file));
+    const own = await stepsIn(file);
+    const steps = everyStep(own);
     const calls = steps.flatMap((step) => callOf(step, file) ?? []);
-    flows.set(file, { names: namesIn(steps), calls });
+    flows.set(file, { steps: own, names: namesIn(steps), calls });
   }
 });
 const allCalls = () => [...flows.values()].flatMap(({ calls }) => calls);
@@ -56,6 +58,42 @@ it('are given all that they ask for by whoever starts them', () => {
       theirs.some(({ text }) => new RegExp(`\\b${name}\\b`).test(text));
     expect({ flow, given: asks(flow).filter(isGiven) }).toEqual({ flow, given: asks(flow) });
   }
+});
+
+interface Scroll {
+  readonly element?: { readonly childOf?: { readonly id?: string } };
+  readonly centerElement?: boolean;
+}
+const told = (step: Step | undefined, command: string) =>
+  typeof step === 'object' ? step[command] : undefined;
+const scrollOf = (step: Step | undefined) => told(step, 'scrollUntilVisible') as Scroll | undefined;
+const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
+/** On the iPhone alone, directly before the tap: the page moves on until this is clear of the bar. */
+function bringsClear(step: Step | undefined, element: unknown): boolean {
+  const { when, commands } = (told(step, 'runFlow') ?? {}) as {
+    readonly when?: { readonly platform?: string };
+    readonly commands?: readonly Step[];
+  };
+  const last = scrollOf(commands?.at(-1));
+  return when?.platform === 'iOS' && last?.centerElement === true && isSame(last.element, element);
+}
+
+/** For an iPhone a thing behind the bar with Next is in sight: `parts/tap.yaml` says more. */
+it('tap nothing that they have scrolled to before it is clear of the bar', () => {
+  const bare = [...flows].flatMap(([file, { steps }]) =>
+    steps.flatMap((step, at) => {
+      const element = told(step, 'tapOn');
+      const isScrolledTo = steps
+        .slice(0, at)
+        .some((one) => isSame(scrollOf(one)?.element ?? null, element ?? undefined));
+      if (!isScrolledTo || bringsClear(steps[at - 1], element)) return [];
+      // This list goes down to the edge of the screen, and nothing lies over it.
+      if ((element as Scroll['element'])?.childOf?.id === 'picker-list') return [];
+      return [`${path.relative(__dirname, file)}: ${JSON.stringify(element)}`];
+    }),
+  );
+  expect(bare).toEqual([]);
 });
 
 /** A link to a page that is not there opens another one, and the flow waits for nothing. */

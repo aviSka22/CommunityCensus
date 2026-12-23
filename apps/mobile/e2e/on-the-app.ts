@@ -1,16 +1,19 @@
 /**
  * The whole app in a test, as the phone that `player.ts` plays the flows on. The pages, the form,
  * the store and its files are the app's own (`src/dev/whole-app.ts`), so a flow that asks for
- * something that is not there, or in another order than the app does, fails here. There is no
- * layout: that a small phone shows a thing after some scrolling, a phone has to say.
+ * something that is not there, or in another order than the app does, fails here. The Android phone
+ * has no layout: that a small one shows a thing after some scrolling, a phone has to say. The iPhone
+ * has a rough one (`iphone-layout.ts`), because there a thing can seem to be in sight and is not.
  */
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
+import { ScrollView, View } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import type { Phone } from '@/dev/phone';
 import { connect, openApp, take, tap, user } from '@/dev/whole-app';
 
-import type { Played, Thing } from './player';
+import { layOut, middleOf, SCREEN, type Layout } from './iphone-layout';
+import { partInSight, type Played, type Thing } from './player';
 
 interface Shown extends Thing {
   readonly piece: TestInstance;
@@ -65,7 +68,11 @@ const isGroup = ({ type, props }: TestInstance): boolean =>
   props['accessible'] === true ||
   props['accessibilityViewIsModal'] === true;
 
-/** What a screen reader can reach. A sheet or a list over the page leaves nothing of it in reach. */
+/** A sheet or a list over the page leaves nothing of it in reach. */
+const onTop = (): TestInstance =>
+  screen.container.queryAll(({ type }) => type === 'Modal').at(-1) ?? screen.container;
+
+/** What a screen reader can reach. */
 function inSight(): Shown[] {
   const cache = new WeakMap<TestInstance, boolean>();
   const found: Shown[] = [];
@@ -75,15 +82,63 @@ function inSight(): Shown[] {
     const inside = isGroup(piece) ? depth + 1 : depth;
     piece.children.filter(isPiece).forEach((child) => read(child, inside));
   };
-  const above = screen.container.queryAll(({ type }) => type === 'Modal').at(-1);
-  read(above ?? screen.container, 0);
+  read(onTop(), 0);
   return found;
+}
+/** What Maestro sees of it on an iPhone: all that lies on the screen, also behind a bar. */
+function onTheScreen(things: readonly Shown[], { frames }: Layout): Shown[] {
+  const framed = things.map((one) => ({ ...one, frame: frames.get(one.piece) }));
+  const isOn = ({ frame }: Shown) => frame === undefined || partInSight(frame, SCREEN) >= 0.1;
+  return framed.filter((one, at) => {
+    const after = framed.slice(at + 1);
+    const end = after.findIndex(({ depth }) => depth <= one.depth);
+    return isOn(one) || (end === -1 ? after : after.slice(0, end)).some(isOn);
+  });
+}
+/** What a component of the app has drawn. */
+function drawnBy(component: unknown): TestInstance | undefined {
+  const isIts = ({ unstable_fiber: drawn }: TestInstance) =>
+    [drawn?.return, drawn?.return?.return].some((one) => one?.stateNode === component);
+  return screen.container.queryAll(isIts).at(0);
+}
+type Moved = Map<TestInstance, number>;
+/** The app moves its page itself, to the card that opens and to the question where it goes on. */
+function letTheAppMove(moved: Moved, layout: () => Layout) {
+  const top = (component: unknown) => {
+    const piece = drawnBy(component);
+    return (piece && layout().frames.get(piece)?.top) ?? 0;
+  };
+  jest.spyOn(View.prototype, 'measureLayout').mockImplementation(function (
+    this: unknown,
+    page: unknown,
+    tell: (x: number, y: number) => void,
+  ) {
+    tell(0, top(this) - top(page));
+  } as never);
+  jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(function (
+    this: unknown,
+    { y }: { readonly y: number },
+  ) {
+    const window = drawnBy(this);
+    if (window !== undefined) moved.set(window, Math.max(0, y));
+  } as never);
+}
+/** A tap goes to the middle of a thing, whatever lies over it there. */
+function mustBeUncovered(piece: TestInstance, { frames, windows }: Layout) {
+  const frame = frames.get(piece);
+  if (frame === undefined) return;
+  for (let one = piece.parent; one !== null; one = one.parent) {
+    const window = windows.get(one);
+    if (window === undefined) continue;
+    if (middleOf(frame) < window.from) throw new Error('lies under the bar at the top');
+    if (middleOf(frame) >= window.to) throw new Error('lies behind the bar with the main button');
+  }
 }
 
 const ROUND_MS = 20;
-const rest = () =>
+const rest = (time = ROUND_MS) =>
   take(async () => {
-    await act(() => jest.advanceTimersByTimeAsync(ROUND_MS));
+    await act(() => jest.advanceTimersByTimeAsync(time));
   });
 
 export interface PlayedPhone extends Played<Shown> {
@@ -114,6 +169,10 @@ export function phoneWithTheApp(
   /** The page that the app was last asked for, while it runs. */
   let address: string | null = null;
   let down = 0;
+  /** On the iPhone: how far each page and each list has been moved. */
+  const moved: Moved = new Map();
+  const layout = () => layOut(onTop(), (one) => moved.get(one) ?? 0);
+  if (platform === 'iOS') letTheAppMove(moved, layout);
   /** The field that the keyboard writes into. */
   let field: string | null = null;
 
@@ -138,8 +197,13 @@ export function phoneWithTheApp(
     airplane: (isOn) => void (isInAirplane = isOn),
     platform,
     patience: 300,
-    look: () => Promise.resolve(isRunning ? inSight() : []),
+    height: platform === 'iOS' ? SCREEN : null,
+    async look() {
+      if (!isRunning) return [];
+      return platform === 'iOS' ? onTheScreen(inSight(), layout()) : inSight();
+    },
     async tap({ id, piece }) {
+      if (platform === 'iOS') mustBeUncovered(piece, layout());
       const isField = piece.type === 'TextInput';
       if (field !== null && field !== id) {
         // It may lie over any button. A tap beside all of them closes it, and so does another field.
@@ -149,6 +213,8 @@ export function phoneWithTheApp(
         await leave();
       }
       await tap(piece);
+      // Maestro goes on when nothing moves any more. The app moves its page two frames after a tap.
+      if (platform === 'iOS') await rest(2 * ROUND_MS);
       if (!isField) return;
       if (id === '') throw new Error('a field without an ID cannot be written into');
       field = id;
@@ -164,7 +230,15 @@ export function phoneWithTheApp(
       await fireEvent(writing(), 'submitEditing');
       await leave();
     },
-    async scroll() {
+    async scroll(direction) {
+      if (platform === 'iOS') {
+        // The finger goes from the middle nearly to the edge and rests there, so nothing runs on.
+        const by = SCREEN * 0.4 * (direction === 'DOWN' ? 1 : -1);
+        for (const [one, { most }] of layout().windows) {
+          const now = Math.min(moved.get(one) ?? 0, most);
+          moved.set(one, Math.min(Math.max(now + by, 0), most));
+        }
+      }
       // A long list draws its first rows, and the others only when it moves.
       const list = inSight().find(({ id }) => id === 'picker-list')?.piece;
       if (list === undefined) return;
@@ -196,6 +270,6 @@ export function phoneWithTheApp(
       pictures.push(name);
       return Promise.resolve();
     },
-    rest,
+    rest: () => rest(),
   };
 }

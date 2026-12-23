@@ -6,8 +6,10 @@ appId: ${APP_ID}
       id: 'card-${NUMBER}-head'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'card-${NUMBER}-head'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'card-${NUMBER}-head'
 - runFlow:
     file: type.yaml
     env:

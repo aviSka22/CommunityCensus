@@ -20,11 +20,15 @@ export interface Thing {
   readonly enabled: boolean;
   /** How far inside the others it is. What it holds follows it in the list, further inside. */
   readonly depth: number;
+  /** Where it lies, on a phone that has a layout. */
+  readonly frame?: { readonly top: number; readonly height: number } | undefined;
 }
 
 /** What stands in for a phone, with the app on it. */
 export interface Played<Its extends Thing = Thing> {
   readonly platform: 'Android' | 'iOS';
+  /** Of the screen. Null where there is no layout, and all that is there is in sight. */
+  readonly height: number | null;
   /** How often it is looked again for something that has not come yet. */
   readonly patience: number;
   /** Everything in sight, in the order of the page. */
@@ -127,6 +131,32 @@ function asWanted(given: unknown): Wanted {
   return wanted;
 }
 
+type Frame = NonNullable<Thing['frame']>;
+/** Maestro asks for the edges of the screen alone, and not for what lies over a thing. */
+export function partInSight({ top, height }: Frame, screen: number): number {
+  return Math.max(0, Math.min(top + height, screen) - Math.max(top, 0)) / height;
+}
+/** So often it moves on for `centerElement`. After that a thing may stand anywhere. */
+const TRIES = 4;
+/**
+ * Whether Maestro 2.14.0 has scrolled far enough: the thing lies within the screen, or for
+ * `centerElement` in the first seven tenths of it, on the way. It takes every `visibilityPercentage`
+ * below 100 for 0: then it is enough that the thing is there.
+ */
+function isReached(frame: Frame, screen: number, scrolling: Scrolling) {
+  const { direction, isCentred, percentage, swipes } = scrolling;
+  const part = partInSight(frame, screen);
+  if (!isCentred || part <= 0.1 || swipes > TRIES) return part >= Math.floor(percentage / 100);
+  const middle = (frame.top + frame.height / 2) / screen;
+  return direction === 'DOWN' ? middle < 0.7 : middle > 0.3;
+}
+interface Scrolling {
+  readonly direction: Direction;
+  readonly isCentred: boolean;
+  readonly percentage: number;
+  readonly swipes: number;
+}
+
 interface Condition {
   readonly platform?: string;
   readonly visible?: unknown;
@@ -139,6 +169,8 @@ interface Told {
   readonly times?: number;
   readonly element?: unknown;
   readonly direction?: Direction;
+  readonly centerElement?: boolean;
+  readonly visibilityPercentage?: number;
   readonly visible?: unknown;
   readonly notVisible?: unknown;
   readonly clearState?: boolean;
@@ -196,8 +228,17 @@ export function playerOn<Its extends Thing>(phone: Played<Its>) {
     },
     async scrollUntilVisible(given) {
       const { element, direction = 'DOWN' } = given as Told;
-      const isInSight = isThere(asWanted(element));
+      const { centerElement: isCentred = false, visibilityPercentage: percentage = 100 } =
+        given as Told;
+      const wanted = asWanted(element);
+      let swipes = 0;
+      const isInSight = async () => {
+        const [thing] = await find(wanted);
+        if (thing?.frame === undefined || phone.height === null) return thing !== undefined;
+        return isReached(thing.frame, phone.height, { direction, isCentred, percentage, swipes });
+      };
       const further = async () => {
+        swipes += 1;
         await phone.scroll(direction);
         await phone.rest();
       };

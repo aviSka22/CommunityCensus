@@ -6,6 +6,9 @@ appId: ${APP_ID}
       id: 'field-${CODE}'
     direction: DOWN
     timeout: 60000
+    # Any part of it. A question with 27 answers is higher than the screen, and an iPhone tells its
+    # whole frame, which never lies within the screen. Android leaves out what is not in sight.
+    visibilityPercentage: 1
 - assertNotVisible:
     id: 'choice-.*'
     childOf:

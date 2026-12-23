@@ -6,8 +6,10 @@ appId: ${APP_ID}
       id: 'resume-${NUMBER}'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'resume-${NUMBER}'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'resume-${NUMBER}'
 - extendedWaitUntil:
     visible:
       id: 'step-${PAGE}'
