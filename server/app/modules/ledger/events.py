@@ -15,6 +15,8 @@ class EventType:
 
 _EVENT_TYPES = (
     EventType("audit.checkpoint", has_subject=False),
+    # A held household enters the counts (S17). Its source is a row of household_release.
+    EventType("household.released", has_subject=True),
     EventType("submission.received", has_subject=True),
 )
 
