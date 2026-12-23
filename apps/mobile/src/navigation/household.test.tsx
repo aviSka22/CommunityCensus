@@ -553,6 +553,26 @@ describe('a family that does not agree', () => {
     expect(screen.queryByTestId('nothing-stored')).toBeNull();
   });
 
+  it('is met at the notice again after its No was cut off, and nothing else of it is shown', async () => {
+    const { phone, app: ended } = await openAtReview();
+    await press('review-consent_count');
+    await answer('consent_count', 'no');
+    await ended.unmount();
+    const { app } = await openHome(phone);
+    await press('add-household');
+    // Whose draft it is stands in the list alone, and it opens on the notice.
+    expect(within(screen.getByTestId('draft-1')).getByText('Step 1 of 5')).toBeOnTheScreen();
+    await press('resume-1');
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    expect(screen.queryByText(HEAD)).toBeNull();
+    await answer('consent_count', 'no');
+    await press('next');
+    await press('confirm');
+    expect(app.getPathname()).toBe('/');
+    expect(await stored()).toEqual({ drafts: 0, records: 0 });
+    expect(await records().declinedTally()).toEqual([{ villageId: VILLAGE_ID, count: 1 }]);
+  });
+
   it('is asked about on the way out too, when the member goes away by Back', async () => {
     const { app } = await openAtReview();
     await press('review-consent_count');
