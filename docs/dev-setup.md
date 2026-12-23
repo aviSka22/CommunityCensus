@@ -85,6 +85,8 @@ tools/fault-injection/run --here tools/fault-injection/suite/receipts.test.ts
 ops/compose/stack down
 ```
 
+To see a phone let go of a household's details, a test server has to say that it is in an off-site copy. `SECURED_STANDIN_ENABLED=true tools/ops/standin-marker --up-to <ledger number>` says so without a copy, with the server's other settings beside it; the phone does it seven days of the server's time later.
+
 A kill test prints its seed; `KILL_SEED=<number>` before the command makes the same kills again. `tools/fixtures/replay` asks today's server what the app of every earlier phase asked.
 
 With an emulator or a phone on `adb` and a test build on it, the same is tried through the app itself. The app has to be built with `API_BASE_URL=https://localhost:8443` and with the authority and the receipt key that the first command makes; `tools/phone/job-server` says how (**not run there**):

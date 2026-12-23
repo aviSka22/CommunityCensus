@@ -90,8 +90,17 @@ _ACTIONS = (
     Action("household.already_counted_checked", {"counted": Kind.FLAG}),
     # Never the number, nor its hash: the reason says what was wrong.
     Action("household.already_counted_refused"),
+    # A copy of this epoch ends with an entry that the ledger does not have any more.
+    Action("ledger.behind_copy", {"ledger_no": Kind.NUMBER, "ledger_epoch": Kind.NUMBER}),
     # A phone showed the receipt of an entry of this epoch that the server does not have.
     Action("ledger.behind_phone", {"ledger_no": Kind.NUMBER, "ledger_epoch": Kind.NUMBER}),
+    # The first entry that does not fit the one before it.
+    Action("ledger.chain_break", {"ledger_no": Kind.NUMBER}),
+    # After a restore. "put_back" counts the earlier instructions that the restore had removed.
+    Action(
+        "ledger.epoch_raised",
+        {"ledger_epoch": Kind.NUMBER, "floor": Kind.NUMBER, "put_back": Kind.NUMBER},
+    ),
     Action("member.created"),
     Action("member.language_changed", {"from": Kind.CODE, "to": Kind.CODE}),
     Action("ops.used", {"command": Kind.CODE}),
@@ -108,6 +117,16 @@ _ACTIONS = (
             "retired": Kind.NUMBER,
             "aliases_added": Kind.NUMBER,
             "aliases_retired": Kind.NUMBER,
+        },
+    ),
+    # The last one is false when the audit trail itself does not fit its checkpoints.
+    Action(
+        "reconciliation.difference",
+        {
+            "unmatched_receipts": Kind.NUMBER,
+            "wrong_submissions": Kind.NUMBER,
+            "files": Kind.NUMBER,
+            "checkpoints_ok": Kind.FLAG,
         },
     ),
     Action(

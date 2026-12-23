@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+import uuid
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -21,6 +22,9 @@ from app.core.ops.restore import RestoreVerify
 from app.core.ops.runs import Run
 from app.core.ops.status import read_status
 from app.core.settings import ConfigTable
+from app.modules.sync.receipts import ReceiptSigner
+from app.modules.sync.reconcile import last_run, reconcile
+from app.modules.sync.resend import REASONS, RefusedError, raise_epoch, record_restore
 
 _FAILED = 1
 _REFUSED = 2
@@ -58,6 +62,41 @@ def _tell(run: Run) -> int:
     return 0 if run.verified else _FAILED
 
 
+def _record_restore(asked: argparse.Namespace, settings: CommandSettings, engine: Engine) -> int:
+    if settings.offsite_bucket is None:
+        return _no_store()
+    return _tell(record_restore(engine, settings, asked.manifest))
+
+
+def _raise_epoch(asked: argparse.Namespace, settings: CommandSettings, engine: Engine) -> int:
+    if settings.offsite_bucket is None:
+        return _no_store()
+    signer = ReceiptSigner(settings.receipt_signing_key)
+    raised = raise_epoch(engine, settings, signer, restore_id=asked.restore, reason=asked.reason)
+    told = {"ledger_epoch": raised.ledger_epoch, "floor": raised.floor}
+    sys.stdout.write(json.dumps(told) + "\n")
+    return 0
+
+
+def _reconcile(_asked: argparse.Namespace, _settings: CommandSettings, engine: Engine) -> int:
+    run = reconcile(engine)
+    _tell_last_run(engine)
+    return 0 if run.result == "balanced" else _FAILED
+
+
+def _show_reconciliation(
+    _asked: argparse.Namespace, _settings: CommandSettings, engine: Engine
+) -> int:
+    _tell_last_run(engine)
+    return 0
+
+
+def _tell_last_run(engine: Engine) -> None:
+    with transaction(engine) as db:
+        run = last_run(db)
+    sys.stdout.write(json.dumps(run, indent=1, default=str) + "\n")
+
+
 def _status(_asked: argparse.Namespace, settings: CommandSettings, engine: Engine) -> int:
     status = read_status(engine, pools=settings.db_pool_api + settings.db_pool_worker)
     sys.stdout.write(json.dumps(status, indent=1) + "\n")
@@ -67,8 +106,12 @@ def _status(_asked: argparse.Namespace, settings: CommandSettings, engine: Engin
 # The name that the audit trail keeps, and the code that runs.
 _COMMANDS: Mapping[str, Command] = {
     "backup_nightly_copy": _nightly_copy,
+    "reconcile_run": _reconcile,
+    "reconcile_show": _show_reconciliation,
     "restore_verify": _restore_verify,
     "status": _status,
+    "sync_raise_epoch": _raise_epoch,
+    "sync_record_restore": _record_restore,
 }
 
 
@@ -92,6 +135,30 @@ def _options() -> argparse.ArgumentParser:
         help="the empty database, with its admin account; the password comes from PGPASSWORD",
     )  # fmt: skip
     verify.set_defaults(runs="restore_verify")
+    # After a restore of the server's own database, with the API and the worker stopped, first the
+    # one and then the other (sync-protocol.md section 10).
+    sync = areas.add_parser("sync").add_subparsers(dest="what", required=True)
+    record = sync.add_parser(
+        "record-restore", help="write down where the restored ledger ends, from the copy's manifest"
+    )
+    record.add_argument("--manifest", required=True, metavar="KEY")
+    record.set_defaults(runs="sync_record_restore")
+    epoch = sync.add_parser(
+        "raise-epoch", help="begin a new epoch, so that phones send again what the restore lost"
+    )
+    epoch.add_argument(
+        "--restore", required=True, type=uuid.UUID, metavar="ID",
+        help="the run that record-restore printed",
+    )  # fmt: skip
+    epoch.add_argument("--reason", required=True, choices=REASONS)
+    epoch.set_defaults(runs="sync_raise_epoch")
+    reconciliation = areas.add_parser("reconcile").add_subparsers(dest="what", required=True)
+    reconciliation.add_parser(
+        "run", help="compare submissions, receipts, ledger and phones now, as every night"
+    ).set_defaults(runs="reconcile_run")
+    reconciliation.add_parser("show", help="what the last comparison found, as JSON").set_defaults(
+        runs="reconcile_show"
+    )
     settings = areas.add_parser("settings").add_subparsers(dest="what", required=True)
     settings.add_parser(
         "check", help="name each setting that is missing or wrong; touches nothing"
@@ -117,6 +184,9 @@ def main() -> int:
             with transaction(engine) as db:
                 audit.write(db, "ops.used", detail={"command": asked.runs})
             return _COMMANDS[asked.runs](asked, settings, engine)
+    except RefusedError as error:
+        sys.stderr.write(f"{error}\n")
+        return _REFUSED
     except SQLAlchemyError as error:
         # The driver's own text can hold the address, so only its kind is said.
         sys.stderr.write(f"The database does not answer or refuses ({type(error).__name__}).\n")

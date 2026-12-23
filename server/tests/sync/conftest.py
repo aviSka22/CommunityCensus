@@ -5,6 +5,7 @@ import base64
 import json
 import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -257,28 +258,14 @@ class SyncWorld:
         return bool(answer["key_id"] == key_id_of(self.public_key))
 
     def lose_after(self, floor: int) -> None:
-        """What the server took in after this entry is gone, and nobody tells it (a failover)."""
-        self.without_guards(
-            *(
-                f"DELETE FROM {table} WHERE ledger_no > %(floor)s"
-                for table in (
-                    "submission", "receipt_log", "person_version", "household_version",
-                    "household_release", "ledger_entry",
-                )
-            ),
-            "DELETE FROM person WHERE id NOT IN (SELECT person_id FROM person_version)",
-            "DELETE FROM household WHERE id NOT IN (SELECT household_id FROM household_version)",
-            "UPDATE household SET (status, hold_reason, version, ledger_no) = ("
-            " SELECT data ->> 'status', data ->> 'hold_reason', version, ledger_no"
-            " FROM household_version WHERE household_id = household.id"
-            " ORDER BY version DESC LIMIT 1)",
-            "UPDATE ledger_head SET (last_no, last_entry_hash) = ("
-            " SELECT ledger_no, entry_hash FROM ledger_entry WHERE ledger_no = %(floor)s)",
-            floor=floor,
-        )  # fmt: skip
+        lose_after(self.database, floor)
 
     def raise_epoch(self, floor: int) -> int:
-        """As ``ops/sync/raise-epoch`` leaves it after a restore whose head was ``floor``."""
+        """What phones see of a restore whose head was ``floor``, without a restore.
+
+        ``test_raise_epoch.py`` has the real one. This adds no entry to the ledger, so a test can
+        go on counting.
+        """
         (epoch,) = self.one("SELECT epoch + 1 FROM ledger_head")
         issued_at = datetime.now(UTC)
         signed = self.app.state.receipt_signer.resend(
@@ -287,18 +274,60 @@ class SyncWorld:
         self.as_admin(
             "INSERT INTO resend_instruction"
             " (ledger_epoch, floor, issued_at, reason_code, key_id, signature)"
-            " VALUES (%s, %s, %s, 'restore', %s, %s)",
+            " VALUES (%s, %s, %s, 'restored_from_copy', %s, %s)",
             epoch, floor, issued_at, signed.key_id, signed.signature,
         )  # fmt: skip
         self.without_guards("UPDATE ledger_head SET epoch = %(epoch)s", epoch=epoch)
         return int(epoch)
 
     def without_guards(self, *statements: str, **given: object) -> None:
-        """What no login of the server may do."""
-        with psycopg.connect(self.database.admin) as admin:
-            admin.execute("SET session_replication_role = replica")
-            for statement in statements:
-                admin.execute(statement.encode(), given)
+        without_guards(self.database, *statements, **given)
+
+
+def without_guards(database: CensusDatabase, *statements: str, **given: object) -> None:
+    """What no login of the server may do."""
+    with psycopg.connect(database.admin) as admin:
+        admin.execute("SET session_replication_role = replica")
+        for statement in statements:
+            admin.execute(statement.encode(), given)
+
+
+def lose_after(database: CensusDatabase, floor: int) -> None:
+    """What the server took in after this entry is gone, and nobody tells it (a failover)."""
+    without_guards(
+        database,
+        *(
+            f"DELETE FROM {table} WHERE ledger_no > %(floor)s"
+            for table in (
+                "submission", "receipt_log", "person_version", "household_version",
+                "household_release", "ledger_entry",
+            )
+        ),
+        "DELETE FROM person WHERE id NOT IN (SELECT person_id FROM person_version)",
+        "DELETE FROM household WHERE id NOT IN (SELECT household_id FROM household_version)",
+        "UPDATE household SET (status, hold_reason, version, ledger_no) = ("
+        " SELECT data ->> 'status', data ->> 'hold_reason', version, ledger_no"
+        " FROM household_version WHERE household_id = household.id"
+        " ORDER BY version DESC LIMIT 1)",
+        "UPDATE ledger_head SET (last_no, last_entry_hash) = ("
+        " SELECT ledger_no, entry_hash FROM ledger_entry WHERE ledger_no = %(floor)s)",
+        floor=floor,
+    )  # fmt: skip
+
+
+@contextmanager
+def world_on(
+    database: CensusDatabase,
+    settings: Settings,
+    engine: Engine,
+    file_store: FileStore,
+    log: LogCapture,
+) -> Iterator[SyncWorld]:
+    """A server that runs on this database, and nobody signed in yet."""
+    app = create_app(settings, file_store=file_store)
+    key = public_half(receipt_key(settings.receipt_signing_key))
+    with TestClient(app) as client:
+        yield SyncWorld(app, client, engine, database, key, log)
 
 
 @pytest.fixture
@@ -313,10 +342,7 @@ def sync_world(
     searched for what the phones hold and for what the families said.
     """
     load_form(database)
-    app = create_app(database_settings, file_store=file_store)
-    key = public_half(receipt_key(database_settings.receipt_signing_key))
-    with TestClient(app) as client:
-        world = SyncWorld(app, client, engine, database, key, log_capture)
+    with world_on(database, database_settings, engine, file_store, log_capture) as world:
         world.senders = [world.sender(number) for number in range(MEMBERS)]
         yield world
         secret = {word for sender in world.senders for word in (sender.token, sender.credential)}

@@ -3,6 +3,8 @@
 import json
 import os
 import sys
+import uuid
+from typing import Any
 
 import pytest
 from sqlalchemy import Engine, text
@@ -13,6 +15,7 @@ from app.core.ops.status import read_status
 from migrations.upgrade import known_revisions
 from tests.conftest import STARTING_ENVIRONMENT
 from tests.databases import CensusDatabase
+from tests.sync.offsite import OFFSITE
 
 OPERATOR = "synthetic.operator"
 
@@ -105,3 +108,51 @@ def test_a_database_out_of_reach_is_said_without_its_address(
     assert "does not answer" in said.err
     assert hidden not in said.err + said.out
     assert "127.0.0.1" not in said.err + said.out
+
+
+@pytest.mark.parametrize(
+    ("words", "why"),
+    [
+        (("record-restore", "--manifest", "nightly/test/none"), "does not answer or refuses"),
+        (
+            ("raise-epoch", "--restore", str(uuid.uuid4()), "--reason", "restored_from_copy"),
+            "There is no record of this restore.",
+        ),
+    ],
+)
+def test_a_refusal_after_a_restore_is_told_in_a_sentence(
+    database: CensusDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    words: tuple[str, ...],
+    why: str,
+) -> None:
+    """What the two commands do is in ``tests/sync`` and ``tests/recovery``."""
+    address = {"DATABASE_URL_APP": database.app}
+    assert run(monkeypatch, "sync", *words, **address, **OFFSITE) == 2
+    assert why in capsys.readouterr().err
+    assert run(monkeypatch, "sync", *words, **address) == 2
+    assert "OFFSITE_BUCKET" in capsys.readouterr().err
+
+
+def test_the_nightly_comparison_by_command(
+    database: CensusDatabase,
+    engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def said(word: str) -> tuple[int, dict[str, Any] | None]:
+        code = run(monkeypatch, "reconcile", word, DATABASE_URL_APP=database.app)
+        return code, json.loads(capsys.readouterr().out)
+
+    assert said("show") == (0, None)
+    code, balanced = said("run")
+    assert balanced is not None
+    assert (code, balanced["result"], balanced["head_no"]) == (0, "balanced", 0)
+    # These are in the ledger, but nobody ever got a receipt for them.
+    append_submissions(engine, seed=1, count=3)
+    code, differs = said("run")
+    assert differs is not None
+    assert (code, differs["result"]) == (1, "difference")
+    assert differs["totals"]["unmatched_receipts"] == 3
+    assert said("show") == (0, differs)

@@ -9,20 +9,11 @@ from app.core import audit
 from app.core.actor import SYSTEM, acting_as
 from app.modules.sync.checkin.part import CheckIn, Part
 from app.modules.sync.checkin.report import ShownReceipt
+from app.modules.sync.pause import begin_pause
 from app.modules.sync.receipts import HeldRecord, Receipt
 
 _STORED = text("""
     SELECT record_id, rev, payload_hash FROM submission WHERE record_id = ANY(:record_ids)
-""")
-# Many phones can find the same loss in one moment: whoever holds the row is changing it. And the
-# loss may be told while they look, by a new epoch, after which nothing would take the pause back.
-_PAUSE_MARKERS = text("""
-    UPDATE config SET value = 'true', updated_at = now(), updated_by = 'checkin'
-    WHERE key = (
-        SELECT key FROM config WHERE key = 'markers_paused' AND value = 'false'
-        FOR UPDATE SKIP LOCKED
-    ) AND (SELECT epoch FROM ledger_head WHERE id = 1) = :epoch
-    RETURNING key
 """)
 
 
@@ -87,7 +78,7 @@ def _pause_markers(check_in: CheckIn, lost: list[ShownReceipt]) -> None:
     proof = next((receipt for receipt in shown if check_in.signer.gave(receipt)), None)
     if proof is None:
         return
-    if check_in.db.execute(_PAUSE_MARKERS, {"epoch": epoch}).one_or_none() is None:
+    if not begin_pause(check_in.db, epoch=epoch, by="checkin"):
         return
     with acting_as(SYSTEM):
         audit.write(

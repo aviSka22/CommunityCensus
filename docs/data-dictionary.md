@@ -78,10 +78,10 @@ Rights: SELECT, INSERT
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `ledger_no` | bigint | no | 1, 2, 3 … without a gap |
-| `epoch` | integer | no | Raised after a restore that moved the head back (S17) |
-| `event_type` | text | no | `submission.received`, `household.released` (S17) or `audit.checkpoint`; later stages add theirs |
-| `subject_id` | uuid | yes | The household. Empty for a checkpoint. |
-| `content_hash` | text | no | Hash of what the entry is about |
+| `epoch` | integer | no | Raised after a restore that moved the head back, with the first entry that is written then (S17) |
+| `event_type` | text | no | `submission.received`, `household.released` (S17), `ledger.epoch_raised` (S17) or `audit.checkpoint`; later stages add theirs |
+| `subject_id` | uuid | yes | The household. Empty for a checkpoint and for a new epoch. |
+| `content_hash` | text | no | Hash of what the entry is about: of a submission its `payload_hash`, of a checkpoint and of a release see below, of a new epoch the hash of the signed text of its instruction (`resend_instruction`) |
 | `previous_hash` | text | no | `entry_hash` of the entry before; 64 zeros for the first |
 | `entry_hash` | text | no | See "The two hash rules" |
 | `actor_type` | text | no | `member`, `system` or `technical` |
@@ -613,7 +613,7 @@ The places have two (S14): `places_list_id`, which only the loader of the places
 
 S15 has two: `already_counted_daily_limit` (40), and `location_try_seconds` (60), which no route sends: the app has the number itself.
 
-The check-in has eight (S17). For each platform `app.<platform>.min_collect_build` (0), the lowest build that may begin a new household, and `app.<platform>.min_collect_now` (false), which makes it hold without the days of grace. `checkin.status_page` (200) is the most later statuses in one answer. `checkin.trim_days` (7) and `checkin.trim_cap` (500) are never lowered, because a phone that has not heard of them goes by these two numbers. `markers_paused` (false) stops every new secured marker; a check-in sets it when a phone shows the receipt of an entry that this server does not have.
+The check-in has eight (S17). For each platform `app.<platform>.min_collect_build` (0), the lowest build that may begin a new household, and `app.<platform>.min_collect_now` (false), which makes it hold without the days of grace. `checkin.status_page` (200) is the most later statuses in one answer. `checkin.trim_days` (7) and `checkin.trim_cap` (500) are never lowered, because a phone that has not heard of them goes by these two numbers. `markers_paused` (false) stops the secured markers: none is published, and no phone is told an older one. A check-in sets it when a phone shows the receipt of an entry that this server does not have, and `sync.publish_marker` when the ledger has lost the last entry of the newest copy or of the newest marker. Only `ops/sync/raise-epoch` ends it.
 
 A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
 
@@ -653,7 +653,7 @@ Rights: SELECT, INSERT, UPDATE
 | `enabled` | boolean | no | |
 | `last_slot` | timestamp with time zone | yes | The slot last queued, so none is queued twice |
 
-`sync.publish_marker` runs every 900 seconds and `sync.reconcile` daily at 03:00 Indian time, after the nightly copy (S17).
+`sync.publish_marker` runs every 900 seconds, and does nothing as long as the newest copy has its marker. `sync.reconcile` runs daily at 03:00 Indian time, after the nightly copy (S17).
 
 The row `backup.nightly_copy` (S03) runs daily at 01:30 Indian time. The worker switches it on or off when it starts: on where `OFFSITE_BUCKET` is set.
 
@@ -666,14 +666,14 @@ Rights: SELECT, INSERT
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `id` | uuid | no | The run, as in the object keys and the manifest |
-| `kind` | text | no | `nightly_copy` or `restore_verify`; S44 adds more |
+| `kind` | text | no | `nightly_copy`; `restore_verify`; `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
 | `environment` | text | no | `development`, `test` or `live` |
 | `started_at` | timestamp with time zone | no | |
 | `finished_at` | timestamp with time zone | no | |
 | `result` | text | no | `verified` or `failed` |
-| `checksum` | text | yes | SHA-256 of the stored, encrypted file. Empty when the run failed before it was stored |
+| `checksum` | text | yes | SHA-256 of the stored, encrypted file, also where that is the copy that was restored. Empty when the run failed before it was stored |
 | `manifest_key` | text | yes | Where the manifest lies in the off-site store. Empty when none was written |
-| `detail` | jsonb | no | Codes, numbers and hashes only. Of a failed run: `step` and `code`. Of a verified copy: `ledger_epoch`, `highest_ledger_no` and `highest_entry_hash` of its last entry; `compared_up_to`, the number up to which every entry and every record was read out of the copy's own file and found right (S17); `dump_bytes`. Of a restore check: what it compared |
+| `detail` | jsonb | no | Codes, numbers and hashes only. Of a failed run: `step` and `code`. Of a verified copy: `ledger_epoch`, `highest_ledger_no` and `highest_entry_hash` of its last entry; `compared_up_to`, the number up to which every entry and every record was read out of the copy's own file and found right (S17); `dump_bytes`. Of a restore check: what it compared. Of a restore: the same first three, as the copy's manifest has them |
 
 ### `already_counted_check`
 
@@ -740,7 +740,7 @@ Rights: SELECT, INSERT
 
 ### `secured_marker`
 
-Up to where the ledger is in an off-site copy that was read back, signed (S17, ADR-0022). Added only.
+Up to where the ledger is in an off-site copy that was read back and compared, signed (S17, ADR-0022). `sync.publish_marker` adds one for each night's copy, and on a test server `tools/ops/standin-marker` adds one by hand. Added only.
 
 Rights: SELECT, INSERT
 
@@ -748,16 +748,16 @@ Rights: SELECT, INSERT
 | --- | --- | --- | --- |
 | `id` | uuid | no | |
 | `ledger_epoch` | integer | no | Unique together with the next two |
-| `secured_up_to` | bigint | no | The highest ledger number in the copy |
-| `source` | text | no | `offsite`, or `standin` where no real copy stands behind it: development and test only |
-| `backup_run_id` | uuid | yes | `backup_run`. Never empty for `offsite` |
+| `secured_up_to` | bigint | no | The highest ledger number in the copy, which holds everything up to it |
+| `source` | text | no | `offsite`: from a store of which a person has said that a copy came back out of it (`OFFSITE_STORE_VERIFIED`). `standin`: development and test only |
+| `backup_run_id` | uuid | yes | `backup_run`: the copy. Empty only for a `standin` that was added by hand |
 | `published_at` | timestamp with time zone | no | |
 | `key_id` | text | no | As in `receipt_log`, like the next |
 | `signature` | text | no | Over the text `census-secured-v1` |
 
 ### `resend_instruction`
 
-One for each restore: what it left, signed (S17, PA-25). Phones send again what they hold above the floor. Each is kept in the off-site store too. Added only.
+One for each restore: what it left, signed (S17, PA-25). Phones send again what they hold above the floor. Each is kept in the off-site store too, as `resend/<environment>/<epoch>.json`, and written there first. A restore takes the rows above it away: the next raise puts them back from there, so that a phone which missed several restores hears of each. Added only.
 
 Rights: SELECT, INSERT
 
@@ -767,13 +767,13 @@ Rights: SELECT, INSERT
 | `ledger_epoch` | integer | no | The epoch that began with it: 2 or more, each once only |
 | `floor` | bigint | no | The last entry that the restore left |
 | `issued_at` | timestamp with time zone | no | |
-| `reason_code` | text | no | |
+| `reason_code` | text | no | `restored_from_copy`, `restored_to_time` or `failover_lost_entries` |
 | `key_id` | text | no | As in `receipt_log`, like the next |
 | `signature` | text | no | Over the text `census-resend-v1` |
 
 ### `reconciliation_run`
 
-What the nightly comparison found (S17). Counts, numbers and IDs only. Added only.
+What the nightly comparison found (S17). Counts, numbers and IDs only. Each list names the first 1,000, and `totals` says how many there are. Added only.
 
 Rights: SELECT, INSERT
 
@@ -785,11 +785,11 @@ Rights: SELECT, INSERT
 | `result` | text | no | `balanced`, `difference` or `failed`. Only a run whose three checks passed is `balanced` |
 | `ledger_epoch` | integer | no | Where the ledger stood, with the next |
 | `head_no` | bigint | no | |
-| `totals` | jsonb | no | |
-| `device_differences` | jsonb | no | |
-| `phone_differences` | jsonb | no | |
-| `store_events` | jsonb | no | |
-| `lost_above_floor` | jsonb | no | |
+| `totals` | jsonb | no | Of the whole server: `submissions`, `receipts` and `entries`, which are equal. Of the lists: `unmatched_receipts`, `wrong_submissions`, `phone_files`, `store_events`, `phones_with_losses` |
+| `device_differences` | jsonb | no | A record that is not the same in the three places: `ledger_no`, `device_id` where one is known, and `what`: `no_receipt`, `no_submission`, `other_receipt` or `wrong_submission` (it is not the one of its entry, or its bytes have changed) |
+| `phone_differences` | jsonb | no | A file of a phone that says more than the server knows: `device_id`, `file_no`; `receipted`, what the phone counts as received, held, secured and trimmed; `issued`, the receipts that it was given; `lost`, the households that it reported as lost by a restore; `unknown_receipt`, its newest receipt when the server has not given it |
+| `store_events` | jsonb | no | What phones reported since the last run: `device_id`, `kind`, `reason` for a file that did not open, `how_many` |
+| `lost_above_floor` | jsonb | no | The households that a restore lost and that a phone can no longer send, reported since the last run: `device_id`, `record_ids` |
 | `chain_ok` | boolean | yes | This and the next two are empty for a check that a failed run did not reach |
 | `submissions_ok` | boolean | yes | |
 | `checkpoints_ok` | boolean | yes | |

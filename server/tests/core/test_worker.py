@@ -208,6 +208,7 @@ def test_a_schedule_that_is_off_queues_nothing(engine: Engine) -> None:
 def test_the_loop_runs_what_is_scheduled_and_stops_when_told(
     engine: Engine, settings: Settings
 ) -> None:
+    scheduled = ["audit.checkpoint", "ops.retention", "sync.publish_marker", "sync.reconcile"]
     stop = threading.Event()
     loop = threading.Thread(
         target=Worker(engine, ConfigTable(engine), handlers(settings)).run_until, args=[stop]
@@ -219,11 +220,11 @@ def test_the_loop_runs_what_is_scheduled_and_stops_when_told(
                 done = db.execute(
                     text("SELECT kind FROM job WHERE state = 'done' ORDER BY kind")
                 ).scalars().all()  # fmt: skip
-            if len(done) == 2:
+            if len(done) == len(scheduled):
                 break
             stop.wait(0.1)
     finally:
         stop.set()
         loop.join(10)
     assert not loop.is_alive()
-    assert done == ["audit.checkpoint", "ops.retention"]
+    assert done == scheduled

@@ -102,6 +102,14 @@ The phone checks in this order (`services/sync/receipt-check.ts`), stops at the 
 - **A release** is `release(...)` in `release.py`: source row, ledger entry and new version in the caller's transaction, the last thing in it. Its hash is taken over the source row, by a text that never changes (PA-51).
 - **In tests** `sender.check_in(...)` reports and gives the answer, `world.lose_after(number)` takes the last entries away as a bad failover does, and `world.raise_epoch(floor=number)` leaves what a restore leaves.
 
+**Markers, restores and the nightly comparison (S17)** are `markers.py`, `pause.py`, `resend.py` and `reconcile.py` in `server/app/modules/sync/`.
+
+- **A marker** comes from `publish_newest`, and names the last entry of the newest copy or nothing. Whatever does not fit is a `NoMarkerError` with a code, for a person to look at; an older copy never takes its place. On a test server `tools/ops/standin-marker` makes one without a copy.
+- **The pause** begins only on a proof that the ledger lost an entry of its own epoch (`begin_pause`), and only a new epoch ends it. Until then no marker is made, and no phone is told one.
+- **After a restore** `record_restore` writes down where the ledger ends, and `raise_epoch` does the rest: the object in the off-site store first, then everything else in one transaction. It refuses, in a sentence, whatever it cannot prove. A new reason is a word in `REASONS`.
+- **The comparison** reads only the totals and the chain whole. A new check begins behind the last run that found it right (`_EARLIER_RUNS`), names the first 1,000 differences and counts them all. `on_reconciliation_result` is the one place where a result leads to something.
+- **In tests** `Copies` (`server/tests/sync/offsite.py`) makes the row, the manifest and the store of a copy, and `SyntheticStore` refuses or keeps something else when it is told to. With real programs and a real store: `tests/recovery/test_marker_and_resend.py`.
+
 **Failures on purpose (S09).** A server fails when it is told to (`server/app/modules/sync/faults.py`), and `tools/fault-injection/` runs the app's own store and sender against it.
 
 - **The switches** and their route `PUT` and `DELETE /v1/test/faults` exist only where `FAULT_SWITCHES_ENABLED` is true, and live refuses to start with that. They change the answer that a phone gets, never what is stored. They stand in one row of `config`, because every process of a server has to see the same ones, and each request that sends records uses one up.

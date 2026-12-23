@@ -12,6 +12,7 @@ from sqlalchemy import event, text
 from app.core.actor import Actor
 from app.core.db import transaction
 from app.modules.sync.checkin.parts import releases
+from app.modules.sync.pause import begin_pause, end_pause
 from app.modules.sync.receipts import Receipt, ReceiptSigner
 from app.modules.sync.release import Listed, release
 from tests.areas.conftest import Places
@@ -157,6 +158,19 @@ def test_a_marker_of_an_earlier_epoch_is_never_sent(sync_world: SyncWorld) -> No
     assert (answer["secured"]["ledger_epoch"], answer["secured"]["secured_up_to"]) == (2, 2)
     after = markers(ledger_epoch=2, secured_up_to=2)
     assert "secured" not in phone.check_in(markers=after)
+
+
+def test_no_marker_is_told_during_a_pause(sync_world: SyncWorld) -> None:
+    """The server lost entries: a number of this epoch may be another household now."""
+    phone = sync_world.senders[0]
+    phone.answers(*phone.records(3))
+    publish_marker(sync_world, 3)
+    with transaction(sync_world.engine) as db:
+        assert begin_pause(db, epoch=1, by="synthetic")
+    assert "secured" not in phone.check_in()
+    with transaction(sync_world.engine) as db:
+        end_pause(db, by="synthetic")
+    assert phone.check_in()["secured"]["secured_up_to"] == 3
 
 
 def test_every_restore_since_the_phones_epoch_is_told_in_its_order(sync_world: SyncWorld) -> None:

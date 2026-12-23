@@ -17,6 +17,8 @@ _EVENT_TYPES = (
     EventType("audit.checkpoint", has_subject=False),
     # A held household enters the counts (S17). Its source is a row of household_release.
     EventType("household.released", has_subject=True),
+    # The first entry of a new epoch, after a restore (S17).
+    EventType("ledger.epoch_raised", has_subject=False),
     EventType("submission.received", has_subject=True),
 )
 

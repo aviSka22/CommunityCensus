@@ -1,0 +1,600 @@
+"""After a restore: its record, the new epoch, and what the phones are told then (S17, PA-25).
+
+The restore is made up here, by taking away what came after the copy. ``tests/recovery`` restores a
+real copy.
+"""
+
+import base64
+import contextlib
+import hashlib
+import json
+import secrets
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from typing import Any
+
+import psycopg
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import event
+
+from app.core.actor import SYSTEM, acting_as
+from app.core.db import make_engine, transaction
+from app.core.ops.runs import Run, database_time, write_row
+from app.modules.ledger import append, verify_chain, verify_submissions
+from app.modules.sync import resend
+from app.modules.sync.pause import begin_pause
+from app.modules.sync.receipts import ReceiptSigner, ResendInstruction, resend_text
+from app.modules.sync.resend import RefusedError, raise_epoch, record_restore
+from tests.sync.conftest import (
+    FIRST_MARKERS,
+    OPERATOR,
+    Json,
+    SyncWorld,
+    lose_after,
+    without_guards,
+)  # fmt: skip
+from tests.sync.offsite import Copies, markers, paused, settings_of
+
+NO_STORE = "The off-site store does not answer or refuses (AccessDenied)"
+
+
+@pytest.fixture
+def copies(sync_world: SyncWorld) -> Copies:
+    return Copies(sync_world.engine, settings_of(sync_world.database))
+
+
+def restore(world: SyncWorld, run: Run) -> None:
+    """As if the database had been made from this copy: all that came after it is gone."""
+    lose_after(world.database, int(run.detail["highest_ledger_no"]))
+    without_guards(
+        world.database,
+        "UPDATE ledger_head SET epoch = %(epoch)s",
+        "DELETE FROM resend_instruction WHERE ledger_epoch > %(epoch)s",
+        "DELETE FROM secured_marker WHERE published_at > %(at)s",
+        # The row of a copy is written after the copy, so no copy ever holds its own.
+        "DELETE FROM backup_run WHERE finished_at > %(at)s",
+        epoch=run.detail["ledger_epoch"],
+        at=run.started_at,
+    )
+
+
+def recorded(copies: Copies, run: Run) -> uuid.UUID:
+    with acting_as(OPERATOR):
+        return record_restore(
+            copies.engine, copies.settings, str(run.manifest_key), copies.store
+        ).id
+
+
+def raised(
+    copies: Copies, restore_id: uuid.UUID, reason: str = "restored_from_copy"
+) -> ResendInstruction:
+    with acting_as(OPERATOR):
+        return raise_epoch(
+            copies.engine, copies.settings, copies.signer,
+            restore_id=restore_id, reason=reason, store=copies.store,
+        )  # fmt: skip
+
+
+def as_it_stands(world: SyncWorld) -> list[tuple[Any, ...]]:
+    """All that a raise writes in the database."""
+    return [
+        world.one("SELECT epoch, last_no, last_entry_hash FROM ledger_head"),
+        world.one("SELECT count(*), max(ledger_epoch) FROM resend_instruction"),
+        world.one("SELECT value FROM config WHERE key = 'markers_paused'"),
+        world.one("SELECT count(*) FROM audit_event"),
+    ]
+
+
+def refused(world: SyncWorld, copies: Copies, restore_id: uuid.UUID) -> str:
+    """Why. Nothing was written into the database."""
+    before = as_it_stands(world)
+    with pytest.raises(RefusedError) as error:
+        raised(copies, restore_id)
+    assert as_it_stands(world) == before
+    return str(error.value)
+
+
+def key_of(epoch: int) -> str:
+    return f"resend/test/{epoch}.json"
+
+
+# What it is for
+
+
+def test_a_phone_sends_again_what_the_restore_lost(sync_world: SyncWorld, copies: Copies) -> None:
+    """The server's half of ``restore-and-resend``."""
+    sender = sync_world.senders[0]
+    kept, lost = sender.records(6), sender.records(4)
+    before_the_copy = sender.answers(*kept)
+    run = copies.make()
+    copies.publish()
+    sender.answers(*lost)
+    restore(sync_world, run)
+    told = raised(copies, recorded(copies, run))
+    assert (told.ledger_epoch, told.floor) == (2, 6)
+
+    (instruction,) = sender.check_in()["resend"]
+    assert (instruction["ledger_epoch"], instruction["floor"]) == (2, 6)
+    assert sync_world.signed(
+        instruction, "census-resend-v1", 2, 6, instruction["issued_at"], instruction["key_id"]
+    )
+    again = [answer["receipt"] for answer in sender.answers(*lost)]
+    # Number 7 is the entry that began the epoch.
+    assert [(receipt["ledger_epoch"], receipt["ledger_no"]) for receipt in again] == [
+        (2, 8), (2, 9), (2, 10), (2, 11),
+    ]  # fmt: skip
+    # A reply that was lost before the restore comes back as it was.
+    assert [answer["receipt"] for answer in sender.answers(*kept)] == [
+        answer["receipt"] for answer in before_the_copy
+    ]
+    held = dict(sync_world.rows("SELECT record_id, payload_hash FROM submission"))
+    assert held == {record.record_id: record.payload_hash for record in (*kept, *lost)}
+    with transaction(sync_world.engine) as db:
+        assert (verify_chain(db), verify_submissions(db)) == (None, [])
+
+
+def test_a_new_epoch_has_no_marker_until_its_first_copy(
+    sync_world: SyncWorld, copies: Copies
+) -> None:
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(4))
+    copies.make()
+    copies.publish()
+    assert markers(copies.engine) == [(1, 4, "standin")]
+    sender.answers(*sender.records(2))
+    run = copies.make()
+    copies.publish()
+    restore(sync_world, run)
+    raised(copies, recorded(copies, run))
+    copies.publish()
+    assert markers(copies.engine) == [(1, 4, "standin")]
+    assert sender.check_in()["secured"] is None
+
+    copies.make()
+    copies.publish()
+    assert markers(copies.engine) == [(1, 4, "standin"), (2, 7, "standin")]
+    assert sender.check_in()["secured"]["ledger_epoch"] == 2
+
+
+# The record of the restore
+
+
+def test_the_record_of_a_restore_is_that_of_its_copy(sync_world: SyncWorld, copies: Copies) -> None:
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(3))
+    run = copies.make()
+    restore(sync_world, run)
+    restore_id = recorded(copies, run)
+    assert sync_world.rows(
+        "SELECT id, environment, result, checksum, manifest_key, detail FROM backup_run"
+        " WHERE kind = 'restore'"
+    ) == [
+        (
+            restore_id, "test", "verified", run.checksum, run.manifest_key,
+            {"ledger_epoch": 1, "highest_ledger_no": 3,
+             "highest_entry_hash": run.detail["highest_entry_hash"]},
+        )
+    ]  # fmt: skip
+
+
+def other_manifest(copies: Copies, run: Run, **changes: object) -> None:
+    key = str(run.manifest_key)
+    copies.store.objects[key] = json.dumps(json.loads(copies.store.objects[key]) | changes).encode()
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        (
+            lambda _world, copies, run: copies.store.objects.pop(run.manifest_key),
+            "The off-site store has nothing under this key.",
+        ),
+        (
+            lambda _world, copies, run: copies.store.objects.update({run.manifest_key: b"\xff{"}),
+            "This is not the manifest of a copy.",
+        ),
+        (
+            lambda _world, copies, run: copies.store.objects.update({run.manifest_key: b"[]"}),
+            "This is not the manifest of a copy.",
+        ),
+        (
+            lambda _world, copies, run: other_manifest(copies, run, environment="live"),
+            "This is not a copy of this environment.",
+        ),
+        (
+            lambda _world, copies, run: other_manifest(copies, run, format_version=2),
+            "This is not a copy of this environment.",
+        ),
+        (
+            lambda world, _copies, _run: world.raise_epoch(floor=5),
+            "The ledger is in another epoch than this copy.",
+        ),
+        (
+            # The database was made from an earlier copy than this one.
+            lambda world, _copies, _run: lose_after(world.database, 4),
+            "The ledger does not have the last entry of this copy.",
+        ),
+        (
+            lambda _world, copies, _run: setattr(copies.store, "refuses", True),
+            f"{NO_STORE}.",
+        ),
+    ],
+)
+def test_a_manifest_that_does_not_tell_of_this_database(
+    sync_world: SyncWorld,
+    copies: Copies,
+    change: Callable[[SyncWorld, Copies, Run], object],
+    why: str,
+) -> None:
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(5))
+    run = copies.make()
+    change(sync_world, copies, run)
+    with pytest.raises(RefusedError) as error:
+        recorded(copies, run)
+    assert str(error.value) == why
+    assert sync_world.one("SELECT count(*) FROM backup_run WHERE kind = 'restore'") == (0,)
+
+
+# The floor
+
+
+def a_restore(world: SyncWorld, copies: Copies) -> uuid.UUID:
+    """Five households, three more after the copy, and the copy restored and recorded."""
+    sender = world.senders[0]
+    sender.answers(*sender.records(5))
+    run = copies.make()
+    sender.answers(*sender.records(3))
+    restore(world, run)
+    return recorded(copies, run)
+
+
+def test_the_floor_is_what_the_restore_left(sync_world: SyncWorld, copies: Copies) -> None:
+    """``floor-is-head``: not what the ledger has at the time of the raise."""
+    restore_id = a_restore(sync_world, copies)
+    with acting_as(SYSTEM), transaction(sync_world.engine) as db:
+        append(db, "audit.checkpoint", subject_id=None, content_hash="ab" * 32, actor=SYSTEM)
+    assert raised(copies, restore_id).floor == 5
+    assert sync_world.one("SELECT epoch, last_no FROM ledger_head") == (2, 7)
+
+
+def test_a_receipt_that_was_given_since_ends_the_raise(
+    sync_world: SyncWorld, copies: Copies
+) -> None:
+    """Its number may be the one of a household that was lost. No floor could tell the two apart."""
+    restore_id = a_restore(sync_world, copies)
+    sender = sync_world.senders[1]
+    sender.answers(*sender.records(1))
+    assert "There are receipts above the last entry" in refused(sync_world, copies, restore_id)
+    assert list(copies.store.objects) == [
+        key for key in copies.store.objects if key.startswith("nightly/")
+    ]
+
+
+def test_the_record_of_another_copy_is_refused_too(sync_world: SyncWorld, copies: Copies) -> None:
+    """With the lower floor, records that the server holds would be sent again and never marked."""
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(3))
+    earlier = copies.make()
+    sender.answers(*sender.records(2))
+    restore(sync_world, copies.make())
+    assert "If it was another copy" in refused(sync_world, copies, recorded(copies, earlier))
+
+
+def test_a_restore_that_nobody_recorded(sync_world: SyncWorld, copies: Copies) -> None:
+    sync_world.senders[0].answers(*sync_world.senders[0].records(1))
+    copy = copies.make()
+    why = "There is no record of this restore. ops/sync/record-restore makes it."
+    assert refused(sync_world, copies, uuid.uuid4()) == why
+    # A copy is no restore, and that of another environment is not this server's.
+    assert refused(sync_world, copies, copy.id) == why
+    elsewhere = Run("restore", "live", database_time(copies.engine), detail=copy.detail)
+    write_row(copies.engine, elsewhere)
+    assert refused(sync_world, copies, elsewhere.id) == why
+
+
+def test_a_ledger_that_is_not_the_one_of_the_record(sync_world: SyncWorld, copies: Copies) -> None:
+    restore_id = a_restore(sync_world, copies)
+    lose_after(sync_world.database, 4)
+    assert refused(sync_world, copies, restore_id) == (
+        "The ledger does not have the last entry that this restore left."
+    )
+
+
+def test_a_restore_to_a_point_in_time_needs_no_copy(sync_world: SyncWorld, copies: Copies) -> None:
+    """S44 writes such a record from the entry that was the last one at the chosen time."""
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(4))
+    lose_after(sync_world.database, 3)
+    (entry_hash,) = sync_world.one("SELECT last_entry_hash FROM ledger_head")
+    run = Run("restore", "test", database_time(copies.engine))
+    run.detail = {"ledger_epoch": 1, "highest_ledger_no": 3, "highest_entry_hash": entry_hash}
+    write_row(copies.engine, run)
+    assert raised(copies, run.id, "restored_to_time").floor == 3
+
+
+def test_a_server_that_had_nothing_yet(sync_world: SyncWorld, copies: Copies) -> None:
+    run = Run("restore", "test", database_time(copies.engine))
+    run.detail = {"ledger_epoch": 1, "highest_ledger_no": 0, "highest_entry_hash": "0" * 64}
+    write_row(copies.engine, run)
+    told = raised(copies, run.id)
+    assert (told.ledger_epoch, told.floor) == (2, 0)
+    assert sync_world.one("SELECT epoch, last_no FROM ledger_head") == (2, 1)
+
+
+def test_a_reason_that_nobody_knows(sync_world: SyncWorld, copies: Copies) -> None:
+    restore_id = a_restore(sync_world, copies)
+    with pytest.raises(RefusedError, match="The reason is one of: restored_from_copy, "):
+        raised(copies, restore_id, "synthetic")
+    assert sync_world.one("SELECT epoch FROM ledger_head") == (1,)
+
+
+# The epoch
+
+
+def test_no_epoch_ever_comes_twice(sync_world: SyncWorld, copies: Copies) -> None:
+    """``same-copy-twice``: the copy knows nothing of the epoch that the first raise began."""
+    first, second = sync_world.senders[:2]
+    first.answers(*first.records(4))
+    run = copies.make()
+    lost_first = first.records(2)
+    first.answers(*lost_first)
+    restore(sync_world, run)
+    one = raised(copies, recorded(copies, run))
+    lost_second = second.records(3)
+    first.answers(*lost_first)
+    second.answers(*lost_second)
+
+    restore(sync_world, run)
+    assert sync_world.one("SELECT epoch, last_no FROM ledger_head") == (1, 4)
+    assert sync_world.rows("SELECT * FROM resend_instruction") == []
+    two = raised(copies, recorded(copies, run))
+    assert [(told.ledger_epoch, told.floor) for told in (one, two)] == [(2, 4), (3, 4)]
+    assert sync_world.rows(
+        "SELECT ledger_epoch, floor, signature FROM resend_instruction ORDER BY 1"
+    ) == [(2, 4, one.signature), (3, 4, two.signature)]
+
+    # A phone that missed both hears both, the oldest first. One that has the first hears the other.
+    def heard(ledger_epoch: int) -> list[int]:
+        answer = first.check_in(markers=FIRST_MARKERS | {"ledger_epoch": ledger_epoch})
+        return [instruction["ledger_epoch"] for instruction in answer["resend"]]
+
+    assert [heard(epoch) for epoch in (1, 2, 3)] == [[2, 3], [3], []]
+    again = [answer["receipt"] for answer in second.answers(*lost_second)]
+    assert {receipt["ledger_epoch"] for receipt in again} == {3}
+
+
+def test_the_next_restore_begins_the_next_epoch(sync_world: SyncWorld, copies: Copies) -> None:
+    """Of a copy that knows the epoch before."""
+    first = raised(copies, a_restore(sync_world, copies))
+    second = raised(copies, a_restore(sync_world, copies))
+    assert (first.ledger_epoch, second.ledger_epoch) == (2, 3)
+    assert sync_world.rows(
+        "SELECT detail FROM audit_event WHERE action = 'ledger.epoch_raised' ORDER BY id"
+    ) == [
+        ({"ledger_epoch": 2, "floor": 5, "put_back": 0},),
+        ({"ledger_epoch": 3, "floor": 11, "put_back": 0},),
+    ]
+
+
+def test_a_restore_has_one_raise(sync_world: SyncWorld, copies: Copies) -> None:
+    restore_id = a_restore(sync_world, copies)
+    raised(copies, restore_id)
+    assert refused(sync_world, copies, restore_id) == (
+        "The epoch was raised after this restore already."
+    )
+    assert key_of(3) not in copies.store.objects
+
+
+def test_two_raises_at_once(sync_world: SyncWorld, copies: Copies) -> None:
+    restore_id = a_restore(sync_world, copies)
+    both_ask = threading.Barrier(2)
+
+    def wait_for_the_other() -> None:
+        """The one that has the ledger waits in vain, because the other waits for the ledger."""
+        with contextlib.suppress(threading.BrokenBarrierError):
+            both_ask.wait(0.5)
+
+    copies.store.meanwhile = wait_for_the_other
+
+    def attempt() -> str:
+        try:
+            return f"epoch {raised(copies, restore_id).ledger_epoch}"
+        except RefusedError as error:
+            return str(error)
+
+    with ThreadPoolExecutor(2) as pool:
+        said = [one.result() for one in [pool.submit(attempt) for _ in range(2)]]
+    assert sorted(said) == ["The epoch was raised after this restore already.", "epoch 2"]
+
+
+# The off-site store
+
+
+@pytest.mark.parametrize("call", [1, 2, 3, 4])
+def test_a_store_that_cannot_be_asked_ends_the_raise(
+    sync_world: SyncWorld, copies: Copies, call: int
+) -> None:
+    """While it lists the instructions, reads the older one, takes the new one or gives it back."""
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(2))
+    run = copies.make()
+    raised(copies, recorded(copies, run))
+    restore(sync_world, run)
+    restore_id = recorded(copies, run)
+    calls = iter(range(1, 5))
+    copies.store.meanwhile = lambda: setattr(copies.store, "refuses", next(calls) == call)
+    assert refused(sync_world, copies, restore_id).startswith(f"{NO_STORE}. Without it nobody")
+
+    copies.store.meanwhile = lambda: None
+    copies.store.refuses = False
+    # What came as far as the store counts as begun, because nobody can tell who read it there.
+    assert raised(copies, restore_id).ledger_epoch == (4 if call == 4 else 3)
+
+
+def test_a_store_that_keeps_something_else(sync_world: SyncWorld, copies: Copies) -> None:
+    restore_id = a_restore(sync_world, copies)
+
+    def spoil() -> None:
+        if key_of(2) in copies.store.objects:
+            copies.store.objects[key_of(2)] = b"{}"
+
+    copies.store.meanwhile = spoil
+    assert refused(sync_world, copies, restore_id) == (
+        "The off-site store did not keep the instruction as it was written."
+    )
+
+
+def test_a_store_that_takes_its_time(sync_world: SyncWorld, copies: Copies) -> None:
+    """Everywhere else the database ends a transaction in which nothing happens for a minute."""
+    restore_id = a_restore(sync_world, copies)
+    in_a_hurry = make_engine(sync_world.database.app, pool_size=1)
+
+    @event.listens_for(in_a_hurry, "connect")
+    def sooner(connection: psycopg.Connection, _record: object) -> None:
+        connection.execute("SET idle_in_transaction_session_timeout = 50")
+        connection.commit()
+
+    copies.store.meanwhile = lambda: time.sleep(0.2)
+    try:
+        assert raised(replace(copies, engine=in_a_hurry), restore_id).ledger_epoch == 2
+    finally:
+        in_a_hurry.dispose()
+
+
+def told_by(signer: ReceiptSigner, copies: Copies, epoch: int = 2, **changes: object) -> bytes:
+    """An instruction as its object says it."""
+    issued_at = database_time(copies.engine)
+    signed = signer.resend(ledger_epoch=epoch, floor=1, issued_at=issued_at)
+    return json.dumps(
+        {
+            "format_version": 1, "environment": "test", "ledger_epoch": epoch, "floor": 1,
+            "issued_at": issued_at.isoformat(), "key_id": signed.key_id,
+            "signature": signed.signature, "reason_code": "restored_from_copy",
+        } | changes
+    ).encode()  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("content", "why"),
+    [
+        (lambda _copies: b"{", "is no instruction."),
+        (lambda _copies: b"[]", "is no instruction."),
+        (lambda copies: told_by(copies.signer, copies, format_version=2), "is no instruction."),
+        (lambda copies: told_by(copies.signer, copies, ledger_epoch="2"), "is no instruction."),
+        (lambda copies: told_by(copies.signer, copies, floor=2), "of this server."),
+        (lambda copies: told_by(copies.signer, copies, epoch=3), "of this server."),
+        (lambda copies: told_by(copies.signer, copies, environment="live"), "of this server."),
+    ],
+)
+def test_an_object_that_is_no_instruction_ends_the_raise(
+    sync_world: SyncWorld, copies: Copies, content: Callable[[Copies], bytes], why: str
+) -> None:
+    restore_id = a_restore(sync_world, copies)
+    copies.store.objects[key_of(2)] = content(copies)
+    said = refused(sync_world, copies, restore_id)
+    assert said.startswith(f"The object {key_of(2)} is no instruction")
+    assert said.endswith(why)
+
+
+def test_an_instruction_of_an_earlier_key_stays(sync_world: SyncWorld, copies: Copies) -> None:
+    """The server has only its present key. The phones know the earlier one, and check it."""
+    restore_id = a_restore(sync_world, copies)
+    earlier = ReceiptSigner(SecretStr(base64.b64encode(secrets.token_bytes(32)).decode()))
+    copies.store.objects[key_of(2)] = told_by(earlier, copies)
+    assert raised(copies, restore_id).ledger_epoch == 3
+    assert sync_world.rows("SELECT ledger_epoch, key_id FROM resend_instruction ORDER BY 1") == [
+        (2, earlier.key_id), (3, copies.signer.key_id),
+    ]  # fmt: skip
+
+
+def test_the_store_of_another_server(sync_world: SyncWorld, copies: Copies) -> None:
+    raised(copies, a_restore(sync_world, copies))
+    restore_id = a_restore(sync_world, copies)
+    why = (
+        "The off-site store does not hold the instruction of epoch 2 as the database does."
+        " Is it the store of this server?"
+    )
+    right = copies.store.objects.pop(key_of(2))
+    assert refused(sync_world, copies, restore_id) == why
+    copies.store.objects[key_of(2)] = told_by(copies.signer, copies)
+    assert refused(sync_world, copies, restore_id) == why
+    copies.store.objects[key_of(2)] = right
+    assert raised(copies, restore_id).ledger_epoch == 3
+
+
+def test_a_raise_that_broke_off_after_the_store(
+    sync_world: SyncWorld, copies: Copies, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The epoch that it began outside is never used for something else."""
+    restore_id = a_restore(sync_world, copies)
+    before = as_it_stands(sync_world)
+
+    def break_off(*_given: object, **_named: object) -> None:
+        raise ConnectionResetError
+
+    with monkeypatch.context() as broken:
+        broken.setattr(resend, "begin_epoch", break_off)
+        with pytest.raises(ConnectionResetError):
+            raised(copies, restore_id)
+    assert as_it_stands(sync_world) == before
+    assert key_of(2) in copies.store.objects
+    assert raised(copies, restore_id).ledger_epoch == 3
+    assert sync_world.rows("SELECT ledger_epoch, floor FROM resend_instruction ORDER BY 1") == [
+        (2, 5), (3, 5),
+    ]  # fmt: skip
+
+
+# What it leaves
+
+
+def test_the_raise_ends_a_pause(sync_world: SyncWorld, copies: Copies) -> None:
+    """The pause stands in the copy too, when the loss was found before the copy was made."""
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(5))
+    with transaction(sync_world.engine) as db:
+        assert begin_pause(db, epoch=1, by="synthetic")
+    run = copies.make()
+    restore(sync_world, run)
+    assert paused(copies.engine)
+    raised(copies, recorded(copies, run))
+    assert not paused(copies.engine)
+    assert sync_world.one("SELECT updated_by FROM config WHERE key = 'markers_paused'") == (
+        "raise_epoch",
+    )
+    copies.make()
+    copies.publish()
+    assert markers(copies.engine) == [(2, 6, "standin")]
+
+
+def test_what_is_written_down(sync_world: SyncWorld, copies: Copies) -> None:
+    told = raised(copies, a_restore(sync_world, copies))
+    text_of_it = resend_text(ledger_epoch=2, floor=5, issued_at=told.issued_at, key_id=told.key_id)
+    assert sync_world.one(
+        "SELECT epoch, event_type, subject_id, content_hash, actor_type FROM ledger_entry"
+        " WHERE ledger_no = 6"
+    ) == (
+        2, "ledger.epoch_raised", None, hashlib.sha256(text_of_it.encode()).hexdigest(),
+        "technical",
+    )  # fmt: skip
+    with transaction(sync_world.engine) as db:
+        assert verify_chain(db) is None
+    assert sync_world.one(
+        "SELECT actor_type, actor_label, outcome, reason_code, detail FROM audit_event"
+        " WHERE action = 'ledger.epoch_raised'"
+    ) == (
+        "technical", OPERATOR.label, "ok", "restored_from_copy",
+        {"ledger_epoch": 2, "floor": 5, "put_back": 0},
+    )  # fmt: skip
+    kept: Json = json.loads(copies.store.objects[key_of(2)])
+    assert kept == {
+        "format_version": 1, "environment": "test", "ledger_epoch": 2, "floor": 5,
+        "issued_at": kept["issued_at"], "key_id": told.key_id, "signature": told.signature,
+        "reason_code": "restored_from_copy",
+    }  # fmt: skip
+    assert sync_world.signed(kept, "census-resend-v1", 2, 5, kept["issued_at"], kept["key_id"])

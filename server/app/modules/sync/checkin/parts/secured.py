@@ -9,11 +9,13 @@ from app.core.instants import as_utc_text
 from app.modules.sync.checkin.part import CheckIn, Part
 
 # Of the ledger's own epoch, whatever the phone's is: by the resend instructions in the same answer
-# the phone comes to that epoch, and begins there without a marker.
+# the phone comes to that epoch, and begins there without a marker. None during a pause: then the
+# numbers of this epoch may stand for other records than the marker meant.
 _NEWEST = text("""
     SELECT ledger_epoch, secured_up_to, source, published_at, key_id, signature
     FROM secured_marker
     WHERE ledger_epoch = :epoch AND secured_up_to > :known
+      AND EXISTS (SELECT FROM config WHERE key = 'markers_paused' AND value = 'false')
     ORDER BY secured_up_to DESC, source LIMIT 1
 """)
 

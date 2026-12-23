@@ -1,0 +1,259 @@
+"""After a restore: write down what it left, and begin a new epoch of the ledger with it (S17).
+
+A restored ledger goes on from its old head, and gives numbers to new records that phones already
+hold a receipt for. A new epoch tells the two apart. Its signed instruction names the floor, the
+last entry that the restore left, and every phone sends again what it received above it.
+
+Both steps run while the API and the worker are stopped, and the raise is the first thing that is
+written to the restored ledger. The floor is never typed. It comes from the record of the restore,
+which ``record_restore`` made from the manifest of the copy.
+"""
+
+import hashlib
+import json
+import uuid
+from dataclasses import asdict
+from datetime import UTC
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
+from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
+
+from app.core import audit
+from app.core.actor import current_actor
+from app.core.config import Settings
+from app.core.db import share_audit_lock, transaction
+from app.core.files import FileNotStoredError, FileStoreError
+from app.core.ops.backup import FORMAT_VERSION
+from app.core.ops.offsite import OffsiteStore
+from app.core.ops.runs import Run, database_time, write_row
+from app.modules.ledger import begin_epoch
+from app.modules.sync.pause import end_pause
+from app.modules.sync.receipts import ReceiptSigner, ResendInstruction, resend_text
+
+RESTORE = "restore"
+# Why the ledger lost entries.
+REASONS = ("restored_from_copy", "restored_to_time", "failover_lost_entries")
+
+# What the record of a restore says of the ledger that it left.
+_LEFT = ("ledger_epoch", "highest_ledger_no", "highest_entry_hash")
+
+_LEDGER = text("""
+    SELECT h.epoch, (SELECT entry_hash FROM ledger_entry WHERE ledger_no = :ledger_no) AS entry_hash
+    FROM ledger_head h WHERE h.id = 1
+""")
+# The head stays locked to the end, so two raises never look for the next epoch together. The store
+# is asked meanwhile, and may take longer than an idle transaction is given.
+_LOCK_HEAD = text("SELECT epoch FROM ledger_head WHERE id = 1 FOR UPDATE")
+_WAIT_FOR_THE_STORE = text("SET LOCAL idle_in_transaction_session_timeout = 0")
+_RECORD = text("""
+    WITH restore AS (
+        SELECT (detail ->> 'ledger_epoch')::int AS epoch,
+               (detail ->> 'highest_ledger_no')::bigint AS last_no,
+               detail ->> 'highest_entry_hash' AS entry_hash
+        FROM backup_run
+        WHERE id = :id AND kind = 'restore' AND environment = :environment AND result = 'verified'
+    )
+    SELECT epoch, last_no,
+           last_no = 0 OR EXISTS (
+               SELECT FROM ledger_entry e
+               WHERE e.ledger_no = restore.last_no AND e.entry_hash = restore.entry_hash
+           ) AS is_of_this_ledger,
+           EXISTS (SELECT FROM receipt_log WHERE ledger_no > restore.last_no) AS took_records_since
+    FROM restore
+""")
+_KNOWN = text("""
+    SELECT ledger_epoch, floor, issued_at, key_id, signature, reason_code FROM resend_instruction
+""")
+_KEEP = text("""
+    INSERT INTO resend_instruction (ledger_epoch, floor, issued_at, key_id, signature, reason_code)
+    VALUES (:ledger_epoch, :floor, :issued_at, :key_id, :signature, :reason_code)
+""")
+
+
+class RefusedError(Exception):
+    """Nothing was changed. The text tells the person at the command why."""
+
+
+class _Kept(BaseModel):
+    """An instruction as its object in the off-site store holds it."""
+
+    model_config = ConfigDict(strict=True)
+
+    format_version: Literal[1] = 1
+    environment: str
+    ledger_epoch: int
+    floor: int
+    issued_at: AwareDatetime
+    key_id: str
+    signature: str
+    reason_code: str
+
+    @property
+    def signed_text(self) -> str:
+        return resend_text(
+            ledger_epoch=self.ledger_epoch,
+            floor=self.floor,
+            issued_at=self.issued_at,
+            key_id=self.key_id,
+        )
+
+
+def record_restore(
+    engine: Engine, settings: Settings, manifest_key: str, store: OffsiteStore | None = None
+) -> Run:
+    """Write down that this database was made from this copy: its epoch and its last entry.
+
+    The restore commands of S44 write the same record for every restore that they make.
+    """
+    try:
+        manifest = json.loads((store or OffsiteStore(settings)).get(manifest_key))
+        copy_of = (manifest["format_version"], manifest["environment"])
+        checksum, detail = manifest["dump_sha256"], {name: manifest[name] for name in _LEFT}
+    except FileNotStoredError:
+        raise RefusedError("The off-site store has nothing under this key.") from None
+    except FileStoreError as error:
+        raise RefusedError(f"The off-site store does not answer or refuses ({error}).") from None
+    except (KeyError, TypeError, ValueError):
+        raise RefusedError("This is not the manifest of a copy.") from None
+    if copy_of != (FORMAT_VERSION, settings.environment):
+        raise RefusedError("This is not a copy of this environment.")
+    with transaction(engine) as db:
+        ledger = db.execute(_LEDGER, {"ledger_no": detail["highest_ledger_no"]}).one()
+    if ledger.epoch != detail["ledger_epoch"]:
+        raise RefusedError("The ledger is in another epoch than this copy.")
+    if detail["highest_ledger_no"] and ledger.entry_hash != detail["highest_entry_hash"]:
+        raise RefusedError("The ledger does not have the last entry of this copy.")
+    run = Run(RESTORE, settings.environment, database_time(engine))
+    run.checksum, run.manifest_key, run.detail = checksum, manifest_key, detail
+    write_row(engine, run)
+    return run
+
+
+def raise_epoch(
+    engine: Engine,
+    settings: Settings,
+    signer: ReceiptSigner,
+    *,
+    restore_id: uuid.UUID,
+    reason: str,
+    store: OffsiteStore | None = None,
+) -> ResendInstruction:
+    """Begin the epoch after every one that was ever begun, with what this restore left as floor."""
+    if reason not in REASONS:
+        raise RefusedError(f"The reason is one of: {', '.join(REASONS)}.")
+    outside = _Outside(store or OffsiteStore(settings), settings.environment, signer)
+    try:
+        with transaction(engine) as db:
+            return _raise(db, outside, restore_id, reason)
+    except FileStoreError as error:
+        raise RefusedError(
+            f"The off-site store does not answer or refuses ({error}). Without it nobody knows"
+            " which epochs there were, so the epoch was not raised."
+        ) from None
+
+
+def _raise(
+    db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str
+) -> ResendInstruction:
+    db.execute(_WAIT_FOR_THE_STORE)
+    share_audit_lock(db)
+    epoch: int = db.execute(_LOCK_HEAD).scalar_one()
+    floor = _floor(db, restore_id, outside.environment, epoch)
+    removed = _removed_by_the_restore(db, outside)
+    now = db.execute(text("SELECT clock_timestamp()")).scalar_one().astimezone(UTC)
+    raised = outside.signer.resend(
+        ledger_epoch=1 + max([epoch, *(one.ledger_epoch for one in removed)]),
+        floor=floor,
+        issued_at=now,
+    )
+    kept = _Kept(environment=outside.environment, reason_code=reason, **asdict(raised))
+    # Outside first: an epoch that phones may have heard of is never forgotten. When this stops
+    # half way, the next raise finds the object and goes one further.
+    outside.add(kept)
+    begin_epoch(
+        db,
+        raised.ledger_epoch,
+        content_hash=hashlib.sha256(kept.signed_text.encode()).hexdigest(),
+        actor=current_actor(),
+    )
+    for one in (*removed, kept):
+        db.execute(_KEEP, one.model_dump())
+    end_pause(db, by="raise_epoch")
+    audit.write(
+        db,
+        "ledger.epoch_raised",
+        reason_code=reason,
+        detail={"ledger_epoch": raised.ledger_epoch, "floor": floor, "put_back": len(removed)},
+    )
+    return raised
+
+
+def _floor(db: Session, restore_id: uuid.UUID, environment: str, epoch: int) -> int:
+    restore = db.execute(_RECORD, {"id": restore_id, "environment": environment}).one_or_none()
+    if restore is None:
+        raise RefusedError("There is no record of this restore. ops/sync/record-restore makes it.")
+    if restore.epoch != epoch:
+        raise RefusedError("The epoch was raised after this restore already.")
+    if not restore.is_of_this_ledger:
+        raise RefusedError("The ledger does not have the last entry that this restore left.")
+    if restore.took_records_since:
+        raise RefusedError(
+            "There are receipts above the last entry that this restore left. If it was another"
+            " copy, record that one. If the server took records since, their numbers may be those"
+            " of records that were lost: restore again, and raise the epoch before the API starts."
+        )
+    return int(restore.last_no)
+
+
+def _removed_by_the_restore(db: Session, outside: "_Outside") -> list[_Kept]:
+    """What stands in the off-site store and not in the restored database, the oldest first."""
+    known = {
+        row["ledger_epoch"]: _Kept(environment=outside.environment, **row)
+        for row in db.execute(_KNOWN).mappings()
+    }
+    ever = {one.ledger_epoch: one for one in outside.all()}
+    for epoch, one in known.items():
+        if ever.get(epoch) != one:
+            raise RefusedError(
+                f"The off-site store does not hold the instruction of epoch {epoch} as the database"
+                " does. Is it the store of this server?"
+            )
+    return [ever[epoch] for epoch in sorted(ever.keys() - known.keys())]
+
+
+class _Outside:
+    """Every instruction ever signed, in the off-site store, which no restore turns back."""
+
+    def __init__(self, store: OffsiteStore, environment: str, signer: ReceiptSigner) -> None:
+        self.environment = environment
+        self.signer = signer
+        self._store = store
+        self._prefix = f"resend/{environment}/"
+
+    def all(self) -> list[_Kept]:
+        """One that cannot be read ends the raise, because nobody knows then which epoch it had."""
+        return [self._read(key) for key in self._store.keys(self._prefix)]
+
+    def add(self, one: _Kept) -> None:
+        key, content = self._key(one), one.model_dump_json(indent=1).encode()
+        self._store.put(key, content)
+        if self._store.get(key) != content:
+            raise RefusedError("The off-site store did not keep the instruction as it was written.")
+
+    def _read(self, key: str) -> _Kept:
+        try:
+            one = _Kept.model_validate_json(self._store.get(key))
+        except ValidationError:
+            raise RefusedError(f"The object {key} is no instruction.") from None
+        # One of an earlier key cannot be checked here. The phones know that key, and check it.
+        is_signed = one.key_id != self.signer.key_id or self.signer.signed(
+            one.signed_text, one.signature
+        )
+        if one.environment != self.environment or key != self._key(one) or not is_signed:
+            raise RefusedError(f"The object {key} is no instruction of this server.")
+        return one
+
+    def _key(self, one: _Kept) -> str:
+        return f"{self._prefix}{one.ledger_epoch}.json"

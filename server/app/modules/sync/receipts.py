@@ -191,10 +191,17 @@ class ReceiptSigner:
         text = held_text(server_time=server_time, records=ordered, key_id=self.key_id)
         return HeldList(server_time, ordered, self.key_id, self.sign_text(text))
 
+    def signed(self, text: str, signature: str) -> bool:
+        """Whether this very key signed this text."""
+        try:
+            given = base64.b64decode(signature, validate=True)
+            self._key.public_key().verify(given, text.encode("utf-8"))
+        except (InvalidSignature, ValueError):
+            return False
+        return True
+
     def gave(self, receipt: Receipt) -> bool:
         """Whether this very key signed this receipt. Without that it is only what a phone says."""
-        if receipt.key_id != self.key_id:
-            return False
         text = signed_text(
             record_id=receipt.record_id,
             rev=receipt.rev,
@@ -204,9 +211,4 @@ class ReceiptSigner:
             server_time=receipt.server_time,
             key_id=receipt.key_id,
         )
-        try:
-            signature = base64.b64decode(receipt.signature, validate=True)
-            self._key.public_key().verify(signature, text.encode("utf-8"))
-        except (InvalidSignature, ValueError):
-            return False
-        return True
+        return receipt.key_id == self.key_id and self.signed(text, receipt.signature)
