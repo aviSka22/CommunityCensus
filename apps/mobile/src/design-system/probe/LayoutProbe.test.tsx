@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { choose, renderIn } from '@/dev/render';
 
@@ -57,6 +58,26 @@ describe('the line of counts', () => {
       ['probe planted 0 0 1 0 0'],
       ['probe planted 0 0 0 0 0'],
     ]);
+  });
+
+  it('has its place from the start, so that it takes nothing from a page that was measured', async () => {
+    await renderIn(
+      { language: 'en' },
+      <LayoutProbe page="planted" tell={log}>
+        <AppText words="common.try_again" />
+      </LayoutProbe>,
+    );
+    /** The page's name and the five counts, as they are drawn. */
+    const drawn = () =>
+      screen
+        .getAllByText(/^(planted|0)$/)
+        .map(({ children, props }) => [children, StyleSheet.flatten(props['style'])]);
+    const before = drawn();
+    expect(screen.queryByTestId('probe-page')).toBeNull();
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(screen.getByTestId('probe-page')).toHaveTextContent('planted');
+    expect(before).toHaveLength(6);
+    expect(drawn()).toEqual(before);
   });
 
   it('says of every cut text where it stands, before the counts and without the text', async () => {

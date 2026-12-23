@@ -151,7 +151,8 @@ interface ProbeProps {
 
 /**
  * Test builds only: counts what is wrong with the page inside it, and writes the counts under it
- * for the screenshot harness. The line of counts is there only once the page stands still.
+ * for the screenshot harness. They can be found once the page stands still. Before that they hold
+ * their place, unseen, or they would take it from a page that is measured already.
  */
 export function LayoutProbe({ page, tell, children }: ProbeProps) {
   const { color } = useAppearance();
@@ -175,22 +176,30 @@ export function LayoutProbe({ page, tell, children }: ProbeProps) {
     );
   }, [reports, page, tell]);
 
+  const counts = [
+    ['page', page],
+    ...COUNTS.map((count) => [count, String(findings?.[count] ?? 0)] as const),
+  ] as const;
   return (
     <View style={styles.fill}>
       <MeasureContext value={reports}>
         <View style={styles.fill}>{children}</View>
       </MeasureContext>
-      <View style={[styles.counts, { backgroundColor: color.surface }]}>
-        {findings === null
-          ? null
-          : (
-              [
-                ['page', page],
-                ...COUNTS.map((count) => [count, String(findings[count])] as const),
-              ] as const
-            ).map(([id, shown]) => (
-              <AppText key={id} words={{ text: shown }} testID={`probe-${id}`} inBar />
-            ))}
+      <View
+        style={[
+          styles.counts,
+          { backgroundColor: color.surface },
+          findings === null && styles.unseen,
+        ]}
+      >
+        {counts.map(([id, shown]) => (
+          <AppText
+            key={id}
+            words={{ text: shown }}
+            testID={findings === null ? undefined : `probe-${id}`}
+            inBar
+          />
+        ))}
       </View>
     </View>
   );
@@ -199,4 +208,5 @@ export function LayoutProbe({ page, tell, children }: ProbeProps) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   counts: { flexDirection: 'row', flexWrap: 'wrap', minHeight: size.icon, columnGap: size.icon },
+  unseen: { opacity: 0 },
 });
