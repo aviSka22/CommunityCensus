@@ -36,9 +36,9 @@ const KANNADA_LARGEST = {
   phoneScale: 1,
 } as const;
 
-/** What every screen is made of, and the form, whose words come from its own file. */
-const isInEveryPlace = ({ screen }: Page) =>
-  screen.startsWith('gallery-') || screen === 'form-preview';
+/** What every screen is made of, the form, whose words come from its own file, and what is marked. */
+const isInEveryPlace = ({ screen, everywhere }: Page) =>
+  everywhere === true || screen.startsWith('gallery-') || screen === 'form-preview';
 const planted = (pages: readonly Page[]): Shot[] =>
   pages
     .filter((page) => page.planted)
@@ -64,7 +64,7 @@ function matrix(pages: readonly Page[]): Shot[] {
   ];
 }
 
-/** The gallery and the form in both languages, and what leaders use in Kannada; Extra large. */
+/** What is in every place in both languages, and what leaders use in Kannada; Extra large. */
 function edges(pages: readonly Page[]): Shot[] {
   const real = pages.filter((page) => !page.planted);
   const ready = (page: Page, language: Shot['language']) =>

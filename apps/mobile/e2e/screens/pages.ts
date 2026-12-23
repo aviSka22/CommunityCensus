@@ -17,6 +17,8 @@ export interface Page {
   readonly fixture: string;
   /** A leaders' screen is also taken on the small phone, Extra large, Kannada. */
   readonly leaders: boolean;
+  /** One that a stage names is taken there and on the tablet, in both languages. */
+  readonly everywhere?: true;
   /** What the probe must count where faults were planted to prove it. Every other page has none. */
   readonly planted?: readonly number[];
 }
@@ -32,8 +34,13 @@ const galleryPage = (page: string): Page => ({
  * The app's own screens. A refused act stands beside its field on the ready screen, so it is a
  * fixture and is taken in all 16 cells too.
  */
-const ownPages = (pages: readonly (readonly [string, Page['states'], string])[]): Page[] =>
-  pages.map(([screen, states, fixture]) => ({ screen, states, fixture, leaders: false }));
+const ownPages = (
+  pages: readonly (readonly [string, Page['states'], string, mark?: 'everywhere'])[],
+): Page[] =>
+  pages.map(([screen, states, fixture, mark]) => ({
+    ...{ screen, states, fixture, leaders: false },
+    ...(mark === undefined ? {} : { [mark]: true }),
+  }));
 
 /** The Form preview with one page of a form: a step of it, or all its lists (S11). */
 const formPage = (fixture: string, more: Partial<Page> = {}): Page => ({
@@ -118,7 +125,7 @@ export const PAGES: readonly Page[] = [
     ['home', ['ready', 'loading', 'error', 'offline'], 'many'],
     ['home', ['ready'], 'one'],
     ['home', ['empty'], 'none'],
-    ['home', ['ready'], 'declined'],
+    ['home', ['ready'], 'declined', 'everywhere'],
     // How the sending goes (S09).
     ['home', ['ready'], 'sending'],
     ['home', ['ready'], 'sent'],
@@ -128,18 +135,18 @@ export const PAGES: readonly Page[] = [
     ['meeting', ['ready', 'offline'], 'new'],
     ['meeting', ['ready'], 'missing'],
     ['meeting', ['error'], 'not-started'],
-    ['consent', ['ready', 'loading', 'offline'], 'new'],
+    ['consent', ['ready', 'loading', 'offline'], 'new', 'everywhere'],
     ['consent', ['ready'], 'missing'],
     ['consent', ['ready'], 'agreed'],
     ['consent', ['ready'], 'declined'],
     ['consent', ['error'], 'not-kept'],
     // A family that declines, and the unfinished households (S13).
-    ['declined', ['ready', 'loading', 'offline'], 'remembered'],
-    ['declined', ['ready'], 'new'],
+    ['declined', ['ready', 'loading', 'offline'], 'remembered', 'everywhere'],
+    ['declined', ['ready'], 'new', 'everywhere'],
     ['declined', ['error'], 'not-noted'],
-    ['drafts', ['ready', 'loading', 'offline'], 'many'],
-    ['drafts', ['ready'], 'discard'],
-    ['drafts', ['ready'], 'discard-nameless'],
+    ['drafts', ['ready', 'loading', 'offline'], 'many', 'everywhere'],
+    ['drafts', ['ready'], 'discard', 'everywhere'],
+    ['drafts', ['ready'], 'discard-nameless', 'everywhere'],
     ['drafts', ['error'], 'unread'],
     ['drafts', ['error'], 'not-discarded'],
     ['place', ['ready', 'loading', 'offline'], 'new'],
