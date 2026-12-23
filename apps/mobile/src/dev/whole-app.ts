@@ -12,6 +12,7 @@ import { tenDigits } from '@/services/auth/mobile';
 import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
+import { createOnlineCheck } from '@/services/duplicates/online-check';
 import type { LocalStore } from '@/services/local-store/local-store';
 import type { FakeLocation } from '@/services/location/testing';
 import type { HeldPlaces } from '@/services/places/store';
@@ -133,20 +134,21 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.store = phone.startStore(running.auth);
   running.places = startPlaces(phone.disk, listOfApp());
   running.location = phone.location.startAnew();
+  const { server } = phone;
+  const clock = { now: () => new Date() };
   running.collection = createCollection({
     records: () => running.store.records(),
     forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
-    clock: { now: () => new Date() },
+    clock,
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
-    lookups: {},
     places: running.places,
     recentPlaces: () => running.store.recentPlaces(),
     location: running.location,
+    askOnline: createOnlineCheck({ server, open: running.store, clock, random: nodeRandom }),
   });
   running.store.subscribe(running.collection.followMember);
-  const { server } = phone;
   running.server = server;
   running.sender = createSender({
     recordsOf: recordsIn(running.store),

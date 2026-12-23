@@ -4,7 +4,7 @@ import type { Transaction } from '@/storage/database';
 import { draftsIn } from './draft-rows';
 import { readStatus, writeStatus } from './phone-status';
 import type { StoreTools } from './tools';
-import type { Draft, Match } from './types';
+import type { Draft, DraftContent, Match } from './types';
 
 /**
  * `household_key` only repeats what the drafts and the records say, so that the phone finds two
@@ -145,12 +145,14 @@ const MATCHES = `SELECT other.record_id AS recordId, other.kind, other.head_name
   ORDER BY because, other.village_id IS ?4 DESC, other.saved_at DESC, other.record_id
   LIMIT 3`;
 
+type Sought = DraftContent & Pick<Draft, 'recordId' | 'place'>;
+
 export interface Matching {
   /**
    * The other households of this member on this phone that have the mobile number of this one, or
    * the name of its head. A household is never found to be itself, also not when it is changed.
    */
-  phoneMatches(draft: Draft): Promise<readonly Match[]>;
+  phoneMatches(draft: Sought): Promise<readonly Match[]>;
 }
 
 export const createMatching = ({ member }: StoreTools): Matching => ({

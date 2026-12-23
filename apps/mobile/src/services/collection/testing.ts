@@ -7,7 +7,13 @@ import { chainOf, placesIn } from '@/services/places/testing';
 import type { Named, PlaceRow } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
 import { ANNA, NOW, openStoreOn, syntheticHouseholds } from '@/services/record-store/testing';
-import type { Answers, LocationRule, Place, RecordContent } from '@/services/record-store/types';
+import type {
+  Answers,
+  LocationRule,
+  OnlineCheck,
+  Place,
+  RecordContent,
+} from '@/services/record-store/types';
 import { nodeRandom } from '@/storage/node';
 import type { PhoneFolder } from '@/storage/node/phone';
 
@@ -59,8 +65,8 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
     ] as StoredVersion[],
     /** Whether new forms are begun on a version that is only tried out. */
     isInTestGroup: false,
-    /** The mobile numbers that other households of this phone have. */
-    mobiles: new Set<string>(),
+    /** What the server says of a mobile number; null where it does not answer. */
+    askOnline: (_mobile: string): Promise<OnlineCheck | null> => Promise.resolve(null),
     /** The villages of the list of places, or null where it cannot be opened. */
     villages: [HERE, THERE] as readonly PlaceRow[] | null,
     /** The places that were noted for the top of the lists, the last one last. */
@@ -89,13 +95,13 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
     clock,
     random: nodeRandom,
     timing: createTiming(() => (ticks += 5)),
-    lookups: { isOnThisPhone: (mobile) => world.mobiles.has(mobile) },
     places,
     recentPlaces: () => ({
       inTaluk: () => Promise.resolve([]),
       note: (place) => Promise.resolve(void world.noted.push(place)),
     }),
     location: phoneLocation,
+    askOnline: (mobile) => world.askOnline(mobile),
   });
   return { store, flow, world, places, phoneLocation };
 }

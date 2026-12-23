@@ -13,7 +13,7 @@ import {
   syntheticHouseholds,
 } from './testing';
 import { RecordStoreError } from './trouble';
-import type { DraftLocation } from './types';
+import type { DraftLocation, OnlineCheck } from './types';
 
 const [household, another] = syntheticHouseholds(2, 13);
 if (household === undefined || another === undefined) throw new Error('No households were made.');
@@ -26,6 +26,10 @@ const FOUND: DraftLocation = {
     at: '2027-03-08T05:46:03Z',
   },
   state: 'found',
+};
+const NOT_COUNTED: OnlineCheck = {
+  ...{ mobile: '0123456789', counted: false, taluk: null, date: null },
+  day: '2027-03-08',
 };
 
 interface Here {
@@ -48,6 +52,7 @@ const WRITES: Readonly<Record<string, (store: RecordStore, here: Here) => Promis
     store.putAnswer(draftId, person, 'birth', { birth_date: '1980-02-29' }),
   putPlace: (store, { draftId }) => store.putPlace(draftId, { ...PLACE, village_id: 'v2' }),
   putLocation: (store, { draftId }) => store.putLocation(draftId, FOUND),
+  putOnlineCheck: (store, { draftId }) => store.putOnlineCheck(draftId, NOT_COUNTED),
   'putProgress, a page': (store, { draftId }) => store.putProgress(draftId, { step: 'review' }),
   'putProgress, the consent': (store, { draftId }) =>
     store.putProgress(draftId, { atHome: 'no', consentAt: '2027-03-08T05:40:12Z' }),
@@ -127,13 +132,14 @@ describe.each(Object.entries(WRITES))('%s', (_name, write) => {
   });
 });
 
-it('keeps the location beside the answers, whichever of them is written last', async () => {
+it('keeps the location and the word of the server beside the answers, whichever is written last', async () => {
   const { phone, here } = await phoneWithForms();
   const { draftId } = here;
   const { store } = await openStoreOn(phone);
   expect((await store.getDraft(draftId))?.location).toBeNull();
   await store.putLocation(draftId, FOUND);
   const before = await store.getDraft(draftId);
+  await store.putOnlineCheck(draftId, NOT_COUNTED);
   await store.putAnswer(draftId, null, 'mobile', '0123456789');
   await store.putLocation(draftId, { ...FOUND, rule: 'required' });
   expect(await (await openStoreOn(phone)).store.getDraft(draftId)).toEqual({
@@ -141,6 +147,7 @@ it('keeps the location beside the answers, whichever of them is written last', a
     answers: { ...before?.answers, mobile: '0123456789' },
     position: { page: 'members', person: null, code: 'mobile' },
     location: { ...FOUND, rule: 'required' },
+    onlineCheck: NOT_COUNTED,
   });
   await store.putLocation(draftId, null);
   expect((await store.getDraft(draftId))?.location).toBeNull();
@@ -154,6 +161,7 @@ it('says nothing of the family in the error of a write that did not work', async
   for (const write of [
     store.putAnswer(draftId, null, 'head_name', 'Synthetika'),
     store.putLocation(draftId, FOUND),
+    store.putOnlineCheck(draftId, NOT_COUNTED),
   ]) {
     const error = await write.then(
       () => null,
@@ -161,7 +169,7 @@ it('says nothing of the family in the error of a write that did not work', async
     );
     expect(error).toBeInstanceOf(RecordStoreError);
     expect(`${error} ${error?.stack} ${JSON.stringify(error)}`).not.toMatch(
-      /Synthetika|head_name|0000001/,
+      /Synthetika|head_name|0000001|0123456789/,
     );
   }
 });

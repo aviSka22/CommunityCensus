@@ -81,7 +81,7 @@ it('writes where the house is into its record, and nowhere else', async () => {
   const app = await openApp(phone, '/', census.keys);
   await act(() => fillForm(running.collection, running.places, givenHousehold(0)));
   await press('add-household');
-  act(() => phone.location.give(fixOf(8, 12.345678, 76.543219)));
+  await act(() => phone.location.give(fixOf(8, 12.345678, 76.543219)));
   await until(() => running.collection.state().location?.state === 'found');
   const shown = [app.toJSON()];
   await press('location-line');

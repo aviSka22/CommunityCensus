@@ -26,10 +26,10 @@ export async function enrolIn(store: RecordStore, family: string): Promise<Recor
     clock: { now: () => new Date() },
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
-    lookups: {},
     places,
     recentPlaces: () => ({ inTaluk: () => Promise.resolve([]), note: () => Promise.resolve() }),
     location: new FakeLocation(),
+    askOnline: () => Promise.resolve(null),
   });
   assert.equal(await fillForm(form, places, given), 'filled');
   await form.save();

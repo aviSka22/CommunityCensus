@@ -130,6 +130,8 @@ export async function fillForm(
     page = form.state().page;
     on[page]?.();
     if (page !== until) await form.next();
+    // The households of the fixtures come again and again, and each is another family.
+    if (form.state().stage === 'duplicate') await form.passDuplicate();
   }
   return isThis() ? 'filled' : 'other';
 }

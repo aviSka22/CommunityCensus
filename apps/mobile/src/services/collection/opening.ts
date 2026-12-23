@@ -18,6 +18,8 @@ export interface Opening extends Pick<
   isOpening(): boolean;
   /** After trouble with one of these. */
   again(): Promise<void>;
+  /** The form that stood here is gone from the phone, and one of the drafts is wanted next. */
+  showDrafts(): Promise<void>;
 }
 
 /** What the member asked for. Add household asks for neither, and finds what there is. */
@@ -92,11 +94,12 @@ export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
       // Made last, so that none is left behind where something else cannot be read.
       const { draft, definition } = begun ?? (await newIn(records));
       if (isLeft()) return set(CLOSED);
-      const { recordId: draftId, baseRev, atHome, location, answers, persons, presets } = draft;
+      const { recordId: draftId, baseRev, atHome, answers, persons, presets } = draft;
       const headId = random.uuid();
       desk.form = { records, draftId, baseRev, definition, headId };
       desk.consentAt = draft.consentAt;
-      const visit = { atHome, ...where, location };
+      const { location, onlineCheck } = draft;
+      const visit = { atHome, ...where, location, onlineCheck };
       desk.show({ answers, persons, presets }, { definition, ...visit, lastSubCommunity });
       desk.act(null, withHeadOnce(headId, desk.today()));
       const { page, look } = opensAt(draft, definition);
@@ -156,6 +159,11 @@ export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
     resume: (draftId) => begin({ draftId }),
     discard,
     again: () => (state().trouble?.at === 'discard' ? discard(unwanted ?? '') : open()),
+    async showDrafts() {
+      wanted = {};
+      desk.leave({ stage: 'opening' });
+      await open();
+    },
     followMember() {
       // What is being opened sees to it itself, when the file is read.
       if (!isOpening() && openedIn !== parts.records()) desk.leave();

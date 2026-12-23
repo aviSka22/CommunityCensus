@@ -57,7 +57,11 @@ export function createLocating(desk: Desk): Locating {
 
   /** A change of a saved household keeps where that one is: the member may be anywhere (S16). */
   const mayLook = (): boolean =>
-    isInFront && state().stage === 'form' && desk.form?.baseRev === 0 && !isRefused(state());
+    isInFront &&
+    // The form stands behind the page that asks about a possible duplicate.
+    (state().stage === 'form' || state().stage === 'duplicate') &&
+    desk.form?.baseRev === 0 &&
+    !isRefused(state());
 
   /**
    * That of the district on the Place page, or null where none is chosen yet. Behind that page it

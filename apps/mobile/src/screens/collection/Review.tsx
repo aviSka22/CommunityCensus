@@ -120,7 +120,7 @@ export function ReviewView(props: StepProps) {
   const { form, flow } = props;
   const { definition, answers, persons, atHome, place, today, look, soft } = form;
   const said = { definition, answers, persons, atHome, place, today, look };
-  const { passed } = softIn(form, flow.lookups);
+  const { passed } = softIn(form);
   /** The questions of Save that the member has closed, to look at the answers. */
   const [closed, setClosed] = useState<readonly SoftProblem[] | null>(null);
   const isSaving = form.stage === 'saving';

@@ -1,5 +1,7 @@
 import { AppState } from 'react-native';
 
+import { server } from '@/services/auth';
+import { createOnlineCheck } from '@/services/duplicates/online-check';
 import { localStore } from '@/services/local-store';
 import { phoneLocation } from '@/services/location/platform';
 import { places } from '@/services/places/app-places';
@@ -19,10 +21,13 @@ export const appForm = createCollection({
   clock: expoClock,
   random: expoRandom,
   timing: createTiming(() => performance.now()),
-  lookups: {},
   places,
   recentPlaces: () => localStore.recentPlaces(),
   location: phoneLocation,
+  askOnline: createOnlineCheck({
+    ...{ server, open: localStore },
+    ...{ clock: expoClock, random: expoRandom },
+  }),
 });
 
 localStore.subscribe(appForm.followMember);

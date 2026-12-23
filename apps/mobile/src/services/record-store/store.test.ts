@@ -38,6 +38,11 @@ describe('a draft', () => {
     await store.putProgress(recordId, { consentAt: '2027-03-08T05:40:12Z' });
     await store.putPlace(recordId, PLACE);
     await store.putLocation(recordId, { rule: 'try', reading: null, state: 'none' });
+    const onlineCheck = {
+      ...{ mobile: '0123456789', counted: true, date: '2027-02-27', day: '2027-03-08' },
+      taluk: { id: PLACE.taluk_id, names: null },
+    };
+    await store.putOnlineCheck(recordId, onlineCheck);
     await store.putAnswer(recordId, null, 'head_name', ' ಎನ್.  ಮಹೇಶ');
     await store.putAnswer(recordId, null, 'income_band', null);
     const first = await store.addPerson(recordId);
@@ -58,6 +63,7 @@ describe('a draft', () => {
         consentAt: '2027-03-08T05:40:12Z',
         place: PLACE,
         location: { rule: 'try', reading: null, state: 'none' },
+        onlineCheck,
         answers: { head_name: ' ಎನ್.  ಮಹೇಶ', income_band: null },
         persons: [
           { id: second, answers: { birth: { age: 41 } } },

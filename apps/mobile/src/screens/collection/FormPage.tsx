@@ -44,7 +44,6 @@ export function FormPage({ form, flow, offline, title, asks = () => true, ...own
         definition={definition}
         given={form}
         today={form.today}
-        isOnThisPhone={flow.lookups.isOnThisPhone}
         lastSubCommunity={form.lastSubCommunity}
         leavesOut={leftOut(form.persons)}
         look={form.look}
@@ -53,6 +52,7 @@ export function FormPage({ form, flow, offline, title, asks = () => true, ...own
         passed={form.passed}
         onNext={(passed) => void flow.next(passed)}
         nextWords={nextWords(form)}
+        nextBusy={form.isAsking}
         {...own}
       />
       {sheet}

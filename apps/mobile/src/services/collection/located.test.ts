@@ -2,7 +2,7 @@
 import { STATE_ID } from '@/services/location/rule';
 import { TRY_SECONDS } from '@/services/location/service';
 import { fixOf } from '@/services/location/testing';
-import { openStoreOn } from '@/services/record-store/testing';
+import { copyAsChange, openStoreOn } from '@/services/record-store/testing';
 import type { LocationRule, WhyNone } from '@/services/record-store/types';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
@@ -11,11 +11,16 @@ import { appOn, familyOf, fillUpTo, lastSaved, quiet, type App } from './testing
 const FAMILY = familyOf(2);
 
 /** A form that stands at Review under this rule, on a phone that has not found itself. */
-async function atReview(rule: LocationRule, phone = new PhoneFolder(), allows = true) {
+async function atReview(
+  rule: LocationRule,
+  phone = new PhoneFolder(),
+  allows = true,
+  family = FAMILY,
+) {
   const app = await appOn(phone);
   app.world.rules = new Map([[STATE_ID, rule]]);
   app.phoneLocation.allows = allows;
-  await fillUpTo(app, 'review', FAMILY);
+  await fillUpTo(app, 'review', family);
   await quiet();
   return app;
 }
@@ -42,10 +47,15 @@ describe('a household is saved', () => {
   ])('%s', async (_what, rule, act, location, flags) => {
     const app = await atReview(rule);
     await act(app);
-    const saving = app.flow.save();
-    // It does not wait for the storage.
-    expect(app.phoneLocation.listeners).toBe(0);
-    await saving;
+    const listening: number[] = [];
+    const save = app.store.save.bind(app.store);
+    jest.spyOn(app.store, 'save').mockImplementation((...given) => {
+      listening.push(app.phoneLocation.listeners);
+      return save(...given);
+    });
+    await app.flow.save();
+    // The phone has stopped looking before the household is written.
+    expect(listening).toEqual([0]);
     expect(app.flow.state()).toMatchObject({ stage: 'saved', isAskedWhy: false });
     expect(await said(app)).toEqual({ location, flags, atHome: 'yes' });
     expect(app.phoneLocation.wanted).toEqual(rule === 'off' ? [] : ['isAllowed', 'watch']);
@@ -101,17 +111,25 @@ describe('a district that wants a reading, and there is none', () => {
     });
   });
 
-  it('asks after what may be wrong, and the record has both flags in their order', async () => {
-    const app = await atReview('required');
-    const { flow, world } = app;
-    world.mobiles.add(String(FAMILY.household['mobile']));
+  it('asks last of all, and the record has the flags of everything that was asked', async () => {
+    const family = familyOf(16);
+    const app = await atReview('required', new PhoneFolder(), true, family);
+    const { flow, store } = app;
+    const { recordId } = await store.createDraft(1, 'meeting');
+    await store.putAnswer(recordId, null, 'mobile', String(family.household['mobile']));
     await flow.save();
+    expect(flow.state()).toMatchObject({ stage: 'duplicate', soft: [], isAskedWhy: false });
+    await flow.passDuplicate();
     const { soft, isAskedWhy } = flow.state();
-    expect([soft.map(({ code }) => code), isAskedWhy]).toEqual([['mobile_on_phone'], false]);
+    expect([soft.map(({ code }) => code), isAskedWhy]).toEqual([['family_over_15'], false]);
     await flow.save(soft);
-    expect(flow.state()).toMatchObject({ soft: [], isAskedWhy: true });
+    expect(flow.state()).toMatchObject({ stage: 'form', soft: [], isAskedWhy: true });
     await flow.save([], 'entered_later');
-    expect((await said(app)).flags).toEqual(['location_missing', 'mobile_on_phone']);
+    expect((await said(app)).flags).toEqual([
+      'family_over_15',
+      'location_missing',
+      'mobile_on_phone',
+    ]);
   });
 
   it('loses nothing where the member goes back from the question', async () => {
@@ -202,32 +220,26 @@ describe('a draft that cannot hold the location', () => {
 });
 
 describe('the change of a saved household', () => {
-  it('keeps where that one is, whatever the phone would find now', async () => {
+  it.each([
+    ['', READING],
+    [', also where that one has none', null],
+  ])('keeps where that one is%s: the member may be anywhere now', async (_also, reading) => {
     const phone = new PhoneFolder();
     const app = await atReview('try', phone);
-    await give(app, 35);
+    if (reading !== null) await give(app, reading.accuracy_m);
     await app.flow.close();
-    // No screen of this build begins a change yet. It is a draft that names the revision before it,
-    // and has the location of that one (S16).
+    // The change has the location of the revision that it changes (S16).
     const { member } = await openStoreOn(phone);
-    const others =
-      'form_version, step, answers, place, location, consent_at, created_at, updated_at, position';
-    const id = 'c0c0c0c0-0000-4000-8000-000000000001';
-    await member.database.write((transaction) =>
-      transaction.run(
-        `INSERT INTO draft (record_id, base_rev, ${others}) SELECT ?, 1, ${others} FROM draft`,
-        id,
-      ),
-    );
+    await copyAsChange(member, 'c0c0c0c0-0000-4000-8000-000000000001');
     const { flow, world, phoneLocation } = await appOn(phone);
     world.rules = new Map([[STATE_ID, 'required']]);
     await flow.start();
-    await flow.resume(id);
+    await flow.resume('c0c0c0c0-0000-4000-8000-000000000001');
     flow.lookAgain();
     flow.inFront(false);
     flow.inFront(true);
     await quiet();
-    expect(flow.state()).toMatchObject({ page: 'review', location: { reading: READING } });
+    expect(flow.state()).toMatchObject({ page: 'review', location: { reading } });
     expect(phoneLocation.wanted).toEqual([]);
   });
 });

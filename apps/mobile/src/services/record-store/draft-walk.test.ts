@@ -98,6 +98,7 @@ const ACTS = {
       atHome: null,
       place: null,
       location: null,
+      onlineCheck: null,
       consentAt: null,
       createdAt: at,
       updatedAt: at,
@@ -145,6 +146,14 @@ const ACTS = {
     ]);
     await now.store.putLocation(draft.recordId, location);
     wrote(now, draft, { location });
+  },
+  async check(now: Now) {
+    const draft = anyDraft(now);
+    const no = { mobile: '0123456789', counted: false, taluk: null, date: null, day: '2027-03-08' };
+    const taluk = { id: PLACE.taluk_id, names: null };
+    const onlineCheck = now.pick([no, { ...no, counted: true, taluk, date: '2027-02-27' }]);
+    await now.store.putOnlineCheck(draft.recordId, onlineCheck);
+    wrote(now, draft, { onlineCheck });
   },
   async page(now: Now) {
     const draft = anyDraft(now);

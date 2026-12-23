@@ -23,6 +23,10 @@ export const CLOSED: CollectionState = {
   isPlaceGone: false,
   location: null,
   isAskedWhy: false,
+  onlineCheck: null,
+  isAsking: false,
+  mobileOnPhone: null,
+  alike: null,
   answers: {},
   persons: [],
   openCard: null,
@@ -260,9 +264,10 @@ export function createDesk(parts: CollectionParts): Desk {
     enter(page, change = {}) {
       if (page === 'respondent') desk.act(null, presetRespondent(desk.today()));
       const look = change.look ?? null;
-      const [unfinished] = page === 'members' ? problemsOn(page, state, parts.lookups) : [];
+      const [unfinished] = page === 'members' ? problemsOn(page, state) : [];
       const openCard = page === 'members' ? (look?.person ?? unfinished?.person ?? null) : null;
-      desk.show(content, { page, problems: [], soft: [], look, openCard, ...change });
+      const begun = { page, problems: [], soft: [], look, openCard, isAsking: false };
+      desk.show(content, { ...begun, ...change });
     },
   };
   return desk;

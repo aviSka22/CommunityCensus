@@ -28,7 +28,8 @@ export interface PageProps<Act extends keyof Collection> {
 /** What is done before a page of the form stands, or after it. */
 type NotOfAStep =
   | ('state' | 'subscribe' | 'timing' | 'lowSpace' | 'followMember' | 'inFront')
-  | ('start' | 'askLocation' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close');
+  | ('start' | 'askLocation' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close')
+  | ('passDuplicate' | 'discardDuplicate');
 /** Every page of the form is given the same. */
 export type StepProps = PageProps<Exclude<keyof Collection, NotOfAStep>>;
 
