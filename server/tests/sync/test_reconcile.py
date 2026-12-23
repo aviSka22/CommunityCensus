@@ -187,6 +187,19 @@ def test_a_receipt_of_another_phone(world: SyncWorld) -> None:
     ]  # fmt: skip
 
 
+def test_a_receipt_without_its_record(world: SyncWorld) -> None:
+    device_id = of(world, 4)
+    world.without_guards("DELETE FROM submission WHERE ledger_no = 4")
+    run = a_night(world)
+    assert run.device_differences == [
+        {"ledger_no": 4, "device_id": device_id, "what": "no_submission"},
+        # Nobody but the receipt knows any more who sent it.
+        {"ledger_no": 4, "what": "wrong_submission"},
+    ]
+    # The phone has every receipt that it was given.
+    assert run.phone_differences == []
+
+
 def test_a_record_that_is_gone_with_its_receipt(world: SyncWorld) -> None:
     """The ledger alone still knows of it, and the phone that sent it."""
     device_id = of(world, 5)
@@ -508,15 +521,35 @@ def test_what_a_restore_took_is_no_difference(sync_world: SyncWorld) -> None:
         {"device_id": str(let_go.phone.device_id), "record_ids": sorted(gone)}
     ]
 
-    # The same words of phones that have heard of it, and of one household more than was lost.
+    # The same words of phones that have heard of it, and of one household more than was lost. That
+    # it was told of the two once more, after another restore, makes them no more than two.
     unaware.check_in(markers=heard, counts=NO_RECORDS | {"received": 4}, highest_receipt=None)
     let_go.check_in(
-        markers=heard, counts=NO_RECORDS | {"received": 2, "trimmed": 3}, highest_receipt=None
-    )
+        markers=heard, counts=NO_RECORDS | {"received": 2, "trimmed": 3}, highest_receipt=None,
+        events=[{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",
+                 "detail": {"record_ids": gone}}],
+    )  # fmt: skip
     found = a_night(sync_world).phone_differences
     assert sorted((one["receipted"], one["issued"], one["lost"]) for one in found) == [
         (4, 2, 0), (5, 2, 2),
     ]  # fmt: skip
+
+
+def test_what_a_restore_left_has_to_be_there(sync_world: SyncWorld) -> None:
+    """Only a receipt above the floor may be unknown. Entries up to the floor survived."""
+    copies = Copies(sync_world.engine, settings_of(sync_world.database))
+    first, second = sync_world.senders[:2]
+    of_another = first.answers(*first.records(2))[-1]["receipt"]
+    second.answers(*second.records(2))
+    run = copies.make()
+    lost = second.answers(*second.records(1))[-1]["receipt"]
+    restore(sync_world, run)
+    raised(copies, recorded(copies, run))
+    report(second, lost, received=2)
+    assert a_night(sync_world).result == "balanced"
+    report(second, of_another, received=2)
+    (found,) = a_night(sync_world).phone_differences
+    assert found["unknown_receipt"] == of_another["ledger_no"] == 2
 
 
 # The job and the command
