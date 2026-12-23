@@ -151,6 +151,15 @@ def entry_changed(copy: Copy) -> None:
     copy.entry(7)["content_hash"] = NO_HASH
 
 
+def checkpoint_changed(copy: Copy) -> None:
+    """No household tells of this one. Only its own hash does."""
+    copy.entry(5)["content_hash"] = NO_HASH
+
+
+def another_time(copy: Copy) -> None:
+    copy.entry(7)["at"] = copy.entry(8)["at"]
+
+
 def entry_changed_with_its_hash(copy: Copy) -> None:
     """Whoever does this has to change every later entry too, and is found by the next one."""
     row = copy.entry(7)
@@ -190,6 +199,8 @@ def household_of_a_checkpoint(copy: Copy) -> None:
         (entry_missing, 6),
         (entry_and_household_missing, 6),
         (entry_changed, 6),
+        (checkpoint_changed, 4),
+        (another_time, 6),
         (entry_changed_with_its_hash, 6),
         (household_of_a_checkpoint, 8),
     ],
@@ -215,6 +226,9 @@ def test_the_first_of_several_losses_counts(copy: Copy) -> None:
     copy.submissions.remove(copy.submission(3))
     copy.entry(8)["content_hash"] = NO_HASH
     assert copy.right_up_to() == 2
+    # The entries are read first. A household that is missing further up makes nothing right again.
+    copy.entry(1)["content_hash"] = NO_HASH
+    assert copy.right_up_to() == 0
 
 
 def test_a_file_of_another_moment_is_not_this_copy(copy: Copy) -> None:
@@ -246,12 +260,16 @@ def file(copy: Copy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A folder in the place of the file, and a program that tells what stands in it."""
     program = tmp_path / "pg_restore"
     program.write_text(f"""#!/bin/sh
-for word in "$@"; do case "$word" in --table=*) cat "{tmp_path}/${{word#--table=}}" ;; esac; done
+for word in "$@"; do case "$word" in
+  --file=/dev/null) exit "$(cat "{tmp_path}/exit-of-all")" ;;
+  --table=*) cat "{tmp_path}/${{word#--table=}}" ;;
+esac; done
 exit "$(cat "{tmp_path}/exit")"
 """)
     program.chmod(program.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     (tmp_path / "exit").write_text("0")
+    (tmp_path / "exit-of-all").write_text("0")
     for table, rows in (("ledger_entry", copy.entries), ("submission", copy.submissions)):
         (tmp_path / table).write_text(in_the_words_of_pg_restore(table, rows), "utf-8")
     return tmp_path
@@ -277,6 +295,12 @@ def test_a_file_that_cannot_be_read_is_no_copy(copy: Copy, file: Path, table: st
     assert refused(whole.replace("\t", "", 1)) == "unreadable_row"
     (file / "exit").write_text("1")
     assert refused(whole) == "pg_restore_failed"
+
+
+def test_a_table_that_is_not_compared_has_to_be_readable_too(copy: Copy, file: Path) -> None:
+    (file / "exit-of-all").write_text("1")
+    with pytest.raises(CodeError, match="pg_restore_failed"):
+        right_up_to(file / "dump", copy.facts)
 
 
 def test_a_time_that_nobody_can_read(copy: Copy, file: Path) -> None:

@@ -1,10 +1,10 @@
 """What the file of a nightly copy really holds: read out of it, and computed again (S17).
 
 A phone removes the bytes of a record on the word of the secured marker, so the marker may name
-only what stands in the copy. PostgreSQL's own restore program reads the ledger and the submissions
-out of the finished file. Every entry has to follow the one before it, up to the last one that the
-database had, and every submission has to be the one that its entry names. The database is asked
-nothing, and the private key of the copies is not needed.
+only what stands in the copy. PostgreSQL's own restore program reads the finished file to its end,
+and gives the ledger and the submissions out of it. Every entry has to follow the one before it, up
+to the last one that the database had, and every submission has to be the one that its entry names.
+The database is asked nothing, and the private key of the copies is not needed.
 """
 
 import hashlib
@@ -17,7 +17,7 @@ from typing import cast
 from app.core.actor import ActorType
 from app.core.audit.digest import NO_HASH
 from app.core.ops.facts import Facts
-from app.core.ops.runs import CodeError, lines_of
+from app.core.ops.runs import CodeError, lines_of, run_program
 from app.modules.ledger import LedgerEntry
 
 type Row = dict[str, str]
@@ -35,6 +35,8 @@ def right_up_to(dump: Path, facts: Facts) -> int:
 
     It is the highest number of the facts exactly when nothing at all is missing or changed.
     """
+    # The other tables are not compared. But one that cannot be read would end a restore as well.
+    run_program("pg_restore", "--file=/dev/null", str(dump))
     try:
         return compare(facts, _in_file(dump, "ledger_entry"), _in_file(dump, "submission"))
     except ValueError:

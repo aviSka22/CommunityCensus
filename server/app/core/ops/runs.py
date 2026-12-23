@@ -161,9 +161,9 @@ def lines_of(name: str, *arguments: str) -> Iterator[str]:
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        encoding="utf-8",
     ) as program:
-        yield from program.stdout or ()
+        for line in program.stdout or ():
+            yield line.decode()
     _require_success(name, program.returncode)
 
 

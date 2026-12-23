@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import Engine
 from tools.synthetic.format1_records import Record
 
+from app.core.actor import SYSTEM, acting_as
 from app.core.config import Settings, load_settings
 from app.core.db import make_engine
 from app.core.files import FileStore
@@ -21,7 +22,7 @@ from app.core.ops import backup
 from app.core.ops.backup import NightlyCopy
 from app.core.ops.offsite import OffsiteStore
 from app.core.ops.restore import restore_dump
-from app.core.ops.runs import Run, postgres_environment, run_program
+from app.core.ops.runs import Run, lines_of, postgres_environment, run_program
 from app.core.settings import ConfigTable
 from app.modules.sync.markers import NoMarkerError, publish_newest
 from app.modules.sync.receipts import ReceiptSigner
@@ -30,7 +31,14 @@ from app.modules.sync.resend import raise_epoch, record_restore
 from tests.conftest import LogCapture
 from tests.databases import CensusDatabase, alone_with_the_roles, load_form, new_database
 from tests.recovery.helpers import restored, seed_register
-from tests.sync.conftest import NO_RECORDS, Json, Sender, without_guards, world_on
+from tests.sync.conftest import (
+    NO_RECORDS,
+    OPERATOR,
+    Json,
+    Sender,
+    without_guards,
+    world_on,
+)  # fmt: skip
 from tests.sync.offsite import markers
 
 
@@ -119,17 +127,27 @@ def test_a_copy_that_lacks_something_gives_no_marker(
     assert markers(engine) == [(1, 20, "standin")]
 
 
-def test_a_file_that_cannot_be_read_back_is_no_copy(
-    copy_settings: Settings, engine: Engine, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def flip_a_bit(file: Path, _arguments: list[str]) -> None:
-        """In the middle, which belongs to the ledger or to the submissions: they are the most."""
+def one_bit_flipped_in(table: str) -> Damage:
+    """In its data, which begins with a mark and with the number that the list of the file says."""
+
+    def damage(file: Path, _arguments: list[str]) -> None:
+        name = f" TABLE DATA public {table} "
+        (entry,) = (line for line in lines_of("pg_restore", "--list", str(file)) if name in line)
         content = bytearray(file.read_bytes())
-        content[len(content) // 2] ^= 1
+        begins = content.rindex(b"\1\0" + int(entry.split(";")[0]).to_bytes(4, "little"))
+        content[begins + 40] ^= 1
         file.write_bytes(content)
 
-    seed_register(engine, 200)
-    lost_in_the_file(monkeypatch, flip_a_bit)
+    return damage
+
+
+@pytest.mark.parametrize("table", ["ledger_entry", "submission", "config"])
+def test_a_file_that_cannot_be_read_back_is_no_copy(
+    copy_settings: Settings, engine: Engine, monkeypatch: pytest.MonkeyPatch, table: str
+) -> None:
+    """Also when the bit stands in a table that is not compared."""
+    seed_register(engine)
+    lost_in_the_file(monkeypatch, one_bit_flipped_in(table))
     run = NightlyCopy(copy_settings, engine, ConfigTable(engine)).make()
     assert run.failed_at is not None
     assert (run.failed_at.step, run.failed_at.code) == ("compare", "pg_restore_failed")
@@ -194,10 +212,11 @@ def test_what_a_restore_lost_comes_back(
         restored_engine = make_engine(target.app, pool_size=12)
         try:
             record = record_restore(restored_engine, again, str(run.manifest_key))
-            told = raise_epoch(
-                restored_engine, again, signer(again),
-                restore_id=record.id, reason="restored_from_copy",
-            )  # fmt: skip
+            with acting_as(OPERATOR):
+                told = raise_epoch(
+                    restored_engine, again, signer(again),
+                    restore_id=record.id, reason="restored_from_copy",
+                )  # fmt: skip
             assert (told.ledger_epoch, told.floor) == (2, 200)
             with world_on(target, again, restored_engine, file_store, log_capture) as after:
                 for old, records, receipt in zip(phones, lost, newest, strict=True):
@@ -213,7 +232,8 @@ def test_what_a_restore_lost_comes_back(
                     for records in (*kept, *lost)
                     for record in records
                 }
-                found = reconcile(restored_engine)
+                with acting_as(SYSTEM):
+                    found = reconcile(restored_engine)
                 assert (found.result, found.totals["submissions"]) == ("balanced", 300)
 
                 # The next night's copy gives the new epoch its first marker.
