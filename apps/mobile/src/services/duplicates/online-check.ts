@@ -73,8 +73,8 @@ export function createOnlineCheck(parts: OnlineCheckParts): AskOnline {
       return { mobile, counted: true, taluk: { id, names }, date, day };
     } catch (error) {
       if (!(error instanceof ServerError)) return null;
-      // It has answered, so the next one is another question.
-      unanswered = null;
+      // It has answered, so the next one is another question. A server in trouble has not.
+      if (error.status < 500) unanswered = null;
       if (error.code === 'limit_reached') await noMoreToday();
       return null;
     }

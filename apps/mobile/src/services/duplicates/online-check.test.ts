@@ -116,10 +116,11 @@ describe('the server is asked about a mobile number', () => {
   });
 
   it('with an ID for each question, and the same one until that is answered', async () => {
-    const lost: readonly Reply[] = ['none', 'page'];
+    const lost: readonly Reply[] = ['none', 'page', refused(503, 'try_later')];
     const { ask, asked, phone } = phoneWith(...lost, good(NO), good(NO));
     // Whether the question was counted is open, also where something else has answered.
-    expect([await ask(NUMBER), await ask(NUMBER)]).toEqual([null, null]);
+    const said = [await ask(NUMBER), await ask(NUMBER), await ask(NUMBER)];
+    expect(said).toEqual(lost.map(() => null));
     expect(await ask(NUMBER)).toMatchObject({ counted: false });
     // Another number, the same one after its answer, another member, another day, another number.
     await ask('0000000001');
@@ -129,8 +130,8 @@ describe('the server is asked about a mobile number', () => {
     phone.now = new Date('2027-03-08T18:30:00Z');
     await ask('0000000001');
     await ask('0000000002');
-    const [first, second, third, ...others] = asked.map(({ key }) => key);
-    expect([second, third]).toEqual([first, first]);
+    const [first, second, third, fourth, ...others] = asked.map(({ key }) => key);
+    expect([second, third, fourth]).toEqual([first, first, first]);
     expect(others).toHaveLength(5);
     expect(new Set([first, ...others]).size).toBe(6);
   });
