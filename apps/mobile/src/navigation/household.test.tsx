@@ -668,11 +668,12 @@ describe('a family that may be counted already', () => {
   });
 
   it('is no second form, and the first one stands there to go on with', async () => {
-    await openHome();
+    const { phone, app: ended } = await openHome();
     await press('add-household');
     await comeToHousehold();
     await aboutTheFamily();
-    for (let page = 0; page < 5; page += 1) await act(() => router.back());
+    await ended.unmount();
+    await openHome(phone);
     await press('add-household');
     await press('start-new');
     await comeToHousehold();
