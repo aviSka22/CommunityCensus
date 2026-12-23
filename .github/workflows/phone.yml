@@ -279,6 +279,8 @@ jobs:
   ios-simulator:
     strategy:
       fail-fast: false
+      # The second starts when the first has kept what it compiled, and does not compile it again.
+      max-parallel: 1
       matrix:
         part: [flows, form] # both on one Mac would be cut by the limit
     concurrency:

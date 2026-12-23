@@ -120,14 +120,14 @@ def test_the_app_is_told_what_this_build_was_told_and_not_an_earlier_one(tmp_pat
             assert mac.app() == server
 
 
-def steps(workflow: str, job: str) -> list[dict[str, Any]]:
+def in_ci(workflow: str, job: str) -> dict[str, Any]:
     text = (ROOT / ".github/workflows" / workflow).read_text("utf-8")
-    found: list[dict[str, Any]] = yaml.safe_load(text)["jobs"][job]["steps"]
+    found: dict[str, Any] = yaml.safe_load(text)["jobs"][job]
     return found
 
 
 def test_the_iphone_job_keeps_compiled_libraries_and_downloads_alone() -> None:
-    job = steps("phone.yml", "ios-simulator")
+    job = in_ci("phone.yml", "ios-simulator")["steps"]
     caches = [step for step in job if step.get("uses", "").startswith("actions/cache")]
     kept = [set(step["with"]["path"].split()) for step in caches]
     compiled = {
@@ -155,8 +155,16 @@ def test_the_iphone_job_keeps_compiled_libraries_and_downloads_alone() -> None:
     assert runs.index("npm ci --no-audit --no-fund") < job.index(restored)
 
 
+def test_the_second_part_of_the_iphone_job_finds_what_the_first_compiled() -> None:
+    job = in_ci("phone.yml", "ios-simulator")
+    assert job["strategy"]["max-parallel"] == 1
+    saved = next(step for step in job["steps"] if "cache/save" in step.get("uses", ""))
+    assert saved["if"].startswith("always()")  # also when a flow of the first part failed
+    assert not any("matrix" in str(step) for step in job["steps"] if "cache" in str(step))
+
+
 @pytest.mark.parametrize("job", ["phase-android", "phase-ios"])
 def test_a_kept_build_starts_with_the_downloads_of_npm_alone(job: str) -> None:
-    for step in steps("ci.yml", job):
+    for step in in_ci("ci.yml", job)["steps"]:
         assert not step.get("uses", "").startswith("actions/cache"), step
         assert step.get("with", {}).get("cache") in (None, "npm")
