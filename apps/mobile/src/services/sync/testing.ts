@@ -9,7 +9,7 @@ import type { Receipt } from '@/services/record-store/types';
 import { gzip } from './batching';
 import { signedText } from './receipt-check';
 import type { EngineClock } from './scheduler';
-import { createTransport, type SentRecord, type Transport } from './transport';
+import { createTransport, type CheckinReport, type SentRecord, type Transport } from './transport';
 
 /** For the tests of this service and of those above it. The keys are new at every start. */
 const newPair = () => {
@@ -36,6 +36,14 @@ interface Stored {
   readonly receipt: Receipt;
 }
 
+/** One check-in, and whose it is. */
+export interface CheckinAsked {
+  readonly memberId: string;
+  /** On the upload credential the server tells less. */
+  readonly isOnSession: boolean;
+  readonly report: CheckinReport;
+}
+
 export type Refusal = readonly [status: number, code: string, retryAfterSeconds?: number];
 /** The signal says when the phone stops waiting. */
 type Passage = (signal: AbortSignal) => Promise<void> | void;
@@ -50,6 +58,7 @@ const HOLD_REASONS: Readonly<Record<string, string>> = {
 /**
  * The batch route of S08, as far as a phone can tell. It keeps each household once and signs for
  * it, whatever then becomes of the reply. A test spoils the rest through the fields that it can set.
+ * To a check-in (S17) it says that nothing is new, until a test puts something else there.
  */
 export class FakeServer {
   readonly current = newPair();
@@ -69,6 +78,8 @@ export class FakeServer {
     readonly items: readonly SentRecord[];
     readonly isPacked: boolean;
   }[] = [];
+  /** The same of every check-in. */
+  readonly checkins: { readonly on: string; readonly report: CheckinReport }[] = [];
 
   signsWith = this.current;
   epoch = 1;
@@ -82,16 +93,25 @@ export class FakeServer {
   /** What leaves in place of the reply. A text goes out as it is. */
   reply: (items: readonly object[]) => unknown = (items) => ({ server_time: TIME, items });
   status = 200;
+  /** What it says to a check-in, or what it refuses it with. */
+  checkIn: (asked: CheckinAsked) => object | Refusal = ({ report }) => ({
+    ...{ server_time: TIME, ledger_epoch: this.epoch, report_counter: report.report_counter },
+    ...{ events_ack: report.events.map(({ event_id }) => event_id), resend: [] },
+  });
 
-  readonly fetch = async (_url: unknown, init?: RequestInit): Promise<Response> => {
+  readonly fetch = async (url: unknown, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers);
     const isPacked = headers.get('Content-Encoding') === 'gzip';
     const text = isPacked ? gunzipSync(init?.body as Uint8Array).toString() : String(init?.body);
-    const { items } = JSON.parse(text) as { items: SentRecord[] };
     const token = headers.get('Authorization')?.replace('Bearer ', '');
     const credential = headers.get('X-Upload-Credential');
-    const both = [token, credential].filter((one) => one !== undefined && one !== null);
-    this.requests.push({ on: both.join(' and '), items, isPacked });
+    const on = [token, credential].filter((one) => one !== undefined && one !== null).join(' and ');
+    const report = String(url).endsWith('/v1/sync/checkin')
+      ? (JSON.parse(text) as CheckinReport)
+      : null;
+    const { items = [] } = JSON.parse(text) as { items?: SentRecord[] };
+    if (report === null) this.requests.push({ on, items, isPacked });
+    else this.checkins.push({ on, report });
     const signal = init?.signal ?? new AbortController().signal;
     await this.arriving(signal);
 
@@ -102,6 +122,15 @@ export class FakeServer {
         ? byCredential === undefined && ([401, 'sign_in_required'] as const)
         : this.refused.get(bySession);
     if (refusal) return this.#say(refusal[0], refused(refusal[1], refusal[2]));
+
+    if (report !== null) {
+      const memberId = bySession ?? byCredential ?? '';
+      const said = this.checkIn({ memberId, isOnSession: bySession !== undefined, report });
+      await this.leaving(signal);
+      if (!Array.isArray(said)) return this.#say(200, said);
+      const [status, code, retryAfterSeconds] = said as unknown as Refusal;
+      return this.#say(status, refused(code, retryAfterSeconds));
+    }
 
     const state = this.refused.get(byCredential ?? '')?.[1] ?? '';
     const holdReason =

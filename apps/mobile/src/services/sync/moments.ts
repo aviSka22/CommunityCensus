@@ -8,7 +8,7 @@ const AWAY_MS = 5 * 60 * 1000;
 /** A day in India begins five and a half hours before that of UTC. */
 const INDIA_MS = 330 * 60 * 1000;
 
-const dayInIndia = (time: string | number): string =>
+export const dayInIndia = (time: string | number): string =>
   new Date(new Date(time).getTime() + INDIA_MS).toISOString().slice(0, 10);
 
 /**

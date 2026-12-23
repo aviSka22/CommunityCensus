@@ -35,11 +35,12 @@ export interface GivenAnswer extends Pick<Applying, 'changed'> {
 export const applyAnswer = (
   { member, now, write }: CheckinFile,
   { answer, keys, changed }: GivenAnswer,
-): Promise<void> => {
+): Promise<{ readonly isNewEpoch: boolean }> => {
   const { structure } = member;
   return write(async (transaction) => {
     const { epoch: epochBefore } = await markersIn(transaction);
     const applying = { answer, keys, structure, now: now(), epochBefore, changed };
     for (const apply of PARTS) await apply(transaction, applying);
+    return { isNewEpoch: (await markersIn(transaction)).epoch > epochBefore };
   });
 };

@@ -746,7 +746,7 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `status_marker` | Up to where in the ledger the later word on the member's households is known, as JSON: `epoch`, `ledger_no` (S17) |
 | `trimmed_above_floor` | The IDs of households that a restore has lost and whose bytes were gone from the phone, as JSON, until they are in an event for the server (S17) |
 | `min_collect_build`, `min_collect_now` | The lowest build with which a new household may be begun, and whether that holds at once: `true` or `false` (S17, S18) |
-| `held_to_list` | `true` from a sign-in until the server was told which households it holds because there was none (S17, PA-51) |
+| `held_to_list` | After which household ID the next check-in names those that the server holds because nobody was signed in, 200 at most each time. A sign-in sets it to `0`, which is before all of them. Empty once all were named (S17, PA-51) |
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
 | `household_keys` | `made` once the households that were on the phone before structure 6 have their rows in `household_key` (S15) |
 | `already_counted_stop_day` | The day in India (`YYYY-MM-DD`) on which the server took no more questions whether a number is counted. Until it is over the phone asks none (S15) |
@@ -845,4 +845,4 @@ The villages and wards that the member has chosen, for the top of the list when 
 | `form_state` | A second row; a `test_group` that is neither 0 nor 1 |
 | `household_key` | A `kind` that is neither `draft` nor `record` |
 
-Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).
+Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`). From S17 on also the ID under which the server knows these files and the number of the last report, for each file that was set aside the ID of the event that tells of it and whether the server has it, and whether the member has signed in while their file did not open.

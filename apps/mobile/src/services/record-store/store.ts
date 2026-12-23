@@ -10,7 +10,7 @@ import { createRecords, type Records } from './records';
 import { createSaving, type Saving, type SavingParts } from './save';
 import { createSending, type Sending } from './sending';
 import { openStatus, type Status } from './status';
-import { createTools, type Changed } from './tools';
+import { createTools, type Changed, type StoreTools } from './tools';
 
 export type { Changed } from './tools';
 export { RecordStoreError, type RecordStoreTrouble } from './trouble';
@@ -26,6 +26,8 @@ export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records,
   readonly memberId: string;
   /** For the sender, and for nobody else. */
   readonly sending: Sending;
+  /** For the check-in, and for nobody else (S17). */
+  readonly checkin: StoreTools<SendableFile>;
   subscribe(listener: (what: Changed) => void): () => void;
 }
 
@@ -51,6 +53,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     ...createRecords(database, sha256),
     ...status,
     sending: createSending(tools, inFlight, sha256),
+    checkin: tools,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -59,14 +62,17 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
 }
 
 /**
- * The households of a file in which nobody is at work, only to be sent (PA-47). Nothing else can be
- * read of them, and nobody is told of them.
+ * The households of a file in which nobody is at work, only to be sent and checked in (PA-47).
+ * Nothing else can be read of them, and nobody is told of them.
  */
 export function openToBeSent({
   member,
   clock,
   sha256,
-}: Pick<RecordStoreParts, 'clock' | 'sha256'> & { readonly member: SendableFile }): Sending {
-  const tools = createTools(member, clock, () => undefined);
-  return createSending(tools, inFlightIn(member.database), sha256);
+}: Pick<RecordStoreParts, 'clock' | 'sha256'> & { readonly member: SendableFile }): Pick<
+  RecordStore,
+  'sending' | 'checkin'
+> {
+  const checkin = createTools(member, clock, () => undefined);
+  return { sending: createSending(checkin, inFlightIn(member.database), sha256), checkin };
 }

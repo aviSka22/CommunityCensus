@@ -1,6 +1,7 @@
 import { ANNA as ANNAS_NUMBER, BELA as BINAS_NUMBER, Phone, sentCode, signedIn } from '@/dev/phone';
 import { ANNA, BINA, openStoreOn, rowsIn, saveAny } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
+import type { CheckinParts } from '@/services/sync/checkin';
 import { createEngine, type AfterBatches } from '@/services/sync/engine';
 import type { SyncEvent } from '@/services/sync/events';
 import { FakeServer, TestClock } from '@/services/sync/testing';
@@ -11,7 +12,11 @@ export interface SendingParts {
   readonly phone: Phone;
   readonly server: FakeServer;
   readonly clock: TestClock;
+  /** A check-in in the place of the app's own, or how that is made of the parts of this app. */
   readonly afterBatches?: AfterBatches;
+  readonly checkin?: (
+    parts: Pick<CheckinParts, 'transport' | 'keys' | 'open' | 'now'>,
+  ) => AfterBatches;
   /** The random part of each wait. None is added where nothing is given. */
   readonly chance?: () => number;
   /** Stands between the engine and the server. */
@@ -33,7 +38,7 @@ const turn = () => new Promise((resolve) => setImmediate(resolve));
  * app once its first run is over.
  */
 export async function openSendingApp(parts: SendingParts) {
-  const { phone, server, clock, afterBatches, chance = () => 0 } = parts;
+  const { phone, server, clock, checkin, chance = () => 0 } = parts;
   const { through = (send: Transport['send']) => send } = parts;
   phone.census = server;
   phone.clock = clock;
@@ -41,21 +46,28 @@ export async function openSendingApp(parts: SendingParts) {
   const store = phone.startStore(auth);
   let hasEnded = false;
   const credentialOf = auth.uploadCredential;
-  const send = through(createTransport({ server: phone.server, credentialOf }).send);
+  const toServer = createTransport({ server: phone.server, credentialOf });
   /** An app that has ended asks nothing any more, and no answer reaches it. */
-  const transport: Transport = {
-    async send(...request) {
+  const untilTheEnd =
+    <Asked extends readonly unknown[]>(ask: (...request: Asked) => Promise<unknown>) =>
+    async (...request: Asked): Promise<unknown> => {
       const never = new Promise<never>(() => undefined);
       if (hasEnded) return never;
       try {
-        const reply = await send(...request);
+        const reply = await ask(...request);
         return hasEnded ? await never : reply;
       } catch (error) {
         if (hasEnded) return never;
         throw error;
       }
-    },
+    };
+  const transport: Transport = {
+    send: untilTheEnd(through(toServer.send)),
+    checkIn: untilTheEnd(toServer.checkIn),
   };
+  const {
+    afterBatches = checkin?.({ transport, keys: server.keys, open: store, now: clock.now }),
+  } = parts;
   const engine = createEngine({
     ...{ open: store, transport, keys: server.keys },
     ...{ clock, chance, serverTime: auth.serverTime },
