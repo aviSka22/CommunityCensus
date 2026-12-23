@@ -88,6 +88,13 @@ describe('the five hard checks, each beside its own question', () => {
     expect(hardOf(birth({ birth_date: '1990-3-' }))).toEqual([['not_a_date', 'birth', 'p1']]);
   });
 
+  it('no_head: once for the family, and not where the head is not the first', () => {
+    const related = (...relations: string[]) =>
+      people(relations.length, (at) => ({ relation: relations[at] ?? '' }));
+    expect(hardOf(related('mother', 'son', 'daughter'))).toEqual([['no_head', 'relation', 'p1']]);
+    expect(hardOf(related('mother', 'head', 'daughter'))).toEqual([]);
+  });
+
   it('raises the missing answer of a relation before the missing head', () => {
     expect(hardOf(answered(FAMILY, 'p1', 'relation', null))).toEqual([
       ['mandatory_missing', 'relation', 'p1'],
@@ -197,6 +204,29 @@ describe('the four soft checks', () => {
     const same = softOf(people(2, () => ({ name: 'Uma' })));
     expect(notPassed(softOf(people(2, () => ({ name: 'Uma' }))), same)).toEqual([]);
     expect(notPassed(softOf(people(2, () => ({ name: 'Raju' }))), same)).toHaveLength(1);
+  });
+
+  it.each<[string, Given, Given]>([
+    [
+      'a third person of the same name',
+      people(2, () => ({ name: 'Uma' })),
+      people(3, () => ({ name: 'Uma' })),
+    ],
+    [
+      'another age of a young head',
+      people(1, () => ({ birth: { age: 17 } })),
+      people(1, () => ({ birth: { age: 7 } })),
+    ],
+    [
+      'another mobile number that is on this phone too',
+      answered(FAMILY, null, 'mobile', '0123456789'),
+      answered(FAMILY, null, 'mobile', '0123456780'),
+    ],
+  ])('asks again after %s', (_, before, after) => {
+    const soft = (draft: Given) => checkAll(VERSION_1, draft, TODAY, () => true).soft;
+    const passed = soft(before);
+    expect(notPassed(soft(before), passed)).toEqual([]);
+    expect(notPassed(soft(after), passed)).toHaveLength(1);
   });
 });
 

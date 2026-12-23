@@ -167,16 +167,23 @@ describe('choices', () => {
     expect(chip.getByTestId('icon-done', { includeHiddenElements: true })).toBeTruthy();
   });
 
+  const called = (names: readonly string[]) =>
+    names.map((name, at) => ({ id: `p${at}`, words: { text: name }, names: [name] }));
+
   it('those who can answer for the family are its people', async () => {
-    const people = ['Uma', 'Raju'].map((name, at) => ({
-      id: `p${at}`,
-      words: { text: name },
-      names: [name],
-    }));
-    const answers = await draw(ALL_TYPES, 'respondent', { people });
+    const answers = await draw(ALL_TYPES, 'respondent', { people: called(['Uma', 'Raju']) });
     expect(radios()).toEqual(['Uma', 'Raju']);
     await userEvent.press(screen.getByTestId('choice-p1'));
     expect(answers).toEqual([{ how: 'tap', answer: 'p1' }]);
+  });
+
+  it('all of a large family can be chosen, to the last', async () => {
+    const people = called(Array.from({ length: 16 }, (_, at) => `Sample ${at + 1}`));
+    const answers = await draw(ALL_TYPES, 'respondent', { people });
+    await userEvent.press(screen.getByTestId('field-respondent'));
+    await userEvent.type(screen.getByTestId('picker-search'), 'Sample 16');
+    await userEvent.press(screen.getByTestId('choice-p15'));
+    expect(answers).toEqual([{ how: 'tap', answer: 'p15' }]);
   });
 });
 
@@ -223,7 +230,8 @@ describe('what is typed', () => {
 
   it('stays as it is typed while the field is open, in any script', async () => {
     const answers = await draw(ALL_TYPES, 'head_name');
-    const typed = '  ಕೆ.  ರಾಜು Kumar ೧ ';
+    // A keyboard can give a vowel sign in two parts, which one text holds until it is saved.
+    const typed = '  ಕೆ.  ರಾಜು Kumar ೧ ಕ\u0CC6\u0CD5';
     await fireEvent.changeText(screen.getByTestId('field-head_name'), typed);
     expect(answers).toEqual([{ how: 'typed', answer: typed }]);
     expect(screen.getByTestId('field-head_name').props['value']).toBe(typed);

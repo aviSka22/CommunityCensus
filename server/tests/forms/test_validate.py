@@ -168,6 +168,20 @@ def test_a_retired_option_is_never_used_again() -> None:
     assert broken_rules(again, TWO) == ["retired_option_used_again"]
 
 
+@pytest.mark.parametrize(
+    ("rule", "change"),
+    [
+        ("question_removed", lambda form: drop(form, "q003")),
+        ("scope_changed", make("q002", scope="member")),
+        ("type_changed", make("q003", type="number")),
+        ("option_removed", lambda form: question(form, "q002")["options"].pop()),
+    ],
+)
+def test_an_added_question_is_kept_like_a_core_question(rule: str, change: Change) -> None:
+    """Answers were collected under its code too, and mean what it asked then."""
+    assert broken_rules(next_after(VERSION_2, change), TWO) == [rule]
+
+
 def test_a_consent_question_is_a_yes_or_no_of_the_first_step() -> None:
     wrong = changed(VERSION_1, lambda form: form["consent"].update(count_question="q001"))
     assert broken_rules(wrong, None) == ["wrong_consent_question"]

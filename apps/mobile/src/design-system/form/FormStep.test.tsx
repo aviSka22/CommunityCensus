@@ -274,6 +274,15 @@ describe('a check of the form', () => {
     expect(errors()).toEqual([]);
   });
 
+  it('an answer that is taken away is taken out of the draft', async () => {
+    const start = answered(FAMILY, null, 'q005', '1980-3-5');
+    const { draft } = await draw(ALL_TYPES, start, 'household');
+    for (const part of ['day', 'month', 'year']) {
+      await fireEvent.changeText(screen.getByTestId(part), '');
+    }
+    expect(draft().answers['q005']).toBeNull();
+  });
+
   it('takes a number in Kannada digits', async () => {
     const { next, draft } = await draw(VERSION_1, FAMILY, 'household');
     await fireEvent.changeText(screen.getByTestId('field-mobile'), '೦೧೨೩೪೫೬೭೮೯');
