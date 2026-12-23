@@ -60,6 +60,8 @@ describe('a phone that two members share', () => {
     const binas = await app.save(1);
     connect();
     server.requests.length = 0;
+    const shown: unknown[] = [];
+    server.arriving = () => void shown.push(app.engine.state().sendingFor);
     await app.triggers.syncNow();
 
     expect(on(server)).toEqual([`cca_${BINA}`, CCU]);
@@ -69,7 +71,8 @@ describe('a phone that two members share', () => {
     );
     expect(await expectSafe(phone, server)).toEqual(Array(5).fill('held'));
 
-    // Bina has one household, and hears of no other: not of its number, not of its names.
+    // Bina has one household, and hears of no other: not that it goes, not of its number or names.
+    expect(shown).toEqual([BINA, null]);
     expect((await app.records().listRecords()).map(({ id }) => id)).toEqual(binas);
     expect(app.engine.status()).toMatchObject({ waiting: 0, inFlight: [] });
     expect(app.engine.state().last).toMatchObject({ memberId: BINA, received: 1, held: 0 });

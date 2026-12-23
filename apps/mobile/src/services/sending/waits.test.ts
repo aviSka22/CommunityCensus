@@ -59,7 +59,11 @@ describe('while the server is down', () => {
     await app.pass(800 * SECOND);
     timesAt(server, clock.elapsed, isUp);
     await app.save(1);
-    expect(await app.records().countWaiting()).toBe(0);
+    expect(app.engine.status()).toMatchObject({ waiting: 0, nextRunAt: null });
+    // Nothing waits, so the wait that was under way brings no run any more.
+    app.events.length = 0;
+    await app.pass(2 * HOUR);
+    expect(app.events).toEqual([]);
     const times = timesAt(server, clock.elapsed);
     await app.save(1);
     await app.pass(160 * SECOND);

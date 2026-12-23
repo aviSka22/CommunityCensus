@@ -125,6 +125,20 @@ describe('one run', () => {
     expect(kinds(app.events).filter((kind) => kind === 'run_started')).toHaveLength(1);
   });
 
+  it('looks once more for what was saved after its last look', async () => {
+    const saved: string[] = [];
+    let saveOne = () => Promise.resolve();
+    const { server, app, ids } = await appWith(1, { afterBatches: () => saveOne() });
+    saveOne = async () => {
+      saveOne = () => Promise.resolve();
+      saved.push((await saveAny(app.records())).recordId);
+    };
+    await app.triggers.syncNow();
+    const sent = server.requests.map(({ items }) => items.map((item) => item.record_id));
+    expect(sent).toEqual([ids, saved]);
+    expect(kinds(app.events).filter((kind) => kind === 'run_started')).toHaveLength(1);
+  });
+
   it('is followed by another at once where the network came back while its request died', async () => {
     const { server, app } = await appWith(1);
     let lose = (): void => undefined;
@@ -299,7 +313,11 @@ describe('a session that is over', () => {
     // It is nobody's fault but that of the sign-in.
     const attempts = await rowsFor(phone, 'sync_attempt');
     expect(attempts).toMatchObject([{ record_id: ids[0], consecutive_failures: 0 }]);
+    // It ends with the sign-in, and not only once a request has got through.
+    const paused: unknown[] = [];
+    server.arriving = () => void paused.push(app.engine.status().paused);
     await app.signIn(ANNA);
+    expect(paused).toEqual([null]);
     expect(app.events).toContainEqual({ kind: 'resumed' });
     expect(app.engine.status()).toMatchObject({ paused: null, waiting: 0 });
   });
@@ -382,6 +400,45 @@ describe('the check-in', () => {
     await moment(background);
     expect(seen).toEqual([[], ['opened'], ['sync_now'], ['newer_epoch'], ['push'], ['daily'], []]);
     expect(server.requests).toEqual([]);
+  });
+
+  it('knows when the app was left, also where the phone has ended it since', async () => {
+    const { log, afterBatches } = checkins();
+    const { phone, server, clock, app } = await appOfAnna({ afterBatches });
+    let last: SendingApp = app;
+    const awayFor = async (time: number) => {
+      await last.leave();
+      expect(() => last.end()).toThrow(Killed);
+      await clock.pass(time, () => Promise.resolve());
+      log.length = 0;
+      phone.isSeen = true;
+      last = await openSendingApp({ phone, server, clock, afterBatches });
+      return [...log];
+    };
+    expect(await awayFor(2 * MINUTE)).toEqual([]);
+    expect(await awayFor(6 * MINUTE)).toEqual(['opened']);
+  });
+
+  it('comes at the end of the run during which it was asked for', async () => {
+    const { log, afterBatches } = checkins();
+    const { server, app } = await appWith(1, { afterBatches });
+    log.length = 0;
+    const answers: unknown[] = [];
+    server.arriving = async () => void answers.push(await app.triggers.syncNow(), log.length);
+    await app.findNetwork();
+    expect(answers).toEqual([null, 0]);
+    expect(sizes(server)).toEqual([1]);
+    expect(log).toEqual(['sync_now']);
+  });
+
+  it('is brought by no network and by no Save, however long ago the last one was', async () => {
+    const { log, afterBatches } = checkins();
+    const { app } = await appOfAnna({ afterBatches });
+    await app.pass(3 * 24 * HOUR);
+    log.length = 0;
+    await app.findNetwork();
+    await app.save(1);
+    expect(log).toEqual([]);
   });
 
   it('waits for the households in the background too: with any to send there is none', async () => {
@@ -546,7 +603,7 @@ describe('a moment in the background', () => {
     expect([...server.stored.keys()]).toEqual(ids);
   });
 
-  it('that somebody ends by opening the app is followed by a run of their own', async () => {
+  it('in which somebody opens the app asks for their check-in too', async () => {
     const { log, afterBatches } = checkins();
     const { server, app } = await appWith(1, { afterBatches });
     await app.leave();
@@ -563,6 +620,24 @@ describe('a moment in the background', () => {
     await app.quiet();
     expect(log).toEqual(['opened']);
     expect(server.stored.size).toBe(1);
+    expect(kinds(app.events).filter((kind) => kind === 'run_started')).toHaveLength(1);
+  });
+
+  it('that is over as somebody opens the app is followed by a run of theirs at once', async () => {
+    const { server, app } = await appWith(1);
+    server.arriving = (stops) =>
+      new Promise((_ends, fail) => stops.addEventListener('abort', () => fail(new Error('gone'))));
+    await app.leave();
+    const budget = new AbortController();
+    const run = app.triggers.inBackground(budget.signal);
+    while (server.requests.length === 0) await new Promise((next) => setImmediate(next));
+    app.start.front();
+    server.arriving = () => undefined;
+    budget.abort();
+    await run;
+    await app.quiet();
+    expect(server.stored.size).toBe(1);
+    expect(app.engine.status().waiting).toBe(0);
   });
 });
 

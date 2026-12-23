@@ -335,8 +335,7 @@ export function createEngine(parts: EngineParts): Engine {
     }
     const over = one && { memberId: one.records.memberId, ending, ...counts };
     state = { sendingFor: null, last: isStopped ? state.last : (over ?? state.last) };
-    // Whoever opened the app during a run in the background gets a run of their own.
-    release(cut === null && !isStopped && trigger !== 'background');
+    release(cut === null && !isStopped);
     if (!isStopped) pause(reasonFor(found));
     const written = isStill(one)
       ? noteRun(found.hasAskedForOwn && !isStopped ? ending : null)
