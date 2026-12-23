@@ -141,8 +141,11 @@ def test_the_word_of_a_verified_store_replaces_that_of_a_stand_in(
     copies.publish(verified)
     assert markers(copies.engine) == [(1, 10, "standin"), (1, 10, "offsite")]
     # And is not replaced in turn.
+    more(copies, 1)
+    copies.make()
+    copies.publish(verified)
     copies.publish()
-    assert len(markers(copies.engine)) == 2
+    assert markers(copies.engine)[2:] == [(1, 11, "offsite")]
 
 
 def test_a_server_without_a_store_has_no_marker(
@@ -179,18 +182,29 @@ def test_a_manifest_that_says_something_else_than_the_row(
     assert not paused(copies.engine)
 
 
-def test_a_failed_copy_is_never_taken_nor_an_older_one_in_its_place(copies: Copies) -> None:
-    more(copies, 2)
-    failed = Run("nightly_copy", "test", database_time(copies.engine))
-    failed.failed_at = RunFailedError("read_back", "checksum_differs")
-    write_row(copies.engine, failed)
+def test_a_failed_copy_is_never_taken(copies: Copies) -> None:
+    def fails() -> None:
+        failed = Run("nightly_copy", "test", database_time(copies.engine))
+        failed.failed_at = RunFailedError("read_back", "checksum_differs")
+        write_row(copies.engine, failed)
+
+    fails()
     copies.publish()
     assert markers(copies.engine) == []
-    # A verified copy whose turn is over: the newest one is wrong, and stays the newest.
-    copies.make(up_to=10)
+    # What the night before had proved stays true.
+    copies.make()
+    fails()
+    copies.publish()
+    assert markers(copies.engine) == [(1, 10, "standin")]
+
+
+def test_an_older_copy_never_takes_the_place_of_a_wrong_one(copies: Copies) -> None:
+    copies.make()
+    more(copies, 2)
     copies.make(manifest={"dump_sha256": "ab" * 32})
     assert refused(copies) == "dump_sha256_differs"
     assert refused(copies) == "dump_sha256_differs"
+    assert markers(copies.engine) == []
 
 
 def test_a_copy_of_another_environment_is_not_the_newest_one(
@@ -244,22 +258,27 @@ def test_a_copy_older_than_the_marker(copies: Copies) -> None:
 
 
 def test_a_copy_that_could_not_be_restored(copies: Copies) -> None:
-    other, run = copies.make(up_to=9), copies.make()
+    """All copies are encrypted alike, so what one check found is true of the next ones too."""
+    copy = copies.make(up_to=8)
 
-    def check(manifest_key: str | None, *, fails: bool) -> None:
-        done = Run("restore_verify", "test", database_time(copies.engine))
-        done.manifest_key = manifest_key
+    def check(environment: str = "test", *, fails: bool) -> None:
+        done = Run("restore_verify", environment, database_time(copies.engine))
+        done.manifest_key = copy.manifest_key
         if fails:
-            done.failed_at = RunFailedError("chain", "chain_broken")
+            done.failed_at = RunFailedError("decrypt", "age_failed")
         write_row(copies.engine, done)
 
-    check(run.manifest_key, fails=True)
+    check(fails=False)
+    copies.publish()
+    check(fails=True)
+    copies.make()
+    assert refused(copies) == "restore_check_failed"
+    check("live", fails=False)
     assert refused(copies) == "restore_check_failed"
     # Somebody tried again, with the right key this time.
-    check(run.manifest_key, fails=False)
-    check(other.manifest_key, fails=True)
+    check(fails=False)
     copies.publish()
-    assert markers(copies.engine) == [(1, 10, "standin")]
+    assert markers(copies.engine) == [(1, 8, "standin"), (1, 10, "standin")]
 
 
 @pytest.mark.parametrize(

@@ -61,8 +61,8 @@ _STATE = text("""
                ) THEN marker.secured_up_to
            END AS lost_no,
            (SELECT result FROM backup_run
-            WHERE kind = 'restore_verify' AND manifest_key = copy.manifest_key
-            ORDER BY finished_at DESC LIMIT 1) AS restore_check
+            WHERE kind = 'restore_verify' AND environment = :environment
+            ORDER BY finished_at DESC LIMIT 1) AS last_restore_check
     FROM ledger_head h
         LEFT JOIN copy ON copy.ledger_epoch = h.epoch AND copy.highest_ledger_no > 0
         LEFT JOIN marker ON true
@@ -118,8 +118,9 @@ def publish_newest(
         return
     if state.marked_up_to is not None and state.marked_up_to > state.highest_ledger_no:
         raise NoMarkerError("copy_older_than_marker")
-    # Nobody has to restore a copy before its marker. But one that failed that check gets none.
-    if state.restore_check == "failed":
+    # What no night can prove is that the key of its holders opens a copy. Every copy is encrypted
+    # alike, so when the last restore check failed, whichever copy it took, none gives a marker.
+    if state.last_restore_check == "failed":
         raise NoMarkerError("restore_check_failed")
     _refuse_unproven(state, store or OffsiteStore(settings), settings.environment)
     with transaction(engine) as db:

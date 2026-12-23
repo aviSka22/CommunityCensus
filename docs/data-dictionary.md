@@ -613,7 +613,7 @@ The places have two (S14): `places_list_id`, which only the loader of the places
 
 S15 has two: `already_counted_daily_limit` (40), and `location_try_seconds` (60), which no route sends: the app has the number itself.
 
-The check-in has eight (S17). For each platform `app.<platform>.min_collect_build` (0), the lowest build that may begin a new household, and `app.<platform>.min_collect_now` (false), which makes it hold without the days of grace. `checkin.status_page` (200) is the most later statuses in one answer. `checkin.trim_days` (7) and `checkin.trim_cap` (500) are never lowered, because a phone that has not heard of them goes by these two numbers. `markers_paused` (false) stops the secured markers: none is published, and no phone is told an older one. A check-in sets it when a phone shows the receipt of an entry that this server does not have, and `sync.publish_marker` when the ledger has lost the last entry of the newest copy or of the newest marker. Only `ops/sync/raise-epoch` ends it.
+The check-in has eight (S17). For each platform `app.<platform>.min_collect_build` (0), the lowest build that may begin a new household, and `app.<platform>.min_collect_now` (false), which makes it hold without the days of grace. `checkin.status_page` (200) is the most later statuses in one answer. `checkin.trim_days` (7) and `checkin.trim_cap` (500) are never lowered, because a phone that has not heard of them goes by these two numbers. `markers_paused` (false) stops the secured markers: none is published, and no phone is told an older one. A check-in sets it when a phone shows the receipt of an entry that this server does not have, and `sync.publish_marker` when the ledger has lost the last entry of the newest copy or of the newest marker. Only `ops/sync/raise-epoch` ends it; `config-set` refuses.
 
 A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
 
@@ -666,7 +666,7 @@ Rights: SELECT, INSERT
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `id` | uuid | no | The run, as in the object keys and the manifest |
-| `kind` | text | no | `nightly_copy`; `restore_verify`; `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
+| `kind` | text | no | `nightly_copy`; `restore_verify`, of which a failed last one stops the secured markers (S17); `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
 | `environment` | text | no | `development`, `test` or `live` |
 | `started_at` | timestamp with time zone | no | |
 | `finished_at` | timestamp with time zone | no | |
