@@ -37,11 +37,11 @@ Last updated: 2026-12-23, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S09: what is open is the iPhone (criterion A1), the double tap (S07 A4), the last broken words of the matrix, the self-check screen on the emulator (A10), then the gate run (12) and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, S10 and S11 reviewed, S12 under review; S13 and S14 are nearly built; S15 to S19 are begun. |
-| Last green commit and CI run | `ci.yml`: f25f96e, run 51245407737, all nine jobs. `phone.yml` on 82439f7 (run 51208580240): the build without a cipher is green. Android 7 passes everything but two pictures of the matrix, and with it 100 kills while the app was sending: 680 households, 0 lost, 0 doubled. The newest image passes the smoke, network, sign-in and sending flows, 100 kills during Save and the restore of what the phone sent; open there are the double tap (only 1 of 60 pairs was quick enough to prove anything) and 37 pictures. The iPhone job was green last on c8a44b5 (run 51192286954), before the flows of sending were in it. On 2d21fb6 (run 51208469529) the code did not reach its field in one flow, and the sending got no answer that the phone could read ("Could not send."); on 82439f7 GitHub had no Mac free. |
+| Last green commit and CI run | `ci.yml`: f25f96e, run 51245407737, all nine jobs. `phone.yml` on f25f96e, run 51245407783: the iPhone, Android 7 and the build without a cipher are green. On the newest Android every flow passes (the double tap, 100 kills during Save, 20 households from end to end, the restored copy), and the only thing open is one page of 1,037 that did not open when its link was sent. |
 
 ## Next action
 
-[S09](stages/S09-sender-fault-harness-phase1.md): the gate run and the tag (activity 12), then the results of the criteria that a phone run shows. Open in CI, and first when a run allows it: S01 (A22), S03 (A14), S04 (A10, A11, A15, A18, A19, A20, A21, A22), S05 (A11), S06 (A18) and S07 (A4, A13).
+[S09](stages/S09-sender-fault-harness-phase1.md): the gate run and the tag (activity 12), then the results of the criteria that a phone run shows. Open in CI, and first when a run allows it: S01 (A22), S03 (A14), S04 (A21, A22) and S05 (A11).
 
 ## Open defects
 

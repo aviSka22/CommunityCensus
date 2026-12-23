@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 12 of 15 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A1, A11 and A12, which need the emulator and the simulator. No screen has been drawn on Android or iPhone yet.
+**IMPLEMENTED.** Built 2026-12-22. 14 of 15 [A] criteria pass, on the emulators and the iPhone simulator too. Open: A11, where one picture of 146 is missing, and one green run of `phone.yml` with all its jobs.
 
 ## Goal and why it is needed
 
@@ -263,7 +263,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A8 | pass | Refused for the adapter and for its outbox (2 of 2); `otp-peek` refuses on live | `uv run pytest tests/signin/test_sms.py` | 94c4e2e | none | 2026-12-22
 - A9 | pass | 1 query | `uv run pytest tests/signin/test_sessions.py -k one_query` | 94c4e2e | none | 2026-12-22
 - A10 | pass | An expired session comes straight in; with no marker the old tokens are ignored and everything is asked for anew | `npx jest src/navigation src/services/auth` | 94c4e2e | none | 2026-12-22
-- A11 | open | In Jest: 4 screens, and the one for a failed start, in 16 cells each (both languages, both themes, three sizes, 200 percent): every text a key, every control named, every target 48 or more. The pictures wait for the emulator | `npx jest src/screens src/dev/capture`; `tools/phone/screens phone` | 94c4e2e | none | 2026-12-22
+- A11 | open | In the matrix 145 of the 146 pictures of the four screens show with 0 wrong; the page "This number is not invited" in Kannada, Light, Extra large at 200 percent did not open when its link was sent (it did on 93e256e). In Jest all 16 cells of each pass | `tools/phone/screens phone`; `npx jest src/screens src/dev/capture` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A12 | pass | 2 of 2 platforms: Welcome was first, with mark, name and languages, and 5 links led nowhere else before the choice | `e2e/entry/first-run.yaml` | 82439f7; iPhone c8a44b5 | run 51208580240, `android-emulator`; run 51192286954, `ios-simulator` | 2026-12-23
 - A13 | pass | 720, 720, 60, 60 and 60 minutes (5 of 5) | `uv run pytest tests/signin/test_sessions.py -k life_of` | 94c4e2e | none | 2026-12-22
 - A14 | pass | A new forged header on each request: both address limits trip at their number on the connection's address; two addresses of one /64 count as one | `uv run pytest tests/signin/test_limits.py tests/signin/test_network_address.py` | 94c4e2e | none | 2026-12-22

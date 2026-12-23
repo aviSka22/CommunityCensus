@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Begun and joined to the build branch on 2026-12-22. Open: A1, A3, A4, A12 and the pictures of A13, which need an emulator in CI, and the green run of `phone.yml`.
+**IMPLEMENTED.** Begun and joined to the build branch on 2026-12-22. All its [A] criteria pass, on the emulators too. Open: one green run of `phone.yml` with all its jobs.
 
 ## Goal and why it is needed
 
@@ -239,7 +239,7 @@ Results. A<n> counts the [A] criteria from the top; A15 is the meeting place, th
 - A1 | pass | 20 of 20 saved without a network; after the end of the app and a restart of the phone 20 are held and 20 verified | `tools/phone/form-flows` | 82439f7 | run 51208580240, `android-emulator` (newest) | 2026-12-23
 - A2 | pass | 20 of 20 households valid, form 1 and notice 1, each answer as in the fixture; asked and left open is `null`, not asked is absent | `npx jest src/dev/fill/fill-form src/services/collection/flow` | 93441b2 | none | 2026-12-22
 - A3 | pass | 100 kills from 45 to 361 ms after the tap: 52 before the record was written, with every answer kept, 48 after it; no half record | `tools/phone/form-flows` | 82439f7 | run 51208580240, `android-emulator` (newest) | 2026-12-23
-- A4 | open | On the emulator only 1 of 60 pairs of taps came within 100 ms, so the flow proves nothing yet; how it taps is being repaired. In Jest two quick taps on Save give 1 record and leave its reference in sight; 20 of 20 pairs on the flow alone give 1 record each | `tools/phone/form-flows <application id> <folder> double-tap-save`; `npx jest src/navigation/household` | 82439f7 | run 51208580240, `android-emulator` (newest) | 2026-12-23
+- A4 | pass | 20 pairs of taps within 100 ms (the slowest 85 ms): 20 records, each with its reference in sight; 1 slower pair, 1 record | `tools/phone/form-flows <application id> <folder> double-tap-save` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A5 | pass | With a store that answers after 2 seconds: no tick and no reference at 1.7 seconds, both at 2.1 | `npx jest src/navigation/household -t "shows the tick only"` | 93441b2 | none | 2026-12-22
 - A6 | pass | 0 drafts and 0 records in 3 of 3 ways to a refusal (at once, after the second answer, with the whole form answered), each when the member leaves by the button and by Back; also after an erasure that failed at first | `npx jest src/navigation/household src/services/collection/flow -t "does not agree"` | 93441b2 | none | 2026-12-22
 - A7 | pass | A missing choice, place, name and number, and numbers of 9 and 11 digits, hold Next with the reason beside the question, in 2 of 2 languages | `npx jest src/navigation/household -t "holds Next"`; `npx jest src/services/collection/hard-checks` | 93441b2 | none | 2026-12-22
@@ -248,7 +248,7 @@ Results. A<n> counts the [A] criteria from the top; A15 is the meeting place, th
 - A10 | pass | The words for a full phone, 0 records, the draft with every answer; saved once there is space | `npx jest src/navigation/household -t "it is full"`; `npx jest src/services/collection/flow -t "phone in trouble"` | 93441b2 | none | 2026-12-22
 - A11 | pass | Home's count equals `countWaiting` after 20 of 20 saves of 20 different households | `npx jest src/navigation/household -t "each of 20 saves"` | 93441b2 | none | 2026-12-22
 - A12 | pass | Medians on the emulator: Add household 67 ms (20 times), a step 53 ms (80), Save 82 ms (20). A trend only | `tools/phone/form-flows` | 82439f7 | run 51208580240, `android-emulator` (newest) | 2026-12-23
-- A13 | open | In Jest: 39 states of the 7 screens and the low-space sheet in 16 cells each (both languages, both themes, three sizes, 200 percent): every text a key, every control named, every target 48 or more. A household goes from Home to its reference without a network, with 0 requests to the server. In a browser at 320 by 568, Kannada, Light: the same 39 states at Normal and at 200 percent, every count of the probe 0. The pictures wait for the emulator | `npx jest src/screens src/dev/capture`; `npx jest src/navigation/household -t "needs no network"`; `tools/i18n/check`; `tools/phone/screens phone` | 93441b2 | none | 2026-12-22
+- A13 | pass | The seven screens and the low-space sheet in the matrix: 501 of 501 pictures shown, 0 clipped, 0 small targets, 0 broken words. Every text a key and every control named (Jest). 20 households are saved with the network off | `tools/phone/screens phone`; `npx jest src/screens src/dev/capture`; `core-form-offline-20` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A14 | pass | The six points in Kannada stand first in 2 of 2 app languages | `npx jest src/navigation/household -t "Kannada first"` | 93441b2 | none | 2026-12-22
 - A15 | pass | Nothing chosen in advance; `yes` and `no` saved, 2 of 2; 0 tick rows on Review | `npx jest src/navigation/household -t "where the family is met"` | 93441b2 | none | 2026-12-22
 

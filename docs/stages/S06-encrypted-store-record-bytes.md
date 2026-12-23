@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 16 of 21 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A8, A9, A14, A16 and A18, which need a build, the emulator or the simulator, and with them the last part of activity 1. Nothing of this stage has run inside a phone's own system yet. The three [F] checks are FV-S06-01 to FV-S06-03.
+**IMPLEMENTED.** Built 2026-12-22. All 21 [A] criteria pass, on the emulators and the iPhone simulator too. Open: one green run of `phone.yml` with all its jobs. The three [F] checks are FV-S06-01 to FV-S06-03.
 
 ## Goal and why it is needed
 
@@ -299,7 +299,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A15 | pass | Both, on every call of the adapter | `npx jest src/storage/expo/adapters` | e40d65a | none | 2026-12-22
 - A16 | pass | A member was signed in; removed and installed again, the app showed Welcome and not Home | `e2e/ios/reinstalled.yaml` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
 - A17 | pass | The lint rule refuses it, and a fixture proves the rule | `npm run lint`; `npx jest eslint/boundaries` | e40d65a | none | 2026-12-22
-- A18 | open | In Jest: the six pictures of the gate in 16 cells each: every text a key, every control named, every target 48 or more. The screenshots wait for the emulator | `npx jest src/screens src/dev/capture`; `tools/phone/screens phone` | e40d65a | none | 2026-12-22
+- A18 | pass | The six pictures of the gate in 16 cells each: 96 of 96 shown, 0 wrong; names, keys and targets in Jest; it stands without a network | `tools/phone/screens phone`; `npx jest src/screens src/dev/capture` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A19 | pass | 2 of 2: same checksum, its key entry unchanged, a fresh file with a key of its own, a household saved in it with a reference above `ref_reserved_to`, other members unaffected | `npx jest src/storage/member-files src/services/local-store src/services/record-store/store` | e40d65a | none | 2026-12-22
 - A20 | pass | After a stop between the reservation and Save: no repeat, no gap. A new file: no repeat, one gap of 7 (4 to 10) | `npx jest src/services/record-store/store -t "the reference"` | e40d65a | none | 2026-12-22
 - A21 | pass | 0 set aside in 3 starts for each error, the folder the same; after a stop at any step of the renames, every side file has its kept name and 0 old logs are beside the fresh file | `npx jest src/storage/member-files` | e40d65a | none | 2026-12-22

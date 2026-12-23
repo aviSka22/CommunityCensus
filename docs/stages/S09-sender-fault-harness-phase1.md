@@ -227,7 +227,7 @@ This stage:
 
 Results. A<n> counts the [A] criteria from the top. Run in a session: the harness with `tools/fault-injection/run` against the container stack, 31 of 31 cases, 0 skipped, 279 seconds, twice with other seeds (887938, 965709); each of its 17 named tests went red with a fault planted for it.
 
-- A1 (P1-1) | open | 1 of 2 platforms. Both Android images: 20 of 20 saved without a network, there after a restart, sent with Sync now, each once on the server with a receipt that it signed (147 s and 119 s). On the iPhone the sending got no answer that the phone could read ("Could not send."); being looked into | `tools/phone/sync-flows … phase1-end-to-end` | 82439f7 | run 51208580240, `android-emulator`; run 51208469529, `ios-simulator` | 2026-12-23
+- A1 (P1-1) | pass | 2 of 2 platforms. The newest Android and the iPhone simulator: signed in by code, 20 of 20 saved without a network, there after a restart, sent with Sync now, each once on the server with a receipt that it signed, 20 received on the phone (152 s and 600 s) | `tools/phone/sync-flows … phase1-end-to-end` | f25f96e | run 51245407783, `android-emulator` (newest) and `ios-simulator` | 2026-12-23
 - A2 (P1-2) | pass | Tier 1: 100 of 100 during upload. Emulator (Android 7): 100 of 100, 54 before the server had stored anything new, 6 before a receipt was on the phone, 40 with some receipts kept; 680 households, 0 lost, 0 doubled | `tools/fault-injection/run`; `tools/phone/sync-flows … kill-during-upload` | 82439f7 | run 51208580200, `sync-faults`; run 51208580240, `android-emulator` (oldest) | 2026-12-23
 - A3 (P1-3) | open | On the tagged commit (activity 12)
 - A4 (P1-4) | open | On the tagged commit (activity 12)
@@ -236,11 +236,11 @@ Results. A<n> counts the [A] criteria from the top. Run in a session: the harnes
 - A7 | pass | Every named test, 31 of 31 cases, and the restore after them | `tools/fault-injection/run` | 7b5aa9f | run 51198748870, `sync-faults` | 2026-12-22
 - A8 | pass | 20 of 20 hashes verified after the change to structure 2; a stop half-way restores the copy with the same checksum | `npx jest src/storage` | 95ca1c8 | none | 2026-12-22
 - A9 | pass | 4 of 4 | `npx jest src/services/sync/triggers src/navigation/sending` | 95ca1c8 | none | 2026-12-22
-- A10 | open | In Jest: 20 of 20 saved and verified, 18 of 18 receipt vectors, the four timings measured. The emulator is open | `npx jest src/dev/self-check src/services/app-open` | 7b5aa9f | run 51198748870, `mobile` | 2026-12-22
+- A10 | pass | On the emulator and on the simulator the screen shows the four times and 18 of 18 receipt vectors; "Enter 20 households" gives 20 of 20, and all are verified by their hashes | `e2e/parts/measured.yaml`, `e2e/ios/measured.yaml`, `e2e/sync/households.yaml` | f25f96e | run 51245407783, `android-emulator` (newest) and `ios-simulator` | 2026-12-23
 - A11 | pass | 9 requests with 23 records, 0 failures; the job runs on every change | `tools/fixtures/replay` | 7b5aa9f | run 51198748870, `fixture-replay` | 2026-12-22
 - A12 | pass | 20 of 20 Held after the second sending on the credential; with an expired session 0 requests, and the line says "Sign in again to send" | `run held-on-credential`; `npx jest src/services/sync` | 95ca1c8 | none | 2026-12-22
 - A13 | pass | The production bundle holds none of 9 words (route, switches, test keys), the preview bundle all 9; live refuses to start with the switches and with the recorder (2 of 2) | `tools/phone/production-bundle`; `uv run pytest tests/core/test_configuration.py` | 7b5aa9f | run 51198748870, `mobile` and `server` | 2026-12-22
-- A14 | open | Component tests pass, 220 pictures in a browser with 0 findings; the matrix on the emulator has not run | `npx jest src/screens/home` | 95ca1c8 | none | 2026-12-22
+- A14 | pass | 132 of 132 pictures of Home shown, 0 wrong; states, names, keys and targets in component tests; without a network Home counts what waits | `tools/phone/screens phone`; `npx jest src/screens/home` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A15 | open | Activity 12
 - A16 | open | Live refuses the published key; a kept build does not exist yet | `uv run pytest tests/core/test_configuration.py -k receipt_key` | 95ca1c8 | none | 2026-12-22
 
