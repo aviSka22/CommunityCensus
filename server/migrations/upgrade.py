@@ -43,7 +43,9 @@ def upgrade(address: str, revision: str = "head") -> None:
     engine = create_engine(driver_address(address), poolclass=NullPool)
     with engine.connect() as connection:
         _check(connection)
-        connection.execute(text(f"SET lock_timeout = '{_LONGEST_WAIT}'"))
+        connection.execute(
+            text("SELECT set_config('lock_timeout', :longest, false)"), {"longest": _LONGEST_WAIT}
+        )
         # Alembic opens a transaction for each revision, so none may be open now.
         connection.commit()
         config = configuration()
