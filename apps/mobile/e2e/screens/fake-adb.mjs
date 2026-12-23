@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 /**
  * Stands in for `adb` in `screens.test.ts`: a phone whose app draws every page without a fault,
- * apart from what FAKE_FAULT says. It keeps what it was told in the file FAKE_LOG.
+ * apart from what FAKE_FAULT says. Without a fault some pages are longer than its display. It keeps
+ * what it was told in the file FAKE_LOG.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 
 import { playLog } from '../fake-log.mjs';
 
+import { drawLonger, moveLonger, openLonger } from './fake-pages.mjs';
+
 const log = process.env.FAKE_LOG;
 const spoken = `${log}.spoken`;
+const longer = `${log}.longer`;
 const [verb, ...rest] = process.argv.slice(2);
 const fault = process.env.FAKE_FAULT ?? '';
 
@@ -46,8 +50,10 @@ if (verb === 'shell') {
       'a crash': isFirst ? 'Process: org.example.app, PID: 42\n' : `${opened}\n${well}`,
       'a signal': isFirst ? 'Process org.example.app (pid 42) has died\n' : `${opened}\n${well}`,
     }[instead];
+    const below = fault === '' ? openLonger(longer, page) : 0;
     if (fault !== 'dead' && page !== wrong) {
-      appendFileSync(spoken, `${opened}\n${well}`);
+      const goesOn = below === 0 ? '' : `below ${page} ${below}\n`;
+      appendFileSync(spoken, `${opened}\n${goesOn}${well}`);
     } else if (heard !== undefined) {
       appendFileSync(spoken, heard);
     } else if (instead !== undefined) {
@@ -59,13 +65,14 @@ if (verb === 'shell') {
       appendFileSync(spoken, `${opened}\nrestless ${page} 300 0 0 0\n`);
     }
   }
+  if (command.startsWith('input motionevent')) moveLonger(longer, command);
   if (command.includes('uiautomator dump')) {
     process.stdout.write(
       '<node resource-id="fill" text="a name"/><node resource-id="probe-page"/>',
     );
   }
 } else if (verb === 'exec-out') {
-  process.stdout.write('a picture');
+  process.stdout.write(drawLonger(longer) ?? 'a picture');
 } else if (verb === 'logcat' && rest[0] !== '-c' && fault !== 'the log ends') {
   playLog(spoken);
 }

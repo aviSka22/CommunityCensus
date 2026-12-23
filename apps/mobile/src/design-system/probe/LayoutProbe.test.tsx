@@ -7,6 +7,7 @@ import { AppText } from '../base/AppText';
 import { LayoutProbe } from './LayoutProbe';
 
 let mockCut: string | null = null;
+let mockBelow = 0;
 
 // Nothing has laid the page out here, so there are no boxes to read. `probe.test.ts` tests them.
 jest.mock('./boxes', () => ({
@@ -14,6 +15,7 @@ jest.mock('./boxes', () => ({
   isAstray: () => false,
   clippedBy: () => mockCut,
   isSmall: () => false,
+  pointsBelow: () => mockBelow,
 }));
 
 describe('the line of counts', () => {
@@ -24,6 +26,7 @@ describe('the line of counts', () => {
   const log = jest.fn();
   beforeEach(() => {
     mockCut = null;
+    mockBelow = 0;
     log.mockClear();
     jest.useFakeTimers();
   });
@@ -70,6 +73,18 @@ describe('the line of counts', () => {
       ['cut planted needs 100.0x24.0 wide 16.0,16.0,96.0,40.0'],
       ['probe planted 1 0 0 0 0'],
     ]);
+  });
+
+  it('says of a page that goes on below its edge how far, before the counts, and counts no fault', async () => {
+    mockBelow = 1300;
+    await renderIn(
+      { language: 'en' },
+      <LayoutProbe page="planted" tell={log}>
+        <AppText words="common.try_again" testID="planted-text" />
+      </LayoutProbe>,
+    );
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(log.mock.calls).toEqual([['below planted 1300'], ['probe planted 0 0 0 0 0']]);
   });
 
   it('says every 5 seconds of a page that does not come to rest how often it changed', async () => {

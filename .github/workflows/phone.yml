@@ -128,9 +128,16 @@ jobs:
           target: google_apis
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          pre-emulator-launch-script: tools/phone/small-display set
+          # A smoke that passes leaves a member signed in, whom the form needs. After one that
+          # failed a member is signed in here, so that the form still tells what it can.
           script: >-
             tools/phone/each
-            'tools/phone/android-smoke out/android out/server'
+            'tools/phone/small-display check'
+            'tools/phone/android-smoke out/android out/server || {
+            adb reverse tcp:8443 tcp:8443;
+            tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro;
+            exit 1; }'
             'tools/phone/form-flows org.example.communitycensus.preview out/android/form enrol-five-small'
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync'
             'tools/phone/screens small org.example.communitycensus.preview out/screens'
@@ -279,6 +286,8 @@ jobs:
   ios-simulator:
     strategy:
       fail-fast: false
+      # The second starts when the first has kept what it compiled, and does not compile it again.
+      max-parallel: 1
       matrix:
         part: [flows, form] # both on one Mac would be cut by the limit
     concurrency:
@@ -318,6 +327,17 @@ jobs:
           cache-dependency-glob: "**/uv.lock"
       - run: npm ci --no-audit --no-fund
         working-directory: apps/mobile
+      # What the compiler made of the libraries, and nothing of the app: no build, no setting, no
+      # key: a pull request from anybody's copy of this repository can read what is kept here.
+      # Without it the build only takes longer. After `npm ci`, which empties the second folder.
+      - run: echo "XCODE=$(xcodebuild -version | tr -s '\n ' '-')" >> "$GITHUB_ENV"
+      - id: compiled
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ccache
+            apps/mobile/node_modules/expo-modules-jsi/apple/Products
+          key: ios-compiled-${{ env.XCODE }}-${{ hashFiles('tools/dev/tools.lock', 'tools/phone/ios-build', 'apps/mobile/package-lock.json', 'apps/mobile/app.config.ts', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/patches/**') }}
       # This machine runs no containers. The job's server holds synthetic data and is thrown away.
       - name: A database for the job's server
         run: brew install --quiet postgresql@18 postgis
@@ -338,6 +358,14 @@ jobs:
             out/ios/form
           include-hidden-files: true
           retention-days: 14
+      # Also when a flow failed: the app was built whole by then, or it is not there.
+      - if: always() && steps.compiled.outputs.cache-hit != 'true' && hashFiles('out/ios/preview.app/Info.plist') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ccache
+            apps/mobile/node_modules/expo-modules-jsi/apple/Products
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
       - if: always()
         uses: ./.github/actions/minutes
         with:

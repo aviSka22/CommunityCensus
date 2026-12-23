@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import zipfile
 from pathlib import Path
 from threading import Event
 
@@ -16,7 +17,8 @@ echo "$*" >>"$FOLDER/starts"
 starts="$(wc -l <"$FOLDER/starts")"
 hang() { sleep 1000 & echo "$!" >>"$FOLDER/children"; wait; }
 mkdir -p "$4/.maestro/tests/$starts"
-echo "typed 482913 for the 0912345678" >"$4/.maestro/tests/$starts/maestro.log"
+log="$4/.maestro/tests/$starts/maestro.log"
+echo "typed 482913 for the 0912345678" >"$log"
 case "$PLAYS" in
   silent) hang ;;
   "speaks the second time") ((starts == 2)) || hang ;;
@@ -28,14 +30,37 @@ case "$PLAYS" in
   fails)
     printf '%s' "$STEPS" >"$4/.maestro/tests/$starts/commands-(run).json"
     exit 1 ;;
+  "fails without a step")
+    echo "[ERROR] the phone went away" >>"$log"
+    for call in $(seq 100); do printf '\\tat maestro.One.call%s(One.kt:1)\\n' "$call"; done >>"$log"
+    echo "Caused by: it was asked for 482913" >>"$log"
+    exit 1 ;;
 esac
 """
-# The phone that Maestro left busy: it says only at the second question what is installed.
+# The phone that somebody left busy says only at the second question whether our app is installed.
+# It keeps the names of the helper's parts that it has, and what was in their files.
 ADB = """#!/usr/bin/env bash
 echo "$*" >>"$FOLDER/asked"
-(($(grep -c "pm list" "$FOLDER/asked") > 1)) && echo "package:org.example.app"
+case "$*" in
+  "shell pm list packages dev.mobile.maestro") sed 's/^/package:/' "$FOLDER/helper" ;;
+  "shell pm list packages org.example.app")
+    (($(grep -c "org.example.app" "$FOLDER/asked") > 1)) && echo "package:org.example.app" ;;
+  "install -r "*)
+    tries="$(grep -c "^install" "$FOLDER/asked")"
+    case "$PHONE" in
+      refuses) echo "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"; exit 1 ;;
+      hangs) exec sleep 1000 ;;
+      "hangs once") ((tries > 1)) || exec sleep 1000 ;;
+    esac
+    cat "$3" >>"$FOLDER/helper"
+    [[ "$PHONE" != "has it and hangs" ]] || ((tries > 1)) || exec sleep 1000 ;;
+esac
 exit 0
 """
+HELPER = ("dev.mobile.maestro", "dev.mobile.maestro.test")
+HELPER_ASKED = "shell pm list packages dev.mobile.maestro"
+OUR_APP_ASKED = "shell pm list packages org.example.app"
+HELPER_STOPPED = "shell am force-stop dev.mobile.maestro"
 FAILED = {
     "command": {"tapOnElement": {"selector": {"idRegex": "sync-now"}}},
     "metadata": {"status": "FAILED", "error": {"message": "sync-now is not visible"}},
@@ -45,7 +70,16 @@ FAILED = {
 class Played:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
-        self.program = folder / "played"
+        # As the pinned one lies in its folder, with the two files of the helper in its library.
+        # In the place of an app, each holds the name of that app.
+        self.program = folder / "maestro/bin/maestro"
+        library = folder / "maestro/lib/maestro-client.jar"
+        for place in (self.program, library):
+            place.parent.mkdir(parents=True)
+        with zipfile.ZipFile(library, "w") as files:
+            for name, file in zip(HELPER, ("maestro-app.apk", "maestro-server.apk"), strict=True):
+                files.writestr(file, f"{name}\n")
+        self.has(*HELPER)
         self.program.write_text(PLAYED, "utf-8")
         self.program.chmod(0o755)
         bin_folder = folder / "java" / "bin"
@@ -57,7 +91,11 @@ class Played:
             (bin_folder / name).write_text(says, "utf-8")
             (bin_folder / name).chmod(0o755)
 
-    def run(self, plays: str) -> subprocess.CompletedProcess[str]:
+    def has(self, *names: str) -> None:
+        """Which parts of Maestro's helper are on the phone."""
+        (self.folder / "helper").write_text("".join(f"{name}\n" for name in names), "utf-8")
+
+    def run(self, plays: str, phone: str = "answers") -> subprocess.CompletedProcess[str]:
         words = ["--env", "APP_ID=org.example.app", "a.yaml", "b.yaml"]
         command: list[str | Path] = [COMMAND, self.folder / "out", *words]
         given = {
@@ -66,10 +104,12 @@ class Played:
             "JAVA_HOME": str(self.folder / "java"),
             "PATH": f"{self.folder / 'java' / 'bin'}:{os.environ['PATH']}",
             "MAESTRO_START_SECONDS": "1",
+            "MAESTRO_INSTALL_SECONDS": "1",
             "MAESTRO_FLOW_SECONDS": "2",
             "FOLDER": str(self.folder),
             "GITHUB_STEP_SUMMARY": str(self.folder / "summary"),
             "PLAYS": plays,
+            "PHONE": phone,
             "STEPS": json.dumps([FAILED]),
         }
         return subprocess.run(
@@ -78,7 +118,19 @@ class Played:
 
     @property
     def starts(self) -> list[str]:
-        return (self.folder / "starts").read_text("utf-8").splitlines()
+        starts = self.folder / "starts"
+        return starts.read_text("utf-8").splitlines() if starts.exists() else []
+
+    @property
+    def asked(self) -> list[str]:
+        """What the phone was told. The folder of a file that was installed is another each time."""
+        lines = (self.folder / "asked").read_text("utf-8").splitlines()
+        return [f"install {Path(line).name}" if "install" in line else line for line in lines]
+
+    @property
+    def summary(self) -> list[str]:
+        summary = self.folder / "summary"
+        return summary.read_text("utf-8").splitlines() if summary.exists() else []
 
     def has_no_child_left(self) -> bool:
         """One that was ended may stand in the list of processes until somebody looks at it."""
@@ -104,10 +156,76 @@ def test_a_flow_that_passes_runs_once(maestro: Played) -> None:
     out = maestro.folder / "out"
     options = f"--no-reinstall-driver --debug-output {out}"
     assert maestro.starts == [f"test {options} --env APP_ID=org.example.app a.yaml b.yaml"]
-    assert not (maestro.folder / "summary").exists()
-    # A helper that goes on running keeps everybody else from reading the screen.
-    asked = (maestro.folder / "asked").read_text("utf-8").splitlines()
-    assert asked == ["shell am force-stop dev.mobile.maestro"]
+    assert maestro.summary == []
+    # The helper is there, so one question is all that it costs. A helper that goes on running
+    # keeps everybody else from reading the screen.
+    assert maestro.asked == [HELPER_ASKED, HELPER_STOPPED]
+
+
+@pytest.mark.parametrize(
+    ("there", "installed"),
+    [
+        ((), ["install maestro-app.apk", "install maestro-server.apk"]),
+        (HELPER[:1], ["install maestro-server.apk"]),
+        (HELPER[1:], ["install maestro-app.apk"]),
+    ],
+)
+def test_what_the_phone_lacks_of_the_helper_is_there_before_maestro_starts(
+    maestro: Played, there: tuple[str, ...], installed: list[str]
+) -> None:
+    maestro.has(*there)
+    for _ in range(2):
+        assert maestro.run("passes").returncode == 0
+    assert maestro.asked == [
+        *[HELPER_ASKED, *installed, HELPER_STOPPED],
+        *[HELPER_ASKED, HELPER_STOPPED],
+    ]
+    assert maestro.summary == []
+
+
+def test_an_install_that_hangs_is_ended_and_made_once_more(maestro: Played) -> None:
+    maestro.has()
+    done = maestro.run("passes", "hangs once")
+    assert done.returncode == 0
+    assert "THE INSTALL HANGS: the phone gave no answer to maestro-app.apk for 1 s" in done.stdout
+    # Not before the phone's installer answers again.
+    app, server = "install maestro-app.apk", "install maestro-server.apk"
+    waited = [*[OUR_APP_ASKED] * 2, HELPER_ASKED]
+    assert maestro.asked == [HELPER_ASKED, app, *waited, app, server, HELPER_STOPPED]
+    again = "MAESTRO'S HELPER INSTALLED AGAIN"
+    assert f"{again}: no step of a flow had run" in done.stdout
+    assert maestro.summary == [
+        f"- {again}: install 1 that hung in this step (maestro-app.apk)",
+    ]
+    assert len(maestro.starts) == 1
+
+
+def test_an_install_that_the_phone_ended_after_all_is_not_made_again(maestro: Played) -> None:
+    maestro.has()
+    assert maestro.run("passes", "has it and hangs").returncode == 0
+    installs = [line for line in maestro.asked if line.startswith("install")]
+    assert installs == ["install maestro-app.apk", "install maestro-server.apk"]
+    assert len(maestro.summary) == 1
+
+
+@pytest.mark.parametrize(
+    ("phone", "installs", "says"),
+    [
+        ("hangs", 2, "THE INSTALL HANGS: the phone gave no answer to maestro-app.apk for 1 s"),
+        ("refuses", 1, "maestro-app.apk was not installed: Failure [INSTALL_FAILED_INSUFFICIENT_"),
+    ],
+)
+def test_without_its_helper_maestro_does_not_start(
+    maestro: Played, phone: str, installs: int, says: str
+) -> None:
+    maestro.has()
+    done = maestro.run("passes", phone)
+    assert done.returncode == 1
+    assert done.stdout.count(says) == installs
+    assert "MAESTRO'S HELPER IS NOT ON THE PHONE: no flow has run" in done.stdout
+    assert maestro.asked.count("install maestro-app.apk") == installs
+    assert len(maestro.summary) == installs - 1
+    assert maestro.starts == []
 
 
 def test_a_flow_that_fails_is_told_and_not_tried_again(maestro: Played) -> None:
@@ -116,6 +234,23 @@ def test_a_flow_that_fails_is_told_and_not_tried_again(maestro: Played) -> None:
     assert len(maestro.starts) == 1
     assert "sync-now is not visible" in done.stdout
     assert "HANGS" not in done.stdout
+    # The step says enough.
+    assert "own log" not in done.stdout
+
+
+def test_a_failure_without_a_step_that_failed_shows_maestros_own_log(maestro: Played) -> None:
+    done = maestro.run("fails without a step")
+    assert done.returncode == 1
+    assert len(maestro.starts) == 1
+    _, log = done.stdout.split("MAESTRO FAILED WITHOUT A STEP THAT FAILED: it ended with 1\n")
+    assert log.splitlines() == [
+        "== The end of Maestro's own log",
+        "typed (six digits) for the 0912345678",
+        "[ERROR] the phone went away",
+        # Of a hundred calls that led there, the first tell enough.
+        *[f"\tat maestro.One.call{number}(One.kt:1)" for number in range(1, 6)],
+        "Caused by: it was asked for (six digits)",
+    ]
 
 
 def test_a_start_that_never_speaks_is_ended_and_made_once_more(maestro: Played) -> None:
@@ -126,7 +261,7 @@ def test_a_start_that_never_speaks_is_ended_and_made_once_more(maestro: Played) 
     assert done.stdout.count("MAESTRO STARTED AGAIN") == 1
     assert done.stdout.count("the threads of ") == 2
     # Its log says what was typed, and a job's log is public.
-    assert "typed (six digits) for the 0912345678" in done.stdout
+    assert done.stdout.count("typed (six digits) for the 0912345678") == 2
     assert maestro.has_no_child_left()
 
 
@@ -136,12 +271,7 @@ def test_the_second_start_may_pass(maestro: Played) -> None:
     assert len(maestro.starts) == 2
     assert done.stdout.count("MAESTRO STARTED AGAIN") == 1
     # Not before the phone's installer answers again.
-    asked = (maestro.folder / "asked").read_text("utf-8").splitlines()
-    assert asked == [
-        "devices -l",
-        *["shell pm list packages org.example.app"] * 2,
-        "shell am force-stop dev.mobile.maestro",
-    ]
+    assert maestro.asked == [HELPER_ASKED, "devices -l", *[OUR_APP_ASKED] * 2, HELPER_STOPPED]
     assert "The phone says what is installed, after 1 seconds" in done.stdout
     assert done.stdout.endswith("Tap on id: continue... COMPLETED\n")
 
@@ -150,7 +280,7 @@ def test_the_summary_counts_the_starts_that_hung(maestro: Played) -> None:
     for _ in range(2):
         maestro.run("speaks the second time")
         (maestro.folder / "starts").unlink()
-    assert (maestro.folder / "summary").read_text("utf-8").splitlines() == [
+    assert maestro.summary == [
         f"- MAESTRO STARTED AGAIN: start {number} that hung in this step (a.yaml, b.yaml)"
         for number in (1, 2)
     ]

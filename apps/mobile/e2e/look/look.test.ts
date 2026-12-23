@@ -5,7 +5,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
-import { linesOf, picturesIn, readPicture, withoutEmptyEnd, writePicture } from './pictures';
+import {
+  hasMoved,
+  linesOf,
+  picturesIn,
+  readPicture,
+  rowForFinger,
+  withoutEmptyEnd,
+  writePicture,
+} from './pictures';
 
 const WIDTH = 37;
 const HEIGHT = 90;
@@ -100,6 +108,40 @@ describe('a picture for the look', () => {
   });
 });
 
+describe('two pictures of one page', () => {
+  const [width, height] = [100, 400];
+  /** Lines of words with eight empty rows between them, and what `paint` puts on top. */
+  function seen(at = 0, paint = (_x: number, _y: number): number | null => null) {
+    const words = (x: number, y: number) => (y % 20 < 12 && x > 5 && x < 60 + (y % 7) ? 0 : 15);
+    const pixels = Uint8Array.from({ length: width * height }, (_, index) => {
+      const [x, y] = [index % width, Math.floor(index / width)];
+      return paint(x, y) ?? words(x, y + at);
+    });
+    return { width, height, pixels };
+  }
+
+  it('show that it moved, far or only a little', () => {
+    expect(hasMoved(seen(), seen(240))).toBe(true);
+    expect(hasMoved(seen(), seen(3))).toBe(true);
+  });
+
+  it('show that it stands still, although the clock goes on and the scroll bar does not stay', () => {
+    // Beside the words, or it would be black on black.
+    const clock = (minute: number) => seen(0, (x, y) => (y < 12 && x === minute ? 0 : null));
+    expect(hasMoved(clock(80), clock(81))).toBe(false);
+    const scrollBar = seen(0, (x) => (x > 95 ? 8 : null));
+    expect(hasMoved(scrollBar, seen())).toBe(false);
+  });
+
+  it('give a finger a row between two things, never one of a text field while there is another', () => {
+    const field = (from: number) =>
+      seen(0, (x, y) => (y < from || y > 330 ? null : x === 5 || x === 90 ? 6 : 15));
+    expect(rowForFinger(seen())).toBe(316);
+    expect(rowForFinger(field(305))).toBe(296);
+    expect(rowForFinger(field(270))).toBe(320);
+  });
+});
+
 describe('the log of a job', () => {
   const lines = linesOf('home.ready', screenshot(4));
   /** GitHub sets the time before each line. */
@@ -132,6 +174,7 @@ describe('the command', () => {
 
   it('writes the pictures of a folder, and reads them out of the log', () => {
     writeFileSync(path.join(folder, 'home.ready.png'), screenshot(4));
+    writeFileSync(path.join(folder, 'home.ready.2.png'), screenshot(3));
     writeFileSync(path.join(folder, 'keys.json'), '{}');
     const { status, stdout } = run('write', folder);
     expect(status).toBe(0);
@@ -139,7 +182,7 @@ describe('the command', () => {
     writeFileSync(log, stdout);
     const back = path.join(folder, 'back');
     expect(run('read', log, back).status).toBe(0);
-    expect(readdirSync(back)).toEqual(['home.ready.png']);
+    expect(readdirSync(back).sort()).toEqual(['home.ready.2.png', 'home.ready.png']);
     expect(readFileSync(path.join(back, 'home.ready.png')).subarray(1, 4).toString()).toBe('PNG');
   });
 

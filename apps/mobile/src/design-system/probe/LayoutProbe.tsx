@@ -8,7 +8,15 @@ import { MeasureContext, type Measure } from '../base/measure';
 import { useAppearance } from '../theme/appearance';
 import { layout, size } from '../tokens';
 
-import { clippedBy, isAstray, isSmall, textSize, type Drawn, type TextSize } from './boxes';
+import {
+  clippedBy,
+  isAstray,
+  isSmall,
+  pointsBelow,
+  textSize,
+  type Drawn,
+  type TextSize,
+} from './boxes';
 import { brokenWords } from './broken-words';
 
 interface MeasuredText {
@@ -30,6 +38,8 @@ export interface Findings {
   readonly missing: number;
   /** Columns wider than they may be, or not in the middle of a wide screen. */
   readonly astray: number;
+  /** Points of the page that stand below what is in sight. That is no fault. */
+  readonly below: number;
 }
 
 /** The order in which the counts are written; `e2e/screens/run.ts` reads them so. */
@@ -127,6 +137,7 @@ class Reports implements Measure {
       broken: words.reduce((sum, { broken }) => sum + broken, 0),
       missing: translate.missing.size,
       astray: [...this.columns.values()].filter((one) => isAstray(one, layout.columnMax)).length,
+      below: pointsBelow(texts.map(({ element }) => element)),
     };
   }
 }
@@ -157,6 +168,7 @@ export function LayoutProbe({ page, tell, children }: ProbeProps) {
         if (found === null) return;
         for (const cut of found.cuts) write('cut', cut);
         for (const lengths of found.breaks) write('broken', lengths);
+        if (found.below > 0) write('below', `${found.below}`);
         write('probe', COUNTS.map((count) => found[count]).join(' '));
       },
       (changes) => write('restless', changes.join(' ')),

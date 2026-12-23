@@ -385,8 +385,8 @@ describe('the driver, with a phone that is played', () => {
     );
     expect(status).toBe(0);
     // On this machine the script beside Maestro takes every phone for an Android one.
-    const helper = 'am force-stop dev.mobile.maestro';
-    expect(told.filter((line) => !line.startsWith('maestro') && line !== helper)).toEqual([]);
+    const helper = /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$/;
+    expect(told.filter((line) => !helper.test(line))).toEqual([]);
     expect(started(told, 'offline')).toEqual([]);
     expect(started(told, 'holds')).toEqual(['maestro holds 23']);
   }, 60_000);
@@ -414,6 +414,7 @@ describe('the driver, with a phone that is played', () => {
   it.each([
     ['core-form-offline-20', 'not counted', /FAILED: Command failed/],
     ['core-form-offline-20', 'lost at the restart', /FAILED: Command failed/],
+    ['core-form-offline-20', 'a receipt is wrong', /FAILED: Command failed/],
     ['enrol-five', 'nothing is preset', /FAILED: Command failed/],
     ['enrol-five-small', 'nothing is preset', /FAILED: Command failed/],
     ['checks-on-screen', 'a flag is missing', /FAILED: the saved bytes say: head_under_18, same/],

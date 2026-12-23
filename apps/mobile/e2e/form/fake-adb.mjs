@@ -80,7 +80,9 @@ function shell(command) {
   const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
   const [, mode] = /airplane-mode (\w+)/.exec(command) ?? [];
   if (address !== undefined) open(address);
-  else if (command === 'am force-stop dev.mobile.maestro') phone.helper = false;
+  else if (command === 'pm list packages dev.mobile.maestro') {
+    process.stdout.write('package:dev.mobile.maestro\npackage:dev.mobile.maestro.test\n');
+  } else if (command === 'am force-stop dev.mobile.maestro') phone.helper = false;
   else if (command.startsWith('am force-stop')) closed();
   else if (after !== undefined) kill(after - before);
   else if (command.includes('monkey -f')) {

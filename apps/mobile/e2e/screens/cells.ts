@@ -20,6 +20,8 @@ export interface Display {
 
 export interface Profile {
   readonly display: Display;
+  /** Also takes pictures of what a page has below the display. */
+  readonly toTheEnd?: true;
   readonly shots: (pages: readonly Page[]) => readonly Shot[];
 }
 
@@ -104,8 +106,8 @@ export const PROFILES = {
   },
   /** 800 by 1280 points. */
   tablet: { display: { width: 1200, height: 1920, density: 240 }, shots: edges },
-  /** 360 by 2560 points, so that a page is seen to its end. */
-  look: { display: { width: 540, height: 3840, density: 240 }, shots: look },
+  /** 360 by 2560 points. Most pages end there, and the others are followed to their end. */
+  look: { display: { width: 540, height: 3840, density: 240 }, toTheEnd: true, shots: look },
 } as const satisfies Record<string, Profile>;
 
 /** What the page writes to the phone's log, and the name of the picture. */

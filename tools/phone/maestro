@@ -3,20 +3,21 @@
 
     tools/phone/maestro <folder for what it writes> --env APP_ID=... <flow>...
 
-After a flow that failed, the job's log says at which step, and what was on the screen then.
+After a flow that failed, the job's log says at which step, and what was on the screen then. Where
+no step failed, it has the end of Maestro's own log.
 
 Maestro has no limit for its own start: on Android 7 one said nothing until GitHub ended the job,
 almost two hours later. So a start that comes to no flow in time is ended here, with what can be
 known of it in the log, and is made once more. No step has run by then, so no check is tried twice.
 What hung there was the installing of Maestro's own helper, which the phone never answered. So the
-helper stays on an Android phone from one start to the next, and is installed once in a job.
+helper is put on an Android phone before the first start (maestro_helper.py), and stays there.
 It would also go on running there, and as long as it does nothing else can read the screen: so it is
 stopped after every run.
-A flow that has begun has one limit, and a second try in no case. The summary of a job counts the
-starts that hung.
+A flow that has begun has one limit, and a second try in no case. The summary of a job counts what
+hung.
 
-MAESTRO names another program to use as Maestro, for the tests. MAESTRO_START_SECONDS and
-MAESTRO_FLOW_SECONDS set other limits.
+MAESTRO names another program to use as Maestro, for the tests. MAESTRO_START_SECONDS,
+MAESTRO_INSTALL_SECONDS and MAESTRO_FLOW_SECONDS set other limits.
 """
 
 import os
@@ -30,22 +31,24 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+
+from tools.phone import maestro_helper
+from tools.phone.maestro_helper import count, say
+
 ON_MAC = sys.platform == "darwin"
-HELPER = "dev.mobile.maestro"
 # What Maestro says when it has reached the phone, before the first step of a flow.
 REACHED = "Running on "
 # On a Mac it builds up its helper on the simulator first, which has taken minutes.
 START_SECONDS = float(os.environ.get("MAESTRO_START_SECONDS", "660" if ON_MAC else "90"))
 # The longest run enters twenty households through the real screens.
 FLOW_SECONDS = float(os.environ.get("MAESTRO_FLOW_SECONDS", "1800"))
-# After a start that hung, for the phone to answer what is installed on it.
-READY_SECONDS = float(os.environ.get("MAESTRO_READY_SECONDS", "60"))
 TIMED_OUT = 124
 CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
-
-
-def say(line: str) -> None:
-    print(line, flush=True)
+# After a failure Maestro writes a line for each call that led to it. The first few tell enough.
+CALL = re.compile(r"\s+at \S+\(")
+MOST_CALLS = 5
+MOST_LINES = 60
 
 
 def environment() -> dict[str, str]:
@@ -83,15 +86,25 @@ def tell(title: str, command: list[str]) -> None:
         say(f"no answer: {type(error).__name__}")
 
 
+def end_of_log(folder: Path) -> None:
+    """The last lines that Maestro wrote about the newest run in this folder."""
+    say("== The end of Maestro's own log")
+    logs = sorted(folder.rglob("maestro.log"), key=lambda file: file.stat().st_mtime_ns)
+    lines: list[str] = []
+    calls = 0
+    for line in logs[-1].read_text("utf-8", errors="replace").splitlines() if logs else ():
+        calls = calls + 1 if CALL.match(line) else 0
+        if calls <= MOST_CALLS:
+            lines.append(line)
+    for line in lines[-MOST_LINES:]:
+        say(CODE.sub("(six digits)", line))
+
+
 def explain(run: subprocess.Popen[bytes], folder: Path) -> None:
     """Where a Maestro stands that does not go on."""
     jstack = Path(os.environ.get("JAVA_HOME", "")) / "bin" / "jstack"
     tell("Its threads", [str(jstack) if jstack.is_file() else "jstack", str(run.pid)])
-    logs = sorted(folder.rglob("maestro.log"), key=lambda file: file.stat().st_mtime_ns)
-    say("== The end of its own log")
-    for log in logs[-1:]:
-        for line in log.read_text("utf-8", errors="replace").splitlines()[-60:]:
-            say(CODE.sub("(six digits)", line))
+    end_of_log(folder)
     if ON_MAC:
         tell("The simulators", ["xcrun", "simctl", "list", "devices", "booted"])
     else:
@@ -137,45 +150,15 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
         end(run)
 
 
-def make_ready(given: tuple[str, ...]) -> None:
-    """Waits until the phone's installer, which left Maestro without an answer, answers again."""
-    apps = [word.removeprefix("APP_ID=") for word in given if word.startswith("APP_ID=")]
-    began = time.monotonic()
-    while not ON_MAC and time.monotonic() - began < READY_SECONDS:
-        try:
-            done = subprocess.run(
-                ["adb", "shell", "pm", "list", "packages", *apps],
-                capture_output=True, text=True, timeout=10, check=False,
-            )  # fmt: skip
-        except (OSError, subprocess.TimeoutExpired) as error:
-            say(f"The phone does not say what is installed: {type(error).__name__}")
-        else:
-            if {f"package:{app}" for app in apps} <= set(done.stdout.split()):
-                took = time.monotonic() - began
-                say(f"The phone says what is installed, after {took:.0f} seconds")
-                return
-        threading.Event().wait(1)
-
-
-def stop_helper() -> None:
-    """Else `uiautomator`, with which the drivers find a button, is told: "already registered"."""
-    if ON_MAC:
-        return
-    command = ["adb", "shell", "am", "force-stop", HELPER]
-    try:
-        subprocess.run(command, capture_output=True, timeout=20, check=True)
-    except (OSError, subprocess.SubprocessError) as error:
-        say(f"Maestro's helper may still run: {type(error).__name__}")
-
-
-def count(flows: list[str]) -> None:
-    """A start that hung stands in the job's summary, or it would be noticed only by its reader."""
-    summary = Path(os.environ.get("GITHUB_STEP_SUMMARY") or os.devnull)
-    earlier = summary.read_text("utf-8").count("MAESTRO STARTED AGAIN") if summary.exists() else 0
-    names = ", ".join(Path(flow).name for flow in flows)
-    with summary.open("a", encoding="utf-8") as lines:
-        words = f"start {earlier + 1} that hung in this step ({names})"
-        lines.write(f"- MAESTRO STARTED AGAIN: {words}\n")
+def explain_failure(folder: Path, began: str, result: int) -> None:
+    """At which step it failed. A run that hung has said already where it stood."""
+    command: list[str | Path] = [HERE / "flow-failures", folder, began]
+    told = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False).stdout
+    if told.strip():
+        say(told.rstrip())
+    elif result != TIMED_OUT:
+        say(f"MAESTRO FAILED WITHOUT A STEP THAT FAILED: it ended with {result}")
+        end_of_log(folder)
 
 
 def main(out: str, *given: str) -> int:
@@ -187,6 +170,10 @@ def main(out: str, *given: str) -> int:
             [HERE / "../dev/fetch-tool", "maestro"], stdout=subprocess.PIPE, text=True, check=True
         ).stdout.strip()
     )
+    apps = [word.removeprefix("APP_ID=") for word in given if word.startswith("APP_ID=")]
+    if not ON_MAC and not maestro_helper.put_there(Path(program), apps):
+        say("MAESTRO'S HELPER IS NOT ON THE PHONE: no flow has run")
+        return 1
     # An iPhone simulator has never hung there, and is left as it is.
     keep_helper = [] if ON_MAC else ["--no-reinstall-driver"]
     command = [program, "test", *keep_helper, "--debug-output", str(folder), *given]
@@ -194,12 +181,15 @@ def main(out: str, *given: str) -> int:
         result, has_reached = once(command, folder)
         if result == TIMED_OUT and not has_reached:
             say("MAESTRO STARTED AGAIN: no step of a flow had run")
-            count([word for word in given if word.endswith(".yaml")])
-            make_ready(given)
+            flows = [Path(word).name for word in given if word.endswith(".yaml")]
+            count("MAESTRO STARTED AGAIN", "start", flows)
+            if not ON_MAC:
+                maestro_helper.wait_for_installer(apps)
             result, _ = once(command, folder)
-        stop_helper()
+        if not ON_MAC:
+            maestro_helper.stop()
         if result:
-            subprocess.run([HERE / "flow-failures", folder, began], check=False)
+            explain_failure(folder, began, result)
     return result
 
 

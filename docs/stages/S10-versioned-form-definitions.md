@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-23. 15 of 17 [A] criteria pass. Open: A7, A10, each with its reason under Progress notes.
+**IMPLEMENTED.** Built 2026-12-23. 16 of 17 [A] criteria pass. Open: A10, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -282,7 +282,7 @@ Results. A<n> counts the [A] criteria from the top. The server's tests are in `s
 - A4 | pass | 47:59 refused, 48:00 accepted; a live server with a shorter lead does not start | `test_publish.py test_live_guards.py` | 3bc3322 | none | 2026-12-23
 - A5 | pass | 3 of 3 kinds in 8 cases | `test_live_guards.py` | 3bc3322 | none | 2026-12-23
 - A6 | pass | Flagged member yes, every other member no, all after publishing, with the start date | `test_routes.py` | 3bc3322 | none | 2026-12-23
-- A7 | open | Needs an emulator: `tools/phone/form-version-flow`. In the whole app under Jest it passes, and the same script passed against the real server with a played phone | `navigation/form-versions` | 3bc3322 | none | 2026-12-23
+- A7 | pass | On the newest Android: one opening of the app brought version 2 to the phone of the test group alone, and a second one to every phone once it was published; the self-check page names the version. A form that was open kept version 1, and the next began on version 2 | `tools/phone/form-version-flow`, job `android-emulator (newest)` | a24d9e7 | 51365677345 | 2026-12-23
 - A8 | pass | 15 of 15 received and in the register | `run old-form-version`; `tests/sync/test_form_versions.py` | 3bc3322 | none | 2026-12-23
 - A9 | pass | Missing and unknown: stored, signed, `held(unreadable)`, audit entry written; 0 refused | `run unknown-form-version` | 3bc3322 | none | 2026-12-23
 - A10 | open | 22 of the 23 recorded records are received; one is held on purpose, from a member who was switched off. The kept build of S09 (activity 12) has to be recorded and answered too | `tools/fixtures/replay` | 3bc3322 | none | 2026-12-23

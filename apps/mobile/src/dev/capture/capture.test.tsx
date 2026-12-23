@@ -22,6 +22,7 @@ jest.mock('@/design-system/probe/boxes', () => ({
   isAstray: () => false,
   isClipped: () => false,
   isSmall: () => false,
+  pointsBelow: () => 0,
 }));
 
 const mockKeys = new Set<string>();

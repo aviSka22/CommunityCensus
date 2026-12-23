@@ -88,6 +88,28 @@ export function clippedBy(text: Drawn, needed: TextSize): string | null {
   return null;
 }
 
+/**
+ * How many points of the page stand below the lower edge of what scrolls it. A sheet or a dialog
+ * covers the page, so while one is open only what stands in it counts.
+ */
+export function pointsBelow(texts: readonly Drawn[]): number {
+  const found = texts.map((text) => {
+    let points = 0;
+    let inside = text;
+    for (let around = text.parentElement; around !== null; around = around.parentElement) {
+      if (/modal/i.test(around.tagName)) return { points, covers: true };
+      if (/scroll/i.test(around.tagName)) {
+        points = inside.getBoundingClientRect().bottom - around.getBoundingClientRect().bottom;
+      }
+      inside = around;
+    }
+    return { points, covers: false };
+  });
+  const covering = found.filter(({ covers }) => covers);
+  const seen = covering.length === 0 ? found : covering;
+  return Math.max(0, ...seen.map(({ points }) => Math.floor(points)));
+}
+
 /** Whether a column is wider than it may be, or does not stand in the middle. */
 export function isAstray(column: Drawn, most: number): boolean {
   const box = column.getBoundingClientRect();

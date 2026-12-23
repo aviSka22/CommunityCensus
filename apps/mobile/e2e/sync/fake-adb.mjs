@@ -85,6 +85,8 @@ async function shell(command) {
   else if (command.startsWith('getprop')) print('1');
   else if (command.includes('airplane-mode')) {
     change(() => ({ offline: command.endsWith('enable') }));
+  } else if (command === 'pm list packages dev.mobile.maestro') {
+    print('package:dev.mobile.maestro\npackage:dev.mobile.maestro.test');
   } else if (command === 'am force-stop dev.mobile.maestro') change(() => ({ helper: false }));
   // Nobody can read the screen while Maestro's helper runs.
   else if (command.includes('uiautomator') && !phone().helper) {
