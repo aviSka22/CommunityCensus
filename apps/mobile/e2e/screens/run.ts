@@ -6,14 +6,19 @@
  * Each page is opened by its address. The probe in the app writes one line to the phone's log
  * when the page stands still, with its name and its counts; then the picture is taken. Fails
  * when a page did not show, when a count is not 0, or when the probe misses a planted fault.
+ *
+ * The profile `look` shows every page to its end. One that goes on below the display has more
+ * pictures, `<name>.2.png` and so on, and one whose end was not seen is named. That is no fault
+ * of the page.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { adb, followLog, losses, phoneSaid, shell, type Reader } from '../adb.ts';
 
-import { addressOf, nameOf, PROFILES, verdict } from './cells.ts';
+import { addressOf, nameOf, PROFILES, verdict, type Profile } from './cells.ts';
 import { formPages, PAGES } from './pages.ts';
+import { restOf, type Phone } from './to-the-end.ts';
 
 const EVERY_PAGE = [...PAGES, ...formPages(path.join(import.meta.dirname, '../../../..'))];
 /** The first page also waits for the app to start. */
@@ -25,20 +30,51 @@ const GIVE_UP_AFTER = 3;
 type ProfileName = keyof typeof PROFILES;
 const isProfile = (name: string): name is ProfileName => Object.hasOwn(PROFILES, name);
 
+interface Probed {
+  readonly counts: readonly number[];
+  readonly faults: readonly string[];
+  /** Points of the page below the display. */
+  readonly below: number;
+}
+
 /** What the probe says of a page: the texts that are cut or have a broken word, then its counts. */
-function probed(name: string): Reader<{ counts: readonly number[]; faults: readonly string[] }> {
+function probed(name: string): Reader<Probed> {
   const faults: string[] = [];
+  let below = 0;
   return ([mark, page, ...found]) => {
     if (page !== name) return null;
     if (mark === 'cut') faults.push(found.join(' '));
     if (mark === 'broken') faults.push(`a text of ${found.join(' letters, in lines of ')}`);
-    return mark === 'probe' ? { counts: found.map(Number), faults } : null;
+    if (mark === 'below') below = Number(found[0]);
+    return mark === 'probe' ? { counts: found.map(Number), faults, below } : null;
   };
 }
 
+/** So many rows make a touch a drag. They do not move the page yet. */
+const FIRST_STEP = 40;
+/**
+ * The phone for the rest of a page. The finger goes up in the middle of the display, because the
+ * edges belong to the phone's own gestures. It rests before it lifts, or the page would run on, and
+ * then the page has time to come to rest. All of it is one command, so that the finger never stands
+ * for as long as a long press.
+ */
+const phoneOf = ({ display }: Profile): Phone => ({
+  picture: () => adb(['exec-out', 'screencap', '-p']),
+  moveUp(from, rows) {
+    const finger = (what: string, y: number) =>
+      `input motionevent ${what} ${display.width / 2} ${Math.round(y)}`;
+    const begin = from - FIRST_STEP;
+    const steps = [0, 0.25, 0.5, 0.75, 1].map((part) => finger('MOVE', begin - rows * part));
+    const lifts = finger('UP', begin - rows);
+    shell([finger('DOWN', from), ...steps, 'sleep 0.2', lifts, 'sleep 0.6'].join('; '));
+  },
+});
+
 /** Whether every page of the profile showed, with nothing wrong. */
 async function take(profileName: ProfileName, appId: string, folder: string): Promise<boolean> {
-  const { display, shots } = PROFILES[profileName];
+  const profile: Profile = PROFILES[profileName];
+  const { display, shots, toTheEnd = false } = profile;
+  const phone = phoneOf(profile);
   const all = [...shots(EVERY_PAGE)].sort((a, b) => a.phoneScale - b.phoneScale);
   const out = path.join(folder, profileName);
   mkdirSync(out, { recursive: true });
@@ -47,6 +83,7 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
   shell(`wm density ${display.density}`);
   const log = followLog();
   const wrong: string[] = [];
+  const longer = { pages: 0, pictures: 0, withoutEnd: [] as string[] };
   let scale: number | null = null;
   let silent = 0;
   let taken = 0;
@@ -65,7 +102,8 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
         () => probed(name),
         starts ? FIRST_MS : NEXT_MS,
       );
-      writeFileSync(path.join(out, `${name}.png`), adb(['exec-out', 'screencap', '-p']));
+      const first = phone.picture();
+      writeFileSync(path.join(out, `${name}.png`), first);
       if (said === null) {
         silent += 1;
         wrong.push(`${name}: did not show`);
@@ -77,6 +115,14 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
       taken += 1;
       const found = verdict(shot, said.counts);
       if (found !== null) wrong.push([`${name}: ${found}`, ...said.faults].join('\n    '));
+      if (!toTheEnd || said.below === 0) continue;
+      const rest = restOf(first, (said.below * display.density) / 160, phone);
+      rest.pictures.forEach((picture, at) =>
+        writeFileSync(path.join(out, `${name}.${at + 2}.png`), picture),
+      );
+      longer.pages += 1;
+      longer.pictures += rest.pictures.length;
+      if (!rest.isWhole) longer.withoutEnd.push(`${name}: ${rest.pictures.length} more picture(s)`);
     }
   } finally {
     log.stop();
@@ -86,6 +132,12 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
   }
   console.log(`${profileName}: ${taken} of ${all.length} pages shown, ${wrong.length} wrong`);
   for (const line of wrong) console.log(`- ${line}`);
+  if (toTheEnd) {
+    const { pages, pictures, withoutEnd } = longer;
+    console.log(`${profileName}: ${pages} pages go on below the display, in ${pictures} pictures`);
+    console.log(`${profileName}: ${withoutEnd.length} pages were not seen to their end`);
+    for (const line of withoutEnd) console.log(`- ${line}`);
+  }
   return wrong.length === 0 && taken === all.length;
 }
 

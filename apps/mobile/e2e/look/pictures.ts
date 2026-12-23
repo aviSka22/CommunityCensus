@@ -12,20 +12,25 @@ const MARGIN = 24;
 /** Characters of a line of the log. */
 const LINE = 8000;
 
-interface Greys {
+export interface Greys {
   readonly width: number;
   readonly height: number;
   /** One byte for each pixel, from 0 to 15. */
   readonly pixels: Uint8Array;
 }
 
-function paeth(left: number, up: number, corner: number): number {
-  const guess = left + up - corner;
-  const [a, b, c] = [left, up, corner].map((one) => Math.abs(guess - one)) as [
-    number,
-    number,
-    number,
-  ];
+/**
+ * What a PNG takes for a byte, by the filter of its row and the bytes around it. It is asked eight
+ * million times for one picture, so nothing here makes an object.
+ */
+function guessOf(filter: number, left: number, up: number, corner: number): number {
+  if (filter === 1) return left;
+  if (filter === 2) return up;
+  if (filter === 3) return (left + up) >> 1;
+  if (filter !== 4) return 0;
+  const a = Math.abs(up - corner);
+  const b = Math.abs(left - corner);
+  const c = Math.abs(left + up - 2 * corner);
   if (a <= b && a <= c) return left;
   return b <= c ? up : corner;
 }
@@ -59,15 +64,52 @@ export function readPicture(png: Buffer): Greys {
       const left = x < step ? 0 : (bytes[here - step] ?? 0);
       const up = y === 0 ? 0 : (bytes[here - row] ?? 0);
       const corner = x < step || y === 0 ? 0 : (bytes[here - row - step] ?? 0);
-      const guess = [0, left, up, (left + up) >> 1, paeth(left, up, corner)][filter] ?? 0;
-      bytes[here] = (raw[y * (row + 1) + 1 + x] ?? 0) + guess;
+      bytes[here] = (raw[y * (row + 1) + 1 + x] ?? 0) + guessOf(filter, left, up, corner);
     }
     for (let x = 0; x < width; x += 1) {
-      const [red = 0, green = 0, blue = 0] = bytes.subarray(y * row + x * step);
-      pixels[y * width + x] = Math.round((0.299 * red + 0.587 * green + 0.114 * blue) / 17);
+      const at = y * row + x * step;
+      const light =
+        0.299 * (bytes[at] ?? 0) + 0.587 * (bytes[at + 1] ?? 0) + 0.114 * (bytes[at + 2] ?? 0);
+      pixels[y * width + x] = Math.round(light / 17);
     }
   }
   return { width, height, pixels };
+}
+
+/** One row of a picture, without the right edge: the scroll bar comes and goes there. */
+const rowOf = ({ width, pixels }: Greys, y: number) =>
+  pixels.subarray(y * width, y * width + Math.round(width * 0.95));
+
+/**
+ * Whether the page stands elsewhere than in the picture before. Then most rows with words differ.
+ * A few that do are something small that changed where it stood, as the phone's clock does.
+ */
+export function hasMoved(before: Greys, now: Greys): boolean {
+  let others = 0;
+  for (let y = 0; y < now.height; y += 1) {
+    if (Buffer.compare(rowOf(before, y), rowOf(now, y)) !== 0) others += 1;
+  }
+  return others > now.height * 0.05;
+}
+
+/** Rows without anything, one below the other, that leave room for the tip of a finger. */
+const GAP = 8;
+
+/**
+ * Where a finger may begin to move the page up: in its lower part, in the middle of the first gap
+ * from below. There is no button there to press, and no text field, which would keep the finger for
+ * its own text. Without a gap it is the lowest row of that part.
+ */
+export function rowForFinger(picture: Greys): number {
+  const highest = Math.round(picture.height * 0.7);
+  const lowest = Math.round(picture.height * 0.8);
+  let empty = 0;
+  for (let y = lowest; y >= highest; y -= 1) {
+    const row = rowOf(picture, y);
+    empty = row.every((grey) => grey === row[0]) ? empty + 1 : 0;
+    if (empty === GAP) return y + GAP / 2;
+  }
+  return lowest;
 }
 
 /** Without the rows at the end that all look like the last one. */

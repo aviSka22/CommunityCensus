@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { clippedBy, isAstray, isSmall, textSize, type Drawn } from './boxes';
+import { clippedBy, isAstray, isSmall, pointsBelow, textSize, type Drawn } from './boxes';
 import { brokenWords } from './broken-words';
 
 describe('broken words', () => {
@@ -89,6 +89,30 @@ describe('boxes', () => {
     expect(isClipped(box([260, 1500, 100, 24], box([0, 0, 400, 2000], scrolling)), fits)).toBe(
       true,
     );
+  });
+
+  it('a page goes on below the edge of what scrolls it, by its last point and not by its texts', () => {
+    const scrolling = box([0, 40, 320, 460], window, 'RN:ScrollView');
+    const content = (height: number) => box([0, 40, 320, height], scrolling);
+    const text = (page: Drawn) => box([16, 56, 288, 24], page);
+    const title = box([16, 8, 288, 24], window);
+    expect(pointsBelow([title, text(content(2000))])).toBe(1540);
+    // Half a point is how a phone rounds, and a short page fills what scrolls it.
+    expect(pointsBelow([title, text(content(460.5))])).toBe(0);
+    expect(pointsBelow([title, text(content(200))])).toBe(0);
+    expect(pointsBelow([title])).toBe(0);
+    expect(pointsBelow([])).toBe(0);
+  });
+
+  it('a page under an open sheet does not go on, but the words of the sheet may', () => {
+    const page = box([0, 0, 320, 2000], box([0, 0, 320, 568], window, 'RN:ScrollView'));
+    const modal = box([0, 0, 320, 568], window, 'RN:ModalHostView');
+    const sheet = (height: number) =>
+      box([0, 100, 320, height], box([0, 100, 320, 400], modal, 'RN:ScrollView'));
+    const text = (around: Drawn) => box([16, 116, 288, 24], around);
+    expect(pointsBelow([text(page)])).toBe(1432);
+    expect(pointsBelow([text(page), text(sheet(400))])).toBe(0);
+    expect(pointsBelow([text(page), text(sheet(430))])).toBe(30);
   });
 
   it('says by how much, and what cuts it', () => {
