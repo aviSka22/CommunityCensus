@@ -649,6 +649,24 @@ describe('a family that may be counted already', () => {
     expect(app.getPathnameWithParams()).toBe('/household');
   });
 
+  it('keeps nobody longer than three seconds where the server does not answer', async () => {
+    const { phone } = await openHome();
+    await press('add-household');
+    await comeToHousehold();
+    phone.replies = [new Promise(() => undefined)];
+    await aboutTheFamily();
+    expect(phone.sent).toHaveLength(1);
+    expect(screen.getByTestId('step-household')).toBeOnTheScreen();
+    expect(screen.getByTestId('next')).toBeBusy();
+    await act(() => jest.advanceTimersByTimeAsync(3000));
+    await until(() => screen.queryByTestId('step-members') !== null);
+    // Nothing is said of it, and the household is saved like any other.
+    await aboutTheHead();
+    await press('save');
+    expect(await savedContent()).toMatchObject({ answers: { mobile: MOBILE }, flags: [] });
+    expect(phone.sent).toHaveLength(1);
+  });
+
   it('is no second form, and the first one stands there to go on with', async () => {
     await openHome();
     await press('add-household');
