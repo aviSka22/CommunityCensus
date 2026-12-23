@@ -20,7 +20,9 @@ from app.core.actor import Actor, acting_as
 from app.core.config import ConfigurationError, FormSettings, load
 from app.core.db import make_engine, transaction
 from app.core.instants import INDIAN_TIME
+from app.core.place_files import RefusedPlacesError
 from app.core.settings import ConfigTable
+from app.modules.forms import location_rules
 from app.modules.forms import publish as change
 from app.modules.forms.review import FORMS, committed_review, not_for_live
 from app.modules.forms.sheet import sheet_of
@@ -35,6 +37,7 @@ from app.modules.forms.validate import (
 _FAILED = 1
 _REFUSED = 2
 _BASE = "form-v0001.json"
+_RULES = "location-rules.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +82,10 @@ def _load_base(run: _Run) -> str:
         version = change.load_base(
             db, _content(Path(_BASE)), live=run.live, review=committed_review(), now=run.now
         )
-    return "Nothing changed: there is a form." if version is None else _told(version)
+        rules = location_rules.load_base(db, now=run.now)
+    form = "Nothing changed: there is a form." if version is None else _told(version)
+    rule = "\n".join(map(_rule_told, rules)) or "Nothing changed: there is a location rule."
+    return f"{form}\n{rule}"
 
 
 def _publish(run: _Run) -> str:
@@ -105,6 +111,12 @@ def _test_group(run: _Run) -> str:
     return f"{'' if changed else 'Nothing changed: '}The member {stands}."
 
 
+def _apply_rules(run: _Run) -> str:
+    with transaction(run.engine) as db:
+        changes = location_rules.apply(db, _content(run.asked.file), now=run.now)
+    return "\n".join(map(_rule_told, changes)) or "Nothing changed: these are the location rules."
+
+
 _COMMANDS: Mapping[str, Callable[[_Run], str]] = {
     "validate": _validate,
     "load": _load,
@@ -112,6 +124,7 @@ _COMMANDS: Mapping[str, Callable[[_Run], str]] = {
     "withdraw": _withdraw,
     "test-group": _test_group,
     "load-base": _load_base,
+    "location-rules": _apply_rules,
 }
 
 
@@ -126,6 +139,11 @@ def _as_it_stands(version: change.Version) -> str:
     return f"{said}. Its hash is {version.hash}."
 
 
+def _rule_told(change: location_rules.Change) -> str:
+    before = f", and not {change.before} any more" if change.before else ""
+    return f"The location rule of {change.name} is {change.rule}{before}."
+
+
 def _tell_warnings(warnings: tuple[Finding, ...]) -> None:
     for warning in warnings:
         sys.stderr.write(f"Look at this: {warning}\n")
@@ -135,6 +153,13 @@ def _sheet(file: Path) -> str:
     """Of what stands in the file, whatever is loaded. It needs no database."""
     text = read_text(_content(file))
     return sheet_of(CheckedForm(text, read_form(text), changes_core=False, warnings=()))
+
+
+def _check_rules(file: Path) -> str:
+    """Whatever is applied. It needs no database either."""
+    rules = location_rules.check(_content(file))
+    said = [f"{rules.names[place]}: {rule}" for place, rule in rules.by_place.items()]
+    return "\n".join(["This can be applied. Every other district follows the state.", *said])
 
 
 def _content(file: Path) -> bytes:
@@ -187,8 +212,24 @@ def _options() -> argparse.ArgumentParser:
     commands.add_parser(
         "sheet", parents=[of_file], help="print a file as a table in both languages"
     )
-    commands.add_parser("load-base", help="version 1, when there is no version at all")
+    commands.add_parser(
+        "load-base",
+        help="version 1 when there is no version at all, and the first location rule likewise",
+    )
+    rules = commands.add_parser(
+        "location-rules", help="whether phones look for their location, by district"
+    )
+    rules.add_argument("step", choices=["check", "apply"])
+    rules.add_argument("file", nargs="?", type=Path, default=Path(_RULES), help=f"or {_RULES}")
     return options
+
+
+def _said(asked: argparse.Namespace) -> str:
+    if asked.command == "sheet":
+        return _sheet(asked.file)
+    if asked.command == "location-rules" and asked.step == "check":
+        return _check_rules(asked.file)
+    return _with_the_database(asked)
 
 
 def _with_the_database(asked: argparse.Namespace) -> str:
@@ -205,12 +246,14 @@ def _with_the_database(asked: argparse.Namespace) -> str:
 def main() -> int:
     asked = _options().parse_args()
     try:
-        said = _sheet(asked.file) if asked.command == "sheet" else _with_the_database(asked)
+        said = _said(asked)
     except (
         ConfigurationError,
         RefusedFormError,
+        RefusedPlacesError,
         change.NotForLiveError,
         change.RefusedChangeError,
+        location_rules.RefusedRulesError,
     ) as error:
         sys.stderr.write(f"{error}\n")
         return _REFUSED

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Look at a form file, load it, publish it, withdraw it. For the technical team, until S56.
+# Look at a form file, load it, publish it, withdraw it; set where phones look for their
+# location. For the technical team, until S56.
 #
 #   tools/ops/forms sheet form-v0002.json          the file as a table in both languages
 #   tools/ops/forms validate form-v0002.json       what is wrong with it; changes nothing
@@ -7,11 +8,13 @@
 #   tools/ops/forms publish 2 --starts-at 2027-01-20T06:00+05:30
 #   tools/ops/forms withdraw 2
 #   tools/ops/forms test-group <member-id> on
-#   tools/ops/forms load-base                      version 1, when there is none
+#   tools/ops/forms load-base                      version 1 and the first location rule
+#   tools/ops/forms location-rules check           is location-rules.json right?
+#   tools/ops/forms location-rules apply           make it the rules of this server
 #
-# All but "sheet" need ENVIRONMENT, DATABASE_URL_APP and OPERATOR_ID (named in ops/env/). The
-# steps before a file is loaded are in data/reference/forms/README.md. A path to a file outside
-# that folder begins with "/".
+# All but "sheet" and "location-rules check" need ENVIRONMENT, DATABASE_URL_APP and OPERATOR_ID
+# (named in ops/env/). The steps before a file is loaded are in data/reference/forms/README.md. A
+# path to a file outside that folder begins with "/".
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
 exec uv run --locked --quiet python -m app.modules.forms "$@"

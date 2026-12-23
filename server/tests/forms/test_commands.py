@@ -18,6 +18,8 @@ from tests.conftest import system_environment
 from tests.databases import CensusDatabase
 from tests.forms.conftest import Forms
 from tests.forms.samples import FOLDER, VERSION_2, added, changed, form_of
+from tests.forms.test_location_rules import IN_SHIVAMOGGA
+from tests.forms.test_location_rules import rules as location_rules
 
 ROOT = FOLDER.parents[2]
 SECOND = str(Path(__file__).with_name("fixtures") / "form-v0002.json")
@@ -46,9 +48,19 @@ def command(database: CensusDatabase, monkeypatch: pytest.MonkeyPatch) -> Comman
     return run
 
 
+@pytest.fixture
+def places(forms: Forms) -> None:
+    """A deployment brings them before the form."""
+    forms.load_places()
+
+
+@pytest.mark.usefixtures("places")
 def test_each_change_is_one_entry_and_none_has_a_word_of_the_form(
-    command: Command, forms: Forms, capsys: pytest.CaptureFixture[str]
+    command: Command, forms: Forms, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    rules, wrong = str(tmp_path / "rules.json"), str(tmp_path / "wrong.json")
+    Path(rules).write_bytes(location_rules("try", IN_SHIVAMOGGA))
+    Path(wrong).write_bytes(location_rules("off", {**IN_SHIVAMOGGA, "name_en": "Udupi"}))
     member = uuid.uuid4()
     with transaction(forms.engine) as db:
         add_member(db, member, phone=member)
@@ -57,7 +69,8 @@ def test_each_change_is_one_entry_and_none_has_a_word_of_the_form(
     # The words of each command, its exit code, the entries that it adds, and what it says.
     steps: list[tuple[list[str], int, list[str], str]] = [
         (["validate", "form-v0001.json"], 0, [], "This can be loaded as version 1."),
-        (["load-base"], 0, ["form.version_loaded"], "Version 1 is published and starts at"),
+        (["load-base"], 0, ["form.version_loaded", "form.location_rule_changed"],
+         "Version 1 is published and starts at"),
         (["load-base"], 0, [], "Nothing changed: there is a form."),
         (["validate", SECOND], 0, [], "This can be loaded as version 2."),
         (["load", SECOND], 0, ["form.version_loaded"], "Version 2 is testing."),
@@ -78,8 +91,17 @@ def test_each_change_is_one_entry_and_none_has_a_word_of_the_form(
         (["test-group", str(member), "off"], 0, ["form.test_group_changed"],
          "The member is not in the test group."),
         (["test-group", str(uuid.uuid4()), "on"], 2, [], "unknown_member: "),
+        (["location-rules", "check"], 0, [], "This can be applied."),
+        (["location-rules", "check", rules], 0, [], "This can be applied."),
+        (["location-rules", "apply", rules], 0, ["form.location_rule_changed"],
+         "The location rule of Shivamogga is required."),
+        (["location-rules", "apply", rules], 0, [],
+         "Nothing changed: these are the location rules."),
+        (["location-rules", "check", wrong], 2, [], "Udupi: the ID "),
+        (["location-rules", "apply", wrong], 2, [], "Udupi: the ID "),
+        (["location-rules", "apply", SECOND], 2, [], "bad_shape: state: "),
     ]  # fmt: skip
-    entries: list[str] = []
+    entries = ["places.list_loaded"]
     for words, code, adds, says in steps:
         assert command(*words) == code, words
         said = capsys.readouterr()
@@ -99,6 +121,25 @@ def test_each_change_is_one_entry_and_none_has_a_word_of_the_form(
     assert "synthetic.operator" in everything
 
 
+def test_a_new_server_gets_the_form_and_the_first_location_rule_once(
+    command: Command, forms: Forms, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert command("load-base") == 2
+    assert capsys.readouterr().err.startswith("places_missing: ")
+    # Both or neither: a deployment that stops here begins again from nothing.
+    assert forms.audit() == []
+    forms.load_places()
+    assert command("load-base") == 0
+    form, rule = capsys.readouterr().out.splitlines()
+    assert form.startswith("Version 1 is published and starts at ")
+    assert rule == "The location rule of Karnataka is try."
+    assert command("load-base") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Nothing changed: there is a form.", "Nothing changed: there is a location rule."
+    ]  # fmt: skip
+
+
+@pytest.mark.usefixtures("places")
 def test_a_wrong_file_is_refused_before_anything_is_written(
     command: Command, forms: Forms, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -109,11 +150,14 @@ def test_a_wrong_file_is_refused_before_anything_is_written(
         assert command(name, str(wrong)) == 2
         said = capsys.readouterr().err
         assert "question_removed: consent_count: " in said
-    assert len(forms.audit()) == 1
+    assert [action for action, _ in forms.audit()] == [
+        "places.list_loaded", "form.version_loaded", "form.location_rule_changed"
+    ]  # fmt: skip
     assert command("load", "form-v0099.json") == 2
     assert "form-v0099.json: No such file or directory" in capsys.readouterr().err
 
 
+@pytest.mark.usefixtures("places")
 def test_nine_added_questions_are_told(
     command: Command, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -128,6 +172,7 @@ def test_nine_added_questions_are_told(
     assert "Version 2 is testing." in said.out
 
 
+@pytest.mark.usefixtures("places")
 def test_live_says_why_it_holds_a_version_back(
     command: Command, forms: Forms, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -136,12 +181,13 @@ def test_live_says_why_it_holds_a_version_back(
     assert held_back in capsys.readouterr().out
     assert command("load", "form-v0001.json", ENVIRONMENT="live") == 2
     assert capsys.readouterr().err.startswith(held_back)
-    assert forms.audit() == []
+    assert [action for action, _ in forms.audit()] == ["places.list_loaded"]
     assert command("load-base", ENVIRONMENT="live") == 0
     assert capsys.readouterr().out.startswith("Version 1 is withdrawn.")
     assert command("load", SECOND, "--withdrawn", ENVIRONMENT="live") == 0
     assert capsys.readouterr().out.startswith("Version 2 is withdrawn.")
-    assert [detail["status"] for _, detail in forms.audit() if detail] == ["withdrawn"] * 2
+    loaded = [detail for action, detail in forms.audit() if action == "form.version_loaded"]
+    assert [detail and detail["status"] for detail in loaded] == ["withdrawn"] * 2
 
 
 def test_a_start_names_its_zone(command: Command, capsys: pytest.CaptureFixture[str]) -> None:
@@ -164,6 +210,17 @@ def test_what_is_missing_or_away_is_said_without_a_value(
     assert "does not answer" in said
     assert hidden not in said
     assert "127.0.0.1" not in said
+
+
+def test_the_script_checks_the_location_rules_with_no_database_and_no_setting() -> None:
+    done = subprocess.run(
+        [ROOT / "tools/ops/forms", "location-rules", "check"],
+        env=system_environment(), capture_output=True, text=True, check=False, timeout=60,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stderr
+    first, state, *_ = done.stdout.splitlines()
+    assert first == "This can be applied. Every other district follows the state."
+    assert state.startswith("Karnataka: ")
 
 
 def test_the_script_prints_a_file_as_a_table_in_both_languages() -> None:
