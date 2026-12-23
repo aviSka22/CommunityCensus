@@ -8,7 +8,7 @@ import { PhoneFolder } from '@/storage/node/phone';
 import type { Value } from '@/storage/ports';
 
 import { searchIn } from './search';
-import { APP_LIST, listIn, startPlaces, type PlaceSent } from './testing';
+import { APP_LIST, carriedList, listIn, startPlaces, type PlaceSent } from './testing';
 import type { Found, Level, PlaceRow } from './types';
 
 /** The list of 30,000 places that the app of this checkout carries. */
@@ -214,6 +214,14 @@ describe('a district and a taluk', () => {
     expect(await find('nan', 'taluk', named('district', 'Ballari').id)).toEqual([]);
     expect(await find('', 'hobli', SAVADATTI)).toEqual(byHand('', 'hobli', SAVADATTI, 'en'));
     expect(await find('', 'hobli', mysuru)).toEqual(byHand('', 'hobli', mysuru, 'en'));
+  });
+
+  it('stand in the order of their names, whichever way these are written', async () => {
+    const written = carriedList(`UPDATE place SET name_en = lower(name_en) WHERE level = 'taluk'
+      AND name_en = 'Mysuru'`);
+    const others = startPlaces(new PhoneFolder(), written);
+    const found = await others.search('', { level: 'taluk', language: 'en' });
+    expect(englishOf(found)).toEqual(['Bengaluru North', 'mysuru', 'Nanjangud']);
   });
 
   it('is what the rule finds in the whole list too, of which nobody gets more than 50', async () => {

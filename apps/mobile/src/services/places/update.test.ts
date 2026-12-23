@@ -1,4 +1,6 @@
 /** @jest-environment node */
+import { statSync } from 'node:fs';
+
 import { wordKeys } from '@/services/text/word-keys';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 
@@ -122,6 +124,14 @@ describe('the next version of the list', () => {
     expect((await places.get(added.id))?.district?.names.kn).toBe('ಮೈಸೂರು');
   });
 
+  it('leaves no log beside the list as large as the change was', async () => {
+    const { phone, places, server } = await setUp();
+    loadThree(server);
+    await updateFrom(server, places);
+    // Whoever searches keeps the file open, and so the log stays, with nothing in it.
+    expect(statSync(phone.path(`${COPY}-wal`)).size).toBe(0);
+  });
+
   it('brings a retired place back', async () => {
     const { phone, places, server } = await setUp();
     const { retired } = loadThree(server);
@@ -141,7 +151,10 @@ describe('the next version of the list', () => {
       (await places.search(typed, { level: 'district', language: 'en' })).places.map(
         ({ names }) => names.en,
       );
-    server.load([], [alias(1, 'Old Capital'), alias(2, 'Garden City')]);
+    // Each of the last two begins with the last word of the other one.
+    const names = ['Old Capital', 'Garden City', 'Kote Pete', 'Pete Kote'];
+    const aliases = names.map((name, at) => alias(at + 1, name));
+    server.load([], aliases);
     await updateFrom(server, places);
     expectInStep(phone, server);
     expect(await search('capital')).toEqual(['Bengaluru Urban']);
@@ -165,11 +178,11 @@ describe('the next version of the list', () => {
       ...{ ...taluk, id: id(8), level: 'hobli', name_en: 'New Hobli', name_kn: 'ಹೊಸ ಹೋಬಳಿ' },
       ...{ parent_id: taluk.id, taluk_id: taluk.id },
     };
+    const ward: PlaceSent = { ...villageIn(hobli, 4, 'Ward 4', 'ವಾರ್ಡ್ 4'), level: 'ward' };
     // The IDs decide the order: the villages first, one to a page, and the taluk last.
     server.load([
       ...[1, 2, 3].map((number) => villageIn(hobli, number, `Hosur ${number}`, `ಹೊಸೂರು ${number}`)),
-      hobli,
-      taluk,
+      ...[ward, hobli, taluk],
     ]);
     server.pageSize = 1;
     await updateFrom(server, places);
@@ -183,21 +196,47 @@ describe('the next version of the list', () => {
   it('counts the later of two rows with one ID, on one page and on two', async () => {
     const { phone, places, server } = await setUp();
     const { id: village } = server.named('Bellipura');
-    server.load([{ id: village, name_en: 'First name' }]);
-    server.pageSize = 1;
+    const load = (name: string) =>
+      server.load(
+        [{ id: village, name_en: name }],
+        [{ id: id(1), area_id: village, alias: `Or ${name}` }],
+      );
+    load('First name');
     const update = await places.beginUpdate();
     const first = server.page('synthetic-1', update.version, null) as PlacesPage;
     await update.apply({ ...first, has_more: true });
     // Loaded between two pages.
-    server.load([{ id: village, name_en: 'Second name' }]);
-    server.load([{ id: village, name_en: 'Third name' }]);
+    load('Second name');
+    load('Third name');
     const next = server.page('synthetic-1', update.version, first.next_after) as PlacesPage;
-    const [third] = next.areas;
-    if (third === undefined) throw new Error('A row is sent.');
-    await update.apply({ ...next, areas: [{ ...third, name_en: 'Second name' }, third] });
-    server.pageSize = 500;
+    const [[place], [alias]] = [next.areas, next.aliases];
+    if (place === undefined || alias === undefined) throw new Error('Both rows are sent.');
+    await update.apply({
+      ...next,
+      areas: [{ ...place, name_en: 'Second name' }, place],
+      aliases: [{ ...alias, alias: 'Or Second name' }, alias],
+    });
     expectInStep(phone, server);
     expect((await places.get(village))?.names.en).toBe('Third name');
+    expect(heldOn(phone).aliases).toContainEqual(
+      expect.objectContaining({ id: id(1), alias: 'Or Third name' }),
+    );
+  });
+
+  it('is searched for 50 places at most, and says so from the 51st on', async () => {
+    const { places, server } = await setUp();
+    const hobli = server.named('Sample Parijata');
+    const add = async (...numbers: readonly number[]) => {
+      server.load(
+        numbers.map((number) => villageIn(hobli, number, `New ${number}`, `ಹೊಸ ${number}`)),
+      );
+      await updateFrom(server, places);
+      return places.search('new', { level: 'village', within: mysuru, language: 'en' });
+    };
+    const fifty = await add(...Array.from({ length: 50 }, (_, at) => at + 1));
+    expect({ count: fifty.places.length, isCut: fifty.isCut }).toEqual({ count: 50, isCut: false });
+    const more = await add(51);
+    expect({ count: more.places.length, isCut: more.isCut }).toEqual({ count: 50, isCut: true });
   });
 
   it('writes nothing where the server has nothing new', async () => {
@@ -328,6 +367,14 @@ describe('an update that does not work leaves the list as it was', () => {
       (server) => {
         const village = villageIn(server.named('Sample Parijata'), 1, 'Hamlet', 'ಹಾಡಿ');
         server.load([{ ...village, level: 'hamlet' as PlaceSent['level'] }]);
+      },
+    ],
+    [
+      'a level is unknown and lies in nothing',
+      (server) => {
+        const [state] = listIn(APP).places.filter(({ level }) => level === 'state');
+        if (state === undefined) throw new Error('There is a state.');
+        server.load([{ ...state, id: id(3), level: 'country' as PlaceSent['level'] }]);
       },
     ],
     [

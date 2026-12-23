@@ -3,8 +3,10 @@ import { copyFileSync, readdirSync, readFileSync, truncateSync, writeFileSync } 
 
 import { openStoreOn } from '@/services/record-store/testing';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
+import type { Storage } from '@/storage/ports';
 
 import { openCopyToSearch } from './file';
+import { createPlaces } from './store';
 import { APP_LIST, carriedList, FakePlaces, listIn, startPlaces, updateFrom } from './testing';
 
 const COPY = 'places.db';
@@ -132,10 +134,10 @@ describe('a copy that is damaged', () => {
     const phone = new PhoneFolder();
     const places = startPlaces(phone, FIRST);
     await places.about();
-    let isDamaged = true;
+    let brought = 0;
     phone.fault = (step) => {
-      if (step === `bring places.new.db`) isDamaged = false;
-      else if (isDamaged) failing(/place_word/, 11)(step);
+      if (step === 'bring places.new.db') brought += 1;
+      else if (brought === 0) failing(/place_word/, 11)(step);
     };
     const search = () => places.search('mys', { level: 'taluk', language: 'en' });
     // Two who type at once both get their answer from the one new copy.
@@ -144,8 +146,41 @@ describe('a copy that is damaged', () => {
       ['Mysuru'],
       ['Mysuru'],
     ]);
-    expect(isDamaged).toBe(false);
+    expect(brought).toBe(1);
     expect(heldOn(phone)).toEqual(listIn(FIRST));
+  });
+
+  it('is replaced once, also for whoever is in the middle of a longer question', async () => {
+    const phone = new PhoneFolder();
+    const { storage, ...parts } = phone.parts();
+    /** As on a phone, a refusal takes its time too. */
+    const slow: Storage = {
+      async open(name) {
+        const connection = await storage.open(name);
+        const all: typeof connection.all = (statement, ...values) =>
+          connection.all<never>(statement, ...values).catch(async (error: unknown) => {
+            await new Promise(setImmediate);
+            throw error;
+          });
+        return { ...connection, all };
+      },
+    };
+    const places = createPlaces({ ...parts, storage: slow, carried: phone.carrying(FIRST) });
+    await places.about();
+    let brought = 0;
+    phone.fault = (step) => {
+      if (step === 'bring places.new.db') brought += 1;
+      else if (brought === 0) failing(/WHERE p\.id/, 11)(step);
+    };
+    // The first one finds it damaged. The other finds it closed, between two statements, when the
+    // new copy is already under way.
+    const [one, found] = await Promise.all([
+      places.get(mysuru.id),
+      places.search('mys', { level: 'taluk', within: mysuru.id, language: 'en' }),
+    ]);
+    expect(one?.names.en).toBe('Mysuru');
+    expect(found.places.map(({ names }) => names.en)).toEqual(['Mysuru']);
+    expect(brought).toBe(1);
   });
 
   it('is not asked without an end, where the list of the app has the same fault', async () => {

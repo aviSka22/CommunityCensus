@@ -68,7 +68,9 @@ export function createPlaces(parts: PlacesFileParts): HeldPlaces {
     try {
       return await question(database);
     } catch (error) {
-      if (!isUnreadable(error) || isAgain) throw error;
+      // Somebody else may have found it damaged, and closed it in the middle of this question.
+      const isGone = held !== copy;
+      if (isAgain || !(isGone || isUnreadable(error))) throw error;
       await letGo(copy);
       return ask(question, true);
     }
@@ -108,7 +110,6 @@ export function createPlaces(parts: PlacesFileParts): HeldPlaces {
             throw error;
           }
           isFirst = false;
-          if (!hasMore) current = null;
         },
       };
       current = update;

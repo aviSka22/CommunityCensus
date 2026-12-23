@@ -99,14 +99,16 @@ describe('what the pickers offer of them', () => {
   });
 
   it('is never one that is retired, or that the list does not know', async () => {
-    const [first, second, third] = offered.map(({ id }) => id) as [string, string, string];
-    const { places, lists } = listsOf([first, 'of-another-list', second, third]);
+    const ids = offered.map(({ id }) => id);
+    const [first = '', ...others] = ids;
+    const { places, lists } = listsOf([first, 'of-another-list', ...others]);
     const found = async () => (await lists.recent(mysuru.id)).map(({ id }) => id);
-    expect(await found()).toEqual([first, second, third]);
+    expect(await found()).toEqual(ids.slice(0, 5));
     const next = new FakePlaces(LIST);
-    next.load([{ id: second, status: 'retired' }]);
+    next.load([{ id: first, status: 'retired' }]);
     await updateFrom(next, places);
-    expect(await found()).toEqual([first, third]);
+    // The one after them takes its room.
+    expect(await found()).toEqual(ids.slice(1, 6));
   });
 
   it('is of who is signed in when it is asked, and the search is that of the list', async () => {
