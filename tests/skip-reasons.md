@@ -10,3 +10,4 @@ A row is not a way round a failing test. No test is switched off, weakened or re
 
 | What | Test | Reason | Stage | Date |
 | --- | --- | --- | --- | --- |
+| removed | `apps/mobile/src/services/record-store/moves.test.ts::makes a draft, saves it and sends it, and refuses every other move so far` | It said which moves the stages so far make. S16 makes them all with `applyMove`, which asks for evidence: the same file now tries every move with every kind of it. | S16 | 2026-12-23 |

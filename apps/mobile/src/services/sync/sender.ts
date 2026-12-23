@@ -171,7 +171,11 @@ export function createSender({ recordsOf, transport, keys }: SenderParts): Sende
         const batch = await sending.pick(BATCH);
         if (batch.length === 0) return 'all_sent';
         become({ sendingFor: memberId });
-        ending = await sendBatch(batch);
+        try {
+          ending = await sendBatch(batch);
+        } finally {
+          sending.letGo(batch);
+        }
         await sending.noteRequest();
       }
       return ending;

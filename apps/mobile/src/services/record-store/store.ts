@@ -1,8 +1,10 @@
 import type { OpenMember } from '@/storage/member-files';
 import { StorageError, type Clock, type Random } from '@/storage/ports';
 
+import { createChanging, type Changing } from './change';
 import { createErasing, type Erasing } from './draft-erase';
 import { createDrafts, type Drafts } from './drafts';
+import { createInFlight } from './in-flight';
 import { createRecords, type Records } from './records';
 import { createSaving, type Saving, type SavingParts } from './save';
 import { createSending, type Sending } from './sending';
@@ -20,7 +22,7 @@ export interface RecordStoreParts extends SavingParts {
   readonly random: Random;
 }
 
-export interface RecordStore extends Drafts, Erasing, Saving, Records, Status {
+export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records, Status {
   /** Whose households these are. */
   readonly memberId: string;
   /** For the sender, and for nobody else. */
@@ -47,6 +49,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     },
     tell: (what) => listeners.forEach((listener) => listener(what)),
   };
+  const inFlight = createInFlight();
   const status = await openStatus(tools, device.code);
   // The app may have been ended right after a family's draft was erased.
   await database.emptyLog();
@@ -56,9 +59,10 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     ...createDrafts(tools, random),
     ...createErasing(tools),
     ...createSaving(tools, parts),
+    ...createChanging(tools, inFlight, sha256),
     ...createRecords(database, sha256),
     ...status,
-    sending: createSending(tools),
+    sending: createSending(tools, inFlight),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

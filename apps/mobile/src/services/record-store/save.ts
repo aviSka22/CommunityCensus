@@ -4,16 +4,19 @@ import type { Sha256 } from '@/storage/ports';
 
 import { draftIn, eraseDraft } from './draft-rows';
 import { hashOf } from './hash';
-import { move } from './moves';
+import { applyMove } from './moves';
 import { readStatus, writeStatus } from './phone-status';
 import { nextCount, referenceOf } from './reference';
 import { BYTE_FORMAT, recordBytes } from './serialise';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
-import type { Draft, FinalAnswers, Saved } from './types';
+import type { Answer, Draft, FinalAnswers, Place, Saved } from './types';
 
 export interface Saving {
-  /** Once this returns the household is on the storage for good, and its draft is closed. */
+  /**
+   * Once this returns the household is on the storage for good, and its draft is closed. The draft
+   * of a change becomes the next revision: the reference stays, and so does every earlier revision.
+   */
   save(draftId: string, final: FinalAnswers): Promise<Saved>;
 }
 
@@ -42,6 +45,44 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
     return saved;
   }
 
+  /** The next number for a new household, and the number that it has for one that was saved. */
+  async function referenceIn(
+    transaction: Transaction,
+    { recordId, baseRev }: Draft,
+  ): Promise<string> {
+    if (baseRev > 0) {
+      const [record] = await transaction.all<{ reference: string }>(
+        'SELECT reference FROM record WHERE id = ?',
+        recordId,
+      );
+      if (record === undefined) throw new RecordStoreError('not_there');
+      return record.reference;
+    }
+    const used = Number(await readStatus(transaction, 'ref_counter'));
+    const count = await nextCount(used, member.references);
+    await writeStatus(transaction, 'ref_counter', String(count));
+    return referenceOf(device.code, count);
+  }
+
+  /**
+   * What the next form begins with. The change of an earlier household does not lead the member
+   * back to where that family lives.
+   */
+  async function remember(
+    transaction: Transaction,
+    recordId: string,
+    { place, subCommunity }: { place: Place; subCommunity: Answer | undefined },
+  ): Promise<void> {
+    const [last] = await transaction.all<{ id: string }>(
+      'SELECT id FROM record ORDER BY rowid DESC LIMIT 1',
+    );
+    if (last?.id !== recordId) return;
+    await writeStatus(transaction, 'last_place', JSON.stringify(place));
+    if (typeof subCommunity === 'string') {
+      await writeStatus(transaction, 'last_sub_community', subCommunity);
+    }
+  }
+
   async function saveIn(
     transaction: Transaction,
     draft: Draft,
@@ -56,14 +97,9 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
     // Somebody whom only the caller knows of would be left out, and nobody would ever see it.
     const isOfDraft = Object.keys(final.persons).length === persons.length;
     if (place === null || !isOfDraft) throw new RecordStoreError('not_recordable');
-    const state = move('draft', 'saved');
-    const count = await nextCount(
-      Number(await readStatus(transaction, 'ref_counter')),
-      member.references,
-    );
-    const reference = referenceOf(device.code, count);
+    const reference = await referenceIn(transaction, draft);
     const savedAt = now();
-    const rev = 1;
+    const rev = draft.baseRev + 1;
     const bytes = recordBytes({
       format: BYTE_FORMAT,
       record_id: recordId,
@@ -89,19 +125,7 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
     const hash = await hashOf(sha256, bytes);
     const { head_name: headName, sub_community: subCommunity } = final.answers;
 
-    await transaction.run(
-      `INSERT INTO record (id, reference, state, latest_rev, form_version, head_name, village_id,
-         first_saved_at, last_saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      recordId,
-      reference,
-      state,
-      rev,
-      formVersion,
-      typeof headName === 'string' ? normaliseForSave(headName) : null,
-      place.village_id,
-      savedAt,
-      savedAt,
-    );
+    // Of a change that is based on an earlier revision than the newest, the storage refuses this.
     await transaction.run(
       `INSERT INTO revision (record_id, rev, bytes, hash, form_version, saved_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
@@ -112,12 +136,16 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
       formVersion,
       savedAt,
     );
+    const shown = {
+      reference,
+      formVersion,
+      headName: typeof headName === 'string' ? normaliseForSave(headName) : null,
+      villageId: place.village_id,
+      savedAt,
+    };
+    await applyMove(transaction, recordId, 'saved', { kind: 'save', rev, shown });
     await eraseDraft(transaction, recordId);
-    await writeStatus(transaction, 'ref_counter', String(count));
-    await writeStatus(transaction, 'last_place', JSON.stringify(place));
-    if (typeof subCommunity === 'string') {
-      await writeStatus(transaction, 'last_sub_community', subCommunity);
-    }
+    await remember(transaction, recordId, { place, subCommunity });
     return { recordId, rev, bytes, hash, formVersion, savedAt, reference };
   }
 

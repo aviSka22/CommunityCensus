@@ -148,9 +148,42 @@ export interface Receipt {
   readonly signature: string;
 }
 
+/** What the server signs to say up to which ledger entry a copy off its site holds everything. */
+export interface SecuredMarker {
+  readonly ledger_epoch: number;
+  readonly secured_up_to: number;
+  readonly source: 'offsite' | 'standin';
+  readonly published_at: string;
+  readonly key_id: string;
+  readonly signature: string;
+}
+
+/** What the server signs after a restore: what it held above the floor is to be sent again. */
+export interface ResendInstruction {
+  readonly ledger_epoch: number;
+  readonly floor: number;
+  readonly issued_at: string;
+  readonly key_id: string;
+  readonly signature: string;
+}
+
+/** What the server signs to say which of the households that it was asked about it holds, and when. */
+export interface HeldList {
+  readonly server_time: string;
+  readonly records: readonly { readonly record_id: string; readonly payload_hash: string }[];
+  readonly key_id: string;
+  readonly signature: string;
+}
+
 declare const passed: unique symbol;
-/** A receipt that passed every check. Nothing but `receipt-check.ts` of the sender makes one. */
-export type VerifiedReceipt = Receipt & { readonly [passed]: true };
+/** Something signed that passed every check. No code but the check itself says so of anything. */
+type Verified<Signed> = Signed & { readonly [passed]: true };
+/** Nothing but `receipt-check.ts` of the sender makes one. */
+export type VerifiedReceipt = Verified<Receipt>;
+/** S17 makes these three, each in the one place that checks it. */
+export type VerifiedMarker = Verified<SecuredMarker>;
+export type VerifiedResend = Verified<ResendInstruction>;
+export type VerifiedHeld = Verified<HeldList>;
 
 /** What Save gives back: the same however often it is asked. */
 export interface Saved extends Revision {

@@ -12,16 +12,27 @@ const refused = lines
   .slice(firstRefused - 1)
   .filter((line) => /^ {2}\S/.test(lines[line - 1] ?? ''));
 const removesDraft = lines.findIndex((line) => line.includes('removesDraft')) + 1;
+const writesState = lines
+  .slice(
+    0,
+    lines.findIndex((line) => line.includes('allowed =')),
+  )
+  .flatMap((line, at) => (/^ {2}\S/.test(line) ? [at + 1] : []));
+/** It writes a household with its state, and would take away the one that is there. */
+const replaces = lines.findIndex((line) => line.includes('REPLACE INTO record')) + 1;
 
-/** The lines that are refused where this file stands, for each of the two reasons. */
+/** The lines that are refused where this file stands, for each of the three reasons. */
 function refusedAt(asPath: string) {
   const found = complaints(FIXTURE, asPath);
   const saying = (words: string) => [
     ...new Set(found.filter(({ message }) => message.includes(words)).map(({ line }) => line)),
   ];
-  const [saved, drafts] = [saying('saved record is never removed'), saying('A draft goes only')];
-  expect(found.every(({ line }) => saved.includes(line) || drafts.includes(line))).toBe(true);
-  return { saved, drafts };
+  const saved = saying('saved record is never removed');
+  const drafts = saying('A draft goes only');
+  const states = saying('written by applyMove alone');
+  const all = [...saved, ...drafts, ...states];
+  expect(found.every(({ line }) => all.includes(line))).toBe(true);
+  return { saved, drafts, states };
 }
 
 describe('SQL that would remove or change what was saved', () => {
@@ -47,6 +58,23 @@ describe('SQL that would remove or change what was saved', () => {
       expect(drafts).toEqual([removesDraft, ...both]);
     },
   );
+
+  it.each([
+    'src/services/record-store/sending.ts',
+    'src/services/record-store/draft-rows.ts',
+    'src/services/sync/sender.ts',
+    'src/x.ts',
+  ])('writes no state in %s', (asPath) => {
+    expect(writesState).toHaveLength(7);
+    expect(refusedAt(asPath).states).toEqual([...writesState, replaces]);
+  });
+
+  it('writes the state in the one file that asks for the evidence, and removes nothing there', () => {
+    const { saved, drafts, states } = refusedAt('src/services/record-store/moves.ts');
+    expect(states).toEqual([]);
+    expect(saved).toEqual(refused);
+    expect(drafts).toContain(removesDraft);
+  });
 
   it('is left to the tests, which prove that the database refuses it too', () => {
     expect(complaints(FIXTURE, 'src/storage/example.test.ts')).toEqual([]);

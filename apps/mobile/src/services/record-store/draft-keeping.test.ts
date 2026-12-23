@@ -57,6 +57,10 @@ const OTHERS: Readonly<Record<string, Call>> = {
   // It takes a draft in which nothing at all was given, and these are none.
   eraseEmptyDraft: (store, { draftId }) => store.eraseEmptyDraft(draftId),
   declinedTally: (store) => store.declinedTally(),
+  // The change of a household that is saved is a draft of its own, beside these.
+  openChangeDraft: (store, { saved }) => store.openChangeDraft(saved.recordId),
+  discardChangeDraft: (store, { draftId }) =>
+    expect(store.discardChangeDraft(draftId)).rejects.toMatchObject({ trouble: 'not_saved' }),
   getRecord: (store, { saved }) => store.getRecord(saved.recordId),
   listRecords: (store) => store.listRecords(),
   countWaiting: (store) => store.countWaiting(),
@@ -67,6 +71,7 @@ const OTHERS: Readonly<Record<string, Call>> = {
   lastSubCommunity: (store) => store.lastSubCommunity(),
   subscribe: (store) => store.subscribe(() => undefined)(),
   'sending.pick': (store) => store.sending.pick(20),
+  'sending.letGo': (store, { saved }) => store.sending.letGo([saved]),
   'sending.known': (store, { saved }) => store.sending.known(saved.recordId),
   'sending.keep': (store, { saved }) =>
     store.sending.keep(

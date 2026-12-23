@@ -1,8 +1,9 @@
 import type { Transaction } from '@/storage/database';
-import type { OpenMember } from '@/storage/member-files';
 
-import { move, type State } from './moves';
+import type { InFlight } from './in-flight';
+import { applyMove } from './moves';
 import { readStatus, writeStatus } from './phone-status';
+import type { StoreTools } from './tools';
 import type { Revision, RevisionHash, VerifiedReceipt } from './types';
 
 /** A household on its way: its newest revision, in the very bytes of Save. */
@@ -30,8 +31,15 @@ export interface Failure {
 
 /** What the sender alone reads and writes of a member's households. */
 export interface Sending {
-  /** The oldest that wait. Nothing is written down: on the storage they stay Saved. */
+  /**
+   * The oldest that wait, without those of which a change is open. From here on they are in flight,
+   * until `letGo`. Nothing is written down: on the storage they stay Saved.
+   */
   pick(most: number): Promise<readonly Outgoing[]>;
+  /** Their request is over, however it ended. */
+  letGo(outgoing: readonly Outgoing[]): void;
+  /** Whether a household is in a request, and when it is in none any more. */
+  readonly inFlight: Pick<InFlight, 'has' | 'ids' | 'whenSettled'>;
   /** What a receipt for the household is checked against. */
   known(recordId: string): Promise<{
     readonly revisions: readonly RevisionHash[];
@@ -46,19 +54,15 @@ export interface Sending {
   noteRun(ending: Ending): Promise<void>;
 }
 
-export interface SendingParts {
-  readonly member: OpenMember;
-  readonly now: () => string;
-  readonly write: <T>(work: (transaction: Transaction) => Promise<T>) => Promise<T>;
-  readonly tell: (what: 'records') => void;
-}
-
 /** What an attempt does to the row of failures of one household. */
 const ENDS_IT = [0, 0] as const;
 const LEAVES_IT = [1, 0] as const;
 const ADDS_ONE = [1, 1] as const;
 
-export function createSending({ member, now, write, tell }: SendingParts): Sending {
+export function createSending(
+  { member, now, write, tell }: StoreTools,
+  inFlight: InFlight,
+): Sending {
   const { database } = member;
 
   async function noteAttempt(
@@ -88,16 +92,31 @@ export function createSending({ member, now, write, tell }: SendingParts): Sendi
 
   return {
     async pick(most) {
-      move('saved', 'sending');
-      return database.all<Outgoing>(
-        `SELECT record.id AS recordId, revision.rev, revision.hash, revision.bytes
-         FROM record JOIN revision
-           ON revision.record_id = record.id AND revision.rev = record.latest_rev
-         WHERE record.state = 'saved'
-         ORDER BY record.first_saved_at, record.rowid LIMIT ?`,
-        most,
-      );
+      let taken: readonly string[] = [];
+      try {
+        // It writes nothing. But a change opens in a turn of its own, so in none of its moments is
+        // a household both on its way and open to be changed.
+        return await write(async (transaction) => {
+          const outgoing = await transaction.all<Outgoing>(
+            `SELECT record.id AS recordId, revision.rev, revision.hash, revision.bytes
+             FROM record JOIN revision
+               ON revision.record_id = record.id AND revision.rev = record.latest_rev
+             WHERE record.state = 'saved'
+               AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)
+             ORDER BY record.first_saved_at, record.rowid LIMIT ?`,
+            most,
+          );
+          taken = outgoing.map(({ recordId }) => recordId);
+          inFlight.take(taken);
+          return outgoing;
+        });
+      } catch (error) {
+        inFlight.letGo(taken);
+        throw error;
+      }
     },
+    letGo: (outgoing) => inFlight.letGo(outgoing.map(({ recordId }) => recordId)),
+    inFlight,
 
     async known(recordId) {
       const revisions = await database.all<RevisionHash>(
@@ -113,8 +132,8 @@ export function createSending({ member, now, write, tell }: SendingParts): Sendi
     keep: (receipt, { to, answer, holdReason }) =>
       write(async (transaction) => {
         // Read again: a change may have been saved while the request was on its way.
-        const [record] = await transaction.all<{ state: State; latestRev: number }>(
-          `SELECT record.state, record.latest_rev AS latestRev
+        const [record] = await transaction.all<{ latestRev: number }>(
+          `SELECT record.latest_rev AS latestRev
            FROM record JOIN revision ON revision.record_id = record.id
            WHERE record.id = ? AND revision.rev = ? AND revision.hash = ?`,
           receipt.record_id,
@@ -122,8 +141,7 @@ export function createSending({ member, now, write, tell }: SendingParts): Sendi
           receipt.payload_hash,
         );
         if (record === undefined) throw new Error('A receipt for nothing that is here.');
-        const state = move(record.state === 'saved' ? 'sending' : record.state, to);
-        const at = now();
+        await applyMove(transaction, receipt.record_id, to, { kind: 'receipt_verified', receipt });
         await transaction.run(
           `INSERT INTO receipt (record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time,
              key_id, signature, answer, stored_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -136,12 +154,10 @@ export function createSending({ member, now, write, tell }: SendingParts): Sendi
           receipt.key_id,
           receipt.signature,
           answer,
-          at,
+          now(),
         );
         await transaction.run(
-          `UPDATE record SET state = ?, received_rev = ?, hold_reason = ?, change_not_sent = ?
-           WHERE id = ?`,
-          state,
+          'UPDATE record SET received_rev = ?, hold_reason = ?, change_not_sent = ? WHERE id = ?',
           receipt.rev,
           holdReason,
           receipt.rev < record.latestRev ? 1 : 0,
@@ -151,7 +167,6 @@ export function createSending({ member, now, write, tell }: SendingParts): Sendi
       }),
 
     async noteFailure(recordIds, { code, countsAgainstIt, isReceipt = false }) {
-      move('sending', 'saved');
       await write(async (transaction) => {
         for (const recordId of recordIds) {
           await noteAttempt(transaction, recordId, code, countsAgainstIt ? ADDS_ONE : LEAVES_IT);

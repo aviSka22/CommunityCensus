@@ -24,6 +24,11 @@ export interface Erasing {
    * with `has_saved_revision` for a household that was saved: that is never discarded.
    */
   discardDraft(draftId: string): Promise<void>;
+  /**
+   * The member gives up a change of a household that is saved: the draft goes, and the household
+   * stays as it was, with every revision. Refused with `not_saved` for one that was never saved.
+   */
+  discardChangeDraft(recordId: string): Promise<void>;
   /** Only a draft in which nothing was ever given. Says whether it is gone. */
   eraseEmptyDraft(draftId: string): Promise<boolean>;
   /** A decline that is not counted, until the form asks for the village. */
@@ -72,6 +77,15 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
         await eraseDraft(transaction, draftId);
+        return true;
+      }),
+    discardChangeDraft: (recordId) =>
+      erasing(async (transaction) => {
+        const draft = await draftIn(transaction, recordId);
+        if (draft === null) return false;
+        const records = await transaction.all('SELECT id FROM record WHERE id = ?', recordId);
+        if (records.length === 0 || draft.baseRev === 0) throw new RecordStoreError('not_saved');
+        await eraseDraft(transaction, recordId);
         return true;
       }),
     async eraseEmptyDraft(draftId) {

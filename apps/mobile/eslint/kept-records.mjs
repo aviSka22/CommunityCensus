@@ -5,11 +5,15 @@
  * Only a draft is ever deleted, and by one statement in one file: inside Save, by a decline, by a
  * discard, or when nothing was given in it (S13). S17 adds the one guarded trim, and changes this
  * list with it.
+ *
+ * The state of a household is written in one file, which asks for the evidence of every move (S16).
  */
 const KEPT = 'A saved record is never removed, replaced or changed: write a new row.';
 const DRAFT = 'A draft goes only by the ways out in draft-erase.ts, and by Save.';
+const STATE = 'The state of a household is written by applyMove alone, with the evidence for it.';
 
 const ERASES_DRAFTS = 'src/services/record-store/draft-rows.ts';
+const MAKES_MOVES = 'src/services/record-store/moves.ts';
 
 const REFUSED = [
   String.raw`/\bDELETE\s+FROM\b(?!\s+draft\b)/i`,
@@ -19,24 +23,36 @@ const REFUSED = [
   String.raw`/\b(OR\s+REPLACE|REPLACE\s+INTO)\b/i`,
   String.raw`/\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b/i`,
 ];
-
-const refusing = (pattern, message) => [
-  { selector: `Literal[value=${pattern}]`, message },
-  { selector: `TemplateElement[value.raw=${pattern}]`, message },
+const WRITES_STATE = [
+  String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+record\b/i`,
+  // What is set stands behind SET or behind a comma. Or its name comes from somewhere else.
+  String.raw`/\bUPDATE\s+(OR\s+\w+\s+)?record\s+SET\s*(\(|([^;]*,\s*)?(state\s*=|$))/i`,
 ];
-const always = REFUSED.flatMap((pattern) => refusing(pattern, KEPT));
-const elsewhere = refusing(String.raw`/\bDELETE\s+FROM\s+draft\b/i`, DRAFT);
+
+const refusing = (patterns, message) =>
+  patterns.flatMap((pattern) => [
+    { selector: `Literal[value=${pattern}]`, message },
+    { selector: `TemplateElement[value.raw=${pattern}]`, message },
+  ]);
+const always = refusing(REFUSED, KEPT);
+const drafts = refusing([String.raw`/\bDELETE\s+FROM\s+draft\b/i`], DRAFT);
+const states = refusing(WRITES_STATE, STATE);
 
 export default [
   {
     name: 'communitycensus/kept-records',
     files: ['src/**/*.ts'],
-    ignores: ['**/*.test.ts', ERASES_DRAFTS],
-    rules: { 'no-restricted-syntax': ['error', ...always, ...elsewhere] },
+    ignores: ['**/*.test.ts', ERASES_DRAFTS, MAKES_MOVES],
+    rules: { 'no-restricted-syntax': ['error', ...always, ...drafts, ...states] },
   },
   {
     name: 'communitycensus/kept-records/drafts',
     files: [ERASES_DRAFTS],
-    rules: { 'no-restricted-syntax': ['error', ...always] },
+    rules: { 'no-restricted-syntax': ['error', ...always, ...states] },
+  },
+  {
+    name: 'communitycensus/kept-records/moves',
+    files: [MAKES_MOVES],
+    rules: { 'no-restricted-syntax': ['error', ...always, ...drafts] },
   },
 ];
