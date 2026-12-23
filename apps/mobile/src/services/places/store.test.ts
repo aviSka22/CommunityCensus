@@ -32,6 +32,17 @@ const filesOn = (phone: PhoneFolder) =>
   readdirSync(phone.folder)
     .filter((name) => !/-(wal|shm)$/.test(name))
     .sort();
+const logOn = (phone: PhoneFolder) => statSync(phone.path(`${COPY}-wal`)).size;
+/** An update came on it, and the app was ended before the log of that went into the file. */
+async function phoneWithLog(): Promise<PhoneFolder> {
+  const phone = new PhoneFolder();
+  await startPlaces(phone, FIRST).about();
+  const update = new DatabaseSync(phone.path(COPY));
+  update.exec('UPDATE place_meta SET version = 2');
+  const later = phone.twin();
+  update.close();
+  return later;
+}
 /** What an app writes, from its start until it can answer. */
 async function stepsOf(phone: PhoneFolder, carried: string) {
   const steps: string[] = [];
@@ -72,17 +83,10 @@ describe('the copy that is searched', () => {
   });
 
   it('is rid of the log that an update left beside it, and of nothing that stands in it', async () => {
-    const phone = new PhoneFolder();
-    await startPlaces(phone, FIRST).about();
-    // The phone was full when the log was to go into the file, and then the app was ended.
-    const update = new DatabaseSync(phone.path(COPY));
-    update.exec('UPDATE place_meta SET version = 2');
-    const later = phone.twin();
-    update.close();
-    const logSize = () => statSync(later.path(`${COPY}-wal`)).size;
-    expect(logSize()).toBeGreaterThan(0);
-    expect(await startPlaces(later, FIRST).about()).toMatchObject({ version: 2 });
-    expect(logSize()).toBe(0);
+    const phone = await phoneWithLog();
+    expect(logOn(phone)).toBeGreaterThan(0);
+    expect(await startPlaces(phone, FIRST).about()).toMatchObject({ version: 2 });
+    expect(logOn(phone)).toBe(0);
   });
 
   it('cannot be changed by who searches', async () => {
@@ -244,6 +248,42 @@ describe('a copy that is damaged', () => {
     writeFileSync(phone.path(COPY), 'x');
     await startPlaces(phone, SECOND).about();
     expect(others(phone)).toEqual(before);
+  });
+});
+
+describe('a copy that is of no use goes before the list of the app comes, which needs its room', () => {
+  /** Tells what of the copy still stood there when the app's own list was brought. */
+  function watch(phone: PhoneFolder, fault: (step: string) => void = () => undefined) {
+    const seen: { copy?: string[] } = {};
+    phone.fault = (step) => {
+      if (step.startsWith('bring')) {
+        seen.copy = readdirSync(phone.folder).filter((name) => name.startsWith(COPY));
+      } else if (seen.copy === undefined) fault(step);
+    };
+    return seen;
+  }
+
+  it('where it is damaged', async () => {
+    const phone = new PhoneFolder();
+    const places = startPlaces(phone, FIRST);
+    await places.about();
+    const inUse = watch(phone, failing(/WHERE p\.id/, 11));
+    expect(await places.get(mysuru.id)).not.toBeNull();
+    expect(inUse.copy).toEqual([]);
+
+    const later = phone.twin();
+    writeFileSync(later.path(COPY), 'No list of places.'.repeat(1000));
+    const atTheStart = watch(later);
+    expect(await startPlaces(later, FIRST).get(mysuru.id)).not.toBeNull();
+    expect(atTheStart.copy).toEqual([]);
+  });
+
+  it('where the phone has no room for its log to go into the file', async () => {
+    const phone = await phoneWithLog();
+    const seen = watch(phone, failing(/wal_checkpoint/, 13));
+    expect(await startPlaces(phone, FIRST).about()).toMatchObject({ version: 1 });
+    expect(seen.copy).toEqual([]);
+    expect(heldOn(phone)).toEqual(listIn(FIRST));
   });
 });
 

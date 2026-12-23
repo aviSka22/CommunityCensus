@@ -35,7 +35,8 @@ export interface ListHeld {
   readonly version: number;
 }
 
-class OtherFormat extends Error {}
+/** The app's own list takes its place. */
+class OfNoUse extends Error {}
 
 export async function listIn(from: Pick<Transaction, 'all'>): Promise<ListHeld> {
   const [list] = await from.all<ListHeld>('SELECT list_id AS listId, version FROM place_meta');
@@ -44,30 +45,39 @@ export async function listIn(from: Pick<Transaction, 'all'>): Promise<ListHeld> 
 }
 
 async function look(connection: Connection): Promise<ListHeld> {
-  if ((await readStructure(connection)) !== FORMAT) throw new OtherFormat();
+  if ((await readStructure(connection)) !== FORMAT) throw new OfNoUse();
   return listIn(connection);
-}
-
-/** Null where nothing can be read from it, now or later. Fails where that may pass. */
-async function openCopy({ storage, files }: PlacesFileParts) {
-  if (isHollow(files, NAME)) return null;
-  const connection = await storage.open(NAME);
-  try {
-    return { connection, ...(await look(connection)) };
-  } catch (error) {
-    await connection.close().catch(() => undefined);
-    if (isUnreadable(error) || error instanceof OtherFormat) return null;
-    throw error;
-  }
 }
 
 /**
  * The log goes into the file, or it would stay as large as the largest change was, and keep the
  * room of the phone from the households. Also after a change that did not work: SQLite had written
- * a part of that. Where the phone has no room for the file to grow, the next one tries again.
+ * a part of that. False where the phone has no room for the file to grow.
  */
-async function emptyLog(connection: Connection): Promise<void> {
-  await connection.run('PRAGMA wal_checkpoint(TRUNCATE)').catch(() => undefined);
+function emptyLog(connection: Connection): Promise<boolean> {
+  return connection.run('PRAGMA wal_checkpoint(TRUNCATE)').then(
+    () => true,
+    (error: unknown) => !(error instanceof StorageError && error.trouble === 'full'),
+  );
+}
+
+/**
+ * Null where nothing can be read from it, now or later. Fails where that may pass. A copy that is
+ * of no use goes at once: the phone may have no room for the app's list beside it.
+ */
+async function openCopy({ storage, files }: PlacesFileParts) {
+  if (isHollow(files, NAME)) return null;
+  const connection = await storage.open(NAME);
+  try {
+    // Such a log holds the room that it would need, and nothing could be saved until it is gone.
+    if (!(await emptyLog(connection))) throw new OfNoUse();
+    return { connection, ...(await look(connection)) };
+  } catch (error) {
+    await connection.close().catch(() => undefined);
+    if (!(isUnreadable(error) || error instanceof OfNoUse)) throw error;
+    removeWhole(files, NAME);
+    return null;
+  }
 }
 
 /** The app's own list, whole, beside the copy that is in use. */
@@ -101,7 +111,8 @@ export async function openCopyToSearch(
   const { files, carried } = parts;
   files.prepare();
   const mark = COMPARED + carried.mark;
-  let copy = isDamaged ? null : await openCopy(parts);
+  if (isDamaged) removeWhole(files, NAME);
+  let copy = await openCopy(parts);
   if (copy === null || !files.names().includes(mark)) {
     try {
       const own = await bring(parts);
@@ -123,10 +134,8 @@ export async function openCopyToSearch(
     copy ??= await openCopy(parts);
     if (copy === null) throw new StorageError(CORRUPT);
   }
-  const { connection } = copy;
-  await emptyLog(connection);
-  await connection.run('PRAGMA query_only = ON');
-  return connection;
+  await copy.connection.run('PRAGMA query_only = ON');
+  return copy.connection;
 }
 
 /** Without it an update could take the last room of the phone, and no household could be saved. */
