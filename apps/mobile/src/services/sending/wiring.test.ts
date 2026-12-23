@@ -52,6 +52,8 @@ async function answerTo(...request: Parameters<Fetch>): Promise<Response> {
 }
 
 beforeAll(async () => {
+  // The app goes by the real time here. A server of another year makes the phone's date look wrong.
+  census.receipt = (receipt) => ({ ...receipt, server_time: new Date().toISOString() });
   globalThis.fetch = ((url: string, init?: RequestInit) =>
     url.endsWith('/v1/sync/batch') ? census.fetch(url, init) : answerTo(url, init)) as typeof fetch;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_what, listener) => {
@@ -127,19 +129,6 @@ it('an access token that has run out is changed for a new one, and nobody has to
   expect(await records().countByState()).toMatchObject({ saved: 0, held: 2 });
 });
 
-it('whoever signs in next has what the one before left here sent on her credential, not in his name', async () => {
-  census.arriving = () => Promise.reject(new TypeError());
-  await saveAny(records());
-  await turns();
-  census.arriving = () => undefined;
-  const [before, stored] = [asked().length, census.stored.size];
-  await signIn(BINA, '0987654321');
-  await turns();
-  expect(asked().slice(before)).toEqual([`ccu_${ANNA}`]);
-  expect(census.stored.size).toBe(stored + 1);
-  expect(await records().listRecords()).toEqual([]);
-});
-
 describe('a renewal of the session', () => {
   beforeEach(() => jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] }));
   afterEach(() => jest.useRealTimers());
@@ -175,13 +164,26 @@ describe('a renewal of the session', () => {
 
     census.sessions.set(`cca_new_${next}`, ANNA);
     replies = [noting(() => Promise.resolve(new Response(JSON.stringify(renewed(next)))))];
-    toFront('active');
+    for (const state of ['background', 'active']) toFront(state);
     await turns();
     expect(await records().countWaiting()).toBe(0);
     expect(lastRun()).toMatchObject({ ending: 'all_sent', received: 1 });
     // The server lets the old one work until a new one is used.
     expect(used).toEqual(Array(2).fill({ refresh_token: `ccr_new_${next - 1}` }));
   });
+});
+
+it('whoever signs in next has what the one before left here sent on her credential, not in his name', async () => {
+  census.arriving = () => Promise.reject(new TypeError());
+  await saveAny(records());
+  await turns();
+  census.arriving = () => undefined;
+  const [before, stored] = [asked().length, census.stored.size];
+  await signIn(BINA, '0987654321');
+  await turns();
+  expect(asked().slice(before)).toEqual([`ccu_${ANNA}`]);
+  expect(census.stored.size).toBe(stored + 1);
+  expect(await records().listRecords()).toEqual([]);
 });
 
 it('whoever signs in next gives neither their households nor their session to the one before', async () => {

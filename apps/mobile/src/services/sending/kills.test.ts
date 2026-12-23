@@ -7,8 +7,8 @@ import { Killed } from '@/storage/node/phone';
 import { appWith, openSendingApp, type SendingApp } from './testing';
 
 /** A hundred kills at each moment, in parts that one test can hold. */
-const PARTS = 10;
-const KILLS = 10;
+const PARTS = 20;
+const KILLS = 5;
 const WAITING = 3;
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
