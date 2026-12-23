@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -94,6 +95,15 @@ function gradle(config: ResolvedConfig): Record<string, string | undefined> {
   );
 }
 
+/** What expo-location declares, whichever version of it is installed. */
+function servicesOfTheLibrary(): string[] {
+  const library = path.join(APP_ROOT, 'node_modules/expo-location/android');
+  const manifest = readFileSync(path.join(library, 'src/main/AndroidManifest.xml'), 'utf8');
+  return [...manifest.matchAll(/<service\s+android:name="(\.[\w.]+)"/g)].map(
+    ([, name]) => `expo.modules.location${name}`,
+  );
+}
+
 describe('the three variants', () => {
   it('have different application IDs, so they install side by side', () => {
     expect(new Set(VARIANTS.map((variant) => resolved[variant].android.package)).size).toBe(3);
@@ -176,9 +186,12 @@ describe('the three variants', () => {
       'android.permission.ACCESS_FINE_LOCATION': 'asked',
       'android.permission.ACCESS_BACKGROUND_LOCATION': 'remove',
     });
-    const services = application.flatMap(({ service = [] }) => service);
-    const types = services.map(({ $ }) => $['android:foregroundServiceType'] ?? '');
+    const services = application.flatMap(({ service = [] }) => service).map(({ $ }) => $);
+    const types = services.map((service) => service['android:foregroundServiceType'] ?? '');
     expect(types.filter((type) => type.includes('location'))).toEqual([]);
+    // The library brings two that would go on reading it behind another app.
+    const gone = services.filter((service) => service['tools:node'] === 'remove');
+    expect(gone.map((service) => service['android:name'])).toEqual(servicesOfTheLibrary());
     expect(ios.infoPlist['UIBackgroundModes'] ?? []).not.toContain('location');
     expect(Object.keys(ios.infoPlist).filter((key) => key.startsWith('NSLocation'))).toEqual([
       'NSLocationWhenInUseUsageDescription',
