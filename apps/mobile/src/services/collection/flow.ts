@@ -1,6 +1,7 @@
 import { isRefused, neighbours, problemsOn } from './checks';
 import { createDeclining } from './consent';
 import { createDesk } from './desk';
+import { createLocating } from './locating';
 import { createMembers } from './members';
 import { createOpening } from './opening';
 import type { Page } from './pages';
@@ -25,10 +26,11 @@ export function createCollection(parts: CollectionParts): Collection {
   const { timing, lookups } = parts;
   const desk = createDesk(parts);
   const { state, set, settle } = desk;
+  const { follow: followRule, final, ...locating } = createLocating(desk);
   const { begin: beginWhere, readAgain, ...where } = createWhere(desk);
   const { isOpening, again: openAgain, ...opening } = createOpening(desk, beginWhere);
   const { ask: askVillage, turnBack, again: declineAgain, decline } = createDeclining(desk);
-  const { afterChange, stopAt, pass, ...reviewing } = createReviewing(desk);
+  const { afterChange, stopAt, pass, ...reviewing } = createReviewing(desk, final);
 
   async function moveTo(page: Page, look: QuestionAt | null, isChanging: boolean): Promise<void> {
     const { form } = desk;
@@ -78,6 +80,7 @@ export function createCollection(parts: CollectionParts): Collection {
 
     ...opening,
     ...where,
+    ...locating,
     ...createAnswering(desk),
     ...createMembers(desk),
     ...reviewing,
@@ -92,8 +95,12 @@ export function createCollection(parts: CollectionParts): Collection {
       if (problems.length > 0) return stopAt(page, problems, isChanging);
       if (page === 'consent' && isRefused(state())) return askVillage();
       await desk.alone(async () => {
-        // The remembered place counts from here: the member has seen it and went on.
-        if (page === 'place') keepPlace(desk);
+        // The remembered place counts from here: the member has seen it and went on. So does its
+        // rule, which the server may have changed since the page was opened.
+        if (page === 'place') {
+          keepPlace(desk);
+          followRule();
+        }
         if (!isChanging) return moveTo(neighbours(page, state()).after, null, false);
         const { page: led, look } = afterChange();
         return moveTo(led, look, led !== 'review');
@@ -101,8 +108,9 @@ export function createCollection(parts: CollectionParts): Collection {
     },
 
     back() {
-      const { stage, page, trouble, isChanging } = state();
+      const { stage, page, trouble, isChanging, isAskedWhy } = state();
       if (desk.isBusy() || stage === 'saving' || isOpening()) return;
+      if (isAskedWhy) return set({ isAskedWhy: false });
       if (trouble !== null && STAYS.includes(trouble.at)) return set({ trouble: null });
       if (stage === 'declining' && trouble === null) return turnBack();
       const before = isChanging ? 'review' : neighbours(page, state()).before;

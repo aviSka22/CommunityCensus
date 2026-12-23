@@ -10,6 +10,7 @@ import type { FinalAnswers } from '@/services/record-store/types';
 import { isEmpty } from './acts';
 import { askedOn, isRefused, missing, problemsOn, softIn } from './checks';
 import { isFull, keyOf, type Desk } from './desk';
+import type { Locating } from './locating';
 import { PAGES, type Page } from './pages';
 import { notePlace } from './place';
 import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
@@ -38,7 +39,7 @@ const isConsentMissing = (error: unknown): boolean =>
 const answerAt = ({ answers, persons }: CollectionState, { at, person }: QuestionAt) =>
   (person === null ? answers : persons.find(({ id }) => id === person)?.answers)?.[at];
 
-export function createReviewing(desk: Desk): Reviewing {
+export function createReviewing(desk: Desk, locationOf: Locating['final']): Reviewing {
   const { set, state } = desk;
   const { lookups, timing } = desk.parts;
   /** What was asked when the change began, and what the member has been led to since. */
@@ -89,13 +90,13 @@ export function createReviewing(desk: Desk): Reviewing {
       if (more.length > 0) set({ passed: [...passed, ...more] });
     },
 
-    async save(passed = []) {
+    async save(passed = [], why) {
       const { form, consentAt } = desk;
       if (form === null || !desk.isOpen()) return;
       const { records, draftId, definition } = form;
       reviewing.pass(passed);
       // It may be another day than at the last answer.
-      desk.show(desk.content(), { soft: [] });
+      desk.show(desk.content(), { soft: [], isAskedWhy: false });
       const { count_question: count, notice_version } = definition.consent;
       const { atHome } = state();
       for (const page of PAGES) {
@@ -108,13 +109,16 @@ export function createReviewing(desk: Desk): Reviewing {
       }
       const soft = softIn(state(), lookups);
       if (soft.toAsk.length > 0) return set({ soft: soft.toAsk });
+      const located = locationOf(why);
+      if (located === null) return set({ isAskedWhy: true });
 
       // Read before the wait: another member can sign in during it, and nothing stands here then.
+      const said = finalAnswers(definition, state(), state().today, soft.passed);
       const final: FinalAnswers = {
-        ...finalAnswers(definition, state(), state().today, soft.passed),
+        ...said,
         consent: { at: consentAt, notice_version },
-        // The location rule is off until S15, which keeps the reading in the draft.
-        location: { reason: 'rule_off' },
+        location: located.location,
+        flags: [...said.flags, ...located.flags].sort(),
         atHome,
       };
       const isHere = () => desk.form === form;

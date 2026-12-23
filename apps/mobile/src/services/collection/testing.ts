@@ -1,11 +1,13 @@
 import type { StoredVersion } from '@/services/form-engine';
 import { VERSION_1 } from '@/services/form-engine/testing';
+import { STATE_ID } from '@/services/location/rule';
+import { FakeLocation } from '@/services/location/testing';
 import { placeOf } from '@/services/places/place';
 import { chainOf, placesIn } from '@/services/places/testing';
 import type { Named, PlaceRow } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
 import { ANNA, NOW, openStoreOn, syntheticHouseholds } from '@/services/record-store/testing';
-import type { Answers, Place, RecordContent } from '@/services/record-store/types';
+import type { Answers, LocationRule, Place, RecordContent } from '@/services/record-store/types';
 import { nodeRandom } from '@/storage/node';
 import type { PhoneFolder } from '@/storage/node/phone';
 
@@ -63,7 +65,10 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
     villages: [HERE, THERE] as readonly PlaceRow[] | null,
     /** The places that were noted for the top of the lists, the last one last. */
     noted: [] as Place[],
+    /** Off, so that a test which is not about the location has nothing that looks for it. */
+    rules: new Map<string, LocationRule>([[STATE_ID, 'off']]),
   };
+  const phoneLocation = new FakeLocation();
   const places = placesIn(() => {
     if (world.villages === null) throw new Error('The list cannot be opened.');
     return world.villages;
@@ -78,6 +83,7 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
       versions: () =>
         world.versions.filter(({ status }) => status !== 'testing' || world.isInTestGroup),
       get: (versionNo) => world.versions.find((held) => held.versionNo === versionNo) ?? null,
+      locationRules: () => world.rules,
     }),
     freeBytes: () => phone.freeBytes,
     clock,
@@ -89,8 +95,9 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
       inTaluk: () => Promise.resolve([]),
       note: (place) => Promise.resolve(void world.noted.push(place)),
     }),
+    location: phoneLocation,
   });
-  return { store, flow, world, places };
+  return { store, flow, world, places, phoneLocation };
 }
 export type App = Awaited<ReturnType<typeof appOn>>;
 
@@ -186,7 +193,11 @@ export async function openNewest(flow: Collection): Promise<void> {
 }
 
 /** From wherever the form stands up to a page. */
-export async function fillUpTo({ flow }: App, until: Page, family = familyOf(5)): Promise<void> {
+export async function fillUpTo(
+  { flow }: Pick<App, 'flow'>,
+  until: Page,
+  family = familyOf(5),
+): Promise<void> {
   await openNewest(flow);
   while (flow.state().page !== until) {
     const { page } = flow.state();

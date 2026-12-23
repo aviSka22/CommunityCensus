@@ -21,6 +21,8 @@ export const CLOSED: CollectionState = {
   place: null,
   isPlaceUnread: false,
   isPlaceGone: false,
+  location: null,
+  isAskedWhy: false,
   answers: {},
   persons: [],
   openCard: null,

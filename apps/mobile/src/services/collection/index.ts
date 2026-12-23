@@ -5,7 +5,7 @@
 export { askedOn, AT_HOME, isRefused, PLACE, softIn } from './checks';
 export { CollectionProvider, useCollection, useFlow } from './context';
 export { MOST_PEOPLE } from './members';
-export { pageOf, PAGES, stepNumber, stepOfPage, type Page } from './pages';
+export { isBehind, pageOf, PAGES, stepNumber, stepOfPage, type Page } from './pages';
 export { leftOut, whoCanAnswer } from './people';
 export { MARKS, median, type Mark } from './timing';
 export type { Collection, CollectionState, DraftLine, QuestionAt, Trouble } from './types';

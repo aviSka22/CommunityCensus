@@ -12,16 +12,18 @@ export class FakeLocation implements LocationPlatform {
   /** What the app wanted of the phone, in its order. */
   readonly wanted: ('ask' | 'isAllowed' | 'watch')[] = [];
   readonly #heard = new Set<(fix: Fix) => void>();
-  #wasAsked: boolean;
+  /** Whether the system's question was put on this phone. A test that is about it says no. */
+  isAsked = true;
   /** What the member answers to the system, or has set in the phone since. */
   allows = true;
   /** Set to make the phone slow, or fail. */
   ready: () => Promise<void> = () => Promise.resolve();
 
-  constructor({ wasAsked = true } = {}) {
-    this.#wasAsked = wasAsked;
+  /** For an app that is started anew: what listened before is gone, and what was asked stays asked. */
+  startAnew(): this {
+    this.#heard.clear();
+    return this;
   }
-
   /** How many listen to where the phone is. More than one is never right. */
   get listeners(): number {
     return this.#heard.size;
@@ -31,10 +33,10 @@ export class FakeLocation implements LocationPlatform {
     this.#heard.forEach((onFix) => onFix(fix));
   }
 
-  wasAsked = () => this.#wasAsked;
+  wasAsked = () => this.isAsked;
   async ask() {
     this.wanted.push('ask');
-    this.#wasAsked = true;
+    this.isAsked = true;
     await this.ready();
   }
   async isAllowed() {

@@ -100,6 +100,8 @@ export async function fillForm(
     );
   };
   await form.start();
+  // Once on a phone. It has to be allowed before, or the system's question stands over the form.
+  if (form.state().stage === 'explaining') await form.askLocation();
   // An unfinished household stands in the list, the newest first.
   const [newest] = form.state().drafts;
   if (newest !== undefined) await form.resume(newest.id);

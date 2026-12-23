@@ -13,6 +13,7 @@ import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
 import type { LocalStore } from '@/services/local-store/local-store';
+import type { FakeLocation } from '@/services/location/testing';
 import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
@@ -31,6 +32,7 @@ export interface Running {
   store: LocalStore;
   collection: Collection;
   places: HeldPlaces;
+  location: FakeLocation;
   sender: Sender;
   sending: Triggers;
 }
@@ -130,6 +132,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
   running.places = startPlaces(phone.disk, listOfApp());
+  running.location = phone.location.startAnew();
   running.collection = createCollection({
     records: () => running.store.records(),
     forms: () => running.store.forms(),
@@ -140,6 +143,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
     lookups: {},
     places: running.places,
     recentPlaces: () => running.store.recentPlaces(),
+    location: running.location,
   });
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;

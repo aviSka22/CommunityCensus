@@ -93,6 +93,14 @@ describe('the form that is filled for the flows', () => {
     expect(givenFamily('no-such-family')).toBeNull();
   });
 
+  it('goes past the page that says why the app asks for the location', async () => {
+    const { flow: form, places, phoneLocation, world } = await appWithVillages(new PhoneFolder());
+    world.rules = new Map();
+    phoneLocation.isAsked = false;
+    expect(await fillForm(form, places, givenHousehold(0))).toBe('filled');
+    expect(phoneLocation.wanted[0]).toBe('ask');
+  });
+
   it('stops at the cards, with everybody on them', async () => {
     const { flow: form, places } = await appWithVillages(new PhoneFolder());
     expect(await fillForm(form, places, family('family-of-sixteen'), 'members')).toBe('filled');

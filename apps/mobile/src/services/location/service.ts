@@ -106,7 +106,7 @@ export interface Looked {
   readonly atHome: YesOrNo | null;
   readonly location: DraftLocation | null;
 }
-interface Final {
+export interface FinalLocation {
   readonly location: Location;
   readonly flags: readonly string[];
 }
@@ -115,8 +115,8 @@ interface Final {
  * What the record says: the reading, or the reason why there is none. Null where the district
  * wants a reading, there is none, and the collector was not asked yet why.
  */
-export function finalLocation({ atHome, location }: Looked): Final | null {
-  const without = (reason: Exclude<Location, Reading>['reason'], ...flags: string[]): Final => ({
+export function finalLocation({ atHome, location }: Looked): FinalLocation | null {
+  const without = (reason: Exclude<Location, Reading>['reason'], ...flags: string[]) => ({
     location: { reason },
     flags,
   });

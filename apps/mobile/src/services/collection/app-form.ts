@@ -1,4 +1,7 @@
+import { AppState } from 'react-native';
+
 import { localStore } from '@/services/local-store';
+import { phoneLocation } from '@/services/location/platform';
 import { places } from '@/services/places/app-places';
 import { expoClock, expoFiles, expoRandom } from '@/storage/expo';
 
@@ -19,6 +22,11 @@ export const appForm = createCollection({
   lookups: {},
   places,
   recentPlaces: () => localStore.recentPlaces(),
+  location: phoneLocation,
 });
 
 localStore.subscribe(appForm.followMember);
+AppState.addEventListener('change', (state) => {
+  // An iPhone says so while a question of the system stands over the form, which is still there.
+  if (state !== 'inactive') appForm.inFront(state === 'active');
+});

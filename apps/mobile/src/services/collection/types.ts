@@ -6,9 +6,18 @@ import type {
   SoftProblem,
   StoredVersion,
 } from '@/services/form-engine';
+import type { Rules } from '@/services/location/rule';
+import type { LocationPlatform } from '@/services/location/service';
 import type { Named, PlaceLists, PlaceRow, Places, RecentPlaces } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
-import type { Answer, Answers, DraftPerson, YesOrNo } from '@/services/record-store/types';
+import type {
+  Answer,
+  Answers,
+  DraftLocation,
+  DraftPerson,
+  WhyNone,
+  YesOrNo,
+} from '@/services/record-store/types';
 import type { Clock, Random } from '@/storage/ports';
 
 import type { Page } from './pages';
@@ -50,10 +59,12 @@ export interface DraftLine {
 /** All that the pages of the form show. `answers` and `persons` are what the engine is given. */
 export interface CollectionState {
   /**
+   * `explaining`: why the app asks for the location, once, before the system's own question.
    * `choose`: Add household has found unfinished ones, and the member says which, or a new one.
    * `declining`: the family does not agree, and the member confirms the village.
    */
-  readonly stage: 'closed' | 'opening' | 'choose' | 'form' | 'declining' | 'saving' | 'saved';
+  readonly stage:
+    ('closed' | 'explaining' | 'opening' | 'choose') | ('form' | 'declining' | 'saving' | 'saved');
   /** The unfinished households while there is one to be chosen, the newest first. */
   readonly drafts: readonly DraftLine[];
   readonly page: Page;
@@ -74,6 +85,13 @@ export interface CollectionState {
    * here, and another one is asked for. The draft keeps the old one until then.
    */
   readonly isPlaceGone: boolean;
+  /**
+   * What the phone has found of where it is, and under which rule. Null until it was to look, and
+   * for a family that is met somewhere else.
+   */
+  readonly location: DraftLocation | null;
+  /** Save found that the district wants a reading and there is none: the sheet that asks why. */
+  readonly isAskedWhy: boolean;
   /** The name of the head stands here too, although the draft holds it once, on the head. */
   readonly answers: Answers;
   /** In the order of the cards. The first one is the head. */
@@ -115,6 +133,8 @@ export interface Collection {
 
   /** Add household: a new form, or the list where any household is unfinished. */
   start(): Promise<void>;
+  /** The member has read why. The system asks, once, and what was tapped before goes on. */
+  askLocation(): Promise<void>;
   /** A new form, whatever is unfinished: from the list, and from Saved. */
   startNew(): Promise<void>;
   /** An unfinished household at the question where it stood, on its own version of the form. */
@@ -126,6 +146,11 @@ export interface Collection {
    * so is what is said after it.
    */
   followMember(): void;
+  /**
+   * Told when the app comes to the front, and when another one covers it. From behind it nothing
+   * looks for where the phone is.
+   */
+  inFront(isInFront: boolean): void;
 
   meetAt(atHome: YesOrNo): void;
   /** The draft holds a village or ward, or none: a wider place is only on the way to one. */
@@ -143,6 +168,11 @@ export interface Collection {
   /** One at a time. Null folds the one that is open. */
   openCard(id: string | null): void;
 
+  /** The phone looks for another minute. The best reading so far stays until there is a better one. */
+  lookAgain(): void;
+  /** Of the minute, or 0 while the phone does not look. */
+  secondsLeft(): number;
+
   /** `passed` are the soft problems that the member has passed just now. */
   next(passed?: readonly SoftProblem[]): Promise<void>;
   /**
@@ -152,7 +182,8 @@ export interface Collection {
   back(): void;
   /** From Review to one question; `at_home` and `place` for the two that are none. */
   change(page: Page, code: string, person?: string | null): void;
-  save(passed?: readonly SoftProblem[]): Promise<void>;
+  /** `why` is the reason that the member has chosen just now for a location that is missing. */
+  save(passed?: readonly SoftProblem[], why?: WhyNone): Promise<void>;
   /** The member has confirmed the village: one more is counted there, and nothing else stays. */
   decline(villageId: string): Promise<void>;
   /** After trouble. */
@@ -168,6 +199,7 @@ export type CollectionRecords = Pick<
   | 'listDrafts'
   | 'updateDraft'
   | 'putPlace'
+  | 'putLocation'
   | 'putProgress'
   | 'eraseEmptyDraft'
   | 'discardDraft'
@@ -182,6 +214,8 @@ export type CollectionRecords = Pick<
 export interface Forms extends DefinitionStore {
   /** Any of them, also one on which no new form is begun, for a draft that was begun on it. */
   get(versionNo: number): StoredVersion | null;
+  /** Whether phones look for their location: for the state, and for districts of their own mind. */
+  locationRules(): Rules;
 }
 
 export interface Lookups {
@@ -201,4 +235,6 @@ export interface CollectionParts {
   readonly places: Places;
   /** Of who is signed in. */
   readonly recentPlaces: () => RecentPlaces;
+  /** The phone itself, which says where it is. */
+  readonly location: LocationPlatform;
 }
