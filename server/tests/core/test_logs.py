@@ -114,7 +114,8 @@ def test_no_marked_value_reaches_the_log(
 @pytest.mark.parametrize(
     "key",
     ["name", "head_name", "nameKn", "mobile", "mobileNumber", "code", "otp_code", "token",
-     "access-token", "payload", "answers", "Authorization", "PASSWORD", "answers.q3"],
+     "access-token", "payload", "answers", "Authorization", "PASSWORD", "answers.q3",
+     "nonce", "X-Step-Up-Proof", "step_up_secret"],
 )  # fmt: skip
 def test_denied_keys(key: str) -> None:
     assert is_denied(key)

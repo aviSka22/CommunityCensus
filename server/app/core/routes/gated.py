@@ -8,12 +8,13 @@ an answer in hand has its effect in the database.
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterator
 from functools import partial
 from typing import Annotated, Any, override
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -27,6 +28,7 @@ from app.core.request import asked_route
 from app.core.routes.body import ENCODING_PARAMETER, opened, read
 from app.core.routes.callers import NOBODY, UPLOAD_CREDENTIAL_PARAMETER, Caller, caller_key
 from app.core.routes.declaration import Declaration, declaration_of
+from app.core.stepup import STEP_UP_PARAMETERS, require_step_up
 
 _logger = logging.getLogger("app.routes")
 
@@ -57,6 +59,11 @@ class GatedRoute(APIRoute):
             reads = set(self.methods or ()) <= _READING_METHODS
             if reads == self.declaration.write:
                 raise ValueError(f"{path}: a GET, and only a GET, is declared as a read")
+            needs = list(_with_all_below(self.dependant))
+            if self.declaration.step_up != any(one.call is require_step_up for one in needs):
+                raise ValueError(f"{path}: step_up=True and a StepUp of the function go together")
+            if self.declaration.step_up and any(one.query_params for one in needs):
+                raise ValueError(f"{path}: no step-up proof covers what stands in a query")
 
     @override
     def get_route_handler(self) -> _Handler:
@@ -85,6 +92,12 @@ class GatedRoute(APIRoute):
         return gated if floor is None else _never_sooner(floor, gated)
 
 
+def _with_all_below(dependant: Dependant) -> Iterator[Dependant]:
+    yield dependant
+    for one in dependant.dependencies:
+        yield from _with_all_below(one)
+
+
 def _add_to_contract(declaration: Declaration, route: dict[str, Any]) -> None:
     answers: dict[int, str] = {}
     headers: list[dict[str, Any]] = []
@@ -98,6 +111,9 @@ def _add_to_contract(declaration: Declaration, route: dict[str, Any]) -> None:
     if declaration.write:
         answers |= {413: "The body is too large"}
         headers.append(ENCODING_PARAMETER)
+    if declaration.step_up:
+        answers |= {403: "This caller may not do this, or the proof is missing or not good"}
+        headers += STEP_UP_PARAMETERS
     if headers:
         extra = dict(route.get("openapi_extra") or {})
         extra["parameters"] = [*extra.get("parameters", []), *headers]

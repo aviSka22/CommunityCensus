@@ -30,6 +30,10 @@ Signing in proves who a person is. It grants nothing. The desktop application's 
 - **The lock guards saved families and leaders' work, not collecting.** Opening the app, Add household, the form, drafts and Add a helper ask for nothing, and nothing locks while a form is open. Three places ask to unlock: a record opened from My entries, the Team tab and the data team area; they stay open 15 minutes.
 - Unlocking uses the phone's own fingerprint, face or screen lock. Only where the phone has no screen lock does the app ask for its own PIN, for those places only: 4 digits, or 6 for owners, super admins, admins and the data team. Five wrong PINs bring a growing wait that survives a clock change; ten bring an OTP. Forgot PIN leads to an OTP. Wrong PINs never wipe anything, and a forgotten PIN never stops collection.
 - **Step-up proof** ("Confirm it is you"). The server cannot see a local unlock, so the phone registers a step-up secret, kept in the secure store and released by the app only after a local unlock. The secret is registered only with a fresh OTP, never with a token alone (PA-34). For each listed action the app asks the server for a challenge (single use, valid 2 minutes) and sends a keyed hash over the challenge and the request body. The server refuses the action without it. A replayed proof is refused.
+  - **Registering.** A secret, the first one or the next, is taken only from a session that began with a one-time code no more than 10 minutes ago. Renewing a session does not count, and the upload credential registers nothing.
+  - **The text under a proof** (engineering default) is four lines joined by a line feed: the nonce in base64, the method, the path without a query, the SHA-256 of the body in lower-case hex. The proof is HMAC-SHA-256 over it, keyed with the secret, in base64. The body is hashed as it is sent, never as an object that is written a second time. Both sides are tested with `data/reference/step-up/`. A proof does not cover a query, so a route that asks for one takes none; the server does not start otherwise.
+  - **Once.** An attempt uses its challenge up, good or bad, also when the action then fails. An accepted one is marked in the transaction of the action, so of two at the same time one is done. What a refusal leaves (the mark and one audit row) is written after the action was undone, in a transaction of its own. A challenge of another member or phone is refused like one that does not exist, and stays as it is.
+  - **Repeats.** A repeat of a completed action, with its key, gets the first answer, and nobody looks at its proof. After a refusal the key is free, and the next try needs a new challenge.
 - Step-up is asked only for (PA-36, PA-44): stopping, moving or replacing someone, ending a role or changing someone's number; changing one's own number (PA-51); giving the taluk leader role or a higher one; approvals; named data requests and export release; publishing a form; the viewing switch; changes to organisations; locking or unlocking an owner (PA-45). Not for adding sanchalakas or hobli leaders, sharing an invitation again, restoring someone or marking a phone lost. Sign-in stays one OTP.
 
 ## 4. The upload credential (S05, S08, S26, S27). ADR-0023, ADR-0041, PA-19, PA-34
@@ -131,7 +135,8 @@ Kept in one configuration table and reviewed at each release gate. This settles 
 | Per phone | 10 sends an hour, 5 different numbers a day |
 | Per network address | 60 sends and 30 different numbers an hour, counting only numbers refused or never verified |
 | Access token; refresh token | 12 hours (sanchalakas, hobli leaders) or 1 hour (others); 30 days without use (PA-34) |
-| Step-up challenge | 2 minutes, single use |
+| Step-up challenge | 2 minutes, single use; 20 an hour for each phone |
+| Step-up secret | Registered within 10 minutes of a sign-in with a one-time code |
 | Approval expiry | 7 days, with a reminder at 48 hours |
 | Reading alarm | 100 browsing reads in an hour, or 300 in a day |
 | Refusal alarm | 10 refusals in 10 minutes, or 30 in a day |

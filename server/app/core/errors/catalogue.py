@@ -217,6 +217,54 @@ _ENTRIES = (
         kn="ಈಗ ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
         en="This is not possible now. Please try again after some time.",
     ),
+    ErrorEntry(
+        code="step_up_required",
+        status=403,
+        kn="ಇದು ನೀವೇ ಎಂದು ದೃಢೀಕರಿಸಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="Confirm that it is you, then try again.",
+    ),
+    ErrorEntry(
+        code="step_up_invalid",
+        status=403,
+        kn="ಇದು ನೀವೇ ಎಂದು ದೃಢೀಕರಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="We could not confirm that it is you. Please try again.",
+    ),
+    ErrorEntry(
+        code="step_up_expired",
+        status=403,
+        kn="ದೃಢೀಕರಿಸುವ ಸಮಯ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ದೃಢೀಕರಿಸಿ.",
+        en="The time to confirm is over. Please confirm again.",
+    ),
+    ErrorEntry(
+        code="step_up_replayed",
+        status=403,
+        kn="ಈ ದೃಢೀಕರಣವನ್ನು ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ದೃಢೀಕರಿಸಿ.",
+        en="This confirmation was used already. Please confirm again.",
+    ),
+    ErrorEntry(
+        code="step_up_not_registered",
+        status=409,
+        kn="ಈ ಫೋನ್ ದೃಢೀಕರಣಕ್ಕೆ ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ. ಕೋಡ್ ಬಳಸಿ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        en="This phone is not ready to confirm yet. Please sign in again with a code.",
+    ),
+    ErrorEntry(
+        code="step_up_reregister_refused",
+        status=409,
+        kn="ಇದನ್ನು ಸಿದ್ಧಪಡಿಸಲು ಕೋಡ್ ಬಳಸಿ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+        en="To set this up, please sign in again with a code.",
+    ),
+    ErrorEntry(
+        code="bad_secret",
+        status=422,
+        kn="ದೃಢೀಕರಣಕ್ಕಾಗಿ ಈ ಫೋನ್ ಅನ್ನು ಸಿದ್ಧಪಡಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಆಪ್ ಅನ್ನು ನವೀಕರಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="This phone could not be made ready to confirm. Please update the app and try again.",
+    ),
+    ErrorEntry(
+        code="too_many_challenges",
+        status=429,
+        kn="ಹಲವು ಬಾರಿ ದೃಢೀಕರಣ ಕೇಳಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="You were asked to confirm too many times. Please try again after some time.",
+    ),
 )
 
 CATALOGUE: Mapping[str, ErrorEntry] = MappingProxyType({entry.code: entry for entry in _ENTRIES})

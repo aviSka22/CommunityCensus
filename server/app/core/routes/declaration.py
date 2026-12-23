@@ -28,6 +28,8 @@ class Declaration:
     answer_floor: the setting with the least time, in milliseconds, that every answer takes, so
         that the time tells nothing. The request holds no connection while it waits.
     largest_body: the most bytes of a body, as sent and once opened. It may come in gzip.
+    step_up: the phone proves with each request that its member has just unlocked it. The function
+        takes a ``StepUp``. A repeat gets the first answer and its proof is not looked at.
     """
 
     route_class: RouteClass
@@ -40,6 +42,7 @@ class Declaration:
     test_only: bool = False
     answer_floor: str | None = None
     largest_body: int = _LARGEST_BODY
+    step_up: bool = False
 
     def __post_init__(self) -> None:
         if self.write == (self.repeat == "none"):
@@ -54,6 +57,9 @@ class Declaration:
             raise ValueError("a route that reads a named record writes an audit entry")
         if self.answer_floor is not None and self.answer_floor not in KEYS:
             raise ValueError(f"{self.answer_floor} is not a setting")
+        signed_in = self.route_class not in {"public", "device-upload"}
+        if self.step_up and not (signed_in and self.repeat == "key"):
+            raise ValueError("a step-up proof is a signed-in member's, for a write with a key")
 
 
 _declarations: dict[Callable[..., object], Declaration] = {}
@@ -71,6 +77,7 @@ def declare[F: Callable[..., object]](
     test_only: bool = False,
     answer_floor: str | None = None,
     largest_body: int = _LARGEST_BODY,
+    step_up: bool = False,
 ) -> Callable[[F], F]:
     """Stands directly above the function, below the router's own decorator."""
     declaration = Declaration(
@@ -84,6 +91,7 @@ def declare[F: Callable[..., object]](
         test_only=test_only,
         answer_floor=answer_floor,
         largest_body=largest_body,
+        step_up=step_up,
     )
 
     def remember(function: F) -> F:
