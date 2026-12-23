@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
-import { Phone } from '@/dev/phone';
+import { ANNA as ANNAS_NUMBER, Phone, sentCode, signedIn } from '@/dev/phone';
 import { choose } from '@/dev/render';
 import { openApp, press, running, signInOn } from '@/dev/whole-app';
 import { ANNA, BINA, saveAny } from '@/services/record-store/testing';
@@ -156,7 +156,13 @@ it('says how many the server held, and how many receipts failed a check', async 
 
   phone.census = null;
   await save(2);
+  // She is let in again. Until she signs in, her households go on the credential and are held.
   server.refused.clear();
+  phone.replies = [sentCode, signedIn(ANNA, { device_id: ANNA })];
+  await act(async () => {
+    await running.auth.requestCode(ANNAS_NUMBER);
+    await running.auth.verifyCode('123456');
+  });
   let answered = 0;
   server.receipt = (receipt) => ({ ...receipt, rev: (answered += 1) === 1 ? 9 : receipt.rev });
   phone.census = server;

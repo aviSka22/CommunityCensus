@@ -206,12 +206,13 @@ describe('the first member, who signs in again while the phone sends hers for he
     expect(app.engine.status()).toMatchObject({ waiting: 0, isRunning: false });
   });
 
-  /** One sign-in for each step of the sending, in four parts that take turns with the steps. */
-  it.each([0, 1, 2, 3])(
-    'finds each of them in her file, sent once, at whichever step she comes (%i of 4)',
+  /** One sign-in for each step of the sending, in parts that take turns with the steps. */
+  const PARTS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+  it.each(PARTS)(
+    'finds each of them in her file, sent once, at whichever step she comes (%i of 8)',
     async (part) => {
       const prepared = await shared();
-      for (let at = part; ; at += 4) {
+      for (let at = part; ; at += PARTS.length) {
         const parts = { phone: prepared.phone.twin(), clock: prepared.clock };
         const server = serverOfBoth();
         const connect = cut(server);

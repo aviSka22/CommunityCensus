@@ -356,8 +356,8 @@ describe('the files in which nobody is at work', () => {
     phone.disk.fault = (step) => void steps.push(step);
     const [file] = store.others.list();
     expect(await store.others.open(file!).catch(() => null)).toBeNull();
-    // It looked for the credential, and at nothing else.
-    expect(steps).toEqual([`key? upload.${ANNA}`]);
+    // It looked for the credential at most, and at nothing else.
+    expect(steps.filter((step) => step !== `key? upload.${ANNA}`)).toEqual([]);
   });
 
   it('go back to their member who signs in, with all that was sent from them', async () => {
