@@ -170,6 +170,9 @@ def test_a_village_added_one_renamed_and_one_retired_are_three_rows(
         (new.id, "Sample New", "sample new", "active", False),
         (gone.id, third.name_en, comparison_key(third.name_en), "retired", True),
     ]  # fmt: skip
+    kannada = {row.name_kn: row.key_kn for row in places.rows("SELECT name_kn, key_kn FROM area")}
+    assert kannada == {name: comparison_key(name) for name in kannada}
+    assert renamed.name_kn in kannada
     after = {row.id for row in places.rows("SELECT id FROM area")}
     assert after == before | {new.id}
     assert len(after) == 30_295
@@ -248,14 +251,42 @@ def test_another_name_that_left_the_files_is_not_searched_until_it_comes_back(
     assert places.rows(query, id=ALIAS.id) == [("active", 3)]
 
 
+def test_another_name_alone_makes_a_new_version(places: Places) -> None:
+    places.load(PLACES)
+    second = PlaceList(LIST_ID, PLACES.areas, (ALIAS, Alias(TALUK.id, "Sample", "short_form", 2)))
+    assert second.version == 2
+    assert places.load(second) == wrote(second, aliases_added=1)
+    with pytest.raises(RefusedPlacesError, match="at version 1, and version 2 is loaded"):
+        places.load(PLACES)
+
+
 def test_a_checked_name_and_another_code_are_no_news_for_phones(places: Places) -> None:
     places.load(PLACES)
-    checked = replace(VILLAGE, kn_reviewed=True, source_code="SYN-7")
-    listed = replace_areas(PLACES, [checked if area == VILLAGE else area for area in PLACES.areas])
-    assert places.load(listed) == wrote(PLACES, changed=1)
-    query = "SELECT id, source_code, changed_in FROM area WHERE kn_review = 'reviewed'"
-    assert places.rows(query) == [(VILLAGE.id, "SYN-7", 1)]
-    assert places.load(listed) == wrote(PLACES)
+    checked = replace(VILLAGE, kn_reviewed=True)
+    query = "SELECT kn_review, source_code, changed_in FROM area WHERE id = :id"
+    for now, stands in (
+        (checked, ("reviewed", None, 1)),
+        (replace(checked, source_code="SYN-7"), ("reviewed", "SYN-7", 1)),
+        (VILLAGE, ("awaiting", None, 1)),
+    ):
+        listed = replace_areas(PLACES, [now if area == VILLAGE else area for area in PLACES.areas])
+        assert places.load(listed) == wrote(PLACES, changed=1)
+        assert places.rows(query, id=VILLAGE.id) == [stands]
+        assert places.load(listed) == wrote(PLACES)
+
+
+def test_the_number_of_a_change_never_goes_down(places: Places) -> None:
+    """A phone that has version 1 hears of the other name, whatever number later files give it."""
+    places.load(PLACES)
+    renamed = replace(VILLAGE, name_en="Sample other name")
+    second = with_changes(PLACES, renamed)
+    places.load(second)
+    third = with_changes(second, WARD)
+    older = replace(renamed, source_code="SYN-7")
+    areas = [older if area.id == VILLAGE.id else area for area in third.areas]
+    assert places.load(replace_areas(third, areas)) == wrote(third, changed=2)
+    query = "SELECT source_code, changed_in FROM area WHERE id = :id"
+    assert places.rows(query, id=VILLAGE.id) == [("SYN-7", 2)]
 
 
 def _unstamped(*changed: Area) -> Change:
@@ -266,6 +297,11 @@ def _unstamped(*changed: Area) -> Change:
         return replace_areas(listed, [*rest, *new.values()])
 
     return change
+
+
+def _with_other_name(*, changed_in: int) -> Change:
+    other = Alias(TALUK.id, "Sample", "short_form", changed_in)
+    return lambda listed: PlaceList(listed.id, listed.areas, (ALIAS, other))
 
 
 @pytest.mark.parametrize(
@@ -283,12 +319,9 @@ def _unstamped(*changed: Area) -> Change:
             ),
             r"ward Sample ward \(.*\) is gone. A row stays, as retired",
         ),
-        (
-            lambda listed: PlaceList(
-                listed.id, listed.areas, (ALIAS, Alias(TALUK.id, "Sample", "short_form", 1))
-            ),
-            "is new, and not stamped",
-        ),
+        (_with_other_name(changed_in=1), "is new, and not stamped"),
+        # The number that every phone has already.
+        (_with_other_name(changed_in=2), "is new, and not stamped"),
         # It is stamped, and still another place.
         (
             lambda listed: with_changes(
@@ -345,6 +378,15 @@ def test_a_taluk_keeps_its_id_on_a_server_without_a_list_too(places: Places) -> 
     assert everything(places) == before
 
 
+def test_a_server_without_a_list_has_what_the_files_say(places: Places) -> None:
+    """Nothing has to be stamped for it."""
+    base = PlaceList(BASE, tuple(fixed_places()), PLACES.aliases)
+    places.load_base(base)
+    assert places.load(PlaceList(BASE, base.areas, ())) == wrote(base, aliases_retired=1)
+    assert places.load(base) == wrote(base, aliases_added=1)
+    assert places.rows("SELECT status, changed_in FROM area_alias") == [("active", 1)]
+
+
 def test_a_list_can_take_the_place_of_another(places: Places) -> None:
     """As the official one does on a server for tests. The districts and taluks stay."""
     fixed = fixed_places()
@@ -367,18 +409,25 @@ def test_a_list_can_take_the_place_of_another(places: Places) -> None:
     assert places.rows("SELECT value, updated_by FROM config WHERE key = 'places_list_id'") == [
         ("synthetic-8", OPERATOR.label)
     ]
+    # Again, and no place of the first list is retired a second time.
+    before = everything(places)
+    assert places.load(second) == wrote(second)
+    assert everything(places) == before
     # And not back: what the phones of the first list have is older than this server.
     with pytest.raises(RefusedPlacesError, match="version 2 is loaded"):
         places.load(first)
 
 
-def test_one_load_waits_for_the_other(places: Places) -> None:
+@pytest.mark.parametrize(("way", "finds"), [(Places.load, wrote(PLACES)), (Places.load_base, None)])
+def test_one_load_waits_for_the_other(
+    places: Places, way: Callable[[Places, PlaceList], Loaded | None], finds: Loaded | None
+) -> None:
     """Both write the same list. The second compares with what the first one left there."""
     second_is_done = threading.Event()
 
-    def load_second() -> Loaded:
+    def load_second() -> Loaded | None:
         try:
-            return places.load(PLACES)
+            return way(places, PLACES)
         finally:
             second_is_done.set()
 
@@ -387,7 +436,7 @@ def test_one_load_waits_for_the_other(places: Places) -> None:
             first = loader.load(db, PLACES, live=False)
             second = pool.submit(load_second)
             assert not second_is_done.wait(0.5)
-        assert second.result(timeout=10) == wrote(PLACES)
+        assert second.result(timeout=10) == finds
     assert first == wrote(PLACES, added=10, aliases_added=1)
     assert OTHER_DISTRICT.id in {row.id for row in places.rows("SELECT id FROM area")}
 

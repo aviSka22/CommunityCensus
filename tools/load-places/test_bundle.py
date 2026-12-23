@@ -7,6 +7,7 @@ import subprocess
 import time
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -156,6 +157,28 @@ def test_a_district_or_taluk_is_found_by_each_of_its_names(
 ) -> None:
     found = ids_of(database, _EVERYWHERE, {"level": level, "word": typed})
     assert named(places, level, name).id in found
+
+
+def test_a_word_says_whether_a_name_begins_with_it_and_whether_it_is_another_name(
+    places: PlaceList, database: sqlite3.Connection
+) -> None:
+    """The app shows the hits that begin with what was typed first."""
+    row = places.areas.index(named(places, "taluk", "KGF (Kolar Gold Fields)")) + 1
+    words = database.execute(
+        "SELECT word_key, first_word, from_alias FROM place_word WHERE place_row = ?", (row,)
+    ).fetchall()
+    assert {("kgf", 1, 0), ("kolar", 0, 0), ("ಕೆಜಿಎಫ್", 1, 1), ("ಗಣಿ", 0, 1)} <= set(words)
+
+
+def test_the_file_says_which_version_it_has(places: PlaceList, tmp_path: Path) -> None:
+    path = tmp_path / "places.db"
+    state = replace(places.areas[0], changed_in=7)
+    build(replace(places, areas=(state,), aliases=()), path)
+    connection = sqlite3.connect(path)
+    assert connection.execute("SELECT list_id, version FROM place_meta").fetchall() == [
+        ("synthetic-1", 7)
+    ]
+    connection.close()
 
 
 def test_a_search_finds_what_the_rule_says_by_index_and_at_once(

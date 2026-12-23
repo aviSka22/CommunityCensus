@@ -30,6 +30,9 @@ hobli,Yadgir,Shorapur,,Sample One,ಮಾದರಿ ಒಂದು,SYN-6,{IDS[5]},ac
 VILLAGE = ROWS.splitlines()[1]
 WARD = ROWS.splitlines()[3]
 OLD = ROWS.splitlines()[5]
+# The first district of the first test builds, and Bagalkote.
+MADE_UP = "9d181f70-b171-54cd-9703-d4e1ef98b160"
+REAL = "2a3d27d2-66d9-4879-9514-cca8cbe2e9f8"
 
 
 @pytest.fixture(scope="module")
@@ -56,6 +59,7 @@ def test_each_place_knows_all_that_it_lies_in(files: dict[str, str]) -> None:
     old = found["village", "Sample (old)"]
     assert (old.district_id, old.taluk_id, old.hobli_id) == (district.id, taluk.id, hobli.id)
     assert (old.id, old.parent_id, old.retired) == (uuid.UUID(IDS[4]), hobli.id, True)
+    assert (old.source_code, taluk.source_code) == ("SYN-5", None)
     assert (hobli.district_id, hobli.taluk_id, hobli.hobli_id) == (district.id, taluk.id, None)
     assert (district.parent_id, district.district_id) == (found["state", "Karnataka"].id, None)
     # Each stands after the one that it lies in, so that the rows can be written in this order.
@@ -123,15 +127,18 @@ def test_a_name_that_a_native_reader_has_checked(files: dict[str, str]) -> None:
         ("area-ids.csv", "taluk,Yadgir,Shorapur", "taluk,Yadgir,Yadgir", "or it stands twice"),
         ("area-ids.csv", "state,,", "district,,", "holds {'district': 32, 'taluk': 240} and not"),
         ("district-names.csv", "Yadgir,", "Mysuru,", "this place stands twice"),
+        ("district-names.csv", ",check,", ",sure,", "confidence is not high or check or reviewed"),
         ("taluk-names.csv", "Yadgir,Shorapur", "Yadgir,Surapura", "area-ids.csv has no taluk"),
         ("aliases.csv", "former_name", "name", "kind is not former_name or older_spelling or"),
         ("aliases.csv", "boundary_files", "the_internet", "source is not boundary_files or"),
         ("aliases.csv", "district,", "taluk,", "no such district or taluk"),
+        ("aliases.csv", "Bagalkot,", "ಬಾಗಲಕೋಟ,", "the place has this alias already"),
         # The files themselves.
         (LOWER, "hobli_name", "hobli", "the columns are not level, district_name, taluk_name"),
         (LOWER, "Sample One,ಮಾದರಿ", 'Sample "One",ಮಾದರಿ, ಮಾದರಿ', "not 10 values"),
         (LOWER, "SYN-3", '"SYN-3', "unexpected end of data"),
         ("earlier-test-places.csv", "taluk,", "village,", "it does not lie in a place of the"),
+        ("earlier-test-places.csv", f"{MADE_UP},Sample", f"{REAL},Sample", "lies in a real one"),
     ],
 )
 def test_a_file_that_breaks_a_rule_is_refused(

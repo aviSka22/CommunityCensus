@@ -138,6 +138,20 @@ def test_a_retired_place_and_no_other_has_the_time_of_it(app_login: psycopg.Conn
     assert outcomes(app_login, attempts) == dict.fromkeys(attempts, errors.CheckViolation.sqlstate)
 
 
+def test_a_word_or_number_that_means_nothing_is_refused(
+    app_login: psycopg.Connection, places: Places
+) -> None:
+    nickname = f"(gen_random_uuid(), '{TALUK.id}', 'x', 'x', 'nickname', 'active', 1)"
+    attempts = [f"UPDATE {table} SET status = 'gone'" for table in TABLES]
+    attempts += [f"UPDATE {table} SET changed_in = 0" for table in TABLES]
+    attempts += [
+        "UPDATE area SET kn_review = 'perhaps'", f"INSERT INTO area_alias VALUES {nickname}"
+    ]  # fmt: skip
+    assert outcomes(app_login, attempts) == dict.fromkeys(attempts, errors.CheckViolation.sqlstate)
+    with pytest.raises(IntegrityError, match="area_level_check"):
+        insert(places, replace(HOBLI, level="town"))
+
+
 @pytest.mark.parametrize(
     ("area", "wrong"),
     [
@@ -173,6 +187,28 @@ def test_a_place_lies_in_places_that_there_are(places: Places) -> None:
     nowhere = uuid.uuid4()
     with pytest.raises(IntegrityError, match="area_parent_id_fkey"):
         insert(places, replace(VILLAGE, hobli_id=nowhere, parent_id=nowhere))
+    with pytest.raises(IntegrityError, match="area_alias_area_id_fkey"):
+        places.rows(
+            "INSERT INTO area_alias VALUES (gen_random_uuid(), :area, 'x', 'x', 'short_form',"
+            " 'active', 1) RETURNING id",
+            area=nowhere,
+        )
+
+
+def test_no_question_that_the_plan_names_reads_a_whole_table(places: Places) -> None:
+    found = places.rows(
+        "SELECT tablename, substring(indexdef FROM '[(](.*)[)]') FROM pg_indexes"
+        " WHERE tablename IN ('area', 'area_alias')"
+    )
+    assert {
+        ("area", "parent_id"),
+        ("area", "level, status"),
+        ("area", "taluk_id, level"),
+        ("area", "changed_in, id"),
+        ("area_alias", "alias_key"),
+        ("area_alias", "area_id, alias_key"),
+        ("area_alias", "changed_in, id"),
+    } <= {tuple(row) for row in found}
 
 
 def test_a_place_has_another_name_once(places: Places) -> None:

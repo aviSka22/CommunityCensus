@@ -93,6 +93,9 @@ def test_the_places_come_first_and_then_each_version_of_a_list(
         assert (said.out if code else said.err) == "", words
         assert loads(places) == entries, words
 
+    # Each load is traceable to the person who gave the command.
+    who = places.rows("SELECT DISTINCT actor_type, actor_label FROM audit_event")
+    assert who == [("technical", "synthetic.operator")]
     changed = places.rows("SELECT name_en, status FROM area WHERE changed_in = 2 ORDER BY name_en")
     assert changed == [
         ("Kogilekoppa", "retired"), ("Muttinapura", "active"), ("Navilukatte", "active"),
