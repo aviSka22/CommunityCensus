@@ -2,7 +2,7 @@ import { act, fireEvent, screen, userEvent, within } from '@testing-library/reac
 import { useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
-import { choose, renderIn } from '@/dev/render';
+import { choose, renderIn, scalePhone } from '@/dev/render';
 import type { Words } from '@/i18n';
 
 import { SECOND_TAP_MS } from '../base/second-tap';
@@ -28,6 +28,7 @@ import { AreaShapes } from './map/AreaShapes';
 import { initialsOf } from './people/initials';
 import { MemberCard } from './records/MemberCard';
 import { RecordComparison } from './records/RecordComparison';
+import { BottomSheet } from './structure/BottomSheet';
 
 const nothing = () => undefined;
 
@@ -279,6 +280,22 @@ describe('actions', () => {
     await userEvent.press(screen.getByRole('radio', { name: 'Moved to another place' }));
     await userEvent.press(screen.getByTestId('risky-action-confirm'));
     expect(confirmed).toHaveBeenCalledWith('moved');
+  });
+});
+
+describe('a sheet', () => {
+  it('has Close under its title at 200 percent, and beside it at every size of the app', async () => {
+    await renderIn(
+      { textSize: 'extraLarge' },
+      <BottomSheet open title="gallery.days" onClose={nothing}>
+        {null}
+      </BottomSheet>,
+    );
+    const head = () => screen.getByTestId('close').parent;
+    expect(head()).toHaveStyle({ flexDirection: 'row' });
+    await act(() => scalePhone(2));
+    expect(head()).not.toHaveStyle({ flexDirection: 'row' });
+    expect(screen.getByRole('header').parent?.parent).toBe(head());
   });
 });
 
