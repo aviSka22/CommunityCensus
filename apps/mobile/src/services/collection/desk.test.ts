@@ -44,10 +44,11 @@ it('writes nothing of a family while its village is asked, also not what comes b
   expect(written).toEqual(['after']);
 });
 
-it('holds no word of a family once its form is closed', () => {
+it('holds no word of a family once its form is closed, nor when it was met', () => {
   const desk = openDesk();
-  expect(JSON.stringify([desk.content(), desk.state()])).toContain('Sample');
+  desk.consentAt = '2027-03-08T05:46:03Z';
+  const held = () => JSON.stringify([desk.content(), desk.state(), desk.form, desk.consentAt]);
+  expect(held()).toMatch(/Sample.*2027-03-08T/);
   desk.leave();
-  expect(desk.form).toBeNull();
-  expect(JSON.stringify([desk.content(), desk.state()])).not.toContain('Sample');
+  expect(held()).not.toMatch(/Sample|2027-03-08/);
 });

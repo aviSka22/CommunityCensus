@@ -199,6 +199,15 @@ describe('the page that asks for the village', () => {
     expect(flow.state().stage).toBe('declining');
   });
 
+  it('is passed again where the family has agreed meanwhile, and then says No again', async () => {
+    const app = await asked();
+    app.flow.back();
+    app.flow.answer('consent_count', 'yes');
+    app.flow.answer('consent_count', 'no');
+    await backOut(app);
+    expect(app.flow.state()).toMatchObject({ stage: 'declining', page: 'consent' });
+  });
+
   it('comes also where Next was on its way to another page when the member left', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow } = app;
@@ -509,6 +518,27 @@ describe('another member', () => {
     await flow.decline(HERE.village_id);
     expect(flow.state()).toMatchObject(nothing);
     expect(await keptOn(phone)).toEqual(before);
+    expect(await keptOn(phone, BINA)).toEqual({ drafts: [], counted: [] });
+  });
+
+  it('who signs in while Confirm waits for the last answer ends it: the family stays, uncounted', async () => {
+    const { flow, world, phone } = await refused();
+    const { store: bina } = await appOn(phone, BINA);
+    let closed: unknown = null;
+    phone.fault = (step) => {
+      if (closed !== null || !WRITING.test(step)) return;
+      world.store = bina;
+      flow.followMember();
+      closed = flow.state();
+    };
+    flow.answer('consent_contact', 'no');
+    const going = flow.next();
+    await flow.decline(HERE.village_id);
+    await going;
+    phone.fault = WORKING;
+    expect(closed).toMatchObject({ stage: 'closed', isDeclined: false, trouble: null });
+    expect(flow.state()).toBe(closed);
+    expect(await keptOn(phone)).toMatchObject({ drafts: [{}], counted: [] });
     expect(await keptOn(phone, BINA)).toEqual({ drafts: [], counted: [] });
   });
 
