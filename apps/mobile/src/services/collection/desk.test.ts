@@ -1,4 +1,6 @@
 import { VERSION_1 } from '@/services/form-engine/testing';
+import { NO_RECENT_PLACES } from '@/services/places/recent';
+import { placesIn } from '@/services/places/testing';
 import { NOW } from '@/services/record-store/testing';
 import { nodeRandom } from '@/storage/node';
 
@@ -16,6 +18,8 @@ function openDesk() {
     random: nodeRandom,
     timing: createTiming(() => 0),
     lookups: {},
+    places: placesIn(() => []),
+    recentPlaces: () => NO_RECENT_PLACES,
   });
   desk.form = {
     records: {} as CollectionRecords,
