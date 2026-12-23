@@ -109,6 +109,9 @@ export function createPlaces(parts: PlacesFileParts): HeldPlaces {
             await inTurn(async () => {
               if (current !== update) throw new Error('The pages before this one are gone.');
               await changeCopy(parts, async (transaction) => {
+                // It would never get what changed before these pages, and could not tell.
+                const isEarlier = (await listIn(transaction)).version < list.version;
+                if (isEarlier) throw new Error('The list that this page is for is gone.');
                 if (isFirst) await dropWhatIsAside(transaction);
                 await putAside(transaction, page);
                 if (!hasMore) await takeOver(transaction, version);

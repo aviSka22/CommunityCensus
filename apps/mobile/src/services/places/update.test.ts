@@ -379,6 +379,29 @@ describe('until the last page is here', () => {
     await updateFrom(server, places);
     expectInStep(phone, server);
   });
+
+  it('nor one that was told the version of a copy which was just found damaged', async () => {
+    const { phone, places, server } = await setUp();
+    const { added } = loadThree(server);
+    await updateFrom(server, places);
+    server.load([{ id: added.id, name_en: 'Third version' }]);
+    let isDamaged = true;
+    phone.fault = (step) => {
+      if (step.startsWith('bring')) isDamaged = false;
+      else if (isDamaged) failing(/WHERE p\.id/, 11)(step);
+    };
+    // The damaged copy answers the second question before it is closed.
+    const [, update] = await Promise.all([
+      places.get(server.named('Mysuru').id),
+      places.beginUpdate(),
+    ]);
+    expect(update.version).toBe(2);
+    const page = server.page('synthetic-1', update.version, null) as PlacesPage;
+    await expect(update.apply(page)).rejects.toThrow('gone');
+    expect(heldOn(phone)).toEqual(listIn(APP));
+    await updateFrom(server, places);
+    expectInStep(phone, server);
+  });
 });
 
 describe('an update that does not work leaves the list as it was', () => {
