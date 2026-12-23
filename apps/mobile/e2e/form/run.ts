@@ -1,5 +1,5 @@
 /**
- * The flows of the form (S07, S12) on a running phone where a member is signed in:
+ * The flows of the form (S07, S12, S13) on a running phone where a member is signed in:
  *
  *   node e2e/form/run.ts <application id> <folder> [flow ...]
  *   node e2e/form/run.ts <application id> <folder> --iphone <name> --held <number>
@@ -18,14 +18,16 @@ import { parseArgs } from 'node:util';
 import { adb, airplaneMode, losses, shell } from '../adb.ts';
 import { PROFILES } from '../screens/cells.ts';
 
+import { FIVE, heldNow, HOUSEHOLDS, mustHold, ROOT, TEXTS, type Check } from './check.ts';
+import { killEachStep } from './cut-short.ts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN, type Language } from './enrol.ts';
-import { familyIn, textsIn, twentyIn } from './given.ts';
-import { asOneRun, flow, levelsOf, throughTheForm, type Flow } from './household.ts';
-import { around, fateOf, FIRST_AIM, steer, type Fate, type Held } from './kills.ts';
+import { familyIn } from './given.ts';
+import { asOneRun, flow, throughTheForm, type Flow } from './household.ts';
+import { around, fateOf, FIRST_AIM, steer, type Fate } from './kills.ts';
 import { closeApp, restartPhone, spotOf, tap, tapAndKill, tapTwice, withApp } from './phone.ts';
 import type { Spot, Timing } from './said.ts';
+import { decline } from './unfinished.ts';
 
-const ROOT = path.join(import.meta.dirname, '../../../..');
 const MAESTRO = path.join(ROOT, 'tools/phone/maestro');
 const XCRUN = process.env['XCRUN'] ?? 'xcrun';
 const DOUBLE_TAPS = Number(process.env['FORM_DOUBLE_TAPS'] ?? 20);
@@ -39,29 +41,6 @@ const DOUBLE_TAP_MS = 100;
 /** So long after the first tap comes the second, in turn: before and while the record is written. */
 const GAPS_MS = [0, 20, 40];
 
-const HOUSEHOLDS = twentyIn(ROOT);
-const FIVE = { kn: familyIn(ROOT, 'family-of-five'), en: familyIn(ROOT, 'family-of-five-en') };
-const TEXTS = textsIn(ROOT);
-
-/** The simulator of this name, and the households that its app holds before the first flow. */
-interface IPhone {
-  readonly name: string;
-  readonly held: number;
-}
-interface Run {
-  readonly appId: string;
-  readonly iphone: IPhone | null;
-  /** These flows of this folder one after another. Throws when one fails. */
-  readonly maestro: (flows: readonly Flow[]) => void;
-}
-/** What it found, in a few words. Throws when something is wrong. */
-type Check = (run: Run) => Promise<string>;
-
-function mustHold(count: number, { records, verified, drafts }: Held) {
-  if (records === count && verified === count && drafts === 'none') return;
-  throw new Error(`${records} held, ${verified} verified, drafts: ${drafts}; not ${count}`);
-}
-
 function mustBeTimed(count: number, timings: readonly Timing[]) {
   for (const { mark, taken } of timings) {
     if (taken < count) throw new Error(`${mark} was timed ${taken} times, not ${count}`);
@@ -73,9 +52,6 @@ function timingTable(timings: readonly Timing[]): string {
   const rows = timings.map(({ mark, taken, median }) => `| ${mark} | ${taken} | ${median} |`);
   return ['| Mark | Times taken | Median, ms |', '| --- | --- | --- |', ...rows].join('\n');
 }
-
-/** With a log of its own: what Maestro made the app write before is no answer to this. */
-const heldNow = (appId: string) => withApp(appId, (app) => app.held());
 
 const coreForm: Check = async ({ appId, maestro }) => {
   const total = HOUSEHOLDS.length;
@@ -174,16 +150,6 @@ const measure: Check = async ({ appId }) => {
   });
 };
 
-const decline: Check = async ({ appId, maestro }) => {
-  const { records } = await heldNow(appId);
-  // Where nothing was saved yet the phone knows no village, and one is chosen.
-  const [known] = HOUSEHOLDS;
-  if (known === undefined) throw new Error('no household');
-  maestro([flow('decline', { COUNT: `${records}`, ...levelsOf(known.place) })]);
-  mustHold(records, await heldNow(appId));
-  return `nothing stored, ${records} held before and after`;
-};
-
 const doubleTap: Check = ({ appId }) =>
   withApp(appId, async (app) => {
     let { records } = await app.held();
@@ -249,18 +215,23 @@ const killDuringSave: Check = ({ appId }) =>
     ].join(' ');
   });
 
-const CHECKS: Readonly<Record<string, Check>> = {
+/** What runs where nothing is named. */
+const USUAL: Readonly<Record<string, Check>> = {
   'core-form-offline-20': coreForm,
   'enrol-five': enrolFive('kn', 'en'),
   'checks-on-screen': onScreen,
   'measure-form': measure,
-  decline,
   'double-tap-save': doubleTap,
   'kill-during-save': killDuringSave,
-  [SMALL]: onTheSmallest,
 };
-/** The smallest phone is an old one, and runs in the job of the oldest Android. */
-const USUAL = Object.keys(CHECKS).filter((name) => name !== SMALL);
+const CHECKS: Readonly<Record<string, Check>> = {
+  ...USUAL,
+  // The smallest phone is an old one, and runs in the job of the oldest Android.
+  [SMALL]: onTheSmallest,
+  // Those of S13 have a job of their own.
+  decline,
+  'kill-each-step': killEachStep,
+};
 /** The others go over adb. */
 const ON_IPHONE = ['enrol-five'];
 
@@ -282,7 +253,7 @@ function asked() {
   const [appId = '', folder = '', ...named] = positionals;
   const { iphone: name, held } = values;
   const known = name === undefined ? Object.keys(CHECKS) : ON_IPHONE;
-  const usual = name === undefined ? USUAL : ON_IPHONE;
+  const usual = name === undefined ? Object.keys(USUAL) : ON_IPHONE;
   if (folder === '' || !named.every((one) => known.includes(one))) return null;
   if ((name !== undefined) !== /^\d+$/.test(held)) return null;
   const iphone = name === undefined ? null : { name, held: Number(held) };

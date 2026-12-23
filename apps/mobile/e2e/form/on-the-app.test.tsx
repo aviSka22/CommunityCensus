@@ -16,9 +16,10 @@ import type { RecordContent } from '@/services/record-store/types';
 import { phoneWithTheApp } from '../on-the-app';
 import { playerOn, type Env } from '../player';
 
+import { refusedAfterAll, refusedAtOnce, withTheMarker } from './drafts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
 import { familyIn, textsIn, twentyIn } from './given';
-import { flow, levelsOf, throughTheForm, type Flow, type Household } from './household';
+import { flow, throughTheForm, type Flow, type Household } from './household';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
@@ -28,7 +29,7 @@ jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 jest.mock('@/dev/form-preview/form-files');
 // What needs a phone. The other lines of the self-check screen are the real ones.
-jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
+jest.mock('@/dev/self-check/toolchain/phone-parts', () => mockWhole().phoneParts);
 jest.mock('@/dev/self-check/toolchain/checks', () => ({
   ...jest.requireActual<object>('@/dev/self-check/toolchain/checks'),
   runToolchainChecks: () => Promise.resolve([{ id: 'cipher', label: '', detail: '', ok: true }]),
@@ -104,8 +105,7 @@ it('enter households one after another, each as its fixture says', async () => {
   const [first, second] = await saved();
   mustSay(first, ONE);
   mustSay(second, moved);
-  const declining = flow('decline', { COUNT: '2', ...levelsOf(ONE.place) });
-  await run([flow('holds', { COUNT: '2' }), declining]);
+  await run([flow('holds', { COUNT: '2' }), ...refusedAtOnce(ONE, 2)]);
   expect(await saved()).toHaveLength(2);
 }, 120_000);
 
@@ -157,6 +157,32 @@ it('are stopped by each hard check, and pass the soft ones with one tap', async 
     'soft-checks',
   ]);
 }, 180_000);
+
+it('leave no word of a family that does not agree after all, and one more in its village', async () => {
+  const { played, run, saved } = await begin();
+  played.airplane(true);
+  /** Asked for as the driver does it, by the address of the self-check screen. */
+  async function hits(): Promise<number> {
+    await run([flow('../parts/open', { PAGE: 'self-check?do=search' })]);
+    for (let look = 0; look < played.patience; look += 1) {
+      const line = (await played.look()).find(({ id }) => id === 'check-records-search-hits');
+      const [, count] = /: (\d+)$/.exec(line?.words.join(' ') ?? '') ?? [];
+      if (count !== undefined) return Number(count);
+      await played.rest();
+    }
+    throw new Error('the search did not answer');
+  }
+  // Nothing was saved yet, so the phone knows no village, and Home has nothing to count.
+  await run(refusedAtOnce(TWO, 0));
+  await run(withTheMarker(ONE, TEXTS));
+  expect(await hits()).toBeGreaterThan(0);
+  await run(refusedAfterAll(ONE));
+  expect(await hits()).toBe(0);
+  expect(await saved()).toEqual([]);
+  const { village_id: villageId } = ONE.place;
+  expect(TWO.place.village_id).toBe(villageId);
+  expect(await running.store.records()?.declinedTally()).toEqual([{ villageId, count: 2 }]);
+}, 120_000);
 
 it('keep the version that a form was begun on, and take the new one for the next', async () => {
   const phone = new Phone();

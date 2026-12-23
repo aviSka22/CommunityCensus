@@ -41,7 +41,8 @@ const begin = ({ language, isOffline }: Setting, { text }: Texts) => [
   flow('language', { LANGUAGE: language, ADD: asPattern(text('home.add', language)) }),
   ...(isOffline ? [flow('offline')] : []),
 ];
-const at = ({ place }: Household, { nameOf }: Texts) =>
+/** On the page Place, whatever place stands there. */
+export const at = ({ place }: Household, { nameOf }: Texts) =>
   flow('place', { ...levelsOf(place), NAME: nameOf(place.village_id) });
 
 /**
