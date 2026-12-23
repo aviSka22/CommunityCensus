@@ -76,30 +76,34 @@ export class PhoneFolder {
     this.folder = newFolder();
   }
 
-  #step(step: string): void {
-    if (this.#isDead) throw new Killed();
+  /** `folder`: that of the app which takes the step. One that has ended reaches it no more. */
+  #step(step: string, folder = this.folder): void {
+    if (this.#isDead || folder !== this.folder) throw new Killed();
     this.fault(step);
   }
 
   #files(): FileSystem {
-    const files = nodeFiles(this.folder, { freeBytes: () => this.freeBytes });
+    const { folder } = this;
+    const files = nodeFiles(folder, { freeBytes: () => this.freeBytes });
+    const step = (now: string) => this.#step(now, folder);
     return {
       ...files,
       names: () => (this.cannotList() ? [] : files.names()),
-      rename: (from, to) => (this.#step(`rename ${from} ${to}`), files.rename(from, to)),
-      copy: async (from, to) => (this.#step(`copy ${from} ${to}`), files.copy(from, to)),
-      create: (name) => (this.#step(`create ${name}`), files.create(name)),
-      remove: (name) => (this.#step(`remove ${name}`), files.remove(name)),
+      rename: (from, to) => (step(`rename ${from} ${to}`), files.rename(from, to)),
+      copy: async (from, to) => (step(`copy ${from} ${to}`), files.copy(from, to)),
+      create: (name) => (step(`create ${name}`), files.create(name)),
+      remove: (name) => (step(`remove ${name}`), files.remove(name)),
     };
   }
 
   #storage(): Storage {
-    const storage = nodeStorage(this.folder, { cipher: this.hasCipher });
+    const { folder } = this;
+    const storage = nodeStorage(folder, { cipher: this.hasCipher });
     return {
       open: async (name) => {
-        this.#step(`open ${name}`);
+        this.#step(`open ${name}`, folder);
         const { all, run, close } = await storage.open(name);
-        const step = (statement: string) => this.#step(`${name}: ${statement}`);
+        const step = (statement: string) => this.#step(`${name}: ${statement}`, folder);
         return {
           all: async <Row extends object>(statement: string, ...values: Value[]) => {
             step(statement);
@@ -110,7 +114,8 @@ export class PhoneFolder {
             return run(statement, ...values);
           },
           close: async () => {
-            step('close');
+            // The system closes the files of an app that it has ended.
+            if (folder === this.folder) step('close');
             return close();
           },
         };
@@ -118,14 +123,11 @@ export class PhoneFolder {
     };
   }
 
-  /** As the app sees it that is started now. Once that one has ended, it reaches it no more. */
+  /** As the app sees it that is started now. */
   keyStore(): KeyStore {
     const { folder } = this;
     const store = memoryKeys(this.keys);
-    const step = (now: string) => {
-      if (this.folder !== folder) throw new Killed();
-      this.#step(now);
-    };
+    const step = (now: string) => this.#step(now, folder);
     return {
       get: async (name) => (step(`key? ${name}`), store.get(name)),
       set: async (name, value) => (step(`key! ${name}`), store.set(name, value)),

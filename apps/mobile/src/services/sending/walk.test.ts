@@ -342,6 +342,8 @@ async function begin(seed: number) {
       if ((await store.openChangeDraft(id).catch(refused)) === null) return;
       changing.add(id);
       await wait(20);
+      // The app may have been ended meanwhile. Whoever was changing this then does no more.
+      if (isDead || store !== records()) return;
       if (pick([true, true, false])) await endChange(store, id, pick([true, true, false]));
     },
     async endChange() {
