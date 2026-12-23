@@ -15,8 +15,9 @@ export const createWhere = (desk: Desk): Pick<Collection, 'meetAt' | 'choosePlac
   },
   choosePlace(place) {
     if (!desk.isOpen()) return;
+    const isNoneStill = place === null && desk.state().place === null;
     desk.set({ place, problems: [] });
     // Also none: the old place must not stand here again when the form is opened again.
-    keepPlace(desk, place);
+    if (!isNoneStill) keepPlace(desk, place);
   },
 });
