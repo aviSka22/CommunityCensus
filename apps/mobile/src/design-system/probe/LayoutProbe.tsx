@@ -131,21 +131,26 @@ class Reports implements Measure {
   }
 }
 
+interface ProbeProps {
+  readonly page: string;
+  /** Takes each line for the harness. They hold no text of the page. */
+  readonly tell: (line: string) => void;
+  readonly children: ReactNode;
+}
+
 /**
  * Test builds only: counts what is wrong with the page inside it, and writes the counts under it
  * for the screenshot harness. The line of counts is there only once the page stands still.
  */
-export function LayoutProbe({ page, children }: { page: string; children: ReactNode }) {
+export function LayoutProbe({ page, tell, children }: ProbeProps) {
   const { color } = useAppearance();
   const [reports] = useState(() => new Reports());
   const [findings, setFindings] = useState<Findings | null>(null);
   // Another page or another cell is measured anew, also where no text of it changed.
-  // The harness waits in the phone's log for the line of counts. It shows the others when a page is
-  // wrong or did not come. They hold no text of the page.
+  // The harness waits for the line of counts. It shows the others when a page is wrong or did not
+  // come.
   useEffect(() => {
-    // eslint-disable-next-line no-console
-    const write = (mark: string, words: string) => console.info(`${mark} ${page} ${words}`.trim());
-    write('opened', '');
+    const write = (mark: string, words: string) => tell(`${mark} ${page} ${words}`);
     return reports.follow(
       (found) => {
         setFindings(found);
@@ -156,7 +161,7 @@ export function LayoutProbe({ page, children }: { page: string; children: ReactN
       },
       (changes) => write('restless', changes.join(' ')),
     );
-  }, [reports, page]);
+  }, [reports, page, tell]);
 
   return (
     <View style={styles.fill}>

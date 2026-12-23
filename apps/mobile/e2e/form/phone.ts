@@ -1,7 +1,7 @@
 /** The running phone and the app on it, as the flows of the form need them. */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { adb, followLog, openAddress, screenNow, selfCheckPage, shell } from '../adb.ts';
+import { adb, followLog, phoneSaid, screenNow, shell, type Reader } from '../adb.ts';
 
 import type { Held } from './kills.ts';
 import { filledIn, heldIn, middleOf, ranFor, timingIn, type Spot, type Timing } from './said.ts';
@@ -15,25 +15,27 @@ export const closeApp = (appId: string) => shell(`am force-stop ${appId}`);
 /** Opens pages of the app by their addresses, and reads what they write to the phone's log. */
 export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): Promise<T> {
   const log = followLog();
-  async function open<Said>(page: string, read: (words: readonly string[]) => Said | null) {
-    const said = await log.after(() => openAddress(`${appId}://${page}`, appId), read, PATIENCE_MS);
+  async function open<Said>(page: string, reader: () => Reader<Said>) {
+    const said = await log.open(`${appId}://${page}`, appId, reader, PATIENCE_MS);
     if (said !== null) return said;
     const [name] = page.split('?');
-    throw new Error(`${name} did not show. The log says:\n${log.recent()}`);
+    throw new Error(`${name} did not show. The log says:\n${phoneSaid()}`);
   }
   try {
     return await act({
-      async held() {
-        const timings: Timing[] = [];
-        const held = await open(selfCheckPage(), (words) => {
-          const timing = timingIn(words);
-          if (timing !== null) timings.push(timing);
-          return heldIn(words);
-        });
-        return { ...held, timings };
-      },
+      held: () =>
+        open('self-check', () => {
+          const timings: Timing[] = [];
+          return (words) => {
+            const timing = timingIn(words);
+            if (timing !== null) timings.push(timing);
+            const held = heldIn(words);
+            return held === null ? null : { ...held, timings };
+          };
+        }),
       async fill(number, wanted) {
-        const found = await open(`fill?household=${number}`, (words) => filledIn(words, number));
+        const page = `fill?household=${number}`;
+        const found = await open(page, () => (words) => filledIn(words, number));
         if (found !== wanted) throw new Error(`the form of ${number} was ${found}, not ${wanted}`);
       },
     });

@@ -5,6 +5,8 @@ import { LoadingState } from '@/design-system/states/LoadingState';
 import { Screen } from '@/design-system/components/structure/Screen';
 import { collection } from '@/services/collection';
 
+import { tellDriver } from '../to-driver';
+
 import { fillForm, givenHousehold } from './fill-form';
 
 /** Longer than the change to Review takes, so that Save is where it will stay. */
@@ -19,8 +21,7 @@ export function FillScreen({ number }: { number: number }) {
   useEffect(() => {
     void fillForm(collection, givenHousehold(number)).then((filled) => {
       router.replace('/household');
-      // eslint-disable-next-line no-console
-      setTimeout(() => console.info(`form ${number} ${filled}`), SETTLED_MS);
+      setTimeout(() => tellDriver(`form ${number} ${filled}`), SETTLED_MS);
     });
   }, [number, router]);
   return (

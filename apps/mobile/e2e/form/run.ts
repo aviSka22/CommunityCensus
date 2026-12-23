@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { adb, shell } from '../adb.ts';
+import { adb, losses, shell } from '../adb.ts';
 
 import { asOneRun, flow, throughTheForm, type Flow, type Household } from './household.ts';
 import { around, fateOf, FIRST_AIM, steer, type Fate, type Held } from './kills.ts';
@@ -208,6 +208,7 @@ async function main(): Promise<number> {
   } finally {
     shell('cmd connectivity airplane-mode disable');
   }
+  console.log(losses());
   return right ? 0 : 1;
 }
 

@@ -1,6 +1,8 @@
 import { appOpen } from '@/services/app-open';
 import { collection, MARKS, median, type Mark } from '@/services/collection';
 
+import { tellDriver } from '../to-driver';
+
 import type { Section } from './sections';
 
 /** Of each, the newest that count. */
@@ -23,8 +25,7 @@ export const timingsSection: Section = {
 
   lines() {
     const taken = collection.timing.taken();
-    // eslint-disable-next-line no-console
-    for (const line of timingForLog(taken)) console.info(line);
+    timingForLog(taken).forEach(tellDriver);
     return Promise.resolve([
       { id: 'open', words: 'self_check.time_open', value: timeOf(appOpen.taken()), ok: null },
       ...MARKS.map((mark) => ({

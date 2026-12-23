@@ -10,6 +10,8 @@ import {
 } from '@/design-system/states/forced-state';
 import { devicePreferences, usePreference, type Appearance } from '@/storage/device-prefs';
 
+import { tellDriver } from '../to-driver';
+
 import { SCREENS } from './screens';
 
 /** The parts of a page's address. All of them are always given. */
@@ -67,7 +69,7 @@ export function CaptureScreen({ capture }: { capture: Capture }) {
   const Screen = SCREENS[capture.screen];
   if (Screen === undefined) return null;
   return (
-    <LayoutProbe page={captureName(shown, fontScale)}>
+    <LayoutProbe page={captureName(shown, fontScale)} tell={tellDriver}>
       <ForcedStateContext value={capture.state}>
         <Screen
           key={`${capture.screen}.${capture.state}.${capture.fixture}`}

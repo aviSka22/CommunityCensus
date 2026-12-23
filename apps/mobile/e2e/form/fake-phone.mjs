@@ -18,6 +18,8 @@ export const phone = existsSync(file)
       screen: 'home',
       /** Of the page that the app was last asked to open, while it runs. */
       address: null,
+      /** One address has gone astray. */
+      isAstray: false,
       /** Maestro's helper runs, and nobody else can read the screen. */
       helper: false,
       offline: false,

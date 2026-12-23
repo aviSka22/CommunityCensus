@@ -154,6 +154,7 @@ describe('what the phone says', () => {
 });
 
 describe('the driver, with a phone that is played', () => {
+  const LOST = 'fill goes astray';
   let folder = '';
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'form-'));
@@ -176,8 +177,8 @@ describe('the driver, with a phone that is played', () => {
           MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
           FAKE_PHONE: phone,
           FAKE_FAULT: fault,
-          // Only a page that never shows is waited for to the end.
-          FORM_PATIENCE_MS: fault === 'nothing shows' ? '300' : '30000',
+          // Only a page that never shows is waited for to the end, and a lost one for half of it.
+          FORM_PATIENCE_MS: { 'nothing shows': '300', [LOST]: '2000' }[fault] ?? '30000',
           FORM_DOUBLE_TAPS: '3',
           FORM_KILLS: '14',
           GITHUB_STEP_SUMMARY: summary,
@@ -239,6 +240,18 @@ describe('the driver, with a phone that is played', () => {
     },
     60_000,
   );
+
+  it('sends the same address again when the first went astray, and tells of it', () => {
+    const { status, summary, stdout, told } = run(['kill-during-save'], LOST);
+    expect(summary).toMatch(/- kill-during-save: 14 kills/);
+    expect(status).toBe(0);
+    const fills = told.filter((line) => line.includes('://fill?'));
+    expect(fills[1]).toBe(fills[0]);
+    expect(new Set(fills).size).toBe(fills.length - 1);
+    const [, link] = /'(.*)'/.exec(`${fills[0]}`) ?? [];
+    expect(stdout).toMatch(/\n1 of \d+ addresses were sent twice.*\n/);
+    expect(stdout).toContain(`\n- ${link}\n`);
+  }, 60_000);
 
   it('goes on after one that failed, and knows only its own flows', () => {
     const { status, summary } = run(['decline', 'kill-during-save'], 'stores a no');
