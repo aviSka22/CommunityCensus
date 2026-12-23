@@ -5,13 +5,14 @@ like any other. Unreadable is only what has no place in its column, and a family
 to be counted.
 """
 
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 
 from app.modules.sync.format1 import (
     ID,
     LARGEST_STORED,
     Answers,
+    NoReading,
     Person,
     Reading,
     Record1,
@@ -52,7 +53,7 @@ def _household(arrival: Arrival, record: Record1) -> HouseholdRow:
     answers = record.answers
     if answers.get("consent_count") != "yes":
         raise UnreadableRecord("answers.consent_count")
-    point, accuracy = _place_on_the_map(record)
+    point, accuracy, read_at, no_reading_because = _location(record)
     return HouseholdRow(
         id=arrival.record_id,
         reference=record.reference,
@@ -74,6 +75,8 @@ def _household(arrival: Arrival, record: Record1) -> HouseholdRow:
         land_band=_text(answers, "land"),
         location=point,
         location_accuracy=accuracy,
+        location_reason=no_reading_because,
+        location_at=read_at,
         collected_by=arrival.member_id,
         device_id=arrival.device_id,
         collected_at=record.saved_at,
@@ -115,12 +118,15 @@ def _person(arrival: Arrival, position: int, person: Person) -> PersonRow:
     )
 
 
-def _place_on_the_map(record: Record1) -> tuple[Point | None, int | None]:
-    """Without a reading both are empty. Its reason stays in the bytes until S15 has a column."""
-    reading = record.location
-    if not isinstance(reading, Reading):
-        return None, None
-    return Point(reading.lat_ud, reading.lon_ud), reading.accuracy_m
+def _location(
+    record: Record1,
+) -> tuple[Point, int, datetime, None] | tuple[None, None, None, str]:
+    """The reading with its accuracy and its time, or the reason why there is none."""
+    match record.location:
+        case Reading() as reading:
+            return Point(reading.lat_ud, reading.lon_ud), reading.accuracy_m, reading.at, None
+        case NoReading() as none:
+            return None, None, None, none.reason
 
 
 def _refused(code: str) -> UnreadableRecord:

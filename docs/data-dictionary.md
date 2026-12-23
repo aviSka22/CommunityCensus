@@ -2,7 +2,7 @@
 
 The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. "Places file" is the list of places that the app carries. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
-- Every time is stored with its zone and set by the server, except `collected_at` and `consent_at`, which are the phone's clock.
+- Every time is stored with its zone and set by the server, except `collected_at`, `consent_at` and `location_at`, which are the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
 - "Code" is a value from a coded list. Codes and area IDs in the register carry no foreign key: an unknown one is stored, never refused.
 - "Rights" are those of `census_app`, the login of the API and the worker. It holds no other right on any table.
@@ -14,7 +14,7 @@ The tables as built: what the migrations in `server/migrations/` make. Why they 
 | `census_release` | yes | Owns the schema and runs the migrations. Used by nothing else. |
 | `census_app` | yes | Reads and adds in every table; changes rows only where "Rights" says so. Never deletes, empties a table, or changes structure. |
 | `census_erasure` | no | Owns `erase_household`. |
-| `census_retention` | no | Owns `prune_byproducts`. May delete from `idempotency_key` and `job` only. |
+| `census_retention` | no | Owns `prune_byproducts`. May delete from `idempotency_key`, `job` and `already_counted_check` only. |
 
 None is a superuser. A later table gives `census_app` reading and adding by default; its migration names any further right.
 
@@ -130,8 +130,10 @@ Rights: SELECT, INSERT, UPDATE
 | `house_tenure` | text | yes | Code |
 | `house_type` | text | yes | Code |
 | `land_band` | text | yes | Code |
-| `location` | geometry(Point,4326) | yes | |
+| `location` | geometry(Point,4326) | yes | Where the family was met at home. Empty without a reading, as the accuracy and the time are |
 | `location_accuracy` | integer | yes | Metres |
+| `location_reason` | text | yes | Code: why there is no reading. Empty with one |
+| `location_at` | timestamp with time zone | yes | When the reading was taken |
 | `collected_by` | uuid | no | The collector: `member` |
 | `device_id` | uuid | no | The phone |
 | `organisation_id` | uuid | yes | |
@@ -218,7 +220,8 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 | `reference`, `form_version`, `flags`, `at_home` | The key of the same name; `at_home` is true for `yes` |
 | `district_id`, `taluk_id`, `hobli_id`, `village_id` | `place` |
 | `collected_at` | `saved_at` |
-| `location`, `location_accuracy` | `location`: microdegrees as a point, and metres. Empty when it gives a reason instead |
+| `location`, `location_accuracy`, `location_at` | `location`: microdegrees as a point, metres, and its time. Empty when it gives a reason instead |
+| `location_reason` | `location.reason`: `rule_off`, `no_reading`, `no_signal_indoors`, `permission_refused`, `entered_later` or `met_elsewhere` |
 | `sub_community`, `sub_community_other`, `head_name`, `mobile`, `income_band`, `house_type` | The answer under the same code |
 | `ration_card_type`, `house_tenure`, `land_band` | The answers `ration_card`, `house_ownership` and `land` |
 | `consent_at`, `consent_notice_version` | `consent`: its `at` and its `notice_version` |
@@ -239,7 +242,6 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 - The other columns stay empty. So does the column of a question that was not asked, or asked and not answered.
 - `data` in a version is the row itself: a key for every column, times in UTC, the point as GeoJSON. `jsonb_populate_record` makes the row again from it.
 - `consent_count` has no column, because no household stands here without its `yes`. The adult who answers, `respondent_person_id`, is recorded as consenting, as parent or guardian, for every member under 18 of the household too (master plan Part 9, "Children"). So there is one consent record for each household, and no mark for each child.
-- The reason for no reading, and the time of one, are in the bytes only, until S15 adds their columns.
 
 A record is **unreadable** when no such rows can be made of it. The code is the reason in the audit event `sync.unreadable`:
 
@@ -443,6 +445,23 @@ Rights: SELECT, INSERT
 | `legal_reviewed` | boolean | no | The lawyer has read it |
 | `created_at` | timestamp with time zone | no | |
 
+### `location_rule`
+
+Whether a phone looks for its location while a form is open. The state has one rule, and a district one of its own where the committee asked for it. A changed rule is a new row; the row before it stays, as `replaced`.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `area_id` | uuid | no | `area`: the state or a district. It has one `active` row at a time |
+| `rule` | text | no | `off`, `try`, or `required`: without a reading the collector says why. No rule ever stops a household from being saved |
+| `status` | text | no | `active`, then `replaced` |
+| `change_seq` | bigint | no | From `form_change_seq`, because a phone asks for changed versions and changed rules together |
+| `source_hash` | text | no | Hash of the rule file that said so |
+| `set_by` | text | no | The actor as the audit trail names it |
+| `set_at` | timestamp with time zone | no | |
+
 ## Places
 
 Where a family can live, in one list with one version. The files that it is made from are in [`data/reference/places/`](../data/reference/places/README.md), and only their loader writes here. Everything else asks `server/app/core/areas/`.
@@ -574,6 +593,8 @@ The file store and the nightly copy read two of them (S03): `files.link_seconds`
 
 The places have two (S14): `places_list_id`, which only the loader of the places changes (`base` until a list of hoblis, villages and wards is loaded), and `places_page_size` (500).
 
+S15 has two: `already_counted_daily_limit` (40), and `location_try_seconds` (60), which no route sends: the app has the number itself.
+
 A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
 
 ### `job`
@@ -632,6 +653,21 @@ Rights: SELECT, INSERT
 | `manifest_key` | text | yes | Where the manifest lies in the off-site store. Empty when none was written |
 | `detail` | jsonb | no | Codes and numbers only: the step that failed and its code, or the epoch, the highest ledger number and the size |
 
+### `already_counted_check`
+
+Each time a member asked whether a mobile number is on a household already (S15). The day's limit is counted from these rows, and a repeat is known by its ID. Added only, and pruned.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made by the phone for this one question |
+| `member_id` | uuid | no | `member` |
+| `device_id` | uuid | no | `device` |
+| `checked_at` | timestamp with time zone | no | |
+| `number_hash` | text | no | Keyed hash of the number, as `mobile_key` in `otp_code`. Never the number |
+| `counted` | boolean | no | What was answered |
+
 ## What the database itself refuses
 
 | Trigger | Table | Refuses |
@@ -651,12 +687,17 @@ Rights: SELECT, INSERT
 | `form_version_fixed_columns`, and the same for the other four | the table of that name | A change of any column but those named in "Columns that change" |
 | `form_version_moves_forwards` | `form_version` | Any step but `testing` to `published` or `withdrawn`, and `published` to `withdrawn` |
 | `option_stays_retired`, `sub_community_stays_retired` | the table of that name | A change of `retired_in_version` once it is set |
+| `location_rule_never_deleted` | `location_rule` | DELETE and TRUNCATE |
+| `location_rule_fixed_columns` | `location_rule` | A change of any column but `status` |
+| `location_rule_moves_forwards` | `location_rule` | Any step but `active` to `replaced` |
+| `already_counted_check_append_only` | `already_counted_check` | UPDATE and TRUNCATE |
+| `already_counted_check_only_pruned` | `already_counted_check` | Every DELETE, but that of a row over 7 days old by `census_retention` |
 | `area_never_deleted`, `area_alias_never_deleted` | the table of that name | DELETE and TRUNCATE |
 | `area_fixed_columns`, `area_alias_fixed_columns` | the table of that name | A change of any column but those named in "Columns that change", and the five of an area that a later stage writes: `lgd_code`, `kgis_code`, `shape`, `assembly_id` and `lok_sabha_id` |
 
 The triggers hold for every login, `census_release` included.
 
-Columns that change, in the five tables of the form and the two of the places. `census_app` may update these and no others:
+Columns that change, in the tables of the form, of its location rule and of the places. `census_app` may update these and no others:
 
 | Table | Columns |
 | --- | --- |
@@ -665,6 +706,7 @@ Columns that change, in the five tables of the form and the two of the places. `
 | `option` | `label_kn`, `label_en`, `retired_in_version`, `placeholder` |
 | `sub_community` | `name_kn`, `name_en`, `position`, `placeholder`, `retired_in_version` |
 | `consent_notice` | `kn_reviewed`, `legal_reviewed` |
+| `location_rule` | `status` |
 | `area` | `name_kn`, `name_en`, `key_kn`, `key_en`, `kn_review`, `source_code`, `status`, `retired_at`, `changed_in` |
 | `area_alias` | `status`, `changed_in` |
 
@@ -687,9 +729,9 @@ Neither may ever change: every stored entry is verified by it.
 | `job` | `done` or `failed` for over 30 days |
 | `push_send` | Last sent over 30 days ago (table from a later stage) |
 | `diagnostic_event` | Kinds `timing`, `session_health` and `measure`, over 90 days old (table from a later stage) |
-| `already_counted_check` | Over 7 days old (table from a later stage) |
+| `already_counted_check` | Over 7 days old |
 
-The stage that creates one of the last three grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
+The stage that creates one of the two that are still to come grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
 
 ## Places file
 
