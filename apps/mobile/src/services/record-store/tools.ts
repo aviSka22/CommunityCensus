@@ -1,7 +1,10 @@
 import type { Transaction } from '@/storage/database';
 import type { OpenMember } from '@/storage/member-files';
 
-/** A draft came, went or changed. A record came or changed its state. `saved` is told last. */
+/**
+ * A draft came, went or changed. A record came or changed its state. `saved`: a household waits to
+ * be sent, after a Save or because its change was given up. It is told last.
+ */
 export type Changed = 'drafts' | 'records' | 'saved';
 
 /** What every part of the record store works with. */

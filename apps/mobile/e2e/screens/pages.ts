@@ -123,6 +123,7 @@ export const PAGES: readonly Page[] = [
     ['home', ['ready'], 'sending'],
     ['home', ['ready'], 'sent'],
     ['home', ['ready'], 'failed'],
+    ['home', ['ready'], 'check-date'],
     ['home', ['ready'], 'sign-in'],
     ['low-space', ['ready'], 'default'],
     ['meeting', ['ready', 'offline'], 'new'],

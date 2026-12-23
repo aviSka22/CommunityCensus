@@ -58,7 +58,7 @@ describe('a run', () => {
     expect(await states()).toEqual(all(45, 'received'));
     const { receipts, status } = await rowsOf(member);
     expect(new Set(receipts.map(({ record_id }) => record_id))).toEqual(new Set(ids));
-    expect(status).toMatchObject({ last_sync_result: 'all_sent' });
+    expect(status).toMatchObject({ last_run_result: 'all_sent' });
     expect(index.of(ANNA).files).toMatchObject([{ waiting: 0 }]);
   });
 
@@ -153,7 +153,7 @@ describe('the answer for one household', () => {
     ]);
     const { receipts, status } = await rowsOf(member);
     expect(receipts).toHaveLength(1);
-    expect(status).toMatchObject({ last_sync_result: 'some_left' });
+    expect(status).toMatchObject({ last_run_result: 'some_left' });
     expect(status).not.toHaveProperty('failed_receipts');
     expect(await store.countWaiting()).toBe(1);
   });
@@ -310,7 +310,7 @@ describe('no answer, or none to this request', () => {
     expect(await attempts()).toEqual(Array(3).fill([code, 0]));
     const { receipts, status } = await rowsOf(member);
     expect(receipts).toEqual([]);
-    expect(status).toMatchObject({ last_sync_result: 'failed' });
+    expect(status).toMatchObject({ last_run_result: 'failed' });
 
     const good = new FakeServer();
     server.arriving = good.arriving;
@@ -462,7 +462,7 @@ describe('in whose name it is sent', () => {
     expect(ways(server)).toEqual(asked);
     expect(server.stored.size).toBe(0);
     expect(await states()).toEqual(all(3, 'saved'));
-    expect((await rowsOf(member)).status).toMatchObject({ last_sync_result: 'sign_in_needed' });
+    expect((await rowsOf(member)).status).toMatchObject({ last_run_result: 'sign_in_needed' });
   });
 
   it.each<Refusal>([

@@ -235,6 +235,7 @@
   "home.on_this_phone_one": "ಈ ಫೋನ್‌ನಲ್ಲಿ {{count}} ಕುಟುಂಬ ಇದೆ",
   "home.on_this_phone_other": "ಈ ಫೋನ್‌ನಲ್ಲಿ {{count}} ಕುಟುಂಬಗಳು ಇವೆ",
   "home.sync.all_sent": "ಎಲ್ಲವನ್ನೂ ಕಳುಹಿಸಲಾಗಿದೆ",
+  "home.sync.check_date": "ಈ ಫೋನ್‌ನ ದಿನಾಂಕ ಸರಿಯಾಗಿದೆಯೇ ನೋಡಿ",
   "home.sync.failed": "ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ.",
   "home.sync.failed_safe": "ನೀವು ಸೇರಿಸಿದ ಕುಟುಂಬಗಳ ಮಾಹಿತಿ ಈ ಫೋನ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿದೆ.",
   "home.sync.needs_network": "ಈಗ ಕಳುಹಿಸಲು ನೆಟ್‌ವರ್ಕ್ ಬೇಕು",

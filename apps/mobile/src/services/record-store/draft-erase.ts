@@ -79,15 +79,18 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
         await eraseDraft(transaction, draftId);
         return true;
       }),
-    discardChangeDraft: (recordId) =>
-      erasing(async (transaction) => {
+    async discardChangeDraft(recordId) {
+      await erasing(async (transaction) => {
         const draft = await draftIn(transaction, recordId);
         if (draft === null) return false;
         const records = await transaction.all('SELECT id FROM record WHERE id = ?', recordId);
         if (records.length === 0 || draft.baseRev === 0) throw new RecordStoreError('not_saved');
         await eraseDraft(transaction, recordId);
         return true;
-      }),
+      });
+      // The change held its household back, and nothing else would start its sending.
+      tell('saved');
+    },
     async eraseEmptyDraft(draftId) {
       let isGone = true;
       await erasing(async (transaction) => {

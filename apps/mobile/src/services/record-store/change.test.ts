@@ -4,7 +4,7 @@ import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 
 import { MoveRefused } from './moves';
 import type { Outgoing } from './sending';
-import type { RecordStore } from './store';
+import type { Changed, RecordStore } from './store';
 import {
   chance,
   fillIn,
@@ -386,6 +386,17 @@ describe('a change that is given up', () => {
     // Of a second tap.
     await store.discardChangeDraft(saved.recordId);
     expect(await holds(member)).toEqual(before);
+  });
+
+  it('says that its household waits again, for nothing else would start the sending', async () => {
+    const { store, saved } = await phoneWithOne();
+    await store.openChangeDraft(saved.recordId);
+    expect(await store.sending.pick(20)).toEqual([]);
+    const told: Changed[] = [];
+    store.subscribe((what) => told.push(what));
+    await store.discardChangeDraft(saved.recordId);
+    expect(told).toEqual(['drafts', 'saved']);
+    expect(await store.sending.pick(20)).toHaveLength(1);
   });
 
   it('is never a form of a household that was not saved, nor another change', async () => {

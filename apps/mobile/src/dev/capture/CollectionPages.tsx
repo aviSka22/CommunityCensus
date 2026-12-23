@@ -163,6 +163,7 @@ const at = (question: string, person: string | null = null) => ({ look: { at: qu
 const PROGRESS: Readonly<Record<string, Progress>> = {
   sending: { isSending: true, stopped: null },
   failed: { isSending: false, stopped: 'failed' },
+  'check-date': { isSending: false, stopped: 'certificate_date' },
   'sign-in': { isSending: false, stopped: 'sign_in_needed' },
 };
 

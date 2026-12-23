@@ -62,7 +62,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     ...createChanging(tools, inFlight, sha256),
     ...createRecords(database, sha256),
     ...status,
-    sending: createSending(tools, inFlight),
+    sending: createSending(tools, inFlight, sha256),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

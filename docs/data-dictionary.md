@@ -720,7 +720,7 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `key` | text | no | Primary key: one of the keys below |
-| `value` | text | no | |
+| `value` | text | no | Empty is the same as no row: no row is ever removed |
 
 | Key | Value |
 | --- | --- |
@@ -729,7 +729,12 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `last_sub_community` | The code that the household saved last gave as its sub-community. It is written in the transaction of that Save, and stands first in the list of the next form (S12) |
 | `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
 | `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
-| `last_sync_at`, `last_sync_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |
+| `last_run_at`, `last_run_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed`, `certificate_date` (no connection could be made, and the phone's date is wrong) or `failed` (S09 as `last_sync_*`, S16) |
+| `batch_size` | How many households the next request may hold: 1, 2, 5, 10 or 20. Not there means 20 (S16) |
+| `wait_step`, `next_run_at` | How many runs in a row came to nothing, and when the next one starts by itself, on the phone's clock (S16) |
+| `sync_paused` | Why sending waits: `server_busy`, `no_network`, `certificate_date` or `sign_in`. Not there while it does not (S16) |
+| `sending_on_credential` | The server's word on why this member's session is over. Until the member signs in again, their households go on the upload credential (S16) |
+| `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
 
 ### Phone: `sync_attempt`
 
@@ -741,7 +746,7 @@ One row per household that was tried (S09). Bookkeeping only: it never says that
 | `attempts` | integer | no | How often it was in a request that came to an end |
 | `consecutive_failures` | integer | no | How often in a row the server's answer was of no use for this household alone. A busy server and a request without an answer count against no household |
 | `last_attempt_at` | text | no | |
-| `next_attempt_at` | text | yes | Used from S16 |
+| `next_attempt_at` | text | yes | Only for a household that is stuck: not before this time, an hour after its last failure (S16) |
 | `last_answer` | text | no | The server's code for the household, the receipt check that failed, or why the whole request had no answer |
 
 ### Phone: `form_definition`

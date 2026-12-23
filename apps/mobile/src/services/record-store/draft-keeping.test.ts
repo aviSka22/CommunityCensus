@@ -72,6 +72,7 @@ const OTHERS: Readonly<Record<string, Call>> = {
   subscribe: (store) => store.subscribe(() => undefined)(),
   'sending.pick': (store) => store.sending.pick(20),
   'sending.letGo': (store, { saved }) => store.sending.letGo([saved]),
+  'sending.isWhole': (store, { saved }) => store.sending.isWhole(saved),
   'sending.known': (store, { saved }) => store.sending.known(saved.recordId),
   'sending.keep': (store, { saved }) =>
     store.sending.keep(
@@ -91,6 +92,9 @@ const OTHERS: Readonly<Record<string, Call>> = {
     store.sending.noteFailure([saved.recordId], { code: 'busy', countsAgainstIt: true }),
   'sending.noteRequest': (store) => store.sending.noteRequest(),
   'sending.noteRun': (store) => store.sending.noteRun('all_sent'),
+  'sending.nextDue': (store) => store.sending.nextDue(),
+  'sending.notes': (store) => store.sending.notes(),
+  'sending.note': (store) => store.sending.note({ batch_size: '5' }),
 };
 
 /** Three forms at different points, one that is worked on, and a saved household. */

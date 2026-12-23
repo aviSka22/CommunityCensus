@@ -5,7 +5,7 @@ export interface Progress {
   /** Households of the member are in a request now. */
   readonly isSending: boolean;
   /** Why the last run left households behind, where that is something to tell. */
-  readonly stopped: 'sign_in_needed' | 'failed' | null;
+  readonly stopped: 'sign_in_needed' | 'certificate_date' | 'failed' | null;
 }
 
 /** For one member: how it went with another's households is nothing that they are shown. */

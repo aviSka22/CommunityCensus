@@ -1,16 +1,31 @@
-import type { Transaction } from '@/storage/database';
+import type { Sha256 } from '@/storage/ports';
 
+import { anHourAfter, createAttempts, type Failure } from './attempts';
+import { hashOf } from './hash';
 import type { InFlight } from './in-flight';
 import { applyMove } from './moves';
 import { readStatus, writeStatus } from './phone-status';
 import type { StoreTools } from './tools';
 import type { Revision, RevisionHash, VerifiedReceipt } from './types';
 
+export type { Failure } from './attempts';
+
 /** A household on its way: its newest revision, in the very bytes of Save. */
 export type Outgoing = Pick<Revision, 'recordId' | 'rev' | 'hash' | 'bytes'>;
 
-/** How a run that found something to send ended. */
-export type Ending = 'all_sent' | 'some_left' | 'sign_in_needed' | 'failed';
+/** What a request may hold beside a number of households, and what it leaves out. */
+export interface Limits {
+  /** The most bytes of all households together. One household always goes, however large. */
+  readonly bytes?: number;
+  /** Those that this run has tried. Each is tried once in a run (PA-51). */
+  readonly except?: ReadonlySet<string>;
+}
+
+/**
+ * How a run that found something to send ended. `certificate_date`: no connection could be made,
+ * and the date of this phone is wrong (PA-51).
+ */
+export type Ending = 'all_sent' | 'some_left' | 'sign_in_needed' | 'failed' | 'certificate_date';
 
 /** What the server said beside the receipt. The signature does not cover it. */
 export interface Taken {
@@ -20,22 +35,29 @@ export interface Taken {
   readonly holdReason: string | null;
 }
 
-export interface Failure {
-  /** The server's code, the check that failed, or why there was no answer. */
-  readonly code: string;
-  /** Not where the server was busy, or the whole request came to nothing. */
-  readonly countsAgainstIt: boolean;
-  /** A receipt came, and failed a check. */
-  readonly isReceipt?: boolean;
-}
+/** What the engine knows beyond one run. Each is a row of `phone_status` (docs/data-dictionary.md). */
+export type Noted =
+  | 'batch_size'
+  | 'wait_step'
+  | 'next_run_at'
+  | 'sync_paused'
+  | 'last_run_at'
+  | 'last_run_result'
+  | 'app_left_at'
+  | 'last_checkin_at'
+  | 'sending_on_credential';
+export type Notes = Readonly<Partial<Record<Noted, string>>>;
 
 /** What the sender alone reads and writes of a member's households. */
 export interface Sending {
   /**
-   * The oldest that wait, without those of which a change is open. From here on they are in flight,
-   * until `letGo`. Nothing is written down: on the storage they stay Saved.
+   * The oldest that wait, without those of which a change is open and the stuck ones before their
+   * hour. From here on they are in flight, until `letGo`. Nothing is written down: on the storage
+   * they stay Saved.
    */
-  pick(most: number): Promise<readonly Outgoing[]>;
+  pick(most: number, limits?: Limits): Promise<readonly Outgoing[]>;
+  /** Whether its bytes are still the ones that Save wrote. Damaged ones are never sent. */
+  isWhole(outgoing: Outgoing): Promise<boolean>;
   /** Their request is over, however it ended. */
   letGo(outgoing: readonly Outgoing[]): void;
   /** Whether a household is in a request, and when it is in none any more. */
@@ -52,60 +74,89 @@ export interface Sending {
   /** After every request, for those who count and show the households. */
   noteRequest(): Promise<void>;
   noteRun(ending: Ending): Promise<void>;
+  /** When the first of those that are stuck may be tried again. Null where none waits for it. */
+  nextDue(): Promise<string | null>;
+  /** What the engine has written down here. */
+  notes(): Promise<Notes>;
+  /** Null takes a note away. */
+  note(notes: Readonly<Partial<Record<Noted, string | null>>>): Promise<void>;
 }
 
-/** What an attempt does to the row of failures of one household. */
-const ENDS_IT = [0, 0] as const;
-const LEAVES_IT = [1, 0] as const;
-const ADDS_ONE = [1, 1] as const;
+const NOTED: Readonly<Record<Noted, true>> = {
+  batch_size: true,
+  wait_step: true,
+  next_run_at: true,
+  sync_paused: true,
+  last_run_at: true,
+  last_run_result: true,
+  app_left_at: true,
+  last_checkin_at: true,
+  sending_on_credential: true,
+};
+
+/** Saved, and no change of it is open. The rows of `record` are in the order of the first Saves. */
+const WAITS = `record.state = 'saved'
+  AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)`;
+/**
+ * A time more than an hour ahead was written before the phone's clock went back, and holds nothing.
+ */
+const BEFORE_ITS_HOUR = `record.stuck = 1 AND EXISTS (SELECT 1 FROM sync_attempt
+  WHERE sync_attempt.record_id = record.id AND next_attempt_at > ? AND next_attempt_at <= ?)`;
+
+/** What waits, and how large each one is: SQLite knows that without reading the bytes. */
+const waiting = (where: string) => `SELECT record.id AS recordId, record.latest_rev AS rev,
+    length(revision.bytes) AS size
+  FROM record JOIN revision
+    ON revision.record_id = record.id AND revision.rev = record.latest_rev
+  WHERE ${where} ORDER BY record.first_saved_at, record.rowid LIMIT ?`;
+const REVISION =
+  'SELECT record_id AS recordId, rev, hash, bytes FROM revision WHERE record_id = ? AND rev = ?';
+
+interface Waiting {
+  readonly recordId: string;
+  readonly rev: number;
+  readonly size: number;
+}
+
+/** The first of them, up to the limits. */
+function fitting(rows: readonly Waiting[], most: number, { bytes, except }: Limits) {
+  const chosen: Waiting[] = [];
+  let left = bytes ?? Infinity;
+  for (const one of rows) {
+    if (except?.has(one.recordId) === true) continue;
+    left -= one.size;
+    if (chosen.length === most || (chosen.length > 0 && left < 0)) break;
+    chosen.push(one);
+  }
+  return chosen;
+}
 
 export function createSending(
   { member, now, write, tell }: StoreTools,
   inFlight: InFlight,
+  sha256: Sha256,
 ): Sending {
   const { database } = member;
+  const attempts = createAttempts({ member, now });
 
-  async function noteAttempt(
-    transaction: Transaction,
-    recordId: string,
-    answer: string,
-    [kept, added]: readonly [number, number],
-  ): Promise<void> {
-    // The file of a phone where the change of structure failed still sends its households.
-    if (member.structure < 2) return;
-    await transaction.run(
-      `INSERT INTO sync_attempt
-         (record_id, attempts, consecutive_failures, last_attempt_at, last_answer)
-       VALUES (?, 1, ?, ?, ?)
-       ON CONFLICT (record_id) DO UPDATE SET
-         attempts = attempts + 1,
-         consecutive_failures = consecutive_failures * ? + excluded.consecutive_failures,
-         last_attempt_at = excluded.last_attempt_at,
-         last_answer = excluded.last_answer`,
-      recordId,
-      added,
-      now(),
-      answer,
-      kept,
-    );
-  }
+  const untilItsHour = () => [now(), anHourAfter(now())] as const;
 
   return {
-    async pick(most) {
+    async pick(most, limits = {}) {
+      const { canCount } = attempts;
+      const where = canCount ? `${WAITS} AND NOT (${BEFORE_ITS_HOUR})` : WAITS;
+      const asked = most + (limits.except?.size ?? 0);
       let taken: readonly string[] = [];
       try {
         // It writes nothing. But a change opens in a turn of its own, so in none of its moments is
         // a household both on its way and open to be changed.
         return await write(async (transaction) => {
-          const outgoing = await transaction.all<Outgoing>(
-            `SELECT record.id AS recordId, revision.rev, revision.hash, revision.bytes
-             FROM record JOIN revision
-               ON revision.record_id = record.id AND revision.rev = record.latest_rev
-             WHERE record.state = 'saved'
-               AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)
-             ORDER BY record.first_saved_at, record.rowid LIMIT ?`,
-            most,
-          );
+          const values = canCount ? [...untilItsHour(), asked] : [asked];
+          const rows = await transaction.all<Waiting>(waiting(where), ...values);
+          const outgoing: Outgoing[] = [];
+          for (const { recordId, rev } of fitting(rows, most, limits)) {
+            outgoing.push(...(await transaction.all<Outgoing>(REVISION, recordId, rev)));
+          }
           taken = outgoing.map(({ recordId }) => recordId);
           inFlight.take(taken);
           return outgoing;
@@ -115,6 +166,7 @@ export function createSending(
         throw error;
       }
     },
+    isWhole: async ({ bytes, hash }) => (await hashOf(sha256, bytes)) === hash,
     letGo: (outgoing) => inFlight.letGo(outgoing.map(({ recordId }) => recordId)),
     inFlight,
 
@@ -163,19 +215,11 @@ export function createSending(
           receipt.rev < record.latestRev ? 1 : 0,
           receipt.record_id,
         );
-        await noteAttempt(transaction, receipt.record_id, answer, ENDS_IT);
+        await attempts.success(transaction, receipt.record_id, answer);
       }),
 
-    async noteFailure(recordIds, { code, countsAgainstIt, isReceipt = false }) {
-      await write(async (transaction) => {
-        for (const recordId of recordIds) {
-          await noteAttempt(transaction, recordId, code, countsAgainstIt ? ADDS_ONE : LEAVES_IT);
-        }
-        if (!isReceipt) return;
-        const failed = Number((await readStatus(transaction, 'failed_receipts')) ?? 0);
-        await writeStatus(transaction, 'failed_receipts', String(failed + recordIds.length));
-      });
-    },
+    noteFailure: (recordIds, failure) =>
+      write((transaction) => attempts.failure(transaction, recordIds, failure)),
 
     async noteRequest() {
       // Only a count for other members' eyes. It is counted again at the next start.
@@ -185,8 +229,35 @@ export function createSending(
 
     noteRun: (ending) =>
       write(async (transaction) => {
-        await writeStatus(transaction, 'last_sync_at', now());
-        await writeStatus(transaction, 'last_sync_result', ending);
+        await writeStatus(transaction, 'last_run_at', now());
+        await writeStatus(transaction, 'last_run_result', ending);
+      }),
+
+    async nextDue() {
+      if (!attempts.canCount) return null;
+      const [first] = await database.all<{ due: string | null }>(
+        `SELECT min(next_attempt_at) AS due FROM sync_attempt
+         JOIN record ON record.id = sync_attempt.record_id
+         WHERE ${WAITS} AND record.stuck = 1 AND next_attempt_at > ? AND next_attempt_at <= ?`,
+        ...untilItsHour(),
+      );
+      return first?.due ?? null;
+    },
+
+    async notes() {
+      const rows = await database.all<{ key: string; value: string }>(
+        "SELECT key, value FROM phone_status WHERE value <> ''",
+      );
+      return Object.fromEntries(
+        rows.filter(({ key }) => key in NOTED).map(({ key, value }) => [key, value]),
+      );
+    },
+    note: (notes) =>
+      write(async (transaction) => {
+        // No row of a member's file is ever removed, so what is taken away stands there empty.
+        for (const [key, value] of Object.entries(notes)) {
+          await writeStatus(transaction, key, value ?? '');
+        }
       }),
   };
 }

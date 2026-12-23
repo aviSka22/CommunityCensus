@@ -36,11 +36,12 @@ export function SyncStatus(props: SyncStatusProps) {
     );
   }
   // With no network the strip says why, and there is nothing to try.
-  if (progress.stopped === 'failed' && !offline) {
+  if (progress.stopped !== null && !offline) {
+    const isDate = progress.stopped === 'certificate_date';
     return (
       <Banner
         kind="error"
-        words="home.sync.failed"
+        words={isDate ? 'home.sync.check_date' : 'home.sync.failed'}
         detail="home.sync.failed_safe"
         action={{ words: 'common.try_again', onPress: onSync }}
         testID="sync-status"

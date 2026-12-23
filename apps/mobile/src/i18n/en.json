@@ -235,6 +235,7 @@
   "home.on_this_phone_one": "{{count}} family on this phone",
   "home.on_this_phone_other": "{{count}} families on this phone",
   "home.sync.all_sent": "All sent",
+  "home.sync.check_date": "Check the date on this phone",
   "home.sync.failed": "Could not send.",
   "home.sync.failed_safe": "Your families are safe on this phone.",
   "home.sync.needs_network": "Sync now needs network",
