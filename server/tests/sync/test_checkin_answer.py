@@ -389,6 +389,20 @@ def test_each_platform_has_its_own_lowest_build(sync_world: SyncWorld, platform:
         assert told == ((321, True) if asking == platform else (0, False))
 
 
+def fetched_forms(phone: Sender, since: int) -> tuple[int, list[int], list[str]]:
+    """The marker with which the route of the form answers, the versions and the location rules."""
+    page = phone.world.client.get(
+        "/v1/reference/forms", params={"since": since}, headers=phone.session
+    )
+    assert page.status_code == 200, page.text
+    body = page.json()
+    return (
+        body["marker"],
+        [version["version_no"] for version in body["versions"]],
+        [rule["rule"] for rule in body["location_rules"]],
+    )
+
+
 def test_the_marker_of_the_form_differs_only_when_there_is_something_to_fetch(
     sync_world: SyncWorld,
 ) -> None:
@@ -404,12 +418,8 @@ def test_the_marker_of_the_form_differs_only_when_there_is_something_to_fetch(
         return int(answer["reference"]["forms_marker"])
 
     def fetched(phone: Sender, since: int) -> tuple[int, list[int]]:
-        page = sync_world.client.get(
-            "/v1/reference/forms", params={"since": since}, headers=phone.session
-        )
-        assert page.status_code == 200, page.text
-        body = page.json()
-        return body["marker"], [version["version_no"] for version in body["versions"]]
+        marker, versions, _rules = fetched_forms(phone, since)
+        return marker, versions
 
     first, _ = fetched(outside, 0)
     assert (told(outside, 0), told(outside, first), told(tester, first)) == (first,) * 3
@@ -435,6 +445,34 @@ def test_the_marker_of_the_form_differs_only_when_there_is_something_to_fetch(
         (newest + 2, []),
     )
     assert told(outside, newest + 2) == newest + 2
+
+
+def test_after_a_restore_a_phone_begins_again_with_the_form(sync_world: SyncWorld) -> None:
+    """What changes after it has the numbers that the phone knows from what was lost, and nothing
+    in an answer can show that. So a phone takes its own number back to 0 with each new epoch.
+    """
+    phone, forms = sync_world.senders[0], Forms(sync_world.engine)
+    forms.load_places()
+    (in_the_copy,) = sync_world.one("SELECT last_value FROM form_change_seq")
+    forms.load(VERSION_2)
+    forms.publish(2)
+    known, _, _ = fetched_forms(phone, in_the_copy)
+
+    sync_world.without_guards(
+        "DELETE FROM form_version WHERE version_no = 2",
+        "SELECT setval('form_change_seq', %(last)s)",
+        last=in_the_copy,
+    )
+    sync_world.raise_epoch(floor=0)
+    forms.apply_rules(location_rules("off"))
+    forms.apply_rules(location_rules("required"))
+
+    def told(marker: int) -> int:
+        answer = phone.check_in(markers=markers(forms=marker))
+        return int(answer["reference"]["forms_marker"])
+
+    assert (told(known), fetched_forms(phone, known)) == (known, (known, [], []))
+    assert (told(0), fetched_forms(phone, 0)) == (known, (known, [1], ["required"]))
 
 
 def test_after_a_restore_a_phone_keeps_its_places_and_misses_none(sync_world: SyncWorld) -> None:
