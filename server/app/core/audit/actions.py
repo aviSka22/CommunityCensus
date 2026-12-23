@@ -93,6 +93,7 @@ _ACTIONS = (
     # A phone showed the receipt of an entry of this epoch that the server does not have.
     Action("ledger.behind_phone", {"ledger_no": Kind.NUMBER, "ledger_epoch": Kind.NUMBER}),
     Action("member.created"),
+    Action("member.language_changed", {"from": Kind.CODE, "to": Kind.CODE}),
     Action("ops.used", {"command": Kind.CODE}),
     Action("otp.failed", {"number": Kind.KEYED_HASH}),
     Action("otp.refused", {"number": Kind.KEYED_HASH}),

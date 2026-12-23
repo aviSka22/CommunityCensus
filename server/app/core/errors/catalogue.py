@@ -140,6 +140,12 @@ _ENTRIES = (
         en="This list could not be shown. Please try again.",
     ),
     ErrorEntry(
+        code="bad_language",
+        status=422,
+        kn="ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್ ಆಯ್ಕೆಮಾಡಿ.",
+        en="Choose Kannada or English.",
+    ),
+    ErrorEntry(
         code="code_wrong",
         status=422,
         kn="ಈ ಕೋಡ್ ಸರಿಯಾಗಿಲ್ಲ. ಎಸ್ಎಂಎಸ್ ನೋಡಿ ಮತ್ತೆ ಬರೆಯಿರಿ.",
