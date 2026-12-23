@@ -477,6 +477,9 @@ describe('leaving and coming back', () => {
     // From Saved the next form opens at once: nobody goes through the list for each family.
     expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
     expect(await stored()).toEqual({ drafts: 2, records: 1 });
+    // Each of the six taps was timed until what it opened stood there, and that can be the list.
+    await act(() => jest.advanceTimersByTimeAsync(50));
+    expect(running.collection.timing.taken().add_household).toHaveLength(6);
   });
 
   it('takes an unfinished family off the phone when its member says so twice', async () => {
