@@ -38,9 +38,15 @@ export function createCollection(parts: CollectionParts): Collection {
   );
   const duplicates = createDuplicates(desk, pass);
 
+  /** A tap that leads to another page, and is timed from here on. */
+  const onward = (lead: () => Promise<void>): Promise<void> =>
+    desk.alone(async () => {
+      timing.begin('step');
+      await lead();
+    });
+
   async function moveTo(page: Page, look: QuestionAt | null, isChanging: boolean): Promise<void> {
     const { form } = desk;
-    timing.begin('step');
     // A change leaves the draft at Review: that is where it opens again.
     const step = isChanging ? 'review' : page;
     desk.keep(async (records, draftId) => {
@@ -67,14 +73,14 @@ export function createCollection(parts: CollectionParts): Collection {
       set({ isAsking: false });
       return next();
     }
-    await desk.alone(async () => {
+    await onward(async () => {
       // The remembered place counts from here: the member has seen it and went on. So does its
       // rule, which the server may have changed since the page was opened.
       if (page === 'place') {
         keepPlace(desk);
         followRule();
       }
-      if (page === 'household' && (await duplicates.stops('next'))) return;
+      if (page === 'household' && (await duplicates.stops('next'))) return timing.forget();
       await goOn();
     });
   }
@@ -140,7 +146,7 @@ export function createCollection(parts: CollectionParts): Collection {
     async passDuplicate() {
       if (desk.isBusy()) return;
       const asked = duplicates.pass();
-      if (asked === 'next') await desk.alone(goOn);
+      if (asked === 'next') await onward(goOn);
       if (asked === 'save') {
         duplicates.turnBack();
         await reviewing.save();
@@ -157,7 +163,7 @@ export function createCollection(parts: CollectionParts): Collection {
       if (stage === 'declining' && trouble === null) return turnBack();
       const before = isChanging ? 'review' : neighbours(page, state()).before;
       const isLast = stage !== 'form' || trouble !== null || before === null;
-      void desk.alone(() => (isLast ? close() : moveTo(before, null, false)));
+      void (isLast ? desk.alone(close) : onward(() => moveTo(before, null, false)));
     },
 
     async tryAgain() {

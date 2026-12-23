@@ -71,6 +71,16 @@ function isThisFamily(persons: readonly DraftPerson[], { answers, people }: Give
   );
 }
 
+/**
+ * After a restart of the app Save asks once more about a family that is on the phone twice. The
+ * households of the fixtures come again and again, and each is another family.
+ */
+async function passAgain(form: Collection): Promise<void> {
+  form.change('household', 'mobile');
+  await form.next();
+  if (form.state().stage === 'duplicate') await form.passDuplicate();
+}
+
 /** Where the form is left: with the cards filled in, or with nothing to do but Save. */
 export type Until = 'members' | 'review';
 
@@ -105,7 +115,10 @@ export async function fillForm(
   // An unfinished household stands in the list, the newest first.
   const [newest] = form.state().drafts;
   if (newest !== undefined) await form.resume(newest.id);
-  if (form.state().page === 'review') return isThis() ? 'kept' : 'other';
+  if (form.state().page === 'review') {
+    if (isThis()) await passAgain(form);
+    return isThis() ? 'kept' : 'other';
+  }
 
   const give = (given: Answers, person: string | null = null) => {
     for (const [code, answer] of Object.entries(given)) {
@@ -130,7 +143,6 @@ export async function fillForm(
     page = form.state().page;
     on[page]?.();
     if (page !== until) await form.next();
-    // The households of the fixtures come again and again, and each is another family.
     if (form.state().stage === 'duplicate') await form.passDuplicate();
   }
   return isThis() ? 'filled' : 'other';

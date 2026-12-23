@@ -78,6 +78,25 @@ describe('a family that is on this phone already', () => {
     expect((await lastSaved(store)).flags).toEqual(flags);
   });
 
+  it('is looked for within the time of the step, and the page that asks is timed as none', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await saveOne(app);
+    await atHousehold(app);
+    const did: string[] = [];
+    const look = store.phoneMatches;
+    jest.spyOn(flow.timing, 'begin').mockImplementation((mark) => void did.push(mark));
+    jest.spyOn(flow.timing, 'forget').mockImplementation(() => void did.push('forgotten'));
+    jest.spyOn(store, 'phoneMatches').mockImplementation((draft) => {
+      did.push('looked');
+      return look(draft);
+    });
+    await flow.next();
+    expect(did.splice(0)).toEqual(['step', 'looked', 'forgotten']);
+    await flow.passDuplicate();
+    expect(did).toEqual(['step']);
+  });
+
   it('is shown where it is still a draft, in another village', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow, store } = app;

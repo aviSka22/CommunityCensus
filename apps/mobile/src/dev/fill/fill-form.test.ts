@@ -81,6 +81,22 @@ describe('the form that is filled for the flows', () => {
     expect(await again(4)).toBe('kept');
   });
 
+  it('can be saved after a restart, also where the same family is on the phone', async () => {
+    const phone = new PhoneFolder();
+    const fill = async () => {
+      const { store, flow, places } = await appWithVillages(phone);
+      return { store, flow, filled: await fillForm(flow, places, givenHousehold(4)) };
+    };
+    const first = await fill();
+    await first.flow.save();
+    expect((await fill()).filled).toBe('filled');
+    const { store, flow, filled } = await fill();
+    expect(filled).toBe('kept');
+    await flow.save();
+    expect(flow.state().stage).toBe('saved');
+    expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
+  });
+
   it('takes a family of five, and saves what each of them answered', async () => {
     const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
     expect(await fillForm(form, places, family('family-of-five'))).toBe('filled');
