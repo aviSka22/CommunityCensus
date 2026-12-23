@@ -246,7 +246,7 @@ describe('the cards', () => {
       .queryAll(({ props }) => typeof props['onClick'] === 'function' || 'onChangeText' in props)
       .map(({ props }) => String(props['accessibilityLabel']));
     expect(names).toEqual([
-      ...['Back', 'Help', 'How many people in the family?'],
+      ...['Back', 'Help', 'Location, Off', 'How many people in the family?'],
       `${HEAD}, Head of the family, not complete yet`,
       `${SECOND}, not complete yet`,
       ...['Name', 'Relation to the head of the family', 'Female', 'Male', 'Other'],

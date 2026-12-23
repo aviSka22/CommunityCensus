@@ -3,6 +3,7 @@ import { STATE_ID } from '@/services/location/rule';
 import { TRY_SECONDS } from '@/services/location/service';
 import { fixOf } from '@/services/location/testing';
 import { chainOf } from '@/services/places/testing';
+import { openStoreOn } from '@/services/record-store/testing';
 import type { DraftLocation, LocationRule, Reading } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
@@ -255,6 +256,34 @@ describe('a form that comes back', () => {
     const later = await openedAgain(phone.twin(), { [STATE_ID]: 'required' });
     expect(shown(later)).toEqual({ rule: 'required', reading: reading(77), state: 'found' });
     expect(later.phoneLocation.wanted).toEqual([]);
+  });
+
+  it('never looks where it is the change of a saved household: the member may be anywhere', async () => {
+    const phone = new PhoneFolder();
+    const app = await appAt('household', {}, phone);
+    await app.flow.close();
+    // No screen of this build begins one yet (S16).
+    const { member } = await openStoreOn(phone);
+    await member.database.write((to) => to.run('UPDATE draft SET base_rev = 1'));
+    const later = await openedAgain(phone);
+    expect(later.flow.state()).toMatchObject({ stage: 'form', page: 'household' });
+    later.flow.lookAgain();
+    later.flow.inFront(false);
+    later.flow.inFront(true);
+    await quiet();
+    expect(later.phoneLocation.wanted).toEqual([]);
+    expect(await kept(later)).toEqual({ rule: 'try', reading: null, state: 'trying' });
+  });
+
+  it('forgets what was found where the family is met somewhere else after all', async () => {
+    const app = await appAt('household');
+    await give(app, 40);
+    expect(await kept(app)).toMatchObject({ reading: { accuracy_m: 40 } });
+    app.flow.change('meeting', 'at_home');
+    app.flow.meetAt('no');
+    await quiet();
+    expect([shown(app), await kept(app)]).toEqual([null, null]);
+    expect(looks(app)).toEqual({ attempts: 1, listeners: 0 });
   });
 
   it('looks for one that an app before this stage has begun', async () => {
