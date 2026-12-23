@@ -84,3 +84,5 @@ class Changes:
     aliases: tuple[Alias, ...] = ()
     # The last row of the page, when there are more behind it.
     next_after: Cursor | None = None
+    # The list that was loaded when they were read. None without a row.
+    list_id: str | None = None

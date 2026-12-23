@@ -297,17 +297,20 @@ def test_30000_places_come_in_pages_with_no_gap_and_no_repeat(
     # The version and the page, for each of them.
     assert len(asked) == 2 * -(-len(found) // 500)
 
-    # Every page is read from the two indexes, as far as it goes and in their order.
+    # The version is at the end of the two indexes. Every page is read from them, as far as it goes
+    # and in their order.
     with psycopg.connect(database.admin, autocommit=True) as admin:
         admin.execute("ANALYZE area")
         admin.execute("ANALYZE area_alias")
-        for statement, parameters in (asked[1], asked[-1]):
+        version, *pages = asked[0], asked[1], asked[-1]
+        for statement, parameters in (version, *pages):
             plan = " ".join(
                 line for (line,) in admin.execute(f"EXPLAIN {statement}", parameters).fetchall()
             )
-            assert "Index Scan using area_changed_idx" in plan
-            assert "Index Scan using area_alias_changed_idx" in plan
-            assert "Seq Scan" not in plan
+            way = "Index Only Scan Backward" if statement == version[0] else "Index Scan"
+            assert f"{way} using area_changed_idx" in plan
+            assert f"{way} using area_alias_changed_idx" in plan
+            assert "Seq Scan on area" not in plan
             assert "Sort  (" not in plan
 
 
@@ -351,6 +354,29 @@ def test_a_load_in_the_middle_of_a_page_loses_no_row(
     phone.catch_up()
     assert phone.version == 3
     assert phone.rows == as_told(second)
+
+
+def test_another_list_in_the_middle_of_a_page_is_told_as_such(
+    phone: Phone, places: Places, standard_error: ErrorBodyCheck
+) -> None:
+    """Its rows retire every village that the phone has, and they are not for this phone."""
+    places.load(PLACES)
+    phone.catch_up()
+    renamed = with_changes(PLACES, replace(VILLAGE, name_en="Sample first"))
+    places.load(renamed)
+    fixed = [area for area in PLACES.areas if area.level in ("state", "district", "taluk")]
+    other = with_changes(PlaceList("synthetic-8", renamed.areas, PLACES.aliases), *fixed)
+    other = PlaceList(other.id, other.areas[: len(fixed)], other.aliases)
+
+    def load(looks: int) -> None:
+        if looks == 1:
+            assert places.load(other).retired == len(PLACES.areas) - len(fixed)
+
+    with statements(phone.client, then=load) as asked:
+        answer = phone.ask()
+    assert len(asked) == 2
+    assert answer.status_code == 409
+    assert standard_error(answer.json())["code"] == "list_mismatch"
 
 
 @pytest.mark.parametrize("since", ["-1", "x", "", "1.5", "0x1", "2", "9223372036854775808", "0;1"])

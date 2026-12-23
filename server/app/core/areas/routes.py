@@ -116,6 +116,9 @@ def changed_places(
         # next time; the other way round the phone would have the version and not the rows.
         most = limit or request.app.state.config_table.integer(_PAGE.name)
         page = changes_after(db, cursor, most)
+        if page.list_id not in (None, list_id):
+            # Another list was loaded in between, and retired every village that the phone has.
+            raise ApiError("list_mismatch")
     return PlaceChanges(
         list_id=here.list_id,
         version=here.version,
