@@ -80,12 +80,14 @@ export function createOpening(desk: Desk): Opening {
     }
 
     try {
-      const { draft, definition } = begun ?? (await newIn(records));
+      const left = begun?.draft;
       // The place of the last household is offered up to its own page. Behind that one a draft
       // without a place has none: another one was half chosen when the form was left.
-      const isOffered = !isBehind(pageLeft(draft), 'place');
-      const place = draft.place ?? (isOffered ? await remembered(records) : null);
+      const isOffered = left === undefined || !isBehind(pageLeft(left), 'place');
+      const place = left?.place ?? (isOffered ? await remembered(records) : null);
       const lastSubCommunity = await records.lastSubCommunity();
+      // Made last, so that none is left behind where something else cannot be read.
+      const { draft, definition } = begun ?? (await newIn(records));
       if (isLeft()) return set(CLOSED);
       const { recordId: draftId, baseRev, atHome, answers, persons, presets } = draft;
       const headId = random.uuid();

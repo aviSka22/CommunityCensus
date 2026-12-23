@@ -296,7 +296,7 @@ describe('a family that has said No', () => {
     expect(await keptOn(phone)).toEqual(ALL_GONE);
   });
 
-  it('stays where that answer cannot be written, and the notice says so', async () => {
+  it('stays while neither can be written, and goes when Confirm is tried again', async () => {
     const { flow, phone } = await refused();
     const before = await keptOn(phone);
     phone.fault = FULL;
@@ -304,9 +304,13 @@ describe('a family that has said No', () => {
     const going = flow.next();
     await flow.decline(HERE.village_id);
     await going;
-    const trouble = { at: 'answer', isFull: true };
-    expect(flow.state()).toMatchObject({ stage: 'form', page: 'consent', trouble });
+    const trouble = { at: 'decline', isFull: true };
+    expect(flow.state()).toMatchObject({ stage: 'declining', trouble });
     expect(await keptOn(phone)).toEqual(before);
+    phone.fault = WORKING;
+    await flow.tryAgain();
+    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
+    expect(await keptOn(phone)).toEqual(ALL_GONE);
   });
 
   it('is counted once for each of 20 families', async () => {
@@ -435,17 +439,33 @@ describe('a phone that cannot write', () => {
     expect((await lastSaved(store)).answers).toMatchObject({ mobile: FAMILY.household['mobile'] });
   });
 
-  it('says on the notice that the last answer is not kept, and asks for the village after it', async () => {
+  it('says that the last answer is not kept, and asks for the village when it is', async () => {
     const { flow, phone } = await refused('on the notice');
     phone.fault = FULL;
     flow.answer('consent_contact', 'no');
     await flow.next();
     const trouble = { at: 'answer', isFull: true };
-    expect(flow.state()).toMatchObject({ stage: 'form', page: 'consent', trouble });
+    expect(flow.state()).toMatchObject({ stage: 'declining', page: 'consent', trouble });
     phone.fault = WORKING;
     await flow.tryAgain();
-    await flow.next();
     expect(flow.state()).toMatchObject({ stage: 'declining', trouble: null });
+  });
+
+  it('lets the member leave where the No itself is not kept', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow } = app;
+    await fillUpTo(app, 'review', FAMILY);
+    flow.change('consent', 'consent_count');
+    const before = await keptOn(phone);
+    phone.fault = BROKEN;
+    flow.answer('consent_count', 'no');
+    await flow.next();
+    expect(flow.state()).toMatchObject({ stage: 'declining', trouble: { at: 'answer' } });
+    flow.back();
+    await quiet();
+    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: false, trouble: null });
+    expect(await keptOn(phone)).toEqual(before);
   });
 
   it('lets the member leave, and has the household among the unfinished ones', async () => {

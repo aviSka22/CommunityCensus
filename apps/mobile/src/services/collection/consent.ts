@@ -11,7 +11,7 @@ export function noteConsent(desk: Desk): void {
 
 /** A family that does not agree. Nothing of it stays but one more in the count of its village. */
 export interface Declining extends Pick<Collection, 'decline'> {
-  /** The village is asked before anything goes. What cannot be written is told on the notice. */
+  /** The village is asked before anything goes, and after all that was answered is written. */
   ask(): Promise<void>;
   /** To the notice, where the No still stands and nothing is changed. */
   turnBack(): void;
@@ -30,9 +30,9 @@ export function createDeclining(desk: Desk): Declining {
     if (form === null || state().stage !== 'declining') return;
     await desk.alone(async () => {
       confirmed = villageId;
-      // The last answer may be under way still. What cannot be written is told on the notice.
+      // The last answer may be under way still. Written or not, it goes with all the others.
       await desk.settle();
-      if (desk.form !== form || state().stage !== 'declining') return;
+      if (desk.form !== form) return;
       try {
         await form.records.decline(form.draftId, villageId);
         // The count is with its member. Whoever is here now is told nothing of it.
@@ -48,12 +48,10 @@ export function createDeclining(desk: Desk): Declining {
     decline,
     again: () => decline(confirmed),
     async ask() {
-      const { form } = desk;
       const writing = desk.settle();
       // From here on nothing is answered, so that nothing is under way when the village is confirmed.
       set({ stage: 'declining', page: 'consent', problems: [] });
-      const isWritten = await writing;
-      if (!isWritten && desk.form === form && !desk.isOpen()) set({ stage: 'form' });
+      await writing;
     },
     turnBack() {
       const at = desk.form?.definition.consent.count_question;

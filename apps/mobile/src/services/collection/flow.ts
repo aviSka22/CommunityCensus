@@ -34,11 +34,12 @@ export function createCollection(parts: CollectionParts): Collection {
     timing.begin('step');
     // A change leaves the draft at Review: that is where it opens again.
     const step = isChanging ? 'review' : page;
-    desk.keep((records, draftId) => records.putProgress(draftId, { step }));
-    const isWritten = await settle();
-    if (desk.form !== form) return;
-    if (isWritten) desk.enter(page, { look, isChanging });
-    else timing.forget();
+    desk.keep(async (records, draftId) => {
+      await records.putProgress(draftId, { step });
+      // The page changes with the draft: at once, or when it is tried again after trouble.
+      if (desk.form === form) desk.enter(page, { look, isChanging });
+    });
+    if (!(await settle())) timing.forget();
   }
 
   async function close(): Promise<void> {
@@ -102,7 +103,7 @@ export function createCollection(parts: CollectionParts): Collection {
       const { stage, page, trouble, isChanging } = state();
       if (desk.isBusy() || stage === 'saving' || isOpening()) return;
       if (trouble !== null && STAYS.includes(trouble.at)) return set({ trouble: null });
-      if (stage === 'declining') return turnBack();
+      if (stage === 'declining' && trouble === null) return turnBack();
       const before = isChanging ? 'review' : neighbours(page, state()).before;
       const isLast = stage !== 'form' || trouble !== null || before === null;
       void desk.alone(() => (isLast ? close() : moveTo(before, null, false)));

@@ -618,6 +618,51 @@ describe('a phone in trouble', () => {
     expect(draft?.persons).toMatchObject([{ answers: { name: 'Sample', relation: 'head' } }]);
   });
 
+  it.each<[string, (flow: App['flow']) => unknown, Page]>([
+    ['Next', (flow) => flow.next(), 'review'],
+    ['Back', (flow) => flow.back(), 'members'],
+  ])('stays on its page after %s, and goes on when the draft can', async (_tap, go, to) => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store } = app;
+    await fillUpTo(app, 'respondent');
+    await quiet();
+    const standsAt = async () => (await store.listDrafts())[0]?.step;
+    phone.fault = failing(FULL);
+    await go(flow);
+    await quiet();
+    const held = { page: 'respondent', trouble: { at: 'answer', isFull: true } };
+    expect(flow.state()).toMatchObject(held);
+    await flow.tryAgain();
+    expect(flow.state()).toMatchObject(held);
+    expect(await standsAt()).toBe('respondent');
+    phone.fault = () => undefined;
+    await Promise.all([flow.tryAgain(), flow.tryAgain()]);
+    expect(flow.state()).toMatchObject({ page: to, trouble: null });
+    expect(await standsAt()).toBe(to);
+  });
+
+  it('leads from a change back to Review when that is tried again', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow } = app;
+    await fillUpTo(app, 'review');
+    flow.change('household', 'ration_card');
+    phone.fault = failing(BROKEN);
+    flow.answer('ration_card', 'apl');
+    await flow.next();
+    expect(flow.state()).toMatchObject({ page: 'household', isChanging: true });
+    phone.fault = () => undefined;
+    await flow.tryAgain();
+    const answers = { ration_card: 'apl' };
+    expect(flow.state()).toMatchObject({
+      page: 'review',
+      isChanging: false,
+      trouble: null,
+      answers,
+    });
+  });
+
   it('gets what it did not keep in the order in which it was done', async () => {
     const phone = new PhoneFolder();
     const app = await appOn(phone);

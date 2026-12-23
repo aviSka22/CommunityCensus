@@ -138,6 +138,20 @@ describe('Add household', () => {
     expect(await rowsOn(phone)).toHaveLength(1);
   });
 
+  it('leaves none behind where a new form could not be opened, and opens one when it is tried again', async () => {
+    const { flow, phone } = await listed();
+    // What the last family has answered cannot be read.
+    phone.fault = failing(/FROM phone_status/);
+    await flow.startNew();
+    expect(flow.state()).toMatchObject({ stage: 'opening', trouble: { at: 'start' } });
+    await flow.tryAgain();
+    phone.fault = WORKING;
+    expect(await rowsOn(phone)).toHaveLength(3);
+    await flow.tryAgain();
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'meeting', trouble: null });
+    expect(await rowsOn(phone)).toHaveLength(4);
+  });
+
   it('shows such a form too where the phone cannot take it away', async () => {
     const phone = new PhoneFolder();
     await (await appOn(phone)).flow.start();
