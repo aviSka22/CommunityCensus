@@ -16,17 +16,19 @@ import {
 } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
 
-/** What is done before a page of the form stands, or after it. */
-type NotOfAPage =
-  | ('state' | 'subscribe' | 'timing' | 'lowSpace' | 'followMember')
-  | ('start' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close');
-
-/** What every page of the form is given: what stands, and what the member can do. */
-export interface StepProps {
+/** What a page is given: what stands, and what the member can do there. */
+export interface PageProps<Act extends keyof Collection> {
   readonly form: CollectionState;
-  readonly flow: Omit<Collection, NotOfAPage>;
+  readonly flow: Pick<Collection, Act | 'back' | 'tryAgain'>;
   readonly offline: boolean;
 }
+
+/** What is done before a page of the form stands, or after it. */
+type NotOfAStep =
+  | ('state' | 'subscribe' | 'timing' | 'lowSpace' | 'followMember')
+  | ('start' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close');
+/** Every page of the form is given the same. */
+export type StepProps = PageProps<Exclude<keyof Collection, NotOfAStep>>;
 
 /** What went wrong, and what was kept safe. */
 const TROUBLE: Readonly<Record<Trouble['at'], readonly [what: Words, keptSafe: Words]>> = {
@@ -37,6 +39,8 @@ const TROUBLE: Readonly<Record<Trouble['at'], readonly [what: Words, keptSafe: W
   decline: ['declined.not_noted', 'declined.not_noted_safe'],
   save: ['review.not_saved', 'review.not_saved_safe'],
 };
+/** Before the notice there are hardly any earlier answers that could be safe. */
+const ON_THE_NOTICE = ['consent.not_kept', 'consent.not_kept_safe'] as const;
 const FULL: Readonly<Record<Trouble['at'], Words>> = {
   start: 'space.full_nothing_lost',
   drafts: 'space.full_nothing_lost',
@@ -46,23 +50,28 @@ const FULL: Readonly<Record<Trouble['at'], Words>> = {
   save: 'space.full_draft',
 };
 
-function errorOf({ at, isFull }: Trouble): Pick<ErrorStateProps, 'what' | 'keptSafe'> {
-  const [what, keptSafe] = TROUBLE[at];
-  return isFull ? { what: 'space.full', keptSafe: FULL[at] } : { what, keptSafe };
+function errorOf(
+  { at, isFull }: Trouble,
+  page: CollectionState['page'],
+): Pick<ErrorStateProps, 'what' | 'keptSafe'> {
+  if (isFull) return { what: 'space.full', keptSafe: FULL[at] };
+  const [what, keptSafe] = at === 'answer' && page === 'consent' ? ON_THE_NOTICE : TROUBLE[at];
+  return { what, keptSafe };
 }
 
 /** What stands around every page: the way back, and what loads or went wrong. */
-export function aroundStep({
-  form: { stage, trouble },
-  flow,
-  offline,
-}: StepProps): Pick<ScreenStatesProps, 'state' | 'error' | 'offline' | 'top'> {
+export function aroundStep(
+  { form: { stage, page, trouble }, flow, offline }: PageProps<never>,
+  title: Words = 'home.add',
+): Pick<ScreenStatesProps, 'state' | 'error' | 'offline' | 'top'> {
   return {
     state: trouble !== null ? 'error' : stage === 'opening' ? 'loading' : 'ready',
     error:
-      trouble === null ? undefined : { ...errorOf(trouble), onRetry: () => void flow.tryAgain() },
+      trouble === null
+        ? undefined
+        : { ...errorOf(trouble, page), onRetry: () => void flow.tryAgain() },
     offline,
-    top: <TopBar title="home.add" onBack={flow.back} />,
+    top: <TopBar title={title} onBack={flow.back} />,
   };
 }
 

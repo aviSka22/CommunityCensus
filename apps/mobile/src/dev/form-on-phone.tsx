@@ -13,6 +13,7 @@ import {
   type Family,
 } from '@/services/collection/testing';
 import type { FormDefinition } from '@/services/form-engine';
+import { openStoreOn, rowsIn } from '@/services/record-store/testing';
 import type { Answers } from '@/services/record-store/types';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
@@ -57,9 +58,30 @@ export async function openForm({
   return { ...app, phone };
 }
 
-/** From now on the phone is full and writes nothing more, or has room again. */
-export function setFull(phone: PhoneFolder, isFull: boolean) {
-  phone.fault = isFull ? failing(/INSERT|UPDATE|DELETE/, 13) : () => undefined;
+export const newPhone = () => new PhoneFolder();
+
+const WRITING = /INSERT|UPDATE|DELETE/;
+const FAULTS = {
+  none: () => undefined,
+  full: failing(WRITING, 13),
+  broken: failing(WRITING, 10),
+  unreadable: failing(/SELECT/, 10),
+} as const;
+/** From now on the phone writes nothing more, or reads nothing, or works again. */
+export function setFault(phone: PhoneFolder, how: keyof typeof FAULTS) {
+  phone.fault = FAULTS[how];
+}
+/** From now on the phone is full, or has room again. */
+export const setFull = (phone: PhoneFolder, isFull: boolean) =>
+  setFault(phone, isFull ? 'full' : 'none');
+
+/** The unfinished households, the oldest first, and the families that are only counted: what the
+ * app would find on this phone if it were ended now. */
+export async function keptOn(phone: PhoneFolder) {
+  const { member, store } = await openStoreOn(phone.twin());
+  const kept = { drafts: await rowsIn(member, 'draft'), counted: await store.declinedTally() };
+  await member.database.close();
+  return kept;
 }
 
 /** What was begun by it is on the storage, and what follows from that is on the screen. */

@@ -69,7 +69,8 @@ export function AppText({
       ref={element}
       allowFontScaling={false}
       accessibilityRole={header ? 'header' : undefined}
-      accessibilityLanguage={typeof words === 'object' && 'text' in words ? undefined : language}
+      // Of a text that is not the app's own the language is known only where it is given.
+      accessibilityLanguage={typeof words === 'object' && 'text' in words ? fixed : language}
       accessibilityLiveRegion={live}
       testID={testID}
       onTextLayout={
