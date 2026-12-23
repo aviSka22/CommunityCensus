@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-FLOW = Path(__file__).with_name("form-version-flow")
+FLOW = Path(__file__).resolve().with_name("form-version-flow")
 NEW_VERSION = FLOW.parents[2] / "server/tests/forms/fixtures/form-v0002.json"
 MEMBERS = ["0900000001", "0900000002", "0900000003"]
 IDS = ["id-one", "id-two", "id-three"]

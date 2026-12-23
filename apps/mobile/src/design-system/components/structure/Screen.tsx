@@ -62,6 +62,14 @@ function useStrip(isThere: boolean, scroll: RefObject<ScrollViewInstance | null>
   return { stripAt, onScroll, onLayout };
 }
 
+/**
+ * Once the phone has drawn what is drawn here now. That may be a frame later than here, so it is
+ * certain only in the second.
+ */
+function onceDrawn(act: () => void) {
+  requestAnimationFrame(() => requestAnimationFrame(act));
+}
+
 /** The frame of every screen: safe areas, keyboard, the slots, and the centred column. */
 export function Screen({
   banner,
@@ -82,10 +90,15 @@ export function Screen({
   const sight = useMemo<Sight>(
     () => ({
       bring(piece) {
-        if (page.current === null) return;
-        piece.measureLayout(page.current, (_x, y) => {
-          // The gap above it is the one at the top of the page.
-          scroll.current?.scrollTo({ y: y - space.lg, animated: false });
+        // Android scrolls back to the field that has the keyboard when it draws a line that came
+        // above that field, such as what is wrong with an earlier question. The page moves after
+        // that, or the member would not see where Next leads.
+        onceDrawn(() => {
+          if (page.current === null) return;
+          piece.measureLayout(page.current, (_x, y) => {
+            // The gap above it is the one at the top of the page.
+            scroll.current?.scrollTo({ y: y - space.lg, animated: false });
+          });
         });
       },
     }),

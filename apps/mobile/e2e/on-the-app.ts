@@ -66,6 +66,16 @@ function thingOf(piece: TestInstance, depth: number): Shown {
   };
 }
 
+/**
+ * What a view holds stands beside it on a phone, and not in it, unless something keeps it there
+ * (React Native's `ViewShadowNode`). These are the things that the pages of this app use for it.
+ */
+const isGroup = ({ type, props }: TestInstance): boolean =>
+  type !== 'View' ||
+  props['collapsable'] === false ||
+  props['accessible'] === true ||
+  props['accessibilityViewIsModal'] === true;
+
 /** What a screen reader can reach. A sheet or a list over the page leaves nothing of it in reach. */
 function inSight(): Shown[] {
   const cache = new WeakMap<TestInstance, boolean>();
@@ -73,7 +83,8 @@ function inSight(): Shown[] {
   const read = (piece: TestInstance, depth: number) => {
     if (isHiddenFromAccessibility(piece, { cache })) return;
     found.push(thingOf(piece, depth));
-    piece.children.filter(isPiece).forEach((child) => read(child, depth + 1));
+    const inside = isGroup(piece) ? depth + 1 : depth;
+    piece.children.filter(isPiece).forEach((child) => read(child, inside));
   };
   const above = screen.container.queryAll(({ type }) => type === 'Modal').at(-1);
   read(above ?? screen.container, 0);

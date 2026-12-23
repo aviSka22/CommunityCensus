@@ -16,7 +16,7 @@ import {
   problems,
   write,
 } from '@/dev/form-on-phone';
-import { matrix } from '@/dev/render';
+import { matrix, pageMoved } from '@/dev/render';
 import { familyOf, lastSaved, type Family } from '@/services/collection/testing';
 
 jest.mock('expo-router', () => ({
@@ -141,6 +141,7 @@ describe('Review', () => {
     await screen.unmount();
     // Where nothing was being changed it opens at its beginning.
     await openForm({ at: 'review', phone });
+    await pageMoved();
     expect(looked).not.toHaveBeenCalled();
     await press(`review-${code}`);
     await write(typed, '0111111111');
@@ -148,6 +149,7 @@ describe('Review', () => {
     await screen.unmount();
     looked.mockClear();
     await openForm({ at: 'review', phone });
+    await pageMoved();
     const pieces = looked.mock.contexts as { props: { children: ReactElement<LineProps> } }[];
     expect(pieces.map(({ props }) => props.children.props.testID)).toEqual([`review-${code}`]);
     expect(line(code)).toHaveAccessibleName(/, 0111111111, /);

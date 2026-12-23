@@ -2,10 +2,12 @@ import { localStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
 import type { RecordContent } from '@/services/record-store/types';
 
+import { shortHash } from '../hash';
 import { tellDriver } from '../to-driver';
 
 import { enterHouseholds } from './enter-households';
-import type { Section } from './sections';
+import { searchForMarker } from './search';
+import type { Line, Section } from './sections';
 
 const STATES = ['saved', 'received', 'held', 'secured', 'trimmed'] as const;
 
@@ -55,11 +57,27 @@ async function readNewest(store: Pick<RecordStore, 'listRecords' | 'readRevision
 const locationIn = ({ location }: Newest): string =>
   'reason' in location ? location.reason : 'reading';
 
+/**
+ * Each unfinished form, the newest first: its ID, and a hash that is another one as soon as
+ * anything in it was written, be it only the time (S13).
+ */
+const draftLines = async (store: Pick<RecordStore, 'listDrafts'>): Promise<Line[]> =>
+  (await store.listDrafts()).map((draft, at) => ({
+    id: `draft-${at + 1}`,
+    words: 'self_check.draft',
+    value: `${draft.recordId} ${shortHash(JSON.stringify(draft))}`,
+    ok: null,
+  }));
+
+/** How many families of a village did not agree, by its ID. No screen of the app itself shows it. */
+const declinedIn = async (store: Pick<RecordStore, 'declinedTally'>): Promise<string> =>
+  (await store.declinedTally()).map(({ villageId, count }) => `${villageId} ${count}`).join(', ');
+
 /** The households on this phone by their state, and whether their bytes are what was saved. */
 export const recordsSection: Section = {
   id: 'records',
   title: 'self_check.records',
-  actions: [enterHouseholds],
+  actions: [enterHouseholds, searchForMarker],
 
   async lines() {
     const store = localStore.records();
@@ -85,6 +103,13 @@ export const recordsSection: Section = {
         ok: verified === looked,
       },
       { id: 'drafts', words: 'self_check.drafts', value: drafts.join(', ') || 'none', ok: null },
+      ...(await draftLines(store)),
+      {
+        id: 'declined',
+        words: 'self_check.declined',
+        value: (await declinedIn(store)) || 'none',
+        ok: null,
+      },
       {
         id: 'newest-form',
         words: 'self_check.newest_form',

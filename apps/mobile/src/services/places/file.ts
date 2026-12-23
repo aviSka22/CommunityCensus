@@ -7,7 +7,7 @@ import {
   type FileSystem,
   type Storage,
 } from '@/storage/ports';
-import { isHollow, removeWhole, renameWhole } from '@/storage/whole-file';
+import { isHollow, lacksRoomForChange, removeWhole, renameWhole } from '@/storage/whole-file';
 
 /** The tables that this build reads: `PRAGMA user_version` of the file (data dictionary). */
 export const FORMAT = 1;
@@ -18,8 +18,9 @@ const NEW = 'places.new.db';
 /** An empty file. Its name tells with which list of the app the copy was compared last. */
 const COMPARED = 'places.compared-';
 
-/** SQLite's "malformed". */
+/** SQLite's "malformed", and its "full". */
 const CORRUPT = 11;
+const FULL = 13;
 
 export interface PlacesFileParts {
   readonly storage: Storage;
@@ -34,7 +35,8 @@ export interface ListHeld {
   readonly version: number;
 }
 
-class OtherFormat extends Error {}
+/** The app's own list takes its place. */
+class OfNoUse extends Error {}
 
 export async function listIn(from: Pick<Transaction, 'all'>): Promise<ListHeld> {
   const [list] = await from.all<ListHeld>('SELECT list_id AS listId, version FROM place_meta');
@@ -43,20 +45,38 @@ export async function listIn(from: Pick<Transaction, 'all'>): Promise<ListHeld> 
 }
 
 async function look(connection: Connection): Promise<ListHeld> {
-  if ((await readStructure(connection)) !== FORMAT) throw new OtherFormat();
+  if ((await readStructure(connection)) !== FORMAT) throw new OfNoUse();
   return listIn(connection);
 }
 
-/** Null where nothing can be read from it, now or later. Fails where that may pass. */
+/**
+ * The log goes into the file, or it would stay as large as the largest change was, and keep the
+ * room of the phone from the households. Also after a change that did not work: SQLite had written
+ * a part of that. False where the phone has no room for the file to grow.
+ */
+function emptyLog(connection: Connection): Promise<boolean> {
+  return connection.run('PRAGMA wal_checkpoint(TRUNCATE)').then(
+    () => true,
+    (error: unknown) => !(error instanceof StorageError && error.trouble === 'full'),
+  );
+}
+
+/**
+ * Null where nothing can be read from it, now or later. Fails where that may pass. A copy that is
+ * of no use goes at once: the phone may have no room for the app's list beside it.
+ */
 async function openCopy({ storage, files }: PlacesFileParts) {
   if (isHollow(files, NAME)) return null;
   const connection = await storage.open(NAME);
   try {
+    // Such a log holds the room that it would need, and nothing could be saved until it is gone.
+    if (!(await emptyLog(connection))) throw new OfNoUse();
     return { connection, ...(await look(connection)) };
   } catch (error) {
     await connection.close().catch(() => undefined);
-    if (isUnreadable(error) || error instanceof OtherFormat) return null;
-    throw error;
+    if (!(isUnreadable(error) || error instanceof OfNoUse)) throw error;
+    removeWhole(files, NAME);
+    return null;
   }
 }
 
@@ -91,7 +111,8 @@ export async function openCopyToSearch(
   const { files, carried } = parts;
   files.prepare();
   const mark = COMPARED + carried.mark;
-  let copy = isDamaged ? null : await openCopy(parts);
+  if (isDamaged) removeWhole(files, NAME);
+  let copy = await openCopy(parts);
   if (copy === null || !files.names().includes(mark)) {
     try {
       const own = await bring(parts);
@@ -107,6 +128,12 @@ export async function openCopyToSearch(
       for (const name of files.names()) if (name.startsWith(COMPARED)) files.remove(name);
       files.create(mark);
     } catch (error) {
+      try {
+        // Megabytes that are of no use, on a phone that may have had no room for them.
+        removeWhole(files, NEW);
+      } catch {
+        // The next try begins with this.
+      }
       // Where there is no room for the app's list, the one that is here goes on.
       if (copy === null) throw error;
     }
@@ -117,6 +144,11 @@ export async function openCopyToSearch(
   return copy.connection;
 }
 
+/** Without it an update could take the last room of the phone, and no household could be saved. */
+export function mustHaveRoom({ files }: PlacesFileParts): void {
+  if (lacksRoomForChange(files, NAME)) throw new StorageError(FULL);
+}
+
 /** All of the work or nothing of it, on a connection of its own beside the one that searches. */
 export async function changeCopy(
   { storage }: PlacesFileParts,
@@ -125,9 +157,8 @@ export async function changeCopy(
   const connection = await storage.open(NAME);
   try {
     await inTransaction(connection, work);
-    // The log goes into the file at once, so that it does not stay as large as this change was.
-    await connection.run('PRAGMA wal_checkpoint(TRUNCATE)').catch(() => undefined);
   } finally {
+    await emptyLog(connection);
     await connection.close();
   }
 }

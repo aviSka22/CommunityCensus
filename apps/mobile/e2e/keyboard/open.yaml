@@ -20,4 +20,3 @@ appId: ${APP_ID}
 - inputText: ${TEXT}
 - assertNotVisible:
     id: 'question-error'
-- takeScreenshot: 'keyboard-${CODE}'

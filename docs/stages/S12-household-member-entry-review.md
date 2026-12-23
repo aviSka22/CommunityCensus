@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-23. 18 of 21 [A] criteria pass. Open: A1, A13, A21, each with its reason under Progress notes.
+**IMPLEMENTED.** Built 2026-12-23. 19 of 21 [A] criteria pass. Open: A1, A13, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -245,7 +245,7 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 
 Results. A<n> counts the [A] criteria from the top, without the three [F] ones between A14 and A15. The commands run in `apps/mobile` with `npx jest`; SC is `src/screens/collection`, CO is `src/services/collection`, NAV is `src/navigation`. The commit is the one on which the whole gate was run after joining. `run` is `tools/fault-injection/run`.
 
-- A1 | open | 2 of 4: `enrol-five` passes on the newest Android in Kannada and in English in aeroplane mode, 22 households held and verified. The two runs on the iPhone are open, because GitHub had no Mac free; its simulator has no aeroplane mode, so there only the server is away | `tools/phone/form-flows … enrol-five`; `src/dev/self-check NAV/household e2e/form` | a24d9e7 | none | 2026-12-23
+- A1 | open | 2 of 4: `enrol-five` passes on the newest Android in Kannada and in English in aeroplane mode, 22 households held and verified, again in run 51381225818. On the iPhone it went up to the village in that run, then the flow tapped Next, which lay over the field it meant: an iPhone tells the whole frame of a field also where the bar covers it. The flow is being repaired. The iPhone's simulator has no aeroplane mode, so there only the server is away | `tools/phone/form-flows … enrol-five`; `src/dev/self-check NAV/household e2e/form` | e29548e | 51381225818 | 2026-12-23
 - A2 | pass | Typed once; changed on either page it stands on both; the bytes hold it under both codes | `SC/Members CO/head-member` | 3bc3322 | none | 2026-12-23
 - A3 | pass | Families of 1, 5 and 16: after a removal, an addition and a change Review and the bytes hold exactly the final list. One card open at a time; a complete one folds to one line with a tick and opens on a tap | `SC/Members CO/members` | 3bc3322 | none | 2026-12-23
 - A4 | pass | Comes after the members, lists only who is there now, and the ID in the bytes is that of the person tapped | `SC/Respondent CO/members` | 3bc3322 | none | 2026-12-23
@@ -257,7 +257,7 @@ Results. A<n> counts the [A] criteria from the top, without the three [F] ones b
 - A10 | pass | Version 1 in the bytes after version 2 has started, version 2 in the next; the flow `version-kept` goes through it on the whole app in Jest. Its run on an emulator is open | `CO/flow CO/app-form e2e/form` | 3bc3322 | none | 2026-12-23
 - A11 | pass | Every answer of `family-of-five`, `flags`, the age that was worked out and `at_home` are in their columns; with an answer put into the wrong column on purpose the test fails | `run register`; `tools/fault-injection/suite/register.test.ts` | 3bc3322 | none | 2026-12-23
 - A12 | pass | 0 imports in both folders; a planted one is refused | `npx eslint .`; `eslint/boundaries.test.ts` | 3bc3322 | none | 2026-12-23
-- A13 | open | In Jest 36 states of the six pages in 2 languages, 2 themes and 4 sizes, 576 of 576: every text there, every control named and at least 48 by 48. In a browser no word was cut or broken and no target too small. On emulators every count is 0 on 1,448 pages, 55 on the tablet and 69 at 320 by 568. The session looked at seven of the pages from the emulator in Kannada, at Normal and at 200 percent, and found nothing wrong; the rest, and the lower ends at 200 percent, are open | `src/screens/screens`; `tools/phone/screens` | a24d9e7 | none | 2026-12-23
+- A13 | open | In Jest 36 states of the six pages in 2 languages, 2 themes and 4 sizes, 576 of 576: every text there, every control named and at least 48 by 48. In a browser no word was cut or broken and no target too small. On emulators every count is 0 on 1,448 pages, 55 on the tablet and 69 at 320 by 568. The look at the emulator's pictures, Kannada, Light, at Normal and at 200 percent, found nothing wrong on 22 pages, to their ends. Open: the 8 pages of an error, whose pictures show the filled page instead, and one row that no picture holds (DEF-20) | `src/screens/screens`; `tools/phone/screens` | e29548e | 51381225818 | 2026-12-23
 - A14 | pass | No file of S07's fixed form is left; its Save tests pass in the new form, 28 of 28 | `NAV/household CO` | 3bc3322 | none | 2026-12-23
 - A15 | pass | Of five the four of 18 or over; with nobody of 18 everyone, nobody chosen in advance, and `head_under_18` in the bytes | `SC/Respondent CO/people` | 3bc3322 | none | 2026-12-23
 - A16 | pass | In Jest exactly three, in both languages: the gender where the relation says it, "lives here", and the head of 18 or over who answers; nothing else is chosen on any page. In `enrol-five` on the newest Android all three were seen as chosen and changed with one tap each, in Kannada and in English | `SC/Members SC/Respondent SC/Household e2e/form`; `tools/phone/form-flows … enrol-five` | a24d9e7 | 51365677345 | 2026-12-23
@@ -265,7 +265,7 @@ Results. A<n> counts the [A] criteria from the top, without the three [F] ones b
 - A18 | pass | 2 of 2: `yes` and `no` in the bytes; Review has no row to tick | `SC/Review NAV/household` | 3bc3322 | none | 2026-12-23
 - A19 | pass | 5 of 5: one more after each save | `SC/Saved` | 3bc3322 | none | 2026-12-23
 - A20 | pass | From 5 to 2 with three people entered: two cards go, that hold presets alone, and three stay; an entered one goes only through Remove | `SC/Members CO/members` | 3bc3322 | none | 2026-12-23
-- A21 | open | `enrol-five-small` passes on a phone that is played. On the oldest emulator it did not begin in run 51365677345: nobody was signed in, because the smoke flow before it had failed (DEF-18) | `tools/phone/form-flows … enrol-five-small` | a24d9e7 | none | 2026-12-23
+- A21 | pass | On the oldest emulator (Android 7, 2 GB, 320 by 568): a family of five entered in Kannada without a network in 412 s, the three kinds of preset seen and changed with one tap each, the reference shown, 1 household held and verified | `tools/phone/form-flows … enrol-five-small` | e29548e | 51381225818 | 2026-12-23
 
 What the session saw, in a browser like S04's and not on a phone, in Kannada, Light, on 360 points to the end of each page and on 320 by 568. The five points are in this order: right screen; nothing overlapping or hidden; every glyph drawn; main button visible; wording as this stage says.
 

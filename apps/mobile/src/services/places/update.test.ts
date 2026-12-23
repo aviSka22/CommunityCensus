@@ -133,6 +133,23 @@ describe('the next version of the list', () => {
     expect(statSync(phone.path(`${COPY}-wal`)).size).toBe(0);
   });
 
+  it('leaves no such log where the change did not work either: it would hold the last room of a full phone', async () => {
+    const { phone, places, server } = await setUp();
+    // More than SQLite keeps in memory until the end, so a part of it is in the log before.
+    const long = 'a'.repeat(500_000);
+    const hobli = server.named('Sample Parijata');
+    server.load([1, 2, 3, 4, 5, 6].map((number) => villageIn(hobli, number, long, 'ಹೊಸ')));
+    const logSize = () => statSync(phone.path(`${COPY}-wal`)).size;
+    let most = 0;
+    phone.fault = (step) => {
+      most = Math.max(most, logSize());
+      failing(/COMMIT/, 13)(step);
+    };
+    await expect(updateFrom(server, places)).rejects.toThrow('full');
+    expect(most).toBeGreaterThan(1e6);
+    expect(logSize()).toBe(0);
+  });
+
   it('brings a retired place back', async () => {
     const { phone, places, server } = await setUp();
     const { retired } = loadThree(server);
@@ -359,6 +376,29 @@ describe('until the last page is here', () => {
     await expect(update.apply(second)).rejects.toThrow('gone');
     expect(heldOn(phone)).toEqual(listIn(APP));
     server.pageSize = 500;
+    await updateFrom(server, places);
+    expectInStep(phone, server);
+  });
+
+  it('nor one that was told the version of a copy which was just found damaged', async () => {
+    const { phone, places, server } = await setUp();
+    const { added } = loadThree(server);
+    await updateFrom(server, places);
+    server.load([{ id: added.id, name_en: 'Third version' }]);
+    let isDamaged = true;
+    phone.fault = (step) => {
+      if (step.startsWith('bring')) isDamaged = false;
+      else if (isDamaged) failing(/WHERE p\.id/, 11)(step);
+    };
+    // The damaged copy answers the second question before it is closed.
+    const [, update] = await Promise.all([
+      places.get(server.named('Mysuru').id),
+      places.beginUpdate(),
+    ]);
+    expect(update.version).toBe(2);
+    const page = server.page('synthetic-1', update.version, null) as PlacesPage;
+    await expect(update.apply(page)).rejects.toThrow('gone');
+    expect(heldOn(phone)).toEqual(listIn(APP));
     await updateFrom(server, places);
     expectInStep(phone, server);
   });

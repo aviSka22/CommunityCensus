@@ -79,7 +79,7 @@ Every screen, before its stage is TESTED:
 
 **To write a screen:** a view that takes everything by its props, and beside it the component that joins it to its service. The view is what the matrix and the tests draw (S05). What a screen reader says on the pages of the form, in which order and in which language, is in `src/screens/collection/spoken.test.tsx` (S12).
 
-**To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply and whether leaders use it. Nothing else changes.
+**To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply, whether leaders use it, and `everywhere` where its stage wants it on the small phone and on the tablet too (S13). Nothing else changes.
 
 - The route `capture?screen=&state=&fixture=&language=&theme=&textSize=` forces a state through `ForcedStateContext`. It, the gallery and the probe are in test builds only (`metro.config.js`).
 - The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses a planted fault (`planted` in `pages.ts` says what it has to count).

@@ -121,6 +121,25 @@ describe('the cells', () => {
     }
   });
 
+  it('take what a stage has marked in both languages on the small phone and the tablet', () => {
+    const marked = real.filter(({ everywhere }) => everywhere === true);
+    // S13: the notice, a No and its village, the unfinished households, and both questions there.
+    expect(marked.map(({ screen, fixture }) => `${screen} ${fixture}`)).toEqual([
+      'home declined',
+      'consent new',
+      ...['declined remembered', 'declined new'],
+      ...['drafts many', 'drafts discard', 'drafts discard-nameless'],
+    ]);
+    const cells = marked.flatMap(({ screen, fixture }) =>
+      ['kn', 'en'].map((language) => `${screen}.ready.${fixture}.${language}.light.extraLarge.100`),
+    );
+    for (const profile of [PROFILES.small, PROFILES.tablet]) {
+      const names = profile.shots(PAGES).map(nameOf);
+      expect(names).toEqual(expect.arrayContaining(cells));
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
   it('give what the session looks at: Kannada, Light, at Normal and at 200 percent', () => {
     // Only these pages are followed to their end: with the others it would take hours.
     const followed = Object.values(PROFILES).filter((profile) => 'toTheEnd' in profile);

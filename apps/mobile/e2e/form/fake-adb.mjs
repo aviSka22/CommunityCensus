@@ -4,10 +4,12 @@ import { rmSync } from 'node:fs';
 
 import { openPage, playLog, sayAgain } from '../fake-log.mjs';
 
-import { fault, keep, phone, save, say, spoken, told } from './fake-phone.mjs';
+import { fill, inShort, inSight, middleOfRow, perform, save, standing } from './fake-forms.mjs';
+import { closed, fault, keep, phone, say, spoken, told } from './fake-phone.mjs';
 
-/** The record is written so long after the tap. */
+/** A record or an answer is written so long after the tap, and what was typed after a pause. */
 const WRITTEN_MS = 230;
+const TYPING_MS = 1000;
 const [verb, ...rest] = process.argv.slice(2);
 
 /** Everything that the self-check screen reads. A line that begins with `~` is lost on its way. */
@@ -15,10 +17,23 @@ function tellAll(mark = '') {
   say(`timing add_household ${phone.added} 412`);
   say(`timing step ${phone.added * 4} 95`);
   say(`timing save ${phone.added} 63`);
-  say(
-    `${mark}store ${phone.records} ${phone.records - phone.half} ${phone.form === null ? 'none' : 'review'}`,
-  );
-  say(`check records-newest-flags ${phone.flags}`);
+  const { records, half, drafts, declined, flags } = phone;
+  const steps = drafts.map(({ page }) => page).join(',') || 'none';
+  say(`${mark}store ${records} ${records - half} ${steps}`);
+  drafts.forEach((draft, at) => {
+    say(`check records-draft-${at + 1} ${draft.id} ${inShort(draft)}`);
+  });
+  const villages = Object.entries(declined).map((one) => one.join(' '));
+  say(`check records-declined ${villages.join(', ') || 'none'}`);
+  say(`check records-newest-flags ${flags}`);
+}
+
+/** Resume, from an app that was ended. */
+function reopen() {
+  const [draft] = phone.drafts;
+  phone.screen = draft === undefined ? 'home' : 'form';
+  say(`stands ${draft === undefined ? 'nowhere - - - -' : standing(draft)}`);
+  if (fault === 'its question is out of sight') phone.screen = 'home';
 }
 
 function open(address) {
@@ -31,10 +46,17 @@ function open(address) {
   }
   phone.address = address;
   openPage(spoken, query);
-  const household = new URLSearchParams(query).get('household');
-  phone.screen = page;
+  if (page === 'reopen') {
+    reopen();
+    return;
+  }
   if (page === 'self-check') {
+    phone.screen = page;
     tellAll();
+    if (query?.includes('do=search')) {
+      say(`check records-search-hits ${fault === 'the search is blind' ? 0 : phone.marked}`);
+      tellAll();
+    }
     if (query?.includes('do=measure-form')) {
       const entered = fault === 'measuring stops' ? 3 : 10;
       phone.records += entered;
@@ -47,44 +69,49 @@ function open(address) {
     }
     return;
   }
-  const isKept = phone.form === household && fault !== 'answer lost';
-  say(`form ${household} ${isKept ? 'kept' : phone.form === null ? 'filled' : 'other'}`);
-  phone.form = household;
+  const given = Object.fromEntries(new URLSearchParams(query));
+  const [draft, found] = fill(given);
+  say(`given ${standing(draft).split(' ')[3]}`);
+  if (fault === 'the form was not all there') draft.rest += 1;
+  say(`form ${given.household} ${found}`);
 }
 
-/** The app takes its times anew from each start. */
-function closed() {
-  phone.address = null;
-  phone.added = 0;
-}
-
-function kill(wait) {
-  closed();
+function kill(words, wait) {
   phone.kills += 1;
+  const writes = words.startsWith('tap') ? WRITTEN_MS : WRITTEN_MS + TYPING_MS;
   const isWritten =
-    fault === 'always late' || (fault !== 'always early' && Number(wait) * 1000 > WRITTEN_MS);
-  if (isWritten) save();
-  if (fault === 'half record' && phone.kills === 5) phone.half = 1;
+    fault === 'always late' || (fault !== 'always early' && Number(wait) * 1000 > writes);
+  if (isWritten) perform(words);
+  closed();
+  if (phone.kills !== 5) return;
+  const [draft] = phone.drafts;
+  if (fault === 'half record') phone.half = 1;
+  if (fault === 'a kill takes an answer') draft.rest += 1;
+  if (fault === 'a kill takes the form') phone.drafts.shift();
+  if (fault === 'a kill leads back') draft.question = '-';
 }
 
 function screen() {
-  const [id, place] = phone.screen === 'saved' ? ['reference', 90] : ['save', 210];
-  const isThere = phone.screen === 'saved' || phone.screen === 'fill';
-  const node = `<node index="0" text="" resource-id="${id}" class="x" bounds="[40,${place}][360,${place + 60}]" />`;
-  return `<hierarchy>${isThere ? node : ''}</hierarchy>`;
+  const nodes = inSight().map(([id], row) => {
+    const middle = middleOfRow(row);
+    const bounds = `[40,${middle - 30}][360,${middle + 30}]`;
+    return `<node index="0" text="" resource-id="${id}" class="x" bounds="${bounds}" />`;
+  });
+  return `<hierarchy>${nodes.join('')}</hierarchy>`;
 }
 
 function shell(command) {
   told(command);
   const [, address] = /am start .*:\/\/(.*)'/.exec(command) ?? [];
-  const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
+  const [, before, words, after] =
+    /sleep ([\d.]+); input (.*?)\) .*sleep ([\d.]+); am /.exec(command) ?? [];
   const [, mode] = /airplane-mode (\w+)/.exec(command) ?? [];
   if (address !== undefined) open(address);
   else if (command === 'pm list packages dev.mobile.maestro') {
     process.stdout.write('package:dev.mobile.maestro\npackage:dev.mobile.maestro.test\n');
   } else if (command === 'am force-stop dev.mobile.maestro') phone.helper = false;
   else if (command.startsWith('am force-stop')) closed();
-  else if (after !== undefined) kill(after - before);
+  else if (after !== undefined) kill(words, after - before);
   else if (command.includes('monkey -f')) {
     // With one tap, or with one that misses the button, the form stays as it was.
     if (command.split('Tap(200,240)').length === 3) save();
@@ -95,8 +122,9 @@ function shell(command) {
       `Events injected: 6\n## Network stats: elapsed time=${took}ms (0ms mobile`,
     );
     process.stdout.write(`, 0ms wifi, ${took}ms not connected)\n`);
-  } else if (command.startsWith('input tap')) save();
-  else if (command.startsWith('cat /proc')) process.stdout.write(`start-${phone.start}\n`);
+  } else if (command.startsWith('input ')) {
+    if (fault !== 'nothing is written in peace') perform(command.replace('input ', ''));
+  } else if (command.startsWith('cat /proc')) process.stdout.write(`start-${phone.start}\n`);
   else if (command === 'getprop ro.build.version.sdk') process.stdout.write('37\n');
   else if (command.startsWith('getprop')) process.stdout.write('1\n');
   else if (command.includes('user-state')) process.stdout.write('RUNNING_UNLOCKED\n');

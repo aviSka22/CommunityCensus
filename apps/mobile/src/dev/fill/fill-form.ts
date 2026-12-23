@@ -1,4 +1,5 @@
 import type { Collection, Page } from '@/services/collection';
+import { isBehind, pageOf } from '@/services/collection/pages';
 import { placeOf } from '@/services/places/place';
 import type { Places } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
@@ -7,6 +8,8 @@ import type { Answers, DraftPerson, Place, YesOrNo } from '@/services/record-sto
 import five from '../../../../../tools/synthetic/family-of-five.json';
 import sixteen from '../../../../../tools/synthetic/family-of-sixteen.json';
 import households from '../../../../../tools/synthetic/phase1-households-20.json';
+
+import { givenIn } from './standing';
 
 export interface GivenHousehold {
   readonly atHome: YesOrNo;
@@ -52,13 +55,8 @@ export const givenFamily = (name: string): GivenHousehold | null => FAMILIES[nam
  */
 export type Filled = 'filled' | 'kept' | 'other';
 
-const isSame = (one: object, other: object): boolean => {
-  const given = (what: object) =>
-    Object.entries(what)
-      .filter(([, value]) => value !== null)
-      .sort(([a], [b]) => (a < b ? -1 : 1));
-  return JSON.stringify(given(one)) === JSON.stringify(given(other));
-};
+const isSame = (one: object, other: object): boolean =>
+  JSON.stringify(givenIn(one)) === JSON.stringify(givenIn(other));
 
 /** What the cards hold in the end: also what the form has written there itself. */
 function isThisFamily(persons: readonly DraftPerson[], { answers, people }: GivenHousehold) {
@@ -81,8 +79,18 @@ async function passAgain(form: Collection): Promise<void> {
   if (form.state().stage === 'duplicate') await form.passDuplicate();
 }
 
-/** Where the form is left: before anybody is asked for, with the cards, or with only Save to do. */
-export type Until = 'household' | 'members' | 'review';
+/** How the form is left. With nothing said it stands at Review, with nothing to do but Save. */
+export interface Left {
+  /** At this page, with everything on it answered. */
+  readonly until?: Page;
+  /**
+   * With this question as the one that was answered last, so that the form opens there again. On
+   * the cards it is asked of the last person. At Review it is being changed, as by a tap on its line.
+   */
+  readonly at?: string;
+  /** Beside the unfinished ones, and not in the newest of them. */
+  readonly isNew?: boolean;
+}
 
 /**
  * Gives every answer of a household as a member does, page by page. Its village is one of the list
@@ -92,24 +100,29 @@ export async function fillForm(
   form: Collection,
   places: Pick<Places, 'get'>,
   household: GivenHousehold,
-  until: Until = 'review',
+  { until = 'review', at, isNew = false }: Left = {},
 ): Promise<Filled> {
   const { atHome, place, answers, people } = household;
+  const { consent_count = null, consent_contact = null, ...ofTheFamily } = answers;
+  const isOver = (page: Page) => !isBehind(page, until);
   const isThis = () => {
     const now = form.state();
     const { respondent, ...given } = now.answers;
+    const asked = {
+      ...(isOver('consent') ? { consent_count, consent_contact } : {}),
+      ...(isOver('household') ? ofTheFamily : {}),
+    };
     return (
       now.stage === 'form' &&
       now.page === until &&
       now.atHome === atHome &&
-      now.place !== null &&
-      isSame(placeOf(now.place) ?? {}, place) &&
-      isSame(given, answers) &&
-      (until === 'household' || isThisFamily(now.persons, household)) &&
-      (until !== 'review' || respondent === now.persons[0]?.id)
+      (!isOver('place') || isSame(placeOf(now.place) ?? {}, place)) &&
+      isSame(given, asked) &&
+      (!isOver('members') || isThisFamily(now.persons, household)) &&
+      (!isOver('respondent') || respondent === now.persons[0]?.id)
     );
   };
-  await form.start();
+  await (isNew ? form.startNew() : form.start());
   // Once on a phone. It has to be allowed before, or the system's question stands over the form.
   if (form.state().stage === 'explaining') await form.askLocation();
   // An unfinished household stands in the list, the newest first.
@@ -125,7 +138,6 @@ export async function fillForm(
       if (answer !== null) form.answer(code, answer, person);
     }
   };
-  const { consent_count = null, consent_contact = null, ...ofTheFamily } = answers;
   const village = await places.get(place.village_id);
   if (village === null) return 'other';
   /** The other pages ask nothing that must be answered: who is answering stands there already. */
@@ -136,7 +148,7 @@ export async function fillForm(
     household: () => give(ofTheFamily),
     members() {
       form.setPeople(people.length);
-      form.state().persons.forEach(({ id }, at) => give(people[at] ?? {}, id));
+      form.state().persons.forEach(({ id }, card) => give(people[card] ?? {}, id));
     },
   };
   for (let page: Page | null = null; page !== form.state().page;) {
@@ -145,7 +157,21 @@ export async function fillForm(
     if (page !== until) await form.next();
     if (form.state().stage === 'duplicate') await form.passDuplicate();
   }
-  return isThis() ? 'filled' : 'other';
+  const filled = isThis() ? 'filled' : 'other';
+  if (at !== undefined) answerLast(form, at);
+  // All of it is written down when the flow goes on, which may end the app at once.
+  await form.tryAgain();
+  return filled;
+}
+
+/** Gives the answer to this question once more. */
+function answerLast(form: Collection, code: string): void {
+  const { definition, page, persons, answers } = form.state();
+  const question = definition?.questions.find((one) => one.code === code);
+  if (question === undefined) throw new Error('There is no such question.');
+  const person = question.scope === 'member' ? persons.at(-1) : undefined;
+  if (page === 'review') form.change(pageOf(question), code, person?.id ?? null);
+  form.answer(code, (person?.answers ?? answers)[code] ?? null, person?.id ?? null);
 }
 
 /**

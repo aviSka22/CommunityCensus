@@ -1,4 +1,6 @@
 /** @jest-environment node */
+import { statSync } from 'node:fs';
+
 import { createClient } from '@/network/client';
 import {
   carriedList,
@@ -131,6 +133,18 @@ describe('the list stays as it is', () => {
     expect(heldOn(phone)).toMatchObject({ version: 1, aside: 0 });
     expect(await fetchPlaces()).toBe('applied');
     expect(namedNew(phone)).toBe(3);
+  });
+
+  it('where an update could take the last room of the phone, and nothing is asked until it cannot', async () => {
+    const { phone, places, server, fetchPlaces } = setUp();
+    await places.about();
+    rename(server, 1);
+    phone.freeBytes = 2 * statSync(phone.path(COPY)).size + 10 * 1024 * 1024 - 1;
+    expect(await fetchPlaces()).toBe('failed');
+    expect(server.asked).toEqual([]);
+    expect(heldOn(phone).version).toBe(1);
+    phone.freeBytes += 1;
+    expect(await fetchPlaces()).toBe('applied');
   });
 
   it('where the server says that there is more and gives nothing more', async () => {

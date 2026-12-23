@@ -5,7 +5,7 @@
 #
 #   tools/phone/place-update-flow org.example.communitycensus.preview out/server out/android/maestro
 #
-# A member without an unfinished household is signed in when it begins. It leaves one unfinished.
+# A member without an unfinished household is signed in when it begins, and also when it ends.
 set -euo pipefail
 app_id="$1"
 server="$(cd "$2" && pwd)"

@@ -1,5 +1,6 @@
 # The lowest edge of Next is what a keyboard would cover first. It takes a tap: the form then says
-# what is missing.
+# what is missing, at the first question that lacks its answer. That one stands above the field with
+# the keyboard.
 appId: ${APP_ID}
 ---
 - tapOn:
@@ -9,4 +10,3 @@ appId: ${APP_ID}
     visible:
       id: 'question-error'
     timeout: 10000
-- takeScreenshot: 'keyboard-${CODE}-next'

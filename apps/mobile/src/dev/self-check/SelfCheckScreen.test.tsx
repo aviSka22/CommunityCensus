@@ -28,6 +28,7 @@ interface World {
   readonly looked: number;
   readonly wrong: number;
   readonly drafts: readonly string[];
+  readonly declined: readonly { readonly villageId: string; readonly count: number }[];
   readonly newest: Pick<RecordContent, 'form_version' | 'location' | 'flags'>;
   readonly run: Omit<Run, 'memberId'>;
   readonly forms: readonly StoredVersion[];
@@ -56,6 +57,10 @@ const ONE: World = {
   looked: 24,
   wrong: 0,
   drafts: ['review'],
+  declined: [
+    { villageId: 'v1', count: 3 },
+    { villageId: 'v2', count: 1 },
+  ],
   newest: {
     form_version: 1,
     location: { reason: 'met_elsewhere' },
@@ -76,6 +81,7 @@ const ANOTHER: World = {
   looked: 35,
   wrong: 1,
   drafts: [],
+  declined: [],
   newest: {
     form_version: 3,
     location: { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 5, at: startsAt },
@@ -127,7 +133,13 @@ jest.mock('@/services/local-store', () => ({
         }),
       countByState: () => Promise.resolve(mockWorld.byState),
       listDrafts: () =>
-        Promise.resolve([{ step: 'place' }, ...mockWorld.drafts.map((step) => ({ step }))]),
+        Promise.resolve(
+          ['place', ...mockWorld.drafts].map((step, at) => ({
+            recordId: `${mockWorld.info.variant}-${at}`,
+            step,
+          })),
+        ),
+      declinedTally: () => Promise.resolve(mockWorld.declined),
       listRecords: () => Promise.resolve([{ id: 'newest', latestRev: 2 }, { id: 'older' }]),
       readRevision: (id: string, rev: number) =>
         Promise.resolve(
@@ -247,6 +259,9 @@ describe('the self-check screen', () => {
       'records-trimmed': '4',
       'records-verified': '24 of 24',
       'records-drafts': 'place, review',
+      'records-draft-1': expect.stringMatching(/^preview-0 [0-9a-f]{16}$/) as string,
+      'records-draft-2': expect.stringMatching(/^preview-1 [0-9a-f]{16}$/) as string,
+      'records-declined': 'v1 3, v2 1',
       'records-newest-form': '1',
       'records-newest-flags': 'head_under_18, same_name_twice',
       'records-newest-location': 'met_elsewhere',
@@ -357,7 +372,7 @@ describe('the self-check screen', () => {
       expect(headings).toEqual(TITLES.map((key) => translate(cell.language, `self_check.${key}`)));
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
-        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-send'],
+        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-search', 'do-send'],
         'do-search-places',
       ]);
       for (const { props } of controls) {

@@ -56,6 +56,7 @@ class Mac:
             "fetched/ccache": PLAYED,
             "apps/mobile/node_modules/.bin/expo": PLAYED,
             "tools/dev/fetch-tool": FETCH,
+            "tools/load-places/build-bundle": PLAYED,
         }.items():
             file = folder / program
             file.parent.mkdir(parents=True, exist_ok=True)
@@ -86,6 +87,12 @@ class Mac:
 
     def app(self) -> str:
         return (self.folder / "out/preview.app/told").read_text("utf-8")
+
+
+def test_the_list_of_places_is_made_before_the_app(tmp_path: Path) -> None:
+    Mac(tmp_path).build()
+    calls = [json.loads(line)[0] for line in (tmp_path / "calls").read_text("utf-8").splitlines()]
+    assert calls == ["build-bundle", "expo", "pod", "xcodebuild"]
 
 
 def test_a_quick_build_is_for_the_processor_of_this_mac_alone(tmp_path: Path) -> None:

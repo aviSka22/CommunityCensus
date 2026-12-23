@@ -82,6 +82,49 @@ it('fills the form and tells what is held, once for each link that is opened', a
   }
 }, 60_000);
 
+/**
+ * The kill flows of S13 open `reopen` in an app that was ended, tap where the question stands, and
+ * learn from the next one what became of the tap.
+ */
+it('opens the unfinished household again after the end of the app, and tells where it stands', async () => {
+  const phone = await signInOn(new Phone(), ANNA_ID, undefined, { device_id: ANNA_ID });
+  jest.spyOn(console, 'info').mockImplementation((line: string) => void told.push(line));
+  await act(() => choose({ language: 'en', languageChosen: 'yes' }));
+  const said = async (page: string) => {
+    told.length = 0;
+    const { unmount } = await openApp(phone, `/${page}`);
+    const answer = () => told.find((line) => /^(form|stands) /.test(line));
+    while (answer() === undefined) await goOn(50);
+    return { line: `${answer()}`, unmount };
+  };
+  expect(await said('reopen').then(async ({ line, unmount }) => (await unmount(), line))).toBe(
+    'stands nowhere - - - -',
+  );
+  const filled = await said('fill?household=family-of-five&until=members&at=marital_status');
+  expect(filled.line).toBe('form family-of-five filled');
+  // The driver learns so that the form came back with everything that was given before.
+  const [, given = ''] =
+    told.map((line) => /^given ([0-9a-f]{16})$/.exec(line)).find(Boolean) ?? [];
+  await filled.unmount();
+
+  const first = await said('reopen');
+  expect(first.line).toMatch(
+    new RegExp(`^stands members marital_status 5 ${given} (?!${given})[0-9a-f]{16}$`),
+  );
+  expect(screen.getByTestId('step-members')).toBeOnTheScreen();
+  expect(screen.getByTestId('choice-widowed')).toBeSelected();
+  await press('choice-married');
+  await goOn(100);
+  await first.unmount();
+
+  const second = await said('reopen');
+  const [before, after] = [first.line, second.line].map((line) => line.split(' '));
+  expect(after?.[4]).not.toBe(before?.[4]);
+  expect(after).toEqual(before?.map((word, at) => (at === 4 ? after?.[4] : word)));
+  expect(screen.getByTestId('choice-married')).toBeSelected();
+  await second.unmount();
+}, 60_000);
+
 /** `e2e/adb.ts` rests on these three. */
 it('names the address before all else, and says everything once more after a silence', async () => {
   const follow = await start();

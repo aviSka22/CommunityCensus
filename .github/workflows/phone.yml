@@ -56,9 +56,13 @@ jobs:
     strategy:
       fail-fast: false # which of them fails says much about why
       matrix:
-        # The oldest image and the newest; and on the newest the flows of the form, which take an hour
-        # alone, and those of the location, which wait for whole minutes.
-        part: [oldest, newest, form, location]
+        # The oldest image and the newest, and on the newest the flows of the form, which take an
+        # hour alone. Those about unfinished forms end the app a hundred times, and those of the
+        # location wait for whole minutes, so each has a part of its own (S13, S15).
+        part: [oldest, newest, form, form-drafts, location]
+        include:
+          - part: form-drafts
+            flows: decline kill-each-step
     concurrency:
       group: phone-android-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: false
@@ -175,8 +179,9 @@ jobs:
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync phase1-end-to-end'
             'timeout --verbose 15m tools/phone/restore-copy out/server 20'
             'tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens'
+            'tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard'
       - name: The flows of the form, on the newest stable image
-        if: matrix.part == 'form'
+        if: startsWith(matrix.part, 'form')
         timeout-minutes: 95
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -192,7 +197,7 @@ jobs:
             'adb install -r out/android/preview-emulator.apk'
             'adb reverse tcp:8443 tcp:8443'
             'tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro'
-            'tools/phone/form-flows org.example.communitycensus.preview out/android/form'
+            'tools/phone/form-flows org.example.communitycensus.preview out/android/form ${{ matrix.flows }}'
       - name: The flows of the location, on the newest stable image
         if: matrix.part == 'location'
         timeout-minutes: 60
@@ -227,8 +232,13 @@ jobs:
           retention-days: 14
       # A session in the cloud can read this log, but its network may refuse the files of a job.
       - name: The pictures that the session looks at, small, in the log
-        if: always() && hashFiles('out/screens/look/*.png') != ''
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/mobile/e2e/look/run.ts write out/screens/look
+        if: always() && hashFiles('out/screens/look/*.png', 'out/screens/keyboard/*.png') != ''
+        run: |
+          for folder in out/screens/look out/screens/keyboard; do
+            if [[ -d "$folder" ]]; then
+              node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/mobile/e2e/look/run.ts write "$folder"
+            fi
+          done
       - name: Which texts each picture shows, for the native reader's sheet
         if: always() && env.IS_IMAGE == 'true'
         run: tools/phone/screen-keys out/screens/keys.json

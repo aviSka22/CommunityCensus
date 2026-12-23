@@ -1,7 +1,14 @@
 import { createDatabase, type Database } from '@/storage/database';
 import { isUnreadable } from '@/storage/ports';
 
-import { changeCopy, listIn, openCopyToSearch, type ListHeld, type PlacesFileParts } from './file';
+import {
+  changeCopy,
+  listIn,
+  mustHaveRoom,
+  openCopyToSearch,
+  type ListHeld,
+  type PlacesFileParts,
+} from './file';
 import { placeWith, stillOfferedIn } from './rows';
 import { searchIn } from './search';
 import type { Places } from './types';
@@ -19,6 +26,7 @@ export interface PlacesUpdate extends ListHeld {
 }
 
 export interface HeldPlaces extends Places {
+  /** Opens the list, and fails where the phone has no room for a change of it. */
   beginUpdate(): Promise<PlacesUpdate>;
 }
 
@@ -88,6 +96,7 @@ export function createPlaces(parts: PlacesFileParts): HeldPlaces {
 
     async beginUpdate() {
       const list = await ask(listIn);
+      mustHaveRoom(parts);
       let isFirst = true;
       const update: PlacesUpdate = {
         ...list,
@@ -100,6 +109,9 @@ export function createPlaces(parts: PlacesFileParts): HeldPlaces {
             await inTurn(async () => {
               if (current !== update) throw new Error('The pages before this one are gone.');
               await changeCopy(parts, async (transaction) => {
+                // It would never get what changed before these pages, and could not tell.
+                const isEarlier = (await listIn(transaction)).version < list.version;
+                if (isEarlier) throw new Error('The list that this page is for is gone.');
                 if (isFirst) await dropWhatIsAside(transaction);
                 await putAside(transaction, page);
                 if (!hasMore) await takeOver(transaction, version);

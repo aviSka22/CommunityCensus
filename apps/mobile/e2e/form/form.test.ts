@@ -12,14 +12,15 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { pageOf } from '@/services/collection';
-import { buildView, optionsOf, presets } from '@/services/form-engine';
+import { PAGES, pageOf, PLACE, stepNumber } from '@/services/collection';
+import { buildView, optionsOf, presets, STEPS } from '@/services/form-engine';
 import { RELATION_GENDER_V1 } from '@/services/form-engine/presets';
 import { question, TODAY, VERSION_1 } from '@/services/form-engine/testing';
 import type { Answers } from '@/services/record-store/types';
 
+import { refusedAfterAll, refusedAtOnce, withTheMarker } from './drafts';
 import { asPattern, checksOnScreen, enrol } from './enrol';
-import { familyIn, textsIn, twentyIn } from './given';
+import { familyIn, MARKER, textsIn, twentyIn } from './given';
 import {
   asOneRun,
   cardFlows,
@@ -33,9 +34,22 @@ import {
   type Flow,
   type Household,
 } from './household';
-import { around, fateOf, FIRST_AIM, steer, type Aim } from './kills';
+import { around, fateOf, FIRST_AIM, steer, whichOf, type Aim } from './kills';
 import { placeStep } from './place-step';
-import { filledIn, flagsIn, heldIn, measuredIn, middleOf, timingIn } from './said';
+import {
+  draftIn,
+  filledIn,
+  flagsIn,
+  givenIn,
+  heldIn,
+  hitsIn,
+  measuredIn,
+  middleOf,
+  standsIn,
+  tallyIn,
+  timingIn,
+} from './said';
+import { stepsOf } from './steps';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const twenty = twentyIn(ROOT);
@@ -174,12 +188,13 @@ describe('a household through the screens', () => {
     };
     const all = [
       flow('first-form'),
-      flow('decline', { COUNT: '1' }),
+      ...[0, 1].flatMap((count) => refusedAtOnce(first, count, TEXTS)),
       flow('refuse', levelsOf(first.place, TEXTS)),
-      flow('holds', { COUNT: '1' }),
       ...enrol(familyIn(ROOT, 'family-of-five'), 1, setting, TEXTS),
       ...checksOnScreen(checked, 2, setting, TEXTS),
       ...placeStep([first, second], 2, setting, TEXTS),
+      ...withTheMarker(first, TEXTS),
+      ...refusedAfterAll(first, TEXTS),
       ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, NAMES)),
     ];
     for (const { file, env } of all) {
@@ -250,8 +265,104 @@ describe('what a kill left', () => {
   );
 });
 
+describe('where the kills of each step fall', () => {
+  const five = familyIn(ROOT, 'family-of-five');
+  const elsewhere = twenty.at(-1)?.place;
+  const steps = stepsOf(five, `${elsewhere?.village_id}`, TEXTS);
+
+  it('is one question on each of the five steps, with two answers that it can have', () => {
+    const pages = PAGES.filter((page) => steps.some((step) => step.page === page));
+    expect(steps.map(({ page }) => page)).toEqual(pages);
+    expect(pages.map(stepNumber)).toEqual(STEPS.map((_step, at) => at + 1));
+    for (const { page, question: code, card, given, other } of steps) {
+      if (code === PLACE) {
+        // In a list of a taluk each is found by its name, whatever language the app speaks.
+        expect([given, other]).toEqual([
+          { choice: `choice-${five.place.village_id}`, typed: 'text Havalagiri' },
+          { choice: `choice-${elsewhere?.village_id}`, typed: 'text Hale%sHalasinahalli' },
+        ]);
+        expect(elsewhere).toEqual({ ...five.place, village_id: elsewhere?.village_id });
+        continue;
+      }
+      const asked = question(VERSION_1, code);
+      // A line of Review leads to the page that asks.
+      expect(page === 'review' ? 'household' : page).toBe(pageOf(asked));
+      const isAsked = card === '-' ? five.answers : five.people[Number(card) - 1];
+      const answer = `${isAsked?.[code] as string}`;
+      if ('keys' in given) {
+        expect([given, other]).toEqual([
+          { keys: `text ${answer.slice(-1)}` },
+          { keys: 'keyevent KEYCODE_DEL' },
+        ]);
+        continue;
+      }
+      expect(given).toEqual({ choice: `choice-${answer}` });
+      const options = optionsOf(VERSION_1, asked).map((one) => ({ choice: `choice-${one.code}` }));
+      expect(options).toEqual(expect.arrayContaining([given, other]));
+      expect(other).not.toEqual(given);
+    }
+    // The last card, so that the form has to open in the middle of the page.
+    expect(steps.map(({ card }) => card)).toEqual(['-', '-', '-', `${five.people.length}`, '-']);
+  });
+
+  it('is told with the marks of another family by nobody', () => {
+    const files = readdirSync(path.join(ROOT, 'tools/synthetic'), { recursive: true });
+    for (const file of files.map(String).filter((one) => one.endsWith('.json'))) {
+      const text = readFileSync(path.join(ROOT, 'tools/synthetic', file), 'utf8');
+      for (const word of Object.values(MARKER))
+        expect({ file, is: text.includes(word) }).toEqual({ file, is: false });
+    }
+    expect(MARKER.mobile).toMatch(/^0\d{9}$/);
+  });
+});
+
 describe('what the phone says', () => {
   const words = (line: string) => line.split(' ');
+
+  it('tells of an unfinished form where it stands and whether it is as it was', () => {
+    const line = 'stands members marital_status 5 0a1b 2c3d';
+    const stands = standsIn(words(line));
+    if (stands === null) throw new Error('nothing was read');
+    expect(stands).toEqual({
+      ...{ page: 'members', question: 'marital_status', card: '5' },
+      ...{ all: '0a1b', others: '2c3d' },
+    });
+    expect(standsIn(words('stands members marital_status 5 0a1b'))).toBeNull();
+    expect(standsIn(words('form 3 kept'))).toBeNull();
+    const other = { ...stands, all: '4e5f' };
+    expect(whichOf(stands, [stands, other])).toBe(0);
+    expect(whichOf(other, [stands, other])).toBe(1);
+    for (const change of [
+      { page: 'review' },
+      { question: '-' },
+      { card: '4' },
+      { all: '0a1c' },
+      { others: '2c3e' },
+    ]) {
+      expect(() => whichOf({ ...stands, ...change }, [stands, other])).toThrow(
+        /^the form opened at ".*", and not at "members .* 0a1b 2c3d" or "members .* 4e5f 2c3d"$/,
+      );
+    }
+    expect(givenIn(words('given 0a1b'))).toBe('0a1b');
+    expect(givenIn(words(line))).toBeNull();
+  });
+
+  it('tells what the store holds beside the records', () => {
+    expect(draftIn(words('check records-draft-2 7f3a 0a1b'))).toEqual({
+      ...{ number: 2, id: '7f3a', hash: '0a1b' },
+    });
+    expect(draftIn(words('check records-drafts review, place'))).toBeNull();
+    expect(tallyIn(words('check records-declined 7f3a 2, 9c4e 1'))).toEqual(
+      new Map([
+        ['7f3a', 2],
+        ['9c4e', 1],
+      ]),
+    );
+    expect(tallyIn(words('check records-declined none'))).toEqual(new Map());
+    expect(tallyIn(words('check records-drafts none'))).toBeNull();
+    expect(hitsIn(words('check records-search-hits 0'))).toBe(0);
+    expect(hitsIn(words('check records-search-columns 63'))).toBeNull();
+  });
 
   it('is read from the lines of its log', () => {
     expect(heldIn(words('store 20 19 review'))).toEqual({
@@ -277,6 +388,19 @@ describe('what the phone says', () => {
     const dump = `<hierarchy>${node('next', '[0,0][10,10]')}${node('save', '[40,2100][1040,2244]')}`;
     expect(middleOf('save', dump)).toEqual({ x: 540, y: 2172 });
     expect(middleOf('done', dump)).toBeNull();
+  });
+
+  it('gives the button of one question where two have the same', () => {
+    const [node, both] = [
+      (id: string, top: number) =>
+        `<node text="" resource-id="${id}" class="x" bounds="[0,${top}][20,${top + 20}]" />`,
+      ['field-count', 'choice-yes', 'field-contact', 'choice-yes'],
+    ];
+    const dump = both.map((id, at) => node(id, at * 100)).join('');
+    expect(middleOf('choice-yes', dump)).toEqual({ x: 10, y: 110 });
+    expect(middleOf('choice-yes', dump, 'field-contact')).toEqual({ x: 10, y: 310 });
+    expect(middleOf('choice-yes', dump, 'field-other')).toBeNull();
+    expect(middleOf('field-count', dump, 'field-contact')).toBeNull();
   });
 });
 
@@ -309,6 +433,9 @@ describe('the driver, with a phone that is played', () => {
           FORM_PATIENCE_MS: { 'nothing shows': '300', [LOST]: '2000' }[fault] ?? '30000',
           FORM_DOUBLE_TAPS: '3',
           FORM_KILLS: '14',
+          // Two before the answer is written, and one after it.
+          FORM_STEP_KILLS: '3',
+          FORM_PAUSE_MS: '0',
           GITHUB_STEP_SUMMARY: summary,
         },
       },
@@ -343,7 +470,6 @@ describe('the driver, with a phone that is played', () => {
     // Counted from a new start of the app: the twenty of the first flow are not among them.
     expect(summary).toMatch(/- measure-form \(\d+ s\): .* entered a family of five 10 times/);
     expect(summary).toContain('| add_household | 10 | 412 |\n| step | 40 | 95 |\n| save | 10 |');
-    expect(summary).toMatch(/- decline \(\d+ s\): nothing stored, 38 held before and after/);
     expect(summary).toMatch(
       /- double-tap-save \(\d+ s\): 3 pairs .* \(the slowest 84 ms\), .* 0 slower pairs/,
     );
@@ -379,6 +505,54 @@ describe('the driver, with a phone that is played', () => {
     ]);
     // The small phone is the old one's.
     expect(told.filter((line) => line.startsWith('wm'))).toEqual([]);
+  }, 60_000);
+
+  it('keeps no word of a family that does not agree, and counts one more in its village', () => {
+    const { status, told, summary, stderr } = run(['decline'], 'holds 34');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- decline \(\d+ s\): nothing stored, 34 held before and after, .* stood in 2 places of/,
+    );
+    expect(status).toBe(0);
+    // Home counts the same households before the second family is asked.
+    expect(started(told, 'holds')).toEqual(['maestro holds 34']);
+    // The search looks once while the words stand there, and once after the No.
+    const isStep = (line: string) => /^maestro (type|leave)|do=search/.test(line);
+    const steps = told.filter(isStep).map((line) => /^maestro \w+|do=search/.exec(line)?.[0]);
+    expect(steps).toEqual([
+      ...['maestro type', 'maestro type', 'do=search', 'maestro leave', 'do=search'],
+    ]);
+    // Neither word is told to the phone by an address.
+    const addresses = told.filter((line) => line.startsWith('am start')).join('\n');
+    for (const word of Object.values(MARKER)) expect(addresses).not.toContain(word);
+  }, 60_000);
+
+  it('kills the app at each of the five steps, and finds the form at its question', () => {
+    const { status, told, summary, stderr } = run(['kill-each-step']);
+    expect(stderr).toBe('');
+    const fell = ['consent_contact', 'place', 'mobile', 'marital_status', 'ration_card'].map(
+      (question) => `${question} 2 before and 1 after`,
+    );
+    expect(summary).toMatch(/^- kill-each-step \(\d+ s\): 15 of 15 kills left the form at its/);
+    expect(summary).toContain(`: ${fell.join(', ')});`);
+    expect(status).toBe(0);
+    // After each kill the app has to open the form by itself, and the screen has to show it.
+    const kills = told.flatMap((line, at) => (/^\(sleep .* & wait$/.test(line) ? [at] : []));
+    expect(kills).toHaveLength(15);
+    for (const at of kills) {
+      expect(told[at + 1]).toMatch(/^am start .*:\/\/reopen\?n=/);
+      expect(told[at + 2]).toMatch(/uiautomator/);
+    }
+    const fills = told.flatMap((line) => /fill\?household=family-of-five(.*?)&n=/.exec(line) ?? []);
+    expect(fills.filter((_one, at) => at % 2 === 1)).toEqual([
+      '&until=consent&at=consent_contact&beside=yes',
+      '&until=place',
+      '&until=household&at=mobile',
+      '&until=members&at=marital_status',
+      '&until=review&at=ration_card',
+      // It is Save's turn, and the app itself says that every answer stands there.
+      '',
+    ]);
   }, 60_000);
 
   it('enrols in Kannada on the smallest phone, and gives the display back', () => {
@@ -429,6 +603,19 @@ describe('the driver, with a phone that is played', () => {
     expect(told).toEqual(['']);
   });
 
+  it('has a job for every flow', () => {
+    const jobs = readFileSync(path.join(ROOT, '.github/workflows/phone.yml'), 'utf8');
+    const [, named = ''] = /part: form-drafts\n +flows: (.*)\n/.exec(jobs) ?? [];
+    // Those that run where none is named, and the one of the oldest Android.
+    const others = [
+      ...['core-form-offline-20', 'enrol-five', 'checks-on-screen', 'place-step', 'measure-form'],
+      ...['double-tap-save', 'kill-during-save', 'enrol-five-small'],
+    ];
+    const [, all] = /\[([\w|-]+) \.\.\.\]/.exec(run(['no-such-flow']).stderr) ?? [];
+    expect(all?.split('|').sort()).toEqual([...others, ...named.split(' ')].sort());
+    expect(jobs).toContain('form enrol-five-small');
+  });
+
   it.each([
     ['core-form-offline-20', 'not counted', /FAILED: Command failed/],
     ['core-form-offline-20', 'lost at the restart', /FAILED: Command failed/],
@@ -440,6 +627,21 @@ describe('the driver, with a phone that is played', () => {
     ['place-step', 'half a place is saved', /FAILED: Command failed/],
     ['measure-form', 'measuring stops', /FAILED: entered: 3 of 10/],
     ['decline', 'stores a no', /FAILED: 1 held, 1 verified, drafts: none; not 0/],
+    ['decline', 'the search is blind', /FAILED: the search does not find what was typed/],
+    ['decline', 'the words stay', /FAILED: what was typed still stands in 2 places/],
+    ['decline', 'the refused form stays', /FAILED: 0 held, 0 verified, drafts: household; not 0/],
+    ['decline', 'a no is not counted', /FAILED: counted as not agreeing: nobody/],
+    ['decline', 'a no is counted elsewhere', /FAILED: counted in another-village, not in 747eda1c/],
+    ['kill-each-step', 'nothing is written in peace', /FAILED: consent_contact took no other/],
+    ['kill-each-step', 'the form was not all there', /FAILED: the form opened at "consent /],
+    ['kill-each-step', 'its question is out of sight', /FAILED: "field-consent_contact" was not/],
+    ['kill-each-step', 'a kill takes an answer', /FAILED: the form opened at "place place - /],
+    ['kill-each-step', 'a kill leads back', /FAILED: the form opened at "place - - /],
+    ['kill-each-step', 'a kill takes the form', /FAILED: the form opened at "nowhere - - - -"/],
+    ['kill-each-step', 'always early', /FAILED: no kill fell after consent_contact was written/],
+    ['kill-each-step', 'always late', /FAILED: no kill fell before consent_contact was written/],
+    ['kill-each-step', 'nothing is saved', /FAILED: "reference" was not in sight/],
+    ['kill-each-step', 'half saved', /FAILED: 1 held after 0, 0 verified/],
     ['double-tap-save', 'two records', /FAILED: 2 held, 2 verified, drafts: none; not 1/],
     ['double-tap-save', 'reference gone', /FAILED: "reference" was not in sight/],
     ['double-tap-save', 'slow taps', /FAILED: only 0 of 9 pairs came within 100 ms/],

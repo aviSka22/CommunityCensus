@@ -1,4 +1,4 @@
-/** Kills while a record is being saved: what each one left, and when the next one falls. */
+/** Kills while a record is saved or an answer is given: what each left, and when the next falls. */
 
 /** What the self-check screen says of the member's store. */
 export interface Held {
@@ -21,6 +21,30 @@ export function fateOf(before: number, { records, verified, drafts }: Held): Fat
   throw new Error(
     `neither saved nor kept: ${records} held after ${before}, ${verified} verified, drafts: ${drafts}`,
   );
+}
+
+/** Where the unfinished form opened again, in the words of the page `reopen`. */
+export interface Stands {
+  readonly page: string;
+  /** The question that was answered last, and the number of its card. `-` stands for none. */
+  readonly question: string;
+  readonly card: string;
+  /** A hash of everything that was given, and one of everything but the answer to that question. */
+  readonly all: string;
+  readonly others: string;
+}
+const inWords = ({ page, question, card, all, others }: Stands) =>
+  [page, question, card, all, others].join(' ');
+
+/**
+ * Which of these the form opened as. Throws on anything else: another page or another question, or
+ * an answer that is not as it was.
+ */
+export function whichOf(found: Stands, known: readonly Stands[]): number {
+  const all = known.map(inWords);
+  const which = all.indexOf(inWords(found));
+  if (which !== -1) return which;
+  throw new Error(`the form opened at "${inWords(found)}", and not at "${all.join('" or "')}"`);
 }
 
 /** How long after the tap the app is killed. Below 0 the kill sets out before the tap. */
