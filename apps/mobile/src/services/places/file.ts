@@ -7,7 +7,7 @@ import {
   type FileSystem,
   type Storage,
 } from '@/storage/ports';
-import { isHollow, removeWhole, renameWhole } from '@/storage/whole-file';
+import { isHollow, lacksRoomForChange, removeWhole, renameWhole } from '@/storage/whole-file';
 
 /** The tables that this build reads: `PRAGMA user_version` of the file (data dictionary). */
 export const FORMAT = 1;
@@ -18,8 +18,9 @@ const NEW = 'places.new.db';
 /** An empty file. Its name tells with which list of the app the copy was compared last. */
 const COMPARED = 'places.compared-';
 
-/** SQLite's "malformed". */
+/** SQLite's "malformed", and its "full". */
 const CORRUPT = 11;
+const FULL = 13;
 
 export interface PlacesFileParts {
   readonly storage: Storage;
@@ -126,6 +127,11 @@ export async function openCopyToSearch(
   await emptyLog(connection);
   await connection.run('PRAGMA query_only = ON');
   return connection;
+}
+
+/** Without it an update could take the last room of the phone, and no household could be saved. */
+export function mustHaveRoom({ files }: PlacesFileParts): void {
+  if (lacksRoomForChange(files, NAME)) throw new StorageError(FULL);
 }
 
 /** All of the work or nothing of it, on a connection of its own beside the one that searches. */
