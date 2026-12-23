@@ -21,6 +21,7 @@ from app.core.place_files import (
     PlaceList,
     RefusedPlacesError,
     changes,
+    gone,
     moved,
     unstamped,
 )
@@ -86,7 +87,8 @@ def load_base(db: Session, places: PlaceList, *, live: bool) -> Loaded | None:
 
 
 def load(db: Session, places: PlaceList, *, live: bool) -> Loaded:
-    """Make the tables say what the files say. A row that left the files is retired, not deleted.
+    """Make the tables say what the files say. Nothing is deleted: the places of another list and
+    the other names that left the files are retired.
 
     Raises ``RefusedPlacesError`` before anything is written.
     """
@@ -102,9 +104,9 @@ def load(db: Session, places: PlaceList, *, live: bool) -> Loaded:
     areas += [replace(area, retired=True, changed_in=places.version) for area in found.left]
     had = {alias.id: alias for alias in before.aliases}
     aliases = [alias for alias in places.aliases if _is_other_news(alias, had.get(alias.id))]
-    gone = [replace(it, retired=True, changed_in=places.version) for it in found.left_aliases]
+    left = [replace(it, retired=True, changed_in=places.version) for it in found.left_aliases]
     db.execute(_PUT_AREAS, {"rows": _json(map(_area_row, areas))})
-    db.execute(_PUT_ALIASES, {"rows": _json(map(_alias_row, (*aliases, *gone)))})
+    db.execute(_PUT_ALIASES, {"rows": _json(map(_alias_row, (*aliases, *left)))})
     db.execute(_NAME_LIST, {"list_id": places.id, "by": current_actor().label})
 
     added = sum(area.id not in was for area in areas)
@@ -116,7 +118,7 @@ def load(db: Session, places: PlaceList, *, live: bool) -> Loaded:
         changed=len(areas) - added - retired,
         retired=retired,
         aliases_added=len(aliases),
-        aliases_retired=len(gone),
+        aliases_retired=len(left),
     )
     audit.write(db, "places.list_loaded", detail=asdict(loaded))
     return loaded
@@ -139,7 +141,7 @@ def _refusals(before: PlaceList, places: PlaceList) -> list[str]:
         return [f"these files are at {stand}. Take the newest ones"]
     # A phone has a list with villages. Before the first one is loaded, none asks here for changes.
     unheard = [] if before.id == BASE else unstamped(before, places)
-    return moved(before, places) + unheard
+    return moved(before, places) + gone(before, places) + unheard
 
 
 def _is_news(area: Area, was: Area | None) -> bool:

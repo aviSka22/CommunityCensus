@@ -5,6 +5,7 @@ A phone asks for the rows whose ``changed_in`` is above the version that it has.
 
 from dataclasses import dataclass
 
+from app.core.place_files.read import BASE
 from app.core.place_files.rows import Alias, Area, PlaceList
 
 
@@ -45,6 +46,19 @@ def moved(before: PlaceList, now: PlaceList) -> list[str]:
         " added again as a new row"
         for area in now.areas
         if was.get(area.id, (area.level, area.parent_id)) != (area.level, area.parent_id)
+    ]
+
+
+def gone(before: PlaceList, now: PlaceList) -> list[str]:
+    """Each place that the files lost: another ID, or a file that was cut off.
+
+    The places of another list are not lost. They are retired when this one takes its place.
+    """
+    stay = {area.id for area in now.areas}
+    return [
+        f"{_said(area)} is gone. A row stays, as retired"
+        for area in before.areas
+        if area.id not in stay and area.list_id in (BASE, now.id)
     ]
 
 

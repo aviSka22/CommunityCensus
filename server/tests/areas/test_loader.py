@@ -206,9 +206,11 @@ def test_live_takes_no_made_up_place(places: Places, base: PlaceList) -> None:
     assert len(entries(places)) == 1
 
 
-def test_a_place_that_left_the_files_is_retired_and_can_come_back(places: Places) -> None:
+def test_a_place_is_retired_and_can_come_back(places: Places) -> None:
     places.load(PLACES)
-    second = with_changes(without(PLACES, WARD), replace(VILLAGE, name_en="Sample other name"))
+    second = with_changes(
+        PLACES, replace(WARD, retired=True), replace(VILLAGE, name_en="Sample other name")
+    )
     assert places.load(second) == wrote(second, changed=1, retired=1)
     query = "SELECT status, retired_at, changed_in FROM area WHERE id = :id"
     (retired,) = places.rows(query, id=WARD.id)
@@ -274,6 +276,13 @@ def _unstamped(*changed: Area) -> Change:
         (_unstamped(place("ward", "ward 2", STATE, DISTRICT, TALUK, HOBLI)), "ward Sample ward 2"),
         (lambda listed: without(listed, WARD), "rows are gone, and that is not stamped"),
         (lambda listed: PlaceList(listed.id, listed.areas, ()), "rows are gone"),
+        # A file of the next version that was cut off. What it still holds is stamped.
+        (
+            lambda listed: with_changes(
+                without(listed, WARD), replace(VILLAGE, name_en="Sample next name")
+            ),
+            r"ward Sample ward \(.*\) is gone. A row stays, as retired",
+        ),
         (
             lambda listed: PlaceList(
                 listed.id, listed.areas, (ALIAS, Alias(TALUK.id, "Sample", "short_form", 1))
@@ -313,24 +322,47 @@ def test_a_load_that_phones_would_not_hear_of_is_refused(
     assert len(entries(places)) == 1
 
 
-def test_a_list_can_take_the_place_of_another(places: Places) -> None:
-    """As the official one does on a server for tests. The districts and taluks stay."""
-    fixed = [
+def fixed_places() -> list[Area]:
+    """The state, the districts and the taluks, which belong to every list."""
+    return [
         replace(area, list_id=BASE, synthetic=False)
         for area in PLACES.areas
         if area.level in ("state", "district", "taluk")
     ]
+
+
+def test_a_taluk_keeps_its_id_on_a_server_without_a_list_too(places: Places) -> None:
+    """No phone asks it for changes yet, but roles, counts and the map hold the ID."""
+    fixed = fixed_places()
+    base = PlaceList(BASE, tuple(fixed), PLACES.aliases)
+    places.load_base(base)
+    before = everything(places)
+    another = replace(TALUK, id=uuid.uuid4(), list_id=BASE, synthetic=False)
+    areas = [another if area.id == TALUK.id else area for area in fixed]
+    for listed in (replace_areas(PLACES, areas), replace_areas(base, areas)):
+        with pytest.raises(RefusedPlacesError, match=rf"taluk Sample taluk \({TALUK.id}\) is gone"):
+            places.load(listed)
+    assert everything(places) == before
+
+
+def test_a_list_can_take_the_place_of_another(places: Places) -> None:
+    """As the official one does on a server for tests. The districts and taluks stay."""
+    fixed = fixed_places()
     first = replace_areas(PLACES, [*fixed, *PLACES.areas[len(fixed) :]])
     places.load(first)
+    with pytest.raises(RefusedPlacesError, match="rows are gone, and that is not stamped"):
+        places.load(PlaceList("synthetic-8", tuple(fixed), PLACES.aliases))
     hobli = replace(
         place("hobli", "hobli of the second", STATE, DISTRICT, TALUK), list_id="synthetic-8"
     )
     second = PlaceList("synthetic-8", (*fixed, replace(hobli, changed_in=2)), PLACES.aliases)
     assert places.load(second) == wrote(second, added=1, retired=5)
-    assert places.rows("SELECT list_id, status, count(*) FROM area GROUP BY 1, 2 ORDER BY 1") == [
-        ("base", "active", 5),
-        ("synthetic-8", "active", 1),
-        ("synthetic-9", "retired", 5),
+    assert places.rows("""
+        SELECT list_id, status, changed_in, count(*) FROM area GROUP BY 1, 2, 3 ORDER BY 1
+    """) == [
+        ("base", "active", 1, 5),
+        ("synthetic-8", "active", 2, 1),
+        ("synthetic-9", "retired", 2, 5),
     ]
     assert places.rows("SELECT value, updated_by FROM config WHERE key = 'places_list_id'") == [
         ("synthetic-8", OPERATOR.label)
