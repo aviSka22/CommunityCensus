@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.routing import iter_route_contexts
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -27,6 +27,12 @@ def route_templates(app: FastAPI) -> dict[Callable[..., Any], str]:
         for context in iter_route_contexts(app.routes)
         if context.endpoint is not None and context.path is not None
     }
+
+
+def asked_route(request: Request) -> dict[str, str]:
+    """The route of this request as an audit row names it: by its declared path."""
+    declared: str = request.app.state.route_templates[request.scope["endpoint"]]
+    return {"route": declared, "method": request.method.lower()}
 
 
 class RequestMiddleware:
