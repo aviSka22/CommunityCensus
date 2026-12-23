@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Say in a job's log what stood on the phone when a flow failed.
 
-Maestro keeps the screen of the failed step in the folder of its --debug-output, which is only in
-the job's artifact. A job holds synthetic data only, so the texts may stand in a log, but for a
-one-time code: nothing that was typed is repeated, and no six digits that stand alone.
+Maestro keeps the screen of the failed step beside the steps, in the folder of its --debug-output,
+which is only in the job's artifact. A job holds synthetic data only, so the texts may stand in a
+log, but for a one-time code: nothing that was typed is repeated, and no six digits that stand
+alone.
 
     tools/phone/flow-failures out/android/maestro            every failure in the folder
     tools/phone/flow-failures out/android/maestro <a file>   those written after that file
@@ -21,8 +22,6 @@ MOST_LETTERS = 300
 UNTOLD = frozenset({"env", "text", "commands"})
 CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
 
-type Json = dict[str, object]
-
 
 def without_codes(text: str) -> str:
     return CODE.sub("(six digits)", text)
@@ -37,18 +36,6 @@ def told(value: object) -> object:
     return {name: told(part) for name, part in value.items() if name not in UNTOLD}
 
 
-def screens(value: object) -> list[Json]:
-    """Every tree of a screen that stands somewhere in what Maestro wrote."""
-    if isinstance(value, list):
-        return [found for part in value for found in screens(part)]
-    if not isinstance(value, dict):
-        return []
-    root = value.get("hierarchyRoot")
-    if isinstance(root, dict):
-        return [root]
-    return [found for part in value.values() for found in screens(part)]
-
-
 def lines(node: object) -> list[str]:
     """What a person or a flow could find on the screen, from the top down."""
     if not isinstance(node, dict):
@@ -60,17 +47,21 @@ def lines(node: object) -> list[str]:
 
 
 def failures(file: Path) -> list[str]:
-    """The lines about each step that failed in one run of a flow."""
+    """The lines about each step that failed in one run of a flow, and what stood there then."""
     steps = json.loads(file.read_text("utf-8"))
+    flow = file.parent.name
     found = []
     for step in steps if isinstance(steps, list) else []:
         about = step.get("metadata", {})
         if about.get("status") != "FAILED":
             continue
-        found.append(f"== {file.name}: {json.dumps(told(step.get('command')))[:MOST_LETTERS]}")
+        found.append(f"== {flow}: {json.dumps(told(step.get('command')))[:MOST_LETTERS]}")
         found.append(json.dumps(about.get("error", {}))[:MOST_LETTERS])
-        for screen in screens(about)[:1]:
-            found += lines(screen)[:MOST_LINES]
+        # The first step is step-001. A step that only calls others has no screen of its own.
+        number = f"step-{about.get('sequenceNumber', -2) + 1:03d}"
+        for screen in file.parent.glob(f"screen-hierarchy/{number}-*.json"):
+            found.append(f"-- On the screen when {number} of {flow} failed")
+            found += lines(json.loads(screen.read_text("utf-8")))[:MOST_LINES]
     return found
 
 
