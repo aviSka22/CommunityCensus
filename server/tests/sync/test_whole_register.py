@@ -47,7 +47,9 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
     one.answers(*records)
     one.answers(*records)
     other.answers(*other.records(2))
-    assert whole(sync_world) == {"stored": 5, "held": 0, "problems": []}
+    nowhere = {"location": {"reason": "no_reading"}, "flags": ["location_missing", "head_under_18"]}
+    other.answers(other.record(2, **nowhere), other.record(3, format=2))
+    assert whole(sync_world) == {"stored": 7, "held": 1, "problems": []}
 
 
 @pytest.mark.parametrize(
@@ -87,6 +89,12 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
                 ("consent_notice_version", "consent_notice_version = 2"),
                 ("consent_contact", "consent_contact = NOT consent_contact"),
                 ("respondent", "respondent_person_id = id"),
+                ("lat_ud", "location = ST_Translate(location, 0, -0.000001)"),
+                ("lon_ud", "location = ST_Translate(location, 0.000001, 0)"),
+                ("location_accuracy", "location_accuracy = location_accuracy + 1"),
+                ("location_at", "location_at = location_at - interval '1 second'"),
+                ("location_reason", "location_reason = 'no_reading'"),
+                ("flags", "flags = '{location_missing}'"),
             )
         ),
     ],
