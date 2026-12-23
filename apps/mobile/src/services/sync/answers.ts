@@ -35,6 +35,10 @@ export function answersIn(reply: unknown, batch: readonly Outgoing[]): readonly 
   return areTheirs ? (items as Fields[]) : null;
 }
 
+/** The server had no time for this household. */
+export const isBusy = ({ answer, reason }: Fields): boolean =>
+  answer === 'try_later' && reason === 'busy';
+
 const epochIn = (receipt: unknown): number =>
   Number((receipt as { ledger_epoch?: unknown }).ledger_epoch);
 
@@ -54,9 +58,8 @@ export async function takeAnswer(
   const { answer, reason } = said;
   if (answer !== 'received' && answer !== 'held' && answer !== 'already_held') {
     const code = (answer === 'try_later' ? codeIn(reason) : null) ?? 'unreadable';
-    const isBusy = code === 'busy';
-    await sending.noteFailure([recordId], { code, countsAgainstIt: !isBusy });
-    return isBusy ? 'busy' : 'stayed';
+    await sending.noteFailure([recordId], { code, countsAgainstIt: !isBusy(said) });
+    return isBusy(said) ? 'busy' : 'stayed';
   }
   const known = await sending.known(recordId);
   const receipt = checkReceipt(said['receipt'], { recordId, keys, ...known });

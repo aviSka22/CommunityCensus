@@ -1,7 +1,7 @@
 import { NoAnswer, NoSignIn, ServerError } from '@/network/errors';
 import type { Ending, Outgoing, Sending } from '@/services/record-store/sending';
 
-import { answersIn, codeIn, takeAnswer, type Fields, type Outcome } from './answers';
+import { answersIn, codeIn, isBusy, takeAnswer, type Outcome } from './answers';
 import { toBase64 } from './base64';
 import { BATCH_BYTES, createBatchSize, type BatchSize } from './batching';
 import type { TrustedKeys } from './keys';
@@ -138,7 +138,8 @@ export async function sendFrom(
   let cutOff: CutOff | null = null;
   let busySeconds: number | null = null;
 
-  function isBusy(said: unknown): void {
+  /** Heard before anything is written down: a full phone can write nothing. */
+  function leaveAlone(said: unknown): void {
     cutOff = 'busy';
     busySeconds = Math.max(busySeconds ?? 0, secondsIn(said));
   }
@@ -159,19 +160,20 @@ export async function sendFrom(
 
   /** The server took nothing of it. Null: that is so of one household alone, and the others go. */
   async function refused(error: ServerError, ids: readonly string[]): Promise<Ending | null> {
+    const { status } = error;
     const code = codeIn(error.code) ?? 'unreadable';
-    if (error.status === 413 && ids.length === 1) {
+    if (status === 413 && ids.length === 1) {
       await sending.noteFailure(ids, { code, countsAgainstIt: true });
       counts.stayed += 1;
       return null;
     }
-    await sending.noteFailure(ids, { code, countsAgainstIt: false });
     // The credential of this one member. That of another may well do.
-    if (wordThatItIsOver(error) !== null) return error.status === 401 ? 'sign_in_needed' : 'failed';
-    cutOff = 'server';
-    if (error.status === 413) size.shrink();
-    if (error.status === 429 || error.status === 503) isBusy(error.retryAfterSeconds);
-    return 'failed';
+    const isOver = wordThatItIsOver(error) !== null;
+    if (!isOver) cutOff = 'server';
+    if (status === 413) size.shrink();
+    if (status === 429 || status === 503) leaveAlone(error.retryAfterSeconds);
+    await sending.noteFailure(ids, { code, countsAgainstIt: false });
+    return isOver && status === 401 ? 'sign_in_needed' : 'failed';
   }
 
   /** The request came to nothing, or to nothing that can be used. */
@@ -205,14 +207,15 @@ export async function sendFrom(
     const answers = answersIn(reply, batch);
     if (answers === null) return without(new NoAnswer('unreadable'), ids);
     size.grow();
+    for (const [at, said] of answers.entries()) {
+      if (!isBusy(said)) continue;
+      putOff.push(...ids.slice(at, at + 1));
+      leaveAlone(said['retry_after_seconds']);
+    }
     for (const [at, recordId] of ids.entries()) {
-      const said: Fields = answers[at] ?? {};
-      const outcome = await takeAnswer({ sending, keys, mayBeNewer }, recordId, said);
+      const outcome = await takeAnswer({ sending, keys, mayBeNewer }, recordId, answers[at] ?? {});
       if (outcome === 'newerLedger') ofNewerLedger.push(recordId);
       else counts[COUNTED[outcome]] += 1;
-      if (outcome !== 'busy') continue;
-      putOff.push(recordId);
-      isBusy(said['retry_after_seconds']);
     }
     return cutOff === null && ofNewerLedger.length === 0 ? null : 'some_left';
   }

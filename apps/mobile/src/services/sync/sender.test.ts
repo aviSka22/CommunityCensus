@@ -404,6 +404,42 @@ describe('one household that is at fault itself', () => {
   });
 });
 
+describe('how long a busy server is to be left alone', () => {
+  it.each<[string, unknown, number]>([
+    ['is what it says', 90, 90],
+    ['is 30 seconds where it says nothing', undefined, 30],
+    ['is 30 seconds where that is no time', 'soon', 30],
+    ['is 30 seconds where that would be over by now', -5, 30],
+    ['is an hour where it says a day', 86_400, 3600],
+  ])('%s, and that counts against no household', async (_what, said, busySeconds) => {
+    const { server, sending, attempts, ids } = await phoneWith(3);
+    const seconds = said as number | undefined;
+    server.instead = (_item, at) =>
+      at === 1 ? { answer: 'try_later', reason: 'busy', retry_after_seconds: seconds } : null;
+    expect(await sending(2)).toMatchObject({
+      ...{ ending: 'some_left', received: 1, stayed: 1, cutOff: 'busy', busySeconds },
+      putOff: [ids[1]],
+    });
+    // The second batch did not go any more, and now the whole request comes to nothing.
+    expect(server.requests).toHaveLength(1);
+    server.refused.set(ANNA, [503, 'try_later', seconds]);
+    expect(await sending(2)).toMatchObject({ ending: 'failed', cutOff: 'busy', busySeconds });
+    expect(server.requests).toHaveLength(2);
+    expect((await attempts()).map(([, inARow]) => inARow)).toEqual([0, 0, 0]);
+  });
+
+  it('is heard also where the phone is full, and can write nothing of it down', async () => {
+    const { phone, server, sending, ids, states } = await phoneWith(2);
+    phone.fault = failing(/INSERT INTO sync_attempt/, 13);
+    server.instead = () => ({ answer: 'try_later', reason: 'busy', retry_after_seconds: 90 });
+    const busy = { cutOff: 'busy', busySeconds: 90 };
+    expect(await sending(2)).toMatchObject({ ending: 'failed', ...busy, putOff: ids });
+    server.refused.set(ANNA, [503, 'try_later', 90]);
+    expect(await sending(2)).toMatchObject({ ending: 'failed', ...busy });
+    expect(await states()).toEqual(['saved', 'saved']);
+  });
+});
+
 describe('a run that is ended from outside', () => {
   it('leaves the households as if it had never asked, whatever the server did with them', async () => {
     const { server, sending, states, attempts, member } = await phoneWith(25);
