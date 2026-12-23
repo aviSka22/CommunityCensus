@@ -357,6 +357,43 @@ describe('another household of this phone', () => {
   });
 });
 
+/** The fixture `phone-with-200-households`: a family in ten has the number or the name of another. */
+it('finds on a phone with 200 households whoever is alike, and nobody else', async () => {
+  const { store } = await openStoreOn(new PhoneFolder());
+  const families = syntheticHouseholds(200, 15).map(({ mobile, members }) => ({
+    ...{ mobile, name: members[0]?.name_kn ?? '' },
+  }));
+  for (let at = 10; at < families.length; at += 10) {
+    const [before, own] = [families[at - 1]!, families[at]!];
+    if (at % 20 === 0) own.mobile = before.mobile;
+    // As a keyboard may write the same name.
+    else own.name = ` ${before.name.normalize('NFD')}\u200c`;
+  }
+  const ids: string[] = [];
+  for (const { name, mobile } of families) {
+    const { recordId } = await store.createDraft(1, 'meeting');
+    await store.putPlace(recordId, PLACE);
+    await store.save(recordId, finalOf({ head_name: name, mobile }));
+    ids.push(recordId);
+  }
+  let pairs = 0;
+  for (const [at, { name, mobile }] of families.entries()) {
+    const alike = ids.filter((_, other) => {
+      const { name: its, mobile: number } = families[other]!;
+      return other !== at && (number === mobile || comparisonKey(its) === comparisonKey(name));
+    });
+    // As it is looked for while it is changed: it is there itself, and must not be found.
+    const answers = { head_name: name, mobile };
+    const itself = { recordId: ids[at]!, place: PLACE, answers, persons: [] };
+    const found = await store.phoneMatches(itself);
+    expect(found).toHaveLength(Math.min(3, alike.length));
+    expect(alike).toEqual(expect.arrayContaining(found.map(({ recordId }) => recordId)));
+    pairs += alike.length;
+  }
+  // Both of each pair, and those that have the same name by chance.
+  expect(pairs).toBeGreaterThanOrEqual(2 * 19);
+}, 60_000);
+
 it('finds one of 2,000 households in less than 100 ms, and says how much room the keys take', async () => {
   const phone = new PhoneFolder();
   const opened = await openStoreOn(phone);
