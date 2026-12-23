@@ -4,7 +4,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { adb, followLog, openAddress, screenNow, selfCheckPage, shell } from '../adb.ts';
 
 import type { Held } from './kills.ts';
-import { filledIn, heldIn, middleOf, timingIn, type Spot, type Timing } from './said.ts';
+import { filledIn, heldIn, middleOf, ranFor, timingIn, type Spot, type Timing } from './said.ts';
 
 /** Of a page that opens, or a phone that starts. The app may have to start for the page. */
 const PATIENCE_MS = Number(process.env['FORM_PATIENCE_MS'] ?? 90_000);
@@ -63,11 +63,24 @@ export function spotOf(testID: string): Spot {
 const tapOn = ({ x, y }: Spot) => `input tap ${x} ${y}`;
 export const tap = (spot: Spot) => shell(tapOn(spot));
 
-/** Gives the milliseconds from before the first tap to after the second, by the phone's clock. */
-export function tapTwice(spot: Spot): number {
-  const said = shell(`date +%s%N; ${tapOn(spot)}; ${tapOn(spot)}; date +%s%N`);
-  const [from = NaN, to = NaN] = `${said}`.trim().split(/\s+/).map(Number);
-  return (to - from) / 1e6;
+/** Until the phone has seen the finger of its own `monkey`, which newer ones plug in as a device. */
+const READY_MS = 1000;
+/**
+ * Taps a second time so long after the first. Gives the milliseconds from before the first tap to
+ * after the second, by the phone's clock.
+ *
+ * Both taps come from one program that has started before. With a program for each, a busy phone
+ * takes longer to start the second than a double tap may last.
+ */
+export function tapTwice({ x, y }: Spot, gap: number): number {
+  const tapAgain = `Tap(${x},${y})`;
+  const steps = [`UserWait(${READY_MS})`, tapAgain, `UserWait(${gap})`, tapAgain];
+  const script = ['linebyline', 'start data >>', ...steps].join('\\n');
+  const file = '/data/local/tmp/taps';
+  const said = `${shell(`printf '${script}\\n' >${file}; monkey -f ${file} 1 2>&1 || true`)}`;
+  const took = ranFor(said);
+  if (took === null) throw new Error(`the two taps failed. The phone says:\n${said}`);
+  return took - READY_MS;
 }
 
 /** Kills the app so long after the tap, or before it where `wait` is below 0. */
