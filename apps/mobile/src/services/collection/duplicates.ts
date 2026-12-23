@@ -1,4 +1,4 @@
-import { familyKeyOf } from '@/services/duplicates/household-key';
+import { familyKeyOf, type FamilyKey } from '@/services/duplicates/household-key';
 import { CORE, mobileIn } from '@/services/form-engine';
 import { placeOf } from '@/services/places/place';
 import type { PlaceRow } from '@/services/places/types';
@@ -24,9 +24,10 @@ export interface Duplicates {
   answer(): Promise<void> | null;
   /**
    * Before Next leaves the household questions, and before Save. True where the form does not go
-   * on: the page asks, or the member is somewhere else by now.
+   * on: the page asks, or the member is somewhere else by now. Save hears at once that nothing is
+   * to be asked where Next has looked already, so that it waits for nothing before it writes.
    */
-  stops(asked: Asked): Promise<boolean>;
+  stops(asked: Asked): boolean | Promise<boolean>;
   /** Another family, the member says. Null where nothing was asked. */
   pass(): Asked | null;
   /** The page is left, and the form stands where it stood. */
@@ -43,6 +44,15 @@ export function createDuplicates(desk: Desk, passSoft: Reviewing['pass']): Dupli
     form: null,
     what: new Set(),
   };
+  /**
+   * What the phone found for the number and the name when it looked last. No other household is
+   * saved while this form is open, so that still stands.
+   */
+  let looked: {
+    readonly form: Form;
+    readonly key: string;
+    readonly found: readonly Match[];
+  } | null = null;
   /** What the page asks about now. */
   let shown: { readonly asked: Asked; readonly what: readonly string[] } | null = null;
   /** The number that the server was asked about last. */
@@ -110,6 +120,35 @@ export function createDuplicates(desk: Desk, passSoft: Reviewing['pass']): Dupli
   const passNumber = (): void =>
     passSoft(softIn(state()).toAsk.filter(({ code }) => code === 'mobile_on_phone'));
 
+  /** Whether there is something that the member was not asked yet. It then stands on the page. */
+  function asks(
+    form: Form,
+    asked: Asked,
+    { mobile, headKey }: FamilyKey,
+    matches: readonly Match[] | null,
+  ): false | Promise<true> {
+    const { onlineCheck } = state();
+    const isOnPhone = matches?.some(({ because }) => because === 'mobile') === true;
+    const counted = onlineCheck?.counted && onlineCheck.mobile === mobile ? onlineCheck : null;
+    const found = matches?.map(
+      ({ recordId, because }) => `${recordId} ${because === 'mobile' ? mobile : headKey}`,
+    );
+    const what = [...(found ?? ['unread']), ...(counted === null ? [] : [`counted ${mobile}`])];
+    set({ mobileOnPhone: isOnPhone ? mobile : null });
+    if (what.every(isPassed)) {
+      passNumber();
+      return false;
+    }
+    shown = { asked, what };
+    set({ stage: 'duplicate', alike: null });
+    const named = [matches && linesOf(matches), counted && countedIn(counted)] as const;
+    return Promise.all(named).then(([onPhone, server]) => {
+      const isShown = desk.form === form && state().stage === 'duplicate';
+      if (isShown) set({ alike: { onPhone, counted: server, canDiscard: form.baseRev === 0 } });
+      return true;
+    });
+  }
+
   return {
     ask,
     answer() {
@@ -119,39 +158,25 @@ export function createDuplicates(desk: Desk, passSoft: Reviewing['pass']): Dupli
       return answerNow();
     },
 
-    async stops(asked) {
+    stops(asked) {
       const { form } = desk;
       if (form === null) return true;
-      const { page, onlineCheck } = state();
+      const { page } = state();
       const content = desk.content();
-      const place = placeOf(state().place);
-      const matches = await form.records
-        .phoneMatches({ ...content, recordId: form.draftId, place })
-        .catch(() => null);
-      if (desk.form !== form || !desk.isOpen() || state().page !== page) return true;
-
-      const { mobile, headKey } = familyKeyOf(content);
-      const isOnPhone = matches?.some(({ because }) => because === 'mobile') === true;
-      const counted = onlineCheck?.counted && onlineCheck.mobile === mobile ? onlineCheck : null;
-      const found = matches?.map(
-        ({ recordId, because }) => `${recordId} ${because === 'mobile' ? mobile : headKey}`,
-      );
-      const what = [...(found ?? ['unread']), ...(counted === null ? [] : [`counted ${mobile}`])];
-      set({ mobileOnPhone: isOnPhone ? mobile : null });
-      if (what.every(isPassed)) {
-        passNumber();
-        return false;
+      const family = familyKeyOf(content);
+      const key = `${family.mobile} ${family.headKey}`;
+      if (asked === 'save' && looked?.form === form && looked.key === key) {
+        return asks(form, asked, family, looked.found);
       }
-
-      shown = { asked, what };
-      set({ stage: 'duplicate', alike: null });
-      const [onPhone, server] = await Promise.all([
-        matches && linesOf(matches),
-        counted && countedIn(counted),
-      ]);
-      const isShown = desk.form === form && state().stage === 'duplicate';
-      if (isShown) set({ alike: { onPhone, counted: server, canDiscard: form.baseRev === 0 } });
-      return true;
+      const place = placeOf(state().place);
+      const looking = form.records.phoneMatches({ ...content, recordId: form.draftId, place });
+      return looking
+        .catch(() => null)
+        .then((found) => {
+          if (desk.form !== form || !desk.isOpen() || state().page !== page) return true;
+          looked = found && { form, key, found };
+          return asks(form, asked, family, found);
+        });
     },
 
     pass() {

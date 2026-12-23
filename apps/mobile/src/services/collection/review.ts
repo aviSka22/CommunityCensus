@@ -122,7 +122,10 @@ export function createReviewing(
     if (isRefused(state()) || atHome === null || consentAt === null) {
       return reviewing.change('consent', count);
     }
-    if (await stops('save')) return;
+    // Nothing is waited for where nothing is to be asked: whoever signs in at this moment finds a
+    // household that is being saved, and that one is saved whole.
+    const isStopped = stops('save');
+    if (isStopped !== false && (await isStopped)) return;
     const soft = softIn(state());
     if (soft.toAsk.length > 0) return set({ soft: soft.toAsk });
     const located = locationOf(why);

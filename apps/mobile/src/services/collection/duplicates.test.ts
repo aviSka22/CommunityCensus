@@ -185,6 +185,64 @@ describe('a family that is on this phone already', () => {
     expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
   });
 
+  it('is looked for once: Save looks only for what Next has not looked for', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await saveOne(app, OTHER);
+    const look = jest.spyOn(store, 'phoneMatches');
+    await fillUpTo(app, 'review');
+    expect(look).toHaveBeenCalledTimes(1);
+    // The number is changed, and the page is left by Back: nobody has looked for this one.
+    flow.change('household', 'mobile');
+    flow.answer('mobile', '0000000001');
+    flow.back();
+    await quiet();
+    expect(standsAt(app)).toEqual(['form', 'review']);
+    expect(look).toHaveBeenCalledTimes(1);
+    await flow.save();
+    expect(standsAt(app)).toEqual(['duplicate', 'review']);
+    await flow.passDuplicate();
+    expect(flow.state().stage).toBe('saved');
+    expect(look).toHaveBeenCalledTimes(2);
+    expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
+  });
+
+  it('is looked for anew in the next form', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await fillUpTo(app, 'review');
+    await flow.close();
+    const [draft] = await draftsOf(app);
+    // The same family again. What was found for it then is the household that is opened now.
+    await flow.startNew();
+    await fillUpTo(app, 'review');
+    await flow.save();
+    const [saved] = await store.listRecords();
+    await flow.close();
+    await flow.start();
+    await flow.resume(draft ?? '');
+    await flow.save();
+    expect(standsAt(app)).toEqual(['duplicate', 'review']);
+    expect(flow.state().alike?.onPhone?.map(({ id }) => id)).toEqual([saved?.id]);
+  });
+
+  it('is looked for by Save where nobody has, and a sign-in then leaves the household unfinished', async () => {
+    const phone = new PhoneFolder();
+    const before = await appOn(phone);
+    await fillUpTo(before, 'review');
+    await before.flow.close();
+    const { flow, store, world } = await appOn(phone.twin());
+    await openNewest(flow);
+    const stood = await store.listDrafts();
+    const saving = flow.save();
+    world.store = null;
+    flow.followMember();
+    await saving;
+    expect(flow.state()).toMatchObject({ stage: 'closed', answers: {} });
+    expect(await store.listRecords()).toEqual([]);
+    expect(await store.listDrafts()).toEqual(stood);
+  });
+
   it('leads back to Review where the number was changed from there', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow } = app;
