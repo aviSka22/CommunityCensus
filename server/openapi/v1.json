@@ -498,6 +498,8 @@
           "code": {
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
+              "bad_cursor",
+              "bad_limit",
               "bad_marker",
               "bad_number",
               "code_exhausted",
@@ -1095,6 +1097,115 @@
           "model"
         ],
         "title": "OtpVerification",
+        "type": "object"
+      },
+      "OwnEntries": {
+        "properties": {
+          "items": {
+            "description": "The newest first",
+            "items": {
+              "$ref": "#/components/schemas/OwnEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `cursor` for the next page",
+            "title": "Next Cursor"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "total": {
+            "description": "Of all pages together",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "total",
+          "server_time"
+        ],
+        "title": "OwnEntries",
+        "type": "object"
+      },
+      "OwnEntry": {
+        "description": "One household. Never a name, a number or an answer of the family.",
+        "properties": {
+          "collected_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By the phone's clock, in Indian time",
+            "title": "Collected On"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the household could not be read",
+            "title": "Reference"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "held",
+              "duplicate",
+              "withdrawn",
+              "erased"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "village_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Village Id"
+          }
+        },
+        "required": [
+          "record_id",
+          "reference",
+          "village_id",
+          "collected_on",
+          "status"
+        ],
+        "title": "OwnEntry",
         "type": "object"
       },
       "PhoneEvent": {
@@ -2617,6 +2728,172 @@
         "summary": "Already Counted",
         "tags": [
           "households"
+        ]
+      }
+    },
+    "/v1/me/entries": {
+      "get": {
+        "description": "The households that this member collected, whichever phone they came from.",
+        "operationId": "own_entries",
+        "parameters": [
+          {
+            "description": "`next_cursor` of the page before; without it the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the page before; without it the first",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnEntries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The cursor or the limit is none"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Own Entries",
+        "tags": [
+          "me"
         ]
       }
     },

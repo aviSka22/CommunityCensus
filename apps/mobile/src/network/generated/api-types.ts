@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Entries
+         * @description The households that this member collected, whichever phone they came from.
+         */
+        get: operations["own_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/forms": {
         parameters: {
             query?: never;
@@ -460,6 +480,8 @@ export interface components {
             /**
              * Code
              * @description A code from the error catalogue. New codes are added over time.
+             * @example bad_cursor
+             * @example bad_limit
              * @example bad_marker
              * @example bad_number
              * @example code_exhausted
@@ -783,6 +805,57 @@ export interface components {
              * @enum {string}
              */
             platform: "android" | "ios";
+        };
+        /** OwnEntries */
+        OwnEntries: {
+            /**
+             * Items
+             * @description The newest first
+             */
+            items: components["schemas"]["OwnEntry"][];
+            /**
+             * Next Cursor
+             * @description Send it as `cursor` for the next page
+             */
+            next_cursor: string | null;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /**
+             * Total
+             * @description Of all pages together
+             */
+            total: number;
+        };
+        /**
+         * OwnEntry
+         * @description One household. Never a name, a number or an answer of the family.
+         */
+        OwnEntry: {
+            /**
+             * Collected On
+             * @description By the phone's clock, in Indian time
+             */
+            collected_on: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Reference
+             * @description Empty when the household could not be read
+             */
+            reference: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "held" | "duplicate" | "withdrawn" | "erased";
+            /** Village Id */
+            village_id: string | null;
         };
         PhoneEvent: components["schemas"]["StoreEvent"] | components["schemas"]["FailedReceipts"] | components["schemas"]["TrimmedAboveFloor"];
         /**
@@ -1539,6 +1612,75 @@ export interface operations {
             };
             /** @description The database is out of reach */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    own_entries: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` of the page before; without it the first */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnEntries"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The cursor or the limit is none */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

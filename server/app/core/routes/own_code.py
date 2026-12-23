@@ -19,3 +19,5 @@ OR_BAD_MARKER = _or("bad_marker")
 """On the point from which a phone asks for what changed: one code for a marker that was never
 given and for what is none. The phone then asks again with the lowest one.
 """
+OR_BAD_LIMIT = _or("bad_limit")
+"""On the length of a page."""

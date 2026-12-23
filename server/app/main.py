@@ -25,7 +25,7 @@ from app.modules.signin import routes as signin
 from app.modules.signin.otp import OtpService
 from app.modules.signin.sessions import SessionService, no_roles
 from app.modules.signin.sms import SmsProvider, make_sms_provider
-from app.modules.sync import faults
+from app.modules.sync import faults, own_entries
 from app.modules.sync import routes as sync
 from app.modules.sync.receipts import ReceiptSigner
 from app.modules.sync.resolver import uploader_of
@@ -52,7 +52,7 @@ def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
     )
     for module in (
         health.router, signin.router, forms.router, places.router, sync.router,
-        already_counted.router, *extra,
+        own_entries.router, already_counted.router, *extra,
     ):  # fmt: skip
         router.include_router(module)
     return router
