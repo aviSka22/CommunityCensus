@@ -57,6 +57,7 @@ _STATUSES = ("active", "retired")
 # Letters of the two scripts, digits and plain punctuation. A joiner stands only where it has a
 # meaning, after the sign that takes the vowel away.
 _PLAIN = re.compile("(?:[A-Za-z0-9 .,()/&'\\-\u0c80-\u0cff]|(?<=\u0ccd)[\u200c\u200d])+")
+_MORE = "holds more than the two scripts, digits and punctuation"
 _LETTER = {"kn": re.compile("[\u0c85-\u0cb9]"), "en": re.compile("[A-Za-z]")}
 _WHOLE_NUMBER = re.compile(r"[1-9][0-9]{0,5}")
 _FAULTS_SHOWN = 20
@@ -278,6 +279,8 @@ class _Reading:
                 self._wrong(row, f"status is not {' or '.join(_STATUSES)}")
             if bool(_MADE_UP.fullmatch(row["source_code"])) != self._made_up:
                 self._wrong(row, "SYN- is the source code of made-up rows, and only of them")
+            if row["source_code"] and not _PLAIN.fullmatch(row["source_code"]):
+                self._wrong(row, f"source_code {_MORE}")
             self._check_names(row)
             parent = self._fixed.get(row.names)
             if parent is None or parent.level != "taluk":
@@ -368,7 +371,7 @@ class _Reading:
         if not name:
             self._wrong(row, f"{column} is empty")
         elif not _PLAIN.fullmatch(name):
-            self._wrong(row, f"{column} holds more than the two scripts, digits and punctuation")
+            self._wrong(row, f"{column} {_MORE}")
         elif not _LETTER[script].search(name):
             self._wrong(row, f"{column} holds no {'Kannada' if script == 'kn' else 'Latin'} letter")
         elif name != " ".join(name.split()):
