@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
 from tools.synthetic.place_list import ROOT, place_list
 
 FLOWS = Path(__file__).with_name("location-flows")
