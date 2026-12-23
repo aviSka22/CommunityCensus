@@ -15,7 +15,8 @@ import type { Timing } from './timing';
 
 /** What did not work, for the words of the error state. What was given stays on the screen. */
 export interface Trouble {
-  readonly at: 'start' | 'answer' | 'decline' | 'save';
+  /** `drafts`: the unfinished households could not be read. A new form can be begun all the same. */
+  readonly at: 'start' | 'drafts' | 'discard' | 'answer' | 'decline' | 'save';
   readonly isFull: boolean;
 }
 
@@ -25,9 +26,34 @@ export interface QuestionAt {
   readonly person: string | null;
 }
 
+/** An unfinished household, as the list of them shows it. */
+export interface DraftLine {
+  readonly id: string;
+  /** As it would be saved now, or null while the head has no name. */
+  readonly headName: string | null;
+  readonly place: Place | null;
+  readonly startedAt: string;
+  /** When something was last written in it. */
+  readonly changedAt: string;
+  /** Where it opens again: the 3 of "Step 3 of 5". */
+  readonly step: number;
+  /** Nothing was written in it for seven days. It is only shown so, and never removed for it. */
+  readonly isOld: boolean;
+  /** False where this app cannot draw the version that it was begun on. It is kept as it is. */
+  readonly canOpen: boolean;
+  /** False for a household that was saved, and for a draft that nobody can look into first. */
+  readonly canDiscard: boolean;
+}
+
 /** All that the pages of the form show. `answers` and `persons` are what the engine is given. */
 export interface CollectionState {
-  readonly stage: 'closed' | 'opening' | 'form' | 'saving' | 'saved';
+  /**
+   * `choose`: Add household has found unfinished ones, and the member says which, or a new one.
+   * `declining`: the family does not agree, and the member confirms the village.
+   */
+  readonly stage: 'closed' | 'opening' | 'choose' | 'form' | 'declining' | 'saving' | 'saved';
+  /** The unfinished households while there is one to be chosen, the newest first. */
+  readonly drafts: readonly DraftLine[];
   readonly page: Page;
   /** The version that this household was begun on, and is saved on. Null until a form is open. */
   readonly definition: FormDefinition | null;
@@ -54,7 +80,7 @@ export interface CollectionState {
   /** The page was opened from Review, and leads back to it. */
   readonly isChanging: boolean;
   readonly trouble: Trouble | null;
-  /** The last family did not agree, and nothing about it was stored. */
+  /** The last family did not agree, and nothing about it is stored. */
   readonly isDeclined: boolean;
   readonly saved: {
     readonly reference: string;
@@ -73,10 +99,14 @@ export interface Collection {
   /** What is left on the phone, when that is little. */
   lowSpace(): number | null;
 
-  /** Opens a new form, or the unfinished one at its page. */
+  /** Add household: a new form, or the list where any household is unfinished. */
   start(): Promise<void>;
-  /** From Saved: a new form, at the place of the household before. */
-  addNext(): Promise<void>;
+  /** A new form, whatever is unfinished: from the list, and from Saved. */
+  startNew(): Promise<void>;
+  /** An unfinished household at the question where it stood, on its own version of the form. */
+  resume(draftId: string): Promise<void>;
+  /** Off the list, and off the phone. Asked before by a dialog that names the family. */
+  discard(draftId: string): Promise<void>;
   /**
    * Told when somebody else may be signed in. The form of the member before is theirs alone, and
    * so is what is said after it.
@@ -101,11 +131,16 @@ export interface Collection {
 
   /** `passed` are the soft problems that the member has passed just now. */
   next(passed?: readonly SoftProblem[]): Promise<void>;
-  /** The page before. From the first one, and after trouble, the form is closed. */
+  /**
+   * The page before, or what stood there before the trouble. From the first page, and where an
+   * answer or a form was in trouble, the form is closed.
+   */
   back(): void;
   /** From Review to one question; `at_home` and `place` for the two that are none. */
   change(page: Page, code: string, person?: string | null): void;
   save(passed?: readonly SoftProblem[]): Promise<void>;
+  /** The member has confirmed the village: one more is counted there, and nothing else stays. */
+  decline(villageId: string): Promise<void>;
   /** After trouble. */
   tryAgain(): Promise<void>;
   /** The member leaves the form, or the screen after it. A draft stays if it holds a family. */
@@ -121,7 +156,8 @@ export type CollectionRecords = Pick<
   | 'putPlace'
   | 'putProgress'
   | 'eraseEmptyDraft'
-  | 'forgetDeclined'
+  | 'discardDraft'
+  | 'decline'
   | 'lastPlace'
   | 'lastSubCommunity'
   | 'countByState'

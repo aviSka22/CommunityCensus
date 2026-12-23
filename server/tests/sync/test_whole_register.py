@@ -18,6 +18,7 @@ from tests.sync.conftest import SyncWorld
 
 ROOT = Path(__file__).parents[3]
 FIRST = "record_id = (SELECT min(record_id::text)::uuid FROM submission)"
+FIRST_HOUSEHOLD = "id = (SELECT min(id::text)::uuid FROM household)"
 
 
 def whole(world: SyncWorld) -> dict[str, Any]:
@@ -74,6 +75,19 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
         (
             "UPDATE ledger_entry SET entry_hash = previous_hash WHERE ledger_no = 1",
             ["the ledger is broken at number 1"],
+        ),
+        *(
+            (
+                f"UPDATE household SET {change} WHERE {FIRST_HOUSEHOLD}",
+                [f"has another {name} in the register than in its bytes"],
+            )
+            for name, change in (
+                ("member_id", "collected_by = device_id"),
+                ("consent_at", "consent_at = consent_at + interval '1 second'"),
+                ("consent_notice_version", "consent_notice_version = 2"),
+                ("consent_contact", "consent_contact = NOT consent_contact"),
+                ("respondent", "respondent_person_id = id"),
+            )
         ),
     ],
 )

@@ -76,11 +76,25 @@ export interface DraftContent {
   readonly presets?: readonly string[];
 }
 
+/** Where a form stands: the page, and the question on it that was given something last. */
+export interface Position {
+  readonly page: string;
+  /** Whose question it is. Null for one of the household. */
+  readonly person: string | null;
+  /** Null at the beginning of the page. */
+  readonly code: string | null;
+}
+
 /** An unfinished form. The app never removes one by itself. */
 export interface Draft extends DraftContent {
   readonly recordId: string;
+  /** 0 for a household that was never saved, or the revision that is being changed (S16). */
+  readonly baseRev: number;
+  /** The form is finished on the version that it was begun on, whatever starts meanwhile. */
   readonly formVersion: number;
   /** Where the form reopens. */
+  readonly position: Position;
+  /** The page of the position. */
   readonly step: string;
   readonly place: Place | null;
   /** The answer to the first question of all, "Where are you meeting this family?" (PA-39). */
@@ -88,7 +102,14 @@ export interface Draft extends DraftContent {
   /** The time of the first answer to the notice. */
   readonly consentAt: string | null;
   readonly createdAt: string;
+  /** When something was last written in it. `isOld` counts from here. */
   readonly updatedAt: string;
+}
+
+/** How many families of a village did not agree to be counted. Nothing says who they were. */
+export interface Declined {
+  readonly villageId: string;
+  readonly count: number;
 }
 
 /** What the caller of Save adds: the answers as they are to be kept, and what the form decided. */

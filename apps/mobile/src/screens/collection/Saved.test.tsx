@@ -98,7 +98,7 @@ describe('Saved', () => {
       expect(await app.store.listRecords()).toHaveLength(count);
       // The next one is filled in without its pages, which other tests look at.
       await screen.unmount();
-      await app.flow.addNext();
+      await app.flow.startNew();
       await fillUpTo(app, 'review', ONE);
       await draw(app);
     }

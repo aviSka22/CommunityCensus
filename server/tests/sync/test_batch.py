@@ -70,6 +70,48 @@ def test_a_good_record_is_stored_once_and_signed_for(sync_world: SyncWorld) -> N
     assert sync_world.audited() == []
 
 
+def test_the_register_holds_the_consent_record_that_the_bytes_hold(sync_world: SyncWorld) -> None:
+    """PostgreSQL reads the stored bytes by itself here, without the reader of the projector."""
+    sender = sync_world.senders[0]
+    records = [
+        sender.record(
+            number,
+            consent={"at": f"2027-03-{number + 1:02}T05:40:12Z", "notice_version": number + 1},
+        )
+        for number in range(19)
+    ]
+    # A grown-up answers for the children too, and there is one consent for all of them (Part 9).
+    ages = {uuid.uuid4(): age for age in (41, 7, 16)}
+    grown_up, *_ = ages
+    said = json.loads(sender.record(19).payload)["answers"]
+    records.append(
+        sender.record(
+            19,
+            answers={**said, "respondent": str(grown_up)},
+            persons=[{"id": str(key), "answers": {"birth": {"age": ages[key]}}} for key in ages],
+        )
+    )
+    assert [answer["answer"] for answer in sender.answers(*records)] == ["received"] * 20
+
+    same = sync_world.rows("""
+        SELECT said ->> 'record_id', consent_contact
+        FROM household h JOIN submission s ON s.record_id = h.id,
+            LATERAL CAST(convert_from(s.payload, 'UTF8') AS jsonb) AS said
+        WHERE consent_at = CAST(said #>> '{consent,at}' AS timestamptz)
+            AND consent_notice_version = CAST(said #>> '{consent,notice_version}' AS integer)
+            AND consent_contact = (said #>> '{answers,consent_contact}' = 'yes')
+            AND respondent_person_id = CAST(said #>> '{answers,respondent}' AS uuid)
+            AND collected_by = CAST(said ->> 'member_id' AS uuid)
+    """)
+    assert {key for key, _ in same} == {str(record.record_id) for record in records}
+    assert {contact for _, contact in same} == {True, False}
+    assert sync_world.rows(
+        "SELECT p.age_stated, p.id = h.respondent_person_id FROM household h"
+        " JOIN person p ON p.household_id = h.id WHERE h.id = :id ORDER BY p.position",
+        id=records[-1].record_id,
+    ) == [(41, True), (7, False), (16, False)]
+
+
 def test_a_repeated_batch_gets_the_very_same_receipts(sync_world: SyncWorld) -> None:
     sender = sync_world.senders[0]
     records = sender.records(20)

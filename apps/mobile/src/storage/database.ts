@@ -53,6 +53,8 @@ export async function unlock(connection: Connection, key: string): Promise<{ str
   await connection.run(`PRAGMA key = "x'${key}'"`);
   await cipherOf(connection);
   await flushEveryCommit(connection);
+  // What is erased is overwritten with zeros. Every connection has to be told by itself.
+  await connection.run('PRAGMA secure_delete = ON');
   return { structure: await readStructure(connection) };
 }
 
@@ -79,6 +81,11 @@ export interface Database {
   all<Row extends object>(statement: string, ...values: Value[]): Promise<Row[]>;
   /** One transaction. What it wrote is on the storage when this returns. */
   write<T>(work: (transaction: Transaction) => Promise<T>): Promise<T>;
+  /**
+   * After something was erased: until the log beside the file is emptied, the words still stand in
+   * it. Nothing is lost when that does not work, so it does not fail, and the next one does it.
+   */
+  emptyLog(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -103,6 +110,8 @@ export function createDatabase(
   return {
     all: (statement, ...values) => inTurn(() => connection.all(statement, ...values)),
     write: (work) => inTurn(() => inTransaction(connection, work)),
+    emptyLog: () =>
+      inTurn(() => connection.run('PRAGMA wal_checkpoint(TRUNCATE)')).catch(() => undefined),
     close: () => inTurn(() => connection.close()),
   };
 }

@@ -2,7 +2,7 @@
 
 The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
-- Every time is stored with its zone and set by the server, except `collected_at`, which is the phone's clock.
+- Every time is stored with its zone and set by the server, except `collected_at` and `consent_at`, which are the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
 - "Code" is a value from a coded list. Codes and area IDs in the register carry no foreign key: an unknown one is stored, never refused.
 - "Rights" are those of `census_app`, the login of the API and the worker. It holds no other right on any table.
@@ -103,7 +103,7 @@ Rights: SELECT, INSERT, UPDATE
 
 ## Register
 
-What the projector makes of the submissions (S08). It can be rebuilt from them.
+What the projector makes of the submissions (S08). It can be rebuilt from them. Until then a column that a later stage added is empty in the rows from before it.
 
 ### `household`
 
@@ -144,6 +144,8 @@ Rights: SELECT, INSERT, UPDATE
 | `ledger_no` | bigint | no | The entry last applied |
 | `flags` | text[] | no | The soft checks that the phone found, as codes in order. `{}` when there are none |
 | `at_home` | boolean | yes | The family was met at their home (PA-39). Empty when the bytes do not say |
+| `consent_at` | timestamp with time zone | yes | When the family was asked whether it agrees, by the phone's clock (S13) |
+| `consent_notice_version` | integer | yes | The notice that was read to it: `version` in `consent_notice` |
 
 A record that cannot be read fills only the columns that may not be empty and `hold_reason` (PA-51).
 
@@ -219,6 +221,7 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 | `location`, `location_accuracy` | `location`: microdegrees as a point, and metres. Empty when it gives a reason instead |
 | `sub_community`, `sub_community_other`, `head_name`, `mobile`, `income_band`, `house_type` | The answer under the same code |
 | `ration_card_type`, `house_tenure`, `land_band` | The answers `ration_card`, `house_ownership` and `land` |
+| `consent_at`, `consent_notice_version` | `consent`: its `at` and its `notice_version` |
 | `consent_contact` | The answer under the same code: true for `yes`, false for `no` |
 | `respondent_person_id` | The answer `respondent` |
 | `added_answers` | Every answer about the household under another code than its core codes, as it came |
@@ -235,7 +238,8 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 - Each row is version 1, and its version row has the event type `submission.received`.
 - The other columns stay empty. So does the column of a question that was not asked, or asked and not answered.
 - `data` in a version is the row itself: a key for every column, times in UTC, the point as GeoJSON. `jsonb_populate_record` makes the row again from it.
-- The time of the consent and its notice, and the reason for no reading or the time of one, are in the bytes only, until S13 and S15 add their columns.
+- `consent_count` has no column, because no household stands here without its `yes`. The adult who answers, `respondent_person_id`, is recorded as consenting, as parent or guardian, for every member under 18 of the household too (master plan Part 9, "Children"). So there is one consent record for each household, and no mark for each child.
+- The reason for no reading, and the time of one, are in the bytes only, until S15 adds their columns.
 
 A record is **unreadable** when no such rows can be made of it. The code is the reason in the audit event `sync.unreadable`:
 
@@ -632,23 +636,34 @@ The stage that creates one of the last three grants `census_retention` DELETE on
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 3** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 4** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
-One row per unfinished form. Removed only inside Save, or when it holds no answer.
+One row per unfinished form. The app never removes one by itself. A row goes in three ways: inside Save, by a decline and by a discard, both confirmed by the member. A form in which nothing at all was given, not even the meeting place, is no family, and goes when it is left. The database refuses to put a draft in the place of another one, and to change whose it is, its version or when it was begun.
 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `record_id` | text | no | Primary key. The household's UUID, made with the draft and kept for life |
 | `base_rev` | integer | no | 0 for a new household; else the revision that is being changed |
-| `form_version` | integer | no | The form version it was started with |
-| `step` | text | no | The step the member was on |
-| `answers` | text | no | JSON: the household's answers by question code, `persons` as an ordered list of `{id, answers, presets}`, the household's own `presets`, and `at_home`. `presets` holds the codes of the answers that the form chose and nobody has touched (S12); it is absent where there are none, and never reaches a record |
+| `form_version` | integer | no | The form version it was started with, and is finished on |
+| `step` | text | no | The page of `position` |
+| `answers` | text | no | JSON: `answers`, the household's answers by question code; `persons`, an ordered list of `{id, answers, presets}`; the household's own `presets`; and `atHome`. `presets` holds the codes of the answers that the form chose and nobody has touched (S12); it is absent where there are none, and never reaches a record |
 | `place` | text | yes | JSON: the four area IDs |
-| `consent_at` | text | yes | When consent was asked |
-| `created_at` | text | no | |
-| `updated_at` | text | no | The last answer |
+| `consent_at` | text | yes | The time of the first answer to the notice |
+| `created_at` | text | no | When the form was begun |
+| `updated_at` | text | no | When something was last written in it. Seven days after this the draft is shown as old, and nothing else happens to it |
+| `position` | text | yes | JSON: `page`, `person` and `code`: where the form opens again. `code` is the question that was given something last, null at the beginning of the page; `person` is null for a question of the household. Empty in a draft that was last written before structure 4: it opens at the beginning of its `step` |
+
+### Phone: `declined_tally`
+
+How many families of a village did not agree to be counted (PA-12). The count only rises: the database refuses to lower, replace or remove it. Nothing says who the families were: no name, number, household ID or time of a visit is kept. No screen shows it; the check-in reports it (S17).
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `village_id` | text | no | Primary key. The village that the member confirmed |
+| `count` | integer | no | 0 or more |
+| `changed_at` | text | no | The day on which it last rose (`YYYY-MM-DD`, UTC). Not the time: that would be the time of a visit |
 
 ### Phone: `record`
 

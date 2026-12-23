@@ -102,40 +102,54 @@ function Pickers({ start, isMissing, onPlace }: PickersProps) {
   return <Questions>{pickers}</Questions>;
 }
 
-/** The place of the last household stands here already, with Change beside it. */
-export function PlaceView(props: StepProps) {
-  const { form, flow } = props;
-  const { place, look, problems } = form;
+export interface PlaceChoiceProps {
+  /** The one that stands, or null while there is none. */
+  readonly place: Place | null;
+  /** The member wanted to go on without one. */
+  readonly isMissing: boolean;
+  /** Null while a new place is only half chosen: the old one must not stand in for it. */
+  readonly onPlace: (place: Place | null) => void;
+}
+
+/** A place with Change beside it, or what it is chosen with. No other page asks for one its own way. */
+export function PlaceChoice({ place, isMissing, onPlace }: PlaceChoiceProps) {
   const language = useLanguage();
   const [isPicking, setPicking] = useState(false);
   const village = place === null ? null : find(place.village_id);
 
+  function choose(chosen: Place | null) {
+    setPicking(chosen === null);
+    onPlace(chosen);
+  }
+  if (place === null || village === null || isPicking) {
+    return <Pickers start={place} isMissing={isMissing} onPlace={choose} />;
+  }
+  return (
+    <Card>
+      <AppText words={{ text: village.names[language] }} role="heading" testID="village" />
+      <AppText words={{ text: placeLine(place, language, OUTER) }} />
+      <SecondaryButton
+        words="glossary.change"
+        icon="edit"
+        onPress={() => setPicking(true)}
+        testID="change-place"
+      />
+    </Card>
+  );
+}
+
+/** The place of the last household stands here already. */
+export function PlaceView(props: StepProps) {
+  const { place, look, problems } = props.form;
   return (
     <StepPage {...props} title="place.title">
       <InSight look={look?.at === PLACE ? look : null}>
-        {place === null || village === null || isPicking ? null : (
-          <Card>
-            <AppText words={{ text: village.names[language] }} role="heading" testID="village" />
-            <AppText words={{ text: placeLine(place, language, OUTER) }} />
-            <SecondaryButton
-              words="glossary.change"
-              icon="edit"
-              onPress={() => setPicking(true)}
-              testID="change-place"
-            />
-          </Card>
-        )}
-      </InSight>
-      {place !== null && !isPicking ? null : (
-        <Pickers
-          start={place}
+        <PlaceChoice
+          place={place}
           isMissing={problems.some(({ question }) => question === PLACE)}
-          onPlace={(chosen) => {
-            flow.choosePlace(chosen);
-            setPicking(chosen === null);
-          }}
+          onPlace={props.flow.choosePlace}
         />
-      )}
+      </InSight>
     </StepPage>
   );
 }

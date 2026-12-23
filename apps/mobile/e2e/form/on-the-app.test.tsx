@@ -18,7 +18,7 @@ import { playerOn, type Env } from '../player';
 
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
 import { familyIn, textsIn, twentyIn } from './given';
-import { flow, throughTheForm, type Flow, type Household } from './household';
+import { flow, levelsOf, throughTheForm, type Flow, type Household } from './household';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
@@ -104,7 +104,8 @@ it('enter households one after another, each as its fixture says', async () => {
   const [first, second] = await saved();
   mustSay(first, ONE);
   mustSay(second, moved);
-  await run([flow('holds', { COUNT: '2' }), flow('decline', { COUNT: '2' })]);
+  const declining = flow('decline', { COUNT: '2', ...levelsOf(ONE.place) });
+  await run([flow('holds', { COUNT: '2' }), declining]);
   expect(await saved()).toHaveLength(2);
 }, 120_000);
 

@@ -1,10 +1,12 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, type ComponentType } from 'react';
 
-import { useCollection, useFlow, type Page } from '@/services/collection';
+import { useCollection, useFlow, type CollectionState, type Page } from '@/services/collection';
 import { useOffline } from '@/services/network-state';
 
 import { ConsentView } from './Consent';
+import { DeclinedView } from './Declined';
+import { DraftsView } from './Drafts';
 import { AddedView, HouseholdView } from './Household';
 import { useAddHousehold } from './LowSpace';
 import { MeetingView } from './Meeting';
@@ -26,13 +28,16 @@ const VIEW: Readonly<Record<Page, ComponentType<StepProps>>> = {
   review: ReviewView,
 };
 
+/** Where a tap that is measured has led to. */
+const DRAWN: readonly CollectionState['stage'][] = ['choose', 'form', 'saved'];
+
 /** The form is one route. Which page of it stands is the flow's to say, also after a restart. */
 export function CollectionScreen() {
   const router = useRouter();
   const flow = useFlow();
   const form = useCollection();
   const offline = useOffline();
-  const { add, sheet } = useAddHousehold(() => void flow.addNext());
+  const { add, sheet } = useAddHousehold(() => void flow.startNew());
   const { stage, page, saved } = form;
   const isOver = stage === 'closed' || stage === 'saved';
 
@@ -42,7 +47,7 @@ export function CollectionScreen() {
     if (stage === 'closed') router.dismissTo('/');
   }, [stage, router]);
   useEffect(() => {
-    if (stage !== 'form' && stage !== 'saved') return;
+    if (!DRAWN.includes(stage)) return;
     const frame = requestAnimationFrame(() => flow.timing.drawn());
     return () => cancelAnimationFrame(frame);
   }, [stage, page, flow]);
@@ -56,6 +61,6 @@ export function CollectionScreen() {
       </>
     );
   }
-  const View = VIEW[page];
+  const View = stage === 'choose' ? DraftsView : stage === 'declining' ? DeclinedView : VIEW[page];
   return <View form={form} flow={flow} offline={offline} />;
 }

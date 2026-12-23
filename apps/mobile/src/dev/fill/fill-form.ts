@@ -93,6 +93,9 @@ export async function fillForm(
     );
   };
   await form.start();
+  // An unfinished household stands in the list, the newest first.
+  const [newest] = form.state().drafts;
+  if (newest !== undefined) await form.resume(newest.id);
   if (form.state().page === 'review') return isThis() ? 'kept' : 'other';
 
   const give = (given: Answers, person: string | null = null) => {
@@ -136,5 +139,5 @@ export async function takeHeadAway(form: Collection, store: RecordStore): Promis
       answers: at === 0 ? { ...own, relation: 'other_relative' } : own,
     })),
   }));
-  await form.start();
+  await form.resume(draft.recordId);
 }

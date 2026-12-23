@@ -4,7 +4,10 @@ import { nodeStorage } from '../node';
 import { mustBeOpen, PhoneFolder } from '../node/phone';
 import { StorageError, type Connection } from '../ports';
 
-/** A file with one saved household in it, opened with nothing of the app between. */
+const INTO_DRAFT =
+  'INTO draft (record_id, base_rev, form_version, step, answers, created_at, updated_at)';
+
+/** A file with a saved household and a draft in it, opened with nothing of the app between. */
 async function rawFile(): Promise<Connection> {
   const phone = new PhoneFolder();
   const { members } = await phone.start();
@@ -18,6 +21,8 @@ async function rawFile(): Promise<Connection> {
   await raw.run("INSERT INTO revision VALUES ('r', 1, x'7b7d', 'h', 1, 't')");
   await raw.run("INSERT INTO receipt VALUES ('r', 1, 'h', 7, 1, 't', 'k', 's', 'received', 't')");
   await raw.run("INSERT INTO form_definition VALUES (1, 'published', NULL, '{}', 'h', 0, NULL)");
+  await raw.run(`INSERT ${INTO_DRAFT} VALUES ('d', 0, 1, 'place', '{"answers":{}}', 't', 't')`);
+  await raw.run("INSERT INTO declined_tally VALUES ('v', 2, 'day')");
   return raw;
 }
 const CONSTRAINT = 19;
@@ -51,6 +56,25 @@ describe('the database itself refuses', () => {
     ['a version of the form to be removed', 'DELETE FROM form_definition'],
     ['a second row of what was fetched', 'INSERT INTO form_state VALUES (2, 0, 0)'],
     ['a test group that is neither yes nor no', 'UPDATE form_state SET test_group = 2'],
+    // The answers of a draft change, and nothing else about it does.
+    [
+      'a draft to be replaced',
+      `REPLACE ${INTO_DRAFT} VALUES ('d', 0, 1, 'meeting', '{}', 't', 't')`,
+    ],
+    ['a draft to become that of another household', "UPDATE draft SET record_id = 'r'"],
+    ['a draft to go over to another version of the form', 'UPDATE draft SET form_version = 2'],
+    ['a draft to be the change of a saved revision', 'UPDATE draft SET base_rev = 1'],
+    ['a draft to have been begun at another time', "UPDATE draft SET created_at = 'u'"],
+    ['the count of who declined to be removed', 'DELETE FROM declined_tally'],
+    ['that count to go down', "UPDATE declined_tally SET count = 1, changed_at = 'u'"],
+    ['that count to say another day and be the same', "UPDATE declined_tally SET changed_at = 'u'"],
+    [
+      'that count to go to another village',
+      "UPDATE declined_tally SET village_id = 'w', count = 3",
+    ],
+    ['that count to be replaced', "REPLACE INTO declined_tally VALUES ('v', 0, 'day')"],
+    ['a count below none', "INSERT INTO declined_tally VALUES ('w', -1, 'day')"],
+    ['a count for no village', "INSERT INTO declined_tally VALUES ('', 1, 'day')"],
   ])('%s', async (_what, statement) => {
     const raw = await rawFile();
     const everything = async () => [
@@ -59,6 +83,8 @@ describe('the database itself refuses', () => {
       await raw.all('SELECT * FROM receipt'),
       await raw.all('SELECT * FROM form_definition'),
       await raw.all('SELECT * FROM form_state'),
+      await raw.all('SELECT * FROM draft'),
+      await raw.all('SELECT * FROM declined_tally'),
     ];
     const before = await everything();
     const error = await raw.run(statement).catch((one: unknown) => one);

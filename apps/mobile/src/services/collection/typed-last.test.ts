@@ -1,7 +1,16 @@
 /** @jest-environment node */
 import { PhoneFolder } from '@/storage/node/phone';
 
-import { answerFor, appOn, familyOf, fillPage, fillUpTo, quiet, type App } from './testing';
+import {
+  answerFor,
+  appOn,
+  familyOf,
+  fillPage,
+  fillUpTo,
+  openNewest,
+  quiet,
+  type App,
+} from './testing';
 
 const FAMILY = familyOf(1);
 
@@ -49,14 +58,14 @@ it.each(Object.entries(LAST_FIELDS))(
     const goneOnAt = async (at: number) => {
       const phone = prepared.twin();
       const now = await appOn(phone);
-      await now.flow.start();
+      await openNewest(now.flow);
       const steps = dying(phone, at);
       type(now);
       void now.flow.next();
       await quiet();
       const taken = steps();
       const again = await appOn(phone);
-      await again.flow.start();
+      await openNewest(again.flow);
       return { taken, page: again.flow.state().page, typed: typed(again) };
     };
     const whole = await goneOnAt(Infinity);

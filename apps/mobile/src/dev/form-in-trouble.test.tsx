@@ -57,16 +57,16 @@ describe('what the member is told when the phone', () => {
   });
 
   it.each([
-    ['is broken', BROKEN, "This family's answers could not be erased yet."],
-    ['is full', FULL, 'This phone is full.'],
-  ])('%s and does not erase what a family did not agree to', async (_how, code, what) => {
-    const { phone } = await openForm({ at: 'consent' });
+    ['is broken', BROKEN, 'Could not note this.', 'Nothing was changed. Please try again.'],
+    ['is full', FULL, 'This phone is full.', 'Nothing was changed. Free some space and try again.'],
+  ])('%s and does not erase what a family did not agree to', async (_how, code, what, safe) => {
+    const { phone } = await openForm({ at: 'review' });
+    await press('review-consent_count');
     await answer('consent_count', 'no');
-    phone.fault = failing(/INSERT|UPDATE|DELETE/, code);
     await press('next');
-    expect(screen.getByTestId('state-error')).toHaveTextContent(
-      `${what}They are not counted. Please try again.Try again`,
-    );
+    phone.fault = failing(/INSERT|UPDATE|DELETE/, code);
+    await press('confirm');
+    expect(screen.getByTestId('state-error')).toHaveTextContent(`${what}${safe}Try again`);
   });
 
   it.each([

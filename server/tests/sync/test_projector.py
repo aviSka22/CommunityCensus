@@ -69,6 +69,8 @@ PLAIN: dict[str, object] = {
     "organisation_id": None,
     "collected_at": "2027-03-08T05:46:03+00:00",
     "received_at": "2027-03-08T06:00:00.120000+00:00",
+    "consent_at": "2027-03-08T05:40:12+00:00",
+    "consent_notice_version": 1,
     "consent_contact": False,
     "respondent_person_id": None,
     "form_version": 1,
@@ -254,6 +256,14 @@ def test_only_yes_is_consent(answer: Json) -> None:
     assert refusal(changed("plain", "answers", "consent_count", to=answer)) == (
         "answers.consent_count"
     )
+
+
+def test_the_consent_record_is_the_one_in_the_bytes() -> None:
+    """Every vector has the first notice, and a 1 that stood there by habit would look the same."""
+    consent: Json = {"at": "2027-02-28T23:59:59Z", "notice_version": 4}
+    household = rows_of(changed("plain", "consent", to=consent)).household
+    assert household.consent_at == datetime(2027, 2, 28, 23, 59, 59, tzinfo=UTC)
+    assert household.consent_notice_version == 4
 
 
 def test_every_core_code_has_its_column() -> None:

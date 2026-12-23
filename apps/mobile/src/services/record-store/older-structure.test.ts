@@ -14,6 +14,7 @@ const copiesOn = (phone: PhoneFolder) =>
 const OLDER = [
   { from: 1, next: /CREATE TABLE sync_attempt/ },
   { from: 2, next: /CREATE TABLE form_definition/ },
+  { from: 3, next: /ALTER TABLE draft/ },
 ];
 
 it('is asked of every structure before this one', () => {

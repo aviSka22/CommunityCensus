@@ -20,7 +20,7 @@ import { PROFILES } from '../screens/cells.ts';
 
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN, type Language } from './enrol.ts';
 import { familyIn, textsIn, twentyIn } from './given.ts';
-import { asOneRun, flow, throughTheForm, type Flow } from './household.ts';
+import { asOneRun, flow, levelsOf, throughTheForm, type Flow } from './household.ts';
 import { around, fateOf, FIRST_AIM, steer, type Fate, type Held } from './kills.ts';
 import { closeApp, restartPhone, spotOf, tap, tapAndKill, tapTwice, withApp } from './phone.ts';
 import type { Spot, Timing } from './said.ts';
@@ -176,7 +176,10 @@ const measure: Check = async ({ appId }) => {
 
 const decline: Check = async ({ appId, maestro }) => {
   const { records } = await heldNow(appId);
-  maestro([flow('decline', { COUNT: `${records}` })]);
+  // Where nothing was saved yet the phone knows no village, and one is chosen.
+  const [known] = HOUSEHOLDS;
+  if (known === undefined) throw new Error('no household');
+  maestro([flow('decline', { COUNT: `${records}`, ...levelsOf(known.place) })]);
   mustHold(records, await heldNow(appId));
   return `nothing stored, ${records} held before and after`;
 };

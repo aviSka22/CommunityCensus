@@ -16,6 +16,7 @@ import {
   type,
   user,
 } from '@/dev/whole-app';
+import { placeAt } from '@/services/collection/testing';
 import { find, list } from '@/services/places';
 import { syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
@@ -67,6 +68,7 @@ async function pickPlace(...choices: (readonly [level: string, name: string])[])
     await tap(screen.getByRole('radio', { name }));
   }
 }
+const VILLAGE_ID = placeAt(0).village_id;
 const FIRST_VILLAGE = [
   ['district', 'Sample district 1'],
   ['taluk', 'Sample taluk 1'],
@@ -443,8 +445,57 @@ describe('leaving and coming back', () => {
     await app.unmount();
     await openHome(phone);
     await press('add-household');
+    await press('resume-1');
     expect(screen.getByTestId('step-household')).toBeOnTheScreen();
     expect(screen.getByTestId('field-head_name')).toHaveDisplayValue(HEAD);
+  });
+
+  it('lists what is unfinished before it opens a form, which leaves nothing behind', async () => {
+    const { phone, app: ended } = await openAtReview();
+    await ended.unmount();
+    const { app } = await openHome(phone);
+    // Home has one button for both.
+    await press('add-household');
+    expect(app.getPathname()).toBe('/household');
+    expect(screen.getAllByTestId(/^draft-/)).toHaveLength(1);
+    await press('start-new');
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    await press('choice-no');
+    await press('back');
+    await press('add-household');
+    expect(screen.getAllByTestId(/^draft-/)).toHaveLength(2);
+    expect(within(screen.getByTestId('draft-2')).getByText(HEAD)).toBeOnTheScreen();
+    // The phone's own button leaves the list, and takes nothing.
+    await act(() => router.back());
+    expect(app.getPathname()).toBe('/');
+    expect(await stored()).toEqual({ drafts: 2, records: 0 });
+    await press('add-household');
+    await press('resume-2');
+    expect(screen.getByTestId('step-review')).toBeOnTheScreen();
+    await press('save');
+    await press('add-next');
+    // From Saved the next form opens at once: nobody goes through the list for each family.
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    expect(await stored()).toEqual({ drafts: 2, records: 1 });
+    // Each of the six taps was timed until what it opened stood there, and that can be the list.
+    await act(() => jest.advanceTimersByTimeAsync(50));
+    expect(running.collection.timing.taken().add_household).toHaveLength(6);
+  });
+
+  it('takes an unfinished family off the phone when its member says so twice', async () => {
+    const { app } = await openAtReview();
+    for (let page = 0; page < 7; page += 1) await act(() => router.back());
+    await press('add-household');
+    await press('discard-1');
+    expect(screen.getByTestId('discard-question')).toHaveTextContent(
+      new RegExp(`Discard the draft for ${HEAD}\\?`),
+    );
+    await press('discard');
+    // Nothing is unfinished any more, so the new form opens that Add household is for.
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    await press('back');
+    expect(app.getPathname()).toBe('/');
+    expect(await stored()).toEqual({ drafts: 0, records: 0 });
   });
 
   it('opens one form for two quick taps, and none for a link', async () => {
@@ -478,32 +529,66 @@ describe('leaving and coming back', () => {
 });
 
 describe('a family that does not agree', () => {
-  it('leaves nothing on the phone, and the member is told so', async () => {
+  it('leaves one more in the count of its village, and the member is told so', async () => {
     const { app } = await openHome();
     await press('add-household');
     await press('choice-yes');
     await press('next');
     await answer('consent_count', 'no');
     expect(screen.queryByText(/^May we contact/)).toBeNull();
-    // The button says what it does.
-    await tap(screen.getByRole('button', { name: 'End without recording' }));
+    await press('next');
+    expect(screen.getByText('Nothing about this family will be kept.')).toBeOnTheScreen();
+    // The phone knows no village yet, and Confirm waits for one.
+    await press('confirm');
+    expect(app.getPathname()).toBe('/household');
+    await pickPlace(...FIRST_VILLAGE);
+    await press('confirm');
     expect(app.getPathname()).toBe('/');
     expect(screen.getByTestId('nothing-stored')).toHaveTextContent(
-      'Nothing about that family was stored.',
+      'Noted. Nothing about this family was kept.',
     );
     expect(screen.getByText('No families yet')).toBeOnTheScreen();
     expect(await stored()).toEqual({ drafts: 0, records: 0 });
+    expect(await records().declinedTally()).toEqual([{ villageId: VILLAGE_ID, count: 1 }]);
+    // Home shows no count of them, and what it said goes with the next form.
     await press('add-household');
     await press('back');
     expect(screen.queryByTestId('nothing-stored')).toBeNull();
   });
 
-  it('leaves nothing either when the member goes away by Back', async () => {
+  it('is met at the notice again after its No was cut off, and nothing else of it is shown', async () => {
+    const { phone, app: ended } = await openAtReview();
+    await press('review-consent_count');
+    await answer('consent_count', 'no');
+    await ended.unmount();
+    const { app } = await openHome(phone);
+    await press('add-household');
+    // Whose draft it is stands in the list alone, and it opens on the notice.
+    expect(within(screen.getByTestId('draft-1')).getByText('Step 1 of 5')).toBeOnTheScreen();
+    await press('resume-1');
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    expect(screen.queryByText(HEAD)).toBeNull();
+    await answer('consent_count', 'no');
+    await press('next');
+    await press('confirm');
+    expect(app.getPathname()).toBe('/');
+    expect(await stored()).toEqual({ drafts: 0, records: 0 });
+    expect(await records().declinedTally()).toEqual([{ villageId: VILLAGE_ID, count: 1 }]);
+  });
+
+  it('is asked about on the way out too, when the member goes away by Back', async () => {
     const { app } = await openAtReview();
     await press('review-consent_count');
     await answer('consent_count', 'no');
-    // To Review, page by page to the first one, and Home.
+    // To Review, page by page to the first one, and then to the village.
     for (let page = 0; page < 8; page += 1) await act(() => router.back());
+    expect(app.getPathname()).toBe('/household');
+    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
+    // The phone's own button leads to the notice, as the button of the page does.
+    await act(() => router.back());
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    await press('next');
+    await press('confirm');
     expect(app.getPathname()).toBe('/');
     expect(screen.getByTestId('nothing-stored')).toBeOnTheScreen();
     expect(await stored()).toEqual({ drafts: 0, records: 0 });

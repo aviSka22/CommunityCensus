@@ -2,6 +2,8 @@ import { useContext } from 'react';
 
 import { ForcedStateContext } from '@/design-system/states/forced-state';
 import { ConsentView } from '@/screens/collection/Consent';
+import { DeclinedView } from '@/screens/collection/Declined';
+import { DiscardQuestion, DraftsView, useDraftName } from '@/screens/collection/Drafts';
 import { AddedView, HouseholdView } from '@/screens/collection/Household';
 import { LowSpaceSheet } from '@/screens/collection/LowSpace';
 import { MeetingView } from '@/screens/collection/Meeting';
@@ -10,7 +12,7 @@ import { PlaceView } from '@/screens/collection/Place';
 import { RespondentView } from '@/screens/collection/Respondent';
 import { ReviewView } from '@/screens/collection/Review';
 import { SavedView } from '@/screens/collection/Saved';
-import type { StepProps } from '@/screens/collection/StepPage';
+import type { PageProps, StepProps } from '@/screens/collection/StepPage';
 import { HomeView } from '@/screens/home/Home';
 import { useLanguage, type TextKey } from '@/i18n';
 import {
@@ -18,6 +20,7 @@ import {
   PLACE,
   softIn,
   type CollectionState,
+  type DraftLine,
   type Page,
   type Trouble,
 } from '@/services/collection';
@@ -32,11 +35,14 @@ import { nameOf, people, referenceOf } from '../gallery/family';
 
 import type { CapturedScreenProps } from './screens';
 
-/** What the fixtures `not-started`, `not-kept`, `not-erased`, `not-saved` and `full` say went wrong. */
+/** What went wrong in the fixtures that have these names. */
 const TROUBLE: Readonly<Record<string, Trouble>> = {
   'not-started': { at: 'start', isFull: false },
+  unread: { at: 'drafts', isFull: false },
+  'not-discarded': { at: 'discard', isFull: false },
   'not-kept': { at: 'answer', isFull: false },
-  'not-erased': { at: 'decline', isFull: false },
+  'answer-full': { at: 'answer', isFull: true },
+  'not-noted': { at: 'decline', isFull: false },
   'not-saved': { at: 'save', isFull: false },
   full: { at: 'save', isFull: true },
 };
@@ -93,11 +99,35 @@ function usePeople(family: typeof FAMILY): readonly DraftPerson[] {
   }));
 }
 
+const none = () => Promise.resolve();
+/** Nothing that is tapped in a picture does anything. */
+const FLOW: StepProps['flow'] & PageProps<'startNew' | 'resume' | 'discard' | 'decline'>['flow'] = {
+  lookups: {},
+  startNew: none,
+  resume: none,
+  discard: none,
+  meetAt: nothing,
+  choosePlace: nothing,
+  answer: nothing,
+  leaveField: nothing,
+  setPeople: nothing,
+  addPerson: nothing,
+  removePerson: nothing,
+  openCard: nothing,
+  next: none,
+  back: nothing,
+  change: nothing,
+  save: none,
+  decline: none,
+  tryAgain: none,
+};
+
 /** A form with every answer of a made-up family, changed by what the fixture is about. */
-function useForm(page: Page, fixture: string, change: Partial<CollectionState> = {}): StepProps {
+function useForm(page: Page, fixture: string, change: Partial<CollectionState> = {}) {
   const persons = usePeople(FAMILY);
   const form: CollectionState = {
     stage: 'form',
+    drafts: [],
     page,
     definition: VERSION_1,
     today: TODAY,
@@ -129,24 +159,7 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
     saved: null,
     ...change,
   };
-  const none = () => Promise.resolve();
-  const flow: StepProps['flow'] = {
-    lookups: {},
-    meetAt: nothing,
-    choosePlace: nothing,
-    answer: nothing,
-    leaveField: nothing,
-    setPeople: nothing,
-    addPerson: nothing,
-    removePerson: nothing,
-    openCard: nothing,
-    next: none,
-    back: nothing,
-    change: nothing,
-    save: none,
-    tryAgain: none,
-  };
-  return { form, flow, offline: false };
+  return { form, flow: FLOW, offline: false };
 }
 
 const NEW = { atHome: null, answers: {}, persons: [], place: null } as const;
@@ -196,13 +209,55 @@ export function MeetingPage({ fixture }: CapturedScreenProps) {
   return <MeetingView {...useForm('meeting', fixture, change[fixture])} />;
 }
 
+/** In `agreed` the second question has come, and Next was pressed without its answer. */
 export function ConsentPage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
     new: NEW,
     missing: { ...NEW, ...at('consent_count') },
+    agreed: { answers: { consent_count: 'yes' }, ...at('consent_contact') },
     declined: { answers: { consent_count: 'no' } },
   };
   return <ConsentView {...useForm('consent', fixture, change[fixture])} />;
+}
+
+/** `new` is a phone that knows no village yet. */
+export function DeclinedPage({ fixture }: CapturedScreenProps) {
+  const place = fixture === 'new' ? { place: null } : {};
+  return <DeclinedView {...useForm('consent', fixture, { stage: 'declining', ...place })} />;
+}
+
+/** Four families: at Review, with a name alone and long ago, only just begun, and of a later app. */
+export function DraftsPage({ fixture }: CapturedScreenProps) {
+  const language = useLanguage();
+  const nameIt = useDraftName();
+  const line = (who: number, at: string, more: Partial<DraftLine> = {}): DraftLine => ({
+    id: `d${who}`,
+    headName: nameOf(people[who], language),
+    place: firstPlace(),
+    startedAt: at,
+    changedAt: at,
+    step: 5,
+    isOld: false,
+    canOpen: true,
+    canDiscard: true,
+    ...more,
+  });
+  const drafts = [
+    line(2, '2027-03-08T05:46:03Z'),
+    line(5, '2027-03-08T04:10:00Z', { headName: null, step: 1, place: null }),
+    line(0, '2027-02-20T11:05:00Z', { isOld: true, step: 3 }),
+    line(1, '2027-02-19T06:30:00Z', { isOld: true, step: 1, canOpen: false, canDiscard: false }),
+  ];
+  const list = useForm('meeting', fixture, { stage: 'choose', drafts });
+  const asked = { discard: drafts[0], 'discard-nameless': drafts[1] }[fixture];
+  return (
+    <>
+      <DraftsView {...list} />
+      {asked === undefined ? null : (
+        <DiscardQuestion name={nameIt(asked)} onDiscard={nothing} onKeep={nothing} />
+      )}
+    </>
+  );
 }
 
 export function PlacePage({ fixture }: CapturedScreenProps) {

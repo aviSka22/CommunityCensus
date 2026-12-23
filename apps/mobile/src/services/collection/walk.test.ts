@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { finalAnswers, HEAD, isTapped, optionsOf } from '@/services/form-engine';
+import { chance } from '@/services/record-store/testing';
 import type { Answer } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 import { StorageError } from '@/storage/ports';
@@ -15,6 +16,7 @@ import {
   fillUpTo,
   HERE,
   lastSaved,
+  openNewest,
   quiet,
   THERE,
   type App,
@@ -23,17 +25,6 @@ import type { CollectionState } from './types';
 
 const FAMILY = familyOf(8);
 const FULL = 13;
-
-/** Picks as if by chance, and the same for the same seed (mulberry32). */
-function chance(seed: number) {
-  let state = seed;
-  return <T>(from: readonly T[]): T => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return from[((mixed ^ (mixed >>> 14)) >>> 0) % from.length] as T;
-  };
-}
 
 /** What the member has answered, by person and question. The name of the head counts once. */
 function answered({ flow }: App): ReadonlyMap<string, Answer> {
@@ -109,7 +100,7 @@ async function walk(seed: number, length: number): Promise<void> {
       if (isFull) return NONE;
       flow.back();
       await quiet();
-      await flow.start();
+      await openNewest(flow);
       return NONE;
     },
     people(): Keys {
@@ -141,9 +132,11 @@ async function walk(seed: number, length: number): Promise<void> {
     async signInAgain(): Promise<Keys> {
       if (isFull) return NONE;
       await flow.tryAgain();
+      const { page, isChanging } = flow.state();
       world.store = { ...store };
       flow.followMember();
-      await flow.start();
+      await openNewest(flow);
+      expect(flow.state().page).toBe(isChanging ? 'review' : page);
       return NONE;
     },
     async full(): Promise<Keys> {
@@ -175,7 +168,7 @@ async function walk(seed: number, length: number): Promise<void> {
     await quiet();
     if (flow.state().stage === 'saved') {
       await expectSaved(app, stood, where);
-      await flow.addNext();
+      await flow.startNew();
       continue;
     }
     const after = answered(app);

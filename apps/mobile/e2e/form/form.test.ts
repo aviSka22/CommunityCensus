@@ -26,6 +26,7 @@ import {
   flow,
   impliedGender,
   IN_A_LIST,
+  levelsOf,
   ON_THE_CARD,
   QUESTIONS,
   throughTheForm,
@@ -168,6 +169,7 @@ describe('a household through the screens', () => {
     };
     const all = [
       flow('decline', { COUNT: '1' }),
+      flow('refuse', levelsOf(first.place)),
       flow('holds', { COUNT: '1' }),
       ...enrol(familyIn(ROOT, 'family-of-five'), 1, setting, TEXTS),
       ...checksOnScreen(checked, 2, setting, TEXTS),
