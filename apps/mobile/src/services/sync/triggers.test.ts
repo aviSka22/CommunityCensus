@@ -3,19 +3,19 @@ import type { RecordStore } from '@/services/record-store/store';
 import { ANNA, BINA, openStoreOn, rowsOf, saveAny } from '@/services/record-store/testing';
 import { PhoneFolder } from '@/storage/node/phone';
 
-import { createSender } from './sender';
-import { FakeServer, SignIns } from './testing';
-import { createTriggers, recordsIn } from './triggers';
+import { createEngine } from './engine';
+import { FakeServer, SignIns, TestClock } from './testing';
+import { createTriggers } from './triggers';
 
 /** Something that is listened to. */
-function bell() {
-  const listeners = new Set<() => void>();
+function bell<Told extends unknown[] = []>() {
+  const listeners = new Set<(...told: Told) => void>();
   return {
-    subscribe: (listener: () => void) => {
+    subscribe: (listener: (...told: Told) => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    ring: () => [...listeners].forEach((listener) => listener()),
+    ring: (...told: Told) => [...listeners].forEach((listener) => listener(...told)),
     listeners,
   };
 }
@@ -29,19 +29,39 @@ async function appWithOne() {
   const who = new SignIns(server);
   who.signIn(ANNA);
 
-  let records: RecordStore | null = null;
+  let records: RecordStore | null | undefined;
+  let isInFront = true;
   const gate = bell();
-  const front = bell();
-  const open = { records: () => records, subscribe: gate.subscribe };
-  const sender = createSender({
-    recordsOf: recordsIn(open),
-    transport: who.transport(),
-    keys: server.keys,
+  const fronts = bell<[isInFront: boolean]>();
+  const network = bell();
+  const open = {
+    records: () => records ?? null,
+    hasLooked: () => records !== undefined,
+    subscribe: gate.subscribe,
+    keptWaiting: () => 0,
+    others: { list: () => [], open: () => Promise.resolve(null) },
+  };
+  const engine = createEngine({
+    ...{ open, transport: who.transport(), keys: server.keys, clock: new TestClock() },
+    ...{ chance: () => 0, serverTime: () => null },
   });
-  const triggers = createTriggers({ sender, open, onFront: front.subscribe });
+  const triggers = createTriggers({
+    ...{ engine, open, onNetwork: network.subscribe },
+    front: { isInFront: () => isInFront, onChange: fronts.subscribe },
+  });
   const show = (next: RecordStore | null) => {
     records = next;
     gate.ring();
+  };
+  const bring = (is: boolean) => {
+    isInFront = is;
+    fronts.ring(is);
+  };
+  const front = { ...fronts, ring: () => bring(true) };
+  /** Nothing gets through to the server from here on, until what this gives is called. */
+  const cut = () => {
+    server.leaving = () => Promise.reject(new TypeError());
+    return () => void (server.leaving = () => undefined);
   };
   const asked = () => server.requests.length;
   const turn = () => new Promise((resolve) => setImmediate(resolve));
@@ -50,33 +70,49 @@ async function appWithOne() {
   };
   /** Waits until no run is under way, and nothing that was started stands before one. */
   const quiet = async () => {
-    for (let turns = 0; turns < 50 || sender.state().sendingFor !== null; turns += 1) await turn();
+    for (let turns = 0; turns < 50 || engine.status().isRunning; turns += 1) await turn();
   };
-  const app = { sender, triggers, gate, front, show, quiet, underWay, asked };
+  const app = { engine, triggers, gate, front, bring, network, show, quiet, underWay, asked, cut };
   return { phone, anna, server, who, ...app };
 }
 
 describe('a run is started by', () => {
   it('the app that is opened, as soon as the file of the member is open', async () => {
-    const { anna, triggers, show, quiet, asked, sender } = await appWithOne();
+    const { anna, triggers, show, quiet, asked, engine } = await appWithOne();
     triggers.start();
     await quiet();
     expect(asked()).toBe(0);
     show(anna.store);
     await quiet();
     expect(asked()).toBe(1);
-    expect(sender.state().last).toMatchObject({ ending: 'all_sent', received: 1 });
+    expect(engine.state().last).toMatchObject({ ending: 'all_sent', received: 1 });
   });
 
   it('the app that is brought to the front', async () => {
-    const { anna, server, triggers, front, show, quiet, asked } = await appWithOne();
-    server.instead = () => ({ answer: 'try_later', reason: 'busy' });
+    const { anna, cut, triggers, bring, show, quiet, asked } = await appWithOne();
+    const connect = cut();
     triggers.start();
     show(anna.store);
     await quiet();
     expect(asked()).toBe(1);
-    server.instead = () => null;
-    front.ring();
+    connect();
+    bring(false);
+    await quiet();
+    expect(asked()).toBe(1);
+    bring(true);
+    await quiet();
+    expect(asked()).toBe(2);
+    expect(await anna.store.countWaiting()).toBe(0);
+  });
+
+  it('a network that is back, or is another one', async () => {
+    const { anna, cut, triggers, network, show, quiet, asked } = await appWithOne();
+    const connect = cut();
+    triggers.start();
+    show(anna.store);
+    await quiet();
+    connect();
+    network.ring();
     await quiet();
     expect(asked()).toBe(2);
     expect(await anna.store.countWaiting()).toBe(0);
@@ -123,27 +159,33 @@ it('starts no second run, whichever trigger comes during one', async () => {
 });
 
 it('starts none where nobody is signed in, or the gate is closed', async () => {
-  const { triggers, front, show, quiet, asked, sender } = await appWithOne();
+  const { triggers, front, network, show, quiet, asked, engine } = await appWithOne();
   triggers.start();
   show(null);
   front.ring();
+  network.ring();
   expect(await triggers.syncNow()).toBeNull();
+  expect(await triggers.onPush()).toBeNull();
   await quiet();
   expect(asked()).toBe(0);
-  expect(sender.state().last).toBeNull();
+  expect(engine.state().last).toBeNull();
 });
 
-it('sends for nobody while the households of somebody else are open', async () => {
-  const { sender, anna, show, asked } = await appWithOne();
+it('starts none for a file that is opened while nobody has the app before them', async () => {
+  const { anna, triggers, bring, show, quiet, asked } = await appWithOne();
+  bring(false);
+  triggers.start();
   show(anna.store);
-  expect(await sender.runOnce(BINA)).toBeNull();
+  await quiet();
   expect(asked()).toBe(0);
-  expect(await sender.runOnce(ANNA)).toMatchObject({ received: 1 });
+  // The phone asks for one itself, and it is over when the run is.
+  expect(await triggers.inBackground(new AbortController().signal)).toMatchObject({ received: 1 });
+  expect(asked()).toBe(1);
 });
 
 it('never starts one by what a run itself has done, or by a gate that opens nothing new', async () => {
-  const { anna, server, triggers, gate, front, show, quiet, asked } = await appWithOne();
-  server.instead = () => ({ answer: 'try_later', reason: 'busy' });
+  const { anna, cut, triggers, gate, front, show, quiet, asked } = await appWithOne();
+  cut();
   triggers.start();
   show(anna.store);
   await quiet();
@@ -158,8 +200,8 @@ it('never starts one by what a run itself has done, or by a gate that opens noth
 });
 
 it('starts none for what is typed into a form, though a household waits', async () => {
-  const { anna, server, triggers, show, quiet, asked } = await appWithOne();
-  server.instead = () => ({ answer: 'try_later', reason: 'busy' });
+  const { anna, cut, triggers, show, quiet, asked } = await appWithOne();
+  cut();
   triggers.start();
   show(anna.store);
   await quiet();
@@ -173,7 +215,7 @@ it('starts none for what is typed into a form, though a household waits', async 
 
 describe('a member who signs in during a run', () => {
   it('has their own run after it, in their own name', async () => {
-    const { phone, anna, server, who, triggers, show, quiet, sender } = await appWithOne();
+    const { phone, anna, server, who, triggers, show, quiet, engine } = await appWithOne();
     const bina = await openStoreOn(phone, BINA);
     await saveAny(bina.store);
     server.arriving = async () => {
@@ -186,7 +228,7 @@ describe('a member who signs in during a run', () => {
     show(anna.store);
     await quiet();
     expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, `cca_${BINA}`]);
-    expect(sender.state().last).toMatchObject({ memberId: BINA, ending: 'all_sent', received: 1 });
+    expect(engine.state().last).toMatchObject({ memberId: BINA, ending: 'all_sent', received: 1 });
     expect((await rowsOf(bina.member)).records).toMatchObject([{ state: 'received' }]);
     // Anna's household is at the server, and still waits for its receipt in her file.
     const again = await openStoreOn(phone);
@@ -194,7 +236,7 @@ describe('a member who signs in during a run', () => {
   });
 
   it('is followed from then on, and the one before no longer', async () => {
-    const { phone, anna, server, who, triggers, show, quiet, asked } = await appWithOne();
+    const { phone, anna, cut, who, triggers, show, quiet, asked } = await appWithOne();
     const bina = await openStoreOn(phone, BINA);
     triggers.start();
     show(anna.store);
@@ -203,7 +245,7 @@ describe('a member who signs in during a run', () => {
     show(bina.store);
     await quiet();
     expect(asked()).toBe(1);
-    server.instead = () => ({ answer: 'try_later', reason: 'busy' });
+    cut();
     await saveAny(bina.store);
     await quiet();
     expect(asked()).toBe(2);
@@ -212,8 +254,8 @@ describe('a member who signs in during a run', () => {
     expect(asked()).toBe(2);
   });
 
-  it('has one too when they are the same member, whose session was over', async () => {
-    const { phone, anna, server, who, triggers, show, quiet, sender } = await appWithOne();
+  it('stays in the one that is under way when they are the same member', async () => {
+    const { phone, anna, server, who, triggers, show, quiet, engine } = await appWithOne();
     const again = (await openStoreOn(phone)).store;
     server.sessions.clear();
     server.arriving = () => {
@@ -232,17 +274,18 @@ describe('a member who signs in during a run', () => {
     // The credential took over at once. Nothing had to wait for the new sign-in.
     expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, `ccu_${ANNA}`]);
     expect(await again.countByState()).toMatchObject({ saved: 0, held: 1 });
-    expect(sender.state().last).toMatchObject({ ending: 'all_sent' });
+    expect(engine.state().last).toMatchObject({ ending: 'all_sent' });
   });
 });
 
 it('starts nothing any more after its end, and follows nobody', async () => {
-  const { anna, triggers, gate, front, show, quiet, asked } = await appWithOne();
+  const { anna, triggers, gate, front, network, show, quiet, asked } = await appWithOne();
   const stop = triggers.start();
   show(anna.store);
   await quiet();
   stop();
-  expect([gate.listeners.size, front.listeners.size]).toEqual([0, 0]);
+  const heard = [gate, front, network].map(({ listeners }) => listeners.size);
+  expect(heard).toEqual([0, 0, 0]);
   await saveAny(anna.store);
   show(null);
   show(anna.store);

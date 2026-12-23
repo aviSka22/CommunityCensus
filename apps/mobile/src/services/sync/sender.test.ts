@@ -31,7 +31,7 @@ async function phoneWith(count: number) {
   const sender = createSender({ recordsOf, ...parts });
   /** One run over the file, as the engine makes it, in batches of this size. */
   const sending = (most: number, signal?: AbortSignal) =>
-    sendFrom({ memberId: ANNA, sending: store.sending, way: 'session' }, parts, {
+    sendFrom({ memberId: ANNA, sending: store.sending, way: () => 'session' }, parts, {
       ...{ size: { ...createBatchSize(), now: () => most }, tried: new Set() },
       ...(signal && { signal }),
     });

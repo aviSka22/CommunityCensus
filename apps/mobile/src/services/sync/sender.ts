@@ -41,11 +41,12 @@ export interface Run extends Counts {
   readonly ending: Ending;
 }
 
-/** The households of one open file, and on what its first request goes. */
+/** The households of one open file. */
 export interface FileToSend {
   readonly memberId: string;
   readonly sending: Sending;
-  readonly way: Way;
+  /** On what a request for them goes. Asked for each one: a sign-in may come in between. */
+  readonly way: () => Way;
 }
 
 /** What a run knows while it goes from batch to batch, and from file to file. */
@@ -62,6 +63,8 @@ export interface Course {
    * once, so that the server can be asked what it means (PA-33).
    */
   readonly mayBeNewer?: boolean;
+  /** The server's word that the session is over. From here on the credential takes over. */
+  readonly onSessionOver?: (word: string) => void;
   /** Whether the date of this phone is wrong, by the newest time that a receipt in the file has. */
   readonly isDateWrong?: (newest: string | null) => boolean;
   /** A request goes, and later all that came of it is on the storage. */
@@ -79,8 +82,6 @@ export interface Sent extends Counts {
   readonly cutOff: CutOff | null;
   /** A busy server is not to be asked again before so many seconds. */
   readonly busySeconds: number | null;
-  /** The server's word that the session is over, where it said so. The credential took over. */
-  readonly sessionOver: string | null;
   /** For these the server had no time, or there was no answer in time. */
   readonly putOff: readonly string[];
   /** Their receipts are of a newer ledger. They are in none of the counts. */
@@ -126,7 +127,7 @@ const COUNTED: Readonly<Record<Exclude<Outcome, 'newerLedger'>, keyof Counts>> =
  * fails: how it went is in what it gives. Whatever has no stored receipt is Saved, and goes again.
  */
 export async function sendFrom(
-  { memberId, sending, way: firstWay }: FileToSend,
+  { memberId, sending, way }: FileToSend,
   { transport, keys }: BatchParts,
   course: Course,
 ): Promise<Sent> {
@@ -134,8 +135,6 @@ export async function sendFrom(
   const counts = { ...NONE };
   const putOff: string[] = [];
   const ofNewerLedger: string[] = [];
-  let way = firstWay;
-  let sessionOver: string | null = null;
   let cutOff: CutOff | null = null;
   let busySeconds: number | null = null;
 
@@ -147,14 +146,14 @@ export async function sendFrom(
   /** The credential goes only when the server has said that it is time, and then alone. */
   async function ask(batch: readonly Outgoing[]): Promise<unknown> {
     const items = batch.map(itemOf);
+    const first = way();
     try {
-      return await transport.send(memberId, way, items, signal);
+      return await transport.send(memberId, first, items, signal);
     } catch (error) {
-      const word = way === 'session' ? wordThatItIsOver(error) : null;
+      const word = first === 'session' ? wordThatItIsOver(error) : null;
       if (word === null) throw error;
-      way = 'credential';
-      sessionOver = word;
-      return transport.send(memberId, way, items, signal);
+      course.onSessionOver?.(word);
+      return transport.send(memberId, 'credential', items, signal);
     }
   }
 
@@ -257,7 +256,7 @@ export async function sendFrom(
 
   // Where it fails, the storage did, or the file was closed because its member has signed in.
   const ending = await sendAll().catch((): Ending => 'failed');
-  return { ...counts, ending, cutOff, busySeconds, sessionOver, putOff, ofNewerLedger };
+  return { ...counts, ending, cutOff, busySeconds, putOff, ofNewerLedger };
 }
 
 export interface SenderState {
@@ -298,16 +297,19 @@ export function createSender({ recordsOf, ...parts }: SenderParts): Sender {
   }
 
   async function run(memberId: string, sending: Sending): Promise<Run> {
-    const size = createBatchSize();
-    const tried = new Set<string>();
-    const onRequest = () => become({ sendingFor: memberId });
-    let counts = NONE;
     let way: Way = 'session';
+    const file: FileToSend = { memberId, sending, way: () => way };
+    const course: Course = {
+      size: createBatchSize(),
+      tried: new Set(),
+      onRequest: () => become({ sendingFor: memberId }),
+      onSessionOver: () => (way = 'credential'),
+    };
+    let counts = NONE;
     let sent: Sent;
     do {
       isAskedAgain = false;
-      sent = await sendFrom({ memberId, sending, way }, parts, { size, tried, onRequest });
-      if (sent.sessionOver !== null) way = 'credential';
+      sent = await sendFrom(file, parts, course);
       counts = plus(counts, sent);
       if (state.sendingFor !== null) await sending.noteRun(sent.ending).catch(() => undefined);
     } while (isAskedAgain && sent.ending === 'all_sent');

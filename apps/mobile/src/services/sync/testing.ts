@@ -8,6 +8,7 @@ import type { Receipt } from '@/services/record-store/types';
 
 import { gzip } from './batching';
 import { signedText } from './receipt-check';
+import type { EngineClock } from './scheduler';
 import { createTransport, type SentRecord, type Transport } from './transport';
 
 /** For the tests of this service and of those above it. The keys are new at every start. */
@@ -35,7 +36,7 @@ interface Stored {
   readonly receipt: Receipt;
 }
 
-export type Refusal = readonly [status: number, code: string];
+export type Refusal = readonly [status: number, code: string, retryAfterSeconds?: number];
 /** The signal says when the phone stops waiting. */
 type Passage = (signal: AbortSignal) => Promise<void> | void;
 
@@ -100,7 +101,7 @@ export class FakeServer {
       bySession === undefined
         ? byCredential === undefined && ([401, 'sign_in_required'] as const)
         : this.refused.get(bySession);
-    if (refusal) return this.#say(refusal[0], refused(refusal[1]));
+    if (refusal) return this.#say(refusal[0], refused(refusal[1], refusal[2]));
 
     const state = this.refused.get(byCredential ?? '')?.[1] ?? '';
     const holdReason =
@@ -163,7 +164,9 @@ export class FakeServer {
 }
 
 const TIME = '2027-03-08T06:12:49.120000Z';
-const refused = (code: string) => ({ error: { code, message: { kn: 'ಇಲ್ಲ.', en: 'No.' } } });
+const refused = (code: string, retry_after_seconds?: number) => ({
+  error: { code, message: { kn: 'ಇಲ್ಲ.', en: 'No.' }, retry_after_seconds },
+});
 
 /** The sign-ins of one phone, as S05 keeps them: one member at a time, and a credential of each. */
 export class SignIns {
@@ -208,5 +211,51 @@ export class SignIns {
       server,
       credentialOf: (memberId) => Promise.resolve(this.credentials.get(memberId) ?? null),
     });
+  }
+}
+
+interface Timer {
+  readonly at: number;
+  readonly act: () => void;
+}
+
+/** Time that goes by only when a test says so. */
+export class TestClock implements EngineClock {
+  #now = Date.parse('2027-03-08T06:00:00Z');
+  #elapsed = 0;
+  readonly #timers = new Set<Timer>();
+
+  readonly now = () => new Date(this.#now);
+  readonly elapsed = () => this.#elapsed;
+  readonly after = (milliseconds: number, act: () => void) => {
+    const timer = { at: this.#elapsed + milliseconds, act };
+    this.#timers.add(timer);
+    return () => void this.#timers.delete(timer);
+  };
+
+  /** The app has ended, and its timers with it. */
+  forget(): void {
+    this.#timers.clear();
+  }
+
+  /** Somebody sets the clock of the phone. No time goes by. */
+  set(time: string | number): void {
+    this.#now = new Date(time).getTime();
+  }
+
+  /** So long goes by. Each timer rings at its time, and what it starts comes to its end there. */
+  async pass(milliseconds: number, settle: () => Promise<void>): Promise<void> {
+    const until = this.#elapsed + milliseconds;
+    for (;;) {
+      const due = [...this.#timers].filter(({ at }) => at <= until);
+      const next = due.sort((one, two) => one.at - two.at)[0];
+      const to = Math.max(this.#elapsed, next?.at ?? until);
+      this.#now += to - this.#elapsed;
+      this.#elapsed = to;
+      if (next === undefined) return;
+      this.#timers.delete(next);
+      next.act();
+      await settle();
+    }
   }
 }

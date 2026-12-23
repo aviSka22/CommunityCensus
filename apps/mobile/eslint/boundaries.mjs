@@ -3,6 +3,7 @@
  *
  * 1. The record store, the sync engine, the form engine, the rules for text and the questions for
  *    reference data (S10) run without a phone, so they import nothing from React Native or Expo.
+ *    What the engine has to hear from the phone itself comes through the few files named here (S16).
  * 2. A screen never reaches past the services to storage or the network.
  * 3. The preferences file is not encrypted, so only the modules listed here may import its store.
  *    A stage that adds a flag adds its module, and says there why the flag is not personal.
@@ -22,29 +23,37 @@ const MAY_IMPORT_PREFERENCES = [
 ];
 const SCREEN_MESSAGE = 'A screen never imports storage or the network. Go through a service.';
 
-const headless = {
-  name: 'communitycensus/headless-services',
-  files: ['record-store', 'sync', 'form-engine', 'text', 'reference'].map(
-    (service) => `src/services/${service}/**/*.{ts,tsx}`,
-  ),
-  rules: {
-    'no-restricted-imports': [
-      'error',
-      {
-        patterns: [
-          {
-            regex: '^(react|react-dom|react-native|expo)([-/].*)?$|^@(expo|react-native)(-.*)?/',
-            message: HEADLESS_MESSAGE,
-          },
-          {
-            regex: '(^|/)(screens|design-system|dev)(/|$)',
-            message: HEADLESS_MESSAGE,
-          },
-        ],
-      },
-    ],
-  },
+/** One for each thing that only the phone can say. */
+const ENGINE_ADAPTERS = [
+  'src/services/sync/adapters/background.ts', // a moment in the background
+  'src/services/sync/adapters/front.ts', // the app is before somebody
+  'src/services/sync/adapters/network.ts', // the network is back
+];
+
+const ofThePhone = {
+  regex: '^(react|react-dom|react-native|expo)([-/].*)?$|^@(expo|react-native)(-.*)?/',
+  message: HEADLESS_MESSAGE,
 };
+const aboveServices = {
+  regex: '(^|/)(screens|design-system|dev)(/|$)',
+  message: HEADLESS_MESSAGE,
+};
+
+const headless = [
+  {
+    name: 'communitycensus/headless-services',
+    files: ['record-store', 'sync', 'form-engine', 'text', 'reference'].map(
+      (service) => `src/services/${service}/**/*.{ts,tsx}`,
+    ),
+    ignores: ENGINE_ADAPTERS,
+    rules: { 'no-restricted-imports': ['error', { patterns: [ofThePhone, aboveServices] }] },
+  },
+  {
+    name: 'communitycensus/engine-adapters',
+    files: ENGINE_ADAPTERS,
+    rules: { 'no-restricted-imports': ['error', { patterns: [aboveServices] }] },
+  },
+];
 
 const storageOrNetwork = { regex: '(^|/)(storage|network)(/|$)', message: SCREEN_MESSAGE };
 
@@ -105,4 +114,4 @@ const oneClient = {
   },
 };
 
-export default [headless, screens, ...enrolling, preferences, oneClient];
+export default [...headless, screens, ...enrolling, preferences, oneClient];
