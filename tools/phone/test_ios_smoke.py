@@ -51,10 +51,19 @@ def test_every_flow_runs_in_a_job_that_ends_well(tmp_path: Path) -> None:
     assert play(tmp_path) == (0, "maestro")
 
 
+def test_the_simulator_is_prepared_for_links_before_any_flow_checks_the_app(tmp_path: Path) -> None:
+    play(tmp_path)
+    calls = (tmp_path / "calls").read_text("utf-8").splitlines()
+    installed = next(at for at, call in enumerate(calls) if call.startswith("xcrun simctl install"))
+    assert calls[installed + 1].endswith(" e2e/ios/first-link.yaml")
+    assert calls[installed + 2].endswith(" e2e/smoke.yaml e2e/ios/gallery.yaml")
+
+
 @pytest.mark.parametrize(
     ("fails", "last"),
     [
         ("ios-build", "ios-build"),
+        ("e2e/ios/first-link.yaml", "maestro"),
         ("e2e/smoke.yaml", "maestro"),
         ("entry-flows", "entry-flows"),
         ("e2e/ios/reinstalled.yaml", "maestro"),
