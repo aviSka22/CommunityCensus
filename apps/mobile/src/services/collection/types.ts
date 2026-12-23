@@ -29,7 +29,7 @@ export interface QuestionAt {
 /** An unfinished household, as the list of them shows it. */
 export interface DraftLine {
   readonly id: string;
-  /** As it is typed so far, or null while the head has no name. */
+  /** As it would be saved now, or null while the head has no name. */
   readonly headName: string | null;
   readonly place: Place | null;
   readonly startedAt: string;

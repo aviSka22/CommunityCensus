@@ -1,14 +1,16 @@
 import { CORE, headOf, type FormDefinition } from '@/services/form-engine';
 import { isOld } from '@/services/record-store/draft-age';
 import type { Draft } from '@/services/record-store/types';
+import { normaliseForSave } from '@/services/text/normalise';
 
 import { isBehind, isPage, stepNumber, type Page } from './pages';
 import type { CollectionRecords, DraftLine, QuestionAt } from './types';
 
 /** The head has the name, or the household where nobody was made of it yet. */
 function headNameIn({ answers, persons }: Draft): string | null {
-  const name = headOf(persons)?.answers[CORE.name] ?? answers[CORE.headName];
-  return typeof name === 'string' && name.trim() !== '' ? name.trim() : null;
+  const typed = headOf(persons)?.answers[CORE.name] ?? answers[CORE.headName];
+  const name = typeof typed === 'string' ? normaliseForSave(typed) : '';
+  return name === '' ? null : name;
 }
 
 /** The page that the form was left on. */

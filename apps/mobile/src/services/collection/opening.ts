@@ -57,18 +57,19 @@ export function createOpening(desk: Desk): Opening {
     openedIn = records;
     /** Another member has signed in while this one's file was read. */
     const isLeft = () => records !== parts.records();
-    function failed(stage: 'opening' | 'choose', at: Trouble['at'], error?: unknown): void {
+    function failed(at: Trouble['at'], error?: unknown): void {
       timing.forget();
+      // From the list a new form can be begun all the same.
+      const stage = at === 'drafts' ? 'choose' : 'opening';
       set(isLeft() ? CLOSED : { stage, trouble: { at, isFull: isFull(error) } });
     }
-    if (records === null) return failed('opening', 'start');
+    if (records === null) return failed('start');
 
     let unfinished: readonly Draft[] = [];
     try {
       if (wanted.isNew !== true) unfinished = await unfinishedIn(records);
     } catch (error) {
-      // The member stands at the list, from where a new form can be begun all the same.
-      return failed('choose', 'drafts', error);
+      return failed('drafts', error);
     }
     const chosen = unfinished.find(({ recordId }) => recordId === wanted.draftId);
     const begun = chosen === undefined ? null : begunOn(chosen);
@@ -95,7 +96,7 @@ export function createOpening(desk: Desk): Opening {
       const { page, look } = opensAt(draft, definition);
       desk.enter(page, { stage: 'form', look });
     } catch (error) {
-      failed('opening', 'start', error);
+      failed(begun === null ? 'start' : 'drafts', error);
     }
   }
 

@@ -88,8 +88,8 @@ export function createCollection(parts: CollectionParts): Collection {
       const { page, place, isChanging } = state();
       const problems = problemsOn(page, state(), lookups);
       if (problems.length > 0) return stopAt(page, problems, isChanging);
+      if (page === 'consent' && isRefused(state())) return askVillage();
       await desk.alone(async () => {
-        if (page === 'consent' && isRefused(state())) return askVillage();
         // The remembered place counts from here: the member has seen it and went on.
         if (page === 'place' && place !== null) keepPlace(desk, place);
         if (!isChanging) return moveTo(neighbours(page, state()).after, null, false);

@@ -30,6 +30,9 @@ export function createDeclining(desk: Desk): Declining {
     if (form === null || state().stage !== 'declining') return;
     await desk.alone(async () => {
       confirmed = villageId;
+      // The last answer may be under way still. What cannot be written is told on the notice.
+      await desk.settle();
+      if (desk.form !== form || state().stage !== 'declining') return;
       try {
         await form.records.decline(form.draftId, villageId);
         // The count is with its member. Whoever is here now is told nothing of it.
@@ -50,7 +53,7 @@ export function createDeclining(desk: Desk): Declining {
       // From here on nothing is answered, so that nothing is under way when the village is confirmed.
       set({ stage: 'declining', page: 'consent', problems: [] });
       const isWritten = await writing;
-      if (!isWritten && desk.form === form) set({ stage: 'form' });
+      if (!isWritten && desk.form === form && !desk.isOpen()) set({ stage: 'form' });
     },
     turnBack() {
       const at = desk.form?.definition.consent.count_question;

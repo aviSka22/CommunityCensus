@@ -36,7 +36,7 @@ async function threeOn(phone = new PhoneFolder()) {
   await flow.startNew();
   flow.choosePlace(THERE);
   await fillUpTo(app, 'household');
-  flow.answer('head_name', ' Sample ');
+  flow.answer('head_name', ' Sample  name ');
   await flow.close();
   later(1);
   await flow.startNew();
@@ -84,7 +84,7 @@ describe('Add household', () => {
       {
         ...both,
         id: ids[1],
-        headName: 'Sample',
+        headName: 'Sample name',
         place: THERE,
         startedAt: '2027-03-08T06:46:03Z',
         changedAt: '2027-03-08T06:46:03Z',
@@ -164,7 +164,7 @@ describe('an unfinished household that is chosen', () => {
       page: 'household',
       look: { at: 'head_name', person: null },
       place: THERE,
-      answers: { head_name: ' Sample ' },
+      answers: { head_name: ' Sample  name ' },
       drafts: [],
     });
     await flow.close();
@@ -460,9 +460,10 @@ describe('the list', () => {
       .spyOn(store, 'lastSubCommunity')
       .mockRejectedValue(new RecordStoreError('storage_failed'));
     await flow.resume(ids[2]);
+    // The words are not those of a new family that could not be started.
     expect(flow.state()).toMatchObject({
-      stage: 'opening',
-      trouble: { at: 'start', isFull: false },
+      stage: 'choose',
+      trouble: { at: 'drafts', isFull: false },
     });
     read.mockRestore();
     await flow.tryAgain();

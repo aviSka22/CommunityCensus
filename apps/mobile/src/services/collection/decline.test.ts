@@ -286,6 +286,29 @@ describe('a family that has said No', () => {
     expect(await keptOn(phone)).toEqual(ALL_GONE);
   });
 
+  it('goes where Confirm is tapped before the last answer is written', async () => {
+    const { flow, phone } = await refused();
+    flow.answer('consent_contact', 'no');
+    const going = flow.next();
+    await flow.decline(HERE.village_id);
+    await going;
+    expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
+    expect(await keptOn(phone)).toEqual(ALL_GONE);
+  });
+
+  it('stays where that answer cannot be written, and the notice says so', async () => {
+    const { flow, phone } = await refused();
+    const before = await keptOn(phone);
+    phone.fault = FULL;
+    flow.answer('consent_contact', 'no');
+    const going = flow.next();
+    await flow.decline(HERE.village_id);
+    await going;
+    const trouble = { at: 'answer', isFull: true };
+    expect(flow.state()).toMatchObject({ stage: 'form', page: 'consent', trouble });
+    expect(await keptOn(phone)).toEqual(before);
+  });
+
   it('is counted once for each of 20 families', async () => {
     const app = await asked('on the notice');
     for (let family = 1; family <= 20; family += 1) {
