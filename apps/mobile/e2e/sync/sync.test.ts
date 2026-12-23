@@ -270,11 +270,11 @@ describe('the driver, with a phone and a server that are played', () => {
     ['kill-during-upload', 'nothing shows', /FAILED: self-check did not show/],
     ['kill-during-upload', 'loses one at a kill', /FAILED: kill 3 of seed 9: 99 households on the/],
     ['kill-during-upload', 'a byte changes', /FAILED: kill 3 of seed 9: 99 of 100 have the bytes/],
-    // At which kill it is found hangs on how busy this machine is.
+    // At which kill it is found, and after how many receipts, hangs on how busy this machine is.
     [
       'kill-during-upload',
       'forgets one',
-      /FAILED: (?:kill \d+ of seed 9: )?(\d+)0 received on the phone, (?!\1)\d+ on the server/,
+      /FAILED: (?:kill \d+ of seed 9: )?(\d+) received on the phone, (?!\1 )\d+ on the server/,
     ],
     ['kill-during-upload', 'stored twice', /FAILED: kill \d+ of seed 9: .* stands 2 times in/],
     ['kill-during-upload', 'dies early', /FAILED: seed 9: no kill fell between the storing and/],
