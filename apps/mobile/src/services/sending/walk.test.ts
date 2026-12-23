@@ -62,6 +62,8 @@ async function begin(seed: number) {
   /** The households of which a change is open. None of them may go. */
   let changing = new Set<string>();
   const ownerOf = new Map<string, string>();
+  /** What the server itself has signed. */
+  const signatures = new Set<unknown>();
   /** Those whose sign-in is over for good, until they sign in again. */
   const expired = new Set<string>();
   /** What must never be, and was. */
@@ -110,10 +112,12 @@ async function begin(seed: number) {
     ...(now === 'receipts for something else' && { payload_hash: 'f'.repeat(64) }),
     ...(now === 'a newer ledger' && { ledger_epoch: 2 }),
   });
-  server.answer = (answer: AnswerSent) =>
-    now === 'receipts of a stranger' && answer.receipt !== undefined && isUnlucky(answer)
+  server.answer = (answer: AnswerSent) => {
+    signatures.add(answer.receipt?.signature);
+    return now === 'receipts of a stranger' && answer.receipt !== undefined && isUnlucky(answer)
       ? { ...answer, receipt: { ...answer.receipt, signature: `${'A'.repeat(86)}==` } }
       : answer;
+  };
   const { reply } = server;
   server.reply = (items) => {
     if (now === 'a page of the hotel') return '<html>Welcome</html>';
@@ -227,7 +231,8 @@ async function begin(seed: number) {
         found.records += 1;
         if (isWaiting) found.saved += 1;
         if (receipt === undefined) continue;
-        const { rev, payload_hash: hash } = receipt;
+        const { rev, payload_hash: hash, ledger_epoch: ledger, signature } = receipt;
+        expect([id, ledger, signatures.has(signature)]).toEqual([id, 1, true]);
         const sent = revisions.find((one) => one.record_id === id && one.rev === rev);
         expect([sent?.hash, hashes.get(`${memberId} ${id} ${rev}`)]).toEqual([hash, hash]);
         const atServer = server.stored.get(String(id));
