@@ -1,0 +1,85 @@
+# After begun.yaml, on a phone that has got the next version of the list since. The household that is
+# open is known by Kogilekoppa in the list of unfinished ones. But nobody can choose that village any
+# more: its row is empty and says why, and Next stays there. The one that was Bellipura is found as
+# Muttinapura alone, and the new Navilukatte takes the household in.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      text: 'Kogilekoppa|ಕೋಗಿಲೆಕೊಪ್ಪ'
+      childOf:
+        id: 'draft-1'
+    timeout: 10000
+- tapOn:
+    id: 'resume-1'
+- extendedWaitUntil:
+    visible:
+      id: 'step-household'
+    timeout: 10000
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'step-place'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'question-error'
+      above:
+        id: 'place-village'
+- assertNotVisible:
+    text: '.*(Kogilekoppa|ಕೋಗಿಲೆಕೊಪ್ಪ)'
+- tapOn:
+    id: 'next'
+- assertVisible:
+    id: 'step-place'
+- tapOn:
+    id: 'place-village'
+- tapOn:
+    id: 'picker-search'
+- inputText: Kogilekoppa
+- extendedWaitUntil:
+    visible:
+      id: 'picker-nothing'
+    timeout: 10000
+- eraseText: 20
+- inputText: Muttinapura
+- extendedWaitUntil:
+    visible:
+      id: 'choice-52f972e5-c475-4177-9307-6df44146b3de'
+      childOf:
+        id: 'picker-list'
+    timeout: 10000
+- eraseText: 20
+- inputText: Bellipura
+- extendedWaitUntil:
+    visible:
+      id: 'picker-nothing'
+    timeout: 10000
+- eraseText: 20
+- inputText: Navilukatte
+- extendedWaitUntil:
+    visible:
+      id: 'choice-59226e32-1c5a-427d-b4e2-a1feab9b41ab'
+      childOf:
+        id: 'picker-list'
+    timeout: 10000
+- takeScreenshot: 'place-update'
+- tapOn:
+    id: 'choice-59226e32-1c5a-427d-b4e2-a1feab9b41ab'
+    childOf:
+      id: 'picker-list'
+- scrollUntilVisible:
+    element:
+      id: 'place-village'
+      text: '.*(Navilukatte|ನವಿಲುಕಟ್ಟೆ)'
+- assertNotVisible:
+    id: 'question-error'
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'step-household'
+    timeout: 10000

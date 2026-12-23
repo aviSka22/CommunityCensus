@@ -1,0 +1,34 @@
+# A household is begun in Kogilekoppa, which the next version of the made-up list retires, and is
+# left unfinished. No other one is open on this phone.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- runFlow:
+    file: ../form/agree.yaml
+    env:
+      AT_HOME: 'yes'
+      CONTACT: 'no'
+- runFlow:
+    file: ../form/pick.yaml
+    env:
+      FIELD: place-district
+      OPTION: 53c25e59-f5f2-4956-a4f0-da0a3cbfbb43 # Mysuru
+- runFlow:
+    file: ../form/pick.yaml
+    env:
+      FIELD: place-taluk
+      OPTION: a41a2361-0cc3-4b39-a769-76466f90cf15 # Mysuru
+- runFlow:
+    file: ../form/find.yaml
+    env:
+      TYPED: Kogilekoppa
+      VILLAGE: c3f0dc46-1676-4f6f-b1aa-8de5700755f0
+- runFlow:
+    file: ../form/go-on.yaml
+    env:
+      PAGE: household

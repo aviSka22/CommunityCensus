@@ -19,7 +19,7 @@ esac
 [[ -z "$FAILS" || "$call" != *"$FAILS"* ]]
 """
 TOOLS = ("explain-failure", "maestro", "network-flows", "job-server", "entry-flows",
-         "form-version-flow", "member-files")  # fmt: skip
+         "form-version-flow", "place-update-flow", "member-files")  # fmt: skip
 MESSENGER = "com.google.android.apps.messaging"
 DISABLED = f"adb shell pm disable-user --user 0 {MESSENGER}"
 
@@ -57,8 +57,10 @@ def test_an_image_without_it_is_as_good(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "fails", ["smoke.yaml", "network-flows", "entry-flows", "form-version-flow", "member-files"]
-)
+    "fails",
+    ["smoke.yaml", "network-flows", "entry-flows", "form-version-flow", "place-update-flow",
+     "member-files"],
+)  # fmt: skip
 def test_it_ends_at_the_first_flow_that_fails(fails: str, tmp_path: Path) -> None:
     status, calls = play(tmp_path, fails)
     assert status != 0

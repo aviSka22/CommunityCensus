@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# On a running phone, after the flows of signing in (tools/phone/entry-flows): a village that was
+# added, one with another name and one that was retired reach the phone when the app is opened once,
+# with no new app. A household that was begun in the retired one still shows it (S14: place-update).
+#
+#   tools/phone/place-update-flow org.example.communitycensus.preview out/server out/android/maestro
+#
+# A member without an unfinished household is signed in when it begins. It leaves one unfinished.
+set -euo pipefail
+app_id="$1"
+server="$(cd "$2" && pwd)"
+debug="$(mkdir -p "$3" && cd "$3" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly app_id server debug root
+readonly next="$server/next-places"
+
+# flow places/held.yaml NAME=value …
+flow() {
+  local file="$1" given=(--env "APP_ID=$app_id") one
+  shift
+  for one in "$@"; do given+=(--env "$one"); done
+  "$root/tools/phone/maestro" "$debug" "${given[@]}" "$root/apps/mobile/e2e/$file"
+}
+
+flow places/begun.yaml
+rm -rf "$next"
+"$root/tools/synthetic/places" --next "$next"
+"${JOB_SERVER:-$root/tools/phone/job-server}" places "$server" synthetic-1 --folder "$next"
+flow places/held.yaml "VERSION=$(<"$next/VERSION")"
+flow places/changed.yaml
+echo "place-update: a new, a renamed and a retired village came with one opening of the app" >&2
