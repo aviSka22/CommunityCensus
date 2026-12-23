@@ -141,27 +141,27 @@ it('a phone whose date is three years behind says so, and sends all once it is r
   expect(await app.records().countByState()).toMatchObject({ saved: 0, received: 2 });
 });
 
-it('two hundred get through a connection that is cut again and again, each of them once', async () => {
-  const { server, app } = await appWith(200);
-  // Every third request is lost on its way, or its answer is after everything was stored.
-  let requests = 0;
-  const cutAt = (at: number) => () =>
-    requests % 6 === at ? Promise.reject(new TypeError()) : undefined;
-  const before = cutAt(3);
-  server.arriving = () => {
-    requests += 1;
-    return before();
-  };
-  server.leaving = cutAt(0);
-  let runs = 0;
-  while ((await app.records().countWaiting()) > 0 && runs < 100) {
-    runs += 1;
-    await app.findNetwork();
-  }
-  expect(runs).toBeGreaterThan(3);
-  expect(await app.records().countByState()).toMatchObject({ saved: 0, received: 200 });
-  expect(server.stored.size).toBe(200);
-  expect(await app.records().countStuck()).toBe(0);
+describe('a connection that is cut at every other request', () => {
+  it.each([
+    ['before the server has any of them', 'arriving'],
+    ['once the server has all of them', 'leaving'],
+  ] as const)('lets a hundred get through, each of them once: %s', async (_when, passage) => {
+    const { server, app } = await appWith(100);
+    let requests = 0;
+    server[passage] = () => {
+      requests += 1;
+      return requests % 2 === 1 ? Promise.reject(new TypeError()) : undefined;
+    };
+    let runs = 0;
+    while ((await app.records().countWaiting()) > 0 && runs < 100) {
+      runs += 1;
+      await app.findNetwork();
+    }
+    expect(runs).toBeGreaterThan(4);
+    expect(await app.records().countByState()).toMatchObject({ saved: 0, received: 100 });
+    expect(server.stored.size).toBe(100);
+    expect(await app.records().countStuck()).toBe(0);
+  });
 });
 
 describe('a household that the server refuses again and again', () => {
