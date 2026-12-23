@@ -20,6 +20,13 @@ echo "$installed"
 grep -qx "package:$base.dev" <<<"$installed"
 grep -qx "package:$base.preview" <<<"$installed"
 
+# The image's own Messenger stopped by itself once on Android 7, and the news of that stood in front
+# of the app for minutes. No flow of the job needs it. A dialog about any other app stays.
+messenger=com.google.android.apps.messaging
+if adb shell pm list packages "$messenger" | tr -d '\r' | grep -x "package:$messenger"; then
+  adb shell pm disable-user --user 0 "$messenger"
+fi
+
 trap '"$root/tools/phone/explain-failure" "$base.preview"' ERR
 cd "$root/apps/mobile"
 "$root/tools/phone/maestro" "$builds/maestro" --env "APP_ID=$base.preview" e2e/smoke.yaml
