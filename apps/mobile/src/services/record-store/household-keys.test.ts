@@ -32,12 +32,11 @@ const NOTHING_KNOWN = { mobile: null, head_key: null, head_name: null };
 async function sayingTheSame({ store }: Opened) {
   const keysOf = (name: Answer | undefined, mobile: Answer | undefined) => {
     const isWhole = typeof mobile === 'string' && /^\d{10}$/.test(mobile);
+    const saved = typeof name === 'string' ? name.trim().normalize('NFC') : '';
     return {
       ...NOTHING_KNOWN,
       ...(isWhole ? { mobile } : {}),
-      ...(typeof name === 'string' && name.trim() !== ''
-        ? { head_name: name.trim(), head_key: comparisonKey(name.trim()) }
-        : {}),
+      ...(saved === '' ? {} : { head_name: saved, head_key: comparisonKey(saved) }),
     };
   };
   const rows: object[] = [];
