@@ -101,7 +101,9 @@ class Desk:
             " FROM audit_event WHERE action LIKE 'household.%' ORDER BY id"
         )
 
-    def asked_at(self, *moments: datetime, by: Sender | None = None) -> None:
+    def asked_at(
+        self, *moments: datetime, by: Sender | None = None, on: uuid.UUID | None = None
+    ) -> None:
         """Questions of another time. A row never changes, so it comes with its time."""
         phone = (by or self.member).phone
         with transaction(self.world.engine) as db:
@@ -111,7 +113,7 @@ class Desk:
                     VALUES (gen_random_uuid(), :member, :device, :moment, repeat('0', 64), false)
                 """),
                 [
-                    {"member": phone.member_id, "device": phone.device_id, "moment": moment}
+                    {"member": phone.member_id, "device": on or phone.device_id, "moment": moment}
                     for moment in moments
                 ],
             )

@@ -11,12 +11,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 from app.core.actor import Actor, acting_as
 from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.routes.declaration import declaration_of
-from app.modules.quality.already_counted import routes
+from app.modules.quality.already_counted import routes, service
 from app.modules.quality.already_counted.service import Answer, Question, answer
 from tests.areas.samples import OTHER_DISTRICT, OTHER_HOBLI, OTHER_TALUK, OTHER_VILLAGE, TALUK
 from tests.conftest import ErrorBodyCheck, MarkedValues
@@ -259,6 +261,17 @@ def test_the_day_of_the_limit_is_that_of_india(desk: Desk, asked_at: datetime, w
     assert left_of_one() == 0
 
 
+def test_a_new_phone_brings_no_new_questions(desk: Desk) -> None:
+    """The limit is the member's: what was asked on the phone before counts today as well."""
+    morning = datetime(2027, 3, 8, 3, 30, tzinfo=UTC)
+    desk.asked_at(morning, on=desk.other_member.phone.device_id)
+    with being_asked(desk, morning + timedelta(hours=1), limit=2) as found:
+        assert found.checks_left == 0
+    with pytest.raises(ApiError) as refusal, being_asked(desk, morning + timedelta(hours=2), 2):
+        pass
+    assert refusal.value.entry.code == "limit_reached"
+
+
 @contextmanager
 def being_asked(
     desk: Desk, asked_at: datetime, limit: int = 40, check_id: uuid.UUID | None = None
@@ -336,6 +349,26 @@ def test_a_full_register_is_no_slower(desk: Desk) -> None:
         took.append(time.perf_counter() - began)
         assert told["counted"] is True
     assert max(took) < 1, took
+
+
+def test_the_questions_of_a_day_are_counted_from_their_index(desk: Desk) -> None:
+    """The table holds a week of everybody's questions, and each new one counts its member's."""
+    with transaction(desk.world.engine) as db:
+        db.execute(text("SET LOCAL enable_seqscan = off"))
+        given = {"member_id": uuid.uuid4(), "midnight": datetime.now(UTC)}
+        plan = db.execute(text(f"EXPLAIN {service._ASKED_TODAY.text}"), given).scalars().all()
+    assert "already_counted_check_member_idx" in "".join(plan)
+
+
+def test_the_database_takes_no_number_in_place_of_its_hash(desk: Desk) -> None:
+    phone = desk.member.phone
+    given = {
+        "check_id": uuid.uuid4(), "member_id": phone.member_id, "device_id": phone.device_id,
+        "asked_at": datetime.now(UTC), "number_hash": NUMBER, "counted": False,
+    }  # fmt: skip
+    with pytest.raises(IntegrityError, match="number_hash"), transaction(desk.world.engine) as db:
+        db.execute(service._REMEMBER, given)
+    assert desk.kept() == []
 
 
 def test_only_a_member_who_is_signed_in_may_ask(desk: Desk, standard_error: ErrorBodyCheck) -> None:
