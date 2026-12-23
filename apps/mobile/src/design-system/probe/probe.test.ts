@@ -35,14 +35,21 @@ function box(
   return { tagName, parentElement, getBoundingClientRect: () => rect };
 }
 
-describe('what a text needs', () => {
-  const line = (text: string, width: number) => ({ text, width, height: 48 });
+const line = (text: string, width: number, x = 0) => ({ text, x, width, height: 48 });
 
+describe('what a text needs', () => {
   it('is the place of its letters, not of the space at which a line was broken', () => {
     const lines = [line('Does the family agree ', 382.9), line('to be counted?', 240)];
-    expect(textSize(lines, 36)).toEqual({ width: expect.closeTo(372.5, 1), height: 96 });
-    expect(textSize([line('one', 60), line('', 0)], 36)).toEqual({ width: 60, height: 96 });
-    expect(textSize([], 36)).toEqual({ width: 0, height: 0 });
+    const widest = expect.closeTo(372.5, 1);
+    expect(textSize(lines, 36)).toEqual({ width: widest, height: 96, from: 0, to: widest });
+    const one = { width: 60, height: 96, from: 0, to: 60 };
+    expect(textSize([line('one', 60), line('', 0)], 36)).toEqual(one);
+    expect(textSize([], 36)).toEqual({ width: 0, height: 0, from: 0, to: 0 });
+  });
+
+  it('is from its first letter to its last, also where the lines stand in the middle', () => {
+    const lines = [line('one', 60, 70), line('and one more', 180, 10)];
+    expect(textSize(lines, 36)).toEqual({ width: 180, height: 96, from: 10, to: 190 });
   });
 
   it('is more than its box when its letters reach out, with or without such a space', () => {
@@ -57,14 +64,14 @@ describe('what a text needs', () => {
 describe('boxes', () => {
   const isClipped = (...drawn: Parameters<typeof clippedBy>) => clippedBy(...drawn) !== null;
   const window = box([0, 0, 320, 568]);
-  const fits = { width: 100, height: 24 };
+  const fits = { width: 100, height: 24, from: 0, to: 100 };
 
   it('a text inside everything around it is not clipped', () => {
     expect(isClipped(box([16, 16, 288, 24], window), fits)).toBe(false);
   });
 
   it('a text larger than its own box is clipped', () => {
-    expect(isClipped(box([16, 16, 288, 24], window), { width: 100, height: 48 })).toBe(true);
+    expect(isClipped(box([16, 16, 288, 24], window), { ...fits, height: 48 })).toBe(true);
     expect(isClipped(box([16, 16, 80, 24], window), fits)).toBe(true);
   });
 
@@ -92,6 +99,60 @@ describe('boxes', () => {
     expect(clippedBy(box([260, 0, 100, 24], window), fits)).toBe(
       'out 260.0,0.0,360.0,24.0 RN:View 0.0,0.0,320.0,568.0',
     );
+  });
+
+  const wide = (width: number, x = 0) => textSize([line('one', width, x)], 36);
+
+  it('a text is clipped when its letters stand beside something, not when only its box does', () => {
+    const text = (left: number, width: number) => box([left, 0, width, 48], window);
+    expect(isClipped(text(16, 330), wide(304))).toBe(false);
+    expect(isClipped(text(16, 330), wide(305))).toBe(true);
+    expect(isClipped(text(16, 305), wide(305))).toBe(true);
+    expect(isClipped(text(-20, 300), wide(200, 20))).toBe(false);
+    expect(isClipped(text(-20, 300), wide(200, 19))).toBe(true);
+  });
+
+  /**
+   * A text that takes the full width of the View around it, on the phone of the matrix: from the
+   * edges of the View, in pixels, to the boxes that Yoga makes of them (`PixelGrid.cpp`).
+   */
+  function onPhone(left: number, right: number, tooWide = 0) {
+    const density = 2.625;
+    const points = (from: number, to: number) =>
+      [from / density, 0, (to - from) / density, 48] as const;
+    const from = Math.round(left);
+    const needs = right - left + tooWide * density;
+    const isWhole = Math.abs(needs - Math.round(needs)) < 0.001;
+    const given = isWhole ? Math.round(needs) : Math.ceil(left + needs) - Math.floor(left);
+    const text = box(points(from, from + given), box(points(from, Math.round(right))));
+    return { text, needs: needs / density, given: given / density };
+  }
+
+  it('the words of a card are not clipped, although their box is two pixels wider', () => {
+    // They have their place from pixel 86.625 to 993.375, and are given 908 pixels for 906.75.
+    const { text, needs, given } = onPhone(86.625, 993.375);
+    const right = ({ getBoundingClientRect }: Drawn) => getBoundingClientRect().right.toFixed(1);
+    expect([text, text.parentElement as Drawn].map(right)).toEqual(['379.0', '378.3']);
+    expect([needs, given].map((width) => width.toFixed(1))).toEqual(['345.4', '345.9']);
+    expect(clippedBy(text, wide(needs))).toBeNull();
+    expect(clippedBy(text, wide(given))).toBeNull();
+  });
+
+  it('the words of a card are clipped when they need one point more than it has', () => {
+    const { text, needs } = onPhone(86.625, 993.375, 1);
+    expect(clippedBy(text, wide(needs))).toBe(
+      'out 33.1,0.0,379.6,48.0 RN:View 33.1,0.0,378.3,48.0',
+    );
+  });
+
+  it('a line that fills the pixels of its text is not clipped, wherever they begin and end', () => {
+    const parts = Array.from({ length: 40 }, (_, at) => at / 40);
+    for (const left of parts) {
+      for (const right of parts) {
+        const { text, given } = onPhone(86 + left, 993 + right);
+        expect(clippedBy(text, wide(given))).toBeNull();
+      }
+    }
   });
 
   it('a sheet is measured against itself, not against the page under it', () => {
