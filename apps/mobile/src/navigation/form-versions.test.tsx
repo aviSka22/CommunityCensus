@@ -13,6 +13,7 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 // What needs a phone. The lines about the form are the real ones.
@@ -29,7 +30,7 @@ const BELA_ID = '8e4d2c71-3b5a-4c6d-8e9f-0a1b2c3d4e02';
 async function phoneOf(member: string, mobile: string, server: FakeForms) {
   server.sessions.set(`cca_${member}`, member);
   const phone = await signInOn(new Phone(), member, mobile, { device_id: member });
-  phone.reference = server;
+  phone.reference.forms = server;
   // The answer comes when Home is long on the screen.
   server.reply = (page) => new Promise((answer) => setTimeout(() => answer(page), 1000));
   return phone;
