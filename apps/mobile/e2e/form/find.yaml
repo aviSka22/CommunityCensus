@@ -1,0 +1,24 @@
+# A village by its name, from its row on the page. The keyboard stays open over the end of the list,
+# and what was found stands at its beginning.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'place-village'
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: 'place-village'
+- tapOn:
+    id: 'picker-search'
+- inputText: ${TYPED}
+- extendedWaitUntil:
+    visible:
+      id: 'choice-${VILLAGE}'
+      childOf:
+        id: 'picker-list'
+    timeout: 10000
+- tapOn:
+    id: 'choice-${VILLAGE}'
+    childOf:
+      id: 'picker-list'

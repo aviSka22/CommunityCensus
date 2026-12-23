@@ -1,6 +1,6 @@
 # Data dictionary
 
-The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
+The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. "Places file" is the list of places that the app carries. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
 - Every time is stored with its zone and set by the server, except `collected_at` and `consent_at`, which are the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
@@ -443,6 +443,57 @@ Rights: SELECT, INSERT
 | `legal_reviewed` | boolean | no | The lawyer has read it |
 | `created_at` | timestamp with time zone | no | |
 
+## Places
+
+Where a family can live, in one list with one version. The files that it is made from are in [`data/reference/places/`](../data/reference/places/README.md), and only their loader writes here. Everything else asks `server/app/core/areas/`.
+
+### `area`
+
+One row for each place: the state, 31 districts, 240 taluks, and the hoblis, villages and wards below them. Never deleted: a place that is gone is retired, and one that moves is retired and added again under a new ID.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | The same on the server, in the app and in every record |
+| `level` | text | no | `state`, `district`, `taluk`, `hobli`, `village` or `ward` |
+| `parent_id` | uuid | yes | What it lies in. Empty for the state only |
+| `district_id` | uuid | yes | Its district; empty for a district and the state |
+| `taluk_id` | uuid | yes | Its taluk; empty for a taluk and above |
+| `hobli_id` | uuid | yes | Its hobli. Every village and ward has one, and nothing else |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `key_kn` | text | no | This and the next: the comparison key, version 1, of the name |
+| `key_en` | text | no | |
+| `kn_review` | text | no | `awaiting` until a native reader has checked the Kannada name, then `reviewed` |
+| `source_code` | text | yes | Its code in the list that it came from. `SYN-` and a number in a made-up list |
+| `lgd_code` | text | yes | This and the next: codes of the supplied map files, never keys. Empty until S35 |
+| `kgis_code` | text | yes | |
+| `shape` | geometry(MultiPolygon,4326) | yes | Of a district or taluk. Empty until S35 |
+| `assembly_id` | uuid | yes | This and the next: the constituencies of a village or ward. Empty until S67 |
+| `lok_sabha_id` | uuid | yes | |
+| `status` | text | no | `active` or `retired`. A retired place is not offered, and keeps its name for earlier records |
+| `retired_at` | timestamp with time zone | yes | Set exactly while it is retired |
+| `synthetic` | boolean | no | Made up, for development and test. Live never has one |
+| `list_id` | text | no | The list that brought it: `base` for the state, the districts and the taluks |
+| `changed_in` | integer | no | The version of the list in which a phone last had something to learn about it |
+
+### `area_alias`
+
+Another name by which a district or taluk is found. It is searched and never shown.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made of the place and the key, so it is the same in the app |
+| `area_id` | uuid | no | `area` |
+| `alias` | text | no | |
+| `alias_key` | text | no | Its comparison key, version 1. One place has it once |
+| `kind` | text | no | `former_name`, `older_spelling`, `short_form` or `kn_variant` |
+| `status` | text | no | `active` or `retired` |
+| `changed_in` | integer | no | As in `area` |
+
 ## Operations
 
 ### `audit_event`
@@ -521,6 +572,8 @@ Rights: SELECT, INSERT, UPDATE
 
 The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30).
 
+The places have two (S14): `places_list_id`, which only the loader of the places changes (`base` until a list of hoblis, villages and wards is loaded), and `places_page_size` (500).
+
 A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
 
 ### `job`
@@ -598,10 +651,12 @@ Rights: SELECT, INSERT
 | `form_version_fixed_columns`, and the same for the other four | the table of that name | A change of any column but those named in "Columns that change" |
 | `form_version_moves_forwards` | `form_version` | Any step but `testing` to `published` or `withdrawn`, and `published` to `withdrawn` |
 | `option_stays_retired`, `sub_community_stays_retired` | the table of that name | A change of `retired_in_version` once it is set |
+| `area_never_deleted`, `area_alias_never_deleted` | the table of that name | DELETE and TRUNCATE |
+| `area_fixed_columns`, `area_alias_fixed_columns` | the table of that name | A change of any column but those named in "Columns that change", and the five of an area that a later stage writes: `lgd_code`, `kgis_code`, `shape`, `assembly_id` and `lok_sabha_id` |
 
 The triggers hold for every login, `census_release` included.
 
-Columns that change, in the five tables of the form. `census_app` may update these and no others:
+Columns that change, in the five tables of the form and the two of the places. `census_app` may update these and no others:
 
 | Table | Columns |
 | --- | --- |
@@ -610,6 +665,8 @@ Columns that change, in the five tables of the form. `census_app` may update the
 | `option` | `label_kn`, `label_en`, `retired_in_version`, `placeholder` |
 | `sub_community` | `name_kn`, `name_en`, `position`, `placeholder`, `retired_in_version` |
 | `consent_notice` | `kn_reviewed`, `legal_reviewed` |
+| `area` | `name_kn`, `name_en`, `key_kn`, `key_en`, `kn_review`, `source_code`, `status`, `retired_at`, `changed_in` |
+| `area_alias` | `status`, `changed_in` |
 
 ## The two hash rules
 
@@ -634,9 +691,95 @@ Neither may ever change: every stored entry is verified by it.
 
 The stage that creates one of the last three grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
 
+## Places file
+
+`places.db`, which the app carries and copies beside the members' files (S14): one unencrypted SQLite file at **format 1** (`PRAGMA user_version`). It holds no personal data. `tools/load-places/build-bundle` writes it from `data/reference/places/`, the same bytes every time; it is never committed or edited by hand. Its size for the 30,000 made-up places is 10.3 MB, about 3 MB of the download. Every table is `STRICT`.
+
+A place's ID stands once, in `place.id`, as the 16 bytes of the UUID. Every other column names a place by its row number. A row number means something only inside one file, so none ever leaves it (PA-49).
+
+### Places: `place`
+
+Every place of the list, the retired ones too.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `row_id` | integer | no | Primary key. A place stands after the one it lies in |
+| `id` | blob | no | Unique. 16 bytes |
+| `level` | text | no | `state`, `district`, `taluk`, `hobli`, `village` or `ward` |
+| `parent_row` | integer | yes | What it lies in. Empty for the state only. Indexed |
+| `district_row` | integer | yes | Its district; empty for a district and the state |
+| `taluk_row` | integer | yes | Its taluk; empty for a taluk and above |
+| `hobli_row` | integer | yes | Its hobli; only a village and a ward have one |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `status` | text | no | `active` or `retired`. A retired place keeps its name for earlier records and is not offered |
+| `changed_in` | integer | no | The version of the list that last changed it |
+
+### Places: `place_alias`
+
+The other names of a place. They are searched and never shown.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes, the same as on the server |
+| `place_row` | integer | no | Indexed |
+| `alias` | text | no | |
+
+### Places: `place_word`
+
+What the search reads: the word keys ([data-model](architecture/data-model.md), section 7) of each active place. One row for each different word of its two names, and one for each different word of its aliases.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `level` | text | no | Of the place. Primary key: `level`, `taluk_row`, `word_key`, `place_row`, `from_alias` |
+| `taluk_row` | integer | no | Of the place; 0 for a taluk and above |
+| `word_key` | text | no | A second index: `level`, `word_key` |
+| `place_row` | integer | no | |
+| `from_alias` | integer | no | 1: a word of an alias. 0: of a name |
+| `first_word` | integer | no | 1: one of these names begins with it |
+| `district_row` | integer | no | Of the place; 0 for a district and above |
+
+### Places: `place_meta`
+
+One row: which list this is.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `list_id` | text | no | `synthetic-1` until the official list arrives |
+| `version` | integer | no | The highest `changed_in` of the list. The phone asks the server for what changed after it |
+
+### Places: `place_staging`
+
+Empty in the app's own copy. The places of `GET /v1/reference/places`, as they came, until every page is there.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes, as the next four |
+| `level` | text | no | |
+| `parent_id` | blob | yes | |
+| `district_id` | blob | yes | |
+| `taluk_id` | blob | yes | |
+| `hobli_id` | blob | yes | |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `status` | text | no | |
+| `changed_in` | integer | no | |
+
+### Places: `alias_staging`
+
+The same for the aliases of that route.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes |
+| `area_id` | blob | no | 16 bytes |
+| `alias` | text | no | |
+| `status` | text | no | |
+| `changed_in` | integer | no | |
+
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 4** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 5** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -771,6 +914,16 @@ One row: how far the phone has asked for the versions of the form (S10).
 | `only_row` | integer | no | Primary key. Always 1 |
 | `marker` | integer | no | The server's marker of the last page that was stored. It changes only in the transaction of that page |
 | `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
+
+### Phone: `place_recent`
+
+The villages and wards that the member has chosen, for the top of the list when they look for one in that taluk again (S14). Written after Save. It is a help and no record: where it cannot be read or written, only that help is missing.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `area_id` | text | no | Primary key. The ID of the village or ward |
+| `taluk_id` | text | no | The ID of the taluk that it lies in |
+| `used_at` | text | no | When it was chosen last |
 
 ### What the phone's database itself refuses
 

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Say what is wrong with data/reference/places/. CI runs it, and so does whoever changed a file.
+
+    tools/load-places/check                 the files, and beside them their own history
+    tools/load-places/check --last-green    beside the last commit that passed CI too, as CI does
+
+It needs the history of the repository, and nothing else but Python.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[1:1] = [str(ROOT), str(ROOT / "server")]
+
+from faults import faults_of
+from folders import at, commits_of, here, last_green, last_stampings, lists_of, text_at
+from tools.synthetic.place_list import FILE, place_list
+
+from app.core.place_files import BASE, RefusedPlacesError, read_places
+
+
+def main() -> int:
+    options = argparse.ArgumentParser(prog="tools/load-places/check", description=__doc__)
+    options.add_argument("--last-green", action="store_true")
+    earlier = last_stampings()
+    if options.parse_args().last_green and (green := last_green()):
+        earlier.append(at(green))
+    try:
+        now = here() | {FILE: place_list()}
+        faults = faults_of(
+            now,
+            # A commit from before S14 has no version.
+            earlier=[folder for folder in earlier if "VERSION" in folder],
+            ids=[text_at(commit, "area-ids.csv") for commit in commits_of("area-ids.csv")],
+        )
+    except RefusedPlacesError as error:
+        faults = list(error.faults)
+    if faults:
+        print("\n".join(faults), file=sys.stderr)
+        return 1
+    for list_id in (BASE, *lists_of(now)):
+        places = read_places(now.get, list_id)
+        print(
+            f"{list_id}, version {places.version}: {len(places.areas)} places,"
+            f" {len(places.aliases)} other names"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

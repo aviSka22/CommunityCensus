@@ -5,23 +5,16 @@ appId: ${APP_ID}
 - runFlow:
     when:
       notVisible:
-        id: 'village'
-        text: ${NAME}
-    commands:
-      - runFlow:
-          when:
-            visible:
-              id: 'change-place'
-          commands:
-            - tapOn:
-                id: 'change-place'
-      - runFlow:
-          file: levels.yaml
-          env:
-            DISTRICT: ${DISTRICT}
-            TALUK: ${TALUK}
-            HOBLI: ${HOBLI}
-            VILLAGE: ${VILLAGE}
-- assertVisible:
-    id: 'village'
-    text: ${NAME}
+        id: 'place-village'
+        text: '.*, (${NAME})'
+    file: levels.yaml
+    env:
+      DISTRICT: ${DISTRICT}
+      TALUK: ${TALUK}
+      TYPED: ${TYPED}
+      VILLAGE: ${VILLAGE}
+- runFlow:
+    file: place-stands.yaml
+    env:
+      HOBLI_NAME: ${HOBLI_NAME}
+      NAME: ${NAME}

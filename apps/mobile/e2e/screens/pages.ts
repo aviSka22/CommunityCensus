@@ -144,6 +144,8 @@ export const PAGES: readonly Page[] = [
     ['declined', ['ready', 'loading', 'offline'], 'remembered', 'everywhere'],
     ['declined', ['ready'], 'new', 'everywhere'],
     ['declined', ['error'], 'not-noted'],
+    // The list of places could not be read (S14).
+    ['declined', ['error'], 'not-opened'],
     ['drafts', ['ready', 'loading', 'offline'], 'many', 'everywhere'],
     ['drafts', ['ready'], 'discard', 'everywhere'],
     ['drafts', ['ready'], 'discard-nameless', 'everywhere'],
@@ -152,7 +154,12 @@ export const PAGES: readonly Page[] = [
     ['place', ['ready', 'loading', 'offline'], 'new'],
     ['place', ['ready'], 'missing'],
     ['place', ['ready'], 'remembered'],
+    ['place', ['ready'], 'gone'],
     ['place', ['error'], 'not-kept'],
+    ['place', ['error'], 'not-opened'],
+    // The list that opens from a row (S14). `taluk` has found more than it shows.
+    ['place-picker', ['ready', 'loading', 'empty', 'error'], 'village'],
+    ['place-picker', ['ready'], 'taluk'],
     ['household', ['ready', 'loading', 'offline'], 'new'],
     ['household', ['ready'], 'missing'],
     ['household', ['ready'], 'wrong'],

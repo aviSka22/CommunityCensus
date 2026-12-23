@@ -1,11 +1,11 @@
 import { understands, usableVersion, type FormDefinition } from '@/services/form-engine';
-import { remembered } from '@/services/places';
 import type { Draft } from '@/services/record-store/types';
 
 import { CLOSED, isFull, type Desk } from './desk';
 import { lineOf, opensAt, pageLeft, unfinishedIn } from './drafts';
 import { withHeadOnce } from './head-member';
 import { isBehind } from './pages';
+import type { Where } from './place';
 import type { Collection, CollectionRecords, Trouble } from './types';
 
 /** How a household comes to stand here: a new one, or one that is unfinished. */
@@ -31,9 +31,9 @@ interface Begun {
   readonly definition: FormDefinition;
 }
 
-export function createOpening(desk: Desk): Opening {
+export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
   const { parts, set, state } = desk;
-  const { timing, clock, forms, random } = parts;
+  const { timing, clock, forms, places, random } = parts;
   /** What was asked for last, and what was to go, for when it is tried again. */
   let wanted: Wanted = {};
   let unwanted: string | null = null;
@@ -75,16 +75,18 @@ export function createOpening(desk: Desk): Opening {
     const begun = chosen === undefined ? null : begunOn(chosen);
     if (begun === null && unfinished.length > 0) {
       const asLine = (draft: Draft) =>
-        lineOf(draft, clock.now(), begunOn(draft)?.definition ?? null);
-      return set(isLeft() ? CLOSED : { stage: 'choose', drafts: unfinished.map(asLine) });
+        lineOf(draft, places, clock.now(), begunOn(draft)?.definition ?? null);
+      const drafts = await Promise.all(unfinished.map(asLine));
+      return set(isLeft() ? CLOSED : { stage: 'choose', drafts });
     }
 
     try {
       const left = begun?.draft;
       // The place of the last household is offered up to its own page. Behind that one a draft
       // without a place has none: another one was half chosen when the form was left.
-      const isOffered = left === undefined || !isBehind(pageLeft(left), 'place');
-      const place = left?.place ?? (isOffered ? await remembered(records) : null);
+      const isOffered =
+        left === undefined || (left.place === null && !isBehind(pageLeft(left), 'place'));
+      const where = await beginWhere(left, isOffered ? await records.lastPlace() : null);
       const lastSubCommunity = await records.lastSubCommunity();
       // Made last, so that none is left behind where something else cannot be read.
       const { draft, definition } = begun ?? (await newIn(records));
@@ -93,7 +95,7 @@ export function createOpening(desk: Desk): Opening {
       const headId = random.uuid();
       desk.form = { records, draftId, baseRev, definition, headId };
       desk.consentAt = draft.consentAt;
-      desk.show({ answers, persons, presets }, { definition, atHome, place, lastSubCommunity });
+      desk.show({ answers, persons, presets }, { definition, atHome, ...where, lastSubCommunity });
       desk.act(null, withHeadOnce(headId, desk.today()));
       const { page, look } = opensAt(draft, definition);
       desk.enter(page, { stage: 'form', look });

@@ -80,6 +80,13 @@ export interface PlayedPhone extends Played<Shown> {
   airplane(isOn: boolean): void;
 }
 
+/** So many rows of a list that is searched stand above the keyboard, on the smallest phone. */
+const ABOVE_THE_KEYBOARD = 2;
+function isFoundFirst(piece: TestInstance): boolean {
+  const [list] = screen.container.queryAll(({ props }) => props['testID'] === 'picker-list');
+  const rows = list?.queryAll(({ props }) => /^choice-/.test(String(props['testID']))) ?? [];
+  return rows.slice(0, ABOVE_THE_KEYBOARD).includes(piece);
+}
 /** A tap on it, or on what stands in it, does something. */
 const isButton = (piece: TestInstance | null): boolean =>
   piece !== null && (typeof piece.props['onClick'] === 'function' || isButton(piece.parent));
@@ -125,7 +132,9 @@ export function phoneWithTheApp(
       const isField = piece.type === 'TextInput';
       if (field !== null && field !== id) {
         // It may lie over any button. A tap beside all of them closes it, and so does another field.
-        if (!isField && isButton(piece)) throw new Error('is tapped with the keyboard open');
+        if (!isField && isButton(piece) && !isFoundFirst(piece)) {
+          throw new Error('is tapped with the keyboard open');
+        }
         await leave();
       }
       await tap(piece);

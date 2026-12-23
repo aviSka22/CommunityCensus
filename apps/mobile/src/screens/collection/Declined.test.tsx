@@ -1,10 +1,11 @@
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { answer, chosen, keptOn, openForm, press, setFault } from '@/dev/form-on-phone';
-import { familyOf, HERE, THERE } from '@/services/collection/testing';
-import { find, list } from '@/services/places';
-import type { Place } from '@/services/record-store/types';
+import { answer, chosen, keptOn, openForm, press, problems, setFault } from '@/dev/form-on-phone';
+import { familyOf, HERE, openNewest, THERE } from '@/services/collection/testing';
+import { namedIn } from '@/services/places/place';
+import { chainOf } from '@/services/places/testing';
+import type { Level, PlaceRow } from '@/services/places/types';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: () => undefined }),
@@ -29,8 +30,7 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const ONE = familyOf(1);
-const nameOf = (id: string) => find(id)?.names.en ?? '';
-const counted = ({ village_id: villageId }: Place) => [{ villageId, count: 1 }];
+const counted = ({ id: villageId }: PlaceRow) => [{ villageId, count: 1 }];
 
 /** The family has given every answer, and then changes its mind. Its village is known. */
 async function changedMind() {
@@ -45,11 +45,11 @@ async function saidNo() {
   await answer('consent_count', 'no');
   return app;
 }
-/** One place from each level, from wherever the pickers stand. */
-async function choose(place: Place, ...levels: ('district' | 'taluk' | 'hobli' | 'village')[]) {
+/** One place from each of these lists, from wherever the rows stand. */
+async function choose(place: PlaceRow, ...levels: readonly Level[]) {
   for (const level of levels) {
     await press(`place-${level}`);
-    await press(`choice-${place[`${level}_id`]}`);
+    await press(`choice-${namedIn(place, level)?.id}`);
   }
 }
 const isAsked = () => screen.queryByTestId('declined') !== null;
@@ -62,7 +62,7 @@ describe('a family that does not agree', () => {
     await press('next');
     expect(isAsked()).toBe(true);
     expect(screen.getByText('Nothing about this family will be kept.')).toBeOnTheScreen();
-    expect(screen.getByTestId('village')).toHaveTextContent(nameOf(HERE.village_id));
+    expect(screen.getByTestId('village')).toHaveTextContent(HERE.names.en);
     expect(await keptOn(phone)).toMatchObject({ drafts: [{}], counted: [] });
     await press('confirm');
     expect(await keptOn(phone)).toEqual({ drafts: [], counted: counted(HERE) });
@@ -74,7 +74,7 @@ describe('a family that does not agree', () => {
     await press('next');
     await press('change-place');
     await choose(THERE, 'district', 'taluk', 'hobli', 'village');
-    expect(screen.getByTestId('village')).toHaveTextContent(nameOf(THERE.village_id));
+    expect(screen.getByTestId('village')).toHaveTextContent(THERE.names.en);
     await press('confirm');
     expect(await keptOn(phone)).toEqual({ drafts: [], counted: counted(THERE) });
   });
@@ -120,6 +120,31 @@ describe('Confirm without a village', () => {
     expect(await keptOn(phone)).toEqual({ drafts: [], counted: counted(HERE) });
   });
 
+  it('counts in none that the list does not offer any more, and says why it asks for one', async () => {
+    const app = await openForm({ at: 'review', family: ONE });
+    await act(async () => {
+      await app.flow.close();
+      app.world.villages = [{ ...HERE, isRetired: true }, THERE];
+      await openNewest(app.flow);
+    });
+    await press('review-consent_count');
+    await answer('consent_count', 'no');
+    await press('next');
+    expect(screen.getByTestId('place-hobli')).toHaveTextContent(/Sample hobli 1/);
+    for (let time = 0; time < 2; time += 1) {
+      expect(problems()).toEqual([
+        'The place chosen before is no longer in the list. Please choose again.',
+      ]);
+      await press('confirm');
+    }
+    expect(await keptOn(app.phone)).toMatchObject({ drafts: [{}], counted: [] });
+    await choose(THERE, 'district');
+    expect(problems()).toEqual([]);
+    await choose(THERE, 'taluk', 'hobli', 'village');
+    await press('confirm');
+    expect(await keptOn(app.phone)).toEqual({ drafts: [], counted: counted(THERE) });
+  });
+
   it('never takes the old one while a new one is only half chosen', async () => {
     const { phone } = await changedMind();
     await press('next');
@@ -129,10 +154,12 @@ describe('Confirm without a village', () => {
     expect(isAsked()).toBe(true);
     expect(screen.getByTestId('question-error')).toBeOnTheScreen();
     expect(await keptOn(phone)).toMatchObject({ drafts: [{}], counted: [] });
-    // The levels below it are of the new district.
-    const [taluk] = list('taluk', THERE.district_id);
+    // The list below it is that of the new district.
     await press('place-taluk');
-    expect(screen.getByTestId(`choice-${taluk?.id}`)).toBeOnTheScreen();
+    const [, taluk] = chainOf(THERE);
+    expect(screen.getAllByTestId(/^choice-/).map(({ props }) => props['testID'])).toEqual([
+      `choice-${taluk?.id}`,
+    ]);
   });
 });
 
@@ -164,7 +191,7 @@ describe('what a finger or the phone does', () => {
     expect(screen.queryByTestId('confirm')).toBeNull();
     expect(await keptOn(phone)).toEqual(before);
     await press('back');
-    expect(screen.getByTestId('village')).toHaveTextContent(nameOf(THERE.village_id));
+    expect(screen.getByTestId('village')).toHaveTextContent(THERE.names.en);
     await press('confirm');
     setFault(phone, 'none');
     await press('retry');

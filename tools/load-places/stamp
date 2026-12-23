@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""After a change of data/reference/places/: IDs for the new rows, and the new version.
+
+    tools/load-places/stamp
+
+Compares with the files at the last stampings, as tools/load-places/check does. A row that is new,
+has another name or is retired gets the next version, and VERSION says it. A village that somebody
+took out is put back as retired. Doing it again, before the commit or after it, changes nothing.
+"""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[1:1] = [str(ROOT), str(ROOT / "server")]
+
+from folders import here, last_stampings
+from stamping import stamped
+
+from app.core.place_files import IN_THIS_REPOSITORY, RefusedPlacesError
+
+
+def main() -> int:
+    try:
+        now = here()
+        new = stamped(now, last_stampings())
+    except RefusedPlacesError as error:
+        print(f"{error}\nNothing was written.", file=sys.stderr)
+        return 2
+    written = [name for name, text in new.items() if now.get(name) != text]
+    for name in written:
+        (IN_THIS_REPOSITORY / name).write_text(new[name], "utf-8", newline="\n")
+    print(f"Version {new['VERSION'].strip()}. Written: {', '.join(written) or 'nothing'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

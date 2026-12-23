@@ -52,6 +52,16 @@ export function finishClosing(files: FileSystem, name: string): void {
   if (has(files, name + CLOSING)) files.rename(name + CLOSING, name);
 }
 
+const SPARE_BYTES = 10 * 1024 * 1024;
+
+/**
+ * A change can need the size of the database twice, for a copy or for what it grows by, and for the
+ * log beside it. The rest is for the households that are saved meanwhile.
+ */
+export function lacksRoomForChange(files: FileSystem, name: string): boolean {
+  return files.freeBytes() < 2 * files.size(name) + SPARE_BYTES;
+}
+
 /** Nothing can be read from it, and opening it would make SQLite remove the log beside it. */
 export function isHollow(files: FileSystem, name: string): boolean {
   return !has(files, name) || files.size(name) === 0;

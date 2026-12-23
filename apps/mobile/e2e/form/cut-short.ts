@@ -1,7 +1,7 @@
 /** The flows that end the app while an answer is given (S13). */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { FIVE, HOUSEHOLDS, type Check } from './check.ts';
+import { FIVE, HOUSEHOLDS, TEXTS, type Check } from './check.ts';
 import { around, FIRST_AIM, steer, whichOf, type Aim, type Fate, type Stands } from './kills.ts';
 import {
   closeApp,
@@ -26,7 +26,7 @@ const AFTER_TYPING: Aim = { ...FIRST_AIM, wait: FIRST_AIM.wait + 1000 };
 
 /** The page `fill` of the test builds knows the family by this name. */
 const FAMILY = 'family-of-five';
-const STEPS = stepsOf(FIVE.kn, `${HOUSEHOLDS.at(-1)?.place.village_id}`);
+const STEPS = stepsOf(FIVE.kn, `${HOUSEHOLDS.at(-1)?.place.village_id}`, TEXTS);
 
 /** The form at one of its steps. Whoever opens it here has ended the app before. */
 function at(step: AtStep, app: App, appId: string) {
@@ -39,10 +39,15 @@ function at(step: AtStep, app: App, appId: string) {
     const spot = (id: string, within?: string) =>
       middleOf(id, screen, within) ?? spotOf(id, within);
     for (const id of step.way) tap(spot(id));
-    if ('choice' in hand) return tapOn(spot(hand.choice, step.within));
-    await pause(PAUSE_MS);
-    input('keyevent KEYCODE_MOVE_END');
-    return hand.keys;
+    const typed = 'keys' in hand ? 'keyevent KEYCODE_MOVE_END' : hand.typed;
+    if (typed !== undefined) {
+      await pause(PAUSE_MS);
+      input(typed);
+    }
+    if ('keys' in hand) return hand.keys;
+    // Not where it stood before the list was searched.
+    if (typed !== undefined) await pause(PAUSE_MS);
+    return tapOn(spot(hand.choice, step.within));
   }
   return {
     /** Fills the form up to this step. It opens with all that was given, at the last question. */

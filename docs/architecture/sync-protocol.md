@@ -115,6 +115,13 @@ Version 1 (`/v1`) stays alive for the whole census. Bodies are JSON over TLS, co
 
 **Reference data** (forms, place lists, sub-communities) is fetched only when its version differs from the phone's, and then only the changes, in pages.
 
+**The places** (`GET /v1/reference/places`, S14). The phone names its list and the version that it has (`since`), both the same on every page, and gives `next_after` of one page as `after` for the next.
+
+- Rows come in the order of the version that changed them and then of their IDs, places and other names together. For each page the server looks at the list's version first and at the rows after that. So a load between two pages, or in the middle of one, loses nothing: what it changes moves behind every point that a phone has reached. At worst a row comes twice.
+- The phone puts the pages aside. When `has_more` is false it applies all of them in one transaction and takes the `version` of that last page. Of two rows with one ID the later counts, and a place may come before the one that it lies in.
+- 400 `bad_marker` is a version, or a point in the pages, that this server never had: after a restore, or when the app carries a newer list. 409 `list_mismatch` is another list, also when it was loaded in the middle of the page. In both cases the phone drops what it put aside and keeps its list, which is whole. It never begins again from 0.
+- A phone that is up to date gets two empty lists, and costs one look at the ends of two indexes.
+
 **Every other write** the app makes (invitations, approvals, correction requests and so on) carries its own unique key, so a repeat is harmless. These are online actions; only household records are queued offline.
 
 ## 5. The checks before a record is marked sent

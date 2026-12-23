@@ -73,6 +73,9 @@ _KEYS = (
     # The form: S10. Live refuses to start, and to publish, with a lead under 48 hours.
     Key("form_start_lead_hours", default=48, least=0, most=1440),
     Key("forms_page_size", default=5, least=1, most=10),
+    # The places: S14. The list is named by its loader, and by nobody by hand.
+    Key("places_list_id", default="base", least=1, most=40),
+    Key("places_page_size", default=500, least=1, most=1000),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

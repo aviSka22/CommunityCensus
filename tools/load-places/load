@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Make the places in the database of a server those of data/reference/places/.
+#
+#   tools/load-places/load synthetic-1                    the made-up list, which it writes first
+#   tools/load-places/load karnataka-1                    the official one, once it is there
+#   tools/load-places/load synthetic-1 --folder /path     from another copy of the files
+#
+# Needs ENVIRONMENT, DATABASE_URL_APP and OPERATOR_ID (named in ops/env/). Nothing is deleted: the
+# places of another list are retired. Doing it again changes nothing. A real host runs the same from
+# the image: "entry places load". Give a path from "/".
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+if [[ "$*" == synthetic-1 ]]; then ../tools/synthetic/places; fi
+exec uv run --locked --quiet python -m app.core.areas load "$@"

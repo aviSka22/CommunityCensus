@@ -1,6 +1,12 @@
 // These two are allowed in the one file that removes a draft, and nowhere else.
 export const removesDraft = 'DELETE FROM draft WHERE record_id = ?';
 export const removesDraftsToo = 'delete from draft';
+// Allowed in the one file that changes the list of places, and nowhere else.
+export const changesPlaces = [
+  'DELETE FROM place_word WHERE place_row = ?',
+  'DELETE FROM alias_staging',
+  'INSERT OR REPLACE INTO place_alias VALUES (?)',
+];
 // These four are allowed, every one after them is not.
 export const allowed = (columns: string) => [
   "UPDATE record SET state = 'saved' WHERE id = ?",
@@ -13,6 +19,7 @@ export const refused = (table: string) => [
   'delete from record where id = ?',
   `DELETE FROM ${table}`,
   'DELETE FROM draft; DELETE FROM receipt',
+  'DELETE FROM place WHERE id = ?',
   'UPDATE revision SET bytes = ?',
   'UPDATE OR IGNORE receipt SET answer = ?',
   `UPDATE ${table} SET bytes = 1`,

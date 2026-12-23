@@ -1,4 +1,5 @@
-# Each level of the place, from its list.
+# The place of a family, from the lists that its rows open. The village is found by its name, and
+# the hobli that it lies in comes with it.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -12,12 +13,7 @@ appId: ${APP_ID}
       FIELD: place-taluk
       OPTION: ${TALUK}
 - runFlow:
-    file: pick.yaml
+    file: find.yaml
     env:
-      FIELD: place-hobli
-      OPTION: ${HOBLI}
-- runFlow:
-    file: pick.yaml
-    env:
-      FIELD: place-village
-      OPTION: ${VILLAGE}
+      TYPED: ${TYPED}
+      VILLAGE: ${VILLAGE}

@@ -27,6 +27,7 @@ import {
   WelcomePage,
 } from './EntryPages';
 import { FormPreviewPage } from './FormPages';
+import { PlacePickerPage } from './PlacePages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
 
@@ -61,6 +62,7 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   declined: DeclinedPage,
   drafts: DraftsPage,
   place: PlacePage,
+  'place-picker': PlacePickerPage,
   household: HouseholdPage,
   added: AddedPage,
   members: MembersPage,

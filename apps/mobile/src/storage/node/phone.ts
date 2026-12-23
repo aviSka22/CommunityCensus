@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,13 @@ import { askingThreeTimes, createDatabaseKeys } from '../key-manager';
 import { createMemberFiles, type OpenedMember, type OpenMember } from '../member-files';
 import type { RunnerParts, Step } from '../migrations/runner';
 import { STEPS } from '../migrations/steps';
-import { StorageError, type FileSystem, type Storage, type Value } from '../ports';
+import {
+  StorageError,
+  type CarriedFile,
+  type FileSystem,
+  type Storage,
+  type Value,
+} from '../ports';
 
 import { nodeFiles } from './files';
 import { memoryKeys, nodeRandom, nodeSha256 } from './index';
@@ -122,6 +129,17 @@ export class PhoneFolder {
   parts(steps: readonly Step[] = STEPS): RunnerParts {
     this.#isDead = false;
     return { storage: this.#storage(), files: this.#files(), sha256: nodeSha256, steps };
+  }
+
+  /** A database that comes with the app: here a file of this computer. */
+  carrying(path: string): CarriedFile {
+    return {
+      mark: createHash('md5').update(fs.readFileSync(path)).digest('hex'),
+      copyTo: async (name) => {
+        this.#step(`bring ${name}`);
+        await fs.promises.copyFile(path, this.path(name), fs.constants.COPYFILE_EXCL);
+      },
+    };
   }
 
   /** Starts the app, up to where a member's file can be opened. */

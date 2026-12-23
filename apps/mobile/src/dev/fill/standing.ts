@@ -1,5 +1,6 @@
 import type { CollectionState } from '@/services/collection';
 import { PLACE } from '@/services/collection/checks';
+import { placeOf } from '@/services/places/place';
 import type { Answers } from '@/services/record-store/types';
 
 import { shortHash } from '../hash';
@@ -15,7 +16,8 @@ const hashOf = ({ atHome, place, answers, persons }: Given): string =>
   shortHash(
     JSON.stringify([
       atHome,
-      givenIn(place),
+      // A place that is half chosen was not given: the draft has none then.
+      givenIn(placeOf(place)),
       givenIn(answers),
       persons.map((one) => [one.id, givenIn(one.answers)]),
     ]),

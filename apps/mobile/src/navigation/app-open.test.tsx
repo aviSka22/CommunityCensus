@@ -11,6 +11,7 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 

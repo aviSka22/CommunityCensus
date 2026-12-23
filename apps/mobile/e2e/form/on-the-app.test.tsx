@@ -8,9 +8,10 @@ import path from 'node:path';
 
 import { ANNA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { loadPages, running, signInOn } from '@/dev/whole-app';
+import { listOfApp, loadPages, running, signInOn } from '@/dev/whole-app';
 import { contentOf } from '@/services/collection/testing';
 import { FakeForms } from '@/services/form-engine/definitions/testing';
+import { FakePlaces } from '@/services/places/testing';
 import type { RecordContent } from '@/services/record-store/types';
 
 import { phoneWithTheApp } from '../on-the-app';
@@ -19,12 +20,15 @@ import { playerOn, type Env } from '../player';
 import { refusedAfterAll, refusedAtOnce, withTheMarker } from './drafts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
 import { familyIn, textsIn, twentyIn } from './given';
-import { flow, throughTheForm, type Flow, type Household } from './household';
+import { agree, flow, throughTheForm, type Flow, type Household } from './household';
+import { ELSEWHERE, placeStep } from './place-step';
+import { stepsOf, type AtStep, type Hand } from './steps';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 jest.mock('@/dev/form-preview/form-files');
@@ -38,12 +42,12 @@ jest.mock('@/dev/self-check/toolchain/checks', () => ({
 const ROOT = path.join(__dirname, '../../../..');
 const TEXTS = textsIn(ROOT);
 const TWENTY = twentyIn(ROOT);
-const [ONE, TWO] = TWENTY as [Household, Household];
+const [ONE, TWO] = TWENTY;
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const offline = { isOffline: true } as const;
 
 loadPages(
-  ...['_layout', 'self-check', 'fill', 'capture', 'gallery/index'].map(
+  ...['_layout', 'self-check', 'fill', 'reopen', 'capture', 'gallery/index'].map(
     (page) => `(dev)/${page}.tsx`,
   ),
 );
@@ -99,13 +103,13 @@ it('enter households one after another, each as its fixture says', async () => {
   };
   await run([
     flow('offline'),
-    ...throughTheForm(ONE, undefined, 1, TEXTS.nameOf),
-    ...throughTheForm(moved, ONE.place, 2, TEXTS.nameOf),
+    ...throughTheForm(ONE, undefined, 1, TEXTS),
+    ...throughTheForm(moved, ONE.place, 2, TEXTS),
   ]);
   const [first, second] = await saved();
   mustSay(first, ONE);
   mustSay(second, moved);
-  await run([flow('holds', { COUNT: '2' }), ...refusedAtOnce(ONE, 2)]);
+  await run([flow('holds', { COUNT: '2' }), ...refusedAtOnce(ONE, 2, TEXTS)]);
   expect(await saved()).toHaveLength(2);
 }, 120_000);
 
@@ -158,6 +162,48 @@ it('are stopped by each hard check, and pass the soft ones with one tap', async 
   ]);
 }, 180_000);
 
+it('go on with no place that is half chosen, and find a village by its name', async () => {
+  const { played, run, saved, pictures } = await begin();
+  played.airplane(true);
+  for (const [at, language] of (['kn', 'en'] as const).entries()) {
+    await run(placeStep([ONE, TWO], 2 * (at + 1), { language, ...offline }, TEXTS));
+  }
+  const households = await saved();
+  const moved = { ...TWO, place: ELSEWHERE };
+  expect(households).toHaveLength(4);
+  for (const [at, one] of [ONE, moved, ONE, moved].entries()) mustSay(households[at], one);
+  const thrice = (language: string) =>
+    ['taluk', 'village', 'taluk'].map((level) => `stopped-place-${level}-${language}`);
+  expect(pictures).toEqual([...thrice('kn'), ...thrice('en')]);
+}, 180_000);
+
+it('bring a new, a renamed and a retired village with one opening, and ask again where the household lives', async () => {
+  const server = new FakePlaces(listOfApp());
+  server.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
+  const phone = new Phone();
+  const { run, pictures } = await begin(phone);
+  phone.reference.places = server;
+  await run([flow('../places/begun')]);
+  const [renamed, retired] = [server.named('Bellipura'), server.named('Kogilekoppa')];
+  // What `tools/synthetic/places --next` changes in this taluk, for the small list of this app.
+  server.load([
+    { id: renamed.id, name_en: 'Muttinapura', name_kn: 'ಮುತ್ತಿನಪುರ' },
+    { id: retired.id, status: 'retired' },
+    {
+      ...renamed,
+      id: '59226e32-1c5a-427d-b4e2-a1feab9b41ab',
+      ...{ name_en: 'Navilukatte', name_kn: 'ನವಿಲುಕಟ್ಟೆ' },
+    },
+  ]);
+  await run([flow('../places/held', { VERSION: '2' }), flow('../places/changed')]);
+  expect(pictures).toEqual(['places-version', 'place-update']);
+  // The household went on in the new village, where it is counted now that it did not agree.
+  const villageId = '59226e32-1c5a-427d-b4e2-a1feab9b41ab';
+  expect(await running.store.records()?.declinedTally()).toEqual([{ villageId, count: 1 }]);
+  // The family of five comes next on the oldest phone, and wants a new form at once.
+  await run([agree(ONE)]);
+}, 120_000);
+
 it('leave no word of a family that does not agree after all, and one more in its village', async () => {
   const { played, run, saved } = await begin();
   played.airplane(true);
@@ -173,10 +219,10 @@ it('leave no word of a family that does not agree after all, and one more in its
     throw new Error('the search did not answer');
   }
   // Nothing was saved yet, so the phone knows no village, and Home has nothing to count.
-  await run(refusedAtOnce(TWO, 0));
+  await run(refusedAtOnce(TWO, 0, TEXTS));
   await run(withTheMarker(ONE, TEXTS));
   expect(await hits()).toBeGreaterThan(0);
-  await run(refusedAfterAll(ONE));
+  await run(refusedAfterAll(ONE, TEXTS));
   expect(await hits()).toBe(0);
   expect(await saved()).toEqual([]);
   const { village_id: villageId } = ONE.place;
@@ -184,12 +230,75 @@ it('leave no word of a family that does not agree after all, and one more in its
   expect(await running.store.records()?.declinedTally()).toEqual([{ villageId, count: 2 }]);
 }, 120_000);
 
+/** What the driver of `kill-each-step` does over adb where no kill falls, on the pages themselves. */
+it('leave the app at a question of each step, which takes both of its answers', async () => {
+  const { played } = await begin();
+  const told: string[] = [];
+  jest.spyOn(console, 'info').mockImplementation((line: string) => void told.push(line));
+  /** The page in an app that was ended, and what it says of the form in the end. */
+  async function opened(page: string, mark: 'form' | 'stands') {
+    await played.stop();
+    told.length = 0;
+    await played.open(`org.example.app://${page}`);
+    const line = () => told.find((one) => one.startsWith(`${mark} `));
+    while (line() === undefined) await played.rest();
+    return line()?.split(' ').slice(1) ?? [];
+  }
+  /** The first of this name, as the driver finds it in the phone's own list of the screen. */
+  async function spot(id: string, within?: string) {
+    for (let look = 0; look < played.patience; look += 1) {
+      const all = await played.look();
+      const from = within === undefined ? 0 : all.findIndex((one) => one.id === within);
+      const found = from === -1 ? undefined : all.slice(from).find((one) => one.id === id);
+      if (found !== undefined) return found;
+      await played.rest();
+    }
+    throw new Error(`"${id}" was not in sight`);
+  }
+  async function aWhile() {
+    for (let round = 0; round < 60; round += 1) await played.rest();
+  }
+  async function give({ sight, way, within }: AtStep, hand: Hand) {
+    await spot(sight);
+    for (const id of way) await played.tap(await spot(id));
+    const keys = 'keys' in hand ? hand.keys : hand.typed;
+    if (keys === 'keyevent KEYCODE_DEL') await played.erase(1);
+    else if (keys !== undefined) {
+      await played.write(keys.replace(/^text /, '').replaceAll('%s', ' '));
+    }
+    // A list takes a moment to search, and what was typed is written down a second later.
+    await aWhile();
+    if ('choice' in hand) await played.tap(await spot(hand.choice, within));
+    await aWhile();
+  }
+  const elsewhere = TWENTY.at(-1)?.place.village_id ?? '';
+  let beside = '&beside=yes';
+  for (const step of stepsOf(familyIn(ROOT, 'family-of-five'), elsewhere, TEXTS)) {
+    const { page, question, card } = step;
+    const at = question === page ? '' : `&at=${question}`;
+    expect(
+      await opened(`fill?household=family-of-five&until=${page}${at}${beside}`, 'form'),
+    ).toEqual(['family-of-five', 'filled']);
+    beside = '';
+    const all = told.find((line) => line.startsWith('given '))?.slice('given '.length);
+    const first = await opened('reopen', 'stands');
+    expect(first).toEqual([page, question, card, all, expect.any(String)]);
+    await give(step, step.other);
+    const other = await opened('reopen', 'stands');
+    expect(other).toEqual([...first.slice(0, 3), expect.any(String), first[4]]);
+    expect(other[3]).not.toBe(all);
+    await give(step, step.given);
+    expect(await opened('reopen', 'stands')).toEqual(first);
+  }
+  expect(await running.store.records()?.listDrafts()).toHaveLength(1);
+}, 180_000);
+
 it('keep the version that a form was begun on, and take the new one for the next', async () => {
   const phone = new Phone();
   const forms = new FakeForms();
   forms.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
   const { run, saved } = await begin(phone);
-  phone.reference = forms;
+  phone.reference.forms = forms;
   await run([flow('../form-versions/begun')]);
   forms.load(
     2,

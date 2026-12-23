@@ -1,6 +1,8 @@
 import type { StoredVersion } from '@/services/form-engine';
 import { VERSION_1 } from '@/services/form-engine/testing';
-import { list } from '@/services/places';
+import { placeOf } from '@/services/places/place';
+import { chainOf, placesIn } from '@/services/places/testing';
+import type { Named, PlaceRow } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
 import { ANNA, NOW, openStoreOn, syntheticHouseholds } from '@/services/record-store/testing';
 import type { Answers, Place, RecordContent } from '@/services/record-store/types';
@@ -13,22 +15,32 @@ import { whoCanAnswer } from './people';
 import { createTiming } from './timing';
 import type { Collection } from './types';
 
-/** For the tests of this service and of those above it. The first or last place on every level. */
-export function placeAt(end: 0 | -1): Place {
-  const inside = (level: Parameters<typeof list>[0], parent: string | null) =>
-    list(level, parent).at(end)?.id ?? '';
-  const district = inside('district', null);
-  const taluk = inside('taluk', district);
-  const hobli = inside('hobli', taluk);
+/** For the tests of this service and of those above it. The village of these IDs, with a number. */
+export function villageAt(place: Place, number: number): PlaceRow {
+  const named = (id: string, en: string, kn: string): Named => ({
+    id,
+    names: { en: `Sample ${en} ${number}`, kn: `ಮಾದರಿ ${kn} ${number}` },
+  });
   return {
-    district_id: district,
-    taluk_id: taluk,
-    hobli_id: hobli,
-    village_id: inside('village', hobli),
+    ...named(place.village_id, 'village', 'ಗ್ರಾಮ'),
+    level: 'village',
+    district: named(place.district_id, 'district', 'ಜಿಲ್ಲೆ'),
+    taluk: named(place.taluk_id, 'taluk', 'ತಾಲ್ಲೂಕು'),
+    hobli: named(place.hobli_id, 'hobli', 'ಹೋಬಳಿ'),
+    isRetired: false,
   };
 }
-export const HERE = placeAt(0);
-export const THERE = placeAt(-1);
+const idsOf = (number: number): Place => ({
+  district_id: `0000000${number}-0000-4000-8000-000000000001`,
+  taluk_id: `0000000${number}-0000-4000-8000-000000000002`,
+  hobli_id: `0000000${number}-0000-4000-8000-000000000003`,
+  village_id: `0000000${number}-0000-4000-8000-000000000004`,
+});
+/** Two villages that lie in nothing together. */
+export const HERE = villageAt(idsOf(1), 1);
+export const THERE = villageAt(idsOf(2), 2);
+/** The taluk of the second one: the member is on the way to a village, and has none yet. */
+export const HALF_THERE = chainOf(THERE)[1] ?? THERE;
 
 /** An app on this phone, with one member's file open. The test may change its world as it runs. */
 export async function appOn(phone: PhoneFolder, memberId = ANNA) {
@@ -47,7 +59,15 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
     isInTestGroup: false,
     /** The mobile numbers that other households of this phone have. */
     mobiles: new Set<string>(),
+    /** The villages of the list of places, or null where it cannot be opened. */
+    villages: [HERE, THERE] as readonly PlaceRow[] | null,
+    /** The places that were noted for the top of the lists, the last one last. */
+    noted: [] as Place[],
   };
+  const places = placesIn(() => {
+    if (world.villages === null) throw new Error('The list cannot be opened.');
+    return world.villages;
+  });
   const clock = { now: () => world.now };
   const { store } = await openStoreOn(phone, memberId, undefined, clock);
   world.store = store;
@@ -64,8 +84,13 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
     random: nodeRandom,
     timing: createTiming(() => (ticks += 5)),
     lookups: { isOnThisPhone: (mobile) => world.mobiles.has(mobile) },
+    places,
+    recentPlaces: () => ({
+      inTaluk: () => Promise.resolve([]),
+      note: (place) => Promise.resolve(void world.noted.push(place)),
+    }),
   });
-  return { store, flow, world };
+  return { store, flow, world, places };
 }
 export type App = Awaited<ReturnType<typeof appOn>>;
 
@@ -130,7 +155,7 @@ const FILL: Readonly<Record<Page, (flow: Collection, family: Family) => void>> =
     flow.answer('consent_contact', 'no');
   },
   place(flow) {
-    if (flow.state().place === null) flow.choosePlace(HERE);
+    if (placeOf(flow.state().place) === null) flow.choosePlace(HERE);
   },
   household(flow, { household }) {
     for (const [code, answer] of Object.entries(household)) flow.answer(code, answer);

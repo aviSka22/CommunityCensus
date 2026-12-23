@@ -19,6 +19,8 @@ export const CLOSED: CollectionState = {
   today: '',
   atHome: null,
   place: null,
+  isPlaceUnread: false,
+  isPlaceGone: false,
   answers: {},
   persons: [],
   openCard: null,

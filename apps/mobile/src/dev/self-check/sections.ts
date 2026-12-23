@@ -2,6 +2,7 @@ import type { TextKey } from '@/i18n';
 
 import { buildSection } from './build';
 import { formsSection } from './forms';
+import { placesSection } from './places';
 import { receiptsSection } from './receipts';
 import { recordsSection } from './records';
 import { sendingSection } from './sending';
@@ -46,4 +47,5 @@ export const SECTIONS: readonly Section[] = [
   sendingSection,
   receiptsSection,
   formsSection,
+  placesSection,
 ];

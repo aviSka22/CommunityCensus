@@ -26,13 +26,13 @@ import {
 } from '@/services/collection';
 import type { HardProblem } from '@/services/form-engine';
 import { ALL_TYPES, VERSION_1 } from '@/services/form-engine/testing';
-import { list, type Place } from '@/services/places';
 import type { Answers, DraftPerson } from '@/services/record-store/types';
 import type { Progress } from '@/services/sending';
 
 import { nothing } from '../gallery/Example';
 import { nameOf, people, referenceOf } from '../gallery/family';
 
+import { ITS_HOBLI, listsOf, LONG_VILLAGE, VILLAGES } from './places';
 import type { CapturedScreenProps } from './screens';
 
 /** What went wrong in the fixtures that have these names. */
@@ -46,21 +46,6 @@ const TROUBLE: Readonly<Record<string, Trouble>> = {
   'not-saved': { at: 'save', isFull: false },
   full: { at: 'save', isFull: true },
 };
-
-/** The first place of each level of the made-up list. */
-function firstPlace(): Place {
-  const first = (level: Parameters<typeof list>[0], parent: string | null) =>
-    list(level, parent)[0]?.id ?? '';
-  const district = first('district', null);
-  const taluk = first('taluk', district);
-  const hobli = first('hobli', taluk);
-  return {
-    district_id: district,
-    taluk_id: taluk,
-    hobli_id: hobli,
-    village_id: first('village', hobli),
-  };
-}
 
 const TODAY = '2027-03-08';
 const ADULT = { marital_status: 'married', education: 'sslc', work: 'own_farm' };
@@ -103,6 +88,7 @@ const none = () => Promise.resolve();
 /** Nothing that is tapped in a picture does anything. */
 const FLOW: StepProps['flow'] & PageProps<'startNew' | 'resume' | 'discard' | 'decline'>['flow'] = {
   lookups: {},
+  placeLists: listsOf(VILLAGES),
   startNew: none,
   resume: none,
   discard: none,
@@ -132,7 +118,9 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
     definition: VERSION_1,
     today: TODAY,
     atHome: 'yes',
-    place: firstPlace(),
+    place: LONG_VILLAGE,
+    isPlaceUnread: false,
+    isPlaceGone: false,
     answers: {
       consent_count: 'yes',
       consent_contact: 'yes',
@@ -220,9 +208,10 @@ export function ConsentPage({ fixture }: CapturedScreenProps) {
   return <ConsentView {...useForm('consent', fixture, change[fixture])} />;
 }
 
-/** `new` is a phone that knows no village yet. */
+/** `new` is a phone that knows no village yet, and `not-opened` one that cannot say which it knows. */
 export function DeclinedPage({ fixture }: CapturedScreenProps) {
-  const place = fixture === 'new' ? { place: null } : {};
+  const isUnread = fixture === 'not-opened';
+  const place = fixture === 'new' || isUnread ? { place: null, isPlaceUnread: isUnread } : {};
   return <DeclinedView {...useForm('consent', fixture, { stage: 'declining', ...place })} />;
 }
 
@@ -233,7 +222,7 @@ export function DraftsPage({ fixture }: CapturedScreenProps) {
   const line = (who: number, at: string, more: Partial<DraftLine> = {}): DraftLine => ({
     id: `d${who}`,
     headName: nameOf(people[who], language),
-    place: firstPlace(),
+    village: LONG_VILLAGE.names,
     startedAt: at,
     changedAt: at,
     step: 5,
@@ -244,7 +233,7 @@ export function DraftsPage({ fixture }: CapturedScreenProps) {
   });
   const drafts = [
     line(2, '2027-03-08T05:46:03Z'),
-    line(5, '2027-03-08T04:10:00Z', { headName: null, step: 1, place: null }),
+    line(5, '2027-03-08T04:10:00Z', { headName: null, step: 1, village: null }),
     line(0, '2027-02-20T11:05:00Z', { isOld: true, step: 3 }),
     line(1, '2027-02-19T06:30:00Z', { isOld: true, step: 1, canOpen: false, canDiscard: false }),
   ];
@@ -264,6 +253,8 @@ export function PlacePage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
     new: NEW,
     missing: { ...NEW, problems: [missing(PLACE, 'place.missing')] },
+    'not-opened': { place: null, isPlaceUnread: true },
+    gone: { place: ITS_HOBLI, isPlaceGone: true },
   };
   return <PlaceView {...useForm('place', fixture, change[fixture])} />;
 }

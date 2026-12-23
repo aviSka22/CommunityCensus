@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import psycopg
 import pytest
@@ -23,6 +24,8 @@ from app.core.db import transaction
 from app.modules.people.add_member import add_member
 from tests.stack.conftest import ROOT, in_stack, run
 from tests.stack_settings import FOLDER, container, from_host, image_in_service
+
+type Json = dict[str, Any]
 
 NAME = "api.example.org"
 SMOKE = (
@@ -69,16 +72,22 @@ def test_two_deployments_in_a_row(variant: Callable[[str], str]) -> None:
         assert last_deployment()["result"] == "deployed"
 
 
-def test_the_first_deployment_brought_version_1_of_the_form_and_no_later_one_adds_to_it() -> None:
-    """Every record names a version, so a server without one would hold them all."""
+def test_the_first_deployment_brought_the_form_and_the_districts_and_no_later_one_adds() -> None:
+    """Every record names a version of the form, so a server without one would hold them all."""
     in_stack("ops/deploy/deploy", image_in_service())
     with psycopg.connect(from_host()["DATABASE_URL_ADMIN"]) as admin:
         loaded = admin.execute("SELECT version_no, status FROM form_version").fetchall()
-        told = admin.execute(
-            "SELECT count(*) FROM audit_event WHERE action LIKE 'form.%'"
-        ).fetchone()
+        places = admin.execute(
+            "SELECT level, count(*) FROM area WHERE list_id = 'base' GROUP BY 1 ORDER BY 2"
+        ).fetchall()
+        told = admin.execute("""
+            SELECT count(*) FILTER (WHERE action LIKE 'form.%'),
+                count(*) FILTER (WHERE detail->>'list_id' = 'base')
+            FROM audit_event
+        """).fetchone()
     assert loaded == [(1, "published")]
-    assert told == (1,)
+    assert places == [("state", 1), ("district", 31), ("taluk", 240)]
+    assert told == (1, 1)
     said = run("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry",
                "forms", "validate", "form-v0001.json")  # fmt: skip
     assert said.startswith("This is loaded. Version 1 is published")
@@ -167,29 +176,37 @@ def test_the_served_key_is_the_one_that_was_made(tmp_path: Path) -> None:
     assert "ok    plain: no answer without TLS" in run(*SMOKE)
 
 
-def ask(path: str, body: dict[str, object], install_id: str) -> dict[str, object]:
+def ask(path: str, *more: str) -> Json:
     """From outside, over TLS, as a phone does."""
     said = run(
         "curl", "--noproxy", "*", "--silent", "--show-error",
         "--cacert", str(FOLDER / "authority.pem"), "--resolve", f"{NAME}:55444:127.0.0.1",
-        f"https://{NAME}:55444/v1/signin/{path}",
-        "--header", "Content-Type: application/json", "--header", f"X-Install-Id: {install_id}",
-        "--header", f"Idempotency-Key: {uuid.uuid4()}", "--data", json.dumps(body),
+        f"https://{NAME}:55444/v1/{path}", *more,
     )  # fmt: skip
-    answer: dict[str, object] = json.loads(said)
+    answer: Json = json.loads(said)
     assert "error" not in answer, answer
     return answer
 
 
-def test_a_member_signs_in_with_a_code_of_the_stand_in(register: Engine) -> None:
+def send(path: str, body: Json, install_id: str) -> Json:
+    return ask(
+        path,
+        "--header", "Content-Type: application/json", "--header", f"X-Install-Id: {install_id}",
+        "--header", f"Idempotency-Key: {uuid.uuid4()}", "--data", json.dumps(body),
+    )  # fmt: skip
+
+
+def sign_in(register: Engine) -> Json:
+    """A new member, with a code of the stand-in. What the phone gets."""
     mobile, install_id = f"0{secrets.randbelow(10**9):09}", str(uuid.uuid4())
     with acting_as(Actor("technical", label="synthetic.operator")):
         member_id = add_member(register, mobile, "Synthetika Udaharane", "kn")
-    assert ask("otp/request", {"mobile": mobile}, install_id)["resend_after_seconds"] == 30
+    asked = send("signin/otp/request", {"mobile": mobile}, install_id)
+    assert asked["resend_after_seconds"] == 30
     reader = ("python", "-m", "app.modules.signin.sms.peek", "--mobile", mobile)
     code = run("docker", "exec", container("api"), *reader).strip()
-    signed_in = ask(
-        "otp/verify",
+    signed_in = send(
+        "signin/otp/verify",
         {
             "mobile": mobile, "code": code, "language": "kn", "has_upload_credential": False,
             "platform": "android", "os_version": "14", "model": "Synthetic One",
@@ -197,7 +214,66 @@ def test_a_member_signs_in_with_a_code_of_the_stand_in(register: Engine) -> None
         install_id,
     )  # fmt: skip
     assert signed_in["member_id"] == str(member_id)
-    assert len(str(signed_in["device_code"])) == 4
+    return signed_in
+
+
+def test_a_member_signs_in_with_a_code_of_the_stand_in(register: Engine) -> None:
+    assert len(sign_in(register)["device_code"]) == 4
+
+
+@pytest.fixture
+def _places_taken_back() -> Iterator[None]:
+    yield
+    with psycopg.connect(from_host()["DATABASE_URL_ADMIN"], autocommit=True) as admin:
+        # Nobody may delete a place. Here the triggers are told to look away.
+        admin.execute("SET session_replication_role = replica")
+        admin.execute("DELETE FROM area WHERE list_id <> 'base'")
+        admin.execute("UPDATE config SET value = '\"base\"' WHERE key = 'places_list_id'")
+
+
+def load_places(folder: Path) -> str:
+    """With the command of the image, as an operator does. The list is no part of the image."""
+    return in_stack(
+        "env", f"CENSUS_IMAGE={image_in_service()}", "docker", "compose", "run", "--rm",
+        "--no-deps", "-T", "--env", "OPERATOR_ID=synthetic", "--volume", f"{folder}:/places:ro",
+        "api", "places", "load", "synthetic-1", "--folder", "/places",
+    )  # fmt: skip
+
+
+def changed_places(token: str, since: int) -> list[Json]:
+    """All pages, as a phone fetches them."""
+    found: list[Json] = []
+    query, more = f"list_id=synthetic-1&since={since}&limit=1000", ""
+    while True:
+        page = ask(
+            f"reference/places?{query}{more}", "--header", f"Authorization: Bearer {token}"
+        )  # fmt: skip
+        found += [*page["areas"], *page["aliases"]]
+        if not page["has_more"]:
+            return found
+        more = f"&after={page['next_after']}"
+
+
+@pytest.mark.usefixtures("_places_taken_back")
+def test_a_list_of_places_is_loaded_and_so_is_its_next_version(
+    register: Engine, tmp_path: Path
+) -> None:
+    """As the official list will be. A phone fetches all of the first one and what changed then."""
+    token = sign_in(register)["access_token"]
+    run("tools/synthetic/places")
+    assert "synthetic-1, version 1: 30022 places added" in load_places(
+        ROOT / "data/reference/places"
+    )
+    first = changed_places(token, since=0)
+    assert len(first) == len({row["id"] for row in first}) == 30_294 + 219
+    assert changed_places(token, since=1) == []
+
+    run("tools/synthetic/places", "--next", str(tmp_path / "next"))
+    said = load_places(tmp_path / "next")
+    assert "synthetic-1, version 2: 1 places added, 1 changed, 1 retired" in said
+    assert sorted(row["status"] for row in changed_places(token, since=1)) == [
+        "active", "active", "retired",
+    ]  # fmt: skip
 
 
 def test_status_tells_nothing_of_a_stored_row(register: Engine) -> None:

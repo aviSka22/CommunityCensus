@@ -1,4 +1,5 @@
 import { localStore } from '@/services/local-store';
+import { places } from '@/services/places/app-places';
 import { expoClock, expoFiles, expoRandom } from '@/storage/expo';
 
 import { createCollection } from './flow';
@@ -16,6 +17,8 @@ export const appForm = createCollection({
   random: expoRandom,
   timing: createTiming(() => performance.now()),
   lookups: {},
+  places,
+  recentPlaces: () => localStore.recentPlaces(),
 });
 
 localStore.subscribe(appForm.followMember);

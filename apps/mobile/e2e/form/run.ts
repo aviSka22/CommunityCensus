@@ -1,5 +1,5 @@
 /**
- * The flows of the form (S07, S12, S13) on a running phone where a member is signed in:
+ * The flows of the form (S07, S12 to S14) on a running phone where a member is signed in:
  *
  *   node e2e/form/run.ts <application id> <folder> [flow ...]
  *   node e2e/form/run.ts <application id> <folder> --iphone <name> --held <number>
@@ -20,11 +20,12 @@ import { PROFILES } from '../screens/cells.ts';
 
 import { FIVE, heldNow, HOUSEHOLDS, mustHold, ROOT, TEXTS, type Check } from './check.ts';
 import { killEachStep } from './cut-short.ts';
-import { checksOnScreen, enrol, PASSED_IN_SIXTEEN, type Language } from './enrol.ts';
+import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol.ts';
 import { familyIn } from './given.ts';
-import { asOneRun, flow, throughTheForm, type Flow } from './household.ts';
+import { asOneRun, flow, throughTheForm, type Flow, type Language } from './household.ts';
 import { around, fateOf, FIRST_AIM, steer, type Fate } from './kills.ts';
 import { closeApp, restartPhone, spotOf, tap, tapAndKill, tapTwice, withApp } from './phone.ts';
+import { placeStep } from './place-step.ts';
 import type { Spot, Timing } from './said.ts';
 import { decline } from './unfinished.ts';
 
@@ -57,9 +58,7 @@ const coreForm: Check = async ({ appId, maestro }) => {
   const total = HOUSEHOLDS.length;
   mustHold(0, await heldNow(appId));
   const places = HOUSEHOLDS.map(({ place }) => place);
-  const entering = HOUSEHOLDS.map((one, at) =>
-    throughTheForm(one, places[at - 1], at + 1, TEXTS.nameOf),
-  );
+  const entering = HOUSEHOLDS.map((one, at) => throughTheForm(one, places[at - 1], at + 1, TEXTS));
   maestro([flow('offline'), ...entering.slice(0, IN_ONE_RUN).flat()]);
   // The app goes on where it stands, so that it has the times of all twenty.
   maestro([...entering.slice(IN_ONE_RUN).flat(), flow('../parts/measured')]);
@@ -117,7 +116,6 @@ function ownDisplay() {
 
 const onScreen: Check = async ({ appId, maestro }) => {
   const [one] = HOUSEHOLDS;
-  if (one === undefined) throw new Error('no household');
   const count = (await heldNow(appId)).records + 2;
   const sixteen = familyIn(ROOT, 'family-of-sixteen');
   const nextYear = new Date().getFullYear() + 1;
@@ -131,6 +129,23 @@ const onScreen: Check = async ({ appId, maestro }) => {
     `an answer that is missing, a number of nine digits, an age of 121, a date in the future and a`,
     `family without a head each stopped the member, with the reason beside the question;`,
     `${PASSED_IN_SIXTEEN.length} soft checks passed with one tap, and the saved bytes name them`,
+  ].join(' ');
+};
+
+const stepOfPlace: Check = async ({ appId, maestro }) => {
+  const { records } = await heldNow(appId);
+  const [first, second] = HOUSEHOLDS;
+  const languages = ['kn', 'en'] as const;
+  maestro(
+    languages.flatMap((language, at) =>
+      placeStep([first, second], records + 2 * (at + 1), { language, isOffline: true }, TEXTS),
+    ),
+  );
+  mustHold(records + 2 * languages.length, await heldNow(appId));
+  return [
+    `in ${languages.join(' and in ')} the place of the last household stood in the next one;`,
+    `without a taluk and without a village neither Next nor Save went on, and the reason stood`,
+    `beside the empty row; a village that was found by its name brought its hobli`,
   ].join(' ');
 };
 
@@ -220,6 +235,7 @@ const USUAL: Readonly<Record<string, Check>> = {
   'core-form-offline-20': coreForm,
   'enrol-five': enrolFive('kn', 'en'),
   'checks-on-screen': onScreen,
+  'place-step': stepOfPlace,
   'measure-form': measure,
   'double-tap-save': doubleTap,
   'kill-during-save': killDuringSave,

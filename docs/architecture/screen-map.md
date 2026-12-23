@@ -53,8 +53,8 @@ From S09 the minimal Home has Sync now, a secondary button under Add household, 
 | --- | --- | --- | --- | --- |
 | Where are you meeting this family? (at their home, or somewhere else; the first question, PA-39) | All | Add household | W | S07; S12 |
 | Consent notice (the notice of the form's version, Kannada first, with its number; the second question only after a yes) | All | Where are you meeting this family? | W | S07; S13 |
-| + Family declined: confirm the village (Back leads to the notice, with nothing changed) | All | Consent notice after a No, with Next, and once with Back out of the form | W | S13 |
-| Place | All | Consent | W | S07 fixed; S14 |
+| + Family declined: confirm the village, or choose it in the same four rows (Back leads to the notice, with nothing changed) | All | Consent notice after a No, with Next, and once with Back out of the form | W | S13 |
+| Place (four rows, from the district to the village or ward, each opening its list with a search; the place of the last household stands there already) | All | Consent | W | S07; S14 |
 | Household questions (sub-community as one list of large rows, optional questions last) | All | Place | W | S12 |
 | Members list ("How many people in the family?", then one card per person holding that person's questions, one card open at a time, presets visible, PA-39, PA-52) | All | Household questions; Added questions | W | S12 |
 | Added questions (of the household; left out while the form has none. Those about a person stand on that person's card) | All | Household questions | W | S12 |
@@ -66,7 +66,7 @@ From S09 the minimal Home has Sync now, a secondary button under Add household, 
 | Resume draft (every unfinished household, the newest first, with Resume and Discard; main button Start new) | All | Add household with a draft open; My entries | W | S13 |
 | + Little space left (a bottom sheet with one button, Continue; it never stops a form) | All | Add household, from Home or Saved | W | S07 |
 
-"S07 fixed" means as S07 built it, until the stage named after it takes its place. The pages up to Saved are one route, with Resume draft and the page for the village of a family that declined, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts five steps: the meeting place and the notice are the first, the added questions stand in the third, and who is answering in the fourth.
+The pages up to Saved are one route, with Resume draft and the page for the village of a family that declined, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts five steps: the meeting place and the notice are the first, the added questions stand in the third, and who is answering in the fourth.
 
 ## My entries
 

@@ -13,6 +13,8 @@ import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
 import type { LocalStore } from '@/services/local-store/local-store';
+import type { HeldPlaces } from '@/services/places/store';
+import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
 import type { TrustedKeys } from '@/services/sync/keys';
 import { createSender, type Sender } from '@/services/sync/sender';
@@ -30,6 +32,7 @@ export interface Running {
   server: Client;
   store: LocalStore;
   collection: Collection;
+  places: HeldPlaces;
   sender: Sender;
   sending: Triggers;
   /** What looks into the members' files beside the store. */
@@ -66,6 +69,12 @@ export const localStore = {
 export const appForm = {
   get appForm() {
     return running.collection;
+  },
+};
+/** In place of `services/places/app-places`. */
+export const appPlaces = {
+  get places() {
+    return running.places;
   },
 };
 export const sending = {
@@ -121,12 +130,17 @@ export function take<Done>(act: () => Promise<Done>): Promise<Done> {
   return taken;
 }
 
+let list: string | undefined;
+/** The file of places in the app of every phone: a small one, made once for a test file. */
+export const listOfApp = (): string => (list ??= carriedList());
+
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
 export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   test = expect.getState().currentTestName;
   hasNetwork = true;
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
+  running.places = startPlaces(phone.disk, listOfApp());
   running.collection = createCollection({
     records: () => running.store.records(),
     forms: () => running.store.forms(),
@@ -135,6 +149,8 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
     lookups: {},
+    places: running.places,
+    recentPlaces: () => running.store.recentPlaces(),
   });
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;

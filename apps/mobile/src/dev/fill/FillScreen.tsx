@@ -5,6 +5,7 @@ import { LoadingState } from '@/design-system/states/LoadingState';
 import { Screen } from '@/design-system/components/structure/Screen';
 import { appForm } from '@/services/collection/app-form';
 import { localStore } from '@/services/local-store';
+import { places } from '@/services/places/app-places';
 
 import { tellDriver } from '../to-driver';
 
@@ -32,7 +33,7 @@ export function FillScreen(props: FillScreenProps) {
   const fill = useEffectEvent(async () => {
     const store = localStore.records();
     const given = givenFamily(household) ?? givenHousehold(Number(household));
-    const filled = await fillForm(appForm, given, { until, at, isNew });
+    const filled = await fillForm(appForm, places, given, { until, at, isNew });
     if (isWithoutHead && store !== null) await takeHeadAway(appForm, store);
     router.replace('/household');
     setTimeout(() => {

@@ -17,11 +17,11 @@ appId: ${APP_ID}
     when:
       notVisible:
         id: 'village'
-    file: place-new.yaml
+    file: levels.yaml
     env:
       DISTRICT: ${DISTRICT}
       TALUK: ${TALUK}
-      HOBLI: ${HOBLI}
+      TYPED: ${TYPED}
       VILLAGE: ${VILLAGE}
 - tapOn:
     id: 'confirm'

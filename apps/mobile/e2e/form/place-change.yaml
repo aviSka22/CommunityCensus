@@ -1,13 +1,13 @@
-# Change leads to the four levels, still filled in, and another village is chosen.
+# The rows are filled in, and another village of the same taluk is chosen.
 appId: ${APP_ID}
 ---
-- tapOn:
-    id: 'change-place'
 - runFlow:
-    file: pick.yaml
+    file: find.yaml
     env:
-      FIELD: place-village
-      OPTION: ${VILLAGE}
-- assertVisible:
-    id: 'village'
-    text: ${NAME}
+      TYPED: ${TYPED}
+      VILLAGE: ${VILLAGE}
+- runFlow:
+    file: place-stands.yaml
+    env:
+      HOBLI_NAME: ${HOBLI_NAME}
+      NAME: ${NAME}

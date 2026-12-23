@@ -6,11 +6,14 @@ import { complaints } from './lint-fixture';
 
 const FIXTURE = 'removes-records.ts';
 const lines = readFileSync(path.join(__dirname, 'fixtures', FIXTURE), 'utf8').split('\n');
-const firstRefused = lines.findIndex((line) => line.includes('refused')) + 2;
-const refused = lines
-  .map((_line, at) => at + 1)
-  .slice(firstRefused - 1)
-  .filter((line) => /^ {2}\S/.test(lines[line - 1] ?? ''));
+/** The numbers of the lines that stand in the list of this name. */
+function linesOf(name: string): number[] {
+  const first = lines.findIndex((line) => line.startsWith(`export const ${name} =`)) + 1;
+  const end = lines.indexOf('];', first);
+  return Array.from({ length: end - first }, (_, at) => first + 1 + at);
+}
+const refused = linesOf('refused');
+const changesPlaces = linesOf('changesPlaces');
 const removesDraft = lines.findIndex((line) => line.includes('removesDraft')) + 1;
 
 /** The lines that are refused where this file stands, for each of the two reasons. */
@@ -27,14 +30,22 @@ function refusedAt(asPath: string) {
 describe('SQL that would remove or change what was saved', () => {
   it('is refused in every form, and only that', () => {
     const { saved } = refusedAt('src/services/record-store/example.ts');
-    expect(refused).toHaveLength(12);
-    expect(saved).toEqual(refused);
+    expect(refused).toHaveLength(13);
+    expect(changesPlaces).toHaveLength(3);
+    expect(saved).toEqual([...changesPlaces, ...refused]);
   });
 
   it('is refused in the one file that may remove a draft too', () => {
     const { saved, drafts } = refusedAt('src/services/record-store/draft-rows.ts');
-    expect(saved).toEqual(refused);
+    expect(saved).toEqual([...changesPlaces, ...refused]);
     expect(drafts).toEqual([]);
+  });
+
+  it('is refused in the one file that changes the list of places too, drafts among it', () => {
+    const { saved, drafts } = refusedAt('src/services/places/update.ts');
+    expect(saved).toEqual([removesDraft, removesDraft + 1, ...refused]);
+    expect(drafts).toEqual([]);
+    expect(refusedAt('src/services/places/store.ts').saved).toEqual([...changesPlaces, ...refused]);
   });
 
   it.each(['src/services/record-store/drafts.ts', 'src/services/collection/flow.ts', 'src/x.ts'])(

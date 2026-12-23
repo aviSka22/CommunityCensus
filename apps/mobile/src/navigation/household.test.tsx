@@ -14,10 +14,9 @@ import {
   signInOn,
   tap,
   type,
+  until,
   user,
 } from '@/dev/whole-app';
-import { placeAt } from '@/services/collection/testing';
-import { find, list } from '@/services/places';
 import { syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
 import { StorageError } from '@/storage/ports';
@@ -26,6 +25,7 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 loadPages();
@@ -62,18 +62,27 @@ async function savedContent(): Promise<unknown> {
 const answer = (code: string, option: string) =>
   tap(within(screen.getByTestId(`field-${code}`)).getByTestId(`choice-${option}`));
 
-async function pickPlace(...choices: (readonly [level: string, name: string])[]) {
+/** A row of the list that is open, which comes from the file of places. */
+async function found(name: RegExp) {
+  await until(() => screen.queryAllByRole('radio', { name }).length > 0);
+  const [row] = screen.getAllByRole('radio', { name });
+  if (row === undefined) throw new Error('The row is gone.');
+  return row;
+}
+async function pickPlace(...choices: (readonly [level: string, name: RegExp])[]) {
   for (const [level, name] of choices) {
     await press(`place-${level}`);
-    await tap(screen.getByRole('radio', { name }));
+    await tap(await found(name));
   }
 }
-const VILLAGE_ID = placeAt(0).village_id;
+const chosenAt = (level: string) => screen.getByTestId(`place-${level}`);
+/** Of the first household that the generator makes. */
+const VILLAGE_ID = givenHousehold(0).place.village_id;
+/** The village fills its hobli. */
 const FIRST_VILLAGE = [
-  ['district', 'Sample district 1'],
-  ['taluk', 'Sample taluk 1'],
-  ['hobli', 'Sample hobli 1'],
-  ['village', 'Sample village 1'],
+  ['district', /^Mysuru,/],
+  ['taluk', /^Mysuru,/],
+  ['village', /^Havalagiri,/],
 ] as const;
 
 async function meetAndAgree(atHome = 'yes') {
@@ -124,7 +133,7 @@ async function fillIn({ atHome = 'yes' } = {}) {
 /** For a test that begins at Review: the answers of a synthetic family, given to the flow alone. */
 async function answerAll(number = 0) {
   const household = givenHousehold(number);
-  expect(await act(() => fillForm(running.collection, household))).toBe('filled');
+  expect(await act(() => fillForm(running.collection, running.places, household))).toBe('filled');
 }
 async function openAtReview() {
   const opened = await openHome();
@@ -153,7 +162,7 @@ describe('a household', () => {
     await meetAndAgree();
     expect(screen.getByText('Step 2 of 5')).toBeOnTheScreen();
     await pickPlace(...FIRST_VILLAGE);
-    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
+    expect(chosenAt('hobli')).toHaveTextContent(/Sample Parijata/);
     await press('next');
     expect(screen.getByText('Step 3 of 5')).toBeOnTheScreen();
     await aboutTheFamily();
@@ -163,9 +172,7 @@ describe('a household', () => {
     const row = (code: string) => screen.getByTestId(`review-${code}`);
     expect(row('at_home')).toHaveAccessibleName('Meeting place, At their home, Change');
     expect(row('consent_contact')).toHaveAccessibleName(/, No, Change$/);
-    expect(row('place')).toHaveTextContent(
-      /Sample village 1, Sample hobli 1, Sample taluk 1, Sample district 1/,
-    );
+    expect(row('place')).toHaveTextContent(/Havalagiri, Sample Parijata, Mysuru, Mysuru/);
     expect(row('sub_community')).toHaveAccessibleName('Sub-community, Sub-community 04, Change');
     expect(row('head_name')).toHaveTextContent(new RegExp(HEAD));
     expect(row('mobile')).toHaveTextContent(new RegExp(MOBILE));
@@ -248,10 +255,10 @@ describe('a household', () => {
     await press('next');
     // The list opens over the page.
     await press('place-district');
-    await user.press(screen.getByRole('radio', { name: 'Sample district 1' }));
+    await user.press(await found(/^Mysuru,/));
     expect(screen.getByTestId('picker-search')).toBeOnTheScreen();
-    await tap(screen.getByRole('radio', { name: 'Sample district 1' }));
-    expect(screen.getByTestId('place-district')).toHaveTextContent(/Sample district 1/);
+    await tap(await found(/^Mysuru,/));
+    expect(chosenAt('district')).toHaveTextContent(/Mysuru/);
     await pickPlace(...FIRST_VILLAGE.slice(1));
     await press('next');
     await fillHousehold();
@@ -283,18 +290,20 @@ describe('a household', () => {
     expect(app.getPathname()).toBe('/household');
     expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
     await meetAndAgree();
-    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
-    await press('change-place');
-    await pickPlace(['village', 'Sample village 3']);
-    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 3');
+    expect(chosenAt('village')).toHaveTextContent(/Havalagiri/);
+    await pickPlace(['village', /^Hale Halasinahalli,/]);
+    expect(chosenAt('village')).toHaveTextContent(/Hale Halasinahalli/);
     await press('next');
     await fillHousehold();
     await press('save');
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0002');
-    const villages = (await records().listRecords()).map(
-      ({ villageId }) => find(villageId)?.names.en,
+    const villages = (await records().listRecords()).map(({ villageId }) =>
+      running.places.get(villageId),
     );
-    expect(villages).toEqual(['Sample village 3', 'Sample village 1']);
+    expect((await Promise.all(villages)).map((village) => village?.names.en)).toEqual([
+      'Hale Halasinahalli',
+      'Havalagiri',
+    ]);
   });
 
   it('never keeps the old place under a new one that is only half chosen', async () => {
@@ -302,23 +311,26 @@ describe('a household', () => {
     await press('save');
     await press('add-next');
     await meetAndAgree();
-    await press('change-place');
-    await pickPlace(['district', 'Sample district 2']);
+    await pickPlace(['district', /^Bengaluru Urban,/]);
+    for (const empty of ['taluk', 'hobli', 'village']) {
+      expect(chosenAt(empty)).not.toHaveTextContent(/Mysuru|Sample Parijata|Havalagiri/);
+    }
     await press('next');
     expect(screen.getByTestId('step-place')).toBeOnTheScreen();
     expect(screen.getByText('Choose the place of the family.')).toBeOnTheScreen();
-    const [taluk] = list('taluk', list('district', null)[1]?.id ?? null);
-    const [hobli] = list('hobli', taluk?.id ?? null);
-    const [village] = list('village', hobli?.id ?? null);
     await pickPlace(
-      ['taluk', taluk?.names.en ?? ''],
-      ['hobli', hobli?.names.en ?? ''],
-      ['village', village?.names.en ?? ''],
+      ['taluk', /^Bengaluru North,/],
+      ['hobli', /^Sample Surya,/],
+      ['village', /^Bilivadi,/],
     );
     await press('next');
     await fillHousehold();
     await press('save');
-    expect((await records().listRecords())[0]?.villageId).toBe(village?.id);
+    const [newest] = await records().listRecords();
+    expect(await running.places.get(newest?.villageId ?? '')).toMatchObject({
+      names: { en: 'Bilivadi' },
+      district: { names: { en: 'Bengaluru Urban' } },
+    });
   });
 
   it.each([
@@ -583,7 +595,7 @@ describe('a family that does not agree', () => {
     // To Review, page by page to the first one, and then to the village.
     for (let page = 0; page < 8; page += 1) await act(() => router.back());
     expect(app.getPathname()).toBe('/household');
-    expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
+    expect(screen.getByTestId('village')).toHaveTextContent('Havalagiri');
     // The phone's own button leads to the notice, as the button of the page does.
     await act(() => router.back());
     expect(screen.getByTestId('step-consent')).toBeOnTheScreen();

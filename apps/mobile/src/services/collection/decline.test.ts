@@ -32,7 +32,7 @@ const FULL = failing(WRITING, 13);
 const BROKEN = failing(WRITING, 10);
 const WORKING = () => undefined;
 const HOUR_MS = 60 * 60 * 1000;
-const count = ({ village_id: villageId }: typeof HERE, counted = 1) => ({
+const count = ({ id: villageId }: typeof HERE, counted = 1) => ({
   villageId,
   count: counted,
 });
@@ -107,7 +107,7 @@ describe.each(Object.keys(MOMENTS) as Moment[])('a family that says No %s', (mom
     const { flow, store, phone } = await asked(moment);
     // Until then nothing has gone, and nobody is counted.
     expect(await keptOn(phone)).toMatchObject({ drafts: [{}], counted: [] });
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
     expect(await keptOn(phone)).toEqual(ALL_GONE);
     expect(await store.listRecords()).toHaveLength(1);
@@ -126,7 +126,7 @@ describe.each(Object.keys(MOMENTS) as Moment[])('a family that says No %s', (mom
     const words = [...WORDS, recordId, ...flow.state().persons.map(({ id }) => id)];
     // The search finds what is there.
     expect(foundOn(phone, words)).toEqual(moment === EVERYTHING ? words : [recordId]);
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     expect(foundOn(phone, words)).toEqual([]);
     const held = JSON.stringify(flow.state());
     expect([...words, 'consent_count'].filter((word) => held.includes(word))).toEqual([]);
@@ -138,7 +138,7 @@ describe.each(Object.keys(MOMENTS) as Moment[])('a family that says No %s', (mom
     await backOut(app);
     expect(app.flow.state()).toMatchObject({ stage: 'declining', page: 'consent' });
     expect(await keptOn(app.phone)).toMatchObject({ drafts: [{}], counted: [] });
-    await app.flow.decline(HERE.village_id);
+    await app.flow.decline(HERE.id);
     expect(app.flow.state()).toMatchObject({ stage: 'closed', isDeclined: true });
     expect(await keptOn(app.phone)).toEqual(ALL_GONE);
   });
@@ -148,7 +148,7 @@ describe('the page that asks for the village', () => {
   it('counts the family where the member says, and tells its draft nothing of that', async () => {
     const { flow, store } = await asked();
     const updates = jest.spyOn(store, 'putPlace');
-    await flow.decline(THERE.village_id);
+    await flow.decline(THERE.id);
     expect(await store.declinedTally()).toEqual([count(THERE)]);
     expect(updates).not.toHaveBeenCalled();
     // A village that was only counted in is not where the member was last.
@@ -266,7 +266,7 @@ describe('a family that has said No', () => {
           (name) => jest.spyOn(store, name),
         );
         phone.fault = fault;
-        const declining = flow.decline(HERE.village_id);
+        const declining = flow.decline(HERE.id);
         tap(app);
         await declining;
         if (fault !== WORKING) {
@@ -287,10 +287,10 @@ describe('a family that has said No', () => {
 
   it('is counted once, however often Confirm is tapped', async () => {
     const { flow, phone } = await asked();
-    const taps = [1, 2, 3].map(() => flow.decline(HERE.village_id));
+    const taps = [1, 2, 3].map(() => flow.decline(HERE.id));
     flow.back();
     await Promise.all(taps);
-    await flow.decline(THERE.village_id);
+    await flow.decline(THERE.id);
     expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true });
     expect(await keptOn(phone)).toEqual(ALL_GONE);
   });
@@ -299,7 +299,7 @@ describe('a family that has said No', () => {
     const { flow, phone } = await refused();
     flow.answer('consent_contact', 'no');
     const going = flow.next();
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     await going;
     expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
     expect(await keptOn(phone)).toEqual(ALL_GONE);
@@ -311,7 +311,7 @@ describe('a family that has said No', () => {
     phone.fault = FULL;
     flow.answer('consent_contact', 'no');
     const going = flow.next();
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     await going;
     const trouble = { at: 'decline', isFull: true };
     expect(flow.state()).toMatchObject({ stage: 'declining', trouble });
@@ -325,7 +325,7 @@ describe('a family that has said No', () => {
   it('is counted once for each of 20 families', async () => {
     const app = await asked('on the notice');
     for (let family = 1; family <= 20; family += 1) {
-      await app.flow.decline(HERE.village_id);
+      await app.flow.decline(HERE.id);
       expect(await app.store.declinedTally()).toEqual([count(HERE, family)]);
       await fillUpTo(app, 'consent', FAMILY);
       app.flow.answer('consent_count', 'no');
@@ -416,14 +416,14 @@ describe('a phone that cannot write', () => {
       const before = await keptOn(phone);
       const stood = flow.state();
       phone.fault = fault;
-      await flow.decline(THERE.village_id);
+      await flow.decline(THERE.id);
       await flow.tryAgain();
       expect(flow.state()).toEqual({ ...stood, trouble: { at: 'decline', isFull } });
       expect(await keptOn(phone)).toEqual(before);
       // Back leads to the village, which is not forgotten, and not out of the form.
       flow.back();
       expect(flow.state()).toEqual(stood);
-      await flow.decline(THERE.village_id);
+      await flow.decline(THERE.id);
       phone.fault = WORKING;
       await flow.tryAgain();
       expect(flow.state()).toMatchObject({ stage: 'closed', isDeclined: true, trouble: null });
@@ -434,10 +434,10 @@ describe('a phone that cannot write', () => {
   it('counts the family in the village that was confirmed last, when it is tried again', async () => {
     const { flow, phone } = await asked();
     phone.fault = BROKEN;
-    await flow.decline(THERE.village_id);
+    await flow.decline(THERE.id);
     // The member looks again, and it was the other one.
     flow.back();
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     phone.fault = WORKING;
     await flow.tryAgain();
     expect(await keptOn(phone)).toEqual(ALL_GONE);
@@ -446,7 +446,7 @@ describe('a phone that cannot write', () => {
   it('does not do later what it could not do while the family had said No', async () => {
     const { flow, store, phone } = await asked();
     phone.fault = BROKEN;
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     phone.fault = WORKING;
     // The member goes back, and the family agrees after all.
     flow.back();
@@ -493,7 +493,7 @@ describe('a phone that cannot write', () => {
     const app = await asked();
     const { flow, phone, store } = app;
     phone.fault = BROKEN;
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     for (let taps = 0; flow.state().stage !== 'closed' && taps < 5; taps += 1) {
       flow.back();
       await quiet();
@@ -515,7 +515,7 @@ describe('another member', () => {
     flow.followMember();
     const nothing = { stage: 'closed', isDeclined: false, trouble: null, persons: [], drafts: [] };
     expect(flow.state()).toMatchObject(nothing);
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     expect(flow.state()).toMatchObject(nothing);
     expect(await keptOn(phone)).toEqual(before);
     expect(await keptOn(phone, BINA)).toEqual({ drafts: [], counted: [] });
@@ -533,7 +533,7 @@ describe('another member', () => {
     };
     flow.answer('consent_contact', 'no');
     const going = flow.next();
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     await going;
     phone.fault = WORKING;
     expect(closed).toMatchObject({ stage: 'closed', isDeclined: false, trouble: null });
@@ -560,7 +560,7 @@ describe('another member', () => {
         }
         fault(step);
       };
-      await flow.decline(HERE.village_id);
+      await flow.decline(HERE.id);
       phone.fault = WORKING;
       expect(closed).toMatchObject({ stage: 'closed', isDeclined: false, trouble: null });
       expect(flow.state()).toBe(closed);
@@ -598,7 +598,7 @@ describe('a confirmed village', () => {
     const app = await appOn(phone);
     await stand(app);
     const [stood, before] = [app.flow.state(), await keptOn(phone)];
-    await app.flow.decline(HERE.village_id);
+    await app.flow.decline(HERE.id);
     expect(app.flow.state()).toBe(stood);
     expect(before.drafts).toHaveLength(1);
     expect(await keptOn(phone)).toEqual(before);

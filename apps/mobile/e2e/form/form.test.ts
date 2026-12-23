@@ -35,6 +35,7 @@ import {
   type Household,
 } from './household';
 import { around, fateOf, FIRST_AIM, steer, whichOf, type Aim } from './kills';
+import { placeStep } from './place-step';
 import {
   draftIn,
   filledIn,
@@ -53,7 +54,7 @@ import { stepsOf } from './steps';
 const ROOT = path.resolve(__dirname, '../../../..');
 const twenty = twentyIn(ROOT);
 const TEXTS = textsIn(ROOT);
-const nameOf = (id: string) => `name of ${id}`;
+const NAMES = { nameOf: (id: string) => `name of ${id}`, typedFor: (id: string) => `typed ${id}` };
 const filesOf = (flows: readonly Flow[]) => flows.map(({ file }) => file.replace('.yaml', ''));
 const NAMED: Readonly<Record<string, string>> = {
   card: 'name',
@@ -89,7 +90,6 @@ function mustAnswer({ answers, people }: Household) {
 
 describe('a household through the screens', () => {
   const [first, second] = twenty;
-  if (first === undefined || second === undefined) throw new Error('no fixture');
 
   it('gives every answer of the fixture, once, in the order of the page', () => {
     const asked = VERSION_1.questions.filter((one) => pageOf(one) === 'household');
@@ -98,7 +98,7 @@ describe('a household through the screens', () => {
     );
     expect(QUESTIONS).toEqual(mandatoryFirst);
     for (const one of twenty) {
-      const flows = throughTheForm(one, undefined, 1, nameOf);
+      const flows = throughTheForm(one, undefined, 1, NAMES);
       const given = Object.entries(one.answers).filter(([, answer]) => answer !== null);
       const consent = ['consent_count', 'consent_contact'];
       const [card = {}] = one.people;
@@ -114,7 +114,7 @@ describe('a household through the screens', () => {
     for (const one of twenty) {
       expect(one.people).toHaveLength(1);
       const { age } = one.people[0]?.['birth'] as { readonly age: number };
-      const flows = throughTheForm(one, undefined, 1, nameOf);
+      const flows = throughTheForm(one, undefined, 1, NAMES);
       expect(flows).toContainEqual(flow('type', { FIELD: 'age', TEXT: `${age}` }));
       mustAnswer(one);
     }
@@ -130,7 +130,7 @@ describe('a household through the screens', () => {
     (name) => {
       const family = familyIn(ROOT, name);
       mustAnswer(family);
-      const flows = throughTheForm(family, undefined, 1, nameOf);
+      const flows = throughTheForm(family, undefined, 1, NAMES);
       const cards = flows.filter(({ file }) => file === 'card.yaml');
       const others = family.people.slice(1);
       expect(cards).toEqual(
@@ -158,18 +158,23 @@ describe('a household through the screens', () => {
     expect(asPattern('A (b) + c?')).toBe('A .b. . c.');
     expect(() => TEXTS.text('no.such.text', 'en')).toThrow(/no.such.text/);
     expect(() => TEXTS.nameOf('no such place')).toThrow(/no such place/);
+    const { place } = twenty[0];
+    expect(TEXTS.nameOf(place.village_id)).toBe('Havalagiri|ಹವಳಗಿರಿ');
+    expect(TEXTS.typedFor(place.hobli_id, 'en')).toBe('Sample Parijata');
   });
 
   it('chooses the place on a new phone, and then only what is another', () => {
     const { place } = first;
     const moved = { ...place, village_id: 'another' };
-    const flowsWith = (before?: typeof place) => throughTheForm(second, before, 2, nameOf);
-    expect(filesOf(flowsWith())).toContain('place-new');
+    const flowsWith = (before?: typeof place) => throughTheForm(second, before, 2, NAMES);
+    expect(flowsWith()).toContainEqual(flow('place-new', levelsOf(place, NAMES)));
     expect(filesOf(flowsWith(place)).slice(0, 3)).toEqual(['agree', 'place-kept', 'go-on']);
     const [, kept, changed] = flowsWith(moved);
     expect(kept).toEqual(flow('place-kept', { NAME: 'name of another' }));
+    const { village_id: VILLAGE, hobli_id: hobli } = place;
+    const named = { TYPED: `typed ${VILLAGE}`, NAME: `name of ${VILLAGE}` };
     expect(changed).toEqual(
-      flow('place-change', { VILLAGE: place.village_id, NAME: nameOf(place.village_id) }),
+      flow('place-change', { VILLAGE, ...named, HOBLI_NAME: `name of ${hobli}` }),
     );
   });
 
@@ -182,13 +187,14 @@ describe('a household through the screens', () => {
       nextYear: 2027,
     };
     const all = [
-      ...[0, 1].flatMap((count) => refusedAtOnce(first, count)),
-      flow('refuse', levelsOf(first.place)),
+      ...[0, 1].flatMap((count) => refusedAtOnce(first, count, TEXTS)),
+      flow('refuse', levelsOf(first.place, TEXTS)),
       ...enrol(familyIn(ROOT, 'family-of-five'), 1, setting, TEXTS),
       ...checksOnScreen(checked, 2, setting, TEXTS),
+      ...placeStep([first, second], 2, setting, TEXTS),
       ...withTheMarker(first, TEXTS),
-      ...refusedAfterAll(first),
-      ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, nameOf)),
+      ...refusedAfterAll(first, TEXTS),
+      ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, NAMES)),
     ];
     for (const { file, env } of all) {
       const asked = [...texts(file).matchAll(/\$\{(\w+)\}/g)].map(([, name]) => name);
@@ -261,7 +267,7 @@ describe('what a kill left', () => {
 describe('where the kills of each step fall', () => {
   const five = familyIn(ROOT, 'family-of-five');
   const elsewhere = twenty.at(-1)?.place;
-  const steps = stepsOf(five, `${elsewhere?.village_id}`);
+  const steps = stepsOf(five, `${elsewhere?.village_id}`, TEXTS);
 
   it('is one question on each of the five steps, with two answers that it can have', () => {
     const pages = PAGES.filter((page) => steps.some((step) => step.page === page));
@@ -269,9 +275,10 @@ describe('where the kills of each step fall', () => {
     expect(pages.map(stepNumber)).toEqual(STEPS.map((_step, at) => at + 1));
     for (const { page, question: code, card, given, other } of steps) {
       if (code === PLACE) {
+        // In a list of a taluk each is found by its name, whatever language the app speaks.
         expect([given, other]).toEqual([
-          { choice: `choice-${five.place.village_id}` },
-          { choice: `choice-${elsewhere?.village_id}` },
+          { choice: `choice-${five.place.village_id}`, typed: 'text Havalagiri' },
+          { choice: `choice-${elsewhere?.village_id}`, typed: 'text Hale%sHalasinahalli' },
         ]);
         expect(elsewhere).toEqual({ ...five.place, village_id: elsewhere?.village_id });
         continue;
@@ -456,6 +463,9 @@ describe('the driver, with a phone that is played', () => {
       /- enrol-five \(\d+ s\): .* in kn and in en without a network, .*; 22 held/,
     );
     expect(summary).toMatch(/- checks-on-screen \(\d+ s\): .* 3 soft checks passed with one tap/);
+    expect(summary).toMatch(
+      /- place-step \(\d+ s\): in kn and in en the place of the last .*hobli/,
+    );
     // Counted from a new start of the app: the twenty of the first flow are not among them.
     expect(summary).toMatch(/- measure-form \(\d+ s\): .* entered a family of five 10 times/);
     expect(summary).toContain('| add_household | 10 | 412 |\n| step | 40 | 95 |\n| save | 10 |');
@@ -474,7 +484,7 @@ describe('the driver, with a phone that is played', () => {
     expect(told.slice(0, restart).at(-1)).toMatch(/^cat/);
     expect(told.slice(0, restart).at(-2)).toBe('am force-stop org.example.app');
     expect(told.slice(restart)).toContain('maestro holds 20');
-    expect(started(told, 'save')).toHaveLength(22);
+    expect(started(told, 'save')).toHaveLength(26);
     // Maestro is ended after half an hour, and twenty households take as long.
     const runs = [1, 2].map((one) =>
       readFileSync(path.join(folder, 'out', `core-form-offline-20-${one}.yaml`), 'utf8'),
@@ -588,11 +598,12 @@ describe('the driver, with a phone that is played', () => {
     const jobs = readFileSync(path.join(ROOT, '.github/workflows/phone.yml'), 'utf8');
     const [, named = ''] = /part: form-drafts\n +flows: (.*)\n/.exec(jobs) ?? [];
     // Those that run where none is named, and the one of the oldest Android.
-    const others = 'core-form-offline-20|enrol-five|checks-on-screen|measure-form|double-tap-save';
+    const others = [
+      ...['core-form-offline-20', 'enrol-five', 'checks-on-screen', 'place-step', 'measure-form'],
+      ...['double-tap-save', 'kill-during-save', 'enrol-five-small'],
+    ];
     const [, all] = /\[([\w|-]+) \.\.\.\]/.exec(run(['no-such-flow']).stderr) ?? [];
-    expect(all?.split('|').sort()).toEqual(
-      [...others.split('|'), 'kill-during-save', 'enrol-five-small', ...named.split(' ')].sort(),
-    );
+    expect(all?.split('|').sort()).toEqual([...others, ...named.split(' ')].sort());
     expect(jobs).toContain('form enrol-five-small');
   });
 
@@ -603,13 +614,15 @@ describe('the driver, with a phone that is played', () => {
     ['enrol-five', 'nothing is preset', /FAILED: Command failed/],
     ['enrol-five-small', 'nothing is preset', /FAILED: Command failed/],
     ['checks-on-screen', 'a flag is missing', /FAILED: the saved bytes say: head_under_18, same/],
+    ['place-step', 'no hobli comes', /FAILED: Command failed/],
+    ['place-step', 'half a place is saved', /FAILED: Command failed/],
     ['measure-form', 'measuring stops', /FAILED: entered: 3 of 10/],
     ['decline', 'stores a no', /FAILED: 1 held, 1 verified, drafts: none; not 0/],
     ['decline', 'the search is blind', /FAILED: the search does not find what was typed/],
     ['decline', 'the words stay', /FAILED: what was typed still stands in 2 places/],
     ['decline', 'the refused form stays', /FAILED: 0 held, 0 verified, drafts: household; not 0/],
     ['decline', 'a no is not counted', /FAILED: counted as not agreeing: nobody/],
-    ['decline', 'a no is counted elsewhere', /FAILED: counted in another-village, not in 33d4a091/],
+    ['decline', 'a no is counted elsewhere', /FAILED: counted in another-village, not in 747eda1c/],
     ['kill-each-step', 'nothing is written in peace', /FAILED: consent_contact took no other/],
     ['kill-each-step', 'the form was not all there', /FAILED: the form opened at "consent /],
     ['kill-each-step', 'its question is out of sight', /FAILED: "field-consent_contact" was not/],

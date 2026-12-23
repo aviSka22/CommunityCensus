@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { VERSION_1, VERSION_2 } from '@/services/form-engine/testing';
+import { placeOf } from '@/services/places/place';
 import { BINA } from '@/services/record-store/testing';
 import { isFormatOne } from '@/services/record-store/testing-format';
 import { RecordStoreError, type RecordStore } from '@/services/record-store/store';
@@ -12,6 +13,7 @@ import {
   appOn,
   familyOf,
   fillUpTo,
+  HALF_THERE,
   HERE,
   lastSaved,
   openNewest,
@@ -53,7 +55,7 @@ describe('a household from the first question to the tick', () => {
     expect(content).toMatchObject({
       form_version: 1,
       consent: { at: '2027-03-08T05:46:03Z', notice_version: 1 },
-      place: HERE,
+      place: placeOf(HERE),
       flags: [],
       location: { reason: 'rule_off' },
       at_home: 'yes',
@@ -169,7 +171,7 @@ describe('a household from the first question to the tick', () => {
     expect(during).toEqual({ ...before, stage: 'saving' });
     expect(flow.state()).toMatchObject({ stage: 'saved', trouble: null });
     const { answers, at_home: atHome, place } = await lastSaved(store);
-    expect([answers['land'], atHome, place]).toEqual([null, 'yes', HERE]);
+    expect([answers['land'], atHome, place]).toEqual([null, 'yes', placeOf(HERE)]);
 
     await flow.startNew();
     flow.meetAt('yes');
@@ -468,11 +470,11 @@ describe('what the member is led to', () => {
     expect((await store.listDrafts())[0]?.place).toBeNull();
     flow.choosePlace(HERE);
     await flow.next();
-    expect((await store.listDrafts())[0]?.place).toEqual(HERE);
+    expect((await store.listDrafts())[0]?.place).toEqual(placeOf(HERE));
     // A new place that is only half chosen is no place, and the old one does not stand in for it.
     flow.back();
     await quiet();
-    flow.choosePlace(null);
+    flow.choosePlace(HALF_THERE);
     await flow.next();
     expect(problemsOf(flow)).toEqual([['place', null, 'mandatory_missing']]);
   });
@@ -883,7 +885,7 @@ describe('another member on the same phone', () => {
           flow.change('consent', 'consent_count');
           flow.answer('consent_count', 'no');
           await flow.next();
-          await flow.decline(HERE.village_id);
+          await flow.decline(HERE.id);
         },
       ],
       [
@@ -931,7 +933,7 @@ describe('another member on the same phone', () => {
         await fillUpTo(app, 'consent');
         app.flow.answer('consent_count', 'no');
         await app.flow.next();
-        await app.flow.decline(HERE.village_id);
+        await app.flow.decline(HERE.id);
         expect(app.flow.state().isDeclined).toBe(true);
       },
     ],

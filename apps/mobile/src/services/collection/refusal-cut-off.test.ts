@@ -49,7 +49,7 @@ it('a refusal that the end of the app cuts off leads back to the notice, or to n
       step += 1;
       if (step === at) phone.kill();
     };
-    void flow.next().then(() => flow.decline(HERE.village_id));
+    void flow.next().then(() => flow.decline(HERE.id));
     await quiet();
     phone.fault = () => undefined;
     return { steps: step + 1, later: await openedAgain(phone) };
@@ -67,7 +67,7 @@ it('a refusal on a phone that could not erase leads back to the notice', async (
   const { flow } = await refusedAtReview(phone);
   phone.fault = failing(/INSERT|UPDATE|DELETE/, 10);
   await flow.next();
-  await flow.decline(HERE.village_id);
+  await flow.decline(HERE.id);
   expect(flow.state().trouble?.at).toBe('decline');
   // The member was told, goes back to the notice and leaves from there.
   flow.back();
@@ -86,7 +86,7 @@ it.each(['asked', 'confirmed'])(
     const other = await appOn(phone, BINA);
     if (when === 'confirmed') {
       await flow.next();
-      void flow.decline(HERE.village_id);
+      void flow.decline(HERE.id);
     } else void flow.next();
     world.store = other.store;
     flow.followMember();

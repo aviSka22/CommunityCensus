@@ -50,7 +50,7 @@ describe('the search for the family that did not agree', () => {
       while (app.flow.state().page !== 'consent') await new Promise(setImmediate);
       app.flow.answer('consent_count', 'no');
       await app.flow.next();
-      await app.flow.decline(HERE.village_id);
+      await app.flow.decline(HERE.id);
       expect(app.flow.state()).toMatchObject({ stage: 'closed', isDeclined: true });
       expect(await search()).toMatchObject({ 'search-hits': '0' });
       await app.flow.close();

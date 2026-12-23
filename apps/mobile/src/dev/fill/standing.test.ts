@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { appOn, THERE } from '@/services/collection/testing';
+import { appOn, HALF_THERE, THERE, villageAt } from '@/services/collection/testing';
 import type { Page } from '@/services/collection';
 import { PhoneFolder } from '@/storage/node/phone';
 
@@ -24,15 +24,21 @@ describe('a short hash', () => {
 
 describe('where a form stands', () => {
   const words = (line: string) => line.split(' ');
+  /** An app whose list of places has the village of the family, and another one. */
+  async function started(phone: PhoneFolder) {
+    const app = await appOn(phone);
+    app.world.villages = [villageAt(FAMILY_OF_FIVE.place, 3), THERE];
+    return app;
+  }
 
   /** Fills the form, gives one answer another value, and says where it opened again after each. */
   async function reopened(until: Page, at: string | undefined, act: (app: App) => unknown) {
     const phone = new PhoneFolder();
-    const first = await appOn(phone);
-    expect(await fillForm(first.flow, FAMILY_OF_FIVE, { until, at })).toBe('filled');
-    const given = everythingIn(first.flow.state());
+    const { flow, places } = await started(phone);
+    expect(await fillForm(flow, places, FAMILY_OF_FIVE, { until, at })).toBe('filled');
+    const given = everythingIn(flow.state());
     const again = async () => {
-      const app = await appOn(phone);
+      const app = await started(phone);
       const [draft] = await app.store.listDrafts();
       await app.flow.resume(draft?.recordId ?? '');
       return app;
@@ -43,7 +49,9 @@ describe('where a form stands', () => {
     expect(stood[3]).toBe(given);
     await act(before);
     await before.flow.tryAgain();
+    const now = everythingIn(before.flow.state());
     const after = words(standingOf((await again()).flow.state()));
+    expect(after[3]).toBe(now);
     return { stood, after };
   }
   type App = Awaited<ReturnType<typeof appOn>>;
@@ -53,6 +61,8 @@ describe('where a form stands', () => {
   it.each<[Page, string | undefined, readonly [string, string], (app: App) => unknown]>([
     ['consent', 'consent_contact', ['consent_contact', '-'], answer('consent_contact', 'no')],
     ['place', undefined, ['place', '-'], ({ flow }) => flow.choosePlace(THERE)],
+    // On the way to another village there is none yet.
+    ['place', undefined, ['place', '-'], ({ flow }) => flow.choosePlace(HALF_THERE)],
     ['household', 'mobile', ['mobile', '-'], answer('mobile', '0912345678')],
     [
       'members',
@@ -84,6 +94,7 @@ describe('where a form stands', () => {
     const changes: readonly ((app: App) => unknown)[] = [
       ({ flow }) => flow.answer('land', 'none'),
       ({ flow }) => flow.choosePlace(THERE),
+      ({ flow }) => flow.choosePlace(HALF_THERE),
       ({ flow }) => flow.meetAt('no'),
       (app) => app.flow.answer('work', 'home', lastPerson(app)),
       ({ flow }) => flow.answer('marital_status', 'widowed', flow.state().persons[0]?.id ?? null),

@@ -46,13 +46,14 @@ function MarkedRow({
       style={[
         styles.row,
         { backgroundColor: color.background, borderColor: marked ? color.brand : color.border },
-        stacks && styles.closeRow,
+        (stacks || detail !== undefined) && styles.closeRow,
       ]}
     >
       <View style={[styles.inside, stacks && styles.closeInside]}>
         <Icon name={marked ? marks.on : marks.off} tone={marked ? 'brand' : 'textSecondary'} />
         <View style={styles.words}>
-          <AppText words={words} role="question" />
+          {/* A place: at 200 percent its longest Kannada name just fits the smallest phone so. */}
+          <AppText words={words} role={stacks && detail !== undefined ? 'label' : 'question'} />
           {detail === undefined ? null : <AppText words={detail} tone="textSecondary" />}
         </View>
       </View>
@@ -162,8 +163,9 @@ const styles = StyleSheet.create({
     borderRadius: shape.radius,
   },
   inside: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  // The largest text needs the width: a word that does not fit on a line is broken.
+  // The largest text needs the width, and so do the names of places, which are longer than any
+  // other word of the app: a word that does not fit on a line is broken.
   closeRow: { paddingHorizontal: space.sm },
-  closeInside: { gap: space.sm },
+  closeInside: { gap: space.xs },
   words: { flex: 1 },
 });

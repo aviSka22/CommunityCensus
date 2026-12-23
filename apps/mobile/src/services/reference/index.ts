@@ -1,18 +1,24 @@
 import { server } from '@/services/auth';
 import { localStore } from '@/services/local-store';
+import { places } from '@/services/places/app-places';
 import { sender } from '@/services/sending';
 
 import { createFormsFetch, type Fetched } from './forms';
 import { startOnOpen } from './on-open';
+import { createPlacesFetch } from './places';
 
 /** The versions of the form that this phone does not have yet. */
 export const fetchForms = (): Promise<Fetched> => createFormsFetch({ server, open: localStore })();
 
+/** The places that this phone does not have yet. */
+export const fetchPlaces = (): Promise<Fetched> =>
+  createPlacesFetch({ server, open: localStore, places })();
+
 /**
- * What is asked of the server when a member's file has been opened, in this order. S14 adds its
- * lists, and S17 takes them all into the check-in.
+ * What is asked of the server when a member's file has been opened, in this order. S17 takes them
+ * all into the check-in.
  */
-const FETCHES = [fetchForms];
+const FETCHES = [fetchForms, fetchPlaces];
 
 /** The app's one start of these questions. It takes its parts when it is called, not before. */
 export const reference = {

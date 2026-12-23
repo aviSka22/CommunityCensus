@@ -1,20 +1,13 @@
 """The form versions that a phone has not seen yet."""
 
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import Query, Request
-from pydantic import (
-    AwareDatetime,
-    BaseModel,
-    Field,
-    ValidationError,
-    ValidatorFunctionWrapHandler,
-    WrapValidator,
-)
+from pydantic import AwareDatetime, BaseModel, Field
 
-from app.core.errors import ApiError, ErrorResponse
-from app.core.routes import Db, declare, gated_router
+from app.core.errors import ErrorResponse
+from app.core.routes import OR_BAD_MARKER, Db, declare, gated_router
 from app.core.settings import KEYS
 from app.modules.forms.versions import changes_since
 
@@ -23,19 +16,10 @@ router = gated_router("/reference", "reference")
 _PAGE = KEYS["forms_page_size"]
 
 
-def _or_bad_marker(value: Any, as_number: ValidatorFunctionWrapHandler) -> int:  # noqa: ANN401
-    """The phone starts again from 0 on this code, whatever was wrong with the number."""
-    try:
-        marker: int = as_number(value)
-    except ValidationError:
-        raise ApiError("bad_marker") from None
-    return marker
-
-
 type Marker = Annotated[
     int,
     Field(ge=0),
-    WrapValidator(_or_bad_marker),
+    OR_BAD_MARKER,
     Query(description="The marker of the last answer that the phone has stored whole"),
 ]
 

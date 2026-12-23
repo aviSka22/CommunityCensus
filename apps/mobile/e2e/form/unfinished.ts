@@ -20,12 +20,11 @@ function countedIn(before: Tally, now: Tally): string {
 /** No at once, and No when a name and a number stand in the form already. */
 export const decline: Check = async ({ appId, maestro }) => {
   const [one] = HOUSEHOLDS;
-  if (one === undefined) throw new Error('no household');
   const { village_id: village } = one.place;
   const before = await storedNow(appId);
   const { records } = before;
   // Where nothing was saved yet the phone knows no village, and one is chosen.
-  maestro(refusedAtOnce(one, records));
+  maestro(refusedAtOnce(one, records, TEXTS));
   const first = await storedNow(appId);
   mustHold(records, first);
   countedIn(before.declined, first.declined);
@@ -33,7 +32,7 @@ export const decline: Check = async ({ appId, maestro }) => {
   maestro(withTheMarker(one, TEXTS));
   const typed = await searchedNow(appId);
   if (typed === 0) throw new Error('the search does not find what was typed');
-  maestro(refusedAfterAll(one));
+  maestro(refusedAfterAll(one, TEXTS));
   const left = await searchedNow(appId);
   if (left !== 0) throw new Error(`what was typed still stands in ${left} places`);
   const second = await storedNow(appId);

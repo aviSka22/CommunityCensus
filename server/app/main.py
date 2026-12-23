@@ -10,6 +10,7 @@ from fastapi.routing import APIRoute
 from sqlalchemy import Engine
 
 from app.core import health
+from app.core.areas import routes as places
 from app.core.config import Settings, load_settings
 from app.core.db import checks, make_engine
 from app.core.errors import ErrorResponse, install_error_handlers
@@ -48,7 +49,9 @@ def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
         dependencies=[Depends(declare_client_headers)],
         responses=_ANY_ROUTE_ANSWERS,
     )
-    for module in (health.router, signin.router, forms.router, sync.router, *extra):
+    for module in (
+        health.router, signin.router, forms.router, places.router, sync.router, *extra
+    ):  # fmt: skip
         router.include_router(module)
     return router
 

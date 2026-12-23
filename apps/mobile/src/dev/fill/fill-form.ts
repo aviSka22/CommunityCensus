@@ -1,5 +1,7 @@
 import type { Collection, Page } from '@/services/collection';
 import { isBehind, pageOf } from '@/services/collection/pages';
+import { placeOf } from '@/services/places/place';
+import type { Places } from '@/services/places/types';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
 
@@ -80,9 +82,13 @@ export interface Left {
   readonly isNew?: boolean;
 }
 
-/** Gives every answer of a household as a member does, page by page. */
+/**
+ * Gives every answer of a household as a member does, page by page. Its village is one of the list
+ * that the app of this checkout carries.
+ */
 export async function fillForm(
   form: Collection,
+  places: Pick<Places, 'get'>,
   household: GivenHousehold,
   { until = 'review', at, isNew = false }: Left = {},
 ): Promise<Filled> {
@@ -100,7 +106,7 @@ export async function fillForm(
       now.stage === 'form' &&
       now.page === until &&
       now.atHome === atHome &&
-      (!isOver('place') || isSame(now.place ?? {}, place)) &&
+      (!isOver('place') || isSame(placeOf(now.place) ?? {}, place)) &&
       isSame(given, asked) &&
       (!isOver('members') || isThisFamily(now.persons, household)) &&
       (!isOver('respondent') || respondent === now.persons[0]?.id)
@@ -117,11 +123,13 @@ export async function fillForm(
       if (answer !== null) form.answer(code, answer, person);
     }
   };
+  const village = await places.get(place.village_id);
+  if (village === null) return 'other';
   /** The other pages ask nothing that must be answered: who is answering stands there already. */
   const on: Partial<Record<Page, () => void>> = {
     meeting: () => form.meetAt(atHome),
     consent: () => give({ consent_count, consent_contact }),
-    place: () => form.choosePlace(place),
+    place: () => form.choosePlace(village),
     household: () => give(ofTheFamily),
     members() {
       form.setPeople(people.length);

@@ -25,7 +25,8 @@ export function createCollection(parts: CollectionParts): Collection {
   const { timing, lookups } = parts;
   const desk = createDesk(parts);
   const { state, set, settle } = desk;
-  const { isOpening, again: openAgain, ...opening } = createOpening(desk);
+  const { begin: beginWhere, readAgain, ...where } = createWhere(desk);
+  const { isOpening, again: openAgain, ...opening } = createOpening(desk, beginWhere);
   const { ask: askVillage, turnBack, again: declineAgain, decline } = createDeclining(desk);
   const { afterChange, stopAt, pass, ...reviewing } = createReviewing(desk);
 
@@ -76,7 +77,7 @@ export function createCollection(parts: CollectionParts): Collection {
     },
 
     ...opening,
-    ...createWhere(desk),
+    ...where,
     ...createAnswering(desk),
     ...createMembers(desk),
     ...reviewing,
@@ -86,13 +87,13 @@ export function createCollection(parts: CollectionParts): Collection {
       const { form } = desk;
       if (form === null || !desk.isOpen() || desk.isBusy()) return;
       pass(passed);
-      const { page, place, isChanging } = state();
+      const { page, isChanging } = state();
       const problems = problemsOn(page, state(), lookups);
       if (problems.length > 0) return stopAt(page, problems, isChanging);
       if (page === 'consent' && isRefused(state())) return askVillage();
       await desk.alone(async () => {
         // The remembered place counts from here: the member has seen it and went on.
-        if (page === 'place' && place !== null) keepPlace(desk, place);
+        if (page === 'place') keepPlace(desk);
         if (!isChanging) return moveTo(neighbours(page, state()).after, null, false);
         const { page: led, look } = afterChange();
         return moveTo(led, look, led !== 'review');
@@ -114,7 +115,10 @@ export function createCollection(parts: CollectionParts): Collection {
       if (at === 'start' || at === 'drafts' || at === 'discard') await openAgain();
       else if (at === 'decline') await declineAgain();
       else if (at === 'save') await reviewing.save();
-      else await settle();
+      else {
+        await settle();
+        await readAgain();
+      }
     },
 
     close: () => desk.alone(close),

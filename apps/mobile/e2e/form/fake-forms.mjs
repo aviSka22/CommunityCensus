@@ -1,6 +1,10 @@
 /** The unfinished forms of the played phone: what is given in them, and what stands on their pages. */
 import { fault, phone } from './fake-phone.mjs';
 
+/** Where the family of five lives, and another village of the same taluk. */
+const HAVALAGIRI = '747eda1c-2563-46a4-b59a-1c75f6b24cc6';
+const HALE_HALASINAHALLI = 'b10b22d5-078f-4e1a-9220-5efa28eabdd7';
+
 /**
  * What stands on the page of each question, from the top, one layer over the other, and what a tap
  * there does: it leads `on` to the next layer, gives the family's own answer or the `other` one, or
@@ -13,14 +17,13 @@ const PAGES = {
       ...[['field-consent_contact'], ['choice-yes', 'given'], ['choice-no', 'other']],
     ],
   ],
+  // The list of a whole taluk has neither village in sight, before one is found by its name.
   place: [
-    [['change-place', 'on']],
     [['place-village', 'on']],
-    [
-      ['picker-list'],
-      ['choice-33d4a091-b1ad-5dd1-9047-7458ea6b9536', 'given'],
-      ['choice-2ec552bd-9b24-5d69-988d-ca8b1d4fb0e6', 'other'],
-    ],
+    [['picker-search', 'on'], ['picker-list']],
+    [['picker-search'], ['picker-list']],
+    [['picker-search'], ['picker-list'], [`choice-${HAVALAGIRI}`, 'given']],
+    [['picker-search'], ['picker-list'], [`choice-${HALE_HALASINAHALLI}`, 'other']],
   ],
   mobile: [[['field-mobile', 'on']], [['field-mobile']]],
   marital_status: [
@@ -35,8 +38,15 @@ const PAGES = {
   ],
   '-': [[['save', 'save']]],
 };
-/** A key is worth something only where the other answer stands: a tenth digit, or none. */
-const KEYS = { 'text 4': ['other', 'given'], 'keyevent KEYCODE_DEL': ['given', 'other'] };
+/**
+ * Keys do something only `at` the layer whose field was tapped. The tenth digit is an answer where
+ * the other one stands, and to take it away is one where it stands itself. The name of a village
+ * leads to the layer that has it.
+ */
+const KEYS = {
+  mobile: { at: 1, 'text 4': ['other', 'given'], 'keyevent KEYCODE_DEL': ['given', 'other'] },
+  place: { at: 2, 'text Havalagiri': 3, 'text Hale%sHalasinahalli': 4 },
+};
 
 const inWords = ({ answers, rest }, without) => {
   const given = Object.entries(answers).filter(([code]) => code !== without);
@@ -104,17 +114,23 @@ function answer(which) {
   draft.written += 1;
 }
 
+function type(words) {
+  const [draft] = phone.drafts;
+  const { at, [words]: does } = KEYS[draft?.question] ?? {};
+  if (phone.layer !== at || does === undefined) return;
+  if (Number.isInteger(does)) phone.layer = does;
+  else answer(draft.answers[draft.question] === does[0] ? does[1] : 'spoil');
+}
+
 /** One command of `input`. */
 export function perform(words) {
   const [, y] = /^tap \d+ (\d+)$/.exec(words) ?? [];
-  if (y !== undefined) {
-    const [, does] = inSight()[(Number(y) - FIRST_ROW) / ROW] ?? [];
-    if (does === 'on') phone.layer += 1;
-    else if (does === 'save') save();
-    else if (does !== undefined) answer(does);
-  } else if (words in KEYS && phone.layer === 1) {
-    const [from, to] = KEYS[words];
-    const { answers, question } = phone.drafts[0];
-    answer(answers[question] === from ? to : 'spoil');
+  if (y === undefined) {
+    type(words);
+    return;
   }
+  const [, does] = inSight()[(Number(y) - FIRST_ROW) / ROW] ?? [];
+  if (does === 'on') phone.layer += 1;
+  else if (does === 'save') save();
+  else if (does !== undefined) answer(does);
 }

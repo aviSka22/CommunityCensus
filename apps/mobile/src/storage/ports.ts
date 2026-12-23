@@ -47,6 +47,14 @@ export interface FileSystem {
   freeBytes(): number;
 }
 
+/** A database that comes with the app itself. */
+export interface CarriedFile {
+  /** Another one for every other content. */
+  readonly mark: string;
+  /** Puts a copy of it into the folder, under a name that is free there. */
+  copyTo(name: string): Promise<void>;
+}
+
 export interface Clock {
   now(): Date;
 }

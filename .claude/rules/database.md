@@ -4,6 +4,10 @@ paths:
   - "server/app/core/db/**/*"
   - "server/app/modules/ledger/**/*"
   - "server/app/core/register/**/*"
+  - "server/app/core/areas/**/*"
+  - "server/app/core/place_files/**/*"
+  - "tools/load-places/**/*"
+  - "data/reference/places/**/*"
   - "docs/data-dictionary.md"
   - "docs/architecture/data-model.md"
 ---
@@ -62,6 +66,8 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 - **Commands** (S02), from `server/`: `python -m migrations bootstrap` once for each database with its admin account, then `python -m migrations`, which refuses every login but `census_release`. In development `tools/dev/db-prepare` does both.
 - **A new revision** (S02): SQL in `migrations/versions/NNNN_name.py`; every right beyond SELECT and INSERT for `census_app` is granted in it, because the default gives only those two; its table goes into `docs/data-dictionary.md`; `python -m migrations.frozen --add` writes its line in `versions.lock`. A table that only gains rows also gets the trigger `refuse_change()`.
 - **Error codes of our own triggers** (S02): `CC001` append-only, `CC002` ledger head, `CC003` erasure not available, `CC004` a state that never goes back (S10).
+- **A table of which only some columns change** (S10, S14) has the trigger `keep_fixed_columns('<column>', ...)` with those columns, and the same ones in its grant. The trigger holds for the release login too. So a revision that adds a column to such a table names it in the trigger, or nobody can fill it.
 - **Writing** (S02): a block `with transaction(engine) as db:`, or the request's own session, which the gate commits. Slow work first, `append` last. Its caller never touches `ledger_head`; S17's epoch change goes through the ledger service too, because the trigger allows a new epoch only together with the next number.
 - **A job** (S02): a function that takes a `JobRun`, one line in `app/worker/jobs/__init__.py`, and for a repeated one a row in `job_schedule`. It must be safe to run twice. It fails with `JobError("a_code")`.
 - **An adjustable number** (S02): one line in `app/core/settings/keys.py` and a seed row in a new revision. Read it with `config.integer("key")`; it is at most 60 seconds old.
+- **The places** (S14) come from the files in `data/reference/places/` alone (its README has the formats and the steps of a change), and only `app/core/areas/loader.py` writes them. In order: `tools/load-places/stamp`, `check`, commit, then `load <list>` for each server (`entry places load <list>` in the image). `load-base` gives a new database the state, the districts and the taluks. A place is retired, never deleted, and one that moves is a new place. An ID in `area-ids.csv` never changes. A load is refused when it holds a change of which phones would never hear, or when a row of the loaded list is missing from the files.

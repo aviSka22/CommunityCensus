@@ -18,11 +18,11 @@ import {
   type Page,
 } from '@/services/collection';
 import { buildView, type Question, type SoftProblem } from '@/services/form-engine';
+import { placeLine, placeOf } from '@/services/places/place';
 
 import { nameWords, useFamilyWords } from './family-words';
 import { FormPage } from './FormPage';
 import { metWords } from './Meeting';
-import { placeLine } from './Place';
 import type { StepProps } from './StepPage';
 
 interface GroupProps {
@@ -94,7 +94,11 @@ const Lines = memo(function Lines({ flow, look, ...form }: LinesProps) {
         />
         <ReviewRow
           question="review.lives"
-          answer={place === null ? 'glossary.not_answered' : { text: placeLine(place, language) }}
+          answer={
+            place === null || placeOf(place) === null
+              ? 'glossary.not_answered'
+              : { text: placeLine(place, language) }
+          }
           onChange={() => flow.change('place', PLACE)}
           testID="review-place"
         />

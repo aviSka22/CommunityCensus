@@ -59,17 +59,20 @@ function errorOf(
   return { what, keptSafe };
 }
 
+/** What stands where a village is asked for, while the list of places cannot be opened. */
+const UNREAD = { what: 'place.not_opened', keptSafe: 'place.not_opened_safe' } as const;
+
 /** What stands around every page: the way back, and what loads or went wrong. */
 export function aroundStep(
-  { form: { stage, page, trouble }, flow, offline }: PageProps<never>,
+  { form: { stage, page, trouble, isPlaceUnread }, flow, offline }: PageProps<never>,
   title: Words = 'home.add',
 ): Pick<ScreenStatesProps, 'state' | 'error' | 'offline' | 'top'> {
+  const isUnread =
+    isPlaceUnread && (stage === 'declining' || (stage === 'form' && page === 'place'));
+  const error = trouble !== null ? errorOf(trouble, page) : isUnread ? UNREAD : null;
   return {
-    state: trouble !== null ? 'error' : stage === 'opening' ? 'loading' : 'ready',
-    error:
-      trouble === null
-        ? undefined
-        : { ...errorOf(trouble, page), onRetry: () => void flow.tryAgain() },
+    state: error !== null ? 'error' : stage === 'opening' ? 'loading' : 'ready',
+    error: error === null ? undefined : { ...error, onRetry: () => void flow.tryAgain() },
     offline,
     top: <TopBar title={title} onBack={flow.back} />,
   };
@@ -92,13 +95,13 @@ export function useHelp() {
   };
 }
 
-export interface StepPageProps extends StepProps {
+export interface StepPageProps extends StepProps, Pick<ScreenStatesProps, 'loadingRows'> {
   readonly title: Words;
   readonly children: ReactNode;
 }
 
 /** The frame of a page that asks no question of the form itself. Next is never switched off. */
-export function StepPage({ title, children, ...props }: StepPageProps) {
+export function StepPage({ title, loadingRows, children, ...props }: StepPageProps) {
   const { form, flow } = props;
   const around = aroundStep(props);
   const { onHelp, sheet } = useHelp();
@@ -109,6 +112,7 @@ export function StepPage({ title, children, ...props }: StepPageProps) {
     <>
       <ScreenStates
         {...around}
+        loadingRows={loadingRows}
         action={around.state === 'error' ? undefined : next}
         testID={`step-${form.page}`}
       >

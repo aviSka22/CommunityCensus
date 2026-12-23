@@ -19,20 +19,20 @@ export interface ChosenFieldProps {
 
 /** Says what is chosen, and opens the list that it is chosen from. */
 export function ChosenField({ label, chosen, onPress, testID }: ChosenFieldProps) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const spoken = useSpoken();
   return (
     <AppPressable
       name={spoken(label, chosen)}
       onPress={onceForTwo(onPress, ANYWHERE)}
       testID={testID}
-      style={[styles.field, { borderColor: color.border }]}
+      style={[styles.field, { borderColor: color.border }, stacks && styles.closeField]}
     >
       <View style={styles.inside}>
         <View style={styles.words}>
           <AppText
             words={chosen ?? 'picker.choose'}
-            role="question"
+            role={stacks ? 'label' : 'question'}
             tone={chosen === undefined ? 'textSecondary' : 'text'}
           />
         </View>
@@ -50,6 +50,8 @@ const styles = StyleSheet.create({
     borderWidth: shape.border,
     borderRadius: shape.radius,
   },
-  inside: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // As in a row of the list: at 200 percent the longest Kannada name of a taluk needs the width.
+  closeField: { paddingHorizontal: space.sm },
+  inside: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   words: { flex: 1 },
 });

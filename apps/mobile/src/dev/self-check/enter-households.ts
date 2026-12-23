@@ -1,6 +1,7 @@
 import type { Collection } from '@/services/collection';
 import { appForm } from '@/services/collection/app-form';
 import { localStore } from '@/services/local-store';
+import { places } from '@/services/places/app-places';
 
 import { fillForm, givenHousehold, HOUSEHOLDS_GIVEN, type GivenHousehold } from '../fill/fill-form';
 
@@ -25,7 +26,7 @@ async function reasonNotTo(): Promise<Stop | null> {
 
 /** One household, from the first answer to the tick. */
 async function enter(form: Collection, household: GivenHousehold): Promise<Stop | null> {
-  const isFilled = (await fillForm(form, household)) === 'filled';
+  const isFilled = (await fillForm(form, places, household)) === 'filled';
   if (isFilled) await form.save();
   const isSaved = form.state().stage === 'saved';
   await form.close();

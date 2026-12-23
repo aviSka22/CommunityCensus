@@ -1,0 +1,12 @@
+# From a line of Review to the page PAGE, where its question can be answered again.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'review-${CODE}'
+- tapOn:
+    id: 'review-${CODE}'
+- extendedWaitUntil:
+    visible:
+      id: 'step-${PAGE}'
+    timeout: 10000

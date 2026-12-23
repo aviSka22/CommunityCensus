@@ -18,20 +18,18 @@ import { useFormat, useLanguage, useSpoken, type Words } from '@/i18n';
 import type { DraftLine } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
 
-import { placeLine } from './Place';
 import { aroundStep, type PageProps } from './StepPage';
 
 /** What a family is called where it must not be taken for another one: also without a name yet. */
 export function useDraftName() {
   const language = useLanguage();
   const format = useFormat();
-  return ({ headName, place, startedAt }: DraftLine): Exclude<Words, string> => {
+  return ({ headName, village, startedAt }: DraftLine): Exclude<Words, string> => {
     if (headName !== null) return { text: headName };
     const when = format.dateTime(new Date(startedAt));
-    const village = place === null ? '' : placeLine(place, language, ['village']);
-    return village === ''
+    return village === null
       ? { key: 'drafts.nameless', values: { when } }
-      : { key: 'drafts.unnamed', values: { village, when } };
+      : { key: 'drafts.unnamed', values: { village: village[language], when } };
   };
 }
 
@@ -77,13 +75,12 @@ interface DraftCardProps {
   readonly onDiscard: () => void;
 }
 function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
-  const { headName, place, changedAt, step, isOld, canOpen, canDiscard } = draft;
+  const { headName, village, changedAt, step, isOld, canOpen, canDiscard } = draft;
   const { stacks } = useAppearance();
   const language = useLanguage();
   const format = useFormat();
   const spoken = useSpoken();
   const name = useDraftName()(draft);
-  const village = place === null ? '' : placeLine(place, language, ['village']);
   return (
     <Card testID={`draft-${number}`}>
       <AppText
@@ -92,7 +89,7 @@ function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
         role={stacks ? 'labelStrong' : 'heading'}
         header
       />
-      {village === '' ? null : <AppText words={{ text: village }} />}
+      {village === null ? null : <AppText words={{ text: village[language] }} />}
       <AppText
         words={{ key: 'drafts.changed', values: { when: format.dateTime(new Date(changedAt)) } }}
         tone="textSecondary"
