@@ -18,7 +18,11 @@ export interface SendingParts {
   readonly through?: (send: Transport['send']) => Transport['send'];
 }
 
-const NUMBERS: Readonly<Record<string, string>> = { [ANNA]: ANNAS_NUMBER, [BINA]: BINAS_NUMBER };
+/** What each of them signs in with. */
+export const NUMBERS: Readonly<Record<string, string>> = {
+  [ANNA]: ANNAS_NUMBER,
+  [BINA]: BINAS_NUMBER,
+};
 const HALF_A_DAY = 12 * 60 * 60;
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
