@@ -86,9 +86,15 @@ it('Saved counts every household of the member, wherever each one is on its way'
 
 it('a refusal never erases the change of a household that is saved', async () => {
   const { member, store } = await openStoreOn(new PhoneFolder());
-  const { recordId } = await store.createDraft(1, 'consent');
+  const recordId = 'c0c0c0c0-0000-4000-8000-000000000001';
   // No screen of this build begins a change yet.
-  await member.database.write((transaction) => transaction.run('UPDATE draft SET base_rev = 1'));
+  await member.database.write((transaction) =>
+    transaction.run(
+      `INSERT INTO draft (record_id, base_rev, form_version, step, answers, created_at, updated_at)
+       VALUES (?, 1, 1, 'review', '{"answers":{},"persons":[],"atHome":null}', 't', 't')`,
+      recordId,
+    ),
+  );
   const refused = { trouble: 'has_saved_revision' };
   await expect(store.decline(recordId, PLACE.village_id)).rejects.toMatchObject(refused);
   expect(await store.listDrafts()).toMatchObject([{ recordId }]);
