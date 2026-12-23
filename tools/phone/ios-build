@@ -3,14 +3,26 @@
 # ADR-0028, and no Apple account.
 #
 #   tools/phone/ios-build preview 'iPhone 17' out/ios
+#   tools/phone/ios-build preview 'iPhone 17' out/ios quick
 #
 # Writes <out>/<variant>.app. API_BASE_URL and RECEIPT_PUBLIC_KEYS go into it, as for Android.
+#
+# With the word "quick" the app is for the flows of one run on this Mac: the same code, but for the
+# Mac's own processor only, which is the one that its simulator runs, and without debug symbols.
+# A build that is kept (tools/phone/phase-build) is never a quick one.
 set -euo pipefail
 variant="$1"
 device="$2"
 out="$(mkdir -p "$3" && cd "$3" && pwd)"
+quick="${4:-}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-readonly variant device out root
+readonly variant device out quick root
+
+# Signed for this machine only ("-"): without any signature the key store refuses every write.
+settings=(CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO)
+if [[ "$quick" == quick ]]; then
+  settings+=(ARCHS="$(uname -m)" GCC_GENERATE_DEBUGGING_SYMBOLS=NO)
+fi
 
 cd "$root/apps/mobile"
 export APP_VARIANT="$variant" NODE_ENV=production
@@ -18,11 +30,9 @@ rm -rf ios
 node_modules/.bin/expo prebuild --platform ios --no-install
 (cd ios && pod install)
 
-# Signed for this machine only ("-"): without any signature the key store refuses every write.
 workspace="$(basename ios/*.xcworkspace)"
 xcodebuild -workspace "ios/$workspace" -scheme "${workspace%.xcworkspace}" \
   -configuration Release -sdk iphonesimulator -destination "platform=iOS Simulator,name=$device" \
-  -derivedDataPath "$out/build" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES \
-  CODE_SIGNING_REQUIRED=NO -quiet build
+  -derivedDataPath "$out/build" "${settings[@]}" -quiet build
 rm -rf "$out/$variant.app"
 cp -R "$out"/build/Build/Products/Release-iphonesimulator/*.app "$out/$variant.app"

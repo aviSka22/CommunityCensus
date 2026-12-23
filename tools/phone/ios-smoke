@@ -21,12 +21,14 @@ readonly device out server part root
 readonly app_id=org.example.communitycensus.preview
 
 # A new simulator takes minutes to set itself up. It does so while the app is built.
-xcrun simctl boot "$device" || true
+xcrun simctl boot "$device" &
+booting=$!
 export API_BASE_URL=https://localhost:8443 TEST_AUTHORITY="$server/authority.pem"
 RECEIPT_PUBLIC_KEYS="[$(<"$server/receipt-public.json")]"
 export RECEIPT_PUBLIC_KEYS
-"$root/tools/phone/ios-build" preview "$device" "$out"
+"$root/tools/phone/ios-build" preview "$device" "$out" quick
 
+wait "$booting" || true
 xcrun simctl bootstatus "$device" -b >/dev/null
 # An iPhone app cannot carry an authority of its own, so this simulator is told of it.
 xcrun simctl keychain "$device" add-root-cert "$server/authority.pem"
