@@ -1560,6 +1560,8 @@ export interface operations {
                 "X-Platform"?: string | null;
                 /** @description Version of the phone's system */
                 "X-OS-Version"?: string | null;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
             };
             path?: never;
             cookie?: never;
@@ -1608,6 +1610,15 @@ export interface operations {
             };
             /** @description The ID was sent with another number */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1736,6 +1747,8 @@ export interface operations {
                 "X-OS-Version"?: string | null;
                 /** @description Made by the app for this one action. A repeat sends the same key again. */
                 "Idempotency-Key": string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
             };
             path?: never;
             cookie?: never;
@@ -1784,6 +1797,15 @@ export interface operations {
             };
             /** @description The key was used for another */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2011,6 +2033,8 @@ export interface operations {
                 "X-Platform"?: string | null;
                 /** @description Version of the phone's system */
                 "X-OS-Version"?: string | null;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
             };
             path?: never;
             cookie?: never;
@@ -2035,6 +2059,15 @@ export interface operations {
             };
             /** @description This caller may not do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2078,6 +2111,8 @@ export interface operations {
                 "X-OS-Version"?: string | null;
                 /** @description Made by the app for this one action. A repeat sends the same key again. */
                 "Idempotency-Key": string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
             };
             path?: never;
             cookie?: never;
@@ -2117,6 +2152,15 @@ export interface operations {
             };
             /** @description The key was used for another */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2177,6 +2221,8 @@ export interface operations {
                 "X-Platform"?: string | null;
                 /** @description Version of the phone's system */
                 "X-OS-Version"?: string | null;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
             };
             path?: never;
             cookie?: never;
@@ -2198,6 +2244,15 @@ export interface operations {
             };
             /** @description This number may not sign in, for whatever reason */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2237,6 +2292,8 @@ export interface operations {
                 "X-Platform"?: string | null;
                 /** @description Version of the phone's system */
                 "X-OS-Version"?: string | null;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
             };
             path?: never;
             cookie?: never;
@@ -2267,6 +2324,15 @@ export interface operations {
             };
             /** @description Switched off, locked, or signed in on another phone */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

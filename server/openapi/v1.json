@@ -2633,6 +2633,18 @@
               "description": "Version of the phone's system",
               "title": "X-Os-Version"
             }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2703,6 +2715,16 @@
               }
             },
             "description": "The ID was sent with another number"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
           },
           "422": {
             "content": {
@@ -3004,6 +3026,18 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3066,6 +3100,16 @@
               }
             },
             "description": "The key was used for another"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
           },
           "422": {
             "content": {
@@ -3584,6 +3628,18 @@
               "description": "Version of the phone's system",
               "title": "X-Os-Version"
             }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3609,6 +3665,16 @@
               }
             },
             "description": "This caller may not do this"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
           },
           "422": {
             "content": {
@@ -3736,6 +3802,18 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3788,6 +3866,16 @@
               }
             },
             "description": "The key was used for another"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
           },
           "422": {
             "content": {
@@ -3935,6 +4023,18 @@
               "description": "Version of the phone's system",
               "title": "X-Os-Version"
             }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3967,6 +4067,16 @@
               }
             },
             "description": "This number may not sign in, for whatever reason"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
           },
           "422": {
             "content": {
@@ -4071,6 +4181,18 @@
               "description": "Version of the phone's system",
               "title": "X-Os-Version"
             }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4113,6 +4235,16 @@
               }
             },
             "description": "Switched off, locked, or signed in on another phone"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
           },
           "422": {
             "content": {

@@ -10,6 +10,9 @@ from app.core.settings import KEYS
 type RouteClass = Literal["public", "member", "device-upload"]
 type Repeat = Literal["key", "natural", "none"]
 
+# Far more than a phone has to say where it brings no list of households.
+_LARGEST_BODY = 64 * 1024
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Declaration:
@@ -24,7 +27,7 @@ class Declaration:
     test_only: it exists in development and test, and never on live.
     answer_floor: the setting with the least time, in milliseconds, that every answer takes, so
         that the time tells nothing. The request holds no connection while it waits.
-    largest_body: the most bytes of a body, as sent and once opened. Such a body may come in gzip.
+    largest_body: the most bytes of a body, as sent and once opened. It may come in gzip.
     """
 
     route_class: RouteClass
@@ -36,7 +39,7 @@ class Declaration:
     reads_named_record: bool = False
     test_only: bool = False
     answer_floor: str | None = None
-    largest_body: int | None = None
+    largest_body: int = _LARGEST_BODY
 
     def __post_init__(self) -> None:
         if self.write == (self.repeat == "none"):
@@ -67,7 +70,7 @@ def declare[F: Callable[..., object]](
     reads_named_record: bool = False,
     test_only: bool = False,
     answer_floor: str | None = None,
-    largest_body: int | None = None,
+    largest_body: int = _LARGEST_BODY,
 ) -> Callable[[F], F]:
     """Stands directly above the function, below the router's own decorator."""
     declaration = Declaration(
