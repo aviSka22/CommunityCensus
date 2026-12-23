@@ -10,6 +10,8 @@ KEYBOARD_FLOW = Path(__file__).with_name("keyboard-flow")
 RESET = ["wm size reset", "wm density reset"]
 # What explain-failure asks first, while the screen still has the small size.
 EXPLAINED = "dumpsys window windows"
+# After every run of Maestro (tools/phone/maestro), or nothing else could read the screen.
+HELPER_STOPPED = "am force-stop dev.mobile.maestro"
 
 
 def play(folder: Path, name: str, *lines: str) -> Path:
@@ -58,7 +60,7 @@ def test_each_question_is_typed_into_and_next_is_tapped_while_the_keyboard_is_op
             line
             for question in ("CODE=head_name TEXT=Sample", "CODE=mobile TEXT=01234")
             for flow in ("open", "next")
-            for line in (f"{flow} {question}", "dumpsys input_method")
+            for line in (f"{flow} {question}", HELPER_STOPPED, "dumpsys input_method")
         ],
         *RESET,
     ]
@@ -67,7 +69,8 @@ def test_each_question_is_typed_into_and_next_is_tapped_while_the_keyboard_is_op
 def test_it_fails_where_no_keyboard_is_open(tmp_path: Path) -> None:
     code, told = run(tmp_path, shown="false")
     assert code == 1
-    assert told[2:5] == ["open CODE=head_name TEXT=Sample", "dumpsys input_method", EXPLAINED]
+    asked = ["open CODE=head_name TEXT=Sample", HELPER_STOPPED, "dumpsys input_method"]
+    assert told[2:6] == [*asked, EXPLAINED]
     assert told.count(EXPLAINED) == 1
     assert told[-2:] == RESET
 
@@ -78,6 +81,6 @@ def test_it_fails_with_a_flow_says_why_and_leaves_the_phone_as_it_was(
 ) -> None:
     code, told = run(tmp_path, fails_at=flow)
     assert code == 1
-    assert told[told.index(flow) + 1] == EXPLAINED
+    assert told[told.index(flow) + 1 :][:2] == [HELPER_STOPPED, EXPLAINED]
     assert told.count(EXPLAINED) == 1
     assert told[-2:] == RESET
