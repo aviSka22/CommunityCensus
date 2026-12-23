@@ -64,6 +64,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Language
+         * @description Choose a language. The one that the member has already changes nothing.
+         */
+        put: operations["change_language"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/forms": {
         parameters: {
             query?: never;
@@ -263,6 +283,7 @@ export interface components {
             /**
              * Code
              * @description A code from the error catalogue. New codes are added over time.
+             * @example bad_language
              * @example bad_marker
              * @example bad_number
              * @example code_exhausted
@@ -402,6 +423,17 @@ export interface components {
             status: "testing" | "published" | "withdrawn";
             /** Version No */
             version_no: number;
+        };
+        /**
+         * LanguageChoice
+         * @description Of the app, and of every message to this member.
+         */
+        LanguageChoice: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "kn" | "en";
         };
         /**
          * LiveAnswer
@@ -1022,6 +1054,95 @@ export interface operations {
             };
             /** @description The database is out of reach */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_language: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description Made by the app for this one action. A repeat sends the same key again. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageChoice"];
+                };
+            };
+            /** @description The Idempotency-Key is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key was used for another */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

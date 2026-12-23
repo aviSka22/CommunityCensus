@@ -91,6 +91,7 @@ _ACTIONS = (
     # Never the number, nor its hash: the reason says what was wrong.
     Action("household.already_counted_refused"),
     Action("member.created"),
+    Action("member.language_changed", {"from": Kind.CODE, "to": Kind.CODE}),
     Action("ops.used", {"command": Kind.CODE}),
     Action("otp.failed", {"number": Kind.KEYED_HASH}),
     Action("otp.refused", {"number": Kind.KEYED_HASH}),

@@ -89,6 +89,7 @@
           "code": {
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
+              "bad_language",
               "bad_marker",
               "bad_number",
               "code_exhausted",
@@ -329,6 +330,25 @@
           "definition_text"
         ],
         "title": "FormVersion",
+        "type": "object"
+      },
+      "LanguageChoice": {
+        "additionalProperties": false,
+        "description": "Of the app, and of every message to this member.",
+        "properties": {
+          "language": {
+            "enum": [
+              "kn",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageChoice",
         "type": "object"
       },
       "LiveAnswer": {
@@ -1568,6 +1588,183 @@
         "summary": "Already Counted",
         "tags": [
           "households"
+        ]
+      }
+    },
+    "/v1/me/language": {
+      "put": {
+        "description": "Choose a language. The one that the member has already changes nothing.",
+        "operationId": "change_language",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          },
+          {
+            "description": "Made by the app for this one action. A repeat sends the same key again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The Idempotency-Key is missing"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The key was used for another"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Change Language",
+        "tags": [
+          "me"
         ]
       }
     },
