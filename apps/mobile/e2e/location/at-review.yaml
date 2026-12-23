@@ -1,6 +1,6 @@
 # From inside the app: a page of the test build fills in the household FAMILY and leaves it at Review.
 # The line under the title comes to say WORD of the location, after a whole minute of looking where
-# the phone finds nothing.
+# the phone finds nothing. Both waits are counted from the link.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -15,4 +15,4 @@ appId: ${APP_ID}
     visible:
       id: 'location-line'
       text: 'Location, ${WORD}'
-    timeout: 75000
+    timeout: 100000

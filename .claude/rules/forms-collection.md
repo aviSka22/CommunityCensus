@@ -86,6 +86,14 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - A change of a saved household keeps the location of its record and never looks (S16).
 - In tests `FakeLocation` is the phone. `appOn` stands under Off until a test sets `world.rules`, and `openForm` until it is given a `rule`.
 
+**A family that may be counted already (S15).** What is found is asked about on a page of its own (stage `duplicate`), after Next on the household questions and before Save writes; `duplicates.ts` of the flow says when.
+
+- **On this phone**: `phoneMatches` of the record store, by the number or by the comparison key of the head's name, from the table `household_key`. That only repeats what drafts and records say, so each write of a draft and each Save changes it in the same transaction (`record-store/household-keys.ts`), and a household never matches itself.
+- **On the server**: `createOnlineCheck` (`src/services/duplicates/`). It is asked once for each number, when the field is left, or at Next where it was not. Next waits for the answer three seconds at most, and Save for none. Every failure is silent. The number stands in the body of the request and nowhere else.
+- What the member has passed is asked about again only when something else is found, or after a restart. Passing the same number is passing the soft check `mobile_on_phone`; neither the same name nor the server's yes puts a flag into the record.
+- A lookup that fails says so once and holds nobody.
+- The change of a saved household asks the server nothing, and offers no "The same family" (S16). Practice gets an `askOnline` that answers null (S20).
+
 **The form engine** is `src/services/form-engine/` (S11): functions without a state, which import nothing of React Native. A definition and the answers go in; out come what is asked (`buildView`), what is wrong (`checkField`, `checkStep`, `checkAll`), what is preset (`presets`) and what the record says (`finalAnswers`).
 
 - Hard checks: `mandatory_missing`, `age_over_120`, `date_in_future`, `mobile_not_ten_digits`, `no_head`, and `not_a_number` and `not_a_date` for what a type cannot hold. Soft checks, whose codes are also the flags of the record: `family_over_15`, `head_under_18`, `same_name_twice`, `mobile_on_phone`.

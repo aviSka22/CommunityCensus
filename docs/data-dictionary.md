@@ -840,7 +840,7 @@ One row per unfinished form. The app never removes one by itself. A row goes in 
 | `updated_at` | text | no | When something was last written in it. Seven days after this the draft is shown as old, and nothing else happens to it |
 | `position` | text | yes | JSON: `page`, `person` and `code`: where the form opens again. `code` is the question that was given something last, null at the beginning of the page; `person` is null for a question of the household. Empty in a draft that was last written before structure 4: it opens at the beginning of its `step` |
 | `location` | text | yes | JSON: what the phone has found of where the household is (S15). `rule` is that of its district when the place was confirmed; `reading` is the best one so far, or null; `state` is `trying`, `found`, `none` or `refused`; `why` is the reason that the member gave where the district wants a reading and there is none. Empty until the phone was to look, and for a family that is met somewhere else |
-| `online_check` | text | yes | JSON: the number that the server was asked about, its answer and the day (S15) |
+| `online_check` | text | yes | JSON: what the server said of the mobile number (S15). `mobile` is the number that it was asked about; `counted` its answer; `taluk` (`id`, and `names` where the server knows them) and `date` stand with a yes, else null; `day` is the day in India on which it was asked |
 
 ### Phone: `declined_tally`
 
@@ -921,6 +921,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
 | `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
 | `last_sync_at`, `last_sync_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |
+| `household_keys` | `made` once the households that were on the phone before structure 6 have their rows in `household_key` (S15) |
+| `already_counted_stop_day` | The day in India (`YYYY-MM-DD`) on which the server took no more questions whether a number is counted. Until it is over the phone asks none (S15) |
 
 ### Phone: `sync_attempt`
 
@@ -981,7 +983,7 @@ What the phone needs to see that a family stands on it already (S15). It only re
 | `head_key` | text | yes | The comparison key of the head's name |
 | `village_id` | text | yes | Empty while a draft has no village |
 | `head_name` | text | yes | As the warning shows it |
-| `saved_at` | text | no | |
+| `saved_at` | text | no | When the household was saved last; of a draft, when it was begun |
 
 ### Phone: `place_recent`
 

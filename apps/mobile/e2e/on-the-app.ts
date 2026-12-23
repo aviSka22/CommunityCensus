@@ -81,9 +81,9 @@ function inSight(): Shown[] {
 }
 
 const ROUND_MS = 20;
-const rest = () =>
+const rest = (ms = ROUND_MS) =>
   take(async () => {
-    await act(() => jest.advanceTimersByTimeAsync(ROUND_MS));
+    await act(() => jest.advanceTimersByTimeAsync(ms));
   });
 
 export interface PlayedPhone extends Played<Seen> {

@@ -43,10 +43,11 @@ export interface Played<Its extends Thing = Thing> {
   move(latitude: number, longitude: number): Promise<void>;
   stop(): Promise<void>;
   picture(name: string): Promise<void>;
-  /** Lets some time go by. */
-  rest(): Promise<void>;
+  /** Lets some time go by: so many milliseconds, or as long as a page takes to open. */
+  rest(ms?: number): Promise<void>;
 }
 export type Direction = 'UP' | 'DOWN';
+const SECOND = 1000;
 
 /** How a step names a thing. */
 interface Wanted {
@@ -148,6 +149,7 @@ interface Told {
   readonly when?: Condition;
   readonly while?: Condition;
   readonly times?: number;
+  readonly timeout?: number;
   readonly element?: unknown;
   readonly direction?: Direction;
   readonly visible?: unknown;
@@ -160,23 +162,31 @@ interface Told {
 export function playerOn<Its extends Thing>(phone: Played<Its>) {
   const find = async (wanted: Wanted) => matching(await phone.look(), wanted);
 
-  /** Waits until this is so, and says whether it came to be. */
-  async function comes(isSo: () => Promise<boolean>, meanwhile = () => phone.rest()) {
+  /**
+   * Waits until this is so, and says whether it came to be. What the app does by the clock, after a
+   * minute for example, is looked for once a second, for as long as the flow would wait.
+   */
+  async function comes(isSo: () => Promise<boolean>, meanwhile = () => phone.rest(), timeout = 0) {
     for (let look = 0; look < phone.patience; look += 1) {
       if (await isSo()) return true;
       await meanwhile();
+    }
+    for (let waited = 0; waited < timeout; waited += SECOND) {
+      if (await isSo()) return true;
+      await phone.rest(SECOND);
     }
     return isSo();
   }
   const isThere = (wanted: Wanted) => async () => (await find(wanted)).length > 0;
   const isGone = (wanted: Wanted) => async () => (await find(wanted)).length === 0;
 
-  async function mustCome(given: unknown) {
-    const wanted = asWanted(given);
-    if (!(await comes(isThere(wanted)))) throw new Error('was not in sight');
+  async function mustCome(given: unknown, timeout?: number) {
+    const hasCome = await comes(isThere(asWanted(given)), undefined, timeout);
+    if (!hasCome) throw new Error('was not in sight');
   }
-  async function mustGo(given: unknown) {
-    if (!(await comes(isGone(asWanted(given))))) throw new Error('was still in sight');
+  async function mustGo(given: unknown, timeout?: number) {
+    const hasGone = await comes(isGone(asWanted(given)), undefined, timeout);
+    if (!hasGone) throw new Error('was still in sight');
   }
 
   async function holds({ platform, visible, notVisible }: Condition): Promise<boolean> {
@@ -199,12 +209,12 @@ export function playerOn<Its extends Thing>(phone: Played<Its>) {
 
   const COMMANDS: Readonly<Record<string, (given: unknown) => Promise<void>>> = {
     tapOn,
-    assertVisible: mustCome,
-    assertNotVisible: mustGo,
+    assertVisible: (given) => mustCome(given),
+    assertNotVisible: (given) => mustGo(given),
     async extendedWaitUntil(given) {
-      const { visible, notVisible } = given as Told;
-      if (visible !== undefined) await mustCome(visible);
-      if (notVisible !== undefined) await mustGo(notVisible);
+      const { visible, notVisible, timeout } = given as Told;
+      if (visible !== undefined) await mustCome(visible, timeout);
+      if (notVisible !== undefined) await mustGo(notVisible, timeout);
     },
     async scrollUntilVisible(given) {
       const { element, direction = 'DOWN' } = given as Told;

@@ -56,7 +56,7 @@ Each has a stated purpose, works in both languages, both themes and every text s
 | Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time |
-| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (two records one above the other, differences marked) |
+| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (records one above the other, differences marked) |
 | People | Photo or initials |
 | Map | District and taluk shapes, legend with patterns |
 
@@ -69,7 +69,7 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 | Loading | A shape of the content, never a blank screen. A message after 5 seconds. |
 | Empty | One sentence on what will appear here and the button that fills it |
 | Offline | A quiet strip: "No network. You can keep adding families." Collection is never blocked. The strip scrolls away with the page, because at 200 percent it is as high as the page of a small phone. When the network goes it is seen at once, also on a page that is scrolled down. |
-| Error | What went wrong in plain words, what was kept safe, and one button to try again |
+| Error | What went wrong in plain words, what was kept safe, and one button: to try again, or to go on where nothing waits for it |
 | Success | A clear tick, the household reference, and the next action |
 
 ## 6. Record states in the member's words
