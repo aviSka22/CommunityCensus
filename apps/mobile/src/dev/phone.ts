@@ -30,6 +30,8 @@ export class Phone {
   clock: Clock = { now: () => new Date() };
   readonly sent: Sent[] = [];
   replies: Reply[] = [];
+  /** What is answered once the replies are at an end. Without it that is a fault of the test. */
+  otherwise: ((route: string) => Reply) | null = null;
   /** What the households go to. Without one they find no network. */
   census: Pick<FakeServer, 'fetch'> | null = null;
   /** What knows the form and the lists. Without one there is no network for them. */
@@ -55,14 +57,17 @@ export class Phone {
   }
 
   #keyStore(): KeyStore {
-    const answering = <T>(name: string, value: () => T): Promise<T> => {
+    const store = this.disk.keyStore();
+    const answering = <T>(name: string, ask: () => Promise<T>): Promise<T> => {
       if (this.silent?.test(name) === true) return Promise.reject(new Error('locked'));
-      if (this.hanging?.test(name) !== true) return Promise.resolve(value());
-      return new Promise((answer) => this.#late.push(() => answer(value())));
+      if (this.hanging?.test(name) !== true) return ask();
+      return new Promise((answer, fail) => {
+        this.#late.push(() => void ask().then(answer, fail));
+      });
     };
     return {
-      get: (name) => answering(name, () => this.keys.get(name) ?? null),
-      set: (name, value) => answering(name, () => void this.keys.set(name, value)),
+      get: (name) => answering(name, () => store.get(name)),
+      set: (name, value) => answering(name, () => store.set(name, value)),
     };
   }
 
@@ -93,7 +98,7 @@ export class Phone {
         }
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };
         this.sent.push({ route, repeatKey, body: { ...body } });
-        const reply = this.replies.shift();
+        const reply = this.replies.shift() ?? this.otherwise?.(route);
         if (reply === undefined) throw new Error(`No reply to ${route}`);
         return reply instanceof Error ? Promise.reject(reply) : (Promise.resolve(reply) as never);
       },

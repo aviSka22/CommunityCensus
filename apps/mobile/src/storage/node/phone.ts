@@ -7,7 +7,7 @@ import { askingThreeTimes, createDatabaseKeys } from '../key-manager';
 import { createMemberFiles, type OpenedMember, type OpenMember } from '../member-files';
 import type { RunnerParts, Step } from '../migrations/runner';
 import { STEPS } from '../migrations/steps';
-import { StorageError, type FileSystem, type Storage, type Value } from '../ports';
+import { StorageError, type FileSystem, type KeyStore, type Storage, type Value } from '../ports';
 
 import { nodeFiles } from './files';
 import { memoryKeys, nodeRandom, nodeSha256 } from './index';
@@ -118,6 +118,20 @@ export class PhoneFolder {
     };
   }
 
+  /** As the app sees it that is started now. Once that one has ended, it reaches it no more. */
+  keyStore(): KeyStore {
+    const { folder } = this;
+    const store = memoryKeys(this.keys);
+    const step = (now: string) => {
+      if (this.folder !== folder) throw new Killed();
+      this.#step(now);
+    };
+    return {
+      get: async (name) => (step(`key? ${name}`), store.get(name)),
+      set: async (name, value) => (step(`key! ${name}`), store.set(name, value)),
+    };
+  }
+
   /** What opens a file by its name, for a test that looks at one directly. */
   parts(steps: readonly Step[] = STEPS): RunnerParts {
     this.#isDead = false;
@@ -130,15 +144,8 @@ export class PhoneFolder {
     const { storage, files } = parts;
     files.prepare();
     const index = await openDeviceIndex(storage, files);
-    const store = memoryKeys(this.keys);
     const keys = createDatabaseKeys(
-      askingThreeTimes(
-        {
-          get: async (name) => (this.#step(`key? ${name}`), store.get(name)),
-          set: async (name, value) => (this.#step(`key! ${name}`), store.set(name, value)),
-        },
-        () => Promise.resolve(),
-      ),
+      askingThreeTimes(this.keyStore(), () => Promise.resolve()),
       nodeRandom,
     );
     return { index, members: createMemberFiles({ ...parts, keys, index }) };

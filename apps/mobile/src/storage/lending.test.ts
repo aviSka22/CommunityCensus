@@ -18,6 +18,7 @@ import {
   phoneWithKeptFile,
   phoneWithRecords,
   putRecord,
+  watch,
 } from './testing';
 
 const BELA = 'bela';
@@ -32,22 +33,6 @@ async function startForBela(phone: PhoneFolder) {
   const { index, members } = await phone.start();
   const bela = mustBeOpen(await members.open(BELA));
   return { index, members, bela };
-}
-
-/** Hears every step, and counts the connections that stand open on each file. */
-function watch(phone: PhoneFolder, hear: (step: string) => void = () => undefined) {
-  const open = new Map<string, number>();
-  const seen = { most: 0, steps: [] as string[] };
-  phone.fault = (step) => {
-    seen.steps.push(step);
-    hear(step);
-    const opened = /^open (.+)$/.exec(step)?.[1];
-    const name = opened ?? /^(.+): close$/.exec(step)?.[1];
-    if (name === undefined || name === ':memory:') return;
-    open.set(name, (open.get(name) ?? 0) + (opened === undefined ? -1 : 1));
-    seen.most = Math.max(seen.most, open.get(name) ?? 0);
-  };
-  return { seen, openOn: (name: string) => open.get(name) ?? 0 };
 }
 
 function mustBeLent(file: LentFile | null): LentFile {

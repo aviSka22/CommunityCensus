@@ -87,6 +87,22 @@ export async function killedAtEveryStep(
   }
 }
 
+/** Hears every step, and counts the connections that stand open on each file. */
+export function watch(phone: PhoneFolder, hear: (step: string) => void = () => undefined) {
+  const open = new Map<string, number>();
+  const seen = { most: 0, steps: [] as string[] };
+  phone.fault = (step) => {
+    seen.steps.push(step);
+    hear(step);
+    const opened = /^open (.+)$/.exec(step)?.[1];
+    const name = opened ?? /^(.+): close$/.exec(step)?.[1];
+    if (name === undefined || name === ':memory:') return;
+    open.set(name, (open.get(name) ?? 0) + (opened === undefined ? -1 : 1));
+    seen.most = Math.max(seen.most, open.get(name) ?? 0);
+  };
+  return { seen, openOn: (name: string) => open.get(name) ?? 0 };
+}
+
 /** Spoils a file from its end back to its first page, or that page too. */
 export function damage(path: string, { withFirstPage = false } = {}): void {
   const file = fs.openSync(path, 'r+');
