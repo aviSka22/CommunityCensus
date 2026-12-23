@@ -10,6 +10,8 @@ almost two hours later. So a start that comes to no flow in time is ended here, 
 known of it in the log, and is made once more. No step has run by then, so no check is tried twice.
 What hung there was the installing of Maestro's own helper, which the phone never answered. So the
 helper stays on an Android phone from one start to the next, and is installed once in a job.
+It would also go on running there, and as long as it does nothing else can read the screen: so it is
+stopped after every run.
 A flow that has begun has one limit, and a second try in no case. The summary of a job counts the
 starts that hung.
 
@@ -29,6 +31,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ON_MAC = sys.platform == "darwin"
+HELPER = "dev.mobile.maestro"
+# As the drivers call it, which run the flows through here.
+ADB = os.environ.get("ADB", "adb")
 # What Maestro says when it has reached the phone, before the first step of a flow.
 REACHED = "Running on "
 # On a Mac it builds up its helper on the simulator first, which has taken minutes.
@@ -92,7 +97,7 @@ def explain(run: subprocess.Popen[bytes], folder: Path) -> None:
     if ON_MAC:
         tell("The simulators", ["xcrun", "simctl", "list", "devices", "booted"])
     else:
-        tell("The phones", ["adb", "devices", "-l"])
+        tell("The phones", [ADB, "devices", "-l"])
 
 
 def once(command: list[str], folder: Path) -> tuple[int, bool]:
@@ -141,7 +146,7 @@ def make_ready(given: tuple[str, ...]) -> None:
     while not ON_MAC and time.monotonic() - began < READY_SECONDS:
         try:
             done = subprocess.run(
-                ["adb", "shell", "pm", "list", "packages", *apps],
+                [ADB, "shell", "pm", "list", "packages", *apps],
                 capture_output=True, text=True, timeout=10, check=False,
             )  # fmt: skip
         except (OSError, subprocess.TimeoutExpired) as error:
@@ -152,6 +157,17 @@ def make_ready(given: tuple[str, ...]) -> None:
                 say(f"The phone says what is installed, after {took:.0f} seconds")
                 return
         threading.Event().wait(1)
+
+
+def stop_helper() -> None:
+    """Else `uiautomator`, with which the drivers find a button, is told: "already registered"."""
+    if ON_MAC:
+        return
+    command = [ADB, "shell", "am", "force-stop", HELPER]
+    try:
+        subprocess.run(command, capture_output=True, timeout=20, check=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        say(f"Maestro's helper may still run: {type(error).__name__}")
 
 
 def count(flows: list[str]) -> None:
@@ -183,6 +199,7 @@ def main(out: str, *given: str) -> int:
             count([word for word in given if word.endswith(".yaml")])
             make_ready(given)
             result, _ = once(command, folder)
+        stop_helper()
         if result:
             subprocess.run([HERE / "flow-failures", folder, began], check=False)
     return result

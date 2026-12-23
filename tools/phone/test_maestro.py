@@ -34,6 +34,7 @@ esac
 ADB = """#!/usr/bin/env bash
 echo "$*" >>"$FOLDER/asked"
 (($(grep -c "pm list" "$FOLDER/asked") > 1)) && echo "package:org.example.app"
+exit 0
 """
 FAILED = {
     "command": {"tapOnElement": {"selector": {"idRegex": "sync-now"}}},
@@ -104,6 +105,9 @@ def test_a_flow_that_passes_runs_once(maestro: Played) -> None:
     options = f"--no-reinstall-driver --debug-output {out}"
     assert maestro.starts == [f"test {options} --env APP_ID=org.example.app a.yaml b.yaml"]
     assert not (maestro.folder / "summary").exists()
+    # A helper that goes on running keeps everybody else from reading the screen.
+    asked = (maestro.folder / "asked").read_text("utf-8").splitlines()
+    assert asked == ["shell am force-stop dev.mobile.maestro"]
 
 
 def test_a_flow_that_fails_is_told_and_not_tried_again(maestro: Played) -> None:
@@ -133,7 +137,11 @@ def test_the_second_start_may_pass(maestro: Played) -> None:
     assert done.stdout.count("MAESTRO STARTED AGAIN") == 1
     # Not before the phone's installer answers again.
     asked = (maestro.folder / "asked").read_text("utf-8").splitlines()
-    assert asked == ["devices -l"] + ["shell pm list packages org.example.app"] * 2
+    assert asked == [
+        "devices -l",
+        *["shell pm list packages org.example.app"] * 2,
+        "shell am force-stop dev.mobile.maestro",
+    ]
     assert "The phone says what is installed, after 1 seconds" in done.stdout
     assert done.stdout.endswith("Tap on id: continue... COMPLETED\n")
 
