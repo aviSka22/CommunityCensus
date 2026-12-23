@@ -24,8 +24,14 @@ case "$*" in
   "shell dumpsys location")
     # A phone ends its lines like this, and says more than what one app has asked for.
     printf 'gps provider\r\n  1000/com.other +registration\r\n' && sed 's/$/\r/' "$ASKED" ;;
+  "shell pm list packages dev.mobile.maestro") printf 'package:%s\r\n' dev.mobile.maestro{,.test} ;;
 esac
 """
+# Around every run of Maestro (tools/phone/maestro): the phone has its helper, and it is stopped.
+HELPER = (
+    "adb: shell pm list packages dev.mobile.maestro",
+    "adb: shell am force-stop dev.mobile.maestro",
+)
 # What the phone writes down while the app looks for its place.
 MAESTRO = r"""
 echo "phone: $*" >>"$TOLD"
@@ -48,8 +54,7 @@ class Done:
         self.code = done.returncode
         self.said = done.stderr
         told = [short(line.strip()) for line in (folder / "told").read_text().splitlines()]
-        # Every run of Maestro ends with this.
-        self.told = [line for line in told if line != "adb: shell am force-stop dev.mobile.maestro"]
+        self.told = [line for line in told if line not in HELPER]
         rules = folder / "rules"
         self.rules = rules.read_text().splitlines() if rules.exists() else []
         summary = folder / "summary"
