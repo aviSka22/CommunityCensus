@@ -3,10 +3,10 @@
  * (plan test 10). That each control has a name and is large enough is in `screens.test.tsx`, for
  * every state of every page; the contrast of the colours is in the design system's own tests.
  */
-import { screen, within } from '@testing-library/react-native';
+import { act, screen, within } from '@testing-library/react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { openForm, press } from '@/dev/form-on-phone';
+import { answer, openForm, press } from '@/dev/form-on-phone';
 import { translate, type Language } from '@/i18n';
 import { PAGES, stepNumber, type Page } from '@/services/collection';
 import { familyOf } from '@/services/collection/testing';
@@ -74,6 +74,18 @@ const KANNADA = /[\u0c80-\u0cff]/;
 const ownWords = (text: string) =>
   NAMES.reduce<string>((left, name) => left.split(String(name)).join(''), text);
 
+/** All in the language of the member, but for the notice, which is read aloud in Kannada. */
+function mustBeIn(language: Language, stops: readonly string[]) {
+  const aloud = screen.queryAllByTestId('notice-kn').map((node) => textOf(node as Host));
+  for (const stop of stops) {
+    expect(stop).toMatch(/\S/);
+    const own = ownWords(stop);
+    if (/\p{L}/u.test(own) && !aloud.includes(stop)) {
+      expect([stop, KANNADA.test(own)]).toEqual([stop, language === 'kn']);
+    }
+  }
+}
+
 describe.each(['kn', 'en'] as const)('in %s', (language) => {
   const words = (key: Parameters<typeof translate>[1]) => translate(language, key);
 
@@ -102,16 +114,40 @@ describe.each(['kn', 'en'] as const)('in %s', (language) => {
       const heard = stops.filter((text) => expected.has(text));
       // A field that is filled in by hand says the question once more.
       expect(heard.filter((text, at) => text !== heard[at - 1])).toEqual(reading);
-
-      // The notice is read aloud in Kannada, whatever language the member has.
-      const aloud = screen.queryAllByTestId('notice-kn').map((node) => textOf(node as Host));
-      for (const stop of stops) {
-        expect(stop).toMatch(/\S/);
-        const own = ownWords(stop);
-        if (/\p{L}/u.test(own) && !aloud.includes(stop)) {
-          expect([stop, KANNADA.test(own)]).toEqual([stop, language === 'kn']);
-        }
-      }
+      mustBeIn(language, stops);
     },
   );
+
+  it('a family that does not agree is asked for its village, and for nothing else', async () => {
+    await openForm({ at: 'review', family: FAMILY, language });
+    await press('review-consent_count');
+    await answer('consent_count', 'no');
+    await press('next');
+    const stops = said();
+    expect(stops).toEqual([
+      ...[words('common.back'), words('home.add')],
+      ...[words('declined.title'), words('declined.nothing_kept')],
+      // The village, and what it lies in.
+      ...[expect.any(String), expect.any(String), words('glossary.change')],
+      words('glossary.confirm'),
+    ]);
+    mustBeIn(language, stops);
+  });
+
+  it('an unfinished family is read with what is known of it, and its buttons name it', async () => {
+    const { flow } = await openForm({ at: 'review', family: FAMILY, language });
+    await act(() => flow.close());
+    await act(() => flow.start());
+    const stops = said();
+    const [name] = NAMES;
+    expect(stops).toEqual([
+      ...[words('common.back'), words('drafts.title'), name],
+      // The village, and when it was changed.
+      ...[expect.any(String), expect.any(String)],
+      words({ key: 'step.progress', values: { step: '5', total: '5' } }),
+      ...[`${words('drafts.resume')}, ${name}`, `${words('drafts.discard')}, ${name}`],
+      words('drafts.start_new'),
+    ]);
+    mustBeIn(language, stops);
+  });
 });
