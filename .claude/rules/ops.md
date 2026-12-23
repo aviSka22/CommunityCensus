@@ -65,3 +65,4 @@ The design is `docs/architecture/release-and-operations.md`. Source: master plan
 - **The copy holds every schema that a `census_` role owns** (S03), and only PostGIS among the extensions. A new extension must be added to `pg_dump`'s options in `backup.py` and to the bootstrap step.
 - **A database's admin is no superuser on a host** (S03): what needs one more right is granted in `migrations/bootstrap/`, and `tests/recovery/test_hosted_admin.py` proves the whole way without a superuser.
 - **A new timer** (S03) is a `.service` and a `.timer` in `ops/timers/`; `provision` installs whatever stands there.
+- **A copy is compared with itself** (S17): `server/app/core/ops/compare.py` reads the ledger and the records out of the finished file, before it is encrypted. A wrong record does not fail the copy, which is still far better than none; it ends the markers until a copy is whole again.

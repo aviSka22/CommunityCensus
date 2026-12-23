@@ -673,7 +673,7 @@ Rights: SELECT, INSERT
 | `result` | text | no | `verified` or `failed` |
 | `checksum` | text | yes | SHA-256 of the stored, encrypted file. Empty when the run failed before it was stored |
 | `manifest_key` | text | yes | Where the manifest lies in the off-site store. Empty when none was written |
-| `detail` | jsonb | no | Codes and numbers only: the step that failed and its code, or the epoch, the highest ledger number and the size |
+| `detail` | jsonb | no | Codes, numbers and hashes only. Of a failed run: `step` and `code`. Of a verified copy: `ledger_epoch`, `highest_ledger_no` and `highest_entry_hash` of its last entry; `compared_up_to`, the number up to which every entry and every record was read out of the copy's own file and found right (S17); `dump_bytes`. Of a restore check: what it compared |
 
 ### `already_counted_check`
 
