@@ -18,6 +18,10 @@ export { TYPING_PAUSE_MS } from './desk';
 /** Below this the member is warned before a form opens. It never stops one (Part 8, "Space"). */
 export const LOW_SPACE_BYTES = 50_000_000;
 
+/** Not even the first page was answered. */
+const isUntouched = ({ atHome, answers, persons }: Draft): boolean =>
+  atHome === null && persons.length === 0 && Object.keys(answers).length === 0;
+
 /**
  * One household from the first question to the tick. Every answer is in the draft as it is given,
  * and nothing goes on to the next page before it is.
@@ -42,9 +46,13 @@ export function createCollection(parts: CollectionParts): Collection {
 
   /** The unfinished form that is opened again: the newest one that can be drawn. */
   async function unfinishedIn(records: CollectionRecords) {
+    const { versionNo } = usableVersion(forms(), clock.now());
     for (const draft of await records.listDrafts()) {
       const definition = definitionOf(draft);
-      if (definition !== null) return { draft, definition };
+      if (definition === null) continue;
+      if (!isUntouched(draft) || draft.formVersion === versionNo) return { draft, definition };
+      // The app ended when this one was only opened. The family is begun now, on the version of now.
+      await records.eraseEmptyDraft(draft.recordId).catch(() => undefined);
     }
     return null;
   }

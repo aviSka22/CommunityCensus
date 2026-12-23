@@ -4,7 +4,9 @@ import { PhoneFolder } from '@/storage/node/phone';
 
 import { appOn, familyOf, fillUpTo, lastSaved, quiet } from './testing';
 
-const FAMILY = familyOf(1);
+const { household, people } = familyOf(1);
+/** Version 2 must have the land, and asks one question more. */
+const FAMILY = { household: { ...household, land: 'none' }, people };
 const startsAt = '2027-02-01T00:00:00Z';
 
 it.each(['published', 'withdrawn'] as const)(
@@ -24,6 +26,8 @@ it.each(['published', 'withdrawn'] as const)(
     await flow.start();
     expect(flow.state()).toMatchObject({ page: 'meeting', atHome: null });
     expect(flow.state().definition?.version_no).toBe(2);
+    await fillUpTo(app, 'added', FAMILY);
+    flow.answer('q001', 'yes');
     await fillUpTo(app, 'review', FAMILY);
     await flow.save();
     expect((await lastSaved(store)).form_version).toBe(2);
