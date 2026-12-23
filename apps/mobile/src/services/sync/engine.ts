@@ -5,7 +5,7 @@ import { BATCH, createBatchSize } from './batching';
 import type { PauseReason, SyncEvent, SyncStatus, Trigger } from './events';
 import { createMoments, type CheckinMoment, type Moments } from './moments';
 import { createOneRun, either, type Found, type OneRun } from './one-run';
-import { createOtherMembers, type OtherFiles } from './other-members';
+import { createOtherMembers, type OtherFile, type OtherFiles } from './other-members';
 import { createScheduler, inWords, type EngineClock } from './scheduler';
 import type { BatchParts, Run, SenderState } from './sender';
 
@@ -97,7 +97,10 @@ function reasonFor({ ending, cut }: Found): PauseReason | null {
  */
 export function createEngine(parts: EngineParts): Engine {
   const { open, clock, chance, transport, keys, afterBatches } = parts;
-  const others = { ...createOtherMembers(open.others), open: open.others.open };
+  const others = {
+    ...createOtherMembers({ list: () => open.others.list() }),
+    open: (file: OtherFile) => open.others.open(file),
+  };
   const scheduler = createScheduler({ clock, chance, act: () => void run('timer') });
   const listeners = new Set<(event: SyncEvent | null) => void>();
   const now = () => inWords(clock.now());

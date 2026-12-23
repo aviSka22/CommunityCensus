@@ -278,6 +278,22 @@ describe('a member who signs in during a run', () => {
   });
 });
 
+it.each([
+  ['before somebody', true],
+  ['in the background', false],
+])('ends the request of a member who is gone, with the app %s', async (_where, isInFront) => {
+  const { anna, server, engine, triggers, bring, show, underWay } = await appWithOne();
+  server.arriving = () => new Promise(() => undefined);
+  triggers.start();
+  show(anna.store);
+  await underWay();
+  if (!isInFront) bring(false);
+  show(null);
+  await engine.whenIdle();
+  expect(engine.status()).toMatchObject({ isRunning: false, waiting: 0 });
+  expect((await rowsOf(anna.member)).records).toMatchObject([{ state: 'saved' }]);
+});
+
 it('starts nothing any more after its end, and follows nobody', async () => {
   const { anna, triggers, gate, front, network, show, quiet, asked } = await appWithOne();
   const stop = triggers.start();

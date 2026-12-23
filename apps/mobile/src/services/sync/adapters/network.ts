@@ -1,9 +1,8 @@
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from 'expo-network';
 
+const PARTS = ['type', 'isConnected', 'isInternetReachable'] as const;
 const isSame = (one: NetworkState, other: NetworkState): boolean =>
-  one.type === other.type &&
-  one.isConnected === other.isConnected &&
-  one.isInternetReachable === other.isInternetReachable;
+  PARTS.every((part) => one[part] === other[part]);
 
 /**
  * Calls back when the phone is on a network again, on another kind of network, or when the one it
