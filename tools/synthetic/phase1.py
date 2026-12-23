@@ -31,7 +31,7 @@ def _options(scope: str = "household") -> dict[str, tuple[str, ...]]:
     }
 
 
-def _villages() -> list[dict[str, str]]:
+def villages() -> list[dict[str, str]]:
     """The villages of the first hobli, each with what it lies in."""
     places = json.loads(_PLACES.read_text("utf-8"))
     chosen: dict[str, str] = {}
@@ -55,7 +55,7 @@ def make_answers(seed: int, number: int) -> dict[str, object]:
     """Household ``number`` of ``seed``."""
     chance = Chance(f"phase1:{seed}:{number}")
     options = _options()
-    villages = _villages()
+    places = villages()
     household = make_household(seed, number)
     head = household.members[0]
     answers: Answers = {
@@ -75,7 +75,7 @@ def make_answers(seed: int, number: int) -> dict[str, object]:
         answers["sub_community"] = options["sub_community"][0]
     return {
         "at_home": chance.pick(("yes", "no")),
-        "place": villages[number // _IN_ONE_VILLAGE % len(villages)],
+        "place": places[number // _IN_ONE_VILLAGE % len(places)],
         "answers": answers,
         "people": [_card(head, chance)],
     }
