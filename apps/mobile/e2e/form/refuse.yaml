@@ -1,0 +1,14 @@
+# On the notice: the family does not agree. The member is told that nothing was stored.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: choose.yaml
+    env:
+      CODE: consent_count
+      OPTION: 'no'
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'nothing-stored'
+    timeout: 10000

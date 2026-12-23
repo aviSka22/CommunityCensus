@@ -1,0 +1,23 @@
+# Each level of the place, from its list.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: pick.yaml
+    env:
+      FIELD: place-district
+      OPTION: ${DISTRICT}
+- runFlow:
+    file: pick.yaml
+    env:
+      FIELD: place-taluk
+      OPTION: ${TALUK}
+- runFlow:
+    file: pick.yaml
+    env:
+      FIELD: place-hobli
+      OPTION: ${HOBLI}
+- runFlow:
+    file: pick.yaml
+    env:
+      FIELD: place-village
+      OPTION: ${VILLAGE}

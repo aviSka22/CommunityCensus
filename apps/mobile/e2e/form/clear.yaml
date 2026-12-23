@@ -1,0 +1,12 @@
+# What was typed in one field is taken away again. It is still the one that the keyboard writes in.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: ${FIELD}
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: ${FIELD}
+- eraseText: 10
+- pressKey: Enter

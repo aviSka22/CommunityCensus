@@ -1,0 +1,32 @@
+# A form has just opened: over the meeting place and the notice, to Place.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'choice-${AT_HOME}'
+- tapOn:
+    id: 'choice-${AT_HOME}'
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'step-consent'
+    timeout: 10000
+- runFlow:
+    file: choose.yaml
+    env:
+      CODE: consent_count
+      OPTION: 'yes'
+- runFlow:
+    file: choose.yaml
+    env:
+      CODE: consent_contact
+      OPTION: ${CONTACT}
+- runFlow:
+    file: go-on.yaml
+    env:
+      PAGE: place

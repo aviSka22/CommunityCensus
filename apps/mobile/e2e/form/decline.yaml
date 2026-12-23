@@ -17,17 +17,7 @@ appId: ${APP_ID}
     id: 'choice-yes'
 - tapOn:
     id: 'next'
-- runFlow:
-    file: choose.yaml
-    env:
-      CODE: consent_count
-      OPTION: 'no'
-- tapOn:
-    id: 'next'
-- extendedWaitUntil:
-    visible:
-      id: 'nothing-stored'
-    timeout: 10000
+- runFlow: refuse.yaml
 - runFlow:
     file: holds.yaml
     env:

@@ -1,0 +1,48 @@
+# A form was begun on version 1, and version 2 came while it was open. It opens again where it
+# stood, asks nothing of version 2, and is saved with version 1. The next form asks what version 2
+# has added, and is saved with that.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'step-review'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'review-land'
+- assertNotVisible:
+    id: 'review-q001'
+- runFlow:
+    file: ../form/save.yaml
+    env:
+      COUNT: ${FIRST}
+- runFlow:
+    file: newest.yaml
+    env:
+      FORM: '1'
+- runFlow:
+    file: ../form/filled.yaml
+    env:
+      FAMILY: '1'
+      HOW: 'until=review'
+      AT: review
+- scrollUntilVisible:
+    element:
+      id: 'review-q001'
+- runFlow:
+    file: ../form/save.yaml
+    env:
+      COUNT: ${SECOND}
+- runFlow:
+    file: newest.yaml
+    env:
+      FORM: '2'
+- takeScreenshot: 'version-kept'

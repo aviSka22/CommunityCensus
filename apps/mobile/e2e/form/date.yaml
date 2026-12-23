@@ -1,0 +1,18 @@
+# A date of birth, for whoever knows it. The question is left with the last of its three boxes.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'day'
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: 'day'
+- inputText: ${DAY}
+- tapOn:
+    id: 'month'
+- inputText: ${MONTH}
+- tapOn:
+    id: 'year'
+- inputText: ${YEAR}
+- pressKey: Enter

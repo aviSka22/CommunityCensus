@@ -4,24 +4,11 @@ appId: ${APP_ID}
 - assertNotVisible:
     id: 'village'
 - runFlow:
-    file: pick.yaml
+    file: levels.yaml
     env:
-      FIELD: place-district
-      OPTION: ${DISTRICT}
-- runFlow:
-    file: pick.yaml
-    env:
-      FIELD: place-taluk
-      OPTION: ${TALUK}
-- runFlow:
-    file: pick.yaml
-    env:
-      FIELD: place-hobli
-      OPTION: ${HOBLI}
-- runFlow:
-    file: pick.yaml
-    env:
-      FIELD: place-village
-      OPTION: ${VILLAGE}
+      DISTRICT: ${DISTRICT}
+      TALUK: ${TALUK}
+      HOBLI: ${HOBLI}
+      VILLAGE: ${VILLAGE}
 - assertVisible:
     id: 'village'

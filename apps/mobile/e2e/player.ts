@@ -1,0 +1,274 @@
+/**
+ * Plays the flows of Maestro on something that stands in for a phone, step by step from the same
+ * files. It knows the commands that the flows of this app use and refuses every other, so that no
+ * flow passes here by a step that nobody looked at. It is stricter than Maestro in two things: a
+ * name that nobody gives, and a tap that fits two things, are faults of the flow.
+ */
+import path from 'node:path';
+
+import { callOf, stepsIn, type Step } from './flow-file';
+
+export type Env = Readonly<Record<string, string>>;
+
+/** One thing on the screen, as Maestro sees it. */
+export interface Thing {
+  /** The `testID`, or nothing. */
+  readonly id: string;
+  /** What stands there, and what a screen reader says of it. */
+  readonly words: readonly string[];
+  readonly selected: boolean;
+  readonly enabled: boolean;
+  /** How far inside the others it is. What it holds follows it in the list, further inside. */
+  readonly depth: number;
+}
+
+/** What stands in for a phone, with the app on it. */
+export interface Played<Its extends Thing = Thing> {
+  readonly platform: 'Android' | 'iOS';
+  /** How often it is looked again for something that has not come yet. */
+  readonly patience: number;
+  /** Everything in sight, in the order of the page. */
+  look(): Promise<readonly Its[]>;
+  tap(thing: Its): Promise<void>;
+  /** Into the field that was tapped last. */
+  write(text: string): Promise<void>;
+  erase(letters: number): Promise<void>;
+  /** The key that ends the typing. */
+  enter(): Promise<void>;
+  scroll(direction: Direction): Promise<void>;
+  open(link: string): Promise<void>;
+  /** Starts the app anew. What it has stored stays. */
+  launch(): Promise<void>;
+  stop(): Promise<void>;
+  picture(name: string): Promise<void>;
+  /** Lets some time go by. */
+  rest(): Promise<void>;
+}
+export type Direction = 'UP' | 'DOWN';
+
+/** How a step names a thing. */
+interface Wanted {
+  readonly id?: string;
+  readonly text?: string;
+  readonly enabled?: boolean;
+  readonly selected?: boolean;
+  readonly childOf?: Wanted;
+  /** Here it stands directly before that thing, and not somewhere above it as on a phone. */
+  readonly above?: Wanted;
+}
+const KNOWN = new Set(['id', 'text', 'enabled', 'selected', 'childOf', 'above']);
+
+/** A whole word or line, in any writing of its letters. */
+const fits = (pattern: string, value: string) =>
+  new RegExp(`^(?:${pattern})$`, 'is').test(value.replaceAll('\n', ' '));
+
+/** The things within this one: those that follow it and are further inside. */
+function inside<Its extends Thing>(things: readonly Its[], outer: Its): readonly Its[] {
+  const after = things.slice(things.indexOf(outer) + 1);
+  const end = after.findIndex(({ depth }) => depth <= outer.depth);
+  return end === -1 ? after : after.slice(0, end);
+}
+
+function matching<Its extends Thing>(things: readonly Its[], wanted: Wanted): readonly Its[] {
+  const { above, ...itself } = wanted;
+  if (above !== undefined) {
+    const { text: _text, ...named } = itself;
+    const [below] = matching(things, above);
+    const before = below === undefined ? [] : things.slice(0, things.indexOf(below));
+    const [nearest] = matching(before, named).slice(-1);
+    return matching(things, itself).filter((one) => one === nearest);
+  }
+  const { id, text, enabled, selected, childOf } = itself;
+  const among =
+    childOf === undefined
+      ? things
+      : matching(things, childOf).flatMap((outer) => inside(things, outer));
+  const all = among.filter(
+    (one) =>
+      (id === undefined || (one.id !== '' && fits(id, one.id))) &&
+      (text === undefined || one.words.some((words) => fits(text, words))) &&
+      (enabled === undefined || one.enabled === enabled) &&
+      (selected === undefined || one.selected === selected),
+  );
+  // Of two that fit, one in the other, the inner one is meant.
+  return all.filter((one) => !inside(things, one).some((other) => all.includes(other)));
+}
+
+/** Gives every `${NAME}` its value. */
+function told(value: unknown, env: Env): unknown {
+  if (typeof value === 'string') {
+    return value.replaceAll(/\$\{(\w+)\}/g, (_all, name: string) => {
+      const given = env[name];
+      if (given === undefined) throw new Error(`nobody gives ${name}`);
+      return given;
+    });
+  }
+  if (Array.isArray(value)) return value.map((one) => told(one, env));
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, told(one, env)]));
+}
+
+function asWanted(given: unknown): Wanted {
+  if (typeof given === 'string') return { text: given };
+  const wanted = given as Wanted;
+  for (const key of Object.keys(wanted)) {
+    if (!KNOWN.has(key)) throw new Error(`nothing here looks for "${key}"`);
+  }
+  return wanted;
+}
+
+interface Condition {
+  readonly platform?: string;
+  readonly visible?: unknown;
+  readonly notVisible?: unknown;
+}
+interface Told {
+  readonly commands?: readonly Step[];
+  readonly when?: Condition;
+  readonly while?: Condition;
+  readonly times?: number;
+  readonly element?: unknown;
+  readonly direction?: Direction;
+  readonly visible?: unknown;
+  readonly notVisible?: unknown;
+  readonly clearState?: boolean;
+}
+
+/** One flow after another on one phone. */
+export function playerOn<Its extends Thing>(phone: Played<Its>) {
+  const find = async (wanted: Wanted) => matching(await phone.look(), wanted);
+
+  /** Waits until this is so, and says whether it came to be. */
+  async function comes(isSo: () => Promise<boolean>, meanwhile = () => phone.rest()) {
+    for (let look = 0; look < phone.patience; look += 1) {
+      if (await isSo()) return true;
+      await meanwhile();
+    }
+    return isSo();
+  }
+  const isThere = (wanted: Wanted) => async () => (await find(wanted)).length > 0;
+  const isGone = (wanted: Wanted) => async () => (await find(wanted)).length === 0;
+
+  async function mustCome(given: unknown) {
+    const wanted = asWanted(given);
+    if (!(await comes(isThere(wanted)))) throw new Error('was not in sight');
+  }
+  async function mustGo(given: unknown) {
+    if (!(await comes(isGone(asWanted(given))))) throw new Error('was still in sight');
+  }
+
+  async function holds({ platform, visible, notVisible }: Condition): Promise<boolean> {
+    if (platform !== undefined && platform !== phone.platform) return false;
+    if (visible !== undefined && !(await isThere(asWanted(visible))())) return false;
+    return notVisible === undefined || (await isGone(asWanted(notVisible))());
+  }
+
+  async function tapOn(given: unknown) {
+    const wanted = asWanted(given);
+    if (wanted.above !== undefined && wanted.index === undefined) {
+      throw new Error('a phone would tap the first of all that stands above, not the nearest');
+    }
+    await mustCome(given);
+    const [thing, another] = await find(wanted);
+    if (thing === undefined) throw new Error('went away before it was tapped');
+    if (another !== undefined) throw new Error('fits more than one thing');
+    await phone.tap(thing);
+  }
+
+  const COMMANDS: Readonly<Record<string, (given: unknown) => Promise<void>>> = {
+    tapOn,
+    assertVisible: mustCome,
+    assertNotVisible: mustGo,
+    async extendedWaitUntil(given) {
+      const { visible, notVisible } = given as Told;
+      if (visible !== undefined) await mustCome(visible);
+      if (notVisible !== undefined) await mustGo(notVisible);
+    },
+    async scrollUntilVisible(given) {
+      const { element, direction = 'DOWN' } = given as Told;
+      const isInSight = isThere(asWanted(element));
+      const further = async () => {
+        await phone.scroll(direction);
+        await phone.rest();
+      };
+      if (!(await comes(isInSight, further))) throw new Error('was not reached');
+    },
+    inputText: (given) => phone.write(String(given)),
+    eraseText: (given) => phone.erase(Number(given)),
+    async pressKey(given) {
+      if (given !== 'Enter') throw new Error('no such key here');
+      await phone.enter();
+    },
+    openLink: (given) => phone.open(String(given)),
+    async launchApp(given) {
+      if ((given as Told | null)?.clearState === true) throw new Error('nothing is forgotten here');
+      await phone.launch();
+    },
+    stopApp: () => phone.stop(),
+    takeScreenshot: (given) => phone.picture(String(given)),
+  };
+
+  async function run(steps: readonly Step[], file: string, env: Env, trail: string) {
+    for (const step of steps) {
+      const [name = '', given = null] =
+        typeof step === 'string' ? [step] : (Object.entries(step)[0] ?? []);
+      const here = `${trail}${path.basename(file, '.yaml')}`;
+      try {
+        if (name === 'runFlow') await runFlow(step, given, file, env, `${here} > `);
+        else if (name === 'repeat') await repeat(given as Told, file, env, trail);
+        else {
+          const command = COMMANDS[name];
+          if (command === undefined) throw new Error('is not a command that can be played');
+          await command(told(given, env));
+        }
+      } catch (error) {
+        // What failed inside has said where.
+        if (error instanceof FlowFailed) throw error;
+        const seen = (await phone.look()).map(({ id }) => id).filter((id) => id !== '');
+        const why = error instanceof Error ? error.message : String(error);
+        throw new FlowFailed(
+          `${here}: ${name} ${JSON.stringify(shown(given, env))}: ${why}\nIn sight: ${seen.join(' ')}`,
+        );
+      }
+    }
+  }
+
+  async function runFlow(step: Step, given: unknown, file: string, env: Env, trail: string) {
+    const { when, commands } = given as Told;
+    if (when !== undefined && !(await holds(told(when, env) as Condition))) return;
+    if (commands !== undefined) return run(commands, file, env, trail);
+    const call = callOf(step, file);
+    if (call === null) throw new Error('has neither a file nor commands');
+    await play(call.file, { ...env, ...(told(call.env, env) as Env) }, trail);
+  }
+
+  async function repeat(
+    { times = 1, commands = [], ...given }: Told,
+    file: string,
+    env: Env,
+    trail: string,
+  ) {
+    for (let time = 0; time < times; time += 1) {
+      const condition = told(given.while ?? {}, env) as Condition;
+      if (!(await holds(condition))) return;
+      await run(commands, file, env, trail);
+    }
+  }
+
+  /** One file, with the names that it is given. */
+  async function play(file: string, env: Env = {}, trail = ''): Promise<void> {
+    await run(await stepsIn(file), file, env, trail);
+  }
+  return play;
+}
+
+class FlowFailed extends Error {}
+
+/** For what is told of a step that failed: also where a name of it has no value. */
+function shown(given: unknown, env: Env): unknown {
+  try {
+    return told(given, env);
+  } catch {
+    return given;
+  }
+}

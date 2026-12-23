@@ -1,0 +1,27 @@
+# The place of this household, whatever the last one has left there. It is chosen level by level,
+# unless it is the same.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      notVisible:
+        id: 'village'
+        text: ${NAME}
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: 'change-place'
+          commands:
+            - tapOn:
+                id: 'change-place'
+      - runFlow:
+          file: levels.yaml
+          env:
+            DISTRICT: ${DISTRICT}
+            TALUK: ${TALUK}
+            HOBLI: ${HOBLI}
+            VILLAGE: ${VILLAGE}
+- assertVisible:
+    id: 'village'
+    text: ${NAME}

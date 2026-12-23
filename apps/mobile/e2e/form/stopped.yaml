@@ -1,0 +1,16 @@
+# BUTTON does not lead on: the page PAGE stands there, and says what is wrong beside the question
+# FIELD, between its words and its answers.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${BUTTON}
+- extendedWaitUntil:
+    visible:
+      id: 'question-error'
+      text: ${TEXT}
+      above:
+        id: ${FIELD}
+    timeout: 10000
+- assertVisible:
+    id: 'step-${PAGE}'
+- takeScreenshot: 'stopped-${CHECK}'

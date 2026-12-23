@@ -1,0 +1,13 @@
+# Nobody has answered this question for the member: none of its answers is chosen.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- assertNotVisible:
+    id: 'choice-.*'
+    childOf:
+      id: 'field-${CODE}'
+    selected: true

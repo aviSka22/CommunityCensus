@@ -1,0 +1,19 @@
+# Who is answering stands there. One tap, and it is somebody else.
+appId: ${APP_ID}
+---
+- assertVisible:
+    id: 'choice-.*'
+    text: '${FROM}.*'
+    selected: true
+- runFlow:
+    file: respondent.yaml
+    env:
+      NAME: ${TO}
+- assertVisible:
+    id: 'choice-.*'
+    text: '${TO}.*'
+    selected: true
+- assertNotVisible:
+    id: 'choice-.*'
+    text: '${FROM}.*'
+    selected: true

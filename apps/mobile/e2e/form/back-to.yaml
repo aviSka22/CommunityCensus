@@ -1,0 +1,8 @@
+# The page has moved on to the next open question. This one stands above it, answered already.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: UP
+    timeout: 60000

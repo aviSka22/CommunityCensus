@@ -43,7 +43,7 @@ it('run only flows that are there', () => {
 /** Maestro takes a name that nobody gives for the word `undefined`, and looks for that. */
 it('are given all that they ask for by whoever starts them', () => {
   const called = new Set(allCalls().map(({ file }) => file));
-  const isProgram = (file: string) => !/\.(?:test\.ts|py|yaml|mjs)$/.test(file);
+  const isProgram = (file: string) => !/\.(?:test\.tsx?|py|yaml|mjs)$/.test(file);
   const programs = [...filesIn(PROGRAMS), ...filesIn(__dirname)]
     .filter(isProgram)
     .map((file) => ({ file, text: readFileSync(file, 'utf8') }));

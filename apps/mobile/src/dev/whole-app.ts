@@ -103,7 +103,7 @@ let step: Promise<unknown> = Promise.resolve();
  * A test that ran over its time goes on beside the next one, which has another app on the screen.
  * It stops at its next step, and the next test waits for the one that it was in.
  */
-function take<Done>(act: () => Promise<Done>): Promise<Done> {
+export function take<Done>(act: () => Promise<Done>): Promise<Done> {
   if (expect.getState().currentTestName !== test) throw new Error('This test is over.');
   const taken = act();
   step = taken.catch(() => undefined);

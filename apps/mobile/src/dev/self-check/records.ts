@@ -1,5 +1,6 @@
 import { localStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
+import type { RecordContent } from '@/services/record-store/types';
 
 import { enterHouseholds } from './enter-households';
 import type { Section } from './sections';
@@ -35,6 +36,19 @@ export async function readHoldings(
 export const holdingsForLog = ({ records, verified, drafts }: Holdings) =>
   `store ${records} ${verified} ${drafts.join(',') || 'none'}`;
 
+/**
+ * What the bytes of the newest household say of the form it was given on, and which checks the
+ * member has passed. Codes only.
+ */
+async function readNewest(store: Pick<RecordStore, 'listRecords' | 'readRevision'>) {
+  const [newest] = await store.listRecords();
+  if (newest === undefined) return null;
+  const revision = await store.readRevision(newest.id, newest.latestRev);
+  if (revision === null) return null;
+  const said: unknown = JSON.parse(new TextDecoder().decode(revision.bytes));
+  return said as Pick<RecordContent, 'form_version' | 'flags'>;
+}
+
 /** The households on this phone by their state, and whether their bytes are what was saved. */
 export const recordsSection: Section = {
   id: 'records',
@@ -50,6 +64,7 @@ export const recordsSection: Section = {
     // eslint-disable-next-line no-console
     console.info(holdingsForLog(holdings));
     const { records, byState, looked, verified, drafts } = holdings;
+    const newest = await readNewest(store);
     return [
       { id: 'all', words: 'self_check.all', value: `${records}`, ok: null },
       ...STATES.map((state) => ({
@@ -65,6 +80,18 @@ export const recordsSection: Section = {
         ok: verified === looked,
       },
       { id: 'drafts', words: 'self_check.drafts', value: drafts.join(', ') || 'none', ok: null },
+      {
+        id: 'newest-form',
+        words: 'self_check.newest_form',
+        value: newest === null ? 'none' : `${newest.form_version}`,
+        ok: null,
+      },
+      {
+        id: 'newest-flags',
+        words: 'self_check.newest_flags',
+        value: newest?.flags.join(', ') || 'none',
+        ok: null,
+      },
     ];
   },
 };
