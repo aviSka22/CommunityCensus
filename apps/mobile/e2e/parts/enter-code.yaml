@@ -1,10 +1,10 @@
 # On the code screen: type CODE, and wait until the app is open.
 appId: ${APP_ID}
 ---
-- tapOn:
-    id: 'otp-code'
-- eraseText: 6
-- inputText: ${CODE}
+- runFlow:
+    file: type-code.yaml
+    env:
+      TYPED: ${CODE}
 - tapOn:
     id: 'check-code'
 - extendedWaitUntil:
