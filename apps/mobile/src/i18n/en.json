@@ -230,6 +230,8 @@
   "gate.setAside.kept_safe": "It has been kept. You can carry on. Your leader will be told.",
   "gate.setAside.what": "Earlier work on this phone could not be opened.",
   "home.add": "Add household",
+  "home.attention_one": "{{count}} family needs attention",
+  "home.attention_other": "{{count}} families need attention",
   "home.none": "No families yet",
   "home.nothing_stored": "Nothing about that family was stored.",
   "home.on_this_phone_one": "{{count}} family on this phone",

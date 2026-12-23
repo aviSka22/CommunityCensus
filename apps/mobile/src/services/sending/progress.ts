@@ -8,9 +8,26 @@ export interface Progress {
   readonly stopped: 'sign_in_needed' | 'certificate_date' | 'failed' | null;
 }
 
-/** For one member: how it went with another's households is nothing that they are shown. */
-export function progressOf({ sendingFor, last }: SenderState, memberId: string | null): Progress {
+/**
+ * The server's words after which only the member can go on, by signing in again. The others say
+ * that a leader or the server has stopped something, and S26 gives them their own words.
+ */
+const ASKS_FOR_SIGN_IN: readonly string[] = ['session_expired', 'sign_in_required', 'no_session'];
+
+/**
+ * For one member: how it went with another's households is nothing that they are shown.
+ * `sessionOver`: the server's word on it. The households go all the same, and are held until the
+ * member signs in again (PA-34).
+ */
+export function progressOf(
+  { sendingFor, last }: SenderState,
+  memberId: string | null,
+  sessionOver: string | null,
+): Progress {
   const isSending = memberId !== null && sendingFor === memberId;
+  if (memberId !== null && ASKS_FOR_SIGN_IN.includes(sessionOver ?? '')) {
+    return { isSending, stopped: 'sign_in_needed' };
+  }
   if (last === null || last.memberId !== memberId) return { isSending, stopped: null };
   const { ending, received, held } = last;
   // Some went through: the number of those that wait says the rest. None did: it did not work.

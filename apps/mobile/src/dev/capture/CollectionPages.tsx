@@ -168,8 +168,8 @@ const PROGRESS: Readonly<Record<string, Progress>> = {
 };
 
 /**
- * `none`, `one` and `many` are counts; `declined` is Home after a family that did not agree. The
- * others, `sent` too, are how the sending goes.
+ * `none`, `one` and `many` are counts, and `attention` is one more; `declined` is Home after a
+ * family that did not agree. The others, `sent` too, are how the sending goes.
  */
 export function HomePage({ fixture }: CapturedScreenProps) {
   const all = { none: 0, declined: 0, one: 1 }[fixture] ?? 1204;
@@ -177,7 +177,12 @@ export function HomePage({ fixture }: CapturedScreenProps) {
   const offline = useContext(ForcedStateContext) === 'offline';
   return (
     <HomeView
-      counted={{ state: 'ready', all, waiting: fixture === 'sent' ? 0 : all }}
+      counted={{
+        state: 'ready',
+        all,
+        waiting: fixture === 'sent' ? 0 : all,
+        stuck: fixture === 'attention' ? 2 : 0,
+      }}
       progress={PROGRESS[fixture] ?? { isSending: false, stopped: null }}
       isDeclined={fixture === 'declined'}
       offline={offline}

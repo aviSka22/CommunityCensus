@@ -8,7 +8,7 @@ import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
 import { nodeFiles, nodeRandom } from '@/storage/node';
 import { PhoneFolder } from '@/storage/node/phone';
-import type { KeyStore } from '@/storage/ports';
+import type { Clock, KeyStore } from '@/storage/ports';
 
 export type Sent = { route: string; repeatKey?: string; body: Record<string, unknown> };
 export type Reply = object | Error;
@@ -18,13 +18,16 @@ export const refusal = (status: number, code: string) =>
 
 /** A phone: its key store and its files outlive the app, and an app can be installed again. */
 export class Phone {
-  readonly disk = new PhoneFolder();
-  readonly keys = this.disk.keys;
+  readonly disk: PhoneFolder;
+  readonly keys: Map<string, string>;
   /** The entries that the key store answers with an error, whatever is asked. */
   silent: RegExp | null = null;
   /** The entries for which it does not answer at all, until `answerAtLast`. */
   hanging: RegExp | null = null;
   readonly #late: (() => void)[] = [];
+  /** Whether anybody has the app before them. The phone can start it in the background too. */
+  isSeen = true;
+  clock: Clock = { now: () => new Date() };
   readonly sent: Sent[] = [];
   replies: Reply[] = [];
   /** What the households go to. Without one they find no network. */
@@ -34,6 +37,16 @@ export class Phone {
   /** Of the app that was started last. */
   server = {} as Client;
   #ids = 0;
+
+  constructor(disk = new PhoneFolder()) {
+    this.disk = disk;
+    this.keys = disk.keys;
+  }
+
+  /** Another phone, whose files and key store hold the same. */
+  twin(): Phone {
+    return new Phone(this.disk.twin());
+  }
 
   /** What was asked meanwhile is answered now, in the order in which it was asked. */
   answerAtLast(): void {
@@ -90,7 +103,7 @@ export class Phone {
       keys: this.#keyStore(),
       firstRun: createFirstRun(files),
       newId: () => `id-${++this.#ids}`,
-      now: () => Date.now(),
+      now: () => this.clock.now().getTime(),
       language: () => 'kn',
       phone: { platform: 'ios', osVersion: '18', model: 'Synthetic One' },
     });
@@ -108,10 +121,11 @@ export class Phone {
     return createLocalStore({
       ...this.disk.parts(),
       keys: this.#keyStore(),
-      clock: { now: () => new Date() },
+      clock: this.clock,
       random: nodeRandom,
       auth,
       app: { build: 1, version: '0.1.0' },
+      isSeen: () => this.isSeen,
     });
   }
 }

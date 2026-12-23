@@ -16,6 +16,8 @@ export type Counted =
        * the member saved them, and nothing may call them sent.
        */
       readonly waiting: number;
+      /** Those of them that the server has refused again and again (stage S16). */
+      readonly stuck: number;
     };
 
 async function count(records: RecordStore | null, kept: number): Promise<Counted> {
@@ -23,7 +25,8 @@ async function count(records: RecordStore | null, kept: number): Promise<Counted
     if (records === null) return { state: 'error' };
     const { saved, received, held, secured, trimmed } = await records.countByState();
     const waiting = saved + kept;
-    return { state: 'ready', all: waiting + received + held + secured + trimmed, waiting };
+    const all = waiting + received + held + secured + trimmed;
+    return { state: 'ready', all, waiting, stuck: await records.countStuck() };
   } catch {
     return { state: 'error' };
   }

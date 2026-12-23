@@ -14,10 +14,11 @@ import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
 import type { LocalStore } from '@/services/local-store/local-store';
 import { progressOf } from '@/services/sending/progress';
+import { phoneClock } from '@/services/sync/adapters/clock';
+import { createEngine, type Engine } from '@/services/sync/engine';
 import type { TrustedKeys } from '@/services/sync/keys';
-import { createSender, type Sender } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
-import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
+import { createTriggers, type Triggers } from '@/services/sync/triggers';
 import { nodeRandom } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
@@ -28,7 +29,7 @@ export interface Running {
   server: Client;
   store: LocalStore;
   collection: Collection;
-  sender: Sender;
+  engine: Engine;
   sending: Triggers;
 }
 export const running = {} as Running;
@@ -68,11 +69,16 @@ export const sending = {
   get sending() {
     return running.sending;
   },
-  get sender() {
-    return running.sender;
+  get engine() {
+    return running.engine;
   },
-  lastRun: () => running.sender.state().last,
-  useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
+  lastRun: () => running.engine.state().last,
+  useSending() {
+    const { subscribe, status } = running.engine;
+    const { memberId } = useFollowed(running.auth);
+    const { sessionOver } = useFollowed({ subscribe, state: status });
+    return progressOf(useFollowed(running.engine), memberId, sessionOver);
+  },
 };
 type Hear = (state: { readonly isConnected: boolean }) => void;
 const hearing = new Set<Hear>();
@@ -92,9 +98,11 @@ export const connect = (isConnected: boolean) =>
     hearing.forEach((hear) => hear({ isConnected }));
   });
 
-const front = new Set<() => void>();
+const front = new Set<(isInFront: boolean) => void>();
+/** Something else is before the app now. */
+export const leaveApp = () => act(() => front.forEach((listener) => listener(false)));
 /** The app was behind another one. */
-export const bringToFront = () => act(() => front.forEach((listener) => listener()));
+export const bringToFront = () => act(() => front.forEach((listener) => listener(true)));
 
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
@@ -128,17 +136,30 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;
   running.server = server;
-  running.sender = createSender({
-    recordsOf: recordsIn(running.store),
+  running.engine = createEngine({
+    open: running.store,
     transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
     keys,
+    clock: phoneClock,
+    chance: Math.random,
+    serverTime: running.auth.serverTime,
   });
   running.sending = createTriggers({
-    sender: running.sender,
+    engine: running.engine,
     open: running.store,
-    onFront(listener) {
-      front.add(listener);
-      return () => void front.delete(listener);
+    front: {
+      isInFront: () => true,
+      onChange(listener) {
+        front.add(listener);
+        return () => void front.delete(listener);
+      },
+    },
+    onNetwork(listener) {
+      const hear: Hear = ({ isConnected }) => {
+        if (isConnected) listener();
+      };
+      hearing.add(hear);
+      return () => void hearing.delete(hear);
     },
   });
   return running;

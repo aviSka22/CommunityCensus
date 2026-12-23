@@ -57,7 +57,7 @@ const save = (count: number) =>
 const settle = () =>
   act(async () => {
     do await jest.advanceTimersByTimeAsync(20);
-    while (running.sender.state().sendingFor !== null);
+    while (running.engine.status().isRunning);
   });
 const status = () => screen.getByTestId('sync-status');
 const count = () => screen.getByTestId('home-count');
