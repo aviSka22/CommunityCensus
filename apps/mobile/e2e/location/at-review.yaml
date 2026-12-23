@@ -1,0 +1,18 @@
+# From inside the app: a page of the test build fills in the household FAMILY and leaves it at Review.
+# The line under the title comes to say WORD of the location, after a whole minute of looking where
+# the phone finds nothing.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: 'fill?household=${FAMILY}'
+- extendedWaitUntil:
+    visible:
+      id: 'step-review'
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: 'location-line'
+      text: 'Location, ${WORD}'
+    timeout: 75000

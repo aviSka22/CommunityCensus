@@ -1,0 +1,48 @@
+# location-try, where the phone knows where it is: the member has allowed the location since, as
+# Maestro does whenever it starts the app. The sheet says how near the place is known and nothing
+# more, and the bytes of FAMILY hold the reading. The place is made up, and in the sea. Ends on Home.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- setLocation:
+    latitude: 10
+    longitude: 70
+- runFlow:
+    file: at-review.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: Found
+- tapOn:
+    id: 'location-line'
+- extendedWaitUntil:
+    visible: 'Found, within [0-9]+ metres?'
+    timeout: 10000
+- takeScreenshot: 'location-found'
+- tapOn:
+    id: 'close'
+- extendedWaitUntil:
+    notVisible:
+      id: 'location-status'
+    timeout: 10000
+- runFlow:
+    file: ../form/save.yaml
+    env:
+      COUNT: ${COUNT}
+- runFlow:
+    file: says.yaml
+    env:
+      LOCATION: reading
+      FLAGS: none
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: '/'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000

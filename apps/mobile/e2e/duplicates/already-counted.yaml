@@ -1,0 +1,21 @@
+# already-counted: a member whose phone holds no household meets FAMILY, which another member has sent
+# to the server. The server says that its number is counted, in which taluk and on which day, and not
+# whose household it is. No other household stands on the page. The form goes on with another family.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: at-household.yaml
+    env:
+      FAMILY: ${FAMILY}
+- extendedWaitUntil:
+    visible: 'This mobile number is already on a household counted in .+ on .+'
+    timeout: 10000
+- assertNotVisible:
+    id: 'record-2'
+- takeScreenshot: 'already-counted'
+- tapOn:
+    id: 'another-family'
+- extendedWaitUntil:
+    visible:
+      id: 'step-members'
+    timeout: 10000

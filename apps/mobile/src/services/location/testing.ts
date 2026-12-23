@@ -18,6 +18,10 @@ export class FakeLocation implements LocationPlatform {
   allows = true;
   /** Set to make the phone slow, or fail. */
   ready: () => Promise<void> = () => Promise.resolve();
+  /** The system's question, for as long as it stands there. Nobody sees it who has allowed it. */
+  question: () => Promise<void> = () => Promise.resolve();
+  /** Set for a phone that knows from the first moment on where it is. */
+  here: Fix | null = null;
 
   /** For an app that is started anew: what listened before is gone, and what was asked stays asked. */
   startAnew(): this {
@@ -38,6 +42,7 @@ export class FakeLocation implements LocationPlatform {
     this.wanted.push('ask');
     this.isAsked = true;
     await this.ready();
+    if (!this.allows) await this.question();
   }
   async isAllowed() {
     this.wanted.push('isAllowed');
@@ -49,6 +54,12 @@ export class FakeLocation implements LocationPlatform {
     // Each listener is its own, also where it is the same function.
     const own = (fix: Fix) => onFix(fix);
     this.#heard.add(own);
+    const { here } = this;
+    if (here !== null) {
+      void Promise.resolve().then(() => {
+        if (this.#heard.has(own)) own(here);
+      });
+    }
     return () => void this.#heard.delete(own);
   }
 }

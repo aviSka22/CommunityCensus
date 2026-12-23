@@ -9,12 +9,23 @@ import type { TestInstance } from 'test-renderer';
 
 import type { Phone } from '@/dev/phone';
 import { connect, openApp, take, tap, user } from '@/dev/whole-app';
+import type { TrustedKeys } from '@/services/sync/keys';
 
 import type { Played, Thing } from './player';
 
 interface Shown extends Thing {
   readonly piece: TestInstance;
 }
+/** A button of the phone itself, which stands over the app. */
+interface OfThePhone extends Thing {
+  readonly press: () => void;
+}
+type Seen = Shown | OfThePhone;
+
+/** As Android names it, also after the name of its own program. */
+const DENY = 'com.android.permissioncontroller:id/permission_deny_button';
+/** So near is a place that a phone is told. */
+const NEAR_METRES = 1;
 
 type Open = (link: { readonly url: string }) => void;
 interface Linking {
@@ -75,7 +86,7 @@ const rest = () =>
     await act(() => jest.advanceTimersByTimeAsync(ROUND_MS));
   });
 
-export interface PlayedPhone extends Played<Shown> {
+export interface PlayedPhone extends Played<Seen> {
   /** In aeroplane mode it also starts the app without a network. */
   airplane(isOn: boolean): void;
 }
@@ -96,8 +107,20 @@ export function phoneWithTheApp(
   phone: Phone,
   pictures: string[] = [],
   platform: Played['platform'] = 'Android',
+  keys?: TrustedKeys,
 ): PlayedPhone {
   hearLinks();
+  /** The phone's question whether the app may read the location, until somebody says no. */
+  let question: OfThePhone | null = null;
+  phone.location.question = () =>
+    new Promise((goOn) => {
+      const press = () => {
+        question = null;
+        goOn();
+      };
+      const words = ['Don’t allow'];
+      question = { id: DENY, words, selected: false, enabled: true, depth: 0, press };
+    });
   let isRunning = false;
   let isInAirplane = false;
   /** The page that the app was last asked for, while it runs. */
@@ -117,7 +140,7 @@ export function phoneWithTheApp(
     if (piece !== undefined) await fireEvent(piece, 'blur');
   }
   async function start(page: string) {
-    await openApp(phone, `/${page.replace(/^\//, '')}`);
+    await openApp(phone, `/${page.replace(/^\//, '')}`, keys);
     if (isInAirplane) await connect(false);
     isRunning = true;
     address = page;
@@ -127,8 +150,15 @@ export function phoneWithTheApp(
     airplane: (isOn) => void (isInAirplane = isOn),
     platform,
     patience: 300,
-    look: () => Promise.resolve(isRunning ? inSight() : []),
-    async tap({ id, piece }) {
+    look: () => Promise.resolve(question !== null ? [question] : isRunning ? inSight() : []),
+    async tap(thing) {
+      if ('press' in thing) {
+        const { press } = thing;
+        return take(async () => {
+          await act(press);
+        });
+      }
+      const { id, piece } = thing;
       const isField = piece.type === 'TextInput';
       if (field !== null && field !== id) {
         // It may lie over any button. A tap beside all of them closes it, and so does another field.
@@ -172,9 +202,14 @@ export function phoneWithTheApp(
         await act(() => to({ url: link }));
       });
     },
-    async launch() {
+    async launch(mayReadLocation) {
       if (isRunning) await screen.unmount();
+      phone.location.allows = mayReadLocation;
       await start('');
+    },
+    move(latitude, longitude) {
+      phone.location.here = { latitude, longitude, accuracy: NEAR_METRES };
+      return Promise.resolve();
     },
     async stop() {
       if (isRunning) await screen.unmount();

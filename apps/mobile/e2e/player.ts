@@ -38,7 +38,9 @@ export interface Played<Its extends Thing = Thing> {
   scroll(direction: Direction): Promise<void>;
   open(link: string): Promise<void>;
   /** Starts the app anew. What it has stored stays. */
-  launch(): Promise<void>;
+  launch(mayReadLocation: boolean): Promise<void>;
+  /** The phone is here from now on, and knows it. */
+  move(latitude: number, longitude: number): Promise<void>;
   stop(): Promise<void>;
   picture(name: string): Promise<void>;
   /** Lets some time go by. */
@@ -103,6 +105,15 @@ function matching<Its extends Thing>(
   return fitting(things, wanted).filter((one) => one === nearest);
 }
 
+/** Maestro allows the app everything when it starts it, but for what the flow says of one thing. */
+function mayReadLocation(permissions: Readonly<Record<string, unknown>> = { location: 'allow' }) {
+  const { location, ...others } = permissions;
+  if (Object.keys(others).length > 0 || (location !== 'allow' && location !== 'deny')) {
+    throw new Error('only the location is allowed or denied here');
+  }
+  return location === 'allow';
+}
+
 /** Gives every `${NAME}` its value. */
 function told(value: unknown, env: Env): unknown {
   if (typeof value === 'string') {
@@ -142,6 +153,7 @@ interface Told {
   readonly visible?: unknown;
   readonly notVisible?: unknown;
   readonly clearState?: boolean;
+  readonly permissions?: Readonly<Record<string, unknown>>;
 }
 
 /** One flow after another on one phone. */
@@ -211,8 +223,13 @@ export function playerOn<Its extends Thing>(phone: Played<Its>) {
     },
     openLink: (given) => phone.open(String(given)),
     async launchApp(given) {
-      if ((given as Told | null)?.clearState === true) throw new Error('nothing is forgotten here');
-      await phone.launch();
+      const { clearState, permissions } = (given ?? {}) as Told;
+      if (clearState === true) throw new Error('nothing is forgotten here');
+      await phone.launch(mayReadLocation(permissions));
+    },
+    async setLocation(given) {
+      const { latitude, longitude } = given as Readonly<Record<'latitude' | 'longitude', unknown>>;
+      await phone.move(Number(latitude), Number(longitude));
     },
     stopApp: () => phone.stop(),
     takeScreenshot: (given) => phone.picture(String(given)),
