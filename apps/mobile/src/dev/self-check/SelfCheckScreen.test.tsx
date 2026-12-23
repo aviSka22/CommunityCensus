@@ -9,6 +9,7 @@ import type { AppInfo } from '@/services/app-info';
 import type { Mark } from '@/services/collection/timing';
 import { formText } from '@/services/form-engine/definitions/testing';
 import type { StoredVersion } from '@/services/form-engine/understand';
+import type { HeldPlaces } from '@/services/places/store';
 import type { RecordContent, SavedRecord } from '@/services/record-store/types';
 import type { Run } from '@/services/sending';
 
@@ -30,6 +31,7 @@ interface World {
   readonly newest: Pick<RecordContent, 'form_version' | 'flags'>;
   readonly run: Omit<Run, 'memberId'>;
   readonly forms: readonly StoredVersion[];
+  readonly places: Awaited<ReturnType<HeldPlaces['about']>>;
 }
 
 const startsAt = '2026-12-01T00:00:00Z';
@@ -56,6 +58,7 @@ const ONE: World = {
   newest: { form_version: 1, flags: ['head_under_18', 'same_name_twice'] },
   run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
   forms: [formOf(1, 'published', formText(1))],
+  places: { listId: 'synthetic-1', version: 1, count: 30_294 },
 };
 const ANOTHER: World = {
   info: { variant: 'development', version: '0.2.0', buildNumber: '8', apiBaseUrl },
@@ -70,6 +73,7 @@ const ANOTHER: World = {
   newest: { form_version: 3, flags: [] },
   run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
   forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
+  places: { listId: 'karnataka-1', version: 12, count: 31_007 },
 };
 
 let mockWorld = ONE;
@@ -120,6 +124,9 @@ jest.mock('@/services/local-store', () => ({
     }),
   },
 }));
+jest.mock('@/services/places/app-places', () => ({
+  places: { about: () => Promise.resolve(mockWorld.places) },
+}));
 jest.mock('@/services/sending', () => ({
   sending: { syncNow: () => Promise.resolve({ memberId: 'anna', ...mockWorld.run }) },
   lastRun: () => null,
@@ -149,8 +156,12 @@ interface Host {
 const hosts = (is: (props: Host['props']) => boolean) =>
   screen.container.queryAll(({ props }: Host) => is(props)) as unknown as Host[];
 
+const TITLES = [
+  ...(['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const),
+  'places',
+] as const;
 /** By its test ID, what each line of the sections says after its label. */
-const SECTIONS = /^check-(build|timings|records|sending|receipts|forms)-/;
+const SECTIONS = /^check-(build|timings|records|sending|receipts|forms|places)-/;
 const said = () =>
   Object.fromEntries(
     hosts(({ testID }) => SECTIONS.test(String(testID))).map(({ props }) => {
@@ -232,6 +243,9 @@ describe('the self-check screen', () => {
       'receipts-verify': expect.stringMatching(/^\d+(\.\d)? ms \(100\)$/) as string,
       'forms-held': '1 published',
       'forms-not-understood': 'none',
+      'places-list': 'synthetic-1',
+      'places-version': '1',
+      'places-count': '30294',
     });
     expect(verdicts('ok')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
@@ -324,14 +338,11 @@ describe('the self-check screen', () => {
       const headings = screen
         .getAllByRole('header')
         .map(({ props }) => props['children'] as string);
-      expect(headings).toEqual(
-        (['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const).map(
-          (key) => translate(cell.language, `self_check.${key}`),
-        ),
-      );
+      expect(headings).toEqual(TITLES.map((key) => translate(cell.language, `self_check.${key}`)));
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
         ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-send'],
+        'do-search-places',
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);
