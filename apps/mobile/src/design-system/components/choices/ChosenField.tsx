@@ -28,7 +28,7 @@ export function ChosenField({ label, chosen, onPress, testID }: ChosenFieldProps
       testID={testID}
       style={[styles.field, { borderColor: color.border }, stacks && styles.closeField]}
     >
-      <View style={[styles.inside, stacks && styles.closeInside]}>
+      <View style={styles.inside}>
         <View style={styles.words}>
           <AppText
             words={chosen ?? 'picker.choose'}
@@ -50,9 +50,8 @@ const styles = StyleSheet.create({
     borderWidth: shape.border,
     borderRadius: shape.radius,
   },
-  inside: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   // As in a row of the list: at 200 percent the longest Kannada name of a taluk needs the width.
   closeField: { paddingHorizontal: space.sm },
-  closeInside: { gap: space.xs },
+  inside: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   words: { flex: 1 },
 });
