@@ -162,6 +162,19 @@ describe('a copy that is damaged', () => {
     expect(brought).toBe(2);
   });
 
+  it('is not replaced by a list that came damaged out of the app', async () => {
+    const phone = new PhoneFolder();
+    await startPlaces(phone, FIRST).about();
+    // What is read first is right in it. Only a look at every page finds the wrong one.
+    const damaged = versioned(2);
+    const bytes = readFileSync(damaged);
+    writeFileSync(damaged, bytes.fill(0xff, bytes.length - 4096));
+    expect(await startPlaces(phone, damaged).about()).toMatchObject({ version: 1 });
+    expect(heldOn(phone)).toEqual(listIn(FIRST));
+    // Nothing remembers that this list was here, so a right one comes.
+    expect(await startPlaces(phone, SECOND).about()).toMatchObject({ version: 2 });
+  });
+
   it('takes nothing of a member with it', async () => {
     const phone = new PhoneFolder();
     const { member } = await openStoreOn(phone);
