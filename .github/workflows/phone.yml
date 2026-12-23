@@ -190,6 +190,10 @@ jobs:
           # Maestro keeps its pictures and its log in a folder named .maestro.
           include-hidden-files: true
           retention-days: 14
+      # A session in the cloud can read this log, but its network may refuse the files of a job.
+      - name: The pictures that the session looks at, small, in the log
+        if: always() && hashFiles('out/screens/look/*.png') != ''
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/mobile/e2e/look/run.ts write out/screens/look
       - name: Which texts each picture shows, for the native reader's sheet
         if: always() && matrix.part != 'form'
         run: tools/phone/screen-keys out/screens/keys.json
