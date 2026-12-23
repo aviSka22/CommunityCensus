@@ -434,10 +434,10 @@ describe('a phone that cannot write', () => {
   it('counts the family in the village that was confirmed last, when it is tried again', async () => {
     const { flow, phone } = await asked();
     phone.fault = BROKEN;
-    await flow.decline(THERE.village_id);
+    await flow.decline(THERE.id);
     // The member looks again, and it was the other one.
     flow.back();
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     phone.fault = WORKING;
     await flow.tryAgain();
     expect(await keptOn(phone)).toEqual(ALL_GONE);
@@ -533,7 +533,7 @@ describe('another member', () => {
     };
     flow.answer('consent_contact', 'no');
     const going = flow.next();
-    await flow.decline(HERE.village_id);
+    await flow.decline(HERE.id);
     await going;
     phone.fault = WORKING;
     expect(closed).toMatchObject({ stage: 'closed', isDeclined: false, trouble: null });
