@@ -170,7 +170,7 @@ export const PAGES: readonly Page[] = [
     ['possible-duplicate', ['ready', 'loading', 'offline'], 'one'],
     ['possible-duplicate', ['ready'], 'most'],
     ['possible-duplicate', ['ready'], 'counted'],
-    ['possible-duplicate', ['error'], 'unread'],
+    ['possible-duplicate', ['error'], 'unsearched'],
     ['added', ['ready', 'loading', 'offline'], 'default'],
     ['added', ['error'], 'not-kept'],
     ['members', ['ready', 'loading', 'offline'], 'first'],

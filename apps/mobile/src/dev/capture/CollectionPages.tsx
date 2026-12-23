@@ -262,7 +262,10 @@ export function DraftsPage({ fixture }: CapturedScreenProps) {
   );
 }
 
-/** `one` was found on this phone, `counted` by the server, and `most` is all that can stand here. */
+/**
+ * `one` was found on this phone, `counted` by the server, and `most` is all that can stand here. In
+ * `unsearched` the phone could not look.
+ */
 export function PossibleDuplicatePage({ fixture }: CapturedScreenProps) {
   const language = useLanguage();
   const isLoading = useContext(ForcedStateContext) === 'loading';
@@ -291,7 +294,7 @@ export function PossibleDuplicatePage({ fixture }: CapturedScreenProps) {
     one: { onPhone: onPhone.slice(0, 1), counted: null, canDiscard },
     most: { onPhone, counted, canDiscard },
     counted: { onPhone: [], counted, canDiscard },
-    unread: { onPhone: null, counted: null, canDiscard },
+    unsearched: { onPhone: null, counted: null, canDiscard },
   };
   return (
     <PossibleDuplicateView

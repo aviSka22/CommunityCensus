@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { act, screen } from '@testing-library/react-native';
 
+import { ForcedStateContext } from '@/design-system/states/forced-state';
 import { translate, type Language, type Words } from '@/i18n';
 
 import { nameOf } from '../../../e2e/screens/cells';
@@ -92,6 +93,20 @@ describe('the page list', () => {
       shownIn[`${picture}.png`] = [...mockKeys].sort();
     },
   );
+});
+
+it('a page in trouble says what is its own, and not what stands on another page (S15)', async () => {
+  const [page] = FIXED.filter(
+    ({ screen: name, states }) => name === 'possible-duplicate' && states.includes('error'),
+  );
+  const Page = SCREENS['possible-duplicate']!;
+  await renderIn(
+    {},
+    <ForcedStateContext value="error">
+      <Page fixture={`${page?.fixture}`} />
+    </ForcedStateContext>,
+  );
+  expect(mockKeys).toContain('duplicate.unread');
 });
 
 describe('the address of a page', () => {
