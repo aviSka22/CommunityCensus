@@ -385,6 +385,22 @@ describe('figures and records', () => {
     expect(screen.getByLabelText('Age in years')).toBeOnTheScreen();
   });
 
+  it('a member card has its words under its marks at 200 percent, and between them at every size of the app', async () => {
+    const words = [{ text: 'Granddaughter' }];
+    await renderIn(
+      { textSize: 'extraLarge' },
+      <MemberCard summary={words} open={false} complete onToggle={nothing}>
+        {null}
+      </MemberCard>,
+    );
+    const holdsWords = () => screen.getByText('Granddaughter').parent;
+    const head = screen.getByRole('button');
+    expect(holdsWords()?.parent).toHaveStyle({ flexDirection: 'row' });
+    await act(() => scalePhone(2));
+    // The marks take 72 of the 302 points that a phone of 360 has for them.
+    expect(holdsWords()).toBe(head);
+  });
+
   it('two records mark a difference in words, in both of them', async () => {
     await renderIn(
       {},
