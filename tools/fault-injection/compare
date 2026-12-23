@@ -189,7 +189,7 @@ def _wrong_in_the_register(row: Row[Any]) -> list[str]:
 
 
 def _in_the_bytes(payload: bytes) -> Json:
-    """The member who asked, the consent record (S13), and where the family was met, or why not (S15)."""
+    """Who asked, the consent record (S13), and where the family was met or why not (S15)."""
     said = json.loads(payload)
     consent, answers, location = said["consent"], said["answers"], said["location"]
     return {
