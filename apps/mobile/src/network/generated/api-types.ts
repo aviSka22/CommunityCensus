@@ -44,6 +44,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/households/already-counted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Already Counted
+         * @description Whether a family with this number is counted already: yes or no, a taluk and a date.
+         */
+        post: operations["already_counted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Entries
+         * @description The households that this member collected, whichever phone they came from.
+         */
+        get: operations["own_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Language
+         * @description Choose a language. The one that the member has already changes nothing.
+         */
+        put: operations["change_language"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/forms": {
         parameters: {
             query?: never;
@@ -53,9 +113,29 @@ export interface paths {
         };
         /**
          * Form Versions
-         * @description The form versions that changed after a marker, so that a phone asks for no more than that.
+         * @description The form versions and location rules that changed after a marker.
          */
         get: operations["form_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reference/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changed Places
+         * @description The places and other names that changed, so that a phone asks for no more than that.
+         */
+        get: operations["changed_places"];
         put?: never;
         post?: never;
         delete?: never;
@@ -164,6 +244,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sync/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In
+         * @description Report how a phone stands, and hear what is new for its households.
+         */
+        post: operations["check_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -182,6 +282,217 @@ export interface components {
             server_time: string;
         };
         /**
+         * CheckinAnswer
+         * @description What is new since the markers that the phone sent. A phone that shows only its upload credential gets the first fields, up to `held`, and is told nothing of the others.
+         */
+        CheckinAnswer: {
+            /**
+             * Events Ack
+             * @description Those that the server holds. The phone goes on sending any other
+             */
+            events_ack: string[];
+            /**
+             * Form Test Group
+             * @description Whether this member tries out versions before they are published
+             */
+            form_test_group?: boolean | null;
+            /** @description Whenever `trim_due` named a household. What is due and not in it, the server does not have: the phone sends it again */
+            held?: components["schemas"]["SignedHeldList"] | null;
+            /**
+             * Ledger Epoch
+             * @description A phone never takes it over: only resend instructions raise its own
+             */
+            ledger_epoch: number;
+            /**
+             * Min Collect Build
+             * @description The lowest build that may begin a new household; 0 for every build
+             */
+            min_collect_build?: number | null;
+            /**
+             * Min Collect Now
+             * @description It holds at once, without the days of grace (PA-51)
+             */
+            min_collect_now?: boolean | null;
+            reference?: components["schemas"]["ReferenceVersions"] | null;
+            /**
+             * Report Counter
+             * @description Of the report that the server keeps of this file: higher than the one sent, when a newer report came first
+             */
+            report_counter: number;
+            /**
+             * Resend
+             * @description Every one whose epoch is above the phone's, the oldest first
+             */
+            resend: components["schemas"]["SignedInstruction"][];
+            /** @description Only when it is newer than the phone's */
+            secured?: components["schemas"]["SignedMarker"] | null;
+            /**
+             * Server Time
+             * @description UTC with six decimals. The signed held list of this answer has the same
+             * @example 2026-01-31T18:30:00.000000Z
+             */
+            server_time: string;
+            /** @description The phone's next one, once it has stored these */
+            status_marker?: components["schemas"]["StatusMarker"] | null;
+            /**
+             * Statuses
+             * @description Those after the phone's status marker, the oldest first
+             */
+            statuses?: components["schemas"]["RecordStatusAnswer"][] | null;
+            /**
+             * Statuses More
+             * @description Check in again at once for the rest
+             */
+            statuses_more?: boolean | null;
+            /**
+             * Trim Cap
+             * @description Most households that `trim_due` may name. Never below 500
+             */
+            trim_cap?: number | null;
+            /**
+             * Trim Days
+             * @description Days of server time from Secured until a household is due to be trimmed. Never below 7
+             */
+            trim_days?: number | null;
+        };
+        /**
+         * CheckinReport
+         * @description What one file of a member on a phone reports, and what the phone asks about.
+         */
+        CheckinReport: {
+            /** App Build */
+            app_build: number;
+            /** App Version */
+            app_version: string;
+            /** Byte Format */
+            byte_format: number;
+            /** Cipher Version */
+            cipher_version: string;
+            counts: components["schemas"]["RecordCounts"];
+            /**
+             * Declined
+             * @default []
+             */
+            declined: components["schemas"]["DeclinedCount"][];
+            /**
+             * Events
+             * @description Those not acknowledged yet, oldest first
+             * @default []
+             */
+            events: components["schemas"]["PhoneEvent"][];
+            /**
+             * File Id
+             * Format: uuid
+             * @description Made once for all files of this member on this phone
+             */
+            file_id: string;
+            /**
+             * File No
+             * @description 1, and one more for each file that was set aside
+             */
+            file_no: number;
+            /** Form Version In Use */
+            form_version_in_use: number | null;
+            /** Free Space Mb */
+            free_space_mb: number | null;
+            /**
+             * Held Listed
+             * @description After a sign-in: the households held without one
+             * @default []
+             */
+            held_listed: components["schemas"]["HeldListed"][];
+            /** @description Empty before the first receipt */
+            highest_receipt: components["schemas"]["HighestReceipt"] | null;
+            /**
+             * Kept Files
+             * @default []
+             */
+            kept_files: components["schemas"]["KeptFile"][];
+            markers: components["schemas"]["PhoneMarkers"];
+            /** Model */
+            model: string;
+            /** Os Version */
+            os_version: string;
+            /**
+             * Phone Time
+             * @description The phone's clock, as it stands
+             */
+            phone_time: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios";
+            /**
+             * Report Counter
+             * @description One more for each report. A report with a lower one replaces nothing
+             */
+            report_counter: number;
+            /**
+             * Rooted
+             * @description Empty when the phone cannot tell
+             */
+            rooted: boolean | null;
+            /**
+             * Schema Version
+             * @description The structure of the phone's database
+             */
+            schema_version: number;
+            /**
+             * Trim Due
+             * @description The receipts of the households whose trim time has come. What is beyond `trim_cap` is not looked at
+             * @default []
+             */
+            trim_due: components["schemas"]["ShownReceipt"][];
+        };
+        /**
+         * CountedAlready
+         * @description There is such a household. Of the earliest, and nothing more than this.
+         */
+        CountedAlready: {
+            /**
+             * Checks Left
+             * @description Questions that this member still has today
+             */
+            checks_left: number;
+            /**
+             * Counted
+             * @constant
+             */
+            counted: true;
+            /**
+             * Date
+             * Format: date
+             * @description The day in India on which it was collected
+             */
+            date: string;
+            /**
+             * Taluk Id
+             * Format: uuid
+             */
+            taluk_id: string;
+            /** Taluk Name En */
+            taluk_name_en: string | null;
+            /**
+             * Taluk Name Kn
+             * @description Empty when this server does not know the taluk
+             */
+            taluk_name_kn: string | null;
+        };
+        /**
+         * DeclinedCount
+         * @description How many families in a village did not agree, as the total stands.
+         */
+        DeclinedCount: {
+            /** Count */
+            count: number;
+            /**
+             * Village Id
+             * Format: uuid
+             */
+            village_id: string;
+        };
+        /**
          * ErrorBody
          * @description What went wrong.
          */
@@ -189,7 +500,11 @@ export interface components {
             /**
              * Code
              * @description A code from the error catalogue. New codes are added over time.
+             * @example bad_cursor
+             * @example bad_language
+             * @example bad_limit
              * @example bad_marker
+             * @example bad_number
              * @example code_exhausted
              * @example code_expired
              * @example code_used
@@ -197,6 +512,8 @@ export interface components {
              * @example frozen
              * @example internal_error
              * @example invalid_request
+             * @example limit_reached
+             * @example list_mismatch
              * @example member_switched_off
              * @example method_not_allowed
              * @example not_allowed
@@ -275,12 +592,39 @@ export interface components {
             error: components["schemas"]["ErrorBody"];
         };
         /**
+         * FailedReceipts
+         * @description Receipts that did not pass the phone's checks.
+         */
+        FailedReceipts: {
+            detail: components["schemas"]["FailedReceiptsDetail"];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "failed_receipts";
+        };
+        /**
+         * FailedReceiptsDetail
+         * @description How many since the last such event.
+         */
+        FailedReceiptsDetail: {
+            /** Count */
+            count: number;
+        };
+        /**
          * FormChanges
-         * @description The versions that changed, in the order of their changes, each once.
+         * @description What changed, in the order of the changes, each once.
          */
         FormChanges: {
             /** Has More */
             has_more: boolean;
+            /** Location Rules */
+            location_rules: components["schemas"]["LocationRule"][];
             /**
              * Marker
              * @description Send it as `since` once this page is stored
@@ -325,6 +669,62 @@ export interface components {
             version_no: number;
         };
         /**
+         * HeldListed
+         * @description A household that waits for a leader or a sign-in, as the phone knows it.
+         */
+        HeldListed: {
+            /** Payload Hash */
+            payload_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+        };
+        /** HeldRecordAnswer */
+        HeldRecordAnswer: {
+            /** Payload Hash */
+            payload_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+        };
+        /**
+         * HighestReceipt
+         * @description The newest receipt in the file: the highest number of its latest epoch.
+         */
+        HighestReceipt: {
+            /** Epoch */
+            epoch: number;
+            /** Ledger No */
+            ledger_no: number;
+        };
+        /**
+         * KeptFile
+         * @description An earlier file of this member that was set aside (PA-47).
+         */
+        KeptFile: {
+            /** File No */
+            file_no: number;
+            /** Unsent */
+            unsent: number;
+        };
+        /**
+         * LanguageChoice
+         * @description Of the app, and of every message to this member.
+         */
+        LanguageChoice: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "kn" | "en";
+        };
+        /** @enum {string} */
+        LaterStatus: "released" | "returned" | "duplicate" | "withdrawn" | "corrected" | "erased" | "cleared";
+        /**
          * LiveAnswer
          * @description The process runs.
          */
@@ -336,8 +736,60 @@ export interface components {
              */
             status: "ok";
         };
+        /**
+         * LocationRule
+         * @description Whether phones look for their location while a form is open, as it stands now.
+         */
+        LocationRule: {
+            /**
+             * Area Id
+             * Format: uuid
+             * @description A district, or the state: its rule is that of every district without one
+             */
+            area_id: string;
+            /** Change Seq */
+            change_seq: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "off" | "try" | "required";
+        };
         /** @description Ten digits, without the country code */
         Mobile: string;
+        /**
+         * NotCounted
+         * @description No household has this number, as far as this server knows.
+         */
+        NotCounted: {
+            /**
+             * Checks Left
+             * @description Questions that this member still has today
+             */
+            checks_left: number;
+            /**
+             * Counted
+             * @constant
+             */
+            counted: false;
+        };
+        /**
+         * NumberQuestion
+         * @description The number that a family gave, before the family is entered.
+         */
+        NumberQuestion: {
+            /**
+             * Check Id
+             * Format: uuid
+             * @description Made by the phone for this one question. Sent again with the same number, it is the same question and is not counted again
+             */
+            check_id: string;
+            /**
+             * Mobile
+             * @description Ten digits, without the country code
+             */
+            mobile: string;
+        };
         /**
          * OtpRequest
          * @description Ask for a code.
@@ -385,6 +837,180 @@ export interface components {
              * @enum {string}
              */
             platform: "android" | "ios";
+        };
+        /** OwnEntries */
+        OwnEntries: {
+            /**
+             * Items
+             * @description The newest first
+             */
+            items: components["schemas"]["OwnEntry"][];
+            /**
+             * Next Cursor
+             * @description Send it as `cursor` for the next page
+             */
+            next_cursor: string | null;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /**
+             * Total
+             * @description Of all pages together
+             */
+            total: number;
+        };
+        /**
+         * OwnEntry
+         * @description One household. Never a name, a number or an answer of the family.
+         */
+        OwnEntry: {
+            /**
+             * Collected On
+             * @description By the phone's clock, in Indian time
+             */
+            collected_on: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Reference
+             * @description Empty when the household could not be read
+             */
+            reference: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "held" | "duplicate" | "withdrawn" | "erased";
+            /** Village Id */
+            village_id: string | null;
+        };
+        PhoneEvent: components["schemas"]["StoreEvent"] | components["schemas"]["FailedReceipts"] | components["schemas"]["TrimmedAboveFloor"];
+        /**
+         * PhoneMarkers
+         * @description What the phone has already. The answer holds only what is newer.
+         */
+        PhoneMarkers: {
+            /**
+             * Forms
+             * @description As in GET /v1/reference/forms
+             */
+            forms: number;
+            /**
+             * Ledger Epoch
+             * @description Raised by verified resend instructions alone
+             */
+            ledger_epoch: number;
+            /** Places Version */
+            places_version: number | null;
+            /**
+             * Secured Up To
+             * @description 0 when the phone has no marker of its epoch
+             */
+            secured_up_to: number;
+            status: components["schemas"]["StatusMarker"];
+        };
+        /**
+         * Place
+         * @description A place as it is now. The four other IDs are what it lies in, and never change.
+         */
+        Place: {
+            /** Changed In */
+            changed_in: number;
+            /** District Id */
+            district_id: string | null;
+            /** Hobli Id */
+            hobli_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "state" | "district" | "taluk" | "hobli" | "village" | "ward";
+            /** Name En */
+            name_en: string;
+            /** Name Kn */
+            name_kn: string;
+            /**
+             * Parent Id
+             * @description The nearest of them. None for the state
+             */
+            parent_id: string | null;
+            /**
+             * Status
+             * @description A retired place is not offered any more. Its name stays, for earlier records
+             * @enum {string}
+             */
+            status: "active" | "retired";
+            /** Taluk Id */
+            taluk_id: string | null;
+        };
+        /**
+         * PlaceAlias
+         * @description Another name by which a place is found. It is never shown.
+         */
+        PlaceAlias: {
+            /** Alias */
+            alias: string;
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /** Changed In */
+            changed_in: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "retired";
+        };
+        /**
+         * PlaceChanges
+         * @description One page of what changed. A phone puts the pages aside and applies them all at once.
+         */
+        PlaceChanges: {
+            /** Aliases */
+            aliases: components["schemas"]["PlaceAlias"][];
+            /**
+             * Areas
+             * @description In the order of their changes, so a place can come before the one it lies in. One that changed between two pages comes twice: the later one counts
+             */
+            areas: components["schemas"]["Place"][];
+            /** Has More */
+            has_more: boolean;
+            /** List Id */
+            list_id: string;
+            /**
+             * Next After
+             * @description Send it as `after` for the next page
+             */
+            next_after: string | null;
+            /**
+             * Version
+             * @description What the phone has once all pages are applied. The number on the last page counts: a load between two pages raises it
+             */
+            version: number;
+        };
+        /** PlacesVersion */
+        PlacesVersion: {
+            /** List Id */
+            list_id: string;
+            /** Version */
+            version: number;
         };
         /**
          * ReadyAnswer
@@ -468,6 +1094,59 @@ export interface components {
             items: components["schemas"]["SentRecord"][];
         };
         /**
+         * RecordCounts
+         * @description How many households the file holds in each state and with each flag.
+         */
+        RecordCounts: {
+            /** Change Not Sent */
+            change_not_sent: number;
+            /** Held */
+            held: number;
+            /** Received */
+            received: number;
+            /**
+             * Saved
+             * @description Not on the server yet
+             */
+            saved: number;
+            /** Secured */
+            secured: number;
+            /** Stuck */
+            stuck: number;
+            /** Trimmed */
+            trimmed: number;
+        };
+        /**
+         * RecordStatusAnswer
+         * @description The newest status of one household, and the ledger entry that it comes from.
+         */
+        RecordStatusAnswer: {
+            /** Ledger No */
+            ledger_no: number;
+            /** Reason Code */
+            reason_code: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            status: components["schemas"]["LaterStatus"];
+        };
+        /**
+         * ReferenceVersions
+         * @description A phone fetches the form when the marker is not its own, and the places when the version is
+         *     higher than its own: a restored server can name a lower one until its list is loaded again.
+         */
+        ReferenceVersions: {
+            /**
+             * Forms Marker
+             * @description As `marker` in GET /v1/reference/forms, and the phone's own when nothing is new for this member. Who enters or leaves the test group fetches too
+             */
+            forms_marker: number;
+            /** @description As in GET /v1/reference/places */
+            places: components["schemas"]["PlacesVersion"];
+        };
+        /**
          * RenewedSession
          * @description A new pair of tokens. The earlier refresh token works until this one is first used.
          */
@@ -519,6 +1198,57 @@ export interface components {
             refresh_token: string;
         };
         /**
+         * ShownReceipt
+         * @description The receipt of a household that is due to be trimmed, as the phone keeps it.
+         */
+        ShownReceipt: {
+            /** Key Id */
+            key_id: string;
+            /** Ledger Epoch */
+            ledger_epoch: number;
+            /** Ledger No */
+            ledger_no: number;
+            /** Payload Hash */
+            payload_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Rev */
+            rev: number;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /** Signature */
+            signature: string;
+        };
+        /**
+         * SignedHeldList
+         * @description Signed as data/reference/receipt/README.md says.
+         */
+        SignedHeldList: {
+            /** Key Id */
+            key_id: string;
+            /**
+             * Records
+             * @description In the order of the signed text
+             */
+            records: components["schemas"]["HeldRecordAnswer"][];
+            /**
+             * Server Time
+             * @description That of this answer
+             */
+            server_time: string;
+            /**
+             * Signature
+             * @description Ed25519, in base64
+             */
+            signature: string;
+        };
+        /**
          * SignedInSession
          * @description What the phone keeps from now on.
          */
@@ -561,6 +1291,55 @@ export interface components {
             upload_credential: string | null;
         };
         /**
+         * SignedInstruction
+         * @description Signed as data/reference/receipt/README.md says.
+         */
+        SignedInstruction: {
+            /** Floor */
+            floor: number;
+            /**
+             * Issued At
+             * @description As it stands in the signed text, with six decimals
+             */
+            issued_at: string;
+            /** Key Id */
+            key_id: string;
+            /** Ledger Epoch */
+            ledger_epoch: number;
+            /**
+             * Signature
+             * @description Ed25519, in base64
+             */
+            signature: string;
+        };
+        /**
+         * SignedMarker
+         * @description Signed as data/reference/receipt/README.md says.
+         */
+        SignedMarker: {
+            /** Key Id */
+            key_id: string;
+            /** Ledger Epoch */
+            ledger_epoch: number;
+            /**
+             * Published At
+             * @description As it stands in the signed text, with six decimals
+             */
+            published_at: string;
+            /** Secured Up To */
+            secured_up_to: number;
+            /**
+             * Signature
+             * @description Ed25519, in base64
+             */
+            signature: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "offsite" | "standin";
+        };
+        /**
          * SignedReceipt
          * @description The server's word that it holds these bytes. It never expires.
          */
@@ -591,6 +1370,71 @@ export interface components {
              * @description Ed25519, in base64
              */
             signature: string;
+        };
+        /**
+         * StatusMarker
+         * @description Up to where in the ledger the phone knows the later statuses of its households.
+         */
+        StatusMarker: {
+            /** Epoch */
+            epoch: number;
+            /** Ledger No */
+            ledger_no: number;
+        };
+        /**
+         * StoreEvent
+         * @description A database file of the phone could not be opened (PA-47).
+         */
+        StoreEvent: {
+            detail: components["schemas"]["StoreEventDetail"];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "store_event";
+        };
+        /**
+         * StoreEventDetail
+         * @description A file that did not open, and which one.
+         */
+        StoreEventDetail: {
+            /** File No */
+            file_no: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "key_absent" | "file_unreadable";
+        };
+        /**
+         * TrimmedAboveFloor
+         * @description A restore lost households whose details this phone had removed.
+         */
+        TrimmedAboveFloor: {
+            detail: components["schemas"]["TrimmedAboveFloorDetail"];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "trimmed_above_floor";
+        };
+        /**
+         * TrimmedAboveFloorDetail
+         * @description Which households the phone can no longer send again.
+         */
+        TrimmedAboveFloorDetail: {
+            /** Record Ids */
+            record_ids: string[];
         };
     };
     responses: never;
@@ -704,6 +1548,269 @@ export interface operations {
             };
         };
     };
+    already_counted: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedAlready"] | components["schemas"]["NotCounted"];
+                };
+            };
+            /** @description The number does not have ten digits */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The ID was sent with another number */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The member has no question left today */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The database is out of reach */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    own_entries: {
+        parameters: {
+            query?: {
+                /** @description `next_cursor` of the page before; without it the first */
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnEntries"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The cursor or the limit is none */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_language: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description Made by the app for this one action. A repeat sends the same key again. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageChoice"];
+                };
+            };
+            /** @description The Idempotency-Key is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The key was used for another */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     form_versions: {
         parameters: {
             query?: {
@@ -755,6 +1862,107 @@ export interface operations {
             };
             /** @description This caller may not do this */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The database is out of reach */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changed_places: {
+        parameters: {
+            query: {
+                /** @description The list that the phone has */
+                list_id: string;
+                /** @description The version of it that the phone has */
+                since: number;
+                /** @description `next_after` of the page before, on every page but the first */
+                after?: string | null;
+                /** @description Of places and other names together */
+                limit?: number | null;
+            };
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceChanges"];
+                };
+            };
+            /** @description The phone is ahead of this server, or its place in the pages is not one that this server gave. It keeps its list */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This server has another list. The phone keeps its own */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1119,6 +2327,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchAnswer"];
+                };
+            };
+            /** @description No live session and no upload credential */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Switched off, locked, or signed in on another phone, and no upload credential */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The body is too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_in: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+                /** @description The phone's upload credential. It counts when no live session is sent. */
+                "X-Upload-Credential"?: string;
+                /** @description Sent when the body is compressed. */
+                "Content-Encoding"?: "gzip";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckinReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinAnswer"];
+                };
+            };
+            /** @description A marker is none: ask with the lowest ones */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description No live session and no upload credential */

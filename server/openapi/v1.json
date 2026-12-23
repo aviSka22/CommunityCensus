@@ -24,13 +24,485 @@
         "title": "BatchAnswer",
         "type": "object"
       },
+      "CheckinAnswer": {
+        "description": "What is new since the markers that the phone sent. A phone that shows only its upload credential gets the first fields, up to `held`, and is told nothing of the others.",
+        "properties": {
+          "events_ack": {
+            "description": "Those that the server holds. The phone goes on sending any other",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Events Ack",
+            "type": "array"
+          },
+          "form_test_group": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether this member tries out versions before they are published",
+            "title": "Form Test Group"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignedHeldList"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whenever `trim_due` named a household. What is due and not in it, the server does not have: the phone sends it again"
+          },
+          "ledger_epoch": {
+            "description": "A phone never takes it over: only resend instructions raise its own",
+            "title": "Ledger Epoch",
+            "type": "integer"
+          },
+          "min_collect_build": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest build that may begin a new household; 0 for every build",
+            "title": "Min Collect Build"
+          },
+          "min_collect_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "It holds at once, without the days of grace (PA-51)",
+            "title": "Min Collect Now"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceVersions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_counter": {
+            "description": "Of the report that the server keeps of this file: higher than the one sent, when a newer report came first",
+            "title": "Report Counter",
+            "type": "integer"
+          },
+          "resend": {
+            "description": "Every one whose epoch is above the phone's, the oldest first",
+            "items": {
+              "$ref": "#/components/schemas/SignedInstruction"
+            },
+            "title": "Resend",
+            "type": "array"
+          },
+          "secured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignedMarker"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when it is newer than the phone's"
+          },
+          "server_time": {
+            "description": "UTC with six decimals. The signed held list of this answer has the same",
+            "examples": [
+              "2026-01-31T18:30:00.000000Z"
+            ],
+            "title": "Server Time",
+            "type": "string"
+          },
+          "status_marker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusMarker"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phone's next one, once it has stored these"
+          },
+          "statuses": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RecordStatusAnswer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those after the phone's status marker, the oldest first",
+            "title": "Statuses"
+          },
+          "statuses_more": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Check in again at once for the rest",
+            "title": "Statuses More"
+          },
+          "trim_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Most households that `trim_due` may name. Never below 500",
+            "title": "Trim Cap"
+          },
+          "trim_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days of server time from Secured until a household is due to be trimmed. Never below 7",
+            "title": "Trim Days"
+          }
+        },
+        "required": [
+          "report_counter",
+          "events_ack",
+          "server_time",
+          "ledger_epoch",
+          "resend"
+        ],
+        "title": "CheckinAnswer",
+        "type": "object"
+      },
+      "CheckinReport": {
+        "description": "What one file of a member on a phone reports, and what the phone asks about.",
+        "properties": {
+          "app_build": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "App Build",
+            "type": "integer"
+          },
+          "app_version": {
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "App Version",
+            "type": "string"
+          },
+          "byte_format": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Byte Format",
+            "type": "integer"
+          },
+          "cipher_version": {
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "Cipher Version",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/RecordCounts"
+          },
+          "declined": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DeclinedCount"
+            },
+            "maxItems": 2000,
+            "title": "Declined",
+            "type": "array"
+          },
+          "events": {
+            "default": [],
+            "description": "Those not acknowledged yet, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/PhoneEvent"
+            },
+            "maxItems": 50,
+            "title": "Events",
+            "type": "array"
+          },
+          "file_id": {
+            "description": "Made once for all files of this member on this phone",
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "file_no": {
+            "description": "1, and one more for each file that was set aside",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "File No",
+            "type": "integer"
+          },
+          "form_version_in_use": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Version In Use"
+          },
+          "free_space_mb": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Space Mb"
+          },
+          "held_listed": {
+            "default": [],
+            "description": "After a sign-in: the households held without one",
+            "items": {
+              "$ref": "#/components/schemas/HeldListed"
+            },
+            "maxItems": 200,
+            "title": "Held Listed",
+            "type": "array"
+          },
+          "highest_receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HighestReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty before the first receipt"
+          },
+          "kept_files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KeptFile"
+            },
+            "maxItems": 100,
+            "title": "Kept Files",
+            "type": "array"
+          },
+          "markers": {
+            "$ref": "#/components/schemas/PhoneMarkers"
+          },
+          "model": {
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "Model",
+            "type": "string"
+          },
+          "os_version": {
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "Os Version",
+            "type": "string"
+          },
+          "phone_time": {
+            "description": "The phone's clock, as it stands",
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "Phone Time",
+            "type": "string"
+          },
+          "platform": {
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "report_counter": {
+            "description": "One more for each report. A report with a lower one replaces nothing",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Report Counter",
+            "type": "integer"
+          },
+          "rooted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the phone cannot tell",
+            "title": "Rooted"
+          },
+          "schema_version": {
+            "description": "The structure of the phone's database",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "trim_due": {
+            "default": [],
+            "description": "The receipts of the households whose trim time has come. What is beyond `trim_cap` is not looked at",
+            "items": {
+              "$ref": "#/components/schemas/ShownReceipt"
+            },
+            "maxItems": 2000,
+            "title": "Trim Due",
+            "type": "array"
+          }
+        },
+        "required": [
+          "app_version",
+          "app_build",
+          "platform",
+          "os_version",
+          "model",
+          "schema_version",
+          "byte_format",
+          "form_version_in_use",
+          "cipher_version",
+          "rooted",
+          "counts",
+          "highest_receipt",
+          "file_id",
+          "file_no",
+          "report_counter",
+          "free_space_mb",
+          "phone_time",
+          "markers"
+        ],
+        "title": "CheckinReport",
+        "type": "object"
+      },
+      "CountedAlready": {
+        "description": "There is such a household. Of the earliest, and nothing more than this.",
+        "properties": {
+          "checks_left": {
+            "description": "Questions that this member still has today",
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "counted": {
+            "const": true,
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "date": {
+            "description": "The day in India on which it was collected",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "taluk_id": {
+            "format": "uuid",
+            "title": "Taluk Id",
+            "type": "string"
+          },
+          "taluk_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taluk Name En"
+          },
+          "taluk_name_kn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when this server does not know the taluk",
+            "title": "Taluk Name Kn"
+          }
+        },
+        "required": [
+          "counted",
+          "taluk_id",
+          "taluk_name_kn",
+          "taluk_name_en",
+          "date",
+          "checks_left"
+        ],
+        "title": "CountedAlready",
+        "type": "object"
+      },
+      "DeclinedCount": {
+        "description": "How many families in a village did not agree, as the total stands.",
+        "properties": {
+          "count": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "village_id": {
+            "format": "uuid",
+            "title": "Village Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "village_id",
+          "count"
+        ],
+        "title": "DeclinedCount",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "What went wrong.",
         "properties": {
           "code": {
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
+              "bad_cursor",
+              "bad_language",
+              "bad_limit",
               "bad_marker",
+              "bad_number",
               "code_exhausted",
               "code_expired",
               "code_used",
@@ -38,6 +510,8 @@
               "frozen",
               "internal_error",
               "invalid_request",
+              "limit_reached",
+              "list_mismatch",
               "member_switched_off",
               "method_not_allowed",
               "not_allowed",
@@ -172,12 +646,60 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "FailedReceipts": {
+        "description": "Receipts that did not pass the phone's checks.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/FailedReceiptsDetail"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "failed_receipts",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "kind",
+          "detail"
+        ],
+        "title": "FailedReceipts",
+        "type": "object"
+      },
+      "FailedReceiptsDetail": {
+        "description": "How many since the last such event.",
+        "properties": {
+          "count": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "FailedReceiptsDetail",
+        "type": "object"
+      },
       "FormChanges": {
-        "description": "The versions that changed, in the order of their changes, each once.",
+        "description": "What changed, in the order of the changes, each once.",
         "properties": {
           "has_more": {
             "title": "Has More",
             "type": "boolean"
+          },
+          "location_rules": {
+            "items": {
+              "$ref": "#/components/schemas/LocationRule"
+            },
+            "title": "Location Rules",
+            "type": "array"
           },
           "marker": {
             "description": "Send it as `since` once this page is stored",
@@ -201,7 +723,8 @@
           "marker",
           "has_more",
           "test_group",
-          "versions"
+          "versions",
+          "location_rules"
         ],
         "title": "FormChanges",
         "type": "object"
@@ -261,6 +784,123 @@
         "title": "FormVersion",
         "type": "object"
       },
+      "HeldListed": {
+        "description": "A household that waits for a leader or a sign-in, as the phone knows it.",
+        "properties": {
+          "payload_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Payload Hash",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "payload_hash"
+        ],
+        "title": "HeldListed",
+        "type": "object"
+      },
+      "HeldRecordAnswer": {
+        "properties": {
+          "payload_hash": {
+            "title": "Payload Hash",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "payload_hash"
+        ],
+        "title": "HeldRecordAnswer",
+        "type": "object"
+      },
+      "HighestReceipt": {
+        "description": "The newest receipt in the file: the highest number of its latest epoch.",
+        "properties": {
+          "epoch": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "ledger_no": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Ledger No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch",
+          "ledger_no"
+        ],
+        "title": "HighestReceipt",
+        "type": "object"
+      },
+      "KeptFile": {
+        "description": "An earlier file of this member that was set aside (PA-47).",
+        "properties": {
+          "file_no": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "File No",
+            "type": "integer"
+          },
+          "unsent": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Unsent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_no",
+          "unsent"
+        ],
+        "title": "KeptFile",
+        "type": "object"
+      },
+      "LanguageChoice": {
+        "additionalProperties": false,
+        "description": "Of the app, and of every message to this member.",
+        "properties": {
+          "language": {
+            "enum": [
+              "kn",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageChoice",
+        "type": "object"
+      },
+      "LaterStatus": {
+        "enum": [
+          "released",
+          "returned",
+          "duplicate",
+          "withdrawn",
+          "corrected",
+          "erased",
+          "cleared"
+        ],
+        "type": "string"
+      },
       "LiveAnswer": {
         "description": "The process runs.",
         "properties": {
@@ -274,10 +914,86 @@
         "title": "LiveAnswer",
         "type": "object"
       },
+      "LocationRule": {
+        "description": "Whether phones look for their location while a form is open, as it stands now.",
+        "properties": {
+          "area_id": {
+            "description": "A district, or the state: its rule is that of every district without one",
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "off",
+              "try",
+              "required"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "rule",
+          "change_seq"
+        ],
+        "title": "LocationRule",
+        "type": "object"
+      },
       "Mobile": {
         "description": "Ten digits, without the country code",
         "pattern": "^[0-9]{10}$",
         "type": "string"
+      },
+      "NotCounted": {
+        "description": "No household has this number, as far as this server knows.",
+        "properties": {
+          "checks_left": {
+            "description": "Questions that this member still has today",
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "counted": {
+            "const": false,
+            "title": "Counted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counted",
+          "checks_left"
+        ],
+        "title": "NotCounted",
+        "type": "object"
+      },
+      "NumberQuestion": {
+        "additionalProperties": false,
+        "description": "The number that a family gave, before the family is entered.",
+        "properties": {
+          "check_id": {
+            "description": "Made by the phone for this one question. Sent again with the same number, it is the same question and is not counted again",
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string"
+          },
+          "mobile": {
+            "description": "Ten digits, without the country code",
+            "pattern": "^[0-9]{10}$",
+            "title": "Mobile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_id",
+          "mobile"
+        ],
+        "title": "NumberQuestion",
+        "type": "object"
       },
       "OtpRequest": {
         "additionalProperties": false,
@@ -401,6 +1117,406 @@
           "model"
         ],
         "title": "OtpVerification",
+        "type": "object"
+      },
+      "OwnEntries": {
+        "properties": {
+          "items": {
+            "description": "The newest first",
+            "items": {
+              "$ref": "#/components/schemas/OwnEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `cursor` for the next page",
+            "title": "Next Cursor"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "total": {
+            "description": "Of all pages together",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "total",
+          "server_time"
+        ],
+        "title": "OwnEntries",
+        "type": "object"
+      },
+      "OwnEntry": {
+        "description": "One household. Never a name, a number or an answer of the family.",
+        "properties": {
+          "collected_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By the phone's clock, in Indian time",
+            "title": "Collected On"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the household could not be read",
+            "title": "Reference"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "held",
+              "duplicate",
+              "withdrawn",
+              "erased"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "village_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Village Id"
+          }
+        },
+        "required": [
+          "record_id",
+          "reference",
+          "village_id",
+          "collected_on",
+          "status"
+        ],
+        "title": "OwnEntry",
+        "type": "object"
+      },
+      "PhoneEvent": {
+        "discriminator": {
+          "mapping": {
+            "failed_receipts": "#/components/schemas/FailedReceipts",
+            "store_event": "#/components/schemas/StoreEvent",
+            "trimmed_above_floor": "#/components/schemas/TrimmedAboveFloor"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StoreEvent"
+          },
+          {
+            "$ref": "#/components/schemas/FailedReceipts"
+          },
+          {
+            "$ref": "#/components/schemas/TrimmedAboveFloor"
+          }
+        ]
+      },
+      "PhoneMarkers": {
+        "description": "What the phone has already. The answer holds only what is newer.",
+        "properties": {
+          "forms": {
+            "description": "As in GET /v1/reference/forms",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Forms",
+            "type": "integer"
+          },
+          "ledger_epoch": {
+            "description": "Raised by verified resend instructions alone",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Ledger Epoch",
+            "type": "integer"
+          },
+          "places_version": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Places Version"
+          },
+          "secured_up_to": {
+            "description": "0 when the phone has no marker of its epoch",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Secured Up To",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusMarker"
+          }
+        },
+        "required": [
+          "ledger_epoch",
+          "secured_up_to",
+          "status",
+          "forms",
+          "places_version"
+        ],
+        "title": "PhoneMarkers",
+        "type": "object"
+      },
+      "Place": {
+        "description": "A place as it is now. The four other IDs are what it lies in, and never change.",
+        "properties": {
+          "changed_in": {
+            "title": "Changed In",
+            "type": "integer"
+          },
+          "district_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District Id"
+          },
+          "hobli_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hobli Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "state",
+              "district",
+              "taluk",
+              "hobli",
+              "village",
+              "ward"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_kn": {
+            "title": "Name Kn",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nearest of them. None for the state",
+            "title": "Parent Id"
+          },
+          "status": {
+            "description": "A retired place is not offered any more. Its name stays, for earlier records",
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "taluk_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taluk Id"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "parent_id",
+          "district_id",
+          "taluk_id",
+          "hobli_id",
+          "name_kn",
+          "name_en",
+          "status",
+          "changed_in"
+        ],
+        "title": "Place",
+        "type": "object"
+      },
+      "PlaceAlias": {
+        "description": "Another name by which a place is found. It is never shown.",
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "changed_in": {
+            "title": "Changed In",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "area_id",
+          "alias",
+          "status",
+          "changed_in"
+        ],
+        "title": "PlaceAlias",
+        "type": "object"
+      },
+      "PlaceChanges": {
+        "description": "One page of what changed. A phone puts the pages aside and applies them all at once.",
+        "properties": {
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceAlias"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "areas": {
+            "description": "In the order of their changes, so a place can come before the one it lies in. One that changed between two pages comes twice: the later one counts",
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "list_id": {
+            "title": "List Id",
+            "type": "string"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `after` for the next page",
+            "title": "Next After"
+          },
+          "version": {
+            "description": "What the phone has once all pages are applied. The number on the last page counts: a load between two pages raises it",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "list_id",
+          "version",
+          "has_more",
+          "next_after",
+          "areas",
+          "aliases"
+        ],
+        "title": "PlaceChanges",
+        "type": "object"
+      },
+      "PlacesVersion": {
+        "properties": {
+          "list_id": {
+            "title": "List Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "list_id",
+          "version"
+        ],
+        "title": "PlacesVersion",
         "type": "object"
       },
       "ReadyAnswer": {
@@ -564,6 +1680,121 @@
         "title": "RecordBatch",
         "type": "object"
       },
+      "RecordCounts": {
+        "description": "How many households the file holds in each state and with each flag.",
+        "properties": {
+          "change_not_sent": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Change Not Sent",
+            "type": "integer"
+          },
+          "held": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Held",
+            "type": "integer"
+          },
+          "received": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Received",
+            "type": "integer"
+          },
+          "saved": {
+            "description": "Not on the server yet",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Saved",
+            "type": "integer"
+          },
+          "secured": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Secured",
+            "type": "integer"
+          },
+          "stuck": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Stuck",
+            "type": "integer"
+          },
+          "trimmed": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Trimmed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "saved",
+          "received",
+          "held",
+          "secured",
+          "trimmed",
+          "stuck",
+          "change_not_sent"
+        ],
+        "title": "RecordCounts",
+        "type": "object"
+      },
+      "RecordStatusAnswer": {
+        "description": "The newest status of one household, and the ledger entry that it comes from.",
+        "properties": {
+          "ledger_no": {
+            "title": "Ledger No",
+            "type": "integer"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LaterStatus"
+          }
+        },
+        "required": [
+          "record_id",
+          "status",
+          "reason_code",
+          "ledger_no"
+        ],
+        "title": "RecordStatusAnswer",
+        "type": "object"
+      },
+      "ReferenceVersions": {
+        "description": "A phone fetches the form when the marker is not its own, and the places when the version is\nhigher than its own: a restored server can name a lower one until its list is loaded again.",
+        "properties": {
+          "forms_marker": {
+            "description": "As `marker` in GET /v1/reference/forms, and the phone's own when nothing is new for this member. Who enters or leaves the test group fetches too",
+            "title": "Forms Marker",
+            "type": "integer"
+          },
+          "places": {
+            "$ref": "#/components/schemas/PlacesVersion",
+            "description": "As in GET /v1/reference/places"
+          }
+        },
+        "required": [
+          "forms_marker",
+          "places"
+        ],
+        "title": "ReferenceVersions",
+        "type": "object"
+      },
       "RenewedSession": {
         "description": "A new pair of tokens. The earlier refresh token works until this one is first used.",
         "properties": {
@@ -646,6 +1877,103 @@
         "title": "SessionRenewal",
         "type": "object"
       },
+      "ShownReceipt": {
+        "description": "The receipt of a household that is due to be trimmed, as the phone keeps it.",
+        "properties": {
+          "key_id": {
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "Key Id",
+            "type": "string"
+          },
+          "ledger_epoch": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Ledger Epoch",
+            "type": "integer"
+          },
+          "ledger_no": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Ledger No",
+            "type": "integer"
+          },
+          "payload_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Payload Hash",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "rev": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Rev",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "signature": {
+            "maxLength": 100,
+            "pattern": "^[^\\x00]*$",
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "rev",
+          "payload_hash",
+          "ledger_no",
+          "ledger_epoch",
+          "server_time",
+          "key_id",
+          "signature"
+        ],
+        "title": "ShownReceipt",
+        "type": "object"
+      },
+      "SignedHeldList": {
+        "description": "Signed as data/reference/receipt/README.md says.",
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "records": {
+            "description": "In the order of the signed text",
+            "items": {
+              "$ref": "#/components/schemas/HeldRecordAnswer"
+            },
+            "title": "Records",
+            "type": "array"
+          },
+          "server_time": {
+            "description": "That of this answer",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "signature": {
+            "description": "Ed25519, in base64",
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server_time",
+          "records",
+          "key_id",
+          "signature"
+        ],
+        "title": "SignedHeldList",
+        "type": "object"
+      },
       "SignedInSession": {
         "description": "What the phone keeps from now on.",
         "properties": {
@@ -725,6 +2053,87 @@
         "title": "SignedInSession",
         "type": "object"
       },
+      "SignedInstruction": {
+        "description": "Signed as data/reference/receipt/README.md says.",
+        "properties": {
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "issued_at": {
+            "description": "As it stands in the signed text, with six decimals",
+            "title": "Issued At",
+            "type": "string"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "ledger_epoch": {
+            "title": "Ledger Epoch",
+            "type": "integer"
+          },
+          "signature": {
+            "description": "Ed25519, in base64",
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ledger_epoch",
+          "floor",
+          "issued_at",
+          "key_id",
+          "signature"
+        ],
+        "title": "SignedInstruction",
+        "type": "object"
+      },
+      "SignedMarker": {
+        "description": "Signed as data/reference/receipt/README.md says.",
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "ledger_epoch": {
+            "title": "Ledger Epoch",
+            "type": "integer"
+          },
+          "published_at": {
+            "description": "As it stands in the signed text, with six decimals",
+            "title": "Published At",
+            "type": "string"
+          },
+          "secured_up_to": {
+            "title": "Secured Up To",
+            "type": "integer"
+          },
+          "signature": {
+            "description": "Ed25519, in base64",
+            "title": "Signature",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "offsite",
+              "standin"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ledger_epoch",
+          "secured_up_to",
+          "source",
+          "published_at",
+          "key_id",
+          "signature"
+        ],
+        "title": "SignedMarker",
+        "type": "object"
+      },
       "SignedReceipt": {
         "description": "The server's word that it holds these bytes. It never expires.",
         "properties": {
@@ -778,6 +2187,124 @@
           "signature"
         ],
         "title": "SignedReceipt",
+        "type": "object"
+      },
+      "StatusMarker": {
+        "description": "Up to where in the ledger the phone knows the later statuses of its households.",
+        "properties": {
+          "epoch": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "ledger_no": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Ledger No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch",
+          "ledger_no"
+        ],
+        "title": "StatusMarker",
+        "type": "object"
+      },
+      "StoreEvent": {
+        "description": "A database file of the phone could not be opened (PA-47).",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/StoreEventDetail"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "store_event",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "kind",
+          "detail"
+        ],
+        "title": "StoreEvent",
+        "type": "object"
+      },
+      "StoreEventDetail": {
+        "description": "A file that did not open, and which one.",
+        "properties": {
+          "file_no": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "File No",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "key_absent",
+              "file_unreadable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "file_no"
+        ],
+        "title": "StoreEventDetail",
+        "type": "object"
+      },
+      "TrimmedAboveFloor": {
+        "description": "A restore lost households whose details this phone had removed.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/TrimmedAboveFloorDetail"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "trimmed_above_floor",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "kind",
+          "detail"
+        ],
+        "title": "TrimmedAboveFloor",
+        "type": "object"
+      },
+      "TrimmedAboveFloorDetail": {
+        "description": "Which households the phone can no longer send again.",
+        "properties": {
+          "record_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Record Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "record_ids"
+        ],
+        "title": "TrimmedAboveFloorDetail",
         "type": "object"
       }
     }
@@ -1030,9 +2557,546 @@
         ]
       }
     },
+    "/v1/households/already-counted": {
+      "post": {
+        "description": "Whether a family with this number is counted already: yes or no, a taluk and a date.",
+        "operationId": "already_counted",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CountedAlready"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotCounted"
+                    }
+                  ],
+                  "title": "Response Already Counted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The number does not have ten digits"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The ID was sent with another number"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The member has no question left today"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The database is out of reach"
+          }
+        },
+        "summary": "Already Counted",
+        "tags": [
+          "households"
+        ]
+      }
+    },
+    "/v1/me/entries": {
+      "get": {
+        "description": "The households that this member collected, whichever phone they came from.",
+        "operationId": "own_entries",
+        "parameters": [
+          {
+            "description": "`next_cursor` of the page before; without it the first",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the page before; without it the first",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnEntries"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The cursor or the limit is none"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Own Entries",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/language": {
+      "put": {
+        "description": "Choose a language. The one that the member has already changes nothing.",
+        "operationId": "change_language",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          },
+          {
+            "description": "Made by the app for this one action. A repeat sends the same key again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageChoice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The Idempotency-Key is missing"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The key was used for another"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Change Language",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/v1/reference/forms": {
       "get": {
-        "description": "The form versions that changed after a marker, so that a phone asks for no more than that.",
+        "description": "The form versions and location rules that changed after a marker.",
         "operationId": "form_versions",
         "parameters": [
           {
@@ -1212,6 +3276,233 @@
           }
         },
         "summary": "Form Versions",
+        "tags": [
+          "reference"
+        ]
+      }
+    },
+    "/v1/reference/places": {
+      "get": {
+        "description": "The places and other names that changed, so that a phone asks for no more than that.",
+        "operationId": "changed_places",
+        "parameters": [
+          {
+            "description": "The list that the phone has",
+            "in": "query",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "description": "The list that the phone has",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version of it that the phone has",
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "description": "The version of it that the phone has",
+              "minimum": 0,
+              "title": "Since",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_after` of the page before, on every page but the first",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_after` of the page before, on every page but the first",
+              "title": "After"
+            }
+          },
+          {
+            "description": "Of places and other names together",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of places and other names together",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceChanges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The phone is ahead of this server, or its place in the pages is not one that this server gave. It keeps its list"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This server has another list. The phone keeps its own"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The database is out of reach"
+          }
+        },
+        "summary": "Changed Places",
         "tags": [
           "reference"
         ]
@@ -2022,6 +4313,193 @@
           }
         },
         "summary": "Send Batch",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/v1/sync/checkin": {
+      "post": {
+        "description": "Report how a phone stands, and hear what is new for its households.",
+        "operationId": "check_in",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          },
+          {
+            "description": "The phone's upload credential. It counts when no live session is sent.",
+            "in": "header",
+            "name": "X-Upload-Credential",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sent when the body is compressed.",
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "enum": [
+                "gzip"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckinReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckinAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "A marker is none: ask with the lowest ones"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No live session and no upload credential"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Switched off, locked, or signed in on another phone, and no upload credential"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The body is too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          }
+        },
+        "summary": "Check In",
         "tags": [
           "sync"
         ]

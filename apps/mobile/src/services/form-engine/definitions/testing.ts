@@ -6,6 +6,7 @@ import type { FormsPage } from './store';
 
 /** For the tests of this folder and of those above it. */
 type VersionSent = FormsPage['versions'][number];
+type RuleSent = FormsPage['location_rules'][number];
 
 const VERSION_1 = readFileSync(
   join(__dirname, '../../../../../../data/reference/forms/form-v0001.json'),
@@ -24,8 +25,9 @@ export const sha256Of = (text: string) => createHash('sha256').update(text).dige
 type Refusal = readonly [status: number, code: string];
 
 /**
- * `GET /v1/reference/forms` as far as a phone can tell: each version as it stands now, in the order
- * of its last change. It begins, like a new server, with version 1 in use.
+ * `GET /v1/reference/forms` as far as a phone can tell: each version, and the location rule of each
+ * place, as it stands now, in the order of its last change. It begins with version 1 in use, and
+ * with no rule until a test sets one.
  */
 export class FakeForms {
   /** Whose each access token is. */
@@ -38,6 +40,7 @@ export class FakeForms {
   /** What leaves in place of the page, now or later. What it throws is a lost connection. */
   reply: (page: FormsPage) => unknown = (page) => page;
   readonly #versions = new Map<number, VersionSent>();
+  readonly #rules = new Map<string, RuleSent>();
   #changes = 0;
 
   constructor() {
@@ -63,6 +66,10 @@ export class FakeForms {
     if (before === undefined) throw new Error(`Version ${versionNo} is not loaded.`);
     this.#versions.set(versionNo, { ...before, ...change, change_seq: ++this.#changes });
   }
+  /** Of a district, or of the state. */
+  setRule(areaId: string, rule: RuleSent['rule']): void {
+    this.#rules.set(areaId, { area_id: areaId, rule, change_seq: ++this.#changes });
+  }
   /** A backup is put back: this one, from before some changes. */
   restored(): FakeForms {
     const server = new FakeForms();
@@ -74,15 +81,26 @@ export class FakeForms {
   page(member: string, since: number): FormsPage | Refusal {
     if (since > this.#changes) return [400, 'bad_marker'];
     const isTester = this.testers.has(member);
-    const changed = [...this.#versions.values()]
-      .filter((one) => one.change_seq > since && (isTester || one.status !== 'testing'))
-      .sort((a, b) => a.change_seq - b.change_seq);
-    const versions = changed.slice(0, this.pageSize);
+    const versions = [...this.#versions.values()].filter(
+      ({ status }) => isTester || status !== 'testing',
+    );
+    const rules = [...this.#rules.values()];
+    // One order for both, so that no page passes a change that it does not carry.
+    const changes = [...versions, ...rules]
+      .map((one) => one.change_seq)
+      .filter((seq) => seq > since)
+      .sort((a, b) => a - b);
+    const marker = changes.slice(0, this.pageSize).at(-1) ?? since;
+    const onPage = <Sent extends { readonly change_seq: number }>(all: readonly Sent[]) =>
+      all
+        .filter(({ change_seq: seq }) => seq > since && seq <= marker)
+        .sort((a, b) => a.change_seq - b.change_seq);
     return {
-      marker: versions.at(-1)?.change_seq ?? since,
-      has_more: changed.length > versions.length,
+      marker,
+      has_more: changes.length > this.pageSize,
       test_group: isTester,
-      versions,
+      versions: onPage(versions),
+      location_rules: onPage(rules),
     };
   }
 
