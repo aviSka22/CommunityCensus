@@ -165,9 +165,11 @@ def test_a_page_after_a_restore_goes_on_in_the_new_epoch(
     assert told(answer) == [(households[3], "withdrawn", 8)]
 
 
-def test_a_phone_that_is_ahead_is_led_back(sync_world: SyncWorld, happen: Happen) -> None:
-    """The server lost its last entries and nobody has told it yet. The phone takes the marker of
-    the answer, though it is lower, and misses nothing that is written from now on.
+def test_the_marker_is_never_above_what_the_server_has(
+    sync_world: SyncWorld, happen: Happen
+) -> None:
+    """Whatever the phone said: the server lost its last entries, and nobody has told it yet. What
+    is written under those numbers from now on is new to the phone.
     """
     phone = sync_world.senders[0]
     first, second = stored(phone, 2)
