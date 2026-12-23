@@ -97,6 +97,10 @@ async function loseNetwork({ relay, phone }: Run): Promise<void> {
   phone.network(false);
 }
 
+/** Tells a phone that asks nothing from one whose requests come to nothing. */
+const askedTheServer = ({ relay }: Run, passed: number) =>
+  until('Sync now has asked the server', async () => (await relay.passed()) > passed);
+
 const holds = (waiting: number, received: number) =>
   flow('holds', {
     ALL: `${waiting + received}`,
@@ -113,9 +117,11 @@ const endToEnd: Check = async (run) => {
   run.maestro([holds(TWENTY, 0)]);
   const sent = async () => (await run.server.holds()).stored - run.before;
   if ((await sent()) !== 0) throw new Error('something was sent without a network');
+  const passed = await run.relay.passed();
   await run.relay.open(AT_ONCE);
   run.phone.network(true);
   run.maestro([flow('sync-now')]);
+  await askedTheServer(run, passed);
   await until('all twenty are on the server', async () => (await sent()) >= TWENTY);
   await run.relay.quiet(SENT_MS);
   run.maestro([holds(0, TWENTY)]);
@@ -164,7 +170,7 @@ async function sendTheRest(run: Run, app: App): Promise<Both> {
   const passed = await relay.passed();
   await relay.open(AT_ONCE);
   tap(spot);
-  await until('Sync now has asked the server', async () => (await relay.passed()) > passed);
+  await askedTheServer(run, passed);
   // A slow phone rests between two batches. What it has left behind in the end is told below.
   const last = Date.now() + PATIENCE_MS;
   const stored = async () => (await run.server.holds()).stored - run.before;
@@ -284,7 +290,10 @@ async function main(): Promise<number> {
   mkdirSync(folder, { recursive: true });
   const relay = await startRelayThread(RELAY_PORT, SERVER_PORT);
   const server = askServer(serverFolder);
-  const phone = values.iphone === undefined ? android(RELAY_PORT) : iPhone(values.iphone);
+  const phone =
+    values.iphone === undefined
+      ? android(RELAY_PORT)
+      : iPhone(values.iphone, path.join(serverFolder, 'authority.pem'));
   let runs = 0;
   const maestro: Run['maestro'] = (flows, env = {}) => {
     const file = path.join(folder, `${(runs += 1)}.yaml`);
