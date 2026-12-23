@@ -295,10 +295,10 @@ Results. A<n> counts the [A] criteria from the top. `open` waits for CI; its lin
 - A7 | pass | 15 of 15 cases as they should be, stale snapshot, stale types and the three named fixtures among them | `ci.yml`, job `contract`; `tools/openapi/self-test` | e230897 | 51101993542 | 2026-12-22
 - A8 | pass | 3 of 3 variants; 3 application IDs, 3 bundle IDs; 0 update settings | `npm test`, `config/app-config.test.ts` | 15247c3 | none | 2026-12-22
 - A9 | pass | Every library is in the lockfile; `expo-doctor` 20 of 20, the version check "up to date": 0 problems | `ci.yml`, job `mobile` | e230897 | 51101993542 | 2026-12-22
-- A10 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A10 | pass | On both images (API 24 and the newest) the build made by the job starts, and every line of the smoke flow says ok | `tools/phone/android-smoke` | 82439f7 | run 51208580240, `android-emulator` | 2026-12-23
 - A11 | pass | Built and signed for the machine only on GitHub's Mac (Xcode 26.6), installed on an iPhone 17 with iOS 26.5; the smoke flow passed in 1 min 34 s | `phone.yml`, `tools/phone/ios-smoke` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
 - A12 | pass | Both installed on one emulator (API 24); `org.example.communitycensus.dev` and `org.example.communitycensus.preview` listed | `phone.yml`, `tools/phone/android-smoke` | 2d428e7 | 51114863109 | 2026-12-22
-- A13 | open | Not run | needs CI: PROGRESS, "Waiting for the owner" | 15247c3 | none | 2026-12-22
+- A13 | pass | Seen at once and after 2.2 s on the newest image, at once both ways on Android 7 (off, then back on) | `tools/phone/network-flows` | 82439f7 | run 51208580240, `android-emulator` | 2026-12-23
 - A14 | pass | In neither; the fixture that adds it fails the check | `npm test`, `config/checks/update-client.test.ts` | 15247c3 | none | 2026-12-22
 - A15 | pass | 2 of 2 rejected | `npm test`, `eslint/boundaries.test.ts` | 15247c3 | none | 2026-12-22
 - A16 | pass | Identical bytes for one seed; 10,000 of 10,000 numbers synthetic | `uv run pytest ../tools/synthetic` | 15247c3 | none | 2026-12-22

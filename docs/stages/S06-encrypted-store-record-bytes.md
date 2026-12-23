@@ -289,8 +289,8 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A5 | pass | 1 record, 1 revision, the same answer twice | `npx jest src/services/record-store/store -t "two taps"` | e40d65a | none | 2026-12-22
 - A6 | pass | 10,000 different references, 0001 to 10000 with no gap | `npx jest src/services/record-store/ten-thousand` | e40d65a | none | 2026-12-22
 - A7 | pass | `storage_full`; the draft is unchanged, whichever step meets the full phone | `npx jest src/services/record-store/store -t "phone is full"` | e40d65a | none | 2026-12-22
-- A8 | open | Not run on an emulator. The check of the copied files refuses a file without a key, and accepts one made with the library's own cipher code built on Linux | `tools/phone/member-files`; `uv run pytest ../tools/checks/test_locked_files.py` | e40d65a | none | 2026-12-22
-- A9 | open | No such build made. In Jest, over the app's real routes, a phone without a cipher shows message one at every link and collects nothing | `e2e/android/no-cipher.yaml`; `npx jest src/navigation src/services/local-store` | e40d65a | none | 2026-12-22
+- A8 | pass | 3 members' databases pulled from each of the two images: none opens without its key | `tools/phone/member-files` | 82439f7 | run 51208580240, `android-emulator` | 2026-12-23
+- A9 | pass | The gate shows at every link, and Add household is never reached | `tools/phone/no-cipher` | 82439f7 | run 51208580240, `no-cipher` | 2026-12-23
 - A10 | pass | 3 tries, then message two; the folder is the same before and after | `npx jest src/storage/member-files -t "silent key store"` | e40d65a | none | 2026-12-22
 - A11 | pass | 2 of 2: same checksum, the event in the index, message three once; with the key back the file opens and every hash verifies | `npx jest src/storage/member-files src/services/local-store src/navigation` | e40d65a | none | 2026-12-22
 - A12 | pass | File and key the same byte for byte; the second member's store lists 0. Its look on the emulator goes with A8 | `npx jest src/storage/member-files src/services/record-store/store -t "second member"` | e40d65a | none | 2026-12-22
