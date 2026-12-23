@@ -18,6 +18,7 @@ from tests.sync.conftest import SyncWorld
 
 ROOT = Path(__file__).parents[3]
 FIRST = "record_id = (SELECT min(record_id::text)::uuid FROM submission)"
+FIRST_HOUSEHOLD = "id = (SELECT min(id::text)::uuid FROM household)"
 
 
 def whole(world: SyncWorld) -> dict[str, Any]:
@@ -46,7 +47,9 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
     one.answers(*records)
     one.answers(*records)
     other.answers(*other.records(2))
-    assert whole(sync_world) == {"stored": 5, "held": 0, "problems": []}
+    nowhere = {"location": {"reason": "no_reading"}, "flags": ["location_missing", "head_under_18"]}
+    other.answers(other.record(2, **nowhere), other.record(3, format=2))
+    assert whole(sync_world) == {"stored": 7, "held": 1, "problems": []}
 
 
 @pytest.mark.parametrize(
@@ -74,6 +77,20 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
         (
             "UPDATE ledger_entry SET entry_hash = previous_hash WHERE ledger_no = 1",
             ["the ledger is broken at number 1"],
+        ),
+        *(
+            (
+                f"UPDATE household SET {change} WHERE {FIRST_HOUSEHOLD}",
+                ["has another location or other flags in the register than in its bytes"],
+            )
+            for change in (
+                "location = ST_Translate(location, 0.000001, 0)",
+                "location = ST_Translate(location, 0, -0.000001)",
+                "location_accuracy = location_accuracy + 1",
+                "location_at = location_at - interval '1 second'",
+                "location_reason = 'no_reading'",
+                "flags = '{location_missing}'",
+            )
         ),
     ],
 )

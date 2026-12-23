@@ -58,9 +58,12 @@ _NEWEST_FORM = text("SELECT definition_text FROM form_version ORDER BY version_n
 _HOLD_LEDGER = text("SELECT 1 FROM ledger_head WHERE id = 1 FOR UPDATE")
 _STORED_SO_FAR = text("SELECT count(*) FROM submission WHERE device_id = :device_id")
 _LONGEST_WAIT_SECONDS = 10
-# A record that the server took twice would stand twice in one of the last three.
+# A record that the server took twice would stand twice in one of the last three. The location is
+# in the record's own whole numbers.
 _STORED = text("""
     SELECT s.record_id, s.rev AS stored_rev, encode(sha256(s.payload), 'hex') AS bytes_hash,
+        s.payload, h.flags, h.location_reason, h.location_accuracy, h.location_at,
+        round(ST_Y(h.location) * 1000000) AS lat_ud, round(ST_X(h.location) * 1000000) AS lon_ud,
         r.rev, r.payload_hash, r.ledger_no, r.ledger_epoch, r.server_time, r.key_id, r.signature,
         r.answer, r.hold_reason,
         (SELECT count(*) FROM receipt_log l WHERE l.record_id = s.record_id) AS receipts,
@@ -68,6 +71,7 @@ _STORED = text("""
         (SELECT count(*) FROM ledger_entry e
          WHERE e.subject_id = s.record_id AND e.event_type = 'submission.received') AS entries
     FROM submission s LEFT JOIN receipt_log r USING (record_id)
+        LEFT JOIN household h ON h.id = s.record_id
     WHERE CAST(:device_id AS uuid) IS NULL OR s.device_id = :device_id
 """)
 _OF_ALL_PHONES = {"device_id": None}
@@ -144,7 +148,7 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
     is_sent = record["state"] in _SENT
     if row is None:
         return [f"is {record['state']} and not on the server"] if is_sent else []
-    found = _not_once(row)
+    found = _wrong_in_the_register(row)
     if record["revisions"].get(str(row.stored_rev)) != row.bytes_hash:
         found.append("has other bytes on the server")
     if not is_sent:
@@ -158,12 +162,29 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
     return found
 
 
-def _not_once(row: Row[Any]) -> list[str]:
-    return [
+def _wrong_in_the_register(row: Row[Any]) -> list[str]:
+    found = [
         f"stands {count} times in {where}"
         for where in _ONCE_IN
         if (count := getattr(row, where)) != 1
     ]
+    # Of a record that it could not read the register says nothing.
+    if row.hold_reason != "unreadable" and _is_told_otherwise(row):
+        found.append("has another location or other flags in the register than in its bytes")
+    return found
+
+
+def _is_told_otherwise(row: Row[Any]) -> bool:
+    """The register against the bytes: where the family was met, or why that is not known (S15)."""
+    said = json.loads(row.payload)
+    location = said["location"]
+    at = location.get("at") and datetime.fromisoformat(location["at"])
+    reading = (location.get("lat_ud"), location.get("lon_ud"), location.get("accuracy_m"), at)
+    return (
+        (row.lat_ud, row.lon_ud, row.location_accuracy, row.location_at) != reading
+        or row.location_reason != location.get("reason")
+        or row.flags != said["flags"]
+    )
 
 
 def verify(engine: Engine) -> Json:
@@ -187,7 +208,7 @@ def whole(engine: Engine) -> Json:
 
 
 def _wrong_with(row: Row[Any]) -> list[str]:
-    found = _not_once(row)
+    found = _wrong_in_the_register(row)
     if row.receipts != 1:
         return found
     if (row.rev, row.payload_hash) != (row.stored_rev, row.bytes_hash):
