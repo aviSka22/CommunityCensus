@@ -129,10 +129,15 @@ jobs:
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           pre-emulator-launch-script: tools/phone/small-display set
+          # A smoke that passes leaves a member signed in, whom the form needs. After one that
+          # failed a member is signed in here, so that the form still tells what it can.
           script: >-
             tools/phone/each
             'tools/phone/small-display check'
-            'tools/phone/android-smoke out/android out/server'
+            'tools/phone/android-smoke out/android out/server || {
+            adb reverse tcp:8443 tcp:8443;
+            tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro;
+            exit 1; }'
             'tools/phone/form-flows org.example.communitycensus.preview out/android/form enrol-five-small'
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync'
             'tools/phone/screens small org.example.communitycensus.preview out/screens'
