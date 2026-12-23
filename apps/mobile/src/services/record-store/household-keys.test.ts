@@ -1,8 +1,10 @@
 /** @jest-environment node */
 import { comparisonKey } from '@/services/text/comparison-key';
 import { STEPS } from '@/storage/migrations/steps';
+import { nodeSha256 } from '@/storage/node';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
+import { hashOf } from './hash';
 import {
   ANNA,
   BINA,
@@ -198,12 +200,21 @@ describe('a phone that had households before it had a place for their keys', () 
   it('has the name of one whose bytes say nothing', async () => {
     const { phone, silent } = await phoneBefore();
     const { member } = await openStoreOn(phone, ANNA, STEPS.slice(0, 5));
+    // Bytes that are what was saved, and no household that this app can read.
+    const bytes = new TextEncoder().encode('{');
+    const hash = await hashOf(nodeSha256, bytes);
     await member.database.write(async (to) => {
-      const triggers = await to.all<{ name: string }>(
-        `SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'revision'`,
+      const triggers = await to.all<{ name: string; sql: string }>(
+        `SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'revision'`,
       );
       for (const { name } of triggers) await to.run(`DROP TRIGGER ${name}`);
-      await to.run(`UPDATE revision SET bytes = x'7b' WHERE record_id = ?`, silent);
+      await to.run(
+        'UPDATE revision SET bytes = ?, hash = ? WHERE record_id = ?',
+        bytes,
+        hash,
+        silent,
+      );
+      for (const { sql } of triggers) await to.run(sql);
     });
     await member.database.close();
     const rows = await rowsIn((await openStoreOn(phone)).member, 'household_key');
@@ -376,10 +387,11 @@ it('finds on a phone with 200 households whoever is alike, and nobody else', asy
     ids.push(recordId);
   }
   let pairs = 0;
+  const keyOf = (name: string) => comparisonKey(name.trim());
   for (const [at, { name, mobile }] of families.entries()) {
     const alike = ids.filter((_, other) => {
       const { name: its, mobile: number } = families[other]!;
-      return other !== at && (number === mobile || comparisonKey(its) === comparisonKey(name));
+      return other !== at && (number === mobile || keyOf(its) === keyOf(name));
     });
     // As it is looked for while it is changed: it is there itself, and must not be found.
     const answers = { head_name: name, mobile };
