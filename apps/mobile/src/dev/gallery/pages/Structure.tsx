@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { AppText } from '@/design-system/base/AppText';
 import {
@@ -39,13 +40,6 @@ export function StructurePage() {
       <Example name="TopBar">
         <TopBar title="gallery.long" onBack={nothing} />
       </Example>
-      <Example name="TabBar">
-        <Kept<TabId> first="home">
-          {(selected, select) => (
-            <TabBar tabs={SAMPLE_TABS} selected={selected} onSelect={select} />
-          )}
-        </Kept>
-      </Example>
       <Example name="StepHeader">
         <StepHeader step={2} of={5} title="gallery.where" onHelp={nothing} />
       </Example>
@@ -81,6 +75,17 @@ export function StructurePage() {
         </Kept>
       </Example>
     </>
+  );
+}
+
+/** At the foot of the page above: only there does it have the full width of a phone, as in the app. */
+export function StructureTabs() {
+  return (
+    <View testID="example-TabBar">
+      <Kept<TabId> first="home">
+        {(selected, select) => <TabBar tabs={SAMPLE_TABS} selected={selected} onSelect={select} />}
+      </Kept>
+    </View>
   );
 }
 
