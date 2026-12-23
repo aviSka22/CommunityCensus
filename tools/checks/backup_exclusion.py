@@ -1,7 +1,9 @@
 """Whether a built Android app keeps everything out of backups and phone-to-phone transfers."""
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
+
+from tools.checks.built_android import elements
 
 # Every place an app can keep files in, as Android's own reader of these rules knows them.
 PLACES = {
@@ -21,26 +23,6 @@ RULES = {
     "fullBackupContent": ("full-backup-content",),
     "dataExtractionRules": ("cloud-backup", "device-transfer"),
 }
-
-ELEMENT = re.compile(r"^( *)E: (\S+) \(line=\d+\)$")
-ATTRIBUTE = re.compile(r'^ *A: (?:\S*[:/])?(\w+)(?:\(0x[0-9a-f]+\))?=(?:"([^"]*)"|(\S+))')
-
-
-def elements(tree: str) -> Iterator[tuple[tuple[str, ...], dict[str, str]]]:
-    """Each element of what `aapt2 dump xmltree` prints: the names down to it, and what it says."""
-    above: list[tuple[int, str]] = []
-    says: dict[str, str] | None = None
-    for line in tree.splitlines():
-        if found := ELEMENT.match(line):
-            if says is not None:
-                yield tuple(name for _, name in above), says
-            depth = len(found[1])
-            above = [(d, name) for d, name in above if d < depth] + [(depth, found[2])]
-            says = {}
-        elif says is not None and (found := ATTRIBUTE.match(line)):
-            says[found[1]] = found[2] if found[2] is not None else found[3]
-    if says is not None:
-        yield tuple(name for _, name in above), says
 
 
 def problems(dump: Callable[..., str]) -> list[str]:

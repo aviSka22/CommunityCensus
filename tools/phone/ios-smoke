@@ -27,6 +27,7 @@ export API_BASE_URL=https://localhost:8443 TEST_AUTHORITY="$server/authority.pem
 RECEIPT_PUBLIC_KEYS="[$(<"$server/receipt-public.json")]"
 export RECEIPT_PUBLIC_KEYS
 "$root/tools/phone/ios-build" preview "$device" "$out" quick
+"$root/tools/checks/location-use" "$out/preview.app"
 
 wait "$booting" || true
 xcrun simctl bootstatus "$device" -b >/dev/null

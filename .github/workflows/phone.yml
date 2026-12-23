@@ -110,6 +110,11 @@ jobs:
         run: |
           tools/checks/backup-exclusion out/android/preview-emulator.apk
           tools/checks/backup-exclusion out/android/development-emulator.apk
+      - name: The location is read only while the app is in front
+        if: matrix.part != 'form'
+        run: |
+          tools/checks/location-use out/android/preview-emulator.apk
+          tools/checks/location-use out/android/development-emulator.apk
       - name: Download size on ARM phones
         if: matrix.part != 'form'
         run: tools/phone/android-size out/android/preview.aab | tee -a "$GITHUB_STEP_SUMMARY"

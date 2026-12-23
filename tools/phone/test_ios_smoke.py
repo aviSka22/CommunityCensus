@@ -14,8 +14,8 @@ call="$(basename "$0") $*"
 echo "$call" >>"$CALLS"
 [[ -z "$FAILS" || "$call" != *"$FAILS"* ]]
 """
-TOOLS = ("phone/ios-build", "phone/job-server", "phone/maestro", "phone/entry-flows",
-         "phone/sync-flows", "phone/sign-in", "phone/form-flows")  # fmt: skip
+TOOLS = ("phone/ios-build", "checks/location-use", "phone/job-server", "phone/maestro",
+         "phone/entry-flows", "phone/sync-flows", "phone/sign-in", "phone/form-flows")  # fmt: skip
 
 
 def play(folder: Path, fails: str = "", *part: str) -> tuple[int, list[str]]:
@@ -42,7 +42,8 @@ def play(folder: Path, fails: str = "", *part: str) -> tuple[int, list[str]]:
         check=False, capture_output=True, text=True,
     )  # fmt: skip
     ran = [line for line in calls.read_text("utf-8").splitlines() if not line.startswith("xcrun")]
-    assert ("== On the screen" in done.stdout) == (done.returncode != 0 and "build" not in fails)
+    is_built = fails not in ("ios-build", "location-use")
+    assert ("== On the screen" in done.stdout) == (done.returncode != 0 and is_built)
     assert ran[-1].startswith("job-server stop") or fails in ran[-1]
     return done.returncode, [line.split()[0] for line in ran if not line.startswith("job-server")]
 
@@ -51,11 +52,12 @@ def test_every_flow_runs_in_a_job_that_ends_well(tmp_path: Path) -> None:
     status, ran = play(tmp_path)
     assert status == 0
     flows = ["maestro", "maestro", "entry-flows", "maestro", "sync-flows", "maestro"]
-    assert ran == ["ios-build", *flows]
+    assert ran == ["ios-build", "location-use", *flows]
 
 
 def test_the_form_has_a_job_of_its_own(tmp_path: Path) -> None:
-    assert play(tmp_path, "", "form") == (0, ["ios-build", "maestro", "sign-in", "form-flows"])
+    built = ["ios-build", "location-use"]
+    assert play(tmp_path, "", "form") == (0, [*built, "maestro", "sign-in", "form-flows"])
 
 
 @pytest.mark.parametrize(
@@ -76,6 +78,7 @@ def test_the_simulator_is_prepared_for_links_before_any_flow_checks_the_app(
     ("fails", "last", "part"),
     [
         ("ios-build", "ios-build", "flows"),
+        ("location-use", "location-use", "flows"),
         ("e2e/ios/first-link.yaml", "maestro", "flows"),
         ("e2e/smoke.yaml", "maestro", "flows"),
         ("entry-flows", "entry-flows", "flows"),
