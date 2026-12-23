@@ -7,6 +7,8 @@ import { GALLERY, type GalleryPageId } from '../gallery/pages';
 import {
   AddedPage,
   ConsentPage,
+  DeclinedPage,
+  DraftsPage,
   HomePage,
   HouseholdPage,
   LowSpacePage,
@@ -56,6 +58,8 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   home: HomePage,
   meeting: MeetingPage,
   consent: ConsentPage,
+  declined: DeclinedPage,
+  drafts: DraftsPage,
   place: PlacePage,
   household: HouseholdPage,
   added: AddedPage,
