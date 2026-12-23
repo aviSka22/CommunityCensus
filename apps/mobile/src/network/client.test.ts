@@ -152,6 +152,14 @@ describe('the network client', () => {
     ],
     // One request that never ends would be the last one: no run of the engine could follow it.
     ['the phone does not heed that it is called off', () => new Promise(() => undefined)],
+    [
+      'an answer begins and never ends, and the phone does not heed that it is called off',
+      () =>
+        Promise.resolve({
+          status: 200,
+          text: () => new Promise<string>(() => undefined),
+        } as unknown as Response),
+    ],
   ])('gives up after its time limit where %s', async (_what, fetch) => {
     jest.useFakeTimers();
     try {
