@@ -17,7 +17,7 @@ jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 // What needs a phone.
-jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
+jest.mock('@/dev/self-check/toolchain/phone-parts', () => mockWhole().phoneParts);
 jest.mock('@/dev/self-check/toolchain/checks', () => ({
   ...jest.requireActual<object>('@/dev/self-check/toolchain/checks'),
   runToolchainChecks: () => Promise.resolve([]),
@@ -56,7 +56,10 @@ async function until(testID: string) {
   while (screen.queryByTestId(testID) === null) await rest();
 }
 /** Presses the button, and waits for its report and for the sections that are read again after it. */
-async function doIt(action: 'enter-households' | 'measure-form' | 'send', report: string) {
+async function doIt(
+  action: 'enter-households' | 'measure-form' | 'search' | 'send',
+  report: string,
+) {
   await press(`do-${action}`);
   await until(report);
   await act(() => jest.advanceTimersByTimeAsync(2000));
@@ -134,8 +137,14 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
   expect(said('records')).toMatchObject({ entered: '0 of 20', stopped: 'draft_waits' });
   await doIt('measure-form', 'check-timings-entered');
   expect(said('timings')).toMatchObject({ entered: '0 of 10', stopped: 'draft_waits' });
-  expect(said('records')).toMatchObject({ all: '20', drafts: 'review' });
+  expect(said('records')).toMatchObject({
+    ...{ all: '20', drafts: 'review', declined: 'none' },
+    'draft-1': expect.stringMatching(/^[0-9a-f-]{36} [0-9a-f]{16}$/) as string,
+  });
   expect(screen.getByTestId('failed-records-entered')).toHaveTextContent('Failed');
+  // No household of the fixture is the one that is looked for.
+  await doIt('search', 'check-records-search-hits');
+  expect(said('records')).toMatchObject({ 'search-hits': '0' });
 
   expect(ANSWERS.size).toBeGreaterThan(60);
   expect(everythingSaid().length).toBeGreaterThan(100);

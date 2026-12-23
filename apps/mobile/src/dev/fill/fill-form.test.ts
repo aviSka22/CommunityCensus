@@ -84,9 +84,57 @@ describe('the form that is filled for the flows', () => {
 
   it('stops at the cards, with everybody on them', async () => {
     const { flow: form } = await appOn(new PhoneFolder());
-    expect(await fillForm(form, family('family-of-sixteen'), 'members')).toBe('filled');
+    expect(await fillForm(form, family('family-of-sixteen'), { until: 'members' })).toBe('filled');
     const { page, persons, soft } = form.state();
     expect([page, persons.length, soft]).toEqual(['members', sixteen.people.length, []]);
+  });
+
+  it('stops at any page before, with what was asked until there', async () => {
+    const phone = new PhoneFolder();
+    const five = family('family-of-five');
+    const { store, flow: form } = await appOn(phone);
+    // The same form goes on from page to page, also where an answer was changed in between.
+    for (const until of ['meeting', 'consent', 'place', 'household', 'members'] as const) {
+      expect(await fillForm(form, five, { until })).toBe('filled');
+      expect(form.state()).toMatchObject({ stage: 'form', page: until });
+      if (until === 'household') form.answer('mobile', '029817329');
+      await form.close();
+      expect(await store.listDrafts()).toHaveLength(1);
+    }
+    expect(await fillForm(form, five)).toBe('filled');
+    await form.close();
+    // One that stands further on is not led back.
+    expect(await fillForm(form, five, { until: 'household' })).toBe('other');
+  });
+
+  it('answers one question last, and the form opens there again', async () => {
+    const five = family('family-of-five');
+    for (const [until, at, person] of [
+      ['household', 'head_name', undefined],
+      ['members', 'marital_status', 4],
+      ['review', 'ration_card', undefined],
+      ['review', 'education', 4],
+    ] as const) {
+      const phone = new PhoneFolder();
+      const { store, flow } = await appOn(phone);
+      expect(await fillForm(flow, five, { until, at })).toBe('filled');
+      const [draft] = await store.listDrafts();
+      const id = person === undefined ? null : (draft?.persons[person]?.id ?? 'nobody');
+      expect(draft?.position).toEqual({ page: until, person: id, code: at });
+    }
+    const { flow } = await appOn(new PhoneFolder());
+    await expect(fillForm(flow, five, { at: 'no_such_question' })).rejects.toThrow(/question/);
+  });
+
+  it('begins a further form beside the unfinished ones', async () => {
+    const { store, flow: form } = await appOn(new PhoneFolder());
+    for (const number of [0, 1, 2]) {
+      const left = { until: 'household', isNew: number > 0 } as const;
+      expect(await fillForm(form, givenHousehold(number), left)).toBe('filled');
+      await form.close();
+    }
+    const names = (await store.listDrafts()).map(({ persons }) => persons[0]?.answers['name']);
+    expect(names).toEqual([2, 1, 0].map((number) => givenHousehold(number).answers['head_name']));
   });
 
   it('leaves a family without a head, which Save refuses until there is one', async () => {

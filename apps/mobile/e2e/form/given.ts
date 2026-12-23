@@ -13,6 +13,12 @@ interface InBoth {
   readonly en: string;
 }
 
+/**
+ * What the flow `decline` types before the family says No. No fixture has either. The self-check
+ * screen looks for the same two (`src/dev/self-check/search.ts`), and no address or log names them.
+ */
+export const MARKER = { name: 'Quercus Marker', mobile: '0707070707' } as const;
+
 const reader = (root: string) => (file: string) =>
   JSON.parse(readFileSync(path.join(root, file), 'utf8')) as unknown;
 

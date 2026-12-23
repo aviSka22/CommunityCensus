@@ -27,6 +27,7 @@ interface World {
   readonly looked: number;
   readonly wrong: number;
   readonly drafts: readonly string[];
+  readonly declined: readonly { readonly villageId: string; readonly count: number }[];
   readonly newest: Pick<RecordContent, 'form_version' | 'flags'>;
   readonly run: Omit<Run, 'memberId'>;
   readonly forms: readonly StoredVersion[];
@@ -53,6 +54,10 @@ const ONE: World = {
   looked: 24,
   wrong: 0,
   drafts: ['review'],
+  declined: [
+    { villageId: 'v1', count: 3 },
+    { villageId: 'v2', count: 1 },
+  ],
   newest: { form_version: 1, flags: ['head_under_18', 'same_name_twice'] },
   run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
   forms: [formOf(1, 'published', formText(1))],
@@ -67,6 +72,7 @@ const ANOTHER: World = {
   looked: 35,
   wrong: 1,
   drafts: [],
+  declined: [],
   newest: { form_version: 3, flags: [] },
   run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
   forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
@@ -109,7 +115,13 @@ jest.mock('@/services/local-store', () => ({
         }),
       countByState: () => Promise.resolve(mockWorld.byState),
       listDrafts: () =>
-        Promise.resolve([{ step: 'place' }, ...mockWorld.drafts.map((step) => ({ step }))]),
+        Promise.resolve(
+          ['place', ...mockWorld.drafts].map((step, at) => ({
+            recordId: `${mockWorld.info.variant}-${at}`,
+            step,
+          })),
+        ),
+      declinedTally: () => Promise.resolve(mockWorld.declined),
       listRecords: () => Promise.resolve([{ id: 'newest', latestRev: 2 }, { id: 'older' }]),
       readRevision: (id: string, rev: number) =>
         Promise.resolve(
@@ -222,6 +234,9 @@ describe('the self-check screen', () => {
       'records-trimmed': '4',
       'records-verified': '24 of 24',
       'records-drafts': 'place, review',
+      'records-draft-1': expect.stringMatching(/^preview-0 [0-9a-f]{16}$/) as string,
+      'records-draft-2': expect.stringMatching(/^preview-1 [0-9a-f]{16}$/) as string,
+      'records-declined': 'v1 3, v2 1',
       'records-newest-form': '1',
       'records-newest-flags': 'head_under_18, same_name_twice',
       'sending-received': '11',
@@ -331,7 +346,7 @@ describe('the self-check screen', () => {
       );
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
-        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-send'],
+        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-search', 'do-send'],
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);
