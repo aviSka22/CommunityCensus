@@ -28,3 +28,13 @@ export function useCollection(): CollectionState {
   const flow = useFlow();
   return useSyncExternalStore(flow.subscribe, flow.state, flow.state);
 }
+
+/**
+ * Whether the last family did not agree to be counted. Home follows this alone: it lies under the
+ * form, and would else be drawn again at every letter that is typed there.
+ */
+export function useIsDeclined(): boolean {
+  const flow = useFlow();
+  const isDeclined = () => flow.state().isDeclined;
+  return useSyncExternalStore(flow.subscribe, isDeclined, isDeclined);
+}

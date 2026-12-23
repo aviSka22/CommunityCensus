@@ -14,6 +14,7 @@ import {
   tap,
   user,
 } from '@/dev/whole-app';
+import type { ProfileRowProps } from '@/screens/home/ProfileRow';
 
 import { TABS } from './tabs';
 
@@ -21,8 +22,22 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+/** Its row of the member is drawn each time that Home is. */
+const mockHomeDrawn = jest.fn();
+jest.mock('@/screens/home/ProfileRow', () => {
+  const { ProfileRow } = jest.requireActual<typeof import('@/screens/home/ProfileRow')>(
+    '@/screens/home/ProfileRow',
+  );
+  return {
+    ProfileRow(props: ProfileRowProps) {
+      mockHomeDrawn();
+      return ProfileRow(props);
+    },
+  };
+});
 loadPages();
 
 type Page = 'home' | 'entries' | 'announcements';
@@ -123,6 +138,17 @@ describe('the tabs', () => {
     expect(await pressBack()).toBe(true);
     expect(app.getPathname()).toBe('/');
     expect(await pressBack()).toBe(false);
+  });
+
+  it('are not drawn again at each answer in the form that covers them', async () => {
+    await open();
+    await press('add-household');
+    expect(mockHomeDrawn).toHaveBeenCalled();
+    mockHomeDrawn.mockClear();
+    await press('choice-yes');
+    await press('next');
+    await tap(within(screen.getByTestId('field-consent_count')).getByTestId('choice-yes'));
+    expect(mockHomeDrawn).not.toHaveBeenCalled();
   });
 
   it.each(['/entries', '/announcements'])(

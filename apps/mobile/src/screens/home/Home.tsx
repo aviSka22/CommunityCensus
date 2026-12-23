@@ -14,12 +14,12 @@ import { AppTabs } from '@/navigation/tabs';
 import { useAddHousehold, type TooOld } from '@/screens/collection/LowSpace';
 import { appOpen } from '@/services/app-open';
 import { useAuth } from '@/services/auth';
-import { useCollection, useFlow } from '@/services/collection';
+import { useFlow, useIsDeclined } from '@/services/collection';
 import { useEntries, type Read } from '@/services/entries';
 import { readHome, type HomeCounts } from '@/services/entries/pages';
 import { useOffline } from '@/services/network-state';
-import { useSending, useSyncStatus, type Progress, type SyncStatus } from '@/services/sending';
-import { whyNotSent } from '@/services/sending/why';
+import { useSending, useSyncStatus, type Progress } from '@/services/sending';
+import { whyNotSent, type Waits } from '@/services/sending/why';
 import { useUpdates, type UpdateStatus } from '@/services/update-status';
 
 import { ProfileRow } from './ProfileRow';
@@ -51,10 +51,10 @@ export function HomeScreen() {
         counted={counted}
         name={useAuth().name}
         progress={useSending()}
-        paused={useSyncStatus().paused}
+        status={useSyncStatus()}
         update={useUpdates().status}
         tooOld={tooOld}
-        isDeclined={useCollection().isDeclined}
+        isDeclined={useIsDeclined()}
         offline={useOffline()}
         onAdd={add}
         onReadAgain={readAgain}
@@ -72,7 +72,7 @@ export interface HomeViewProps {
   /** Of who is signed in. */
   readonly name: string | null;
   readonly progress: Progress;
-  readonly paused: SyncStatus['paused'];
+  readonly status: Waits;
   readonly update: UpdateStatus;
   readonly tooOld: TooOld;
   /** The last family did not agree to be counted. */
@@ -86,7 +86,7 @@ export interface HomeViewProps {
 
 /** Where every household begins. It names the member and no family: anybody may be looking on. */
 export function HomeView(props: HomeViewProps) {
-  const { counted, name, progress, paused, update, tooOld, isDeclined, offline, slots } = props;
+  const { counted, name, progress, status, update, tooOld, isDeclined, offline, slots } = props;
   const { onAdd, onReadAgain, onOpen } = props;
   const counts = counted.state === 'ready' ? counted.read : null;
   const isNone = counts?.own === 0;
@@ -103,7 +103,7 @@ export function HomeView(props: HomeViewProps) {
         <>
           {slots.announcement}
           {slots.banner}
-          <SendingNotice why={whyNotSent(progress, paused, offline)} onOpen={onOpen} />
+          <SendingNotice why={whyNotSent(progress, status, offline)} onOpen={onOpen} />
           <UpdateNotice status={update} onUpdate={() => onOpen('/update')} />
           <ProfileRow name={name} onPress={() => onOpen('/settings')} />
         </>
