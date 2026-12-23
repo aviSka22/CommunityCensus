@@ -45,6 +45,7 @@ type Fault = Literal[
     "unknown_key",
     "old_epoch",
     "cut_after_answers",
+    "item_try_later",
 ]
 
 _KEY = "test.fault_switches"
@@ -57,6 +58,13 @@ _WRITE = text("""
 _READ = text("SELECT value FROM config WHERE key = :key FOR UPDATE")
 _CODE_OF_PHONE = text("SELECT device_code FROM device WHERE id = :id")
 
+_GOES_WITH: Mapping[str, Fault] = {
+    "after_answers": "cut_after_answers",
+    "delay_ms": "delay",
+    "record_ids": "item_try_later",
+    "reason": "item_try_later",
+}
+
 
 class Switch(BaseModel):
     """One way to fail, and for how many requests that send records.
@@ -64,6 +72,8 @@ class Switch(BaseModel):
     device_code: only the requests of this phone fail and are counted.
     after_answers: with ``cut_after_answers``, how many records are handled and answered.
     delay_ms: with ``delay``, how long the answer waits.
+    record_ids and reason: with ``item_try_later``, the records that are not taken, and why. The
+        others in the request are. Only a request with one of these records is counted.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -73,13 +83,20 @@ class Switch(BaseModel):
     device_code: Annotated[str | None, Field(max_length=10)] = None
     after_answers: Annotated[int | None, Field(ge=0, le=20)] = None
     delay_ms: Annotated[int | None, Field(ge=1, le=120_000)] = None
+    record_ids: Annotated[frozenset[uuid.UUID] | None, Field(min_length=1, max_length=20)] = None
+    reason: Literal["busy", "hash_mismatch", "sign_in", "too_large"] | None = None
 
     @model_validator(mode="after")
-    def _has_its_number(self) -> Self:
-        for number, name in (("after_answers", "cut_after_answers"), ("delay_ms", "delay")):
-            if (getattr(self, number) is not None) != (self.name == name):
-                raise ValueError(f"{number} goes with {name}")
+    def _has_what_goes_with_it(self) -> Self:
+        for field, name in _GOES_WITH.items():
+            if (getattr(self, field) is not None) != (self.name == name):
+                raise ValueError(f"{field} goes with {name}")
         return self
+
+    def is_for(self, phone: str, items: Sequence[Item]) -> bool:
+        return self.device_code in {None, phone} and (
+            self.record_ids is None or any(item.record_id in self.record_ids for item in items)
+        )
 
 
 _SWITCHES = TypeAdapter(list[Switch])
@@ -132,7 +149,7 @@ def _write(db: Session, switches: list[Switch]) -> None:
     db.execute(_WRITE, {"key": _KEY, "switches": kept})
 
 
-def _take(engine: Engine, device_id: uuid.UUID) -> Mapping[Fault, Switch]:
+def _take(engine: Engine, device_id: uuid.UUID, items: Sequence[Item]) -> Mapping[Fault, Switch]:
     """What goes wrong with this request. Of several switches of one name the first counts."""
     with transaction(engine) as db:
         kept = db.execute(_READ, {"key": _KEY}).scalar()
@@ -142,7 +159,7 @@ def _take(engine: Engine, device_id: uuid.UUID) -> Mapping[Fault, Switch]:
         phone = db.execute(_CODE_OF_PHONE, {"id": device_id}).scalar_one()
         taken: dict[Fault, Switch] = {}
         for switch in switches:
-            if switch.device_code in {None, phone}:
+            if switch.is_for(phone, items):
                 taken.setdefault(switch.name, switch)
         left = [
             switch.model_copy(update={"count": switch.count - 1})
@@ -158,7 +175,7 @@ def answer_batch[Reply: BaseModel](
     handler: BatchHandler, items: Sequence[Item], reply: Callable[[list[Answer]], Reply]
 ) -> Reply | Response:
     """What a phone gets for its records from a server whose switches may be on."""
-    on = _take(handler.engine, handler.uploader.device_id)
+    on = _take(handler.engine, handler.uploader.device_id, items)
     if "http_500" in on:
         raise ApiError("internal_error")
     if "fail_before_commit" in on:
@@ -167,7 +184,7 @@ def answer_batch[Reply: BaseModel](
     if cut is not None:
         items = items[: cut.after_answers]
 
-    answers = _busy(handler, items) if "busy" in on else handler.handle(items)
+    answers = _answers(handler, items, on)
 
     delay = on.get("delay")
     if delay is not None and delay.delay_ms is not None:
@@ -193,14 +210,31 @@ def _fail() -> NoReturn:
     raise ApiError("internal_error")
 
 
-def _busy(handler: BatchHandler, items: Sequence[Item]) -> list[Answer]:
-    wait = handler.config.integer("sync_busy_retry_seconds")
+def _answers(
+    handler: BatchHandler, items: Sequence[Item], on: Mapping[Fault, Switch]
+) -> list[Answer]:
+    """In the order of the records. Those that are not taken are not even looked at."""
+    not_taken: dict[uuid.UUID, str] = {}
+    later = on.get("item_try_later")
+    if later is not None and later.record_ids is not None and later.reason is not None:
+        not_taken = dict.fromkeys(later.record_ids, later.reason)
+    if "busy" in on:
+        not_taken = {item.record_id: "busy" for item in items}
+    taken = iter(handler.handle([item for item in items if item.record_id not in not_taken]))
     return [
-        Answer(
-            record_id=item.record_id, answer="try_later", reason="busy", retry_after_seconds=wait
-        )
+        _try_later(handler, item, not_taken[item.record_id])
+        if item.record_id in not_taken
+        else next(taken)
         for item in items
     ]
+
+
+def _try_later(handler: BatchHandler, item: Item, reason: str) -> Answer:
+    """As the handler says it: only a busy server names a time."""
+    wait = handler.config.integer("sync_busy_retry_seconds") if reason == "busy" else None
+    return Answer(
+        record_id=item.record_id, answer="try_later", reason=reason, retry_after_seconds=wait
+    )
 
 
 # Nobody trusts it: it is made anew whenever a server starts.
