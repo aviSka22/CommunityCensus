@@ -1,6 +1,7 @@
 """The commands of the technical team."""
 
 import json
+import logging
 import os
 import sys
 import uuid
@@ -26,7 +27,14 @@ def run(monkeypatch: pytest.MonkeyPatch, *words: str, **settings: str) -> int:
     for name, value in {**STARTING_ENVIRONMENT, "OPERATOR_ID": OPERATOR, **settings}.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(sys, "argv", ["entry ops", *words])
-    return main()
+    root = logging.getLogger()
+    handlers, level = root.handlers, root.level
+    try:
+        return main()
+    finally:
+        # The command logs to its standard error, and this one is closed when the test ends.
+        root.handlers = handlers
+        root.setLevel(level)
 
 
 def test_status_tells_numbers_and_names_the_operator(
