@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 
 import { renewed, sentCode, signedIn } from '@/dev/phone';
+import { TIME_LIMIT_MS } from '@/network/client';
 import { NoSignIn } from '@/network/errors';
 import { auth, server as client } from '@/services/auth';
 import { localStore } from '@/services/local-store';
@@ -33,8 +34,9 @@ const records = () => {
   return open;
 };
 
-/** What the server says to one member who signs in. */
-let replies: object[] = [];
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+/** What the server says to a sign-in or a renewal, or how its answer comes to nothing. */
+let replies: (object | Fetch)[] = [];
 async function signIn(member: string, mobile: string) {
   replies = [sentCode, signedIn(member, { device_id: member })];
   await auth.requestCode(mobile);
@@ -43,13 +45,15 @@ async function signIn(member: string, mobile: string) {
   census.credentials.set(`ccu_${member}`, member);
 }
 
+async function answerTo(...request: Parameters<Fetch>): Promise<Response> {
+  const reply = replies.shift();
+  if (typeof reply === 'function') return reply(...request);
+  return new Response(JSON.stringify(reply), { status: 200 });
+}
+
 beforeAll(async () => {
   globalThis.fetch = ((url: string, init?: RequestInit) =>
-    url.endsWith('/v1/sync/batch')
-      ? census.fetch(url, init)
-      : Promise.resolve(
-          new Response(JSON.stringify(replies.shift()), { status: 200 }),
-        )) as typeof fetch;
+    url.endsWith('/v1/sync/batch') ? census.fetch(url, init) : answerTo(url, init)) as typeof fetch;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_what, listener) => {
     toFront = listener as typeof toFront;
     return { remove: () => undefined } as ReturnType<typeof AppState.addEventListener>;
@@ -134,6 +138,50 @@ it('whoever signs in next has what the one before left here sent on her credenti
   expect(asked().slice(before)).toEqual([`ccu_${ANNA}`]);
   expect(census.stored.size).toBe(stored + 1);
   expect(await records().listRecords()).toEqual([]);
+});
+
+describe('a renewal of the session', () => {
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] }));
+  afterEach(() => jest.useRealTimers());
+
+  const lost: Fetch = () => Promise.reject(new TypeError());
+  /** The server has made new tokens, and the phone has stopped waiting for them. */
+  const late: Fetch = (_url, init) =>
+    new Promise((_answer, stopped) => {
+      init?.signal?.addEventListener('abort', () => stopped(new Error('aborted')));
+    });
+
+  it.each([
+    ['was lost', lost, 2],
+    ['came too late', late, 3],
+  ])('whose answer %s signs nobody out, and the next run sends', async (_how, noAnswer, next) => {
+    census.sessions.clear();
+    const used: unknown[] = [];
+    const noting =
+      (answer: Fetch): Fetch =>
+      (url, init) => {
+        used.push(JSON.parse(String(init?.body)));
+        return answer(url, init);
+      };
+    replies = [noting(noAnswer)];
+    await saveAny(records());
+    await turns();
+    jest.advanceTimersByTime(TIME_LIMIT_MS);
+    await turns();
+    expect(lastRun()).toMatchObject({ memberId: ANNA, ending: 'failed', received: 0 });
+    expect(auth.state().memberId).toBe(ANNA);
+    expect(await auth.holdings()).toMatchObject({ session: true });
+    expect(await records().countWaiting()).toBe(1);
+
+    census.sessions.set(`cca_new_${next}`, ANNA);
+    replies = [noting(() => Promise.resolve(new Response(JSON.stringify(renewed(next)))))];
+    toFront('active');
+    await turns();
+    expect(await records().countWaiting()).toBe(0);
+    expect(lastRun()).toMatchObject({ ending: 'all_sent', received: 1 });
+    // The server lets the old one work until a new one is used.
+    expect(used).toEqual(Array(2).fill({ refresh_token: `ccr_new_${next - 1}` }));
+  });
 });
 
 it('whoever signs in next gives neither their households nor their session to the one before', async () => {
