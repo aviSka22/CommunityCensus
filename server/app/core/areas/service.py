@@ -33,9 +33,11 @@ _LIST_VERSION = text("""
         greatest(0, (SELECT max(changed_in) FROM area), (SELECT max(changed_in) FROM area_alias))
             AS version
 """)
-# Each half comes in order from its own index and stops at the page's length.
+# Each half comes in order from its own index and stops at the page's length. The rows say of which
+# list they are: another one can be loaded after a look at the version.
 _CHANGES = text("""
-    SELECT * FROM (
+    SELECT changed.*, (SELECT value #>> '{}' FROM config WHERE key = 'places_list_id') AS list_id
+    FROM (
         (SELECT id, changed_in, status, level, parent_id, district_id, taluk_id, hobli_id, name_kn,
             name_en, NULL AS area_id, NULL AS alias
         FROM area WHERE (changed_in, id) > (:version, :id)
@@ -112,4 +114,5 @@ def changes_after(db: Session, cursor: Cursor, most: int) -> Changes:
             if row.area_id is not None
         ),
         next_after=Cursor(page[-1].changed_in, page[-1].id) if len(found) > most else None,
+        list_id=page[0].list_id if page else None,
     )  # fmt: skip
