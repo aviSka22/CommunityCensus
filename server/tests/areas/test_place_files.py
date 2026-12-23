@@ -167,6 +167,12 @@ def test_an_official_list_holds_no_made_up_row_and_a_list_has_a_plain_name(
     places = read_places({**files, "lower/karnataka-9.csv": codes}.get, "karnataka-9")
     # The places of the first test builds come with a made-up list only.
     assert (len(places.areas), places.synthetic) == (278, False)
+    for other in ("\u0969", "3\x00", "3\u200b"):
+        odd = codes.replace(",3,", f",{other},", 1)
+        said = "source_code holds more than the two scripts, digits and punctuation"
+        assert faults({**files, "lower/karnataka-9.csv": odd}, "karnataka-9") == (
+            f"lower/karnataka-9.csv:4: {said}",
+        )
     for name in ("synthetic", "Karnataka-1", "../base", "synthetic-1234", ""):
         assert faults(files, name) == (f"{name!r} is no name of a list, as synthetic-1 is",)
     assert faults(files, "karnataka-9") == ("lower/karnataka-9.csv is missing",)
