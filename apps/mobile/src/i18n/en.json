@@ -283,6 +283,7 @@
   "self_check.forms_held": "Form versions on this phone",
   "self_check.forms_not_understood": "Form versions that need a newer app",
   "self_check.held": "Held",
+  "self_check.measure": "Measure the form: a family of five, 10 times",
   "self_check.newest_flags": "Checks passed in the newest",
   "self_check.newest_form": "Form version of the newest",
   "self_check.receipt_keys": "Receipt keys, by ID",

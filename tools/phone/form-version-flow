@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # On a running phone, after the flows of signing in (tools/phone/entry-flows): a new version of the
 # form reaches the member of the test group when the app is opened once, and another member only
-# when it is published (S10).
+# when it is published (S10). A form that was begun before keeps its version, and the next one is
+# given on the new (S12: version-kept).
 #
 #   tools/phone/form-version-flow org.example.communitycensus.preview out/server out/android/maestro
 #
-# The third member of the job server is signed in when it begins, and the second when it ends.
+# The third member of the job server is signed in when it begins and has no household yet; the
+# second is signed in when it ends.
 set -euo pipefail
 app_id="$1"
 server="$(cd "$2" && pwd)"
@@ -25,9 +27,11 @@ flow() {
   "$root/tools/phone/maestro" "$debug" "${given[@]}" "$root/apps/mobile/e2e/$file"
 }
 
+flow form-versions/begun.yaml
 forms load "$new_version"
 forms test-group "$(sed -n 3p "$server/member-ids")" on
 flow form-versions/holds.yaml NAME=test-group "VERSIONS=1 published, 2 testing"
+flow form-versions/kept.yaml
 
 flow parts/sign-in-again.yaml
 flow parts/ask-for-code.yaml "MOBILE=$(sed -n 2p "$server/members")"
@@ -40,3 +44,4 @@ flow form-versions/holds.yaml NAME=still-not-published "VERSIONS=1 published"
 forms publish 2 --starts-at "$(date -u -d '+3 days' +%Y-%m-%dT%H:%M+00:00)"
 flow form-versions/holds.yaml NAME=published "VERSIONS=1 published, 2 published"
 echo "a new version of the form came with one opening: to the test group, and to all when published" >&2
+echo "version-kept: a form that was open kept version 1, and the next one was given on version 2" >&2

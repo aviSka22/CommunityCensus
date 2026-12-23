@@ -118,8 +118,6 @@ export const PASSED_IN_SIXTEEN = ['family_over_15', 'head_under_18', 'same_name_
 interface Checked {
   /** One person, who comes to be stopped four times and is then not saved. */
   readonly one: Household;
-  /** The page of the test build takes their head away. */
-  readonly five: Household;
   /** They raise the three soft checks. */
   readonly sixteen: Household;
   /** In which nobody can be born yet. */

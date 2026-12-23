@@ -9,4 +9,7 @@ appId: ${APP_ID}
 - tapOn:
     id: ${FIELD}
 - eraseText: 10
-- pressKey: Enter
+- runFlow:
+    file: keyboard-away.yaml
+    env:
+      FIELD: ${FIELD}

@@ -4,10 +4,22 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { adb, followLog, openAddress, screenNow, selfCheckPage, shell } from '../adb.ts';
 
 import type { Held } from './kills.ts';
-import { filledIn, heldIn, middleOf, ranFor, timingIn, type Spot, type Timing } from './said.ts';
+import {
+  filledIn,
+  flagsIn,
+  heldIn,
+  measuredIn,
+  middleOf,
+  ranFor,
+  timingIn,
+  type Spot,
+  type Timing,
+} from './said.ts';
 
 /** Of a page that opens, or a phone that starts. The app may have to start for the page. */
 const PATIENCE_MS = Number(process.env['FORM_PATIENCE_MS'] ?? 90_000);
+/** Ten households through the pages of the form, by the app's own hand. */
+const MEASURING_MS = PATIENCE_MS * 4;
 const LOOKS = 5;
 
 export const closeApp = (appId: string) => shell(`am force-stop ${appId}`);
@@ -15,23 +27,42 @@ export const closeApp = (appId: string) => shell(`am force-stop ${appId}`);
 /** Opens pages of the app by their addresses, and reads what they write to the phone's log. */
 export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): Promise<T> {
   const log = followLog();
-  async function open<Said>(page: string, read: (words: readonly string[]) => Said | null) {
-    const said = await log.after(() => openAddress(`${appId}://${page}`, appId), read, PATIENCE_MS);
+  async function open<Said>(
+    page: string,
+    read: (words: readonly string[]) => Said | null,
+    patience = PATIENCE_MS,
+  ) {
+    const said = await log.after(() => openAddress(`${appId}://${page}`, appId), read, patience);
     if (said !== null) return said;
     const [name] = page.split('?');
     throw new Error(`${name} did not show. The log says:\n${log.recent()}`);
   }
+  /** The times stand in the log before what is held. */
+  function reading() {
+    const timings: Timing[] = [];
+    return (words: readonly string[]) => {
+      const timing = timingIn(words);
+      if (timing !== null) timings.push(timing);
+      const held = heldIn(words);
+      return held === null ? null : { ...held, timings };
+    };
+  }
   try {
     return await act({
-      async held() {
-        const timings: Timing[] = [];
-        const held = await open(selfCheckPage(), (words) => {
-          const timing = timingIn(words);
-          if (timing !== null) timings.push(timing);
-          return heldIn(words);
-        });
-        return { ...held, timings };
+      held: () => open(selfCheckPage(), reading()),
+      async measured() {
+        const read = reading();
+        let entered: string | null = null;
+        // What the screen says before that is of the time before.
+        const after = (words: readonly string[]) => {
+          if (entered !== null) return read(words);
+          entered = measuredIn(words);
+          return null;
+        };
+        const holds = await open(selfCheckPage('do=measure-form&'), after, MEASURING_MS);
+        return { ...holds, entered: `${entered}` };
       },
+      flags: () => open(selfCheckPage(), flagsIn),
       async fill(number, wanted) {
         const found = await open(`fill?household=${number}`, (words) => filledIn(words, number));
         if (found !== wanted) throw new Error(`the form of ${number} was ${found}, not ${wanted}`);
@@ -41,9 +72,17 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
     log.stop();
   }
 }
+interface Holds extends Held {
+  /** Taken since the app started. */
+  readonly timings: readonly Timing[];
+}
 export interface App {
-  /** What the store holds, and the times taken since the app started. */
-  held(): Promise<Held & { readonly timings: readonly Timing[] }>;
+  /** What the store holds. */
+  held(): Promise<Holds>;
+  /** Lets the app enter a family of five through its pages, and says how often: `10 of 10`. */
+  measured(): Promise<Holds & { readonly entered: string }>;
+  /** What the bytes of the newest household say of the checks that were passed in it. */
+  flags(): Promise<string>;
   /**
    * Leads to Review with the answers of synthetic household `number`. They are given now, or they
    * were kept since the last time, whichever is `wanted`.

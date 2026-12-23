@@ -18,9 +18,17 @@ export function timingIn([first, mark, taken, median]: readonly string[]): Timin
   return { mark, taken: Number(taken), median };
 }
 
+/** `check timings-entered 10 of 10`, when the self-check screen has measured the form. */
+export const measuredIn = ([mark, line, ...count]: readonly string[]) =>
+  mark === 'check' && line === 'timings-entered' ? count.join(' ') : null;
+
 /** `form 3 filled`, from the page that fills the form. */
 export const filledIn = ([mark, number, filled]: readonly string[], wanted: number) =>
   mark === 'form' && number === `${wanted}` && filled !== undefined ? filled : null;
+
+/** The checks that were passed in the newest household: their codes, or `none`. */
+export const flagsIn = ([mark, line, ...codes]: readonly string[]) =>
+  mark === 'check' && line === 'records-newest-flags' ? codes.join(' ') : null;
 
 /**
  * How many milliseconds the phone's `monkey` was at its script, from before the first step to after

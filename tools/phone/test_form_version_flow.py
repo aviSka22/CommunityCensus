@@ -62,11 +62,13 @@ def test_the_test_group_has_it_first_and_the_other_member_when_it_is_published(
 ) -> None:
     code, told = run(tmp_path)
     assert code == 0
-    published = told.pop(9)
+    published = told.pop(11)
     assert told == [
+        "form-versions/begun.yaml",
         f"server: forms load {NEW_VERSION}",
         "server: forms test-group id-three on",
         "form-versions/holds.yaml NAME=test-group VERSIONS=1 published, 2 testing",
+        "form-versions/kept.yaml",
         "parts/sign-in-again.yaml",
         "parts/ask-for-code.yaml MOBILE=0900000002",
         "server: code 2",
@@ -88,6 +90,13 @@ def test_it_ends_where_the_phone_does_not_hold_what_it_should(tmp_path: Path, na
     code, told = run(tmp_path, fails_at=f"NAME={name}")
     assert code == 1
     assert told[-1].startswith(f"form-versions/holds.yaml NAME={name} ")
+
+
+@pytest.mark.parametrize("name", ["begun", "kept"])
+def test_it_ends_where_a_form_does_not_keep_its_version(tmp_path: Path, name: str) -> None:
+    code, told = run(tmp_path, fails_at=f"form-versions/{name}.yaml")
+    assert code == 1
+    assert told[-1] == f"form-versions/{name}.yaml"
 
 
 def test_the_new_version_is_there() -> None:

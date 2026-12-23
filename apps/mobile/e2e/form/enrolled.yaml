@@ -4,11 +4,7 @@ appId: ${APP_ID}
 ---
 - tapOn:
     id: 'save'
-- extendedWaitUntil:
-    visible:
-      id: 'reference'
-      text: '.+-\d+'
-    timeout: 10000
+- runFlow: reference.yaml
 - takeScreenshot: 'enrolled-${LANGUAGE}'
 - tapOn:
     id: 'add-next'

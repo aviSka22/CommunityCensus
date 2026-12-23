@@ -8,6 +8,14 @@ appId: ${APP_ID}
     visible:
       id: 'home'
     timeout: 60000
+# The first tap after Maestro has started sometimes does not reach an iPhone. This one opens nothing:
+# it falls on what Home says of the households, or of there being none.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: 'home-count|state-empty'
 - runFlow:
     file: ../parts/open.yaml
     env:

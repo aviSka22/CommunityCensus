@@ -1,6 +1,7 @@
-# A form was begun on version 1, and version 2 came while it was open. It opens again where it
-# stood, asks nothing of version 2, and is saved with version 1. The next form asks what version 2
-# has added, and is saved with that.
+# After begun.yaml, on a phone that has got version 2 since: the form opens again where it stood,
+# asks nothing of version 2, and is saved with version 1. The next one asks what version 2 has
+# added, and is saved with that. They are the first two households of this member.
+# Ends in the app again.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -23,7 +24,7 @@ appId: ${APP_ID}
 - runFlow:
     file: ../form/save.yaml
     env:
-      COUNT: ${FIRST}
+      COUNT: '1'
 - runFlow:
     file: newest.yaml
     env:
@@ -40,9 +41,15 @@ appId: ${APP_ID}
 - runFlow:
     file: ../form/save.yaml
     env:
-      COUNT: ${SECOND}
+      COUNT: '2'
 - runFlow:
     file: newest.yaml
     env:
       FORM: '2'
 - takeScreenshot: 'version-kept'
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000

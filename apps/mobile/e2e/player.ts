@@ -55,8 +55,10 @@ interface Wanted {
   readonly childOf?: Wanted;
   /** Here it stands directly before that thing, and not somewhere above it as on a phone. */
   readonly above?: Wanted;
+  /** The last of all that fit, on a phone the lowest: somewhere above, but nearest to it. */
+  readonly index?: '-1';
 }
-const KNOWN = new Set(['id', 'text', 'enabled', 'selected', 'childOf', 'above']);
+const KNOWN = new Set(['id', 'text', 'enabled', 'selected', 'childOf', 'above', 'index']);
 
 /** A whole word or line, in any writing of its letters. */
 const fits = (pattern: string, value: string) =>
@@ -69,16 +71,10 @@ function inside<Its extends Thing>(things: readonly Its[], outer: Its): readonly
   return end === -1 ? after : after.slice(0, end);
 }
 
-function matching<Its extends Thing>(things: readonly Its[], wanted: Wanted): readonly Its[] {
-  const { above, ...itself } = wanted;
-  if (above !== undefined) {
-    const { text: _text, ...named } = itself;
-    const [below] = matching(things, above);
-    const before = below === undefined ? [] : things.slice(0, things.indexOf(below));
-    const [nearest] = matching(before, named).slice(-1);
-    return matching(things, itself).filter((one) => one === nearest);
-  }
-  const { id, text, enabled, selected, childOf } = itself;
+function fitting<Its extends Thing>(
+  things: readonly Its[],
+  { id, text, enabled, selected, childOf }: Omit<Wanted, 'above' | 'index'>,
+): readonly Its[] {
   const among =
     childOf === undefined
       ? things
@@ -92,6 +88,19 @@ function matching<Its extends Thing>(things: readonly Its[], wanted: Wanted): re
   );
   // Of two that fit, one in the other, the inner one is meant.
   return all.filter((one) => !inside(things, one).some((other) => all.includes(other)));
+}
+
+function matching<Its extends Thing>(
+  things: readonly Its[],
+  { above, index, ...wanted }: Wanted,
+): readonly Its[] {
+  if (above === undefined) return fitting(things, wanted).slice(Number(index ?? 0));
+  const [below] = matching(things, above);
+  const before = below === undefined ? [] : things.slice(0, things.indexOf(below));
+  if (index !== undefined) return fitting(before, wanted).slice(Number(index));
+  const { text: _text, ...named } = wanted;
+  const [nearest] = fitting(before, named).slice(-1);
+  return fitting(things, wanted).filter((one) => one === nearest);
 }
 
 /** Gives every `${NAME}` its value. */
@@ -114,6 +123,7 @@ function asWanted(given: unknown): Wanted {
   for (const key of Object.keys(wanted)) {
     if (!KNOWN.has(key)) throw new Error(`nothing here looks for "${key}"`);
   }
+  if ((wanted.index ?? '-1') !== '-1') throw new Error('only the last can be asked for');
   return wanted;
 }
 

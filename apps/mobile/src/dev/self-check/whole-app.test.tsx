@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { openApp, press, running, signInOn } from '@/dev/whole-app';
+import { openApp, press, running, signInOn, take } from '@/dev/whole-app';
 import { ANNA, BINA, saveAny } from '@/services/record-store/testing';
 import { FakeServer } from '@/services/sync/testing';
 
@@ -31,33 +31,37 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-/** The self-check screen on a phone where Anna is signed in, without a network until it gets one. */
-async function openCheck() {
+/**
+ * The self-check screen on a phone where Anna is signed in, without a network until it gets one.
+ * It is opened from Home, or by its link in an app that was closed.
+ */
+async function openCheck(from: 'home' | 'link' = 'home') {
   const phone = await signInOn(new Phone(), ANNA, undefined, { device_id: ANNA });
   const server = new FakeServer();
   for (const member of [ANNA, BINA]) {
     server.sessions.set(`cca_${member}`, member);
     server.credentials.set(`ccu_${member}`, member);
   }
-  await openApp(phone, '/', server.keys);
-  await act(() => router.navigate('/self-check'));
+  await openApp(phone, from === 'home' ? '/' : '/self-check', server.keys);
+  if (from === 'home') await act(() => router.navigate('/self-check'));
   await until('check-receipts-verify');
   return { phone, server };
 }
 /** The files are real ones and take their time. */
-async function until(testID: string) {
-  while (screen.queryByTestId(testID) === null) {
+const rest = () =>
+  take(async () => {
     await act(() => jest.advanceTimersByTimeAsync(50));
-  }
+  });
+async function until(testID: string) {
+  while (screen.queryByTestId(testID) === null) await rest();
 }
 /** Presses the button, and waits for its report and for the sections that are read again after it. */
-async function doIt(action: 'enter-households' | 'send', report: string) {
+async function doIt(action: 'enter-households' | 'measure-form' | 'send', report: string) {
   await press(`do-${action}`);
   await until(report);
   await act(() => jest.advanceTimersByTimeAsync(2000));
-  while (screen.getByTestId(`do-${action}`).props['accessibilityState']?.busy === true) {
-    await act(() => jest.advanceTimersByTimeAsync(50));
-  }
+  while (screen.getByTestId(`do-${action}`).props['accessibilityState']?.busy === true)
+    await rest();
 }
 interface Host {
   readonly props: Readonly<Record<string, unknown>>;
@@ -128,12 +132,43 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
   await act(() => running.collection.close());
   await doIt('enter-households', 'check-records-entered');
   expect(said('records')).toMatchObject({ entered: '0 of 20', stopped: 'draft_waits' });
+  await doIt('measure-form', 'check-timings-entered');
+  expect(said('timings')).toMatchObject({ entered: '0 of 10', stopped: 'draft_waits' });
   expect(said('records')).toMatchObject({ all: '20', drafts: 'review' });
   expect(screen.getByTestId('failed-records-entered')).toHaveTextContent('Failed');
 
   expect(ANSWERS.size).toBeGreaterThan(60);
   expect(everythingSaid().length).toBeGreaterThan(100);
   expect(answersIn(everythingSaid())).toEqual([]);
+}, 120_000);
+
+it('times the form ten times over with its pages drawn, and shows the middle of each', async () => {
+  // As the driver opens it.
+  await openCheck('link');
+  await press('do-measure-form');
+  const steps = ['meeting', 'consent', 'place', 'household', 'members', 'respondent', 'review'];
+  // Saved goes away as soon as it was timed.
+  const one = [...steps.map((page) => `step-${page}`), 'home'];
+  const inSight = () => one.find((page) => screen.queryByTestId(page) !== null);
+  const drawn: string[] = [];
+  while (screen.queryByTestId('check-receipts-verify') === null || drawn.length === 0) {
+    await rest();
+    const page = inSight();
+    if (page !== undefined && page !== drawn.at(-1)) drawn.push(page);
+  }
+  expect(drawn).toEqual(Array.from({ length: 10 }, () => one).flat());
+
+  const { add_household: added, step, save } = running.collection.timing.taken();
+  expect([added.length, step.length, save.length]).toEqual([10, 60, 10]);
+  const ofTheLastTen = expect.stringMatching(/^\d+ ms \(10\)$/) as string;
+  expect(said('timings')).toMatchObject({
+    ...{ add_household: ofTheLastTen, step: ofTheLastTen, save: ofTheLastTen },
+  });
+  expect(said('records')).toMatchObject({ all: '10', verified: '10 of 10', drafts: 'none' });
+  // The driver waits for this line, and reads the times that come after it.
+  const end = told.indexOf('check timings-entered 10 of 10');
+  expect(told.slice(0, end)).not.toContainEqual(expect.stringMatching(/^timing save 10 /));
+  expect(told.slice(end)).toContainEqual(expect.stringMatching(/^timing save 10 \d+$/));
 }, 120_000);
 
 it('says how many the server held, and how many receipts failed a check', async () => {
@@ -207,9 +242,7 @@ it('stops entering when the screen is left, and reads anew when it is back', asy
   expect(await running.store.records()?.countWaiting()).toBe(3);
   told.length = 0;
   await act(() => router.back());
-  while (!told.includes('check records-all 3')) {
-    await act(() => jest.advanceTimersByTimeAsync(50));
-  }
+  while (!told.includes('check records-all 3')) await rest();
   expect(said('records')).toMatchObject({ all: '3', entered: '3 of 20', stopped: 'left' });
   expect(said('records')).toMatchObject({ drafts: 'none' });
 }, 60_000);

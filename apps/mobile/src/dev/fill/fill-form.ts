@@ -21,18 +21,19 @@ interface Fixture {
   readonly people: readonly object[];
 }
 
-export const HOUSEHOLDS_GIVEN = households.length;
-const FAMILIES: Readonly<Record<string, Fixture>> = {
-  'family-of-five': five,
-  'family-of-sixteen': sixteen,
-};
-
 const given = ({ at_home: atHome, place, answers, people }: Fixture): GivenHousehold => ({
   atHome: atHome as YesOrNo,
   place,
   answers: answers as Answers,
   people: people as readonly Answers[],
 });
+
+export const HOUSEHOLDS_GIVEN = households.length;
+export const FAMILY_OF_FIVE = given(five);
+const FAMILIES: Readonly<Record<string, GivenHousehold>> = {
+  'family-of-five': FAMILY_OF_FIVE,
+  'family-of-sixteen': given(sixteen),
+};
 
 /** Household `number` of the fixture `phase1-households-20`, from 0. It begins anew after the last. */
 export function givenHousehold(number: number): GivenHousehold {
@@ -41,10 +42,7 @@ export function givenHousehold(number: number): GivenHousehold {
   return given(one);
 }
 /** The family of the fixture that has this name, or null where there is none. */
-export function givenFamily(name: string): GivenHousehold | null {
-  const one = FAMILIES[name];
-  return one === undefined ? null : given(one);
-}
+export const givenFamily = (name: string): GivenHousehold | null => FAMILIES[name] ?? null;
 
 /**
  * `filled` now; `kept` when the form stood at Review already, with every answer of this household;

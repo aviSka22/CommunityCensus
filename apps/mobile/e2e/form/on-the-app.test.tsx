@@ -51,11 +51,11 @@ loadPages(
 beforeEach(() => void jest.spyOn(console, 'info').mockImplementation(() => undefined));
 
 /** A phone on which Anna has signed in, and what plays the flows on it. */
-async function begin(phone = new Phone()) {
+async function begin(phone = new Phone(), platform: 'Android' | 'iOS' = 'Android') {
   choose({ language: 'en', languageChosen: 'yes' });
   await signInOn(phone, ANNA_ID, ANNA, { device_id: ANNA_ID });
   const pictures: string[] = [];
-  const played = phoneWithTheApp(phone, pictures);
+  const played = phoneWithTheApp(phone, pictures, platform);
   const play = playerOn(played);
   const run = async (flows: readonly Flow[], given: Env = {}) => {
     for (const { file, env } of flows) {
@@ -109,15 +109,17 @@ it('enter households one after another, each as its fixture says', async () => {
 }, 120_000);
 
 it.each([
-  ['kn', 'family-of-five'],
-  ['en', 'family-of-five-en'],
+  ['kn', 'family-of-five', 'Android'],
+  ['en', 'family-of-five-en', 'iOS'],
 ] as const)(
-  'enrol a family of five in %s, with a look at every preset',
-  async (language, name) => {
-    const { played, run, saved, pictures } = await begin();
-    played.airplane(true);
+  'enrol a family of five in %s (%s, %s), with a look at every preset',
+  async (language, name, platform) => {
+    const { played, run, saved, pictures } = await begin(new Phone(), platform);
+    // The iPhone simulator has no aeroplane mode. Only the server is away there.
+    const isOffline = platform === 'Android';
+    played.airplane(isOffline);
     const five = familyIn(ROOT, name);
-    await run(enrol(five, 1, { language, ...offline }, TEXTS));
+    await run(enrol(five, 1, { language, isOffline }, TEXTS));
     const [content, ...others] = await saved();
     expect(others).toEqual([]);
     mustSay(content, five);
@@ -136,7 +138,7 @@ it('are stopped by each hard check, and pass the soft ones with one tap', async 
   if (five === undefined || sixteen === undefined) throw new Error('no family');
   const nextYear = new Date().getFullYear() + 1;
   await run(
-    checksOnScreen({ one: ONE, five, sixteen, nextYear }, 2, { language: 'kn', ...offline }, TEXTS),
+    checksOnScreen({ one: ONE, sixteen, nextYear }, 2, { language: 'kn', ...offline }, TEXTS),
   );
   const [first, second, ...others] = await saved();
   expect(others).toEqual([]);
@@ -161,7 +163,7 @@ it('keep the version that a form was begun on, and take the new one for the next
   forms.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
   const { run, saved } = await begin(phone);
   phone.reference = forms;
-  await run([flow('filled', { FAMILY: '0', HOW: 'until=review', AT: 'review' })]);
+  await run([flow('../form-versions/begun')]);
   forms.load(
     2,
     readFileSync(path.join(ROOT, 'server/tests/forms/fixtures/form-v0002.json'), 'utf8'),
@@ -169,7 +171,9 @@ it('keep the version that a form was begun on, and take the new one for the next
   forms.testers.add(ANNA_ID);
   await run([
     flow('../form-versions/holds', { NAME: 'test-group', VERSIONS: '1 published, 2 testing' }),
-    flow('../form-versions/kept', { FIRST: '1', SECOND: '2' }),
+    flow('../form-versions/kept'),
+    // The other member signs in after it.
+    flow('../parts/sign-in-again'),
   ]);
   const households = await saved();
   expect(households.map(({ form_version }) => form_version)).toEqual([1, 2]);

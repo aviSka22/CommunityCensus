@@ -3,6 +3,7 @@ import { appOpen } from '@/services/app-open';
 import { MARKS, median, type Mark } from '@/services/collection';
 import { appForm } from '@/services/collection/app-form';
 
+import { measureForm } from './measure-form';
 import type { Section } from './sections';
 
 /** Of each, the newest that count. */
@@ -22,6 +23,7 @@ export const timingForLog = (taken: Readonly<Record<Mark, readonly number[]>>) =
 export const timingsSection: Section = {
   id: 'timings',
   title: 'self_check.timings',
+  actions: [measureForm],
 
   lines() {
     const taken = appForm.timing.taken();

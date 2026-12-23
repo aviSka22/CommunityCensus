@@ -104,7 +104,7 @@ function birthFlow(birth: Birth): Flow {
 }
 
 /** The first card stands open. Each of the others is opened, and folds the one before. */
-function cardFlows(card: Card, at: number, manner: Manner): readonly Flow[] {
+export function cardFlows(card: Card, at: number, manner = onlyAnswering): readonly Flow[] {
   const { name, relation } = card;
   const opened = at === 0 ? [] : [flow('card', { NUMBER: `${at + 1}`, NAME: `${name}` })];
   const asked = ON_THE_CARD.filter((code) => code !== 'name').flatMap((code) => {

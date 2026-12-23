@@ -15,4 +15,7 @@ appId: ${APP_ID}
 - tapOn:
     id: 'year'
 - inputText: ${YEAR}
-- pressKey: Enter
+- runFlow:
+    file: keyboard-away.yaml
+    env:
+      FIELD: year

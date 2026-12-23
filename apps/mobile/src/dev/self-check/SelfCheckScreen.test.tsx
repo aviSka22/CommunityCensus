@@ -331,7 +331,7 @@ describe('the self-check screen', () => {
       );
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
-        ...['open-gallery', 'do-enter-households', 'do-send'],
+        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-send'],
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);

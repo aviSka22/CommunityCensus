@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Build the preview variant for the iPhone simulator, install it, and run the smoke flow, the
 # gallery flow, the flows of signing in, the one of an app that is installed again, and Phase 1
-# from end to end.
+# from end to end. Or, with the word "form", sign a member in and take a family of five through the
+# form in both languages: on a slow Mac everything together takes longer than a job may.
 # Needs a Mac with the Xcode version of ADR-0028, PostgreSQL and PostGIS from Homebrew, and no
 # Apple account.
 #
 #   tools/phone/ios-smoke 'iPhone 17' out/ios out/server
+#   tools/phone/ios-smoke 'iPhone 17' out/ios out/server form
 #
 # out/server holds the authority of the job's server and the key of its receipts
 # (tools/phone/job-server authority).
@@ -13,8 +15,9 @@ set -euo pipefail
 device="$1"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 server="$(cd "$3" && pwd)"
+part="${4:-flows}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-readonly device out server root
+readonly device out server part root
 readonly app_id=org.example.communitycensus.preview
 
 # A new simulator takes minutes to set itself up. It does so while the app is built.
@@ -53,6 +56,11 @@ cd "$root/apps/mobile"
 # Once for a simulator: no run has met the question after the app was installed again, which Maestro
 # does at each clearState.
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/first-link.yaml
+if [[ "$part" == form ]]; then
+  "$root/tools/phone/sign-in" "$app_id" "$server" "$out/maestro"
+  "$root/tools/phone/form-flows" "$app_id" "$out/form" --iphone "$device" --held 0
+  exit
+fi
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
   e2e/smoke.yaml e2e/ios/gallery.yaml
 

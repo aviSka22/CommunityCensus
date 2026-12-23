@@ -80,8 +80,16 @@ export interface PlayedPhone extends Played<Shown> {
   airplane(isOn: boolean): void;
 }
 
+/** A tap on it, or on what stands in it, does something. */
+const isButton = (piece: TestInstance | null): boolean =>
+  piece !== null && (typeof piece.props['onClick'] === 'function' || isButton(piece.parent));
+
 /** The app on this phone, closed until a flow opens it. `pictures` hears which were taken. */
-export function phoneWithTheApp(phone: Phone, pictures: string[] = []): PlayedPhone {
+export function phoneWithTheApp(
+  phone: Phone,
+  pictures: string[] = [],
+  platform: Played['platform'] = 'Android',
+): PlayedPhone {
   hearLinks();
   let isRunning = false;
   let isInAirplane = false;
@@ -110,12 +118,16 @@ export function phoneWithTheApp(phone: Phone, pictures: string[] = []): PlayedPh
 
   return {
     airplane: (isOn) => void (isInAirplane = isOn),
-    platform: 'Android',
+    platform,
     patience: 300,
     look: () => Promise.resolve(isRunning ? inSight() : []),
     async tap({ id, piece }) {
       const isField = piece.type === 'TextInput';
-      if (isField && field !== null && field !== id) await leave();
+      if (field !== null && field !== id) {
+        // It may lie over any button. A tap beside all of them closes it, and so does another field.
+        if (!isField && isButton(piece)) throw new Error('is tapped with the keyboard open');
+        await leave();
+      }
       await tap(piece);
       if (!isField) return;
       if (id === '') throw new Error('a field without an ID cannot be written into');
@@ -128,6 +140,7 @@ export function phoneWithTheApp(phone: Phone, pictures: string[] = []): PlayedPh
         user.type(writing(), '{Backspace}'.repeat(letters), { skipPress: true, skipBlur: true }),
       ),
     async enter() {
+      if (platform === 'iOS') throw new Error('an iPhone has no such key beside its digits');
       await fireEvent(writing(), 'submitEditing');
       await leave();
     },
