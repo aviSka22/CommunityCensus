@@ -47,7 +47,13 @@ describe('a phone that two members share', () => {
   it('sends what the first has left on her own credential, after the second’s, and shows nobody', async () => {
     const said = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const spies = said.map((how) => jest.spyOn(console, how).mockImplementation(() => undefined));
-    const { phone, server, app } = await appOfAnna();
+    const ways: string[] = [];
+    const { phone, server, app } = await appOfAnna({
+      through: (send) => (memberId, way, items, signal) => {
+        ways.push(`${memberId === ANNA ? 'Anna' : 'Bina'}: ${way}`);
+        return send(memberId, way, items, signal);
+      },
+    });
     const connect = cut(server);
     const households = syntheticHouseholds(5, 16);
     const annas: string[] = [];
@@ -60,11 +66,14 @@ describe('a phone that two members share', () => {
     const binas = await app.save(1);
     connect();
     server.requests.length = 0;
+    ways.length = 0;
     const shown: unknown[] = [];
     server.arriving = () => void shown.push(app.engine.state().sendingFor);
     await app.triggers.syncNow();
 
     expect(on(server)).toEqual([`cca_${BINA}`, CCU]);
+    // Bina's session is not even tried for them.
+    expect(ways).toEqual(['Bina: session', 'Anna: credential']);
     expect(asked(server)).toEqual([binas, annas]);
     expect(annas.map((id) => server.stored.get(id)?.holdReason)).toEqual(
       Array(5).fill('no_live_sign_in'),
@@ -99,28 +108,72 @@ describe('a phone that two members share', () => {
     expect(server.requests).toHaveLength(1);
   });
 
-  it('looks into a file once after each start, though the phone had counted nothing in it', async () => {
+  /** Of a phone that is full, no step that writes a count beside the files comes to anything. */
+  const cannotCount = failing(/^device-index.*(INSERT|UPDATE)/, 13);
+  /** Hears which files are opened from here on. */
+  function openings({ disk }: Phone): readonly string[] {
+    const opened: string[] = [];
+    disk.fault = (step) => void (step.startsWith('open') && opened.push(step));
+    return opened;
+  }
+  /** How many wait in each file of Anna's, as the phone knows it without her key. */
+  async function countedOn({ disk }: Phone): Promise<readonly number[]> {
+    const { index } = await disk.twin().start();
+    return index.of(ANNA).files.map(({ waiting }) => waiting);
+  }
+  /** A household of Anna's waits, the phone has counted none, and nobody is signed in any more. */
+  async function uncounted() {
     const { phone, server, clock, app } = await appOfAnna();
     const connect = cut(server);
-    // The phone is full: the household is saved, and the count beside the file is not written.
-    const isFull = failing(/^device-index.*(INSERT|UPDATE)/, 13);
     let isSaved = false;
     phone.disk.fault = (step) => {
       isSaved ||= step.includes('INSERT INTO revision');
-      if (isSaved) isFull(step);
+      if (isSaved) cannotCount(step);
     };
     const [recordId = ''] = await app.save(1);
-    phone.disk.fault = () => undefined;
-    await app.signIn(BINA);
     end(app);
+    phone.disk.fault = () => undefined;
+    phone.keys.delete('member.current');
+    expect(await countedOn(phone)).toEqual([0]);
     connect();
     server.requests.length = 0;
-    const next = await openSendingApp({ phone, server, clock });
+    return { phone, server, clock, recordId };
+  }
+
+  it('looks into a file once after each start, though the phone had counted nothing in it', async () => {
+    const { phone, server, clock, recordId } = await uncounted();
+    const app = await openSendingApp({ phone, server, clock });
     expect(asked(server)).toEqual([[recordId]]);
-    const opened: string[] = [];
-    phone.disk.fault = (step) => void (step.startsWith('open') && opened.push(step));
+    const opened = openings(phone);
+    await app.triggers.syncNow();
+    expect(opened).toEqual([]);
+  });
+
+  it('looks into it again where it could not be opened the first time', async () => {
+    const { phone, server, clock, recordId } = await uncounted();
+    phone.disk.fault = failing(new RegExp(`^key\\? ${KEY}`));
+    const app = await openSendingApp({ phone, server, clock });
+    expect(server.requests).toEqual([]);
+    phone.disk.fault = () => undefined;
+    await app.triggers.syncNow();
+    expect(asked(server)).toEqual([[recordId]]);
+  });
+
+  it('counts anew what is in a file, so that an empty one is not opened again', async () => {
+    const { phone, server, clock, app } = await appWith(2);
+    phone.disk.fault = cannotCount;
+    await app.triggers.syncNow();
+    end(app);
+    phone.disk.fault = () => undefined;
+    phone.keys.delete('member.current');
+    expect(await countedOn(phone)).toEqual([2]);
+    server.requests.length = 0;
+    const next = await openSendingApp({ phone, server, clock });
+    expect(await countedOn(phone)).toEqual([0]);
+    const opened = openings(phone);
     await next.triggers.syncNow();
     expect(opened).toEqual([]);
+    expect(server.requests).toEqual([]);
   });
 
   /** Bina's household waits, and two of Anna's, whose file or whose credential is then spoilt. */
@@ -135,6 +188,32 @@ describe('a phone that two members share', () => {
     server.requests.length = 0;
     return { phone, server, clock, annas, binas };
   }
+
+  it.each<[string, (server: FakeServer) => void]>([
+    ['cannot be reached', (server) => void cut(server)],
+    ['is busy', (server) => void server.refused.set(BINA, [503, 'try_later', 90])],
+    ['is down', (server) => void server.refused.set(BINA, [500, 'internal'])],
+  ])(
+    'asks nothing for the first where the server %s: one request tells it',
+    async (_how, spoil) => {
+      const { phone, server, clock, binas } = await bothWait(() => undefined);
+      spoil(server);
+      await openSendingApp({ phone, server, clock });
+      expect(asked(server)).toEqual([binas]);
+    },
+  );
+
+  it('tells the second nothing of a run that was only for the first', async () => {
+    const { phone, server, clock, app, ids } = await appWith(2);
+    const connect = cut(server);
+    await app.signIn(BINA);
+    end(app);
+    connect();
+    server.requests.length = 0;
+    const next = await openSendingApp({ phone, server, clock });
+    expect(asked(server)).toEqual([ids]);
+    expect(next.engine.status()).toMatchObject({ last: null, waiting: 0, paused: null });
+  });
 
   it.each<[string, (phone: Phone) => void]>([
     ['the key of her file is gone', (phone) => void phone.keys.delete(KEY)],
@@ -200,8 +279,14 @@ describe('the first member, who signs in again while the phone sends hers for he
     };
     const run = app.triggers.syncNow();
     while (ended.length === 0) await turn();
+    const isOver: unknown[] = [];
+    parts.phone.disk.fault = (step) => {
+      if (step === `open ${currentName(ANNA)}`) isOver.push(ended[0]?.aborted);
+    };
     await app.signIn(ANNA);
-    expect(ended.map(({ aborted }) => aborted)).toEqual([true]);
+    // Before her file was opened for her, and it was opened once.
+    expect(isOver).toEqual([true]);
+    expect(ended).toHaveLength(1);
     expect(on(parts.server)).toEqual([`cca_${BINA}`, CCU, CCA]);
     expect(await expectSafe(parts.phone, parts.server)).toEqual(Array(3).fill('received'));
     // The run was Bina's, and what it did for him stays true.

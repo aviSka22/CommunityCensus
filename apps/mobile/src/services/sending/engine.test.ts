@@ -663,7 +663,13 @@ describe('what the engine tells', () => {
   it('is the same status until something in it changes', async () => {
     const { app } = await appWith(1);
     const before = app.engine.status();
-    await new Promise((next) => setTimeout(next, 5));
+    const told = jest.fn();
+    const stop = app.engine.subscribe(told);
+    await app.records().sending.noteRequest();
+    await app.quiet();
+    stop();
+    // The households are counted again, and there are as many as before.
+    expect(told).toHaveBeenCalledWith(null);
     expect(app.engine.status()).toBe(before);
     await app.triggers.syncNow();
     expect(app.engine.status()).not.toBe(before);

@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { NoAnswer } from '@/network/errors';
-import { ANNA } from '@/services/record-store/testing';
+import { ANNA, BINA } from '@/services/record-store/testing';
 import type { FakeServer } from '@/services/sync/testing';
 import { Killed } from '@/storage/node/phone';
 
@@ -111,6 +111,18 @@ describe('while the server is down', () => {
     const sent = server.requests.flatMap(({ items }) => items.map(({ record_id }) => record_id));
     expect(server.stored.size).toBe(21);
     expect(sent.slice(-21).sort()).toEqual([...server.stored.keys()].sort());
+  });
+
+  it('whoever signs in next goes on with the waits where they were', async () => {
+    const { server, clock, app } = await appWith(1);
+    timesAt(server, clock.elapsed);
+    await app.pass(200 * SECOND);
+    const times = timesAt(server, clock.elapsed);
+    await app.signIn(BINA);
+    await app.save(1);
+    await app.pass(3700 * SECOND);
+    // Bina's own file knows of no wait, but the network is that of the phone.
+    expect(times).toEqual([0, 0, 3600]);
   });
 
   it('an app that is started again goes on with the waits where they were', async () => {
@@ -270,6 +282,22 @@ describe('a busy server', () => {
     expect(next.engine.status()).toMatchObject({ paused: 'server_busy', waiting: 2 });
     await next.pass(SECOND);
     expect(next.engine.status()).toMatchObject({ paused: null, waiting: 0 });
+  });
+
+  it('is left alone by whoever signs in next, too', async () => {
+    const { server, app, ids } = await appWith(2);
+    server.refused.set(ANNA, [503, 'try_later', 90]);
+    await app.triggers.syncNow();
+    server.refused.clear();
+    server.requests.length = 0;
+    await app.signIn(BINA);
+    const binas = await app.save(1);
+    await app.pass(89 * SECOND);
+    expect(server.requests).toEqual([]);
+    expect(app.engine.status()).toMatchObject({ paused: 'server_busy', waiting: 1 });
+    await app.pass(SECOND);
+    expect(app.engine.status()).toMatchObject({ paused: null, waiting: 0 });
+    expect([...server.stored.keys()]).toEqual([...binas, ...ids]);
   });
 
   it('gets what it had no time for after all the others, so that these hold back none', async () => {

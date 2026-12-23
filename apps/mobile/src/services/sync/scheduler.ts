@@ -75,8 +75,11 @@ export function createScheduler({ clock, chance, act }: SchedulerParts): Schedul
     at: clock.elapsed() + milliseconds,
     shown: toCome(clock.now().getTime() + milliseconds),
   });
-  /** The wait for a busy server, while it lasts. */
-  const hold = (): Moment | null => (held !== null && clock.elapsed() < held.at ? held : null);
+  /** The wait for a busy server, until it is over. */
+  function hold(): Moment | null {
+    if (held !== null && held.at <= clock.elapsed()) held = null;
+    return held;
+  }
   /** With a random part on top, of up to a fifth of its length. */
   const spread = (milliseconds: number): number => milliseconds * (1 + chance() / 5);
 
