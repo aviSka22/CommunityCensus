@@ -19,6 +19,9 @@ const ROUNDING = 0.5;
 export interface TextSize {
   readonly width: number;
   readonly height: number;
+  /** Where its letters begin and end, from the left edge of its box. */
+  readonly from: number;
+  readonly to: number;
 }
 
 /** A space of our fonts, as a part of the size of the text. */
@@ -29,14 +32,18 @@ const SPACE = 0.288;
  * drawn there, so only the letters of a line need their place.
  */
 export function textSize(
-  lines: readonly { text: string; width: number; height: number }[],
+  lines: readonly { text: string; x: number; width: number; height: number }[],
   fontSize: number,
 ): TextSize {
-  const letters = ({ text, width }: { text: string; width: number }) =>
-    width - (text.length - text.trimEnd().length) * SPACE * fontSize;
+  const letters = lines.map(({ text, x, width }) => {
+    const spaces = text.length - text.trimEnd().length;
+    return { x, width: width - spaces * SPACE * fontSize };
+  });
   return {
-    width: Math.max(0, ...lines.map(letters)),
+    width: Math.max(0, ...letters.map(({ width }) => width)),
     height: lines.reduce((sum, { height }) => sum + height, 0),
+    from: lines.length === 0 ? 0 : Math.min(...letters.map(({ x }) => x)),
+    to: Math.max(0, ...letters.map(({ x, width }) => x + width)),
   };
 }
 
@@ -47,9 +54,13 @@ const written = ({ left, top, right, bottom }: Box) =>
   [left, top, right, bottom].map((edge) => edge.toFixed(1)).join(',');
 
 /**
- * Whether a part of the text is out of sight: it is larger than its own box, or its box reaches
- * out of something around it. What stands in a scrolling page may be below the edge, never beside.
+ * Whether a part of the text is out of sight: it is larger than its own box, or it reaches out of
+ * something around it. What stands in a scrolling page may be below the edge, never beside.
  * Gives the numbers that say so, and null when all of the text is seen.
+ *
+ * To the sides the letters count, not the box. A phone gives a text whole pixels, from the one in
+ * which its place begins to the one in which it ends. So its box may be two pixels wider than what
+ * is around it, 0.8 points on the phone of the matrix, and a line may fill them. Nobody sees that.
  */
 export function clippedBy(text: Drawn, needed: TextSize): string | null {
   const box = text.getBoundingClientRect();
@@ -57,14 +68,21 @@ export function clippedBy(text: Drawn, needed: TextSize): string | null {
   if (needed.width > box.right - box.left + ROUNDING) return `${needs} wide ${written(box)}`;
   if (needed.height > box.bottom - box.top + ROUNDING) return `${needs} high ${written(box)}`;
 
+  const letters: Box = {
+    left: box.left + needed.from,
+    right: box.left + needed.to,
+    top: box.top,
+    bottom: box.bottom,
+  };
   let scrolls = false;
   for (let around = text.parentElement; around !== null; around = around.parentElement) {
     // A sheet or a dialog is drawn over the page, not inside it.
     if (/modal/i.test(around.tagName)) return null;
     scrolls ||= /scroll/i.test(around.tagName);
     const outer = around.getBoundingClientRect();
-    const out = `out ${written(box)} ${around.tagName} ${written(outer)}`;
-    if (!inside(box.left, box.right, outer.left, outer.right)) return out;
+    const out = `out ${written(letters)} ${around.tagName} ${written(outer)}`;
+    const isInPlace = box.left > outer.left - 1 && box.right < outer.right + 1;
+    if (!isInPlace && !inside(letters.left, letters.right, outer.left, outer.right)) return out;
     if (!scrolls && !inside(box.top, box.bottom, outer.top, outer.bottom)) return out;
   }
   return null;
