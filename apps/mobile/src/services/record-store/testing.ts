@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { OpenMember } from '@/storage/member-files';
@@ -157,6 +158,12 @@ export async function rowsOf({ database, structure }: OpenMember) {
 /** Every row of a table, as it stands on the storage. */
 export const rowsIn = ({ database }: OpenMember, table: string) =>
   database.all<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY rowid`);
+
+/** Which of these stand anywhere in the bytes of the phone's files: databases, logs and all else. */
+export function foundIn(phone: PhoneFolder, words: readonly string[]): string[] {
+  const files = readdirSync(phone.folder).map((name) => readFileSync(join(phone.folder, name)));
+  return words.filter((word) => files.some((bytes) => bytes.includes(Buffer.from(word, 'utf8'))));
+}
 
 /**
  * Ends the app at one step of `act` after another, each time on a phone in the same state, and

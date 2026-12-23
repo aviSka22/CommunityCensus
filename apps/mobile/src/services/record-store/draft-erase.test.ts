@@ -1,7 +1,4 @@
 /** @jest-environment node */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { currentName, type OpenMember } from '@/storage/member-files';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
@@ -9,6 +6,7 @@ import type { RecordStore } from './store';
 import {
   ANNA,
   fillIn,
+  foundIn,
   killedAtEachStep,
   openStoreOn,
   PLACE,
@@ -26,12 +24,6 @@ if (household === undefined || another === undefined || third === undefined) {
 const { village_id: VILLAGE } = PLACE;
 const COMMIT = `${currentName(ANNA)}: COMMIT`;
 const EMPTIES_LOG = /wal_checkpoint/;
-
-/** Which of these stand anywhere in the bytes of the phone's files: databases, logs and all else. */
-function foundIn(phone: PhoneFolder, words: readonly string[]): string[] {
-  const files = readdirSync(phone.folder).map((name) => readFileSync(join(phone.folder, name)));
-  return words.filter((word) => files.some((bytes) => bytes.includes(Buffer.from(word, 'utf8'))));
-}
 
 /** The two ways in which a member takes a family off the phone, and whether one counts it. */
 const WAYS = [
