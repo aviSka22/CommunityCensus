@@ -64,7 +64,7 @@ Every screen, before its stage is TESTED:
 
 - A screen is a `ScreenStates`: it asks for the empty and error words and the offline flag, so that no state is forgotten. The slots are `top`, `action` and `tabs`; the content stands in one centred column. The strip that says there is no network is the first thing of what scrolls. Nothing stands outside its own parent, as a negative margin would let it: on a phone the probe counts its text as cut.
 - Text is `AppText` with `words`: a key, `{ key, values, count }`, or `{ text }` for what is the member's own or already formatted. What can be pressed is made with `AppPressable`, which asks for a spoken `name`. `useSpoken` joins several words into one name.
-- `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then.
+- `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then. Do not leave that to `flexWrap`: on a phone a row never wraps for its only child that both grows and shrinks, although in a browser it does.
 - `eslint/design-system.mjs` refuses literal text, colours and sizes, cut text, capitals, and React Native's own `Text`, `TextInput` and `Pressable`. A fixture in `eslint/fixtures` proves each rule.
 
 - Questions stand under each other in `Questions`, which keeps each with its own answers. `InSight` brings one to the top of the page: the next without an answer, or the first with a problem. It moves each time that `look` is a new object (S07).
