@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { begin, refuse, save } from './fake-forms.mjs';
+import { answerDiscard, begin, inTheList, nameOf, refuse, save } from './fake-forms.mjs';
 import { closed, fault, keep, phone, told } from './fake-phone.mjs';
 
 /** What the flow `decline` types, and the self-check screen looks for. */
@@ -12,6 +12,13 @@ const MARKER = ['Quercus Marker', '0707070707'];
 phone.address = null;
 phone.helper = true;
 const steps = JSON.parse(readFileSync(process.argv.at(-1), 'utf8').split('\n---\n')[1]);
+
+/** One of the list, by its number, which was opened or asked about last. */
+let chosen;
+const take = (number) => (chosen = inTheList()[Number(number) - 1]);
+/** Maestro takes the name for a pattern, and here for a part of the words where `around` says so. */
+const isNamed = (draft, NAME, around = '') =>
+  draft !== undefined && new RegExp(`^${around}(?:${NAME})${around}$`).test(nameOf(draft));
 
 /** Whether the flow finds what it looks for. */
 const FLOWS = {
@@ -42,9 +49,29 @@ const FLOWS = {
   },
   drafts() {
     closed();
-    return phone.drafts.length > 0;
+    return inTheList().length > 0;
   },
-  resume: ({ NUMBER, PAGE }) => phone.drafts[Number(NUMBER) - 1]?.page === PAGE,
+  listed: ({ NUMBER, NAME }) =>
+    isNamed(take(NUMBER), NAME) && !(fault === 'one alone is listed' && NUMBER === '2'),
+  'start-new'() {
+    if (fault === 'start new begins nothing') phone.drafts[0].written += 1;
+    else begin('by hand').page = 'consent';
+    return true;
+  },
+  resume({ NUMBER, PAGE }) {
+    const isThere = take(NUMBER)?.page === PAGE;
+    if (fault === 'resume writes') chosen.written += 1;
+    if (fault === 'another family opens') take(Number(NUMBER) - 1);
+    return isThere;
+  },
+  headed: ({ NAME }) => isNamed(chosen, NAME),
+  'ask-discard': ({ NUMBER, NAME }) =>
+    isNamed(take(NUMBER), NAME, '.*') && fault !== 'the question names nobody',
+  'answer-discard'({ ANSWER }) {
+    answerDiscard(chosen, ANSWER);
+    return true;
+  },
+  'none-left': () => inTheList().length === 0,
   leave({ VILLAGE }) {
     const { marked } = phone;
     const [draft] = phone.drafts;
@@ -62,11 +89,12 @@ const FLOWS = {
     save();
     return `${phone.records}` === COUNT;
   },
-  filled: ({ FAMILY }) => {
+  filled: ({ FAMILY, AT }) => {
     const all = ['family_over_15', 'head_under_18', 'same_name_twice'];
     const passed = fault === 'a flag is missing' ? all.slice(1) : all;
     phone.next = FAMILY === 'family-of-sixteen' ? passed.join(', ') : 'none';
-    return begin(FAMILY);
+    begin(FAMILY).page = AT;
+    return true;
   },
   holds: ({ COUNT }) =>
     `${phone.records}` === COUNT && phone.half === 0 && phone.drafts.length === 0,

@@ -17,7 +17,18 @@ import type { RecordContent } from '@/services/record-store/types';
 import { phoneWithTheApp } from '../on-the-app';
 import { playerOn, type Env } from '../player';
 
-import { refusedAfterAll, refusedAtOnce, withTheMarker } from './drafts';
+import {
+  allDiscarded,
+  askedAndKept,
+  lastDiscarded,
+  leftByMaestro,
+  listedAndBegun,
+  newerDiscarded,
+  oldestResumed,
+  refusedAfterAll,
+  refusedAtOnce,
+  withTheMarker,
+} from './drafts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
 import { familyIn, textsIn, twentyIn } from './given';
 import { agree, flow, throughTheForm, type Flow, type Household } from './household';
@@ -228,6 +239,38 @@ it('leave no word of a family that does not agree after all, and one more in its
   const { village_id: villageId } = ONE.place;
   expect(TWO.place.village_id).toBe(villageId);
   expect(await running.store.records()?.declinedTally()).toEqual([{ villageId, count: 2 }]);
+}, 120_000);
+
+/** All that the store has of the unfinished households, the newest first. */
+const unfinished = async () => (await running.store.records()?.listDrafts()) ?? [];
+
+it('list two unfinished households, begin one beside them and open the one that is chosen', async () => {
+  const { played, run, saved } = await begin();
+  played.airplane(true);
+  choose({ language: 'kn' });
+  await run(leftByMaestro());
+  const two = await unfinished();
+  expect(two).toHaveLength(2);
+  await run(listedAndBegun(ONE, TWO));
+  const three = await unfinished();
+  expect(three).toEqual([expect.objectContaining({ atHome: 'yes', answers: {} }), ...two]);
+  await run(oldestResumed(ONE, TWO));
+  expect(await unfinished()).toEqual(three);
+  await run(allDiscarded(ONE, TWO, TEXTS));
+  expect(await saved()).toEqual([]);
+}, 120_000);
+
+it('ask by the name of the family before a household is discarded, and take no other', async () => {
+  const { played, run, saved } = await begin();
+  played.airplane(true);
+  await run(leftByMaestro());
+  const two = await unfinished();
+  await run(askedAndKept(ONE, TWO));
+  expect(await unfinished()).toEqual(two);
+  await run(newerDiscarded(ONE, TWO));
+  expect(await unfinished()).toEqual(two.slice(1));
+  await run(lastDiscarded(ONE));
+  expect(await saved()).toEqual([]);
 }, 120_000);
 
 /** What the driver of `kill-each-step` does over adb where no kill falls, on the pages themselves. */

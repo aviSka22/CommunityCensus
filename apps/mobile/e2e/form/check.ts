@@ -4,7 +4,7 @@ import path from 'node:path';
 import { familyIn, textsIn, twentyIn } from './given.ts';
 import type { Flow } from './household.ts';
 import type { Held } from './kills.ts';
-import { withApp } from './phone.ts';
+import { withApp, type Stored } from './phone.ts';
 
 export const ROOT = path.join(import.meta.dirname, '../../../..');
 export const HOUSEHOLDS = twentyIn(ROOT);
@@ -31,6 +31,16 @@ export type Check = (run: Run) => Promise<string>;
 export function mustHold(count: number, { records, verified, drafts }: Held) {
   if (records === count && verified === count && drafts === 'none') return;
   throw new Error(`${records} held, ${verified} verified, drafts: ${drafts}; not ${count}`);
+}
+
+/** An unfinished form: its ID, and a hash of all that the store has of it. */
+export type Unfinished = readonly [id: string, hash: string];
+/** These and no others, the newest first, each as it was. */
+export function mustStand(wanted: readonly Unfinished[], { unfinished }: Stored) {
+  const [found, asked] = [[...unfinished], wanted].map(
+    (all) => all.map((one) => one.join(' ')).join(', ') || 'none',
+  );
+  if (found !== asked) throw new Error(`unfinished: ${found}; not ${asked}`);
 }
 
 /** With a log of its own: what Maestro made the app write before is no answer to this. */

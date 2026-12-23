@@ -1,4 +1,6 @@
 /** The unfinished forms of the played phone: what is given in them, and what stands on their pages. */
+import { readFileSync } from 'node:fs';
+
 import { fault, phone } from './fake-phone.mjs';
 
 /** Where the family of five lives, and another village of the same taluk. */
@@ -87,6 +89,26 @@ export function save() {
   phone.records += 1;
   phone.drafts.shift();
   phone.screen = 'saved';
+}
+
+const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+/** The list of them, the newest first: what the member sees of what the store has. */
+export const inTheList = () => phone.drafts.filter(({ isForgotten }) => !isForgotten);
+/** What the list and its question call the family. One of the twenty has a name. */
+export function nameOf({ household }) {
+  const one = read('../../../../tools/synthetic/phase1-households-20.json')[household];
+  return one?.answers.head_name ?? read('../../src/i18n/en.json')['drafts.nameless'];
+}
+/** The question about one of the list is answered. */
+export function answerDiscard(draft, which) {
+  const [other] = phone.drafts.filter((one) => one !== draft);
+  if (fault === 'keep writes' && which === 'keep') draft.written += 1;
+  if (which === 'keep' && fault !== 'keep discards') return;
+  const stays = other === undefined ? 'the last one stays' : 'only the list forgets it';
+  if (fault === stays) draft.isForgotten = true;
+  else phone.drafts.splice(phone.drafts.indexOf(draft), 1);
+  if (fault === 'the other one goes') phone.drafts.splice(0, 1, draft);
+  if (fault === 'the other one is changed' && other !== undefined) other.written += 1;
 }
 
 /** The family of the newest form does not agree. */

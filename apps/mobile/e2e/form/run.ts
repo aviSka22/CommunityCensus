@@ -7,7 +7,7 @@
  * On the Android emulator they run in aeroplane mode. Maestro goes through the real screens with
  * synthetic households. What has to fall within milliseconds goes over adb, on a form that a page
  * of the test builds has filled in; what the store then holds is read from the self-check screen.
- * The iPhone simulator takes one of them, and has to be told how many households it holds. The
+ * The iPhone simulator takes two of them, and has to be told how many households it holds. The
  * folder keeps what Maestro ran and wrote, and the last screen of a flow that failed.
  */
 import { execFileSync } from 'node:child_process';
@@ -24,6 +24,7 @@ import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol.ts';
 import { familyIn } from './given.ts';
 import { asOneRun, flow, throughTheForm, type Flow, type Language } from './household.ts';
 import { around, fateOf, FIRST_AIM, steer, type Fate } from './kills.ts';
+import { discard, resumeOrNew } from './list-flows.ts';
 import { closeApp, restartPhone, spotOf, tap, tapAndKill, tapTwice, withApp } from './phone.ts';
 import { placeStep } from './place-step.ts';
 import type { Spot, Timing } from './said.ts';
@@ -246,10 +247,12 @@ const CHECKS: Readonly<Record<string, Check>> = {
   [SMALL]: onTheSmallest,
   // Those of S13 have a job of their own.
   decline,
+  'resume-or-new': resumeOrNew,
+  discard,
   'kill-each-step': killEachStep,
 };
 /** The others go over adb. */
-const ON_IPHONE = ['enrol-five'];
+const ON_IPHONE = ['enrol-five', 'discard'];
 
 function report(line: string) {
   console.log(line);

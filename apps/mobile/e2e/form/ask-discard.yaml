@@ -1,0 +1,16 @@
+# Discard, for the household with this NUMBER in the list. The question names the family: NAME.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'discard-${NUMBER}'
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: 'discard-${NUMBER}'
+- extendedWaitUntil:
+    visible:
+      text: '.*${NAME}.*'
+      childOf:
+        id: 'discard-question'
+    timeout: 10000

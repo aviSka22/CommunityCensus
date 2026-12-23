@@ -18,7 +18,18 @@ import { RELATION_GENDER_V1 } from '@/services/form-engine/presets';
 import { question, TODAY, VERSION_1 } from '@/services/form-engine/testing';
 import type { Answers } from '@/services/record-store/types';
 
-import { refusedAfterAll, refusedAtOnce, withTheMarker } from './drafts';
+import {
+  allDiscarded,
+  askedAndKept,
+  lastDiscarded,
+  leftByMaestro,
+  listedAndBegun,
+  newerDiscarded,
+  oldestResumed,
+  refusedAfterAll,
+  refusedAtOnce,
+  withTheMarker,
+} from './drafts';
 import { asPattern, checksOnScreen, enrol } from './enrol';
 import { familyIn, MARKER, textsIn, twentyIn } from './given';
 import {
@@ -194,6 +205,12 @@ describe('a household through the screens', () => {
       ...placeStep([first, second], 2, setting, TEXTS),
       ...withTheMarker(first, TEXTS),
       ...refusedAfterAll(first, TEXTS),
+      ...leftByMaestro(),
+      ...[listedAndBegun, oldestResumed, askedAndKept, newerDiscarded].flatMap((flows) =>
+        flows(first, second),
+      ),
+      ...allDiscarded(first, second, TEXTS),
+      ...lastDiscarded(first),
       ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, NAMES)),
     ];
     for (const { file, env } of all) {
@@ -208,6 +225,18 @@ describe('a household through the screens', () => {
     expect(readdirSync(__dirname).filter((file) => file.endsWith('.yaml'))).toEqual(
       [...used].filter((file) => !file.startsWith('..')).sort(),
     );
+  });
+
+  it('knows the question about a family that has no name yet, in each language', () => {
+    const [, asked] = allDiscarded(first, second, TEXTS);
+    for (const language of ['kn', 'en'] as const) {
+      const [title, name] = ['drafts.discard_question', 'drafts.nameless'].map((key) =>
+        TEXTS.text(key, language),
+      );
+      const shown = `${title}`.replace('{{name}}', `${name}`.replace('{{when}}', '8 Mar 2027'));
+      expect(shown).toMatch(new RegExp(`^.*${asked?.env?.NAME}.*$`));
+    }
+    expect(TEXTS.text('drafts.discard_question', 'en')).not.toMatch(`${asked?.env?.NAME}`);
   });
 
   it('becomes one file for Maestro', () => {
@@ -518,6 +547,48 @@ describe('the driver, with a phone that is played', () => {
     for (const word of Object.values(MARKER)) expect(addresses).not.toContain(word);
   }, 60_000);
 
+  const heads = twenty.slice(0, 2).map(({ answers }) => `${answers['head_name']}`);
+  /** What was done in the list of unfinished households, without what is the same each time. */
+  const inTheList = (told: readonly string[]) =>
+    told.flatMap(
+      (line) => /^maestro ((listed|start|resume|headed|ask|answer|none).*)/.exec(line)?.[1] ?? [],
+    );
+
+  it('lists two unfinished households, begins one beside them and opens the chosen one', () => {
+    const { status, told, summary, stderr } = run(['resume-or-new'], 'holds 34');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- resume-or-new \(\d+ s\): both of two .*; then each was discarded, and 34 are held as/,
+    );
+    expect(status).toBe(0);
+    const [older, newer] = heads;
+    expect(inTheList(told).slice(0, 7)).toEqual([
+      ...[`listed 1 ${newer}`, `listed 2 ${older}`, 'start-new'],
+      ...[`listed 2 ${newer}`, `listed 3 ${older}`, 'resume 3 household', `headed ${older}`],
+    ]);
+    expect(inTheList(told).at(-1)).toBe('none-left');
+  }, 60_000);
+
+  it('discards the household that the question names, and no other', () => {
+    const { status, told, summary, stderr } = run(['discard']);
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- discard \(\d+ s\): the question named .* in the store Keep left both/,
+    );
+    expect(status).toBe(0);
+    const [older, newer] = heads;
+    const wanted = [
+      ...[`listed 1 ${newer}`, `ask-discard 1 ${newer}`, 'answer-discard keep'],
+      ...[`listed 1 ${newer}`, `listed 2 ${older}`],
+      ...[`ask-discard 1 ${newer}`, 'answer-discard discard', `listed 1 ${older}`],
+      ...[`ask-discard 1 ${older}`, 'answer-discard discard', 'none-left'],
+    ];
+    expect(inTheList(told)).toEqual(wanted);
+    // Read from the store before the two are left, and after each of the three runs.
+    const asked = told.filter((line) => /:\/\/self-check\?n=/.test(line));
+    expect(asked).toHaveLength(5);
+  }, 60_000);
+
   it('kills the app at each of the five steps, and finds the form at its question', () => {
     const { status, told, summary, stderr } = run(['kill-each-step']);
     expect(stderr).toBe('');
@@ -566,6 +637,14 @@ describe('the driver, with a phone that is played', () => {
     expect(summary).toMatch(
       /^- enrol-five \(\d+ s\): .* in kn and in en without the server, .*; 23 held/,
     );
+    // There the list alone says what became of the two unfinished ones, which Maestro has left.
+    expect(summary).toMatch(
+      /\n- discard \(\d+ s\): the question named .* in the list Keep left both/,
+    );
+    expect(started(told, 'filled')).toEqual([
+      'maestro filled 0 until=household&at=head_name&beside=yes household',
+      'maestro filled 1 until=members&beside=yes members',
+    ]);
     expect(status).toBe(0);
     // On this machine the script beside Maestro takes every phone for an Android one.
     const helper = /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$/;
@@ -575,7 +654,8 @@ describe('the driver, with a phone that is played', () => {
   }, 60_000);
 
   it('keeps the last screen of the iPhone when the flow fails there', () => {
-    const { status, told } = run(['--iphone', 'iPhone 17', '--held', '3'], 'nothing is preset');
+    const iphone = ['enrol-five', '--iphone', 'iPhone 17', '--held', '3'];
+    const { status, told } = run(iphone, 'nothing is preset');
     expect(status).toBe(1);
     const picture = path.join(folder, 'out', 'enrol-five.png');
     expect(told.at(-1)).toBe(`simctl io iPhone 17 screenshot ${picture}`);
@@ -623,6 +703,22 @@ describe('the driver, with a phone that is played', () => {
     ['decline', 'the refused form stays', /FAILED: 0 held, 0 verified, drafts: household; not 0/],
     ['decline', 'a no is not counted', /FAILED: counted as not agreeing: nobody/],
     ['decline', 'a no is counted elsewhere', /FAILED: counted in another-village, not in 747eda1c/],
+    ['resume-or-new', 'one alone is listed', /FAILED: Command failed/],
+    ['resume-or-new', 'start new begins nothing', /FAILED: unfinished: draft-2 .*; not draft-2 /],
+    ['resume-or-new', 'another family opens', /FAILED: Command failed/],
+    ['resume-or-new', 'resume writes', /FAILED: unfinished: draft-3 .*; not draft-3 /],
+    [
+      'resume-or-new',
+      'only the list forgets it',
+      /FAILED: 0 held, .* consent,members,household; not/,
+    ],
+    ['discard', 'the question names nobody', /FAILED: Command failed/],
+    ['discard', 'keep discards', /FAILED: Command failed/],
+    ['discard', 'keep writes', /FAILED: unfinished: draft-2 .*; not draft-2 /],
+    ['discard', 'the other one goes', /FAILED: Command failed/],
+    ['discard', 'only the list forgets it', /FAILED: unfinished: draft-2 .*; not draft-1 [^,]*$/m],
+    ['discard', 'the other one is changed', /FAILED: unfinished: draft-1 .*; not draft-1 /],
+    ['discard', 'the last one stays', /FAILED: 0 held, 0 verified, drafts: household; not 0/],
     ['kill-each-step', 'nothing is written in peace', /FAILED: consent_contact took no other/],
     ['kill-each-step', 'the form was not all there', /FAILED: the form opened at "consent /],
     ['kill-each-step', 'its question is out of sight', /FAILED: "field-consent_contact" was not/],
