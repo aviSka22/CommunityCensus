@@ -422,6 +422,18 @@ describe('a phone that cannot write', () => {
     },
   );
 
+  it('counts the family in the village that was confirmed last, when it is tried again', async () => {
+    const { flow, phone } = await asked();
+    phone.fault = BROKEN;
+    await flow.decline(THERE.village_id);
+    // The member looks again, and it was the other one.
+    flow.back();
+    await flow.decline(HERE.village_id);
+    phone.fault = WORKING;
+    await flow.tryAgain();
+    expect(await keptOn(phone)).toEqual(ALL_GONE);
+  });
+
   it('does not do later what it could not do while the family had said No', async () => {
     const { flow, store, phone } = await asked();
     phone.fault = BROKEN;
