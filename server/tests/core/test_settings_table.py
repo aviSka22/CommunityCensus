@@ -170,9 +170,25 @@ def test_the_command(database: CensusDatabase) -> None:
     assert "from 1 to 60" in refused.stderr
 
 
+def test_nobody_ends_the_pause_of_the_markers_by_hand(
+    engine: Engine, database: CensusDatabase
+) -> None:
+    with psycopg.connect(database.admin, autocommit=True) as admin:
+        admin.execute("UPDATE config SET value = 'true' WHERE key = 'markers_paused'")
+    refused = run_command(database, "markers_paused", "false")
+    assert refused.returncode == 2
+    assert "Only ops/sync/raise-epoch takes it back." in refused.stderr
+    with transaction(engine) as db:
+        paused = text("SELECT value FROM config WHERE key = 'markers_paused'")
+        assert db.execute(paused).scalar_one() is True
+        assert db.execute(text("SELECT count(*) FROM audit_event")).scalar_one() == 0
+
+
 def test_the_audit_trail_can_name_every_key(engine: Engine) -> None:
+    by_hand = {name: key for name, key in KEYS.items() if key.taken_back_by is None}
+    assert KEYS.keys() - by_hand.keys() == {"markers_paused"}
     with acting_as(OPERATOR):
-        for name, key in KEYS.items():
+        for name, key in by_hand.items():
             changed: int | str
             if isinstance(key.default, str):
                 changed = f"{key.default}-1"
@@ -183,4 +199,4 @@ def test_the_audit_trail_can_name_every_key(engine: Engine) -> None:
             assert change(engine, name, changed) == key.default
     with transaction(engine) as db:
         rows = db.execute(text("SELECT detail->>'key' FROM audit_event ORDER BY id")).scalars()
-        assert list(rows) == list(KEYS)
+        assert list(rows) == list(by_hand)

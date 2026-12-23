@@ -23,6 +23,8 @@ class Key:
     most: int = 0
     # The row of job_schedule whose interval this number is.
     schedule: str | None = None
+    # The command that takes it back, where the server sets it itself and nobody may by hand.
+    taken_back_by: str | None = None
 
     @property
     def value_type(self) -> ValueType:
@@ -88,8 +90,9 @@ _KEYS = (
     Key("checkin.status_page", default=200, least=1, most=1000),
     Key("checkin.trim_days", default=7, least=7, most=365),
     Key("checkin.trim_cap", default=500, least=500, most=2000),
-    # Set by a check-in that names a lost record, read by the publisher from the table itself.
-    Key("markers_paused", default=False),
+    # Set when the ledger turns out to have lost entries, and read from the table itself. Taken
+    # back by hand, it would let phones trim on a marker whose numbers stand for other records.
+    Key("markers_paused", default=False, taken_back_by="ops/sync/raise-epoch"),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})
