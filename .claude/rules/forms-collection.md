@@ -88,7 +88,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 
 **A family that may be counted already (S15).** What is found is asked about on a page of its own (stage `duplicate`), after Next on the household questions and before Save writes; `duplicates.ts` of the flow says when.
 
-- **On this phone**: `phoneMatches` of the record store, by the number or by the comparison key of the head's name, from the table `household_key`. That only repeats what drafts and records say, so each write of a draft and each Save changes it in the same transaction (`record-store/household-keys.ts`), and a household never matches itself.
+- **On this phone**: `phoneMatches` of the record store, by the number or by the comparison key of the head's name, from the table `household_key`. That only repeats what drafts and records say, so each write of a draft and each Save changes it in the same transaction (`record-store/household-keys.ts`), and a household never matches itself. Save looks only for a number and a name that Next has not looked for: a wait between the tap and the writing would let a sign-in stop a household that is being saved.
 - **On the server**: `createOnlineCheck` (`src/services/duplicates/`). It is asked once for each number, when the field is left, or at Next where it was not. Next waits for the answer three seconds at most, and Save for none. Every failure is silent. The number stands in the body of the request and nowhere else.
 - What the member has passed is asked about again only when something else is found, or after a restart. Passing the same number is passing the soft check `mobile_on_phone`; neither the same name nor the server's yes puts a flag into the record.
 - A lookup that fails says so once and holds nobody.
