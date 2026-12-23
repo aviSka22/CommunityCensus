@@ -3,8 +3,17 @@ import { BYTE_FORMAT } from './serialise';
 import type { StoreTools } from './tools';
 import type { Place } from './types';
 
+/** What a service above the store notes. Each other key has its one writer here. */
+export type NotedKey = 'min_heard_build' | 'min_heard_at' | 'update_told' | 'update_dismissed';
+
 /** What the phone knows of itself for one member, where it is no household. */
 export interface Status {
+  /** What stands under these keys. Null where nothing does, and empty is the same as nothing. */
+  readStatus<Key extends string>(
+    keys: readonly Key[],
+  ): Promise<Readonly<Record<Key, string | null>>>;
+  /** All of them in one step. Null leaves a key empty, for no row is ever taken away. */
+  writeStatus(values: Readonly<Partial<Record<NotedKey, string | null>>>): Promise<void>;
   /** The place of the household that was saved last, or of an open draft that is newer. */
   lastPlace(): Promise<Place | null>;
   /** The sub-community that the household saved last gave, by its code. */
@@ -43,6 +52,23 @@ export async function openStatus(
   });
 
   return {
+    async readStatus<Key extends string>(keys: readonly Key[]) {
+      const rows = await member.database.all<{ key: string; value: string }>(
+        `SELECT key, value FROM phone_status WHERE key IN (${keys.map(() => '?').join(', ')})`,
+        ...keys,
+      );
+      const values = new Map(rows.map(({ key, value }) => [key, value === '' ? null : value]));
+      return Object.fromEntries(keys.map((key) => [key, values.get(key) ?? null])) as Record<
+        Key,
+        string | null
+      >;
+    },
+    writeStatus: (values) =>
+      write(async (transaction) => {
+        for (const [key, value] of Object.entries(values)) {
+          await writeStatus(transaction, key, value ?? '');
+        }
+      }),
     async lastPlace() {
       const [draft] = await member.database.all<{ place: string }>(PLACE_OF_NEWER_DRAFT);
       const place = draft?.place ?? (await readStatus(member.database, 'last_place'));

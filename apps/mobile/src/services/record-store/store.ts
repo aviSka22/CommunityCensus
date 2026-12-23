@@ -5,6 +5,7 @@ import type { Clock, Random } from '@/storage/ports';
 import { createChanging, type Changing } from './change';
 import { createErasing, type Erasing } from './draft-erase';
 import { createDrafts, type Drafts } from './drafts';
+import { createEntryQueries, type EntryQueries } from './entries';
 import { createMatching, keyWhatWasHere, type Matching } from './household-keys';
 import { inFlightIn } from './in-flight';
 import { createRecords, type Records } from './records';
@@ -27,6 +28,8 @@ export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records,
   readonly memberId: string;
   /** For the sender, and for nobody else. */
   readonly sending: Sending;
+  /** For `services/entries`, where lists and counts are made of them. */
+  readonly entries: EntryQueries;
   subscribe(listener: (what: Changed) => void): () => void;
 }
 
@@ -54,6 +57,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     ...createMatching(tools),
     ...status,
     sending: createSending(tools, inFlight, sha256),
+    entries: createEntryQueries(member),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

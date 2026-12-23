@@ -1,4 +1,4 @@
-import { countHouseholds } from '@/services/entries/count';
+import { countOwn } from '@/services/entries/read';
 import {
   finalAnswers,
   notPassed,
@@ -28,11 +28,8 @@ export interface Reviewing extends Pick<Collection, 'change' | 'save'> {
 }
 
 /** What Home says too. The household that was just saved is safe, also where nothing was counted. */
-const countOwn = (records: CollectionRecords, kept: number): Promise<number | null> =>
-  countHouseholds(records, kept).then(
-    ({ all }) => all,
-    () => null,
-  );
+const ownOrNull = (records: CollectionRecords, kept: number): Promise<number | null> =>
+  countOwn(records, kept).catch(() => null);
 
 /** The store saves no household without the yes of the family, whatever the checks here let through. */
 const isConsentMissing = (error: unknown): boolean =>
@@ -148,7 +145,7 @@ export function createReviewing(
     if (isHere() && !isWritten) return set({ stage: 'form' });
     try {
       const { reference } = await records.save(draftId, final);
-      const ownCount = await countOwn(records, desk.parts.keptWaiting());
+      const ownCount = await ownOrNull(records, desk.parts.keptWaiting());
       // The household is with its member. Whoever is here now is told nothing of it.
       if (!isHere()) return;
       notePlace(desk);
