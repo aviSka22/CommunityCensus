@@ -16,6 +16,8 @@ import {
 } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
 
+import { useLocation } from './LocationStatus';
+
 /** What a page is given: what stands, and what the member can do there. */
 export interface PageProps<Act extends keyof Collection> {
   readonly form: CollectionState;
@@ -25,8 +27,8 @@ export interface PageProps<Act extends keyof Collection> {
 
 /** What is done before a page of the form stands, or after it. */
 type NotOfAStep =
-  | ('state' | 'subscribe' | 'timing' | 'lowSpace' | 'followMember')
-  | ('start' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close');
+  | ('state' | 'subscribe' | 'timing' | 'lowSpace' | 'followMember' | 'inFront')
+  | ('start' | 'askLocation' | 'startNew' | 'resume' | 'discard' | 'decline' | 'close');
 /** Every page of the form is given the same. */
 export type StepProps = PageProps<Exclude<keyof Collection, NotOfAStep>>;
 
@@ -105,6 +107,7 @@ export function StepPage({ title, loadingRows, children, ...props }: StepPagePro
   const { form, flow } = props;
   const around = aroundStep(props);
   const { onHelp, sheet } = useHelp();
+  const location = useLocation(props);
   const next = (
     <MainButton words={nextWords(form)} onPress={() => void flow.next()} testID="next" />
   );
@@ -116,10 +119,17 @@ export function StepPage({ title, loadingRows, children, ...props }: StepPagePro
         action={around.state === 'error' ? undefined : next}
         testID={`step-${form.page}`}
       >
-        <StepHeader step={stepNumber(form.page)} of={STEPS.length} title={title} onHelp={onHelp} />
+        <StepHeader
+          step={stepNumber(form.page)}
+          of={STEPS.length}
+          title={title}
+          onHelp={onHelp}
+          status={location.line}
+        />
         {children}
       </ScreenStates>
       {sheet}
+      {location.sheet}
     </>
   );
 }

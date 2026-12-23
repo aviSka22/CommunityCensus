@@ -153,6 +153,13 @@ export const PAGES: readonly Page[] = [
     // The list that opens from a row (S14). `taluk` has found more than it shows.
     ['place-picker', ['ready', 'loading', 'empty', 'error'], 'village'],
     ['place-picker', ['ready'], 'taluk'],
+    // Why the app asks for the location, and how it stands with it (S15).
+    ['why-location', ['ready'], 'default'],
+    ['location-status', ['ready', 'loading', 'empty', 'error', 'offline'], 'try'],
+    ['location-status', ['empty'], 'elsewhere'],
+    ['location-status', ['ready'], 'refused'],
+    ['location-status', ['ready'], 'why-none'],
+    ['location-status', ['ready'], 'why-refused'],
     ['household', ['ready', 'loading', 'offline'], 'new'],
     ['household', ['ready'], 'missing'],
     ['household', ['ready'], 'wrong'],

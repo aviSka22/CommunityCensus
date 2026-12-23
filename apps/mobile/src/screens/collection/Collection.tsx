@@ -1,6 +1,7 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, type ComponentType } from 'react';
 
+import { WhyLocationView } from '@/screens/entry/WhyLocation';
 import { useCollection, useFlow, type CollectionState, type Page } from '@/services/collection';
 import { useOffline } from '@/services/network-state';
 
@@ -53,6 +54,9 @@ export function CollectionScreen() {
   }, [stage, page, flow]);
 
   if (stage === 'closed') return null;
+  if (stage === 'explaining') {
+    return <WhyLocationView onContinue={() => void flow.askLocation()} />;
+  }
   if (saved !== null) {
     return (
       <>

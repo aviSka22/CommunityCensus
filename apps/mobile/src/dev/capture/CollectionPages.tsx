@@ -32,6 +32,7 @@ import type { Progress } from '@/services/sending';
 import { nothing } from '../gallery/Example';
 import { nameOf, people, referenceOf } from '../gallery/family';
 
+import { FOUND, LOOKING, LOOKING_ACTS } from './LocationPages';
 import { ITS_HOBLI, listsOf, LONG_VILLAGE, VILLAGES } from './places';
 import type { CapturedScreenProps } from './screens';
 
@@ -94,6 +95,7 @@ const FLOW: StepProps['flow'] & PageProps<'startNew' | 'resume' | 'discard' | 'd
   discard: none,
   meetAt: nothing,
   choosePlace: nothing,
+  ...LOOKING_ACTS,
   answer: nothing,
   leaveField: nothing,
   setPeople: nothing,
@@ -121,6 +123,8 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
     place: LONG_VILLAGE,
     isPlaceUnread: false,
     isPlaceGone: false,
+    location: FOUND,
+    isAskedWhy: false,
     answers: {
       consent_count: 'yes',
       consent_contact: 'yes',
@@ -150,7 +154,7 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
   return { form, flow: FLOW, offline: false };
 }
 
-const NEW = { atHome: null, answers: {}, persons: [], place: null } as const;
+const NEW = { atHome: null, answers: {}, persons: [], place: null, location: null } as const;
 /** What stands beside a question of the visit that Next was pressed on without an answer. */
 const missing = (question: string, words: TextKey): HardProblem => ({
   ...{ kind: 'hard', code: 'mandatory_missing', person: null },
@@ -261,7 +265,7 @@ export function PlacePage({ fixture }: CapturedScreenProps) {
 
 export function HouseholdPage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
-    new: NEW,
+    new: { ...NEW, location: LOOKING },
     missing: { answers: { sub_community: 'other' }, ...at('sub_community_other') },
     wrong: { answers: { sub_community: 'sc04', mobile: '091234567' }, ...at('mobile') },
     changing: { isChanging: true },

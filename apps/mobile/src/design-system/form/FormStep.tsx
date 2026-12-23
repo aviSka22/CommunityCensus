@@ -54,6 +54,8 @@ export interface FormStepProps extends Pick<
   readonly page: string;
   readonly title: Words;
   readonly onHelp?: () => void;
+  /** Stands under the title on every page. */
+  readonly status?: ReactNode;
   readonly step: Step;
   /** Which questions of the step stand on this page; all of them where it is left out. */
   readonly asks?: (question: Question) => boolean;
@@ -97,6 +99,7 @@ function Page({
   page,
   title,
   onHelp,
+  status,
   step,
   asks = always,
   definition,
@@ -256,7 +259,13 @@ function Page({
       }
       testID={`step-${page}`}
     >
-      <StepHeader step={STEPS.indexOf(step) + 1} of={STEPS.length} title={title} onHelp={onHelp} />
+      <StepHeader
+        step={STEPS.indexOf(step) + 1}
+        of={STEPS.length}
+        title={title}
+        onHelp={onHelp}
+        status={status}
+      />
       {children?.({ members, field, problems: hard.filter(({ person }) => person !== null) })}
       <Questions>{questions.map((question) => field(question, null))}</Questions>
       <SoftCheckSheet
