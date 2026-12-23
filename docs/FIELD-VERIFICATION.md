@@ -10,7 +10,7 @@ The register of every check that a development session and CI cannot make: those
 - The person who makes a check fills in Result (pass or fail, with the measured value), Who and Date. Nobody records a result for a check they did not make.
 - A failed check opens a fix, rated by the severity table in `.claude/rules/tests-ci.md`. Severity 1 and 2 fixes come before any new stage.
 - A session that changes a stage's [F] or [X] criteria changes its rows here in the same commit. A new criterion is added at the end of its stage's list, so it takes the next free row number. Row IDs are never reused: where a criterion was reclassified to [F] or [X] after its stage's rows were numbered, the earlier rows keep their numbers and the new row takes the next free one.
-- Test builds carry a self-check screen (from S09) that runs the timings and scripted flows and shows the numbers, so most [F] rows take minutes.
+- Test builds carry a self-check screen (from S09) that runs the timings and scripted flows and shows the numbers, so most [F] rows take minutes. Nothing in the app leads to it. It is opened by its link, `org.example.communitycensus.preview://self-check`: on an Android phone on a cable with `adb shell am start -a android.intent.action.VIEW -d '<link>'`, on any phone by tapping the link on a web page that somebody has made with it (engineering default; no real phone has tried it yet).
 
 **State of this register:** no check has been made. Every Result below is empty. Nothing has been deployed, uploaded to a store or run on a real phone.
 
