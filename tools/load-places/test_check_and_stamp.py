@@ -63,6 +63,17 @@ def test_nothing_is_written_when_nothing_changed(committed: Folder) -> None:
     assert stamped(committed, [committed]) == committed
 
 
+def test_a_made_up_list_that_lies_on_this_machine_is_left_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No commit has one, so each of its rows would look like a change."""
+    (tmp_path / "lower").mkdir()
+    for name in ("VERSION", "lower/synthetic-1.csv", LOWER):
+        (tmp_path / name).write_text("1\n", "utf-8")
+    monkeypatch.setattr("folders.IN_THIS_REPOSITORY", tmp_path)
+    assert set(here()) == {"VERSION", LOWER}
+
+
 def test_a_new_list_gets_its_ids_and_the_next_version(committed: Folder) -> None:
     before = here()
     version = int(before["VERSION"]) + 1
