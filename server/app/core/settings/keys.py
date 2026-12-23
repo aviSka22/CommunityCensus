@@ -94,6 +94,11 @@ _KEYS = (
     # Set when the ledger turns out to have lost entries, and read from the table itself. Taken
     # back by hand, it would let phones trim on a marker whose numbers stand for other records.
     Key("markers_paused", default=False, taken_back_by="ops/sync/raise-epoch"),
+    # The step-up confirmation: security.md section 3. The last one is the phone's.
+    Key("step_up_challenge_seconds", default=120, least=10, most=600),
+    Key("step_up_challenges_per_hour", default=20, least=1, most=1000),
+    Key("step_up_reregister_minutes", default=10, least=1, most=60),
+    Key("unlock_open_minutes", default=15, least=1, most=60),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

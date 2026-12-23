@@ -43,6 +43,7 @@ MAY_UPDATE_SOME_COLUMNS = {
     },
     "area_alias": {"status", "changed_in"},
     "location_rule": {"status"},
+    "step_up_challenge": {"used_at", "result"},
 }  # fmt: skip
 TABLES = sorted({*APPEND_ONLY, *MAY_UPDATE, *MAY_UPDATE_SOME_COLUMNS})
 A_COLUMN = {
@@ -171,7 +172,7 @@ def test_every_table_is_listed_here(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 34
+    assert len(TABLES) == 35
 
 
 @pytest.mark.usefixtures("stored")
