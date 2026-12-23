@@ -48,7 +48,7 @@ def play(folder: Path, fails: str = "") -> tuple[int, str]:
 
 
 def test_every_flow_runs_in_a_job_that_ends_well(tmp_path: Path) -> None:
-    assert play(tmp_path) == (0, "sync-flows")
+    assert play(tmp_path) == (0, "maestro")
 
 
 @pytest.mark.parametrize(
@@ -59,6 +59,7 @@ def test_every_flow_runs_in_a_job_that_ends_well(tmp_path: Path) -> None:
         ("entry-flows", "entry-flows"),
         ("e2e/ios/reinstalled.yaml", "maestro"),
         ("sync-flows", "sync-flows"),
+        ("e2e/ios/measured.yaml", "maestro"),
     ],
 )
 def test_the_job_ends_at_the_first_flow_that_fails(fails: str, last: str, tmp_path: Path) -> None:

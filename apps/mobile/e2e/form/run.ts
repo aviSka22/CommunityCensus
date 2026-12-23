@@ -70,6 +70,7 @@ const coreForm: Check = async ({ appId, maestro }) => {
   maestro([
     flow('offline'),
     ...HOUSEHOLDS.flatMap((one, at) => throughTheForm(one, places[at - 1], at + 1, nameOf)),
+    flow('../parts/measured'),
   ]);
   const { timings, ...after } = await heldNow(appId);
   mustHold(total, after);
@@ -86,6 +87,7 @@ const coreForm: Check = async ({ appId, maestro }) => {
   return [
     `${total} of ${total} saved without a network and counted by Home,`,
     `the last place kept ${total - 1} times and then changed ${changed} times (place-kept);`,
+    `the self-check screen shows the four times and every receipt of the reference as it should be;`,
     `${total} held and ${total} verified after a restart of the phone\n\n${timingTable(timings)}\n`,
   ].join(' ');
 };
