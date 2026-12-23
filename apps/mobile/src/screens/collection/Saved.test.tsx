@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { answer, chosen, draw, openForm, press } from '@/dev/form-on-phone';
-import { renderIn, type Cell } from '@/dev/render';
+import { pageMoved, renderIn, type Cell } from '@/dev/render';
 import { familyOf, fillUpTo, HERE, lastSaved, quiet, THERE } from '@/services/collection/testing';
 
 import { SavedView, type SavedViewProps } from './Saved';
@@ -131,6 +131,7 @@ describe('Saved', () => {
     const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
     scrollTo.mockClear();
     await drawSaved({ textSize: 'extraLarge', phoneScale }, { offline: true });
+    await pageMoved();
     expect(scrollTo).toHaveBeenCalledTimes(moves);
   });
 });

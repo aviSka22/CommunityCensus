@@ -6,6 +6,7 @@ import { appOn } from '@/services/collection/testing';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import { answer, draw, openForm, press } from './form-on-phone';
+import { pageMoved } from './render';
 
 /** What the pages do, and no other test would notice if they did not: found by planted faults. */
 
@@ -92,7 +93,9 @@ it('a card that is opened comes to the top of the page, and one that folds moves
     (tell as (x: number, y: number) => void)(0, 640);
   });
   await press('card-3-head');
+  await pageMoved();
   expect(scrolled).toHaveBeenCalledTimes(1);
   await press('card-3-head');
+  await pageMoved();
   expect(scrolled).toHaveBeenCalledTimes(1);
 });

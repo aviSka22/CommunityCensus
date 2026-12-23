@@ -95,7 +95,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 
 ## Conventions added during implementation
 
-- A component test draws with `renderIn(cell, element)` from `apps/mobile/src/dev/render.tsx`, which sets the language, theme, text size, phone scale and a 320 by 568 window. React Native's own test setup reports a phone scale of 2 (S04).
+- A component test draws with `renderIn(cell, element)` from `apps/mobile/src/dev/render.tsx`, which sets the language, theme, text size, phone scale and a 320 by 568 window. React Native's own test setup reports a phone scale of 2 (S04). A page moves to a question two frames after it was drawn, and a test waits for that with `pageMoved` (S11).
 - `src/dev/phone.ts` is a phone for tests: its key store, its folder of databases (`disk`), and the server's answers. `src/navigation/start.test.tsx` opens the whole app on it, at any address (S05).
 - A Maestro flow cannot read a file, so a flow that needs a code is cut in two, and `entry-flows` reads the code between them. Test pages are opened by link: `e2e/parts/open.yaml` (S05). A question that a new simulator may ask at its first link is answered by `e2e/ios/first-link.yaml`, which checks nothing; no flow of a check gets a longer wait for it. Maestro counts a wait from its last tap or link, so a second wait has only what the first left over (S09).
 - `src/dev/whole-app.ts` puts the whole app together on that phone: `signInOn`, `openApp`, `connect`, and `press`, `tap` and `type` for the member's hand. `press` and `tap` wait first, because a button and a row that answers take no tap in a hurry after another (S07).

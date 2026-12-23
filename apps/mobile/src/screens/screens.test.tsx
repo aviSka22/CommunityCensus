@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { ForcedStateContext } from '@/design-system/states/forced-state';
 import { size, space } from '@/design-system/tokens';
 import { SCREENS } from '@/dev/capture/screens';
-import { matrix, renderIn } from '@/dev/render';
+import { matrix, pageMoved, renderIn } from '@/dev/render';
 import { translate } from '@/i18n';
 
 import { formPages, PAGES } from '../../e2e/screens/pages';
@@ -85,5 +85,6 @@ it.each([
       <Saved fixture="default" />
     </ForcedStateContext>,
   );
+  await pageMoved();
   expect(scrollTo.mock.calls).toEqual(moves);
 });
