@@ -12,6 +12,7 @@ const refused = lines
   .slice(firstRefused - 1)
   .filter((line) => /^ {2}\S/.test(lines[line - 1] ?? ''));
 const removesDraft = lines.findIndex((line) => line.includes('removesDraft')) + 1;
+const removesEvent = lines.findIndex((line) => line.includes('removesEvent')) + 1;
 const writesState = lines
   .slice(
     0,
@@ -21,7 +22,7 @@ const writesState = lines
 /** It writes a household with its state, and would take away the one that is there. */
 const replaces = lines.findIndex((line) => line.includes('REPLACE INTO record')) + 1;
 
-/** The lines that are refused where this file stands, for each of the three reasons. */
+/** The lines that are refused where this file stands, for each of the four reasons. */
 function refusedAt(asPath: string) {
   const found = complaints(FIXTURE, asPath);
   const saying = (words: string) => [
@@ -29,10 +30,11 @@ function refusedAt(asPath: string) {
   ];
   const saved = saying('saved record is never removed');
   const drafts = saying('A draft goes only');
+  const events = saying('goes only by applyEventsAck');
   const states = saying('written by applyMove alone');
-  const all = [...saved, ...drafts, ...states];
+  const all = [...saved, ...drafts, ...events, ...states];
   expect(found.every(({ line }) => all.includes(line))).toBe(true);
-  return { saved, drafts, states };
+  return { saved, drafts, events, states };
 }
 
 describe('SQL that would remove or change what was saved', () => {
@@ -77,6 +79,17 @@ describe('SQL that would remove or change what was saved', () => {
     expect(states).toEqual([]);
     expect(saved).toEqual(refused);
     expect(drafts).toContain(removesDraft);
+  });
+
+  it('removes what the server has heard in the one file that knows when, and nothing else there', () => {
+    const { saved, drafts, events, states } = refusedAt('src/services/sync/events-out.ts');
+    expect(events).toEqual([]);
+    expect(saved).toEqual(refused);
+    expect(drafts).toContain(removesDraft);
+    expect(states).toEqual([...writesState, replaces]);
+    for (const other of ['src/services/record-store/draft-rows.ts', 'src/services/sync/trim.ts']) {
+      expect(refusedAt(other).events).toEqual([removesEvent]);
+    }
   });
 
   it('is left to the tests, which prove that the database refuses it too', () => {

@@ -632,7 +632,7 @@ The stage that creates one of the last three grants `census_retention` DELETE on
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 6** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 7** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -681,9 +681,11 @@ One row per saved household. Its state changes only through `moves.ts`.
 | `last_saved_at` | text | no | |
 | `stuck` | integer | no | 1 when it was refused again and again while others went through (S16) |
 | `change_not_sent` | integer | no | 1 when a change to it waits to be sent |
-| `hold_reason` | text | yes | The server's code for holding it |
-| `server_status` | text | yes | The server's later word on it (S17) |
+| `hold_reason` | text | yes | The server's code for holding it. Empty again once it is released |
+| `server_status` | text | yes | The server's later word on it: `released`, `returned`, `duplicate`, `withdrawn`, `corrected` or `erased` (S17). One that the build does not know is kept, and asks nothing of anybody. Empty where nothing was said, or the last word was taken back |
 | `trim_at` | text | yes | When its bytes may go, in the server's time (S17) |
+| `server_status_reason` | text | yes | The server's code for why (S17) |
+| `server_status_ledger_no` | integer | yes | The ledger entry that this word comes from. Only a later one takes its place, also where the word was taken back (S17) |
 
 ### Phone: `revision`
 
@@ -730,12 +732,21 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save. The next form offers it, or the place of an open draft that is newer (S07, S12) |
 | `last_sub_community` | The code that the household saved last gave as its sub-community. It is written in the transaction of that Save, and stands first in the list of the next form (S12) |
 | `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
-| `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
+| `failed_receipts` | How many receipts failed a check since the last report. Not there means none (S09, S17) |
 | `last_run_at`, `last_run_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed`, `certificate_date` (no connection could be made, and the phone's date is wrong) or `failed` (S09 as `last_sync_*`, S16) |
 | `batch_size` | How many households the next request may hold: 1, 2, 5, 10 or 20. Not there means 20 (S16) |
 | `wait_step`, `next_run_at` | How many runs in a row came to nothing, and when the next one starts by itself, on the phone's clock. While `sync_paused` is `server_busy` it is the end of the time that the server asked for, before which no run starts (S16) |
 | `sync_paused` | Why sending waits: `server_busy`, `no_network`, `certificate_date` or `sign_in`. Not there while it does not (S16) |
 | `sending_on_credential` | The server's word on why this member's session is over. Until the member signs in again, their households go on the upload credential (S16) |
+| `file_id`, `report_counter` | Under which ID the server knows the files of this member on this phone, and the number of the last report. Both stand in `device-index.db` too, which decides (S17, PA-47) |
+| `server_time`, `server_time_at_phone` | The latest time that the server gave with an answer to a check-in, as it wrote it, and the phone's clock then. It never goes back (S17) |
+| `last_contact_at` | When the phone last had such an answer, by its own clock (S17) |
+| `secured_up_to`, `secured_epoch` | Up to which ledger entry, and of which epoch, a verified copy stands off the server's site (S17) |
+| `epoch_floors` | The epochs that verified resend instructions have begun, each with its floor, as JSON (S17) |
+| `status_marker` | Up to where in the ledger the later word on the member's households is known, as JSON: `epoch`, `ledger_no` (S17) |
+| `trimmed_above_floor` | The IDs of households that a restore has lost and whose bytes were gone from the phone, as JSON, until they are in an event for the server (S17) |
+| `min_collect_build`, `min_collect_now` | The lowest build with which a new household may be begun, and whether that holds at once: `true` or `false` (S17, S18) |
+| `held_to_list` | `true` from a sign-in until the server was told which households it holds because there was none (S17, PA-51) |
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
 | `household_keys` | `made` once the households that were on the phone before structure 6 have their rows in `household_key` (S15) |
 | `already_counted_stop_day` | The day in India (`YYYY-MM-DD`) on which the server took no more questions whether a number is counted. Until it is over the phone asks none (S15) |
@@ -752,6 +763,18 @@ One row per household that was tried (S09). Bookkeeping only: it never says that
 | `last_attempt_at` | text | no | |
 | `next_attempt_at` | text | yes | Only for a household that is stuck: not before this time, an hour after its last failure (S16) |
 | `last_answer` | text | no | The server's code for the household, the receipt check that failed, or why the whole request had no answer |
+
+### Phone: `phone_event_out`
+
+What happened on this phone and is told to the server once (S17). A row stays until the server says that it has the event, and eight days longer: a restore can take the server back to a copy from before that, and then it is told again. After that the row goes. It is the only thing beside a draft and a trimmed revision that this database ever gives up.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `event_id` | text | no | Primary key. The server stores an event once by it |
+| `kind` | text | no | `store_event` (a file did not open), `failed_receipts` or `trimmed_above_floor` |
+| `detail` | text | no | JSON: codes, counts and record IDs, as the check-in carries them |
+| `made_at` | text | no | |
+| `acked_at` | text | yes | When the server said that it has it. Empty again after a restore |
 
 ### Phone: `form_definition`
 
@@ -774,7 +797,7 @@ One row: how far the phone has asked for the versions of the form (S10).
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `only_row` | integer | no | Primary key. Always 1 |
-| `marker` | integer | no | The server's marker of the last page that was stored: it counts the changes of versions and of location rules. It changes only in the transaction of that page. The step to structure 6 sets it to 0, because the apps before kept no rule |
+| `marker` | integer | no | The server's marker of the last page that was stored: it counts the changes of versions and of location rules. It changes only in the transaction of that page. The step to structure 6 sets it to 0, because the apps before kept no rule. So does each resend instruction, because a server that was put back gives its numbers to other changes (S17) |
 | `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
 
 ### Phone: `location_rule`

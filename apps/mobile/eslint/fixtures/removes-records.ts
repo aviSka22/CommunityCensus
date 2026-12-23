@@ -1,5 +1,7 @@
 // Allowed in the one file that removes a draft, and nowhere else.
 export const removesDraft = 'DELETE FROM draft WHERE record_id = ?';
+// Allowed in the one file that says what the server has of them, and nowhere else.
+export const removesEvent = 'DELETE FROM phone_event_out WHERE acked_at < ?';
 // Allowed in the one file that makes the moves, and nowhere else.
 export const writesState = (columns: string) => [
   "UPDATE record SET state = 'saved' WHERE id = ?",
