@@ -46,11 +46,14 @@ export interface Switch {
     | 'wrong_receipt_id'
     | 'unknown_key'
     | 'old_epoch'
-    | 'cut_after_answers';
+    | 'cut_after_answers'
+    | 'item_try_later';
   readonly count: number;
   readonly device_code?: string;
   readonly after_answers?: number;
   readonly delay_ms?: number;
+  readonly record_ids?: readonly string[];
+  readonly reason?: 'busy' | 'hash_mismatch' | 'sign_in' | 'too_large';
 }
 
 const direct = throughNetwork(STACK.at);
