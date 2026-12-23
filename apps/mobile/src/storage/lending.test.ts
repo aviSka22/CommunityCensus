@@ -126,6 +126,18 @@ describe('a file in which nobody is at work', () => {
     expect([phone.look(), index.of(ANNA)]).toEqual(before);
   });
 
+  it('is not lent where it does not say which structure it has', async () => {
+    const phone = await phoneWithRecords();
+    const raw = await phone.parts().storage.open(FILE);
+    await raw.run(`PRAGMA key = "x'${phone.keys.get(FIRST_KEY) ?? ''}'"`);
+    await raw.run('PRAGMA user_version = 0');
+    await raw.close();
+    const { index, members } = await startForBela(phone);
+    const before = [phone.look(), index.of(ANNA)];
+    expect(await members.openToSend(ANNA, 1)).toBeNull();
+    expect([phone.look(), index.of(ANNA)]).toEqual(before);
+  });
+
   it('keeps every byte whichever step of the opening fails, and is lent when none does', async () => {
     const phone = await phoneWithRecords();
     for (let at = 1; ; at += 1) {
@@ -250,6 +262,20 @@ describe('a member who signs in', () => {
     await expect(putRecord(lent.database, 'five')).rejects.toThrow();
     await lent.close();
     await putRecord(database, 'six');
+    expect(seen.most).toBe(1);
+  });
+
+  it('waits until the file that they have just left is closed', async () => {
+    const phone = await phoneWithRecords();
+    const { members } = await phone.start();
+    const { seen } = watch(phone);
+    const { database } = mustBeOpen(await members.open(ANNA));
+    // Bela has signed in, and Anna comes back while her last household is still being written.
+    const saved = putRecord(database, 'four');
+    const closed = database.close();
+    const again = mustBeOpen(await members.open(ANNA));
+    expect(await idsIn(again.database)).toEqual([...ALL, 'four'].sort());
+    await Promise.all([saved, closed]);
     expect(seen.most).toBe(1);
   });
 
