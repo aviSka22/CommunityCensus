@@ -1,5 +1,8 @@
 import type { ComponentType } from 'react';
 
+import { UpdateGateScreen } from '@/screens/update/Update';
+import { updates } from '@/services/update-status';
+
 /** What a member reads before the tabs while a newer app is out. */
 export interface UpdateNotice {
   /** Asked once at each start, of what this phone has noted, never of the server. */
@@ -8,5 +11,11 @@ export interface UpdateNotice {
   readonly Screen: ComponentType<{ readonly onContinue: () => void }>;
 }
 
-/** S18's package 18-H puts the notice here. Null: nothing is asked, and everyone passes. */
-export const UPDATE_NOTICE: UpdateNotice | null = null;
+/** Due once for each thing that there is to say: Home says it from then on. */
+export const UPDATE_NOTICE: UpdateNotice = {
+  async isDue() {
+    const { status } = await updates.look();
+    return status.kind !== 'none' && status.isNew;
+  },
+  Screen: UpdateGateScreen,
+};

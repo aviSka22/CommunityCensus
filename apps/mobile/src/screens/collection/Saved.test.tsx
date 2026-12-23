@@ -1,8 +1,8 @@
-import { act, screen } from '@testing-library/react-native';
+import { act, screen, within } from '@testing-library/react-native';
 import { ScrollView, View } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { answer, chosen, draw, openForm, press } from '@/dev/form-on-phone';
+import { answer, chosen, draw, openForm, press, tap } from '@/dev/form-on-phone';
 import { pageMoved, renderIn, type Cell } from '@/dev/render';
 import { familyOf, fillUpTo, HERE, lastSaved, quiet, THERE } from '@/services/collection/testing';
 import { placeOf } from '@/services/places/place';
@@ -31,10 +31,13 @@ const ONE = familyOf(1);
 /** The page by itself. */
 const drawSaved = (cell: Partial<Cell>, saved: Partial<SavedViewProps>) => {
   const none = () => undefined;
-  const given = { saved: { reference: 'K7FM-0001', ownCount: 1 }, offline: false, ...saved };
+  const given = {
+    ...{ saved: { reference: 'K7FM-0001', ownCount: 1 }, offline: false, tooOld: undefined },
+    ...saved,
+  };
   return renderIn(
     { language: 'en', ...cell },
-    <SavedView {...given} onNext={none} onDone={none} />,
+    <SavedView onNext={none} onDone={none} {...given} />,
   );
 };
 
@@ -113,6 +116,20 @@ describe('Saved', () => {
     });
     expect(await store.listRecords()).toHaveLength(1);
     expect(screen.getByTestId('saved')).toBeOnTheScreen();
+  });
+
+  it('offers no next household with an app that is too old, and says why after the good news', async () => {
+    const [onUpdate, onDone] = [jest.fn(), jest.fn()];
+    await drawSaved({}, { tooOld: { onUpdate }, onDone });
+    const said = screen.container
+      .queryAll(({ props }) => /^state-/.test(String(props['testID'])))
+      .map(({ props }) => props['testID'] as string);
+    expect(said).toEqual(['state-success', 'state-too-old']);
+    expect(screen.queryByTestId('add-next')).toBeNull();
+    await press('done');
+    expect(onDone).toHaveBeenCalledTimes(1);
+    await tap(within(screen.getByTestId('state-too-old')).getByRole('button'));
+    expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing of a count that could not be read, and that the household is safe', async () => {

@@ -7,14 +7,13 @@ import { LoadingState } from '@/design-system/states/LoadingState';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
 import { localStore, useLocalStore, type LocalStoreState } from '@/services/local-store';
 
-type Trouble = Exclude<LocalStoreState['protection'], 'checking' | 'set_aside' | 'open'>;
+/** `newer` is said by the Update screen, which stands in the place of this one. */
+type Trouble = Exclude<LocalStoreState['protection'], 'checking' | 'set_aside' | 'open' | 'newer'>;
 
 /** What is wrong, and what was kept safe. */
 const TROUBLES: Readonly<Record<Trouble, Pick<ErrorStateProps, 'what' | 'keptSafe'>>> = {
   no_cipher: { what: 'gate.encryption.what', keptSafe: 'gate.encryption.kept_safe' },
   no_answer: { what: 'gate.keyStore.what', keptSafe: 'gate.keyStore.what_to_do' },
-  // S18 moves this one to its Update screen.
-  newer: { what: 'gate.newerData.what', keptSafe: 'gate.newerData.what_to_do' },
 };
 
 /**
@@ -53,7 +52,7 @@ export function EncryptionGateView({
         </>
       );
     }
-    if (protection === 'open') return null;
+    if (protection === 'open' || protection === 'newer') return null;
     if (protection === 'set_aside') {
       return (
         <Banner

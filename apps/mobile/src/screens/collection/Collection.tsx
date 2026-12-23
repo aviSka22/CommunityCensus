@@ -20,11 +20,7 @@ import { SavedView } from './Saved';
 import type { StepProps } from './StepPage';
 
 /** What stands in place of a page of the form. */
-const BESIDE = {
-  choose: DraftsView,
-  declining: DeclinedView,
-  duplicate: PossibleDuplicateView,
-} as const;
+const BESIDE = { declining: DeclinedView, duplicate: PossibleDuplicateView } as const;
 const VIEW: Readonly<Record<Page, ComponentType<StepProps>>> = {
   meeting: MeetingView,
   consent: ConsentView,
@@ -45,7 +41,7 @@ export function CollectionScreen() {
   const flow = useFlow();
   const form = useCollection();
   const offline = useOffline();
-  const { add, sheet } = useAddHousehold(() => void flow.startNew());
+  const { add, sheet, tooOld } = useAddHousehold(() => void flow.startNew());
   const { stage, page, saved } = form;
   const isOver = stage === 'closed' || stage === 'saved';
 
@@ -67,10 +63,19 @@ export function CollectionScreen() {
   if (saved !== null) {
     return (
       <>
-        <SavedView saved={saved} offline={offline} onNext={add} onDone={() => void flow.close()} />
+        <SavedView
+          saved={saved}
+          offline={offline}
+          tooOld={tooOld}
+          onNext={add}
+          onDone={() => void flow.close()}
+        />
         {sheet}
       </>
     );
+  }
+  if (stage === 'choose') {
+    return <DraftsView form={form} flow={flow} offline={offline} tooOld={tooOld} />;
   }
   const View = stage in BESIDE ? BESIDE[stage as keyof typeof BESIDE] : VIEW[page];
   return <View form={form} flow={flow} offline={offline} />;

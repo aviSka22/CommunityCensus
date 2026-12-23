@@ -36,7 +36,7 @@ Every screen, before its stage is TESTED:
 
 ## Record states
 
-- Draft shows as Draft; Saved as On this phone ("Sending now" while a request is in flight); Received, Secured and Trimmed as Sent; held by the server as Sent, "with your leader"; a flag the collector must act on as Needs attention, with the reason and what to do (PA-34).
+- Draft shows as Draft; Saved as On this phone ("Sending now" while a request is in flight); Received, Secured and Trimmed as Sent; held by the server as Sent, "with your leader"; a flag the collector must act on as Needs attention, with the reason and what to do (PA-34). `memberWord` in `src/services/entries/` is the only place where the word is chosen, and `StateWord` in `src/screens/entries/` draws it (S18).
 - Three answer words are fixed and never mixed: Not asked, Not answered, Not said.
 
 ## Language

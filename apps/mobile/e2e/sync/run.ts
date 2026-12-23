@@ -155,9 +155,9 @@ async function enterUntil(waiting: number, run: Run, app: App): Promise<Both> {
   return both;
 }
 
-/** With the road shut: Home stands there, and the app begins to send nothing by itself any more. */
+/** With the road shut: Sync details stands there, and the app begins to send nothing by itself. */
 async function ready({ relay }: Run, app: App, known: Spot | null): Promise<Spot> {
-  app.home();
+  app.syncDetails();
   const spot = known ?? syncNow();
   await relay.quiet(QUIET_MS);
   return spot;

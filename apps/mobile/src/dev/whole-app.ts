@@ -96,6 +96,7 @@ export const sending = {
     const { sessionOver } = useFollowed({ subscribe, state: status });
     return progressOf(useFollowed(running.engine), memberId, sessionOver);
   },
+  useSyncStatus: () => useFollowed({ ...running.engine, state: running.engine.status }),
 };
 /** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
 export const phoneParts = {

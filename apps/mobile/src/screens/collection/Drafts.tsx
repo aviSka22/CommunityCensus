@@ -18,6 +18,7 @@ import { useFormat, useLanguage, useSpoken, type Words } from '@/i18n';
 import type { DraftLine } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
 
+import type { TooOld } from './LowSpace';
 import { aroundStep, type PageProps } from './StepPage';
 
 /** What a family is called where it must not be taken for another one: also without a name yet. */
@@ -125,8 +126,10 @@ function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
 }
 
 /** Add household, where households are unfinished: one of them, or a new one. */
-export function DraftsView(props: PageProps<'startNew' | 'resume' | 'discard'>) {
-  const { form, flow } = props;
+export function DraftsView(
+  props: PageProps<'startNew' | 'resume' | 'discard'> & { readonly tooOld: TooOld },
+) {
+  const { form, flow, tooOld } = props;
   const { drafts, trouble } = form;
   const nameOf = useDraftName();
   const [asked, setAsked] = useState<DraftLine | null>(null);
@@ -141,12 +144,15 @@ export function DraftsView(props: PageProps<'startNew' | 'resume' | 'discard'>) 
     <>
       <ScreenStates
         {...aroundStep(props, 'drafts.title')}
+        tooOld={tooOld}
         action={
           trouble?.at === 'discard' ? undefined : (
             <Button
               words="drafts.start_new"
               icon="add"
               onPress={() => void flow.startNew()}
+              // One that is there can still be finished (PA-34).
+              disabled={tooOld !== undefined}
               testID="start-new"
             />
           )

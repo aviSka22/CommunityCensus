@@ -189,7 +189,9 @@ describe('a household', () => {
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
     await press('done');
     expect(app.getPathname()).toBe('/');
-    expect(screen.getByTestId('home-count')).toHaveTextContent('1 family on this phone');
+    expect(screen.getByTestId('home-count')).toHaveTextContent(
+      'Thank you. You have added 1 family.',
+    );
     expect(router.canGoBack()).toBe(false);
     expect(await stored()).toEqual({ drafts: 0, records: 1 });
   });
@@ -407,7 +409,9 @@ describe('a household', () => {
     saysSo();
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
     await press('done');
-    expect(screen.getByTestId('home-count')).toHaveTextContent('1 family on this phone');
+    expect(screen.getByTestId('home-count')).toHaveTextContent(
+      'Thank you. You have added 1 family.',
+    );
     expect(phone.sent).toHaveLength(0);
   });
 
@@ -420,7 +424,9 @@ describe('a household', () => {
       await press('done');
       expect(await records().countWaiting()).toBe(count);
       expect(screen.getByTestId('home-count')).toHaveTextContent(
-        count === 1 ? '1 family on this phone' : `${count} families on this phone`,
+        count === 1
+          ? 'Thank you. You have added 1 family.'
+          : `Thank you. You have added ${count} families.`,
       );
     }
   }, 120_000);
@@ -441,7 +447,9 @@ it('is counted alike on Saved and on Home, also beside a file that was set aside
   await press('save');
   expect(screen.getByText('You have added 3 families')).toBeOnTheScreen();
   await press('done');
-  expect(screen.getByTestId('home-count')).toHaveTextContent('3 families on this phone');
+  expect(screen.getByTestId('home-count')).toHaveTextContent(
+    'Thank you. You have added 3 families.',
+  );
 });
 
 describe('leaving and coming back', () => {

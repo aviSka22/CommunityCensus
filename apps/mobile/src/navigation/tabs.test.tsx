@@ -115,7 +115,8 @@ describe('the tabs', () => {
 
   it.each(['the form', 'the sign-in'])('%s covers them', async (page) => {
     const app = await open();
-    await press(page === 'the form' ? 'add-household' : 'sign-in-again');
+    if (page === 'the form') await press('add-household');
+    else await act(() => router.navigate('/mobile'));
     expect(app.getPathname()).toBe(page === 'the form' ? '/household' : '/mobile');
     // The page on top is none of the tabs: it stands above all of them in the app's own stack.
     expect(app.getSegments()).not.toContain('(tabs)');

@@ -8,6 +8,7 @@ import { phoneClock } from '@/services/sync/adapters/clock';
 import { front } from '@/services/sync/adapters/front';
 import { onNetwork } from '@/services/sync/adapters/network';
 import { createEngine } from '@/services/sync/engine';
+import type { SyncStatus } from '@/services/sync/events';
 import { trustedKeys } from '@/services/sync/keys';
 import type { Run } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
@@ -16,6 +17,7 @@ import { createTriggers, type Triggers } from '@/services/sync/triggers';
 import { progressOf, type Progress } from './progress';
 
 export type { Progress } from './progress';
+export type { SyncStatus } from '@/services/sync/events';
 export type { Run } from '@/services/sync/sender';
 
 /** The app's one engine. `sending` below and the background start it, and nothing else does. */
@@ -43,10 +45,13 @@ export const sending: Triggers = {
 /** The newest run that is over, whoever started it. For the self-check screen of the test builds. */
 export const lastRun = (): Run | null => engine.state().last;
 
+/** What the engine itself says of it: why it waits, until when, and what is on its way. Followed. */
+export const useSyncStatus = (): SyncStatus =>
+  useSyncExternalStore(engine.subscribe, engine.status, engine.status);
+
 /** How the sending goes for who is signed in, followed. */
 export function useSending(): Progress {
   const { memberId } = useAuth();
   const state = useSyncExternalStore(engine.subscribe, engine.state, engine.state);
-  const { sessionOver } = useSyncExternalStore(engine.subscribe, engine.status, engine.status);
-  return progressOf(state, memberId, sessionOver);
+  return progressOf(state, memberId, useSyncStatus().sessionOver);
 }

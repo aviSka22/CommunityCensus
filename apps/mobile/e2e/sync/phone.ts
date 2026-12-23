@@ -74,7 +74,8 @@ export interface App {
   holdings(): Promise<OnPhone>;
   /** Enters the twenty households of the fixture. */
   enter(): Promise<void>;
-  home(): void;
+  /** The page with Sync now. */
+  syncDetails(): void;
 }
 
 /** Opens pages of the app on the emulator by their addresses, and reads what they say to its log. */
@@ -106,7 +107,7 @@ function opened(appId: string, log: Log): App {
       if (entered !== '20 of 20') throw new Error(`only ${entered} households were entered`);
     },
 
-    home: () => void openAddress(`${appId}:///`, appId),
+    syncDetails: () => void openAddress(`${appId}:///sync-details`, appId),
   };
 }
 

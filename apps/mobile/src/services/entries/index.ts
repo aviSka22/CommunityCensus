@@ -1,64 +1,74 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { localStore, useLocalStore } from '@/services/local-store';
-import type { RecordStore } from '@/services/record-store/store';
-import { engine, useSending } from '@/services/sending';
+import { engine } from '@/services/sending';
 
-import { countHouseholds, type HouseholdCount } from './count';
+import { createEntriesRead, type EntriesRead } from './read';
 
-/** How many households the member has on this phone. S18 adds the other counts. */
-export type Counted =
-  | { readonly state: 'loading' }
-  | { readonly state: 'error' }
-  | ({
-      readonly state: 'ready';
-      /** Those of them that the server has refused again and again (stage S16). */
-      readonly stuck: number;
-    } & HouseholdCount);
+export { CHIPS, memberWord, type Chip, type MemberWord, type Word } from './member-word';
+export type { EntriesPage, EntriesRead, Entry } from './read';
 
-async function count(records: RecordStore | null, kept: number): Promise<Counted> {
-  try {
-    if (records === null) return { state: 'error' };
-    const counted = await countHouseholds(records, kept);
-    return { state: 'ready', ...counted, stuck: await records.countStuck() };
-  } catch {
-    return { state: 'error' };
-  }
+/** The households of who is signed in. Null at a closed gate, and where nobody is. */
+export function ownEntries(): EntriesRead | null {
+  const records = localStore.records();
+  return records === null ? null : createEntriesRead(records, localStore);
 }
 
-/** Counted by the phone itself, and again whenever a household is saved, and after each run. */
-export function useCounted(): Counted & { readonly readAgain: () => void } {
+/** What a page has read of them. */
+export type Read<What> =
+  | { readonly state: 'loading' }
+  | { readonly state: 'error' }
+  | { readonly state: 'ready'; readonly read: What };
+const LOADING = { state: 'loading' } as const;
+
+/**
+ * What a page shows of the member's households, read by the phone itself, and again whenever one is
+ * saved, changed or sent, and after each run. `look` stands outside the page, so that it is always
+ * the same one.
+ */
+export function useEntries<What>(
+  look: (entries: EntriesRead) => Promise<What>,
+): Read<What> & { readonly readAgain: () => void } {
   // Another member has other households: the store is asked for at each change of the gate.
   useLocalStore();
   const records = localStore.records();
-  // A run that began before a new sign-in tells nobody who came after it. Its end is seen here.
-  const { isSending } = useSending();
-  const [counted, setCounted] = useState<Counted>({ state: 'loading' });
-  const read = useCallback(
-    () =>
-      void count(records, localStore.keptWaiting()).then((now) => {
-        // Someone else may have signed in meanwhile. Their own count is on its way.
-        if (localStore.records() === records) setCounted(now);
-      }),
-    [records],
-  );
+  const [now, setNow] = useState<{ of: typeof records; read: Read<What> }>({
+    of: records,
+    read: LOADING,
+  });
+  const readAgain = useCallback(() => {
+    const entries = ownEntries();
+    const become = (read: Read<What>) => {
+      // Someone else may have signed in meanwhile. Their own households are on their way.
+      if (localStore.records() === records) setNow({ of: records, read });
+    };
+    if (entries === null) become({ state: 'error' });
+    else {
+      look(entries).then(
+        (read) => become({ state: 'ready', read }),
+        () => become({ state: 'error' }),
+      );
+    }
+  }, [records, look]);
 
-  useEffect(read, [read, isSending]);
-  // Of a file that was set aside nothing is told while it is sent from (PA-47).
+  useEffect(readAgain, [readAgain]);
+  // The store tells of its own file only. Others are sent from too: those that were set aside
+  // (PA-47), those of other members, and the one that was open before a new sign-in.
   useEffect(
     () =>
       engine.subscribe((event) => {
-        if (event?.kind === 'run_finished') read();
+        if (event?.kind === 'run_finished') readAgain();
       }),
-    [read],
+    [readAgain],
   );
   useEffect(
     () =>
       records?.subscribe((what) => {
-        if (what === 'records') read();
+        if (what === 'records') readAgain();
       }),
-    [read, records],
+    [readAgain, records],
   );
 
-  return { ...counted, readAgain: read };
+  // Nor does what was read for the member before stand there until then.
+  return { ...(now.of === records ? now.read : LOADING), readAgain };
 }

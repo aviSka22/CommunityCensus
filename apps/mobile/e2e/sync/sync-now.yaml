@@ -1,10 +1,10 @@
-# The network is back: Sync now on Home, as soon as it can be pressed.
+# The network is back: Sync now on Sync details, as soon as it can be pressed.
 appId: ${APP_ID}
 ---
 - runFlow:
     file: ../parts/open.yaml
     env:
-      PAGE: '/'
+      PAGE: 'sync-details'
 - extendedWaitUntil:
     visible:
       id: 'sync-now'

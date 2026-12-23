@@ -42,6 +42,8 @@ describe('the production variant', () => {
       'app/(app)/settings/index.tsx',
       'app/(app)/settings/language.tsx',
       'app/(app)/settings/theme-text-size.tsx',
+      'app/(app)/sync-details.tsx',
+      'app/(app)/update.tsx',
       'app/(entry)/_layout.tsx',
       'app/(entry)/mobile.tsx',
       'app/(entry)/not-invited.tsx',

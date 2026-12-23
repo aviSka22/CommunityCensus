@@ -11,6 +11,7 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 
@@ -115,7 +116,7 @@ it('no page closes for it while the app runs, also when another member signs in'
   const phone = await signedInPhone();
   const app = await openApp(phone);
   mockIsDue.mockResolvedValue(true);
-  await press('sign-in-again');
+  await act(() => router.navigate('/mobile'));
   phone.replies = [sentCode, signedIn(BELA_ID, { device_id: ANNA })];
   await user.clear(screen.getByTestId('mobile-number'));
   await type('mobile-number', BELA);

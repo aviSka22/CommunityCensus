@@ -7,6 +7,7 @@ import { markMissingText } from '@/i18n';
 import { firstStop } from '@/navigation/gates';
 import { UpdateGate, useUpdateGate } from '@/navigation/update-gate';
 import { EncryptionGateScreen } from '@/screens/entry/EncryptionGate';
+import { NewerRecordsScreen } from '@/screens/update/Update';
 import { readAppInfo } from '@/services/app-info';
 import { appOpen } from '@/services/app-open';
 import { useAuth } from '@/services/auth';
@@ -14,6 +15,7 @@ import { localStore, useLocalStore } from '@/services/local-store';
 import { reference } from '@/services/reference';
 import { sending } from '@/services/sending';
 import { settings } from '@/services/settings';
+import { startUpdates } from '@/services/update-status';
 
 if (readAppInfo().variant !== 'production') markMissingText();
 
@@ -36,7 +38,9 @@ function Start() {
     if (isStopped) appOpen.passOver();
   }, [isStopped]);
 
-  if (stop === 'encryption') return <EncryptionGateScreen />;
+  if (stop === 'encryption') {
+    return protection === 'newer' ? <NewerRecordsScreen /> : <EncryptionGateScreen />;
+  }
   if (stop === 'looking') return null;
   if (stop === 'update') return <UpdateGate onContinue={pass} />;
   return (
@@ -74,7 +78,7 @@ function Ground({ children }: { children: ReactNode }) {
 export default function RootLayout() {
   useEffect(() => {
     // Before the gate looks, so that a file which opens finds all of them ready.
-    const stops = [settings.start(), reference.start(), sending.start()];
+    const stops = [settings.start(), reference.start(), sending.start(), startUpdates()];
     void localStore.check();
     return () => stops.forEach((stop) => stop());
   }, []);

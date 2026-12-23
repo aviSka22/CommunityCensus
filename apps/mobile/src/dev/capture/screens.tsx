@@ -9,7 +9,6 @@ import {
   ConsentPage,
   DeclinedPage,
   DraftsPage,
-  HomePage,
   HouseholdPage,
   LowSpacePage,
   MeetingPage,
@@ -30,6 +29,7 @@ import {
 import { FormPreviewPage } from './FormPages';
 import { LocationStatusPage, WhyLocationPage } from './LocationPages';
 import { PlacePickerPage } from './PlacePages';
+import { HomePage, SyncDetailsPage, UpdatePage } from './HomePages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
 import {
@@ -67,6 +67,8 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   'not-invited': NotInvitedPage,
   home: HomePage,
   'why-location': WhyLocationPage,
+  'sync-details': SyncDetailsPage,
+  update: UpdatePage,
   meeting: MeetingPage,
   consent: ConsentPage,
   declined: DeclinedPage,

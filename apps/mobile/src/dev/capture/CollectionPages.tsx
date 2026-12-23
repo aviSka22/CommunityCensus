@@ -14,7 +14,6 @@ import { RespondentView } from '@/screens/collection/Respondent';
 import { ReviewView } from '@/screens/collection/Review';
 import { SavedView } from '@/screens/collection/Saved';
 import type { PageProps, StepProps } from '@/screens/collection/StepPage';
-import { HomeView } from '@/screens/home/Home';
 import { useLanguage, type TextKey } from '@/i18n';
 import {
   AT_HOME,
@@ -29,11 +28,11 @@ import {
 import type { HardProblem } from '@/services/form-engine';
 import { ALL_TYPES, VERSION_1 } from '@/services/form-engine/testing';
 import type { Answers, DraftPerson } from '@/services/record-store/types';
-import type { Progress } from '@/services/sending';
 
 import { nothing } from '../gallery/Example';
 import { nameOf, people, referenceOf } from '../gallery/family';
 
+import { HomePage } from './HomePages';
 import { FOUND, LOOKING, LOOKING_ACTS } from './LocationPages';
 import { ITS_HOBLI, listsOf, LONG_VILLAGE, VILLAGES } from './places';
 import type { CapturedScreenProps } from './screens';
@@ -173,42 +172,6 @@ const missing = (question: string, words: TextKey): HardProblem => ({
 /** A question of the form that Next was pressed on: the page has moved to it, and says why. */
 const at = (question: string, person: string | null = null) => ({ look: { at: question, person } });
 
-/** How the sending goes in the fixtures of Home that are about it. */
-const PROGRESS: Readonly<Record<string, Progress>> = {
-  sending: { isSending: true, stopped: null },
-  failed: { isSending: false, stopped: 'failed' },
-  'check-date': { isSending: false, stopped: 'certificate_date' },
-  'sign-in': { isSending: false, stopped: 'sign_in_needed' },
-};
-
-/**
- * `none`, `one` and `many` are counts, and `attention` is one more; `declined` is Home after a
- * family that did not agree. The others, `sent` too, are how the sending goes.
- */
-export function HomePage({ fixture }: CapturedScreenProps) {
-  const all = { none: 0, declined: 0, one: 1 }[fixture] ?? 1204;
-  // The strip is forced from outside; what Sync now says without a network is Home's own.
-  const offline = useContext(ForcedStateContext) === 'offline';
-  return (
-    <HomeView
-      counted={{
-        state: 'ready',
-        all,
-        waiting: fixture === 'sent' ? 0 : all,
-        stuck: fixture === 'attention' ? 2 : 0,
-      }}
-      progress={PROGRESS[fixture] ?? { isSending: false, stopped: null }}
-      isDeclined={fixture === 'declined'}
-      offline={offline}
-      onAdd={nothing}
-      onReadAgain={nothing}
-      onSync={nothing}
-      onSignInAgain={nothing}
-      slots={{}}
-    />
-  );
-}
-
 export function MeetingPage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
     new: NEW,
@@ -261,7 +224,7 @@ export function DraftsPage({ fixture }: CapturedScreenProps) {
   const asked = { discard: drafts[0], 'discard-nameless': drafts[1] }[fixture];
   return (
     <>
-      <DraftsView {...list} />
+      <DraftsView {...list} tooOld={fixture === 'too-old' ? { onUpdate: nothing } : undefined} />
       {asked === undefined ? null : (
         <DiscardQuestion name={nameIt(asked)} onDiscard={nothing} onKeep={nothing} />
       )}
@@ -414,6 +377,7 @@ export function SavedPage({ fixture }: CapturedScreenProps) {
     <SavedView
       saved={{ reference: referenceOf(0), ownCount: fixture === 'first' ? 1 : 1204 }}
       offline={offline}
+      tooOld={fixture === 'too-old' ? { onUpdate: nothing } : undefined}
       onNext={nothing}
       onDone={nothing}
     />

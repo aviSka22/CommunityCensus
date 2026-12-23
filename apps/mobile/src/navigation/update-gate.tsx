@@ -8,9 +8,7 @@ import { UPDATE_NOTICE } from './update-notice';
  * What the server says later waits for the next start: no page closes for it.
  */
 export function useUpdateGate(isOpen: boolean, memberId: string | null) {
-  const [updateNotice, setNotice] = useState<StartState['updateNotice']>(
-    UPDATE_NOTICE === null ? 'passed' : 'looking',
-  );
+  const [updateNotice, setNotice] = useState<StartState['updateNotice']>('looking');
   useEffect(() => {
     if (!isOpen || updateNotice !== 'looking') return;
     let isCurrent = true;
@@ -18,8 +16,8 @@ export function useUpdateGate(isOpen: boolean, memberId: string | null) {
       if (isCurrent) setNotice(isDue ? 'due' : 'passed');
     };
     // A phone where nobody is signed in has no notes to look at.
-    const asked = memberId === null ? undefined : UPDATE_NOTICE?.isDue();
-    Promise.resolve(asked ?? false).then(become, () => become(false));
+    const asked = memberId === null ? Promise.resolve(false) : UPDATE_NOTICE.isDue();
+    asked.then(become, () => become(false));
     return () => {
       isCurrent = false;
     };
@@ -29,6 +27,6 @@ export function useUpdateGate(isOpen: boolean, memberId: string | null) {
 }
 
 /** The notice in place of all screens. */
-export function UpdateGate({ onContinue }: { readonly onContinue: () => void }) {
-  return UPDATE_NOTICE === null ? null : <UPDATE_NOTICE.Screen onContinue={onContinue} />;
-}
+export const UpdateGate = ({ onContinue }: { readonly onContinue: () => void }) => (
+  <UPDATE_NOTICE.Screen onContinue={onContinue} />
+);

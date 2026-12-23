@@ -928,6 +928,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
 | `household_keys` | `made` once the households that were on the phone before structure 6 have their rows in `household_key` (S15) |
 | `already_counted_stop_day` | The day in India (`YYYY-MM-DD`) on which the server took no more questions whether a number is counted. Until it is over the phone asks none (S15) |
+| `min_heard_build`, `min_heard_at` | The first minimum above this build that the phone heard of, and when, by the phone's clock. The 14 days begin there. Empty once this build is new enough (S18) |
+| `update_told`, `update_dismissed` | What the member has read of a minimum (`required:` or `stopped:` with its build), and the newest build in the store that they have gone past (S18) |
 
 ### Phone: `sync_attempt`
 

@@ -2,7 +2,6 @@ import { useContext, type ReactNode } from 'react';
 
 import type { Words } from '@/i18n';
 
-import { Banner } from '../components/feedback/Banner';
 import { EmptyState, type EmptyStateProps } from '../components/feedback/EmptyState';
 import { Screen, type ScreenProps } from '../components/structure/Screen';
 
@@ -10,6 +9,7 @@ import { ErrorState, type ErrorStateProps } from './ErrorState';
 import { ForcedStateContext, type ShownState } from './forced-state';
 import { LoadingState } from './LoadingState';
 import { OfflineStrip } from './OfflineStrip';
+import { TooOldBanner, type TooOldBannerProps } from './TooOldBanner';
 
 /** Which of its states a screen is in. `ready` also stands for the success of its own act. */
 export type ScreenState = 'loading' | 'empty' | 'error' | 'ready';
@@ -17,7 +17,7 @@ export type ScreenState = 'loading' | 'empty' | 'error' | 'ready';
 interface Shown {
   readonly state: ScreenState;
   readonly offline: boolean;
-  readonly tooOld?: { readonly onUpdate: () => void };
+  readonly tooOld?: TooOldBannerProps;
 }
 
 function asForced(forced: ShownState): Shown {
@@ -40,7 +40,7 @@ export interface ScreenStatesProps extends Omit<ScreenProps, 'strip'> {
   /** For a screen that needs the network. The usual words say that collecting goes on. */
   readonly offlineWords?: Words;
   /** Set where an old app stops something: new entries only, never sending (PA-34). */
-  readonly tooOld?: { readonly onUpdate: () => void };
+  readonly tooOld?: TooOldBannerProps;
   /** What the member should see first, whatever the state of what stands below it. */
   readonly notices?: ReactNode;
 }
@@ -75,15 +75,7 @@ export function ScreenStates({
       strip={offline ? <OfflineStrip words={offlineWords} /> : undefined}
       rows={state === 'ready' ? rows : undefined}
     >
-      {tooOld === undefined ? null : (
-        <Banner
-          kind="waiting"
-          words="state.too_old"
-          detail="state.too_old_safe"
-          action={{ words: 'state.update', onPress: tooOld.onUpdate }}
-          testID="state-too-old"
-        />
-      )}
+      {tooOld === undefined ? null : <TooOldBanner {...tooOld} />}
       {notices}
       {content()}
     </Screen>
