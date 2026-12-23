@@ -227,7 +227,7 @@ This stage:
 
 Results. A<n> counts the [A] criteria from the top. Run in a session: the harness with `tools/fault-injection/run` against the container stack, 31 of 31 cases, 0 skipped, 279 seconds, twice with other seeds (887938, 965709); each of its 17 named tests went red with a fault planted for it.
 
-- A1 (P1-1) | open | 1 of 2 platforms. Both Android images: 20 of 20 saved without a network, there after a restart, sent with Sync now, each once on the server with a receipt that it signed (147 s and 119 s). On the iPhone the sending ended with "Sign in again"; being looked into | `tools/phone/sync-flows … phase1-end-to-end` | 82439f7 | run 51208580240, `android-emulator`; run 51208469529, `ios-simulator` | 2026-12-23
+- A1 (P1-1) | open | 1 of 2 platforms. Both Android images: 20 of 20 saved without a network, there after a restart, sent with Sync now, each once on the server with a receipt that it signed (147 s and 119 s). On the iPhone the sending got no answer that the phone could read ("Could not send."); being looked into | `tools/phone/sync-flows … phase1-end-to-end` | 82439f7 | run 51208580240, `android-emulator`; run 51208469529, `ios-simulator` | 2026-12-23
 - A2 (P1-2) | pass | Tier 1: 100 of 100 during upload. Emulator (Android 7): 100 of 100, 54 before the server had stored anything new, 6 before a receipt was on the phone, 40 with some receipts kept; 680 households, 0 lost, 0 doubled | `tools/fault-injection/run`; `tools/phone/sync-flows … kill-during-upload` | 82439f7 | run 51208580200, `sync-faults`; run 51208580240, `android-emulator` (oldest) | 2026-12-23
 - A3 (P1-3) | open | On the tagged commit (activity 12)
 - A4 (P1-4) | open | On the tagged commit (activity 12)
