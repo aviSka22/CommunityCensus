@@ -4,14 +4,14 @@ One line for every item of [master plan](../../master-plan.md) Part 18, Stage 1,
 
 - **State: open.** The acceptance run is one run of everything on the commit that gets the tag `phase-1`. It has not taken place. Until then a line says what is shown so far and on which commit; the run writes its own commit and run into every line.
 - **pass** means that the command named here did it, in a session and in CI. It never means that a person saw it on a real phone: such lines have a row in [FIELD-VERIFICATION](../../FIELD-VERIFICATION.md), and they stay open there.
-- CI so far: `ci.yml` on 53f4021, run 51189281580, all nine jobs. `phone.yml` on e3c62d4, run 51168090953: the iPhone job, without the flows of sending, which came later.
+- CI so far: `ci.yml` on 7b5aa9f, run 51198748870, all nine jobs. `phone.yml` on 82439f7, run 51208580240: `no-cipher` is green; the two Android jobs fail only on pictures of the matrix and, on the newest image, on the double tap. The iPhone job on c8a44b5, run 51192286954, without the flows of sending, which came later. (This line named the iPhone job of e3c62d4 before. That job said success although one of its flows had failed, see DEF-15.)
 - All data is synthetic, and the code of a sign-in comes from the stand-in for the SMS service.
 
 ## Accepted when
 
 | Item | Class | Result | Evidence |
 | --- | --- | --- | --- |
-| P1-1. Signed in by a code, 20 households with the network off, a restart, the network back: all 20 on the server with matching hashes, none twice | [A] | open, 1 of 2 platforms | `tools/phone/sync-flows … phase1-end-to-end`. Both Android images, jobs `android-emulator`, run 51208580240 on 82439f7: 20 of 20, each once on the server with a receipt that it signed. On the simulator (`ios-simulator`, run 51208469529) the households were saved and there after a restart, and the sending ended with "Sign in again": being looked into |
+| P1-1. Signed in by a code, 20 households with the network off, a restart, the network back: all 20 on the server with matching hashes, none twice | [A] | open, 1 of 2 platforms | `tools/phone/sync-flows … phase1-end-to-end`. Both Android images, jobs `android-emulator`, run 51208580240 on 82439f7: 20 of 20, each once on the server with a receipt that it signed. On the simulator (`ios-simulator`, run 51208469529) the households were saved and there after a restart, and the sending got no answer that the phone could read ("Could not send."): being looked into |
 | | [F] | open | FV-S09-01, on the reference phone |
 | | [X] | open | FV-S09-02, with a real SMS code. Gate G1 |
 | P1-2. Killing the app during upload loses nothing | [A] | pass | Without a phone: 100 of 100 kills, 0 lost, 0 doubled; `run kill-during-upload`, job `sync-faults`, run 51208580200. On the emulator (Android 7), 100 kills while the app was sending: 680 households, 0 lost, 0 doubled; `tools/phone/sync-flows … kill-during-upload`, run 51208580240 on 82439f7 |
