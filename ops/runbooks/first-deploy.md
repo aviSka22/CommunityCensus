@@ -25,7 +25,7 @@ What only a person can do is below. Everything else is `ops/deploy/provision`. D
    unset DATABASE_URL_ADMIN
    ```
 
-   It prepares the database, gets the certificate, installs the timers, migrates, loads version 1 of the form and the state with its districts and taluks, starts the API and the worker, and runs the smoke test. The last line is `provision: done`. Run it a second time without the admin account: it must say `0 changes`. From another network: `ops/smoke/run <name>`.
+   It prepares the database, gets the certificate, installs the timers, migrates, loads the state with its districts and taluks, version 1 of the form and the state's location rule, starts the API and the worker, and runs the smoke test. The last line is `provision: done`. Run it a second time without the admin account: it must say `0 changes`. From another network: `ops/smoke/run <name>`.
 9. **The copy.** The nightly copy is on as soon as `OFFSITE_BUCKET` is set. Make the first one now, as root on the server:
 
    ```

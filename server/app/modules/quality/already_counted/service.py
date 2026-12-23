@@ -10,16 +10,16 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
 
 from pydantic import SecretStr
-from sqlalchemy import Row, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core import audit
 from app.core.errors import ApiError
 from app.core.instants import INDIAN_TIME
 from app.core.keyed_hash import keyed_hash
+from app.modules.sync.register import Collected, earliest_with
 
 _TEN_DIGITS = re.compile(r"[0-9]{10}")
 
@@ -32,11 +32,6 @@ _ASKED_BEFORE = text("""
 _ASKED_TODAY = text("""
     SELECT count(*) FROM already_counted_check
     WHERE member_id = :member_id AND checked_at >= :midnight
-""")
-_EARLIEST = text("""
-    SELECT taluk_id, collected_at FROM household
-    WHERE mobile = :mobile AND status IN ('active', 'held')
-    ORDER BY collected_at, id LIMIT 1
 """)
 _REMEMBER = text("""
     INSERT INTO already_counted_check (id, member_id, device_id, checked_at, number_hash, counted)
@@ -59,8 +54,7 @@ class Question:
 
 @dataclass(frozen=True, slots=True)
 class Answer:
-    # The first household with this number: its taluk, and when it was collected.
-    earliest: Row[Any] | None
+    earliest: Collected | None
     # Questions that the member still has today.
     checks_left: int
 
@@ -89,7 +83,7 @@ def answer(db: Session, question: Question, *, hash_key: SecretStr, daily_limit:
     # What was no stays no. A yes says what is so now, and nothing of a family that is gone.
     earliest = None
     if before is None or before.counted:
-        earliest = db.execute(_EARLIEST, {"mobile": question.mobile}).one_or_none()
+        earliest = earliest_with(db, question.mobile)
     if before is None:
         used += 1
         given = {
