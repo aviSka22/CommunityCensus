@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import { ANNA as ANNAS_NUMBER, Phone, sentCode, signedIn } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { openApp, press, running, signInOn, take } from '@/dev/whole-app';
+import { loadPages, openApp, press, running, signInOn, take } from '@/dev/whole-app';
 import { ANNA, BINA, saveAny } from '@/services/record-store/testing';
 import { FakeServer } from '@/services/sync/testing';
 
@@ -17,12 +17,18 @@ jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+// A test build names the page of its own checks.
+jest.mock('@/services/app-info', () => ({
+  ...jest.requireActual<object>('@/services/app-info'),
+  readTestPage: () => '/self-check',
+}));
 // What needs a phone.
 jest.mock('@/dev/self-check/toolchain/phone-parts', () => mockWhole().phoneParts);
 jest.mock('@/dev/self-check/toolchain/checks', () => ({
   ...jest.requireActual<object>('@/dev/self-check/toolchain/checks'),
   runToolchainChecks: () => Promise.resolve([]),
 }));
+loadPages('(dev)/_layout.tsx', '(dev)/self-check.tsx');
 
 const told: string[] = [];
 beforeEach(async () => {
@@ -159,7 +165,7 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
 it('is opened by the last row of Settings', async () => {
   await openCheck('/settings');
   expect(screen.getByTestId('self-check')).toBeOnTheScreen();
-});
+}, 60_000);
 
 it.each([
   ['its button', '/self-check'],

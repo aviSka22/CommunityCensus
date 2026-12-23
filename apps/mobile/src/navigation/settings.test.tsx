@@ -52,12 +52,16 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-/** The app of a member who is signed in. The profile row on Home leads to Settings. */
-async function open(address: '/' | '/settings' = '/settings') {
+/** The app of a member who is signed in, opened by its icon or by a link. */
+async function open(link?: string) {
   const phone = await signInOn(new Phone(), ANNA_ID, undefined, { device_id: ANNA_ID });
-  const app = await openApp(phone);
-  if (address !== '/') await act(() => router.push(address));
-  return { phone, app };
+  return { phone, app: await openApp(phone, link) };
+}
+/** As the profile row on Home leads there. */
+async function openSettings() {
+  const opened = await open();
+  await act(() => router.push('/settings'));
+  return opened;
 }
 const backOn = (page: string) => tap(within(screen.getByTestId(page)).getByTestId('back'));
 /** What the member sees of a page that stands somewhere in the app, also below another one. */
@@ -70,7 +74,7 @@ const styleOf = (testID: string) =>
 
 describe('Settings', () => {
   it.each(PAGES)('$row opens its page, and Back leads the way back', async (one) => {
-    const { app } = await open();
+    const { app } = await openSettings();
     await press(one.row);
     expect(app.getPathname()).toBe(one.address);
     await backOn(one.page);
@@ -81,7 +85,7 @@ describe('Settings', () => {
   });
 
   it.each(PAGES)("the phone's own Back leads the same way from $address", async (one) => {
-    const { app } = await open();
+    const { app } = await openSettings();
     await press(one.row);
     for (const address of ['/settings', '/']) {
       expect(await pressBack()).toBe(true);
@@ -90,8 +94,16 @@ describe('Settings', () => {
     expect(await pressBack()).toBe(false);
   });
 
+  it('a link opens it, and Back leads to Home, which stands under it', async () => {
+    const { app } = await open('/settings');
+    expect(app.getPathname()).toBe('/settings');
+    await backOn('settings');
+    expect(app.getPathname()).toBe('/');
+    expect(screen.getByTestId('home')).toBeOnTheScreen();
+  });
+
   it.each(PAGES)('$row opens one page, also for two slow taps', async (one) => {
-    const { app } = await open();
+    const { app } = await openSettings();
     const row = screen.getByTestId(one.row);
     await tap(row);
     // On a slow phone the page takes its time, and the row is still under the finger.
@@ -104,7 +116,7 @@ describe('Settings', () => {
 
 describe('a choice in Settings', () => {
   it('changes every open page at once, and a form that is open keeps every answer', async () => {
-    const { app } = await open('/');
+    const { app } = await open();
     const filled = await act(() => fillForm(running.collection, FAMILY_OF_FIVE));
     expect(filled).toBe('filled');
     await press('add-household');
@@ -139,7 +151,7 @@ describe('a choice in Settings', () => {
   });
 
   it('in dark theme reaches the ground on which a page comes', async () => {
-    await open();
+    await openSettings();
     await press('settings-theme-text-size');
     await press('choice-dark');
     const drawn = screen.container
@@ -150,7 +162,7 @@ describe('a choice in Settings', () => {
   });
 
   it('is there at the next start', async () => {
-    await open();
+    await openSettings();
     await press('settings-language');
     await press('choice-kn');
     await backOn('settings-language-page');
@@ -164,7 +176,7 @@ describe('a choice in Settings', () => {
   });
 
   it('says that the phone could not keep it, and is kept when that is tried again', async () => {
-    await open();
+    await openSettings();
     await press('settings-theme-text-size');
     const refusing = chosenOnPhone.refuse();
     await press('choice-dark');
@@ -179,7 +191,7 @@ describe('a choice in Settings', () => {
   });
 
   it('is shown on a sentence in Kannada, whatever the app speaks', async () => {
-    await open();
+    await openSettings();
     await press('settings-theme-text-size');
     const sentence = within(screen.getByTestId('sample')).getByText('ನಮ್ಮ ಕುಟುಂಬದಲ್ಲಿ ಐದು ಜನ ಇದ್ದಾರೆ.');
     expect(sentence.props['accessibilityLanguage']).toBe('kn');
@@ -193,7 +205,7 @@ describe('a language that is chosen in Settings', () => {
   const settle = () => act(() => jest.advanceTimersByTimeAsync(50));
 
   it('is told to the server at once, and once', async () => {
-    const { phone } = await open();
+    const { phone } = await openSettings();
     phone.replies = [{ language: 'kn' }];
     await press('settings-language');
     await press('choice-kn');
@@ -205,7 +217,7 @@ describe('a language that is chosen in Settings', () => {
   });
 
   it('is told at the next contact where there was no network, also after a restart', async () => {
-    const { phone, app } = await open();
+    const { phone, app } = await openSettings();
     phone.replies = [new NoAnswer('out_of_reach'), new NoAnswer('too_slow'), { language: 'kn' }];
     await press('settings-language');
     await press('choice-kn');
@@ -226,7 +238,7 @@ describe('a language that is chosen in Settings', () => {
   });
 
   it('asks the server nothing when it was the language before', async () => {
-    const { phone } = await open();
+    const { phone } = await openSettings();
     await press('settings-language');
     await press('choice-en');
     await bringToFront();
