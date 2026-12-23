@@ -632,7 +632,7 @@ The stage that creates one of the last three grants `census_retention` DELETE on
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 4** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 6** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -650,6 +650,8 @@ One row per unfinished form. The app never removes one by itself. A row goes in 
 | `created_at` | text | no | When the form was begun |
 | `updated_at` | text | no | When something was last written in it. Seven days after this the draft is shown as old, and nothing else happens to it |
 | `position` | text | yes | JSON: `page`, `person` and `code`: where the form opens again. `code` is the question that was given something last, null at the beginning of the page; `person` is null for a question of the household. Empty in a draft that was last written before structure 4: it opens at the beginning of its `step` |
+| `location` | text | yes | JSON: what the phone has found of where the household is (S15). `rule` is that of its district when the place was confirmed; `reading` is the best one so far, or null; `state` is `trying`, `found`, `none` or `refused`; `why` is the reason that the member gave where the district wants a reading and there is none. Empty until the phone was to look, and for a family that is met somewhere else |
+| `online_check` | text | yes | JSON: what the server said of the mobile number (S15). `mobile` is the number that it was asked about; `counted` its answer; `taluk` (`id`, and `names` where the server knows them) and `date` stand with a yes, else null; `day` is the day in India on which it was asked |
 
 ### Phone: `declined_tally`
 
@@ -735,6 +737,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `sync_paused` | Why sending waits: `server_busy`, `no_network`, `certificate_date` or `sign_in`. Not there while it does not (S16) |
 | `sending_on_credential` | The server's word on why this member's session is over. Until the member signs in again, their households go on the upload credential (S16) |
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
+| `household_keys` | `made` once the households that were on the phone before structure 6 have their rows in `household_key` (S15) |
+| `already_counted_stop_day` | The day in India (`YYYY-MM-DD`) on which the server took no more questions whether a number is counted. Until it is over the phone asks none (S15) |
 
 ### Phone: `sync_attempt`
 
@@ -770,8 +774,42 @@ One row: how far the phone has asked for the versions of the form (S10).
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `only_row` | integer | no | Primary key. Always 1 |
-| `marker` | integer | no | The server's marker of the last page that was stored. It changes only in the transaction of that page |
+| `marker` | integer | no | The server's marker of the last page that was stored: it counts the changes of versions and of location rules. It changes only in the transaction of that page. The step to structure 6 sets it to 0, because the apps before kept no rule |
 | `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
+
+### Phone: `location_rule`
+
+Whether phones look for their location while a form is open, as the server last said it (S15). A row changes only in the transaction of the page that brought it. A district without a row goes by the state's, and where the state has none too, the phone tries.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `area_id` | text | no | Primary key. The ID of a district, or of the state |
+| `rule` | text | no | `off`, `try` or `required`. A rule that the build does not know is kept, and works like `try` |
+| `change_seq` | integer | no | The number of the server's last change to it |
+
+### Phone: `household_key`
+
+What the phone needs to see that a family stands on it already (S15). It only repeats what the drafts and the records say.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key. The household's UUID |
+| `kind` | text | no | `draft` or `record` |
+| `mobile` | text | yes | Its mobile number. Taken out when the bytes of the record go (S17) |
+| `head_key` | text | yes | The comparison key of the head's name |
+| `village_id` | text | yes | Empty while a draft has no village |
+| `head_name` | text | yes | As the warning shows it |
+| `saved_at` | text | no | When the household was saved last; of a draft, when it was begun |
+
+### Phone: `place_recent`
+
+The villages and wards that the member has chosen, for the top of the list when they look for one in that taluk again (S14). Written after Save. It is a help and no record: where it cannot be read or written, only that help is missing.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `area_id` | text | no | Primary key. The ID of the village or ward |
+| `taluk_id` | text | no | The ID of the taluk that it lies in |
+| `used_at` | text | no | When it was chosen last |
 
 ### What the phone's database itself refuses
 
@@ -782,5 +820,6 @@ One row: how far the phone has asked for the versions of the form (S10).
 | `receipt` | Every delete, every change, a row that replaces another |
 | `form_definition` | Every delete |
 | `form_state` | A second row; a `test_group` that is neither 0 nor 1 |
+| `household_key` | A `kind` that is neither `draft` nor `record` |
 
 Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).
