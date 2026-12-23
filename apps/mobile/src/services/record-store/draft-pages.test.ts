@@ -4,6 +4,7 @@ import { PhoneFolder } from '@/storage/node/phone';
 
 import type { RecordStore } from './store';
 import { ANNA, foundIn, killedAtEachStep, openStoreOn, PLACE } from './testing';
+import { RecordStoreError } from './trouble';
 
 /**
  * Four forms are open, and each becomes longer and shorter while its family answers: which form,
@@ -97,6 +98,21 @@ describe.each(WAYS)('%s, while other forms are open', (_name, take) => {
     );
     // Before and after the commit.
     expect(new Set(gone)).toEqual(new Set([false, true]));
+  });
+
+  it('takes nobody where another form would not stand there as it did', async () => {
+    const { phone, store, member, id } = await phoneOfFour(0);
+    // No storage is known to do so: what is put back into it becomes something else.
+    await member.database.write((transaction) =>
+      transaction.run(
+        `CREATE TRIGGER becomes_another AFTER INSERT ON draft
+         BEGIN UPDATE draft SET step = 'another' WHERE record_id = NEW.record_id; END`,
+      ),
+    );
+    const before = await draftsOn(phone.twin());
+    await expect(take(store, id)).rejects.toEqual(new RecordStoreError('storage_failed'));
+    expect(await draftsOn(phone.twin())).toEqual(before);
+    expect(await store.declinedTally()).toEqual([]);
   });
 });
 
