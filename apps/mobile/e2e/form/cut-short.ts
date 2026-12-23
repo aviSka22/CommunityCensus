@@ -20,16 +20,16 @@ import { stepsOf, type AtStep, type Hand } from './steps.ts';
 /** At each of the five steps. */
 const KILLS = Number(process.env['FORM_STEP_KILLS'] ?? 20);
 /** For what the phone does by itself, such as to bring up its keyboard. */
-const PAUSE_MS = Number(process.env['FORM_PAUSE_MS'] ?? 1000);
+export const PAUSE_MS = Number(process.env['FORM_PAUSE_MS'] ?? 1000);
 /** The app writes down what was typed so long after the last key (`TYPING_PAUSE_MS` there). */
 const AFTER_TYPING: Aim = { ...FIRST_AIM, wait: FIRST_AIM.wait + 1000 };
 
 /** The page `fill` of the test builds knows the family by this name. */
 const FAMILY = 'family-of-five';
-const STEPS = stepsOf(FIVE.kn, `${HOUSEHOLDS.at(-1)?.place.village_id}`, TEXTS);
+export const STEPS = stepsOf(FIVE.kn, `${HOUSEHOLDS.at(-1)?.place.village_id}`, TEXTS);
 
 /** The form at one of its steps. Whoever opens it here has ended the app before. */
-function at(step: AtStep, app: App, appId: string) {
+export function at(step: AtStep, app: App, appId: string) {
   /**
    * Goes to where this answer is given, and gives the words of `input` that give it. The form has
    * just opened, so its question has to be in sight already.
@@ -49,6 +49,13 @@ function at(step: AtStep, app: App, appId: string) {
     if (typed !== undefined) await pause(PAUSE_MS);
     return tapOn(spot(hand.choice, step.within));
   }
+  /** Gives an answer, and leaves the app all the time that it needs. */
+  async function give(hand: Hand): Promise<Stands> {
+    input(await leadTo(hand));
+    await pause(PAUSE_MS * 3);
+    closeApp(appId);
+    return app.reopened();
+  }
   return {
     /** Fills the form up to this step. It opens with all that was given, at the last question. */
     async filled(isFirst: boolean): Promise<Stands> {
@@ -65,13 +72,9 @@ function at(step: AtStep, app: App, appId: string) {
       whichOf(stands, [{ page, question, card, all, others: stands.others }]);
       return stands;
     },
-    /** Gives an answer, and leaves the app all the time that it needs. */
-    async give(hand: Hand): Promise<Stands> {
-      input(await leadTo(hand));
-      await pause(PAUSE_MS * 3);
-      closeApp(appId);
-      return app.reopened();
-    },
+    give,
+    giveOther: () => give(step.other),
+    leadToOther: () => leadTo(step.other),
     /** Kills the app so long after an answer. */
     async cut(hand: Hand, wait: number): Promise<Stands> {
       inputAndKill(appId, await leadTo(hand), wait);

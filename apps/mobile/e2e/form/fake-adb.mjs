@@ -5,6 +5,7 @@ import { rmSync } from 'node:fs';
 import { openPage, playLog, sayAgain } from '../fake-log.mjs';
 
 import { fill, inShort, inSight, middleOfRow, perform, save, standing } from './fake-forms.mjs';
+import { onTheLine, outside } from './fake-outside.mjs';
 import { closed, fault, keep, phone, say, spoken, told } from './fake-phone.mjs';
 
 /** A record or an answer is written so long after the tap, and what was typed after a pause. */
@@ -92,10 +93,10 @@ function kill(words, wait) {
 }
 
 function screen() {
-  const nodes = inSight().map(([id], row) => {
+  const nodes = inSight().map(([id, , text = ''], row) => {
     const middle = middleOfRow(row);
     const bounds = `[40,${middle - 30}][360,${middle + 30}]`;
-    return `<node index="0" text="" resource-id="${id}" class="x" bounds="${bounds}" />`;
+    return `<node index="0" text="${text}" resource-id="${id}" class="x" bounds="${bounds}" />`;
   });
   return `<hierarchy>${nodes.join('')}</hierarchy>`;
 }
@@ -106,7 +107,9 @@ function shell(command) {
   const [, before, words, after] =
     /sleep ([\d.]+); input (.*?)\) .*sleep ([\d.]+); am /.exec(command) ?? [];
   const [, mode] = /airplane-mode (\w+)/.exec(command) ?? [];
-  if (address !== undefined) open(address);
+  const said = outside(command);
+  if (said !== null) process.stdout.write(said);
+  else if (address !== undefined) open(address);
   else if (command === 'pm list packages dev.mobile.maestro') {
     process.stdout.write('package:dev.mobile.maestro\npackage:dev.mobile.maestro.test\n');
   } else if (command === 'am force-stop dev.mobile.maestro') phone.helper = false;
@@ -137,7 +140,10 @@ if (verb === 'logcat') {
   else playLog(spoken);
 } else {
   if (verb === 'shell') shell(rest.join(' '));
-  else if (verb === 'reboot') {
+  else if (verb === 'emu') {
+    told(`emu ${rest.join(' ')}`);
+    onTheLine(rest);
+  } else if (verb === 'reboot') {
     told('reboot');
     phone.start += 1;
     closed();

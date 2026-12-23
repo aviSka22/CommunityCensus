@@ -273,6 +273,15 @@ it('ask by the name of the family before a household is discarded, and take no o
   expect(await saved()).toEqual([]);
 }, 120_000);
 
+/** So `call-interrupt` and `storage-full-mid-form` take away what they have begun. */
+it('take away the form that the driver itself has left on the last card of a family', async () => {
+  const { run, saved } = await begin();
+  const HOW = 'until=members&at=marital_status&beside=yes';
+  await run([flow('filled', { FAMILY: 'family-of-five', HOW, AT: 'members' })]);
+  await run(lastDiscarded(familyIn(ROOT, 'family-of-five')));
+  expect(await saved()).toEqual([]);
+}, 60_000);
+
 /** What the driver of `kill-each-step` does over adb where no kill falls, on the pages themselves. */
 it('leave the app at a question of each step, which takes both of its answers', async () => {
   const { played } = await begin();

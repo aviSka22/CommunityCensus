@@ -61,7 +61,7 @@ jobs:
         part: [oldest, newest, form, form-drafts]
         include:
           - part: form-drafts
-            flows: decline resume-or-new discard kill-each-step
+            flows: decline resume-or-new discard call-interrupt kill-each-step storage-full-mid-form
     concurrency:
       group: phone-android-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: false

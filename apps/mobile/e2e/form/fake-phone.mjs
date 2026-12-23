@@ -30,6 +30,12 @@ export const phone = existsSync(file)
       address: null,
       /** One address has gone astray. */
       isAstray: false,
+      /** What the page says that could not be done, by the key of its text. */
+      trouble: null,
+      /** 0 for none, 1 while it rings, 2 when it was answered. */
+      call: 0,
+      hasFoundNetwork: false,
+      isOutOfSight: false,
       /** Maestro's helper runs, and nobody else can read the screen. */
       helper: false,
       offline: false,
@@ -50,6 +56,7 @@ export const say = (line) => appendFileSync(spoken, `${line}\n`);
 export function closed() {
   phone.screen = 'home';
   phone.layer = 0;
+  phone.trouble = null;
   phone.address = null;
   phone.added = 0;
 }

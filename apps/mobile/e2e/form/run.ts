@@ -23,6 +23,7 @@ import { killEachStep } from './cut-short.ts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol.ts';
 import { familyIn } from './given.ts';
 import { asOneRun, flow, throughTheForm, type Flow, type Language } from './household.ts';
+import { callInterrupt, storageFull } from './interrupted.ts';
 import { around, fateOf, FIRST_AIM, steer, type Fate } from './kills.ts';
 import { discard, resumeOrNew } from './list-flows.ts';
 import { closeApp, restartPhone, spotOf, tap, tapAndKill, tapTwice, withApp } from './phone.ts';
@@ -249,7 +250,9 @@ const CHECKS: Readonly<Record<string, Check>> = {
   decline,
   'resume-or-new': resumeOrNew,
   discard,
+  'call-interrupt': callInterrupt,
   'kill-each-step': killEachStep,
+  'storage-full-mid-form': storageFull,
 };
 /** The others go over adb. */
 const ON_IPHONE = ['enrol-five', 'discard'];

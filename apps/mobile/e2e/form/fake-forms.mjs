@@ -94,9 +94,11 @@ export function save() {
 const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 /** The list of them, the newest first: what the member sees of what the store has. */
 export const inTheList = () => phone.drafts.filter(({ isForgotten }) => !isForgotten);
-/** What the list and its question call the family. One of the twenty has a name. */
+/** What the list and its question call the family. One of the twenty has a name, and the five. */
 export function nameOf({ household }) {
-  const one = read('../../../../tools/synthetic/phase1-households-20.json')[household];
+  const synthetic = (name) => read(`../../../../tools/synthetic/${name}.json`);
+  const isFamily = `${household}`.startsWith('family-');
+  const one = isFamily ? synthetic(household) : synthetic('phase1-households-20')[household];
   return one?.answers.head_name ?? read('../../src/i18n/en.json')['drafts.nameless'];
 }
 /** The question about one of the list is answered. */
@@ -122,6 +124,11 @@ export function refuse(village) {
 export function inSight() {
   if (phone.screen === 'saved') return [['reference']];
   if (phone.screen !== 'form' || phone.drafts.length === 0) return [];
+  if (phone.trouble !== null) {
+    const words = read('../../src/i18n/kn.json');
+    const said = [phone.trouble, 'space.full_earlier'].map((key) => ['', undefined, words[key]]);
+    return [['state-error'], ...said, ['retry']];
+  }
   return PAGES[phone.drafts[0].question][phone.layer];
 }
 const FIRST_ROW = 240;

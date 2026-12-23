@@ -464,6 +464,8 @@ describe('the driver, with a phone that is played', () => {
           // Two before the answer is written, and one after it.
           FORM_STEP_KILLS: '3',
           FORM_PAUSE_MS: '0',
+          // The played phone finds its network at the second look.
+          FORM_CALL_LOOKS: '3',
           GITHUB_STEP_SUMMARY: summary,
         },
       },
@@ -617,6 +619,57 @@ describe('the driver, with a phone that is played', () => {
     ]);
   }, 60_000);
 
+  it('takes a call over the form, and finds the form as it was after Android ended the app', () => {
+    const { status, told, summary, stderr } = run(['call-interrupt'], 'holds 7');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- call-interrupt \(\d+ s\): a call rang .*, and 7 are held as before/,
+    );
+    expect(status).toBe(0);
+    const isStep = (line: string) => /airplane|^emu|KEYCODE|^am (kill|force-stop org)/.test(line);
+    const steps = told.filter(isStep);
+    const call = steps.indexOf('emu gsm call 0123456789');
+    // It is the call that ends the app, and nobody else, until the form is opened again.
+    expect(steps.slice(call - 1, call + 6)).toEqual([
+      inFlight[1],
+      'emu gsm call 0123456789',
+      'input keyevent KEYCODE_CALL',
+      'input keyevent KEYCODE_HOME',
+      'am kill org.example.app',
+      'emu gsm cancel 0123456789',
+      inFlight[0],
+    ]);
+    const given = told.slice(0, told.indexOf(`${inFlight[1]}`));
+    expect(given.filter((line) => /^input|reopen|uiautomator/.test(line)).slice(-3)).toEqual([
+      ...[expect.stringMatching(/reopen/), expect.stringMatching(/uiautomator/)],
+      expect.stringMatching(/^input tap /),
+    ]);
+    expect(started(told, 'answer-discard')).toEqual(['maestro answer-discard discard']);
+  }, 60_000);
+
+  it('fills the storage while an answer is given, and finds the form as it was', () => {
+    const { status, told, summary, stderr } = run(['storage-full-mid-form'], 'holds 7');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(/^- storage-full-mid-form \(\d+ s\): .*, and 7 are held as before/);
+    expect(status).toBe(0);
+    // All but the last 64 MB at once, and the answer is given only between the two proofs.
+    const from = told.indexOf('head -c 65536 /dev/zero >full.probe');
+    const script = told.slice(from, told.indexOf('rm -f /data/local/tmp/full.*'));
+    expect(script).toContain(
+      `fallocate -l ${1310720 * 4096 - 64 * 1024 * 1024} full.most || exit 1`,
+    );
+    const proof = 'isFull && echo full || echo room';
+    expect(script.slice(-4)).toEqual([
+      ...[proof, expect.stringMatching(/^input tap /), 'sleep 0', proof],
+    ]);
+    // The app has started anew, and so has the log of its database.
+    const before = told.slice(0, from).filter((line) => /^am (start|force)/.test(line));
+    expect(before.slice(-2)).toEqual([
+      ...['am force-stop org.example.app', expect.stringMatching(/:\/\/reopen\?/)],
+    ]);
+    expect(started(told, 'answer-discard')).toEqual(['maestro answer-discard discard']);
+  }, 60_000);
+
   it('enrols in Kannada on the smallest phone, and gives the display back', () => {
     const { status, told, summary } = run(['enrol-five-small']);
     expect(summary).toMatch(
@@ -729,6 +782,48 @@ describe('the driver, with a phone that is played', () => {
     ['kill-each-step', 'always late', /FAILED: no kill fell before consent_contact was written/],
     ['kill-each-step', 'nothing is saved', /FAILED: "reference" was not in sight/],
     ['kill-each-step', 'half saved', /FAILED: 1 held after 0, 0 verified/],
+    ['call-interrupt', 'the app ends too early', /FAILED: the app did not run when the call/],
+    ['call-interrupt', 'no call comes', /FAILED: the phone rings: that did not come to be/],
+    ['call-interrupt', 'nobody answers', /FAILED: the call is answered: that did not/],
+    ['call-interrupt', 'Android keeps the app', /FAILED: the app is out of sight and ended: that/],
+    [
+      'call-interrupt',
+      'a call takes the last answer',
+      /FAILED: the answer before the call is gone/,
+    ],
+    ['call-interrupt', 'a call takes an earlier answer', /FAILED: the form opened at "members mar/],
+    ['call-interrupt', 'a call leads back', /FAILED: the form opened at "members - 5 /],
+    ['call-interrupt', 'a call takes the form', /FAILED: the form opened at "nowhere - - - -"/],
+    [
+      'storage-full-mid-form',
+      'there is hardly any room',
+      /FAILED: the phone has room for 16384000 /,
+    ],
+    ['storage-full-mid-form', 'the storage is never full', /FAILED: the storage .*: room room/],
+    ['storage-full-mid-form', 'room comes free', /FAILED: the storage .*: full room/],
+    [
+      'storage-full-mid-form',
+      'a full phone writes all the same',
+      /FAILED: "retry" was not in sight/,
+    ],
+    ['storage-full-mid-form', 'nothing is said of it', /FAILED: "retry" was not in sight/],
+    [
+      'storage-full-mid-form',
+      'another trouble is said',
+      /FAILED: .* does not say that the phone is/,
+    ],
+    [
+      'storage-full-mid-form',
+      'a failed write leaves a mark',
+      /FAILED: unfinished: draft-1 .* not /,
+    ],
+    [
+      'storage-full-mid-form',
+      'a failed write takes an answer',
+      /FAILED: unfinished: draft-1 .* not /,
+    ],
+    ['storage-full-mid-form', 'nothing is written in peace', /FAILED: with room again the same/],
+    ['storage-full-mid-form', 'the last one stays', /FAILED: 0 held, 0 verified, drafts: members;/],
     ['double-tap-save', 'two records', /FAILED: 2 held, 2 verified, drafts: none; not 1/],
     ['double-tap-save', 'reference gone', /FAILED: "reference" was not in sight/],
     ['double-tap-save', 'slow taps', /FAILED: only 0 of 9 pairs came within 100 ms/],
