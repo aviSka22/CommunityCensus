@@ -37,7 +37,7 @@ Last updated: 2026-12-23, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S09: what is open is the iPhone (criterion A1), the double tap (S07 A4), the last broken words of the matrix, the self-check screen on the emulator (A10), then the gate run (12) and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, S10 and S11 reviewed, S12 under review; S13 and S14 are nearly built; S15 to S19 are begun. |
-| Last green commit and CI run | `ci.yml`: f25f96e, run 51245407737, all nine jobs. `phone.yml` on f25f96e, run 51245407783: the iPhone, Android 7 and the build without a cipher are green. On the newest Android every flow passes (the double tap, 100 kills during Save, 20 households from end to end, the restored copy), and the only thing open is one page of 1,037 that did not open when its link was sent. |
+| Last green commit and CI run | `ci.yml`: 56edfd8, run 51297229059, all nine jobs. `phone.yml` on f25f96e, run 51245407783: the iPhone, Android 7 and the build without a cipher are green. On the newest Android every flow passes (the double tap, 100 kills during Save, 20 households from end to end, the restored copy), and the only thing open is one page of 1,037 that did not open when its link was sent. |
 
 ## Next action
 
