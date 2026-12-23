@@ -5,7 +5,9 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from psycopg.errors import LockNotAvailable
 from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.pool import NullPool
 
 from app.core.db import driver_address
@@ -14,9 +16,14 @@ FOLDER = Path(__file__).parent
 RELEASE_LOGIN = "census_release"
 _ROLES = (RELEASE_LOGIN, "census_app", "census_erasure", "census_retention")
 
+# Whoever writes to a table that a migration waits for has to wait behind it, and a record that a
+# phone sends does so for five seconds (``sync_lock_wait_ms``). A revision that has to wait longer,
+# as one that builds an index CONCURRENTLY, sets its own.
+_LONGEST_WAIT = "3s"
+
 
 class NotPreparedError(Exception):
-    """The database or the login is not what a migration needs. Nothing was changed."""
+    """The database or the login is not what a migration needs now. The step changed nothing."""
 
 
 def configuration(folder: Path = FOLDER) -> Config:
@@ -32,14 +39,24 @@ def known_revisions(folder: Path = FOLDER) -> tuple[str, ...]:
 
 
 def upgrade(address: str, revision: str = "head") -> None:
+    """Every step to the revision. One that has to wait for a table gives up, and can come again."""
     engine = create_engine(driver_address(address), poolclass=NullPool)
     with engine.connect() as connection:
         _check(connection)
+        connection.execute(text(f"SET lock_timeout = '{_LONGEST_WAIT}'"))
         # Alembic opens a transaction for each revision, so none may be open now.
-        connection.rollback()
+        connection.commit()
         config = configuration()
         config.attributes["connection"] = connection
-        command.upgrade(config, revision)
+        try:
+            command.upgrade(config, revision)
+        except OperationalError as error:
+            if not isinstance(error.orig, LockNotAvailable):
+                raise
+            raise NotPreparedError(
+                f"A table that this migration changes has been in use for {_LONGEST_WAIT}, by the "
+                "nightly copy for instance. Phones would wait behind it. Run it again later."
+            ) from None
 
 
 def _check(connection: Connection) -> None:
