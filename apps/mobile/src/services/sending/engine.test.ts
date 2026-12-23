@@ -1,6 +1,6 @@
 /** @jest-environment node */
-import { Phone, refusal } from '@/dev/phone';
-import { ANNA, BINA, saveAny } from '@/services/record-store/testing';
+import { Phone, refusal, renewed } from '@/dev/phone';
+import { ANNA, BINA, finalOf, saveAny } from '@/services/record-store/testing';
 import type { AfterBatches } from '@/services/sync/engine';
 import type { SyncEvent } from '@/services/sync/events';
 import { FakeServer, TestClock } from '@/services/sync/testing';
@@ -17,6 +17,7 @@ import {
   openSendingApp,
   rowsFor,
   SECOND,
+  type SendingApp,
   sizes,
 } from './testing';
 
@@ -189,6 +190,64 @@ describe('one run', () => {
     expect(server.requests).toEqual([]);
     expect(written).toEqual([]);
   });
+});
+
+describe('a household that is changed after its Save', () => {
+  async function change(app: SendingApp, recordId: string, name: string) {
+    await app.records().openChangeDraft(recordId);
+    await app.records().save(recordId, finalOf({ head_name: name }));
+    await app.quiet();
+  }
+
+  it('goes as it was saved last, and every revision stays on the phone', async () => {
+    const { phone, server, app, ids } = await appWith(1);
+    const [recordId = ''] = ids;
+    const connect = cut(server);
+    for (const name of ['ಎರಡು', 'ಮೂರು']) await change(app, recordId, name);
+    connect();
+    server.requests.length = 0;
+    await app.findNetwork();
+    const items = server.requests.flatMap((request) => request.items);
+    expect(items).toMatchObject([{ record_id: recordId, rev: 3 }]);
+    expect(server.stored.get(recordId)).toMatchObject({ rev: 3 });
+    expect(await rowsFor(phone, 'revision')).toMatchObject([{ rev: 1 }, { rev: 2 }, { rev: 3 }]);
+    const row = { id: recordId, state: 'received', received_rev: 3, change_not_sent: 0 };
+    expect(await rowsFor(phone, 'record')).toMatchObject([row]);
+  });
+
+  it('stays as the server has it where the first receipt was lost, and goes no more', async () => {
+    const { phone, server, app, ids } = await appWith(1);
+    const [recordId = ''] = ids;
+    server.leaving = () => Promise.reject(new TypeError());
+    await app.findNetwork();
+    expect(server.stored.get(recordId)).toMatchObject({ rev: 1 });
+    expect(await app.records().countWaiting()).toBe(1);
+    await change(app, recordId, 'ಎರಡು');
+    server.leaving = () => undefined;
+    await app.findNetwork();
+    const row = { id: recordId, state: 'received', latest_rev: 2, change_not_sent: 1 };
+    expect(await rowsFor(phone, 'record')).toMatchObject([row]);
+    expect(await rowsFor(phone, 'receipt')).toMatchObject([{ record_id: recordId, rev: 1 }]);
+    expect(await rowsFor(phone, 'revision')).toMatchObject([{ rev: 1 }, { rev: 2 }]);
+    server.requests.length = 0;
+    for (let time = 0; time < 3; time += 1) await app.triggers.syncNow();
+    expect(server.requests).toEqual([]);
+    expect(app.engine.status()).toMatchObject({ waiting: 0, last: { result: 'all_sent' } });
+  });
+});
+
+it('ten triggers at once renew a token that is nearly over once, and it goes before the households', async () => {
+  const { phone, server, app } = await appWith(20);
+  await app.leave();
+  // It was given for twelve hours.
+  await app.pass(12 * HOUR - 4 * MINUTE);
+  phone.sent.length = 0;
+  phone.replies = [renewed(1)];
+  server.sessions.set('cca_new_1', ANNA);
+  await Promise.all(Array.from({ length: 10 }, () => app.triggers.syncNow()));
+  expect(phone.sent.map(({ route }) => route)).toEqual(['/v1/signin/refresh']);
+  expect(on(server)).toEqual(['cca_new_1']);
+  expect(sizes(server)).toEqual([20]);
 });
 
 describe('a session that is over', () => {
