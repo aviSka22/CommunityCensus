@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-23. 13 of 17 [A] criteria pass. Open: A12, A13, A14, A17, each with its reason under Progress notes.
+**IMPLEMENTED.** Built 2026-12-23. 14 of 17 [A] criteria pass. Open: A12, A13, A17, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -257,9 +257,9 @@ Results. A<n> counts the [A] criteria from the top, without the [F] one between 
 - A9 | pass | Absent; present and empty | `FE/final-answers` | 3bc3322 | none | 2026-12-23
 - A10 | pass | Held as Latin digits; unchanged while in focus | `DF` | 3bc3322 | none | 2026-12-23
 - A11 | pass | Version 1 and `form-all-types` | `FE/types-in-one-place FE/view` | 3bc3322 | none | 2026-12-23
-- A12 | open | Every row of the table passes in Jest (90 tests). The keyboard rule needs an emulator: `tools/phone/keyboard-flow` | `DF` | 3bc3322 | none | 2026-12-23
-- A13 | open | Passes in Jest and on 268 pages in a browser; the emulator's pictures are open | `src/screens src/dev/gallery src/dev/capture` | 3bc3322 | none | 2026-12-23
-- A14 | open | 0.27 to 0.48 ms in a session; a run on GitHub is open | `FE/speed` | 3bc3322 | none | 2026-12-23
+- A12 | open | Every row of the table passes in Jest (90 tests). The keyboard rule on the oldest emulator is open: in run 51365677345 the flow typed into the first question and then failed at its picture, because the display was set larger than the emulator's own (DEF-18) | `DF`; `tools/phone/keyboard-flow` | a24d9e7 | none | 2026-12-23
+- A13 | open | Passes in Jest and on 268 pages in a browser. On emulators 1,448 of 1,448 pages, 55 of 55 on the tablet and 69 of 69 at 320 by 568, those of the Form preview among them, with every count 0. The session's look is open: at 200 percent its pictures ended before the pages did | `src/screens src/dev/gallery src/dev/capture`; `tools/phone/screens` | a24d9e7 | none | 2026-12-23
+- A14 | pass | 0.309 ms, the median of 100, on the CI runner | `FE/speed`, job `mobile` | a24d9e7 | 51365677309 | 2026-12-23
 - A15 | pass | 14 relations, 0 other presets | `FE/presets` | 3bc3322 | none | 2026-12-23
 - A16 | pass | 0 optional questions before a mandatory one, in both forms | `FE/view` | 3bc3322 | none | 2026-12-23
 - A17 | open | On a played phone and in a browser a changed form file runs the matrix, and the word that is too long fails it; the emulator is open | `e2e/screens` | 3bc3322 | none | 2026-12-23
