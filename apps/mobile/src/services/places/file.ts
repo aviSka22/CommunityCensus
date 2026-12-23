@@ -128,6 +128,12 @@ export async function openCopyToSearch(
       for (const name of files.names()) if (name.startsWith(COMPARED)) files.remove(name);
       files.create(mark);
     } catch (error) {
+      try {
+        // Megabytes that are of no use, on a phone that may have had no room for them.
+        removeWhole(files, NEW);
+      } catch {
+        // The next try begins with this.
+      }
       // Where there is no room for the app's list, the one that is here goes on.
       if (copy === null) throw error;
     }

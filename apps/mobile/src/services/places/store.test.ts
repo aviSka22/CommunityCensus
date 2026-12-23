@@ -232,6 +232,7 @@ describe('a copy that is damaged', () => {
     writeFileSync(damaged, bytes.fill(0xff, bytes.length - 4096));
     expect(await startPlaces(phone, damaged).about()).toMatchObject({ version: 1 });
     expect(heldOn(phone)).toEqual(listIn(FIRST));
+    expect(filesOn(phone)).toHaveLength(2);
     // Nothing remembers that this list was here, so a right one comes.
     expect(await startPlaces(phone, SECOND).about()).toMatchObject({ version: 2 });
   });
@@ -311,6 +312,22 @@ describe('a trouble that passes', () => {
     expect(await startPlaces(phone, SECOND).about()).toMatchObject({ version: 1 });
     phone.fault = () => undefined;
     expect(await startPlaces(phone, SECOND).about()).toMatchObject({ version: 2 });
+  });
+
+  it.each([
+    ['for the first time', null],
+    ['in the place of an earlier one', FIRST],
+  ])('a list that came only in part, %s, takes no room on the phone', async (_when, before) => {
+    const phone = new PhoneFolder();
+    if (before !== null) await startPlaces(phone, before).about();
+    const whole = filesOn(phone);
+    phone.fault = (step) => {
+      endInTheMiddle(phone, SECOND)(step);
+      failing(/^bring/, 13)(step);
+    };
+    const opened = startPlaces(phone, SECOND).about();
+    await (before === null ? expect(opened).rejects.toThrow('full') : opened);
+    expect(filesOn(phone)).toEqual(whole);
   });
 
   it('where there is no list yet, nobody is told that there are no places', async () => {
