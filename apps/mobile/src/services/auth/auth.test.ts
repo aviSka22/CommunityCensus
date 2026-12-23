@@ -25,6 +25,7 @@ describe('signing in', () => {
     expect(auth.state()).toEqual({
       stage: 'open',
       memberId: null,
+      name: null,
       device: null,
       mobile: null,
       asked: null,
@@ -118,6 +119,28 @@ describe('signing in', () => {
     expect(phone.keys.get('upload.anna')).toContain('ccu_anna');
     expect(phone.keys.get('upload.bela')).toContain('ccu_bela');
     expect(phone.keys.get('session.bela')).toContain('ccr_bela');
+  });
+});
+
+describe('the name of the member', () => {
+  it('is what the server gave at the sign-in, and is there after a restart', async () => {
+    const phone = new Phone();
+    const auth = await phone.open();
+    await signIn(phone, auth, ANNA, signedIn('anna', { name: 'Anna S' }));
+    expect(auth.state().name).toBe('Anna S');
+    await signIn(phone, auth, BELA, signedIn('bela', { name: 'Bela S' }));
+    expect(auth.state().name).toBe('Bela S');
+    expect((await phone.open()).state()).toMatchObject({ memberId: 'bela', name: 'Bela S' });
+  });
+
+  it('is not known where a sign-in of an earlier build did not keep it', async () => {
+    const phone = new Phone();
+    await signIn(phone, await phone.open(), ANNA, signedIn('anna'));
+    const entry = JSON.parse(phone.keys.get('device.anna') ?? '') as { held: { name?: string } };
+    expect(entry.held.name).toBe('Synthetika');
+    delete entry.held.name;
+    phone.keys.set('device.anna', JSON.stringify(entry));
+    expect((await phone.open()).state()).toMatchObject({ memberId: 'anna', name: null });
   });
 });
 

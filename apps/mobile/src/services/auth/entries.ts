@@ -12,11 +12,13 @@ export interface SessionEntry {
   readonly serverTime?: string;
 }
 
-/** What the server calls this phone, and the number that the member signed in with. */
+/** What the server calls this phone, and the number and the name that the member signed in with. */
 export interface DeviceEntry {
   readonly deviceId: string;
   readonly deviceCode: string;
   readonly mobile: string;
+  /** Not there in an entry of an earlier build. Null where the server has none either. */
+  readonly name?: string | null;
 }
 
 interface Held {

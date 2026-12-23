@@ -83,6 +83,11 @@ export interface LocalStore {
    * not open holds back nobody else's (PA-47); what they have set aside then waits with it.
    */
   readonly others: OtherFiles;
+  /**
+   * How many households of the other members of this phone are not sent yet, as last counted. It is
+   * all that anybody is told of them.
+   */
+  readonly othersWaiting: () => number;
   /** The versions of the form in the same file. Where none is open, the form of the app. */
   readonly forms: () => HeldDefinitions;
   /** The villages that they have chosen before, from the same file. Where none is open, none. */
@@ -289,6 +294,14 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         return { sending, takenBack, close: giveBack };
       },
     },
+
+    othersWaiting() {
+      const others = [...(phone?.index.all() ?? [])].filter(([id]) => id !== current?.memberId);
+      return others
+        .flatMap(([, { files: known }]) => known)
+        .reduce((sum, { waiting }) => sum + waiting, 0);
+    },
+
     forms: () => current?.forms ?? APP_FORM_ONLY,
     recentPlaces: () => current?.recentPlaces ?? NO_RECENT_PLACES,
   };
