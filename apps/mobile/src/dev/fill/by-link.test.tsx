@@ -79,6 +79,39 @@ it('fills the form and tells what is held, once for each link that is opened', a
   }
 }, 60_000);
 
+/** `e2e/adb.ts` rests on these three. */
+it('names the address before all else, and says everything once more after a silence', async () => {
+  const follow = await start();
+  const cell = 'state=ready&fixture=default&language=en&theme=light&textSize=normal';
+  for (const [page, lines] of [
+    ['self-check?n=17', ['opened 17', /^check build-/, /^store /, /^check receipts-/]],
+    // The page is gone when it has something to say.
+    ['fill?household=2&n=18', ['opened 18', /^form 2 filled$/]],
+    [`capture?screen=saved&${cell}&n=19`, ['opened 19', /^probe saved\.ready\./]],
+  ] as const) {
+    await follow(page, 0);
+    const once = [...told];
+    const [opened] = lines;
+    expect(once[0]).toBe(opened);
+    for (const line of lines.slice(1)) {
+      expect(once).toContainEqual(expect.stringMatching(line));
+    }
+    await goOn(5000);
+    expect(told).toEqual([...once, ...once.map((line) => `again ${line}`)]);
+    await goOn(20_000);
+    expect(told).toHaveLength(once.length * 2);
+    // Sent again, the same address changes nothing where the first has arrived.
+    if (page.startsWith('fill')) continue;
+    expect(await follow(page, 0)).toEqual([]);
+    expect(told).toEqual([]);
+  }
+  // Nobody asked for this one by a number, and nobody waits for what it says.
+  await follow('self-check');
+  const once = [...told];
+  await goOn(20_000);
+  expect(told).toEqual(once);
+}, 60_000);
+
 it('does what a link asks for once for each opening, and tells everything again', async () => {
   const follow = await start();
   const entered = () => told.filter((line) => line.startsWith('check records-entered'));

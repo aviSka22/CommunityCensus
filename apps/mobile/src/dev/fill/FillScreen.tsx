@@ -6,6 +6,8 @@ import { Screen } from '@/design-system/components/structure/Screen';
 import { appForm } from '@/services/collection/app-form';
 import { localStore } from '@/services/local-store';
 
+import { tellDriver } from '../to-driver';
+
 import { fillForm, givenFamily, givenHousehold, takeHeadAway, type Until } from './fill-form';
 
 /** Longer than the change to the page takes, so that its button is where it will stay. */
@@ -32,8 +34,7 @@ export function FillScreen({ household, until, isWithoutHead = false }: FillScre
     const filled = await fillForm(appForm, given, until);
     if (isWithoutHead && store !== null) await takeHeadAway(appForm, store);
     router.replace('/household');
-    // eslint-disable-next-line no-console
-    setTimeout(() => console.info(`form ${household} ${filled}`), SETTLED_MS);
+    setTimeout(() => tellDriver(`form ${household} ${filled}`), SETTLED_MS);
   });
   useEffect(() => void fill(), [household, until, isWithoutHead]);
   return (

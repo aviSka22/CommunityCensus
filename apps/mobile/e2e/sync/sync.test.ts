@@ -294,6 +294,24 @@ describe('the driver, with a phone and a server that are played', () => {
     120_000,
   );
 
+  it('sends the same address again when the first went astray, and tells of it', () => {
+    const fault = 'an address goes astray';
+    const { status, summary, stdout, told } = run(['network-lost-during-upload'], fault, {
+      // Half of it is waited for the address that was lost.
+      SYNC_PATIENCE_MS: '6000',
+    });
+    // It is the address that also enters the households, and they are entered once.
+    expect(summary).toMatch(/^- network-lost-during-upload: 20 households stored by the server/);
+    expect(status).toBe(0);
+    const pages = told.filter((line) => line.includes('://self-check'));
+    expect(pages[0]).toContain('do=enter-households&n=');
+    expect(pages[1]).toBe(pages[0]);
+    expect(new Set(pages).size).toBe(pages.length - 1);
+    const [, link] = /'(.*)'/.exec(`${pages[0]}`) ?? [];
+    expect(stdout).toMatch(/\n1 of \d+ addresses were sent twice.*\n/);
+    expect(stdout).toContain(`\n- ${link}\n`);
+  }, 120_000);
+
   it('goes on after one that failed, with a member and an app of its own', () => {
     const names = ['kill-during-upload', 'network-lost-during-upload'];
     const { status, summary, told } = run(names, 'loses one at a kill');

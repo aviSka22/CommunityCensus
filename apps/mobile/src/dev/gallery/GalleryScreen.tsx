@@ -6,6 +6,8 @@ import { ErrorState } from '@/design-system/states/ErrorState';
 import { OfflineStrip } from '@/design-system/states/OfflineStrip';
 import { useOffline } from '@/services/network-state';
 
+import { tellDriver } from '../to-driver';
+
 import { AppearanceBar } from './AppearanceBar';
 import { GALLERY, type GalleryPage, type GalleryPageId } from './pages';
 
@@ -60,7 +62,7 @@ export function GalleryPageScreen({ page, onBack }: { page: GalleryPageId; onBac
 
 export function ProbedGalleryPage({ page, onBack }: { page: GalleryPageId; onBack: () => void }) {
   return (
-    <LayoutProbe page={page}>
+    <LayoutProbe page={page} tell={tellDriver}>
       <GalleryPageScreen page={page} onBack={onBack} />
     </LayoutProbe>
   );

@@ -7,10 +7,11 @@ import {
   airplaneMode,
   followLog,
   openAddress,
+  phoneSaid,
   screenNow,
-  selfCheckPage,
   shell,
   type Log,
+  type Reader,
 } from '../adb.ts';
 import { closeApp, restartPhone } from '../form/phone.ts';
 import { middleOf, type Spot } from '../form/said.ts';
@@ -87,21 +88,20 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
 }
 
 function opened(appId: string, log: Log): App {
-  async function selfCheck<Said>(
-    query: string,
-    read: (words: readonly string[]) => Said | null,
-  ): Promise<Said> {
-    const link = `${appId}://${selfCheckPage(query)}`;
-    const said = await log.after(() => openAddress(link, appId), read, PATIENCE_MS);
-    if (said === null) throw new Error(`self-check did not show. The log says:\n${log.recent()}`);
+  async function selfCheck<Said>(query: string, reader: () => Reader<Said>): Promise<Said> {
+    const said = await log.open(`${appId}://self-check${query}`, appId, reader, PATIENCE_MS);
+    if (said === null) throw new Error(`self-check did not show. The log says:\n${phoneSaid()}`);
     return said;
   }
   return {
-    holdings: () => selfCheck('', readOnPhone()),
+    holdings: () => selfCheck('', readOnPhone),
 
     async enter() {
-      const entered = await selfCheck('do=enter-households&', ([mark, line, ...value]) =>
-        mark === 'check' && line === 'records-entered' ? value.join(' ') : null,
+      const entered = await selfCheck(
+        '?do=enter-households',
+        () =>
+          ([mark, line, ...value]) =>
+            mark === 'check' && line === 'records-entered' ? value.join(' ') : null,
       );
       if (entered !== '20 of 20') throw new Error(`only ${entered} households were entered`);
     },

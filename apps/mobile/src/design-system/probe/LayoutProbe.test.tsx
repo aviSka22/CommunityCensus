@@ -26,17 +26,13 @@ describe('the line of counts', () => {
     mockCut = null;
     log.mockClear();
     jest.useFakeTimers();
-    jest.spyOn(console, 'info').mockImplementation(log);
   });
-  afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
-  });
+  afterEach(() => jest.useRealTimers());
 
   it('appears once the page stands still, and counts anew when it changes', async () => {
     await renderIn(
       { language: 'kn' },
-      <LayoutProbe page="planted">
+      <LayoutProbe page="planted" tell={log}>
         <AppText words="common.try_again" testID="planted-text" />
       </LayoutProbe>,
     );
@@ -54,7 +50,6 @@ describe('the line of counts', () => {
     expect(screen.getByTestId('probe-broken')).toHaveTextContent('0');
     // The first words are 16 letters long and stood in lines of 10 and 6.
     expect(log.mock.calls).toEqual([
-      ['opened planted'],
       ['broken planted 16 10,6'],
       ['probe planted 0 0 1 0 0'],
       ['probe planted 0 0 0 0 0'],
@@ -65,14 +60,13 @@ describe('the line of counts', () => {
     mockCut = 'needs 100.0x24.0 wide 16.0,16.0,96.0,40.0';
     await renderIn(
       { language: 'en' },
-      <LayoutProbe page="planted">
+      <LayoutProbe page="planted" tell={log}>
         <AppText words="common.try_again" testID="planted-text" />
       </LayoutProbe>,
     );
     await fireEvent(screen.getByTestId('planted-text'), 'textLayout', lines('Try again'));
     await act(() => jest.advanceTimersByTime(1000));
     expect(log.mock.calls).toEqual([
-      ['opened planted'],
       ['cut planted needs 100.0x24.0 wide 16.0,16.0,96.0,40.0'],
       ['probe planted 1 0 0 0 0'],
     ]);
@@ -81,7 +75,7 @@ describe('the line of counts', () => {
   it('says every 5 seconds of a page that does not come to rest how often it changed', async () => {
     await renderIn(
       { language: 'en' },
-      <LayoutProbe page="planted">
+      <LayoutProbe page="planted" tell={log}>
         <AppText words="common.try_again" testID="planted-text" />
       </LayoutProbe>,
     );

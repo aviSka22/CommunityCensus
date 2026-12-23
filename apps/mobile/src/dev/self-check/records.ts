@@ -2,6 +2,8 @@ import { localStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
 import type { RecordContent } from '@/services/record-store/types';
 
+import { tellDriver } from '../to-driver';
+
 import { enterHouseholds } from './enter-households';
 import type { Section } from './sections';
 
@@ -61,8 +63,7 @@ export const recordsSection: Section = {
       return [{ id: 'member', words: 'self_check.signed_in', value: 'nobody', ok: null }];
     }
     const holdings = await readHoldings(store);
-    // eslint-disable-next-line no-console
-    console.info(holdingsForLog(holdings));
+    tellDriver(holdingsForLog(holdings));
     const { records, byState, looked, verified, drafts } = holdings;
     const newest = await readNewest(store);
     return [

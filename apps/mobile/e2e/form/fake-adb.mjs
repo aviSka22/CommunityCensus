@@ -2,7 +2,7 @@
 /** Stands in for `adb`, with the phone of `fake-phone.mjs` behind it. */
 import { rmSync } from 'node:fs';
 
-import { playLog } from '../fake-log.mjs';
+import { openPage, playLog } from '../fake-log.mjs';
 
 import { fault, keep, phone, save, say, spoken, told } from './fake-phone.mjs';
 
@@ -24,8 +24,13 @@ function tellAll() {
 function open(address) {
   // The page that is open already is not opened again.
   if (fault === 'nothing shows' || address === phone.address) return;
-  phone.address = address;
   const [page, query] = address.split('?');
+  if (fault === `${page} goes astray` && !phone.isAstray) {
+    phone.isAstray = true;
+    return;
+  }
+  phone.address = address;
+  openPage(spoken, query);
   const household = new URLSearchParams(query).get('household');
   phone.screen = page;
   if (page === 'self-check') {

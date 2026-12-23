@@ -10,7 +10,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { adb, followLog, openAddress, shell } from '../adb.ts';
+import { adb, followLog, losses, phoneSaid, shell, type Reader } from '../adb.ts';
 
 import { addressOf, nameOf, PROFILES, verdict } from './cells.ts';
 import { formPages, PAGES } from './pages.ts';
@@ -24,6 +24,17 @@ const GIVE_UP_AFTER = 3;
 
 type ProfileName = keyof typeof PROFILES;
 const isProfile = (name: string): name is ProfileName => Object.hasOwn(PROFILES, name);
+
+/** What the probe says of a page: the texts that are cut or have a broken word, then its counts. */
+function probed(name: string): Reader<{ counts: readonly number[]; faults: readonly string[] }> {
+  const faults: string[] = [];
+  return ([mark, page, ...found]) => {
+    if (page !== name) return null;
+    if (mark === 'cut') faults.push(found.join(' '));
+    if (mark === 'broken') faults.push(`a text of ${found.join(' letters, in lines of ')}`);
+    return mark === 'probe' ? { counts: found.map(Number), faults } : null;
+  };
+}
 
 /** Whether every page of the profile showed, with nothing wrong. */
 async function take(profileName: ProfileName, appId: string, folder: string): Promise<boolean> {
@@ -48,30 +59,24 @@ async function take(profileName: ProfileName, appId: string, folder: string): Pr
         shell(`settings put system font_scale ${scale}.0`);
         shell(`am force-stop ${appId}`);
       }
-      // What the probe says of each text that is cut or has a broken word, before its counts.
-      const faults: string[] = [];
-      const counts = await log.after(
-        () => openAddress(addressOf(shot, appId), appId),
-        ([mark, page, ...found]) => {
-          if (page !== name) return null;
-          if (mark === 'cut') faults.push(found.join(' '));
-          if (mark === 'broken') faults.push(`a text of ${found.join(' letters, in lines of ')}`);
-          return mark === 'probe' ? found.map(Number) : null;
-        },
+      const said = await log.open(
+        addressOf(shot, appId),
+        appId,
+        () => probed(name),
         starts ? FIRST_MS : NEXT_MS,
       );
       writeFileSync(path.join(out, `${name}.png`), adb(['exec-out', 'screencap', '-p']));
-      if (counts === null) {
+      if (said === null) {
         silent += 1;
         wrong.push(`${name}: did not show`);
-        console.error(`${name}: did not show; the phone's log says:\n${log.recent()}`);
+        console.error(`${name}: did not show; the phone's log says:\n${phoneSaid()}`);
         if (silent === GIVE_UP_AFTER) break;
         continue;
       }
       silent = 0;
       taken += 1;
-      const found = verdict(shot, counts);
-      if (found !== null) wrong.push([`${name}: ${found}`, ...faults].join('\n    '));
+      const found = verdict(shot, said.counts);
+      if (found !== null) wrong.push([`${name}: ${found}`, ...said.faults].join('\n    '));
     }
   } finally {
     log.stop();
@@ -95,6 +100,7 @@ async function main(): Promise<number> {
   let right = true;
   // Also after a profile that failed, so that one run shows everything that is wrong.
   for (const profile of profiles) right = (await take(profile, appId, folder)) && right;
+  console.log(losses());
   return right ? 0 : 1;
 }
 

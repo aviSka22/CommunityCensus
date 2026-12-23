@@ -1,7 +1,7 @@
 /** The running phone and the app on it, as the flows of the form need them. */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { adb, followLog, openAddress, screenNow, selfCheckPage, shell } from '../adb.ts';
+import { adb, followLog, phoneSaid, screenNow, shell, type Reader } from '../adb.ts';
 
 import type { Held } from './kills.ts';
 import {
@@ -27,44 +27,43 @@ export const closeApp = (appId: string) => shell(`am force-stop ${appId}`);
 /** Opens pages of the app by their addresses, and reads what they write to the phone's log. */
 export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): Promise<T> {
   const log = followLog();
-  async function open<Said>(
-    page: string,
-    read: (words: readonly string[]) => Said | null,
-    patience = PATIENCE_MS,
-  ) {
-    const said = await log.after(() => openAddress(`${appId}://${page}`, appId), read, patience);
+  async function open<Said>(page: string, reader: () => Reader<Said>, patience = PATIENCE_MS) {
+    const said = await log.open(`${appId}://${page}`, appId, reader, patience);
     if (said !== null) return said;
     const [name] = page.split('?');
-    throw new Error(`${name} did not show. The log says:\n${log.recent()}`);
+    throw new Error(`${name} did not show. The log says:\n${phoneSaid()}`);
   }
   /** The times stand in the log before what is held. */
-  function reading() {
+  function reading(): Reader<Holds> {
     const timings: Timing[] = [];
-    return (words: readonly string[]) => {
+    return (words) => {
       const timing = timingIn(words);
       if (timing !== null) timings.push(timing);
       const held = heldIn(words);
       return held === null ? null : { ...held, timings };
     };
   }
+  /** What the screen says before it has entered them is of the time before. */
+  function measuring(): Reader<Measured> {
+    const read = reading();
+    let entered: string | null = null;
+    return (words) => {
+      if (entered === null) {
+        entered = measuredIn(words);
+        return null;
+      }
+      const holds = read(words);
+      return holds === null ? null : { ...holds, entered };
+    };
+  }
   try {
     return await act({
-      held: () => open(selfCheckPage(), reading()),
-      async measured() {
-        const read = reading();
-        let entered: string | null = null;
-        // What the screen says before that is of the time before.
-        const after = (words: readonly string[]) => {
-          if (entered !== null) return read(words);
-          entered = measuredIn(words);
-          return null;
-        };
-        const holds = await open(selfCheckPage('do=measure-form&'), after, MEASURING_MS);
-        return { ...holds, entered: `${entered}` };
-      },
-      flags: () => open(selfCheckPage(), flagsIn),
+      held: () => open('self-check', reading),
+      measured: () => open('self-check?do=measure-form', measuring, MEASURING_MS),
+      flags: () => open('self-check', () => flagsIn),
       async fill(number, wanted) {
-        const found = await open(`fill?household=${number}`, (words) => filledIn(words, number));
+        const page = `fill?household=${number}`;
+        const found = await open(page, () => (words) => filledIn(words, number));
         if (found !== wanted) throw new Error(`the form of ${number} was ${found}, not ${wanted}`);
       },
     });
@@ -76,11 +75,15 @@ interface Holds extends Held {
   /** Taken since the app started. */
   readonly timings: readonly Timing[];
 }
+interface Measured extends Holds {
+  /** `10 of 10`. */
+  readonly entered: string;
+}
 export interface App {
   /** What the store holds. */
   held(): Promise<Holds>;
-  /** Lets the app enter a family of five through its pages, and says how often: `10 of 10`. */
-  measured(): Promise<Holds & { readonly entered: string }>;
+  /** Lets the app enter a family of five through its pages, and says how often. */
+  measured(): Promise<Measured>;
   /** What the bytes of the newest household say of the checks that were passed in it. */
   flags(): Promise<string>;
   /**

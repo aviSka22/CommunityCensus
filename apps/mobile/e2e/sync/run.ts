@@ -15,6 +15,7 @@ import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
+import { losses } from '../adb.ts';
 import { asOneRun, flow, type Flow } from '../form/household.ts';
 import { tap, tapAndKill } from '../form/phone.ts';
 import type { Spot } from '../form/said.ts';
@@ -335,6 +336,7 @@ async function main(): Promise<number> {
     server.stop();
     await relay.stop();
   }
+  console.log(losses());
   return right ? 0 : 1;
 }
 

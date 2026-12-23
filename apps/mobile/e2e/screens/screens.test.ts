@@ -184,7 +184,7 @@ describe('the driver, with a phone that is played', () => {
   });
   afterEach(() => rmSync(folder, { recursive: true }));
 
-  function run(profile: string, fault = '') {
+  function run(profile: string, fault = '', patience = 1500) {
     const log = path.join(folder, 'told');
     const done = spawnSync(
       path.resolve(__dirname, '../../../../tools/phone/screens'),
@@ -196,8 +196,8 @@ describe('the driver, with a phone that is played', () => {
           ADB: path.join(__dirname, 'fake-adb.mjs'),
           FAKE_LOG: log,
           FAKE_FAULT: fault,
-          SCREENS_FIRST_MS: '1500',
-          SCREENS_NEXT_MS: '1500',
+          SCREENS_FIRST_MS: `${patience}`,
+          SCREENS_NEXT_MS: `${patience}`,
         },
       },
     );
@@ -228,20 +228,76 @@ describe('the driver, with a phone that is played', () => {
     );
   }, 60_000);
 
-  it('fails when a page does not show, and prints what the page itself says', () => {
-    const page = 'gallery-entry.ready.default.kn.light.normal.100';
-    const { status, stdout, stderr } = run('look', page);
+  /** Each time that a page was asked for, in the order in which that was. */
+  const sent = (told: readonly string[], screen: string) =>
+    told
+      .flatMap((line) => /^am start .*'(.*)'/.exec(line)?.[1] ?? [])
+      .filter((link) => {
+        const { searchParams } = new URL(link);
+        return searchParams.get('screen') === screen && searchParams.get('language') === 'kn';
+      });
+
+  it('fails when a page does not come to rest, and never asks for it twice', () => {
+    const page = 'gallery-entry.ready.default.kn.light.extraLarge.100';
+    const { status, stdout, stderr, told } = run('tablet', page);
     expect(status).toBe(1);
-    expect(stdout).toContain(`${real.length * 2 - 1} of ${real.length * 2} pages shown, 1 wrong`);
+    expect(stdout).toMatch(/tablet: (\d+) of (?!\1)\d+ pages shown, 1 wrong/);
     expect(stdout).toContain(`${page}: did not show`);
-    expect(stderr).toContain(`\nopened ${page}\nrestless ${page} 300 0 0 0\n`);
+    const links = sent(told, 'gallery-entry');
+    expect(links).toHaveLength(1);
+    const number = new URL(`${links[0]}`).searchParams.get('n');
+    expect(stderr).toContain(
+      `\nopened ${number}\nrestless ${page} 300 0 0 0\nOn the screen: fill probe-page\n`,
+    );
+    expect(stdout).toMatch(/\n0 of \d+ addresses were sent twice/);
+    expect(stdout.split(' answers did not come at once')[1]).toContain(`\n- ${links[0]}\n`);
+  }, 60_000);
+
+  it.each([
+    ['an address lost', 0, 2],
+    ['every address lost', 1, 2],
+    ['the counts lost', 0, 1],
+    ['every line lost', 0, 1],
+    // Sent again they would pass, and nobody would know.
+    ['a crash', 1, 1],
+    ['a signal', 1, 1],
+  ])(
+    'with %s it ends with %i, has asked for the page %i times, and tells of it',
+    (what, ends, times) => {
+      const page = 'gallery-entry.ready.default.kn.light.extraLarge.100';
+      const { status, stdout, told } = run('tablet', `${page}=${what}`);
+      expect(status).toBe(ends);
+      expect(stdout.includes(`${page}: did not show`)).toBe(ends === 1);
+      const links = sent(told, 'gallery-entry');
+      expect(links).toHaveLength(times);
+      expect(new Set(links).size).toBe(1);
+      expect(stdout).toMatch(times === 2 ? /\n1 of \d+ addresses/ : /\n0 of \d+ addresses/);
+      expect(stdout).toContain(`\n- ${links[0]}\n`);
+    },
+    60_000,
+  );
+
+  it('tells of nothing where a page took its time, and had already said again that it opened', () => {
+    const page = 'gallery-entry.ready.default.kn.light.extraLarge.100';
+    const { status, stdout } = run('tablet', `${page}=a slow answer`, 30_000);
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/\n0 of \d+ addresses were .+\n0 answers did not come at once\n$/);
   }, 60_000);
 
   it('gives up when the app is gone, and fails', () => {
     const { status, stdout, told } = run('small', 'dead');
     expect(status).toBe(1);
     expect(stdout).toContain('0 of');
-    expect(told.filter((line) => line.startsWith('am start'))).toHaveLength(3);
+    // Three pages, and each of them twice.
+    expect(told.filter((line) => line.startsWith('am start'))).toHaveLength(6);
+    expect(told.at(-1)).toBe('wm density reset');
+  }, 60_000);
+
+  it('stops at once when nobody follows the log any more, and leaves the phone as it was', () => {
+    const { status, stderr, told } = run('small', 'the log ends');
+    expect(status).toBe(1);
+    expect(stderr).toContain('adb logcat has ended by itself');
+    expect(new Set(told.filter((line) => line.startsWith('am start'))).size).toBe(1);
     expect(told.at(-1)).toBe('wm density reset');
   }, 60_000);
 

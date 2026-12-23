@@ -15,7 +15,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { adb, airplaneMode, shell } from '../adb.ts';
+import { adb, airplaneMode, losses, shell } from '../adb.ts';
 import { PROFILES } from '../screens/cells.ts';
 
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN, type Language } from './enrol.ts';
@@ -328,6 +328,7 @@ async function main(): Promise<number> {
   } finally {
     airplane(false);
   }
+  console.log(losses());
   return right ? 0 : 1;
 }
 
