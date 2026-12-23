@@ -50,6 +50,9 @@ explain() (
 )
 trap explain ERR
 cd "$root/apps/mobile"
+# Once for a simulator: no run has met the question after the app was installed again, which Maestro
+# does at each clearState.
+"$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/first-link.yaml
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
   e2e/smoke.yaml e2e/ios/gallery.yaml
 
