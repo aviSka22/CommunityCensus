@@ -52,7 +52,8 @@ function MarkedRow({
       <View style={[styles.inside, stacks && styles.closeInside]}>
         <Icon name={marked ? marks.on : marks.off} tone={marked ? 'brand' : 'textSecondary'} />
         <View style={styles.words}>
-          <AppText words={words} role="question" />
+          {/* A place at 200 percent: the longest name is as wide as the smallest phone lets it be. */}
+          <AppText words={words} role={stacks && detail !== undefined ? 'label' : 'question'} />
           {detail === undefined ? null : <AppText words={detail} tone="textSecondary" />}
         </View>
       </View>
@@ -164,6 +165,6 @@ const styles = StyleSheet.create({
   inside: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   // The largest text needs the width: a word that does not fit on a line is broken.
   closeRow: { paddingHorizontal: space.sm },
-  closeInside: { gap: space.sm },
+  closeInside: { gap: space.xs },
   words: { flex: 1 },
 });

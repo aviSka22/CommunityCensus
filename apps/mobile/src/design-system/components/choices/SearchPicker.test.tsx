@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
-import { FlatList } from 'react-native';
+import { FlatList, StyleSheet, type TextStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { size } from '@/design-system/tokens';
-import { choose, renderIn } from '@/dev/render';
+import { scale, size, type } from '@/design-system/tokens';
+import { choose, renderIn, scalePhone } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
 import { MOST_MOUNTED, SearchPicker, type PickerOption } from './SearchPicker';
@@ -149,6 +149,27 @@ describe('the picker', () => {
     await renderIn({}, pickerWith({ startOpen: true, found }));
     expect(screen.getByRole('radio', { name: 'Hosahalli, Mandya taluk' })).toBeOnTheScreen();
     expect(within(screen.getByTestId('choice-Mysuru')).getByText('Mysuru taluk')).toBeOnTheScreen();
+  });
+
+  it('writes a place as large as a label at 200 percent, where a long name would break on the smallest phone', async () => {
+    const taluk = {
+      id: 'taluk',
+      words: { text: 'Heggadadevanakote' },
+      detail: { text: 'Taluk in Mysuru' },
+    };
+    await renderIn(
+      { textSize: 'extraLarge' },
+      pickerWith({ startOpen: true, found: [taluk], value: taluk }),
+    );
+    /** In the field that says what is chosen, and in the list. */
+    const sizes = () =>
+      screen
+        .getAllByText('Heggadadevanakote')
+        .map(({ props }) => (StyleSheet.flatten(props['style']) as TextStyle).fontSize);
+    const largest = type.question.size * scale.extraLarge;
+    expect(sizes()).toEqual([largest, largest]);
+    await act(() => scalePhone(2));
+    expect(sizes()).toEqual([type.label.size * 2, type.label.size * 2]);
   });
 
   it('says under the list what to do for one that is not in it, also when it is empty', async () => {
