@@ -76,6 +76,8 @@ export interface Sending {
   noteRun(ending: Ending): Promise<void>;
   /** When the first of those that are stuck may be tried again. Null where none waits for it. */
   nextDue(): Promise<string | null>;
+  /** The newest time of the server that stands in a receipt here. */
+  serverTime(): Promise<string | null>;
   /** What the engine has written down here. */
   notes(): Promise<Notes>;
   /** Null takes a note away. */
@@ -242,6 +244,13 @@ export function createSending(
         ...untilItsHour(),
       );
       return first?.due ?? null;
+    },
+
+    async serverTime() {
+      const [newest] = await database.all<{ time: string | null }>(
+        'SELECT max(server_time) AS time FROM receipt',
+      );
+      return newest?.time ?? null;
     },
 
     async notes() {

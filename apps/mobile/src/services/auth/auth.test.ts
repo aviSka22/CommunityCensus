@@ -1,8 +1,9 @@
 /** @jest-environment node */
 import { ANNA, BELA, Phone, refusal, renewed, sentCode, signedIn, type Reply } from '@/dev/phone';
 import { NoAnswer } from '@/network/errors';
+import { KeyStoreSilent } from '@/storage/key-manager';
 
-import type { SignedIn } from './auth';
+import { KEY_STORE_LIMIT_MS, type SignedIn } from './auth';
 
 async function signIn(
   phone: Phone,
@@ -250,5 +251,142 @@ describe('renewing the session', () => {
     expect(await renewal).toBeNull();
     expect(auth.accessToken()).toBe('cca_fresh');
     expect(phone.keys.get('session.anna')).toContain('ccr_fresh');
+  });
+});
+
+describe('a token whose time is nearly over', () => {
+  const MINUTE = 60 * 1000;
+  /** Signed in at this moment, for as long as the server says. */
+  async function signedInFor(seconds: number, phone = new Phone()) {
+    const auth = await phone.open();
+    await signIn(phone, auth, ANNA, signedIn('anna', { access_expires_in: seconds }));
+    phone.sent.length = 0;
+    return { phone, auth };
+  }
+  const pass = (ms: number) => jest.setSystemTime(Date.now() + ms);
+
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2027-03-08T05:46:03Z') }));
+  afterEach(() => jest.useRealTimers());
+
+  it('goes for a new one in its last five minutes, and not before', async () => {
+    const { phone, auth } = await signedInFor(3600);
+    pass(55 * MINUTE - 1);
+    await auth.renewIfDue('anna');
+    expect(phone.sent).toEqual([]);
+    pass(1);
+    phone.replies = [renewed(1)];
+    await auth.renewIfDue('anna');
+    expect(auth.accessToken('anna')).toBe('cca_new_1');
+    // The new one has its own hour.
+    await auth.renewIfDue('anna');
+    expect(phone.sent).toHaveLength(1);
+  });
+
+  it('is known over a restart of the app too', async () => {
+    const { phone } = await signedInFor(12 * 3600);
+    pass(12 * 60 * MINUTE - 5 * MINUTE);
+    const auth = await phone.open();
+    phone.replies = [renewed(1)];
+    await auth.renewIfDue();
+    expect(auth.accessToken()).toBe('cca_new_1');
+  });
+
+  it('is renewed once for ten who ask at the same time', async () => {
+    const { phone, auth } = await signedInFor(3600);
+    pass(56 * MINUTE);
+    phone.replies = [renewed(1)];
+    await Promise.all(Array.from({ length: 10 }, () => auth.renewIfDue('anna')));
+    expect(phone.sent).toHaveLength(1);
+  });
+
+  it('is not renewed at every request where the server gives it a few minutes only', async () => {
+    const { phone, auth } = await signedInFor(4 * 60);
+    pass(2 * MINUTE - 1);
+    await auth.renewIfDue('anna');
+    expect(phone.sent).toEqual([]);
+  });
+
+  it('is left to the server where the phone cannot know its age', async () => {
+    const { phone, auth } = await signedInFor(3600);
+    // The clock went back, and then the entry is one of an earlier build.
+    pass(-3 * 365 * 24 * 60 * MINUTE);
+    await auth.renewIfDue('anna');
+    const entry = JSON.parse(phone.keys.get('session.anna') ?? '') as { held: object };
+    entry.held = { accessToken: 'cca_old', refreshToken: 'ccr_old' };
+    phone.keys.set('session.anna', JSON.stringify(entry));
+    const earlier = await phone.open();
+    await earlier.renewIfDue('anna');
+    expect(earlier.accessToken('anna')).toBe('cca_old');
+    expect(earlier.serverTime()).toBeNull();
+    expect(phone.sent).toEqual([]);
+  });
+
+  it('is nobody else’s business', async () => {
+    const { phone, auth } = await signedInFor(3600);
+    pass(59 * MINUTE);
+    await auth.renewIfDue('bela');
+    await (await new Phone().open()).renewIfDue();
+    expect(phone.sent).toEqual([]);
+  });
+
+  it('goes on being used where there was no answer', async () => {
+    const { phone, auth } = await signedInFor(3600);
+    pass(56 * MINUTE);
+    phone.replies = [new NoAnswer('too_slow'), refusal(503, 'try_later'), new Error('phone')];
+    for (let time = 0; time < 3; time += 1) await auth.renewIfDue('anna');
+    expect(auth.accessToken('anna')).toBe('cca_anna');
+    expect(phone.sent).toHaveLength(3);
+  });
+
+  it.each<[number, string]>([
+    [401, 'session_expired'],
+    [403, 'member_switched_off'],
+    [403, 'frozen'],
+  ])('tells who asked that the session is over: %i %s', async (status, code) => {
+    const { phone, auth } = await signedInFor(3600);
+    pass(56 * MINUTE);
+    phone.replies = [refusal(status, code)];
+    await expect(auth.renewIfDue('anna')).rejects.toMatchObject({ code });
+  });
+});
+
+describe('a key store that does not answer', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  async function signedInPhone() {
+    const phone = new Phone();
+    const auth = await phone.open();
+    await signIn(phone, auth, ANNA, signedIn('anna'));
+    phone.sent.length = 0;
+    return { phone, auth };
+  }
+
+  it('keeps nobody waiting for the credential', async () => {
+    const { phone, auth } = await signedInPhone();
+    phone.hanging = /^upload\./;
+    const asked = expect(auth.uploadCredential('anna')).rejects.toThrow(KeyStoreSilent);
+    await jest.advanceTimersByTimeAsync(KEY_STORE_LIMIT_MS);
+    await asked;
+    phone.answerAtLast();
+    expect(await auth.uploadCredential('anna')).toBe('ccu_anna');
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('gives no token that was not kept, and the next renewal is another one', async () => {
+    const { phone, auth } = await signedInPhone();
+    phone.hanging = /^session\./;
+    phone.replies = [renewed(1), renewed(2)];
+    const first = expect(auth.renew('cca_anna')).rejects.toThrow(KeyStoreSilent);
+    await jest.advanceTimersByTimeAsync(KEY_STORE_LIMIT_MS);
+    await first;
+    expect(auth.accessToken()).toBe('cca_anna');
+    const second = auth.renew('cca_anna');
+    await jest.advanceTimersByTimeAsync(KEY_STORE_LIMIT_MS / 2);
+    // Both are written now, and the newer one is the last.
+    phone.answerAtLast();
+    expect(await second).toBe('cca_new_2');
+    expect(phone.sent.map(({ body }) => body['refresh_token'])).toEqual(['ccr_anna', 'ccr_anna']);
+    expect((await phone.open()).accessToken()).toBe('cca_new_2');
   });
 });

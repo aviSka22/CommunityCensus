@@ -93,6 +93,7 @@ const OTHERS: Readonly<Record<string, Call>> = {
   'sending.noteRequest': (store) => store.sending.noteRequest(),
   'sending.noteRun': (store) => store.sending.noteRun('all_sent'),
   'sending.nextDue': (store) => store.sending.nextDue(),
+  'sending.serverTime': (store) => store.sending.serverTime(),
   'sending.notes': (store) => store.sending.notes(),
   'sending.note': (store) => store.sending.note({ batch_size: '5' }),
 };

@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 
 import { ed25519 } from '@noble/curves/ed25519.js';
 
 import { createClient } from '@/network/client';
 import type { Receipt } from '@/services/record-store/types';
 
+import { gzip } from './batching';
 import { signedText } from './receipt-check';
 import { createTransport, type SentRecord, type Transport } from './transport';
 
@@ -20,6 +22,7 @@ export interface AnswerSent {
   readonly record_id: string;
   readonly answer: string;
   readonly reason?: string;
+  readonly retry_after_seconds?: number;
   readonly original_answer?: string;
   readonly hold_reason?: string;
   readonly receipt?: Receipt;
@@ -38,6 +41,7 @@ type Passage = (signal: AbortSignal) => Promise<void> | void;
 
 const HOLD_REASONS: Readonly<Record<string, string>> = {
   member_switched_off: 'member_inactive',
+  frozen: 'member_inactive',
   phone_replaced: 'not_bound_phone',
   phone_lost: 'not_bound_phone',
 };
@@ -59,7 +63,11 @@ export class FakeServer {
   /** By record ID. A row is never changed. */
   readonly stored = new Map<string, Stored>();
   /** Every request: on what it came, and for whom. */
-  readonly requests: { readonly on: string; readonly items: readonly SentRecord[] }[] = [];
+  readonly requests: {
+    readonly on: string;
+    readonly items: readonly SentRecord[];
+    readonly isPacked: boolean;
+  }[] = [];
 
   signsWith = this.current;
   epoch = 1;
@@ -76,11 +84,13 @@ export class FakeServer {
 
   readonly fetch = async (_url: unknown, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers);
-    const { items } = JSON.parse(String(init?.body)) as { items: SentRecord[] };
+    const isPacked = headers.get('Content-Encoding') === 'gzip';
+    const text = isPacked ? gunzipSync(init?.body as Uint8Array).toString() : String(init?.body);
+    const { items } = JSON.parse(text) as { items: SentRecord[] };
     const token = headers.get('Authorization')?.replace('Bearer ', '');
     const credential = headers.get('X-Upload-Credential');
     const both = [token, credential].filter((one) => one !== undefined && one !== null);
-    this.requests.push({ on: both.join(' and '), items });
+    this.requests.push({ on: both.join(' and '), items, isPacked });
     const signal = init?.signal ?? new AbortController().signal;
     await this.arriving(signal);
 
@@ -192,6 +202,7 @@ export class SignIns {
       },
       newKey: () => 'key-1',
       fetch: this.#server.fetch as typeof fetch,
+      gzip,
     });
     return createTransport({
       server,

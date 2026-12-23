@@ -229,8 +229,10 @@ describe('a member who signs in during a run', () => {
     triggers.start();
     show(anna.store);
     await quiet();
-    expect(server.requests).toHaveLength(2);
-    expect(sender.state().last).toMatchObject({ ending: 'all_sent', received: 1 });
+    // The credential took over at once. Nothing had to wait for the new sign-in.
+    expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, `ccu_${ANNA}`]);
+    expect(await again.countByState()).toMatchObject({ saved: 0, held: 1 });
+    expect(sender.state().last).toMatchObject({ ending: 'all_sent' });
   });
 });
 

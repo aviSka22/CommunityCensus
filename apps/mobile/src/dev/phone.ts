@@ -3,6 +3,7 @@ import { ServerError } from '@/network/errors';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
+import { gzip } from '@/services/sync/batching';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
 import { nodeFiles, nodeRandom } from '@/storage/node';
@@ -21,6 +22,9 @@ export class Phone {
   readonly keys = this.disk.keys;
   /** The entries that the key store answers with an error, whatever is asked. */
   silent: RegExp | null = null;
+  /** The entries for which it does not answer at all, until `answerAtLast`. */
+  hanging: RegExp | null = null;
+  readonly #late: (() => void)[] = [];
   readonly sent: Sent[] = [];
   replies: Reply[] = [];
   /** What the households go to. Without one they find no network. */
@@ -31,11 +35,18 @@ export class Phone {
   server = {} as Client;
   #ids = 0;
 
+  /** What was asked meanwhile is answered now, in the order in which it was asked. */
+  answerAtLast(): void {
+    this.hanging = null;
+    this.#late.splice(0).forEach((answer) => answer());
+  }
+
   #keyStore(): KeyStore {
-    const answering = <T>(name: string, value: () => T) =>
-      this.silent?.test(name) === true
-        ? Promise.reject(new Error('locked'))
-        : Promise.resolve(value());
+    const answering = <T>(name: string, value: () => T): Promise<T> => {
+      if (this.silent?.test(name) === true) return Promise.reject(new Error('locked'));
+      if (this.hanging?.test(name) !== true) return Promise.resolve(value());
+      return new Promise((answer) => this.#late.push(() => answer(value())));
+    };
     return {
       get: (name) => answering(name, () => this.keys.get(name) ?? null),
       set: (name, value) => answering(name, () => void this.keys.set(name, value)),
@@ -53,7 +64,9 @@ export class Phone {
         installId: () => auth.installId(),
         accessToken: (memberId) => auth.accessToken(memberId),
         renew: (refused) => auth.renew(refused),
+        renewIfDue: (memberId) => auth.renewIfDue(memberId),
       },
+      gzip,
       fetch: ((...request: Parameters<FakeServer['fetch']>) => {
         const isReference = String(request[0]).includes('/v1/reference/');
         const asked = isReference ? this.reference : this.census;

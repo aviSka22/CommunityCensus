@@ -187,24 +187,14 @@ describe('Home', () => {
     expect(await records().countByState()).toMatchObject({ saved: 0, held: 1 });
   });
 
-  it('asks for a new sign-in where the session is over, and then sends by itself', async () => {
-    const { phone, server, app } = await homeWith(1);
+  it('sends also where the session is over, and nobody has to sign in for that', async () => {
+    const { phone, server } = await homeWith(1);
     server.sessions.delete(`cca_${ANNA}`);
     phone.replies = [refusal(401, 'session_expired')];
     await press('sync-now');
     await settle();
-    expect(status()).toHaveTextContent(/^Sign in again to send/);
-    expect(server.stored.size).toBe(0);
-    expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`]);
-
-    await pressIn('Sign in again');
-    expect(app.getPathname()).toBe('/mobile');
-    server.sessions.set('cca_again', ANNA);
-    await signInAs(phone, signedIn(ANNA, { device_id: ANNA, access_token: 'cca_again' }));
-    await settle();
-    expect(app.getPathname()).toBe('/');
-    expect(status()).toHaveTextContent('All sent');
-    expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, 'cca_again']);
+    expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, `ccu_${ANNA}`]);
+    expect(await records().countByState()).toMatchObject({ saved: 0, held: 1 });
   });
 });
 
