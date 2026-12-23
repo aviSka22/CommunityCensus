@@ -37,7 +37,7 @@ Last updated: 2026-12-23, by the session that received the owner's instruction t
 | | |
 | --- | --- |
 | Stage and activity | S09: what is open is one phone run with every job green on the commit that gets the tag, the gate run and the tag itself (12), and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, reviewed, and are being brought up to this branch. The server parts of S13, S14, S15 and S18 and the check-in of S17 are built; those of S13 and S14 are reviewed too, S15's is under review. The screens and the phone parts of S13 to S16 and S18, the markers of S17 and the server part of S19 are being built. |
-| Last green commit and CI run | `ci.yml`: 56edfd8, run 51297229059, all nine jobs. `phone.yml` on 56edfd8, run 51297229024: the iPhone and both Androids are green (1,037 of 1,037 pages, 20 households from end to end on each, 100 kills during Save, the restored copy). The build without a cipher was not made at first, because Maven Central refused the download (429); that job was started again. |
+| Last green commit and CI run | 56edfd8, the first with every job of both workflows green: `ci.yml` run 51297229059, nine jobs; `phone.yml` run 51297229024: the iPhone, both Androids and the build without a cipher (that job on its second try, because Maven Central had refused the download). 1,037 of 1,037 pages, 20 households from end to end on each system, 100 kills during Save, the restored copy. `ci.yml` is green on a120032 too, run 51310585197. |
 
 ## Next action
 
@@ -94,7 +94,11 @@ Answered and closed: OQ-27 (no over-the-air updates, PA-46), OQ-28 (a file that 
 
 One line each when a stage becomes TESTED: stage, date, last commit, CI run, items left open under a gate.
 
-None.
+- S02, server data foundations: 2026-12-23, 56edfd8, runs 51297229059 (`ci.yml`) and 51297229024 (`phone.yml`). Left open under a gate: nothing.
+- S05, welcome, sign-in and sessions: 2026-12-23, 56edfd8, runs 51297229059 (`ci.yml`) and 51297229024 (`phone.yml`). Left open under a gate: FV-S05-01, FV-S05-02, FV-S05-03.
+- S06, encrypted store and record bytes: 2026-12-23, 56edfd8, runs 51297229059 (`ci.yml`) and 51297229024 (`phone.yml`). Left open under a gate: FV-S06-01, FV-S06-02, FV-S06-03.
+- S07, the core form and Save: 2026-12-23, 56edfd8, runs 51297229059 (`ci.yml`) and 51297229024 (`phone.yml`). Left open under a gate: FV-S07-01, FV-S07-02, FV-S07-03.
+- S08, sync route, receipts and projector: 2026-12-23, 56edfd8, runs 51297229059 (`ci.yml`) and 51297229024 (`phone.yml`). Left open under a gate: FV-S08-01.
 
 ## What the next session reads first
 

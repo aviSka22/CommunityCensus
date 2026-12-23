@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED** 2026-12-22. Every [A] criterion passes. It is not yet TESTED, because the phone jobs of CI are not green (S01, S04 to S07).
+**TESTED** 2026-12-23. All 15 [A] criteria pass; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 

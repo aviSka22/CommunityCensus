@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. All 15 [A] criteria pass, on the emulators and the iPhone simulator too. Open: one run of `phone.yml` with all its jobs green on the last commit that changes code.
+**TESTED** 2026-12-23. All 15 [A] criteria pass, on the emulators and the iPhone simulator too; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 
@@ -247,7 +247,7 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [x] 12 The four screens
 - [x] 13 Wording, tests, flows, documents
 - [x] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded (12 pass; 3 wait for CI)
+- [x] each [A] criterion checked and its result recorded
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [x] documentation updates done; ROADMAP and PROGRESS updated
 

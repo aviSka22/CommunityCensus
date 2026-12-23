@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Begun and joined to the build branch on 2026-12-22. All its [A] criteria pass, on the emulators too. Open: one green run of `phone.yml` with all its jobs.
+**TESTED** 2026-12-23. All 15 [A] criteria pass, on the emulators too; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 
@@ -227,10 +227,10 @@ Screens use the scaffold and components of S04. All work fully offline (W). The 
 - [x] 8 Review and Save
 - [x] 9 Saved
 - [x] 10 Failure wording
-- [ ] 11 Toolchain check line and timing output (written, and tried on a phone that is played; no emulator has printed the marks yet)
+- [x] 11 Toolchain check line and timing output (the four times stand on the emulator and on the simulator)
 - [x] 12 Wording, tests, documents
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
+- [x] tests written and run; actual results recorded below
+- [x] each [A] criterion checked and its result recorded
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [x] documentation updates done; ROADMAP and PROGRESS updated
 

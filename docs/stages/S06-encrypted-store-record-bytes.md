@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. All 21 [A] criteria pass, on the emulators and the iPhone simulator too. Open: one green run of `phone.yml` with all its jobs. The three [F] checks are FV-S06-01 to FV-S06-03.
+**TESTED** 2026-12-23. All 21 [A] criteria pass, on the emulators and the iPhone simulator too; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The three [F] checks are FV-S06-01 to FV-S06-03. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 
@@ -264,7 +264,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 
 ## Progress notes
 
-- [ ] 1 Platform facts proven and recorded (read in the libraries' source and tried on their own cipher code; the lines of the toolchain check wait for the emulator and the simulator)
+- [x] 1 Platform facts proven and recorded (the cipher, the writer and the backup line stand on both emulators and the simulator; a locked screen comes with the first background sending, S16 and S21)
 - [x] 2 Ports and adapters
 - [x] 3 Key and file manager
 - [x] 4 Failure rules
@@ -275,10 +275,10 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [x] 9 Device index
 - [x] 10 The gate and its screen
 - [x] 11 Tests, rules file, documents
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] tests written and run; actual results recorded below
+- [x] each [A] criterion checked and its result recorded
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
 
 Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone: 1,047 tests of the app, 452 of the server and `tools/`; 0 failed, 0 skipped. `open` waits for CI. "The phone" in these tests is a folder of real SQLite files on this computer; Node's SQLite has no cipher, so a stand-in refuses a wrong key.
 
