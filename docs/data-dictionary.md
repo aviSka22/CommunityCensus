@@ -731,7 +731,7 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
 | `last_run_at`, `last_run_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed`, `certificate_date` (no connection could be made, and the phone's date is wrong) or `failed` (S09 as `last_sync_*`, S16) |
 | `batch_size` | How many households the next request may hold: 1, 2, 5, 10 or 20. Not there means 20 (S16) |
-| `wait_step`, `next_run_at` | How many runs in a row came to nothing, and when the next one starts by itself, on the phone's clock (S16) |
+| `wait_step`, `next_run_at` | How many runs in a row came to nothing, and when the next one starts by itself, on the phone's clock. While `sync_paused` is `server_busy` it is the end of the time that the server asked for, before which no run starts (S16) |
 | `sync_paused` | Why sending waits: `server_busy`, `no_network`, `certificate_date` or `sign_in`. Not there while it does not (S16) |
 | `sending_on_credential` | The server's word on why this member's session is over. Until the member signs in again, their households go on the upload credential (S16) |
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |

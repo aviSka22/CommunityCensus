@@ -239,4 +239,6 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 | Old versions | Fixtures of every released version replayed against the current server | CI, every change |
 | Volume | 2,000 households offline across restarts, then synced at 50 kbit/s with 1 second delay and 5 percent loss | Tier 1, and on a real phone |
 
+Every row that is about the phone has a twin in Jest, on a clock that the test moves (S16): each module beside its code in `apps/mobile/src/services/sync/`, and the app as it is put together, with its files, sign-ins and background task, in `apps/mobile/src/services/sending/`.
+
 Tier 1: the engine and record store run headless against the real server with fault switches. Tier 2: an Android emulator in CI. Tier 3: real phones. See [test-strategy.md](test-strategy.md).
