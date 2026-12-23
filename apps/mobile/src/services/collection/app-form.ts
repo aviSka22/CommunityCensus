@@ -4,6 +4,7 @@ import { server } from '@/services/auth';
 import { createOnlineCheck } from '@/services/duplicates/online-check';
 import { localStore } from '@/services/local-store';
 import { phoneLocation } from '@/services/location/platform';
+import { isOffline } from '@/services/network-state';
 import { places } from '@/services/places/app-places';
 import { expoClock, expoFiles, expoRandom } from '@/storage/expo';
 
@@ -25,7 +26,7 @@ export const appForm = createCollection({
   recentPlaces: () => localStore.recentPlaces(),
   location: phoneLocation,
   askOnline: createOnlineCheck({
-    ...{ server, open: localStore },
+    ...{ server, isOffline, open: localStore },
     ...{ clock: expoClock, random: expoRandom },
   }),
 });

@@ -16,6 +16,8 @@ export type AskOnline = (mobile: string) => Promise<OnlineCheck | null>;
 
 export interface OnlineCheckParts {
   readonly server: Pick<Client, 'send'>;
+  /** True only when the phone knows that it has no network. */
+  readonly isOffline: () => Promise<boolean>;
   /** What is open on this phone. The app's local store is one. */
   readonly open: {
     readonly records: () => Pick<
@@ -36,7 +38,8 @@ interface Question {
 }
 
 /** The number stands in the body alone: never in the address, which is logged, nor in an error. */
-export function createOnlineCheck({ server, open, clock, random }: OnlineCheckParts): AskOnline {
+export function createOnlineCheck(parts: OnlineCheckParts): AskOnline {
+  const { server, isOffline, open, clock, random } = parts;
   /** The one that may have reached the server without an answer: it is asked again as itself. */
   let unanswered: Question | null = null;
 
@@ -48,7 +51,7 @@ export function createOnlineCheck({ server, open, clock, random }: OnlineCheckPa
 
   async function ask(mobile: string): Promise<OnlineCheck | null> {
     const records = open.records();
-    if (records === null) return null;
+    if (records === null || (await isOffline())) return null;
     const day = dayInIndia(clock.now());
     if ((await records.onlineStopDay()) === day) return null;
     const question = questionAbout(mobile, records.memberId, day);

@@ -29,6 +29,7 @@ function phoneWith(...replies: Reply[]) {
   const phone = {
     now: new Date('2027-03-08T05:46:03Z'),
     memberId: ANNA as string | undefined,
+    isOffline: false,
     stopDay: null as string | null,
     fault: null as 'reads' | 'writes' | null,
   };
@@ -60,6 +61,7 @@ function phoneWith(...replies: Reply[]) {
     phone.fault === what ? Promise.reject(new Error('The file is broken.')) : Promise.resolve();
   const ask = createOnlineCheck({
     server,
+    isOffline: () => Promise.resolve(phone.isOffline),
     open: {
       records: () =>
         phone.memberId === undefined
@@ -141,7 +143,7 @@ describe('nobody is told of it, and the form goes on, where', () => {
     ['the server is busy', refused(503, 'try_later')],
     ['the member was signed out', refused(401, 'signed_out')],
     ['the member is paused', refused(403, 'access_paused')],
-    ['there is no network', 'none' as const],
+    ['the server cannot be reached', 'none' as const],
     ['something else answers', 'page' as const],
   ])('%s', async (_why, reply) => {
     const { ask, phone } = phoneWith(reply);
@@ -156,12 +158,13 @@ describe('nobody is told of it, and the form goes on, where', () => {
     }
   });
 
-  it('nobody is signed in, or the file of the member cannot be read, and nothing is asked', async () => {
-    const { ask, asked, phone } = phoneWith();
-    phone.memberId = undefined;
-    expect(await ask(NUMBER)).toBeNull();
-    phone.memberId = ANNA;
-    phone.fault = 'reads';
+  it.each([
+    ['nobody is signed in', { memberId: undefined }],
+    ['the file of the member cannot be read', { fault: 'reads' as const }],
+    ['the phone knows that it has no network', { isOffline: true }],
+  ])('%s, and nothing is asked', async (_why, state) => {
+    const { ask, asked, phone } = phoneWith(good(YES));
+    Object.assign(phone, state);
     expect(await ask(NUMBER)).toBeNull();
     expect(asked).toEqual([]);
   });

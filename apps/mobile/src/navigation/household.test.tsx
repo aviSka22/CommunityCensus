@@ -94,12 +94,14 @@ async function meetAndAgree(atHome = 'yes') {
 }
 /** The whole text at once. One test types letter by letter: the page is drawn for each of them. */
 const enter = (testID: string, text: string) => user.paste(screen.getByTestId(testID), text);
-async function aboutTheFamily() {
+async function aboutTheFamily({ isAgain = false } = {}) {
   await press('choice-sc04');
   await enter('field-head_name', HEAD);
   await enter('field-mobile', MOBILE);
   await press('choice-bpl');
   await press('next');
+  // The phone has a family with this name and number already. This is another one.
+  if (isAgain) await press('another-family');
 }
 /** A long list opens over the page. */
 async function pick(code: string, option: string) {
@@ -118,8 +120,8 @@ async function aboutTheHead({ age = head?.age ?? 0 } = {}) {
   expect(screen.getByTestId('step-respondent')).toBeOnTheScreen();
   await press('next');
 }
-async function fillHousehold() {
-  await aboutTheFamily();
+async function fillHousehold(family = {}) {
+  await aboutTheFamily(family);
   await aboutTheHead();
 }
 /** From the first page to Review. The first household of a phone has no place to start from. */
@@ -233,7 +235,7 @@ describe('a household', () => {
       return;
     }
     await press('next');
-    await fillHousehold();
+    await fillHousehold({ isAgain: true });
     await twice('save', 'done');
     expect(app.getPathname()).toBe('/household');
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0002');
@@ -294,7 +296,7 @@ describe('a household', () => {
     await pickPlace(['village', /^Hale Halasinahalli,/]);
     expect(chosenAt('village')).toHaveTextContent(/Hale Halasinahalli/);
     await press('next');
-    await fillHousehold();
+    await fillHousehold({ isAgain: true });
     await press('save');
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0002');
     const villages = (await records().listRecords()).map(({ villageId }) =>
@@ -324,7 +326,7 @@ describe('a household', () => {
       ['village', /^Bilivadi,/],
     );
     await press('next');
-    await fillHousehold();
+    await fillHousehold({ isAgain: true });
     await press('save');
     const [newest] = await records().listRecords();
     expect(await running.places.get(newest?.villageId ?? '')).toMatchObject({
@@ -604,6 +606,69 @@ describe('a family that does not agree', () => {
     expect(app.getPathname()).toBe('/');
     expect(screen.getByTestId('nothing-stored')).toBeOnTheScreen();
     expect(await stored()).toEqual({ drafts: 0, records: 0 });
+  });
+});
+
+describe('a family that may be counted already', () => {
+  async function comeToHousehold() {
+    await meetAndAgree();
+    await pickPlace(...FIRST_VILLAGE);
+    await press('next');
+  }
+
+  it('is asked about with what the server says of its number, which it is asked once', async () => {
+    const { phone, app } = await openHome();
+    await press('add-household');
+    await comeToHousehold();
+    phone.replies = [
+      {
+        ...{ counted: true, date: '2026-12-22', checks_left: 39 },
+        ...{ taluk_id: 'a41a2361-0cc3-4b39-a769-76466f90cf15' },
+        ...{ taluk_name_kn: 'ಮೈಸೂರು', taluk_name_en: 'Mysuru' },
+      },
+    ];
+    await aboutTheFamily();
+    expect(screen.getByTestId('possible-duplicate')).toBeOnTheScreen();
+    expect(screen.getByTestId('counted')).toHaveTextContent(
+      'This mobile number is already on a household counted in Mysuru on 22 December 2026.',
+    );
+    // This household alone: the server names no other.
+    expect(screen.getAllByTestId(/^record-/)).toHaveLength(1);
+    // The phone's own Back leads to the questions, and what the server has said still stands.
+    await act(() => router.back());
+    expect(screen.getByTestId('step-household')).toBeOnTheScreen();
+    await press('next');
+    await press('another-family');
+    await aboutTheHead();
+    await press('save');
+    expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
+    expect(await savedContent()).toMatchObject({ answers: { mobile: MOBILE }, flags: [] });
+    const [{ repeatKey, body } = { body: {} }] = phone.sent;
+    expect(phone.sent.map(({ route }) => route)).toEqual(['/v1/households/already-counted']);
+    expect(body).toEqual({ check_id: repeatKey, mobile: MOBILE });
+    expect(app.getPathnameWithParams()).toBe('/household');
+  });
+
+  it('is no second form, and the first one stands there to go on with', async () => {
+    await openHome();
+    await press('add-household');
+    await comeToHousehold();
+    await aboutTheFamily();
+    for (let page = 0; page < 5; page += 1) await act(() => router.back());
+    await press('add-household');
+    await press('start-new');
+    await comeToHousehold();
+    await aboutTheFamily();
+    expect(within(screen.getByTestId('record-2')).getByText('Draft')).toBeOnTheScreen();
+    await press('same-family');
+    expect(screen.getByTestId('discard-question')).toHaveTextContent(
+      new RegExp(`Discard the draft for ${HEAD}\\?`),
+    );
+    await press('discard');
+    expect(screen.getAllByTestId(/^draft-/)).toHaveLength(1);
+    await press('resume-1');
+    expect(screen.getByTestId('step-members')).toBeOnTheScreen();
+    expect(await stored()).toEqual({ drafts: 1, records: 0 });
   });
 });
 

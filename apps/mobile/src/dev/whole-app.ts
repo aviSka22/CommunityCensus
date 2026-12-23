@@ -146,7 +146,10 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
     places: running.places,
     recentPlaces: () => running.store.recentPlaces(),
     location: running.location,
-    askOnline: createOnlineCheck({ server, open: running.store, clock, random: nodeRandom }),
+    askOnline: createOnlineCheck({
+      ...{ server, isOffline: () => Promise.resolve(!hasNetwork) },
+      ...{ open: running.store, clock, random: nodeRandom },
+    }),
   });
   running.store.subscribe(running.collection.followMember);
   running.server = server;
