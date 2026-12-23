@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -32,6 +32,9 @@ export interface AppTextProps {
   readonly testID?: string;
 }
 
+/** Every text inside it stands in a bar, also one of a component that does not know of it. */
+export const BarContext = createContext(false);
+
 /**
  * The only way to draw text. It wraps and is never cut. Its size is worked out here and not by
  * the phone, so that the cap holds for the phone's scale and the member's choice together.
@@ -62,8 +65,9 @@ export function AppText({
     AccessibilityInfo.announceForAccessibilityWithOptions(shown, { queue: true });
   }, [live, shown]);
 
+  const isInBar = useContext(BarContext) || inBar;
   const { size, weight } = type[role];
-  const drawnSize = size * (inBar ? textScale.bar : textScale.page);
+  const drawnSize = size * (isInBar ? textScale.bar : textScale.page);
   return (
     <Text
       ref={element}
