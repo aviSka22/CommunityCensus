@@ -42,7 +42,10 @@ describe('a household is saved', () => {
   ])('%s', async (_what, rule, act, location, flags) => {
     const app = await atReview(rule);
     await act(app);
-    await app.flow.save();
+    const saving = app.flow.save();
+    // It does not wait for the storage.
+    expect(app.phoneLocation.listeners).toBe(0);
+    await saving;
     expect(app.flow.state()).toMatchObject({ stage: 'saved', isAskedWhy: false });
     expect(await said(app)).toEqual({ location, flags, atHome: 'yes' });
     expect(app.phoneLocation.wanted).toEqual(rule === 'off' ? [] : ['isAllowed', 'watch']);

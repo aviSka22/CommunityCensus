@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
-import { chosen, draw, openForm, press } from '@/dev/form-on-phone';
+import { chosen, draw, newPhone, openForm, press } from '@/dev/form-on-phone';
 import type { Page } from '@/services/collection';
 import {
   appOn,
@@ -16,7 +16,6 @@ import {
 } from '@/services/collection/testing';
 import { fixOf } from '@/services/location/testing';
 import type { LocationRule } from '@/services/record-store/types';
-import { PhoneFolder } from '@/storage/node/phone';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: () => undefined }),
@@ -51,7 +50,7 @@ const pass = ({ world }: App, seconds: number) =>
   });
 const give = ({ phoneLocation }: App, accuracy: number) =>
   act(async () => {
-    phoneLocation.give(fixOf(accuracy));
+    phoneLocation.give(fixOf(accuracy, 12.345678, 76.543219));
     await quiet();
   });
 
@@ -139,8 +138,8 @@ describe('Location status', () => {
     expect(said().slice(3)).toEqual([looking, '58 seconds left', 'Found, within 45 metres']);
     await give(app, 12);
     expect(said()).toEqual(['Location', 'Close', rule, 'Found, within 12 metres', 'Try again']);
-    // The place of the test stands nowhere, in no text and in no name that is read aloud.
-    expect(JSON.stringify(screen.toJSON())).not.toMatch(/10[.,]?0{3}|70[.,]?0{3}/);
+    // The place itself stands nowhere, in no text and in no name that is read aloud.
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/12345678|76543219|12\.345|76\.543/);
 
     await press('look-again');
     expect(screen.getByTestId('seconds-left')).toHaveTextContent('60 seconds left');
@@ -271,7 +270,7 @@ describe('Save in a district that wants a location', () => {
 
 describe('why the app asks for the location', () => {
   it('is said before the first form, and Continue leads through the question of the system', async () => {
-    const app = await appOn(new PhoneFolder());
+    const app = await appOn(newPhone());
     app.world.rules = new Map();
     app.phoneLocation.isAsked = false;
     await draw(app);

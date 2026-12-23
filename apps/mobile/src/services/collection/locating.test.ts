@@ -170,15 +170,13 @@ describe('the phone looks for where it is', () => {
 const ENDS: Readonly<Record<string, (app: App) => unknown>> = {
   'the household is saved': ({ flow }) => flow.save(),
   'the form is closed': ({ flow }) => flow.close(),
-  'the member goes back, out of the form': ({ flow }) => {
+  async 'the member goes back, out of the form'({ flow }) {
     // From the first page, which has none before it.
-    void (async () => {
-      while (flow.state().page !== 'meeting') {
-        flow.back();
-        await quiet();
-      }
+    while (flow.state().page !== 'meeting') {
       flow.back();
-    })();
+      await quiet();
+    }
+    flow.back();
   },
   'another app covers this one': ({ flow }) => flow.inFront(false),
   'somebody else signs in': ({ flow, world }) => {
@@ -200,9 +198,8 @@ describe('nothing listens to the phone any more', () => {
     const app = await appAt('review');
     await pass(app, 3);
     expect(looks(app)).toEqual({ attempts: 1, listeners: 1 });
-    leave(app);
-    // No second has passed.
-    await quiet();
+    // The clock stands still, so none of a second has passed.
+    await leave(app);
     await quiet();
     expect(looks(app)).toEqual({ attempts: 1, listeners: 0 });
     // A place that was on its way is not taken either.
@@ -323,7 +320,9 @@ describe('the rule', () => {
   });
 
   it('that changed is that of the next household, in this district alone', async () => {
-    const app = await appAt('review', { [STATE_ID]: 'off' });
+    const app = await appAt('place', { [STATE_ID]: 'off' });
+    app.flow.choosePlace(THERE);
+    await fillUpTo(app, 'review', FAMILY);
     await app.flow.save();
     expect((await lastSaved(app.store)).location).toEqual({ reason: 'rule_off' });
     app.world.rules = new Map(Object.entries(RULES));
