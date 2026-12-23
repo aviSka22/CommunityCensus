@@ -53,8 +53,9 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
   /** `work` says whether it removed a draft. Then no word of it is left in any file either. */
   async function erasing(work: (transaction: Transaction) => Promise<boolean>): Promise<void> {
     if (!(await write(work))) return;
-    tell('drafts');
+    // Before anybody is told: whoever fails then must not keep the words in the log.
     await member.database.emptyLog();
+    tell('drafts');
   }
 
   return {

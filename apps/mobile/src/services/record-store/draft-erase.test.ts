@@ -91,6 +91,16 @@ describe.each(WAYS)('%s', (_name, take, counts) => {
     expect(told).toEqual(['drafts']);
   });
 
+  it('leaves no word also where whoever is told of it fails', async () => {
+    const { phone, store, draftId, words } = await phoneOfThree();
+    store.subscribe(() => {
+      expect(foundIn(phone, words)).toEqual([]);
+      throw new Error('a screen that fails');
+    });
+    await expect(take(store, draftId)).rejects.toThrow('a screen that fails');
+    expect(foundIn(phone, words)).toEqual([]);
+  });
+
   it('is done once, however often it is asked for, and an ID that names nothing is nobody', async () => {
     const { store, member, draftId, rest } = await phoneOfThree();
     await Promise.all([take(store, draftId), take(store, draftId)]);
