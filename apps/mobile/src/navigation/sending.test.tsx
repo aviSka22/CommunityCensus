@@ -114,6 +114,28 @@ describe('Home', () => {
     expect(status()).toHaveTextContent('3 families not yet sent');
   });
 
+  it('calls them sent by itself, once that file opens again and they have gone', async () => {
+    const { phone, server, app } = await homeWith(2);
+    await app.unmount();
+    const [name, key] = [`dbkey.${ANNA}`, phone.keys.get(`dbkey.${ANNA}`) ?? ''];
+    phone.keys.delete(name);
+    const next = await openApp(phone, '/', server.keys);
+    await press('carry-on');
+    await save(1);
+    await settle();
+    expect(status()).toHaveTextContent('2 families not yet sent');
+    await next.unmount();
+    phone.keys.set(name, key);
+    let answer = (): void => undefined;
+    server.arriving = () => new Promise((resolve) => (answer = resolve));
+    await openApp(phone, '/', server.keys);
+    expect(status()).toHaveTextContent('2 families not yet sent');
+    await act(async () => answer());
+    await settle();
+    expect(server.stored.size).toBe(3);
+    expect(status()).toHaveTextContent('All sent');
+  });
+
   it('has neither the line nor the button while there is no family', async () => {
     await homeWith(0);
     expect(screen.getByText('No families yet')).toBeOnTheScreen();
@@ -187,14 +209,33 @@ describe('Home', () => {
     expect(await records().countByState()).toMatchObject({ saved: 0, held: 1 });
   });
 
-  it('sends also where the session is over, and nobody has to sign in for that', async () => {
-    const { phone, server } = await homeWith(1);
+  it('asks for a new sign-in where the session is over, and sends all the same', async () => {
+    const { phone, server, app } = await homeWith(1);
     server.sessions.delete(`cca_${ANNA}`);
     phone.replies = [refusal(401, 'session_expired')];
     await press('sync-now');
     await settle();
     expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, `ccu_${ANNA}`]);
     expect(await records().countByState()).toMatchObject({ saved: 0, held: 1 });
+    // Until then the server holds them, so it is said. Nothing waits for it.
+    expect(status()).toHaveTextContent(/^Sign in again to send/);
+    expect(screen.getByTestId('add-household')).toBeEnabled();
+    await save(1);
+    await settle();
+    expect(server.stored.size).toBe(2);
+
+    await pressIn('Sign in again');
+    expect(app.getPathname()).toBe('/mobile');
+    server.sessions.set('cca_again', ANNA);
+    await signInAs(phone, signedIn(ANNA, { device_id: ANNA, access_token: 'cca_again' }));
+    await settle();
+    expect(app.getPathname()).toBe('/');
+    expect(status()).toHaveTextContent('All sent');
+    await save(1);
+    await settle();
+    expect(status()).toHaveTextContent('All sent');
+    expect(server.requests.map(({ on }) => on).slice(2)).toEqual([`ccu_${ANNA}`, 'cca_again']);
+    expect(await records().countByState()).toMatchObject({ saved: 0, held: 2, received: 1 });
   });
 });
 
@@ -259,7 +300,13 @@ describe('a second member on the same phone', () => {
     await settle();
     expect(count()).toHaveTextContent('1 family on this phone');
     expect(status()).toHaveTextContent('All sent');
-    expect(server.requests.at(-1)?.on).toBe(`cca_${BINA}`);
+    // The household of the first goes after it, on her credential and never in the name of Bina.
+    const last = server.requests.slice(-2).map(({ on, items }) => [on, items.length]);
+    expect(last).toEqual([
+      [`cca_${BINA}`, 1],
+      [`ccu_${ANNA}`, 1],
+    ]);
+    expect(server.stored.size).toBe(2);
   });
 
   it('is shown no count of the first, however late it comes', async () => {
