@@ -187,13 +187,14 @@ export function createDesk(parts: CollectionParts): Desk {
     keep(write) {
       if (desk.form === null || isForgetting) return;
       const { records, draftId } = desk.form;
+      // What is still being typed came before it, also where the form goes on to another page.
+      endTyping();
       waiting.push({ write: () => write(records, draftId), at: 'answer' });
       void writeDown();
     },
     act(what, act, kept = act) {
       const changed = act(content);
       if (changed === content) return;
-      endTyping();
       showAct(what, changed);
       desk.keep((records, draftId) => records.updateDraft(draftId, kept));
     },
