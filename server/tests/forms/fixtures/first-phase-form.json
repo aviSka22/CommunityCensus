@@ -1,0 +1,240 @@
+{
+  "form_version": 1,
+  "notice_version": 1,
+  "notice": [
+    {
+      "kn": "ಆರ್ಯ ಈಡಿಗ ಸಮುದಾಯವು ತನ್ನ ಕುಟುಂಬಗಳ ಗಣತಿ ಮಾಡುತ್ತಿದೆ.",
+      "en": "The Arya Idiga community is counting its families."
+    },
+    {
+      "kn": "ಇದು ಸಹಾಯವನ್ನು ಯೋಜಿಸಲು, ಮಾಹಿತಿ ಅಧ್ಯಯನಕ್ಕೆ ಮತ್ತು ಅಂಕಿಅಂಶಗಳಿಗಾಗಿ.",
+      "en": "It is for planning help, and for analysis and statistics."
+    },
+    {
+      "kn": "ಹೆಸರು, ವಯಸ್ಸು, ಶಿಕ್ಷಣ, ಕೆಲಸ, ನಿಮ್ಮ ಗ್ರಾಮ ಮತ್ತು ಒಂದು ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಬರೆದುಕೊಳ್ಳುತ್ತೇವೆ.",
+      "en": "We write down names, ages, education, work, your village and a mobile number."
+    },
+    {
+      "kn": "ಗಣತಿಯ ಅಧಿಕೃತ ವ್ಯಕ್ತಿಗಳು ಮತ್ತು ಅಧಿಕೃತ ಅಧಿಕಾರಿಗಳು ಮಾತ್ರ ಹೆಸರುಗಳನ್ನು ನೋಡುತ್ತಾರೆ.",
+      "en": "Only authorised people of the census and authorised officials see names."
+    },
+    {
+      "kn": "ಬರೆದದ್ದನ್ನು ಸರಿಪಡಿಸಲು ಅಥವಾ ಅಳಿಸಲು ಯಾವಾಗ ಬೇಕಾದರೂ ಕೇಳಬಹುದು.",
+      "en": "You can ask us to correct or erase what is written at any time."
+    },
+    {
+      "kn": "ಪ್ರಶ್ನೆ ಇದ್ದರೆ ಕರೆ ಮಾಡಿ: [ಸಂಖ್ಯೆ].",
+      "en": "Questions? Call [number]."
+    }
+  ],
+  "questions": [
+    {
+      "code": "consent_count",
+      "mandatory": true,
+      "label": {
+        "kn": "ಗಣತಿಯಲ್ಲಿ ಸೇರಲು ಕುಟುಂಬಕ್ಕೆ ಒಪ್ಪಿಗೆ ಇದೆಯೇ?",
+        "en": "Does the family agree to be counted?"
+      }
+    },
+    {
+      "code": "consent_contact",
+      "mandatory": true,
+      "label": {
+        "kn": "ಯೋಜನೆ ಮತ್ತು ಸಹಾಯದ ಬಗ್ಗೆ ಮುಂದೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಬಹುದೇ?",
+        "en": "May we contact the family later about schemes and help?"
+      }
+    },
+    {
+      "code": "sub_community",
+      "mandatory": true,
+      "label": {
+        "kn": "ಉಪ ಸಮುದಾಯ",
+        "en": "Sub-community"
+      }
+    },
+    {
+      "code": "sub_community_other",
+      "mandatory": true,
+      "label": {
+        "kn": "ಉಪ ಸಮುದಾಯದ ಹೆಸರು",
+        "en": "Name of the sub-community"
+      }
+    },
+    {
+      "code": "head_name",
+      "mandatory": true,
+      "label": {
+        "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು",
+        "en": "Head of the family"
+      }
+    },
+    {
+      "code": "mobile",
+      "mandatory": true,
+      "label": {
+        "kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+        "en": "Mobile number"
+      }
+    },
+    {
+      "code": "ration_card",
+      "mandatory": true,
+      "label": {
+        "kn": "ಪಡಿತರ ಚೀಟಿ",
+        "en": "Ration card"
+      },
+      "options": [
+        {
+          "code": "antyodaya",
+          "kn": "ಅಂತ್ಯೋದಯ",
+          "en": "Antyodaya"
+        },
+        {
+          "code": "bpl",
+          "kn": "ಬಿಪಿಎಲ್",
+          "en": "BPL"
+        },
+        {
+          "code": "apl",
+          "kn": "ಎಪಿಎಲ್",
+          "en": "APL"
+        },
+        {
+          "code": "none",
+          "kn": "ಚೀಟಿ ಇಲ್ಲ",
+          "en": "No card"
+        },
+        {
+          "code": "not_said",
+          "kn": "ಹೇಳಲು ಇಷ್ಟವಿಲ್ಲ",
+          "en": "Not said"
+        }
+      ]
+    },
+    {
+      "code": "income_band",
+      "mandatory": false,
+      "label": {
+        "kn": "ಕುಟುಂಬದ ವರ್ಷದ ಆದಾಯ",
+        "en": "Income of the family in a year"
+      },
+      "options": [
+        {
+          "code": "upto_50000",
+          "kn": "₹50,000 ವರೆಗೆ",
+          "en": "Up to ₹50,000"
+        },
+        {
+          "code": "upto_100000",
+          "kn": "₹50,000 ರಿಂದ ₹1,00,000",
+          "en": "₹50,000 to ₹1,00,000"
+        },
+        {
+          "code": "upto_250000",
+          "kn": "₹1,00,000 ರಿಂದ ₹2,50,000",
+          "en": "₹1,00,000 to ₹2,50,000"
+        },
+        {
+          "code": "upto_500000",
+          "kn": "₹2,50,000 ರಿಂದ ₹5,00,000",
+          "en": "₹2,50,000 to ₹5,00,000"
+        },
+        {
+          "code": "above_500000",
+          "kn": "₹5,00,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು",
+          "en": "More than ₹5,00,000"
+        },
+        {
+          "code": "not_said",
+          "kn": "ಹೇಳಲು ಇಷ್ಟವಿಲ್ಲ",
+          "en": "Not said"
+        }
+      ]
+    },
+    {
+      "code": "house_ownership",
+      "mandatory": false,
+      "label": {
+        "kn": "ಸ್ವಂತ ಮನೆಯೇ, ಬಾಡಿಗೆ ಮನೆಯೇ?",
+        "en": "Own or rented house"
+      },
+      "options": [
+        {
+          "code": "own",
+          "kn": "ಸ್ವಂತ ಮನೆ",
+          "en": "Own house"
+        },
+        {
+          "code": "rented",
+          "kn": "ಬಾಡಿಗೆ ಮನೆ",
+          "en": "Rented house"
+        }
+      ]
+    },
+    {
+      "code": "house_type",
+      "mandatory": false,
+      "label": {
+        "kn": "ಮನೆಯ ವಿಧ",
+        "en": "Type of house"
+      },
+      "options": [
+        {
+          "code": "pucca",
+          "kn": "ಪಕ್ಕಾ: ಇಟ್ಟಿಗೆ ಅಥವಾ ಸಿಮೆಂಟ್",
+          "en": "Pucca: brick or cement"
+        },
+        {
+          "code": "semi_pucca",
+          "kn": "ಅರೆ ಪಕ್ಕಾ",
+          "en": "Partly pucca"
+        },
+        {
+          "code": "kutcha",
+          "kn": "ಕಚ್ಚಾ: ಮಣ್ಣು ಅಥವಾ ಗುಡಿಸಲು",
+          "en": "Kutcha: mud or thatch"
+        }
+      ]
+    },
+    {
+      "code": "land",
+      "mandatory": false,
+      "label": {
+        "kn": "ಕುಟುಂಬದ ಕೃಷಿ ಭೂಮಿ",
+        "en": "Farm land of the family"
+      },
+      "options": [
+        {
+          "code": "none",
+          "kn": "ಭೂಮಿ ಇಲ್ಲ",
+          "en": "No land"
+        },
+        {
+          "code": "upto_1_acre",
+          "kn": "1 ಎಕರೆವರೆಗೆ",
+          "en": "Up to 1 acre"
+        },
+        {
+          "code": "upto_2_acres",
+          "kn": "1 ರಿಂದ 2 ಎಕರೆ",
+          "en": "1 to 2 acres"
+        },
+        {
+          "code": "upto_5_acres",
+          "kn": "2 ರಿಂದ 5 ಎಕರೆ",
+          "en": "2 to 5 acres"
+        },
+        {
+          "code": "upto_10_acres",
+          "kn": "5 ರಿಂದ 10 ಎಕರೆ",
+          "en": "5 to 10 acres"
+        },
+        {
+          "code": "above_10_acres",
+          "kn": "10 ಎಕರೆಗಿಂತ ಹೆಚ್ಚು",
+          "en": "More than 10 acres"
+        }
+      ]
+    }
+  ]
+}
