@@ -243,27 +243,29 @@ describe('the driver, with a phone that is played', () => {
     expect(stdout).toContain(`look: ${real.length * 2} of ${real.length * 2} pages shown, 0 wrong`);
     expect(status).toBe(0);
     const names = PROFILES.look.shots(PAGES).map((shot) => `${nameOf(shot)}.png`);
-    // By `fake-pages.mjs` one page has two pictures more, one never ends, and one gets stuck.
+    // By `fake-pages.mjs` one page has two pictures more, one never ends, one gets stuck, and one
+    // moves past a part of itself.
     const more = (screen: string, last: number) =>
       Array.from(
         { length: last - 1 },
         (_, at) => `${screen}.ready.default.kn.light.extraLarge.200.${at + 2}.png`,
       );
     names.push(...more('gallery-foundations', 3), ...more('gallery-picker', 11));
-    names.push(...more('gallery-records', 2));
+    names.push(...more('gallery-records', 2), ...more('gallery-states', 3));
     expect(readdirSync(path.join(folder, 'look')).sort()).toEqual(names.sort());
     expect(stdout).toContain(
       [
-        'look: 3 pages go on below the display, in 13 pictures',
-        'look: 2 pages were not seen to their end',
-        '- gallery-picker.ready.default.kn.light.extraLarge.200: 10 more picture(s)',
-        '- gallery-records.ready.default.kn.light.extraLarge.200: 1 more picture(s)',
+        'look: 4 pages go on below the display, in 15 pictures',
+        'look: 3 pages were not seen whole',
+        '- gallery-picker.ready.default.kn.light.extraLarge.200: 10 more picture(s), the end in none',
+        '- gallery-records.ready.default.kn.light.extraLarge.200: 1 more picture(s), the end in none',
+        '- gallery-states.ready.default.kn.light.extraLarge.200: 2 more picture(s), a gap before .2',
         '',
       ].join('\n'),
     );
     // A page that ends on the display is not touched.
     const moves = told.filter((line) => line.startsWith('input motionevent'));
-    expect(moves).toHaveLength(3 + 10 + 2);
+    expect(moves).toHaveLength(3 + 10 + 2 + 3);
     expect(told.slice(0, 2)).toEqual(['wm size 540x3840', 'wm density 240']);
     expect(told.filter((line) => line.includes('font_scale'))).toEqual([
       'settings put system font_scale 1.0',

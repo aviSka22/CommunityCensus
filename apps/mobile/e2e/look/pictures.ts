@@ -80,16 +80,39 @@ export function readPicture(png: Buffer): Greys {
 const rowOf = ({ width, pixels }: Greys, y: number) =>
   pixels.subarray(y * width, y * width + Math.round(width * 0.95));
 
+const isSame = (before: Greys, was: number, now: Greys, is: number) =>
+  Buffer.compare(rowOf(before, was), rowOf(now, is)) === 0;
+
 /**
  * Whether the page stands elsewhere than in the picture before. Then most rows with words differ.
  * A few that do are something small that changed where it stood, as the phone's clock does.
  */
 export function hasMoved(before: Greys, now: Greys): boolean {
   let others = 0;
-  for (let y = 0; y < now.height; y += 1) {
-    if (Buffer.compare(rowOf(before, y), rowOf(now, y)) !== 0) others += 1;
-  }
+  for (let y = 0; y < now.height; y += 1) if (!isSame(before, y, now, y)) others += 1;
   return others > now.height * 0.05;
+}
+
+/** So high are the edges above and below, with the phone's own clock and its line for gestures. */
+const EDGE = 0.1;
+
+/**
+ * How many rows the page moved up by. The bars around it stay, so it stands where the two pictures
+ * differ, and all that both of them show of it is the same. Null where that is less than an edge:
+ * then the page may have moved past something that is in neither. Two things that look alike, as
+ * the same answers of two people do, are no proof, so it has to be all of it.
+ */
+export function movedUp(before: Greys, now: Greys): number | null {
+  const edge = Math.round(now.height * EDGE);
+  let [top, end] = [edge, now.height - edge];
+  while (top < end && isSame(before, top, now, top)) top += 1;
+  while (end > top && isSame(before, end - 1, now, end - 1)) end -= 1;
+  for (let by = 1; by <= end - top - edge; by += 1) {
+    let y = top;
+    while (y + by < end && isSame(before, y + by, now, y)) y += 1;
+    if (y + by === end) return by;
+  }
+  return null;
 }
 
 /** Rows without anything, one below the other, that leave room for the tip of a finger. */

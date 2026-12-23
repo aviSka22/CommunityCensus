@@ -17,6 +17,8 @@ const LONGER = {
   // It moves once, and then something on it keeps the finger.
   'gallery-records': { below: 4000, keepsFrom: 2000 },
   'gallery-picker': { below: 3000, hasNoEnd: true },
+  // It goes on by itself, whatever the finger does.
+  'gallery-states': { below: 4500, slides: 2000 },
 };
 
 /** `file` keeps the page that is open. Gives how many points of it the app finds below, or 0. */
@@ -29,13 +31,24 @@ export function openLonger(file, page) {
 
 const openPage = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
 
+/**
+ * How far a page runs on when the finger has gone. An Android phone looks at its last moves, and
+ * not at a rest after them. Only one more move makes it forget those before the rest.
+ */
+function runsOn(command) {
+  const moves = command.split('sleep').findLast((part) => part.includes('MOVE'));
+  const ways = [...moves.matchAll(/MOVE \d+ (\d+)/g)].map(([, y]) => Number(y));
+  return 2 * (ways[0] - ways.at(-1));
+}
+
 /** A finger moves the page that is open, by the commands of one line. */
 export function moveLonger(file, command) {
   const page = openPage(file);
   const ways = [...command.matchAll(/motionevent (\w+) \d+ (\d+)/g)].map(([, , y]) => Number(y));
   const begins = ways[0] + page.at;
   if (page.at >= page.keepsFrom || (begins >= FIELD[0] && begins < FIELD[1])) return;
-  const at = page.at + ways[0] - ways.at(-1) - SLOP;
+  const own = runsOn(command) + (page.slides ?? 0);
+  const at = page.at + ways[0] - ways.at(-1) - SLOP + own;
   writeFileSync(
     file,
     JSON.stringify({ ...page, at: page.hasNoEnd ? at : Math.min(at, page.below) }),

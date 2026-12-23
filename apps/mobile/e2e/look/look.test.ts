@@ -8,6 +8,7 @@ import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import {
   hasMoved,
   linesOf,
+  movedUp,
   picturesIn,
   readPicture,
   rowForFinger,
@@ -110,9 +111,10 @@ describe('a picture for the look', () => {
 
 describe('two pictures of one page', () => {
   const [width, height] = [100, 400];
-  /** Lines of words with eight empty rows between them, and what `paint` puts on top. */
+  /** Lines of words, each of its own length, with eight empty rows between them, and `paint`. */
   function seen(at = 0, paint = (_x: number, _y: number): number | null => null) {
-    const words = (x: number, y: number) => (y % 20 < 12 && x > 5 && x < 60 + (y % 7) ? 0 : 15);
+    const end = (y: number) => 60 + (y % 7) + (Math.floor(y / 20) % 13);
+    const words = (x: number, y: number) => (y % 20 < 12 && x > 5 && x < end(y) ? 0 : 15);
     const pixels = Uint8Array.from({ length: width * height }, (_, index) => {
       const [x, y] = [index % width, Math.floor(index / width)];
       return paint(x, y) ?? words(x, y + at);
@@ -131,6 +133,20 @@ describe('two pictures of one page', () => {
     expect(hasMoved(clock(80), clock(81))).toBe(false);
     const scrollBar = seen(0, (x) => (x > 95 ? 8 : null));
     expect(hasMoved(scrollBar, seen())).toBe(false);
+  });
+
+  it('show how far it moved between its bars, or that they share too little of it to say', () => {
+    /** The answers of a person stand on top, from the row `from`. */
+    const page = (at: number, from = height) =>
+      seen(at, (x, y) => {
+        if (y < 60 || y >= 340) return (x + y) % 16;
+        return y >= from && y < from + 30 ? ((y - from) * x) % 16 : null;
+      });
+    expect(movedUp(page(0), page(3))).toBe(3);
+    expect(movedUp(page(0), page(200))).toBe(200);
+    expect(movedUp(page(0), page(270))).toBeNull();
+    // Somebody else with the same answers, far below, is no proof that nothing stood between them.
+    expect(movedUp(page(0, 310), page(900, 60))).toBeNull();
   });
 
   it('give a finger a row between two things, never one of a text field while there is another', () => {
