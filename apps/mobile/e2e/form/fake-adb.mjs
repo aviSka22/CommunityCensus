@@ -2,7 +2,7 @@
 /** Stands in for `adb`, with the phone of `fake-phone.mjs` behind it. */
 import { rmSync } from 'node:fs';
 
-import { openPage, playLog } from '../fake-log.mjs';
+import { openPage, playLog, sayAgain } from '../fake-log.mjs';
 
 import { fault, keep, phone, save, say, spoken, told } from './fake-phone.mjs';
 
@@ -10,13 +10,13 @@ import { fault, keep, phone, save, say, spoken, told } from './fake-phone.mjs';
 const WRITTEN_MS = 230;
 const [verb, ...rest] = process.argv.slice(2);
 
-/** Everything that the self-check screen reads. */
-function tellAll() {
+/** Everything that the self-check screen reads. A line that begins with `~` is lost on its way. */
+function tellAll(mark = '') {
   say(`timing add_household ${phone.added} 412`);
   say(`timing step ${phone.added * 4} 95`);
   say(`timing save ${phone.added} 63`);
   say(
-    `store ${phone.records} ${phone.records - phone.half} ${phone.form === null ? 'none' : 'review'}`,
+    `${mark}store ${phone.records} ${phone.records - phone.half} ${phone.form === null ? 'none' : 'review'}`,
   );
   say(`check records-newest-flags ${phone.flags}`);
 }
@@ -39,8 +39,11 @@ function open(address) {
       const entered = fault === 'measuring stops' ? 3 : 10;
       phone.records += entered;
       phone.added += entered;
+      // The pages of the form stand there for longer than a silence.
+      sayAgain(spoken);
       say(`check timings-entered ${entered} of 10`);
-      tellAll();
+      tellAll(fault === 'the last word is lost' ? '~' : '');
+      if (fault === 'the last word is lost') sayAgain(spoken);
     }
     return;
   }

@@ -4,6 +4,7 @@ import type { Collection, Mark } from '@/services/collection';
 import { appForm } from '@/services/collection/app-form';
 
 import { FAMILY_OF_FIVE } from '../fill/fill-form';
+import { numberAsked } from '../to-driver';
 
 import { enterAll } from './enter-households';
 import type { Action } from './sections';
@@ -60,7 +61,7 @@ export const measureForm: Action = {
       // The form stands before this screen as long as it runs.
       isStillThere: () => true,
     });
-    if (hasBegun) router.navigate('/self-check');
+    if (hasBegun) router.navigate({ pathname: '/self-check', params: numberAsked() });
     return lines;
   },
 };

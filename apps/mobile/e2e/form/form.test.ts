@@ -449,6 +449,15 @@ describe('the driver, with a phone that is played', () => {
     expect(stdout).toContain(`\n- ${link}\n`);
   }, 60_000);
 
+  it('hears what was measured when the screen says it again, and tells of it', () => {
+    const { status, summary, stdout } = run(['measure-form'], 'the last word is lost');
+    expect(summary).toContain('| add_household | 10 | 412 |\n| step | 40 | 95 |\n| save | 10 |');
+    expect(status).toBe(0);
+    const late =
+      '1 answers did not come at once\n- org.example.app://self-check?do=measure-form&n=';
+    expect(stdout).toContain(late);
+  }, 60_000);
+
   it('goes on after one that failed', () => {
     const { status, summary } = run(['decline', 'kill-during-save'], 'stores a no');
     expect(summary).toMatch(/- decline .*: FAILED.*\n- kill-during-save .*: 14 kills/);

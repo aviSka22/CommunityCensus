@@ -33,17 +33,17 @@ afterEach(() => jest.restoreAllMocks());
 
 /**
  * The self-check screen on a phone where Anna is signed in, without a network until it gets one.
- * It is opened from Home, or by its link in an app that was closed.
+ * It is opened from Home, or by a link in an app that was closed.
  */
-async function openCheck(from: 'home' | 'link' = 'home') {
+async function openCheck(link?: string) {
   const phone = await signInOn(new Phone(), ANNA, undefined, { device_id: ANNA });
   const server = new FakeServer();
   for (const member of [ANNA, BINA]) {
     server.sessions.set(`cca_${member}`, member);
     server.credentials.set(`ccu_${member}`, member);
   }
-  await openApp(phone, from === 'home' ? '/' : '/self-check', server.keys);
-  if (from === 'home') await act(() => router.navigate('/self-check'));
+  await openApp(phone, link ?? '/', server.keys);
+  if (link === undefined) await act(() => router.navigate('/self-check'));
   await until('check-receipts-verify');
   return { phone, server };
 }
@@ -142,34 +142,49 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
   expect(answersIn(everythingSaid())).toEqual([]);
 }, 120_000);
 
-it('times the form ten times over with its pages drawn, and shows the middle of each', async () => {
-  // As the driver opens it.
-  await openCheck('link');
-  await press('do-measure-form');
-  const steps = ['meeting', 'consent', 'place', 'household', 'members', 'respondent', 'review'];
-  // Saved goes away as soon as it was timed.
-  const one = [...steps.map((page) => `step-${page}`), 'home'];
-  const inSight = () => one.find((page) => screen.queryByTestId(page) !== null);
-  const drawn: string[] = [];
-  while (screen.queryByTestId('check-receipts-verify') === null || drawn.length === 0) {
-    await rest();
-    const page = inSight();
-    if (page !== undefined && page !== drawn.at(-1)) drawn.push(page);
-  }
-  expect(drawn).toEqual(Array.from({ length: 10 }, () => one).flat());
+it.each([
+  ['its button', '/self-check'],
+  ['the address that the driver opens', '/self-check?do=measure-form&n=17'],
+])(
+  'times the form ten times over with its pages drawn, and shows the middle of each, after %s',
+  async (_way, link) => {
+    await openCheck(link);
+    const isDriven = link.includes('do=');
+    if (!isDriven) await press('do-measure-form');
+    const steps = ['meeting', 'consent', 'place', 'household', 'members', 'respondent', 'review'];
+    // Saved goes away as soon as it was timed.
+    const one = [...steps.map((page) => `step-${page}`), 'home'];
+    const inSight = () => one.find((page) => screen.queryByTestId(page) !== null);
+    const drawn: string[] = [];
+    while (screen.queryByTestId('check-receipts-verify') === null || drawn.length === 0) {
+      await rest();
+      const page = inSight();
+      if (page !== undefined && page !== drawn.at(-1)) drawn.push(page);
+    }
+    expect(drawn).toEqual(Array.from({ length: 10 }, () => one).flat());
 
-  const { add_household: added, step, save } = running.collection.timing.taken();
-  expect([added.length, step.length, save.length]).toEqual([10, 60, 10]);
-  const ofTheLastTen = expect.stringMatching(/^\d+ ms \(10\)$/) as string;
-  expect(said('timings')).toMatchObject({
-    ...{ add_household: ofTheLastTen, step: ofTheLastTen, save: ofTheLastTen },
-  });
-  expect(said('records')).toMatchObject({ all: '10', verified: '10 of 10', drafts: 'none' });
-  // The driver waits for this line, and reads the times that come after it.
-  const end = told.indexOf('check timings-entered 10 of 10');
-  expect(told.slice(0, end)).not.toContainEqual(expect.stringMatching(/^timing save 10 /));
-  expect(told.slice(end)).toContainEqual(expect.stringMatching(/^timing save 10 \d+$/));
-}, 120_000);
+    const { add_household: added, step, save } = running.collection.timing.taken();
+    expect([added.length, step.length, save.length]).toEqual([10, 60, 10]);
+    const ofTheLastTen = expect.stringMatching(/^\d+ ms \(10\)$/) as string;
+    expect(said('timings')).toMatchObject({
+      ...{ add_household: ofTheLastTen, step: ofTheLastTen, save: ofTheLastTen },
+    });
+    expect(said('records')).toMatchObject({ all: '10', verified: '10 of 10', drafts: 'none' });
+    // The driver waits for this line, and reads the times that come after it.
+    const end = told.indexOf('check timings-entered 10 of 10');
+    expect(told.slice(0, end)).not.toContainEqual(expect.stringMatching(/^timing save 10 /));
+    expect(told.slice(end)).toContainEqual(expect.stringMatching(/^timing save 10 \d+$/));
+
+    // A line may be lost on its way to the driver. So after a silence all of it is said again, from
+    // the address on, though the form has stood before the screen meanwhile.
+    const once = told.filter((line) => !line.startsWith('again '));
+    expect(once.includes('opened 17')).toBe(isDriven);
+    told.length = 0;
+    await act(() => jest.advanceTimersByTimeAsync(5000));
+    expect(told).toEqual(isDriven ? once.map((line) => `again ${line}`) : []);
+  },
+  120_000,
+);
 
 it('says how many the server held, and how many receipts failed a check', async () => {
   const { phone, server } = await openCheck();

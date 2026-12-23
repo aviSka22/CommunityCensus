@@ -4,8 +4,11 @@ import { useEffect } from 'react';
 /** Well within the ten seconds after which the driver of the pictures looks what became of a page. */
 const SILENT_MS = 5000;
 
-/** All of it since a driver opened the page. Null where nobody waits for an answer. */
-let said: string[] | null = null;
+/**
+ * The number of the address that a driver opened, and all that was said since. Null where nobody
+ * waits for an answer.
+ */
+let asked: { readonly n: string; readonly said: string[] } | null = null;
 let silence: ReturnType<typeof setTimeout> | undefined;
 
 // eslint-disable-next-line no-console
@@ -21,25 +24,30 @@ const write = (line: string) => console.info(line);
  */
 export function tellDriver(line: string): void {
   write(line);
-  if (said === null) return;
-  said.push(line);
+  if (asked === null) return;
+  asked.said.push(line);
   clearTimeout(silence);
   silence = setTimeout(sayAgain, SILENT_MS);
 }
 
 function sayAgain(): void {
-  said?.forEach((line) => write(`again ${line}`));
+  asked?.said.forEach((line) => write(`again ${line}`));
 }
 
 /**
  * The first word of a page is the number of the address that opened it, `&n=17`. What a page says
- * counts for its driver from there on (`e2e/adb.ts`).
+ * counts for its driver from there on (`e2e/adb.ts`). A page that comes back under the same number
+ * goes on with what was said.
  */
 export function useOpened(): void {
   const { n } = useLocalSearchParams<{ n?: string }>();
   useEffect(() => {
+    if (n === asked?.n) return;
     clearTimeout(silence);
-    said = n === undefined ? null : [];
+    asked = n === undefined ? null : { n, said: [] };
     if (n !== undefined) tellDriver(`opened ${n}`);
   }, [n]);
 }
+
+/** For the address of a page that leaves itself and comes back: its driver still waits. */
+export const numberAsked = () => ({ n: asked?.n });
