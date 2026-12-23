@@ -4,7 +4,7 @@
  */
 export const BUNDLED = {
   versionNo: 1,
-  hash: '294e874082f87ebbc2b32299a73d64fecc30901c24aab337e87ba5b9e54c9a4e',
+  hash: '50587b50b2c2d92f668aaf96bfe41bb40e447d7b95a86c07c3553ada519333fd',
   text: `{
   "format": 1,
   "version_no": 1,
@@ -243,7 +243,7 @@ export const BUNDLED = {
       "mandatory": true,
       "label": {"kn": "ಈಗ ಎಲ್ಲಿ ವಾಸಿಸುತ್ತಿದ್ದಾರೆ?", "en": "Where does this person live now?"},
       "options": [
-        {"code": "here", "kn": "ಇಲ್ಲೇ, ಕುಟುಂಬದೊಂದಿಗೆ", "en": "Here, with the family"},
+        {"code": "here", "kn": "ಇಲ್ಲೇ, ಕುಟುಂಬದ ಜೊತೆ", "en": "Here, with the family"},
         {"code": "elsewhere_karnataka", "kn": "ಕರ್ನಾಟಕದಲ್ಲೇ, ಬೇರೆ ಊರಿನಲ್ಲಿ", "en": "Elsewhere in Karnataka"},
         {"code": "outside_karnataka", "kn": "ಕರ್ನಾಟಕದ ಹೊರಗೆ", "en": "Outside Karnataka"}
       ]

@@ -258,7 +258,7 @@
       "mandatory": true,
       "label": {"kn": "ಈಗ ಎಲ್ಲಿ ವಾಸಿಸುತ್ತಿದ್ದಾರೆ?", "en": "Where does this person live now?"},
       "options": [
-        {"code": "here", "kn": "ಇಲ್ಲೇ, ಕುಟುಂಬದೊಂದಿಗೆ", "en": "Here, with the family"},
+        {"code": "here", "kn": "ಇಲ್ಲೇ, ಕುಟುಂಬದ ಜೊತೆ", "en": "Here, with the family"},
         {"code": "elsewhere_karnataka", "kn": "ಕರ್ನಾಟಕದಲ್ಲೇ, ಬೇರೆ ಊರಿನಲ್ಲಿ", "en": "Elsewhere in Karnataka"},
         {"code": "outside_karnataka", "kn": "ಕರ್ನಾಟಕದ ಹೊರಗೆ", "en": "Outside Karnataka"}
       ]
