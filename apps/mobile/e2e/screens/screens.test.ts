@@ -228,12 +228,13 @@ describe('the driver, with a phone that is played', () => {
     );
   }, 60_000);
 
-  it('fails when a page does not show', () => {
+  it('fails when a page does not show, and prints what the page itself says', () => {
     const page = 'gallery-entry.ready.default.kn.light.normal.100';
-    const { status, stdout } = run('look', page);
+    const { status, stdout, stderr } = run('look', page);
     expect(status).toBe(1);
     expect(stdout).toContain(`${real.length * 2 - 1} of ${real.length * 2} pages shown, 1 wrong`);
     expect(stdout).toContain(`${page}: did not show`);
+    expect(stderr).toContain(`\nopened ${page}\nrestless ${page} 300 0 0 0\n`);
   }, 60_000);
 
   it('gives up when the app is gone, and fails', () => {

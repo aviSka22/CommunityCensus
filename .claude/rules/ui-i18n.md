@@ -85,3 +85,4 @@ Every screen, before its stage is TESTED:
 - The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses a planted fault (`planted` in `pages.ts` says what it has to count).
 - A form file in `data/reference/forms/` has its pages by itself: every step with everything asked, and all its lists, on the Form preview (S11). They are drawn at 320 wide too, in both languages.
 - The session's look uses the pictures of the profile `look`: Kannada, Light, at Normal and at 200 percent, to the end of the page.
+- For a page that did not show the driver prints the end of the phone's log: without an `opened` line the address never reached the page; a `restless` line says how often its texts, controls and columns changed, and how many went.
