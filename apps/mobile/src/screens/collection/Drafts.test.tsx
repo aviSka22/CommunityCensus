@@ -1,8 +1,9 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { StyleSheet, type TextStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { draw, keptOn, newPhone, press, setFault } from '@/dev/form-on-phone';
-import type { Cell } from '@/dev/render';
+import { scalePhone, type Cell } from '@/dev/render';
 import { appOn, familyOf, fillUpTo, THERE } from '@/services/collection/testing';
 import { find } from '@/services/places';
 
@@ -94,6 +95,16 @@ describe('the unfinished households', () => {
     ]);
     // One main button, and it says what it does.
     expect(screen.getByTestId('start-new')).toHaveAccessibleName('Start new');
+  });
+
+  it('have a name that is as large as a label at 200 percent, where a long one would break', async () => {
+    await openList({ textSize: 'extraLarge' });
+    const sizeOf = (words: string) =>
+      (StyleSheet.flatten(screen.getByText(words).props['style']) as TextStyle).fontSize ?? 0;
+    const village = 'Sample village 1';
+    expect(sizeOf(HEAD)).toBeGreaterThan(sizeOf(village));
+    await act(() => scalePhone(2));
+    expect(sizeOf(HEAD)).toBe(sizeOf(village));
   });
 
   it('are told apart by whoever only hears the names of their buttons', async () => {

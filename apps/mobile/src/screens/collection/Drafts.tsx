@@ -12,6 +12,7 @@ import { Card } from '@/design-system/components/structure/Card';
 import { Dialog } from '@/design-system/components/structure/Dialog';
 import type { IconName } from '@/design-system/icons/paths';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
+import { useAppearance } from '@/design-system/theme/appearance';
 import { space, type TextTone } from '@/design-system/tokens';
 import { useFormat, useLanguage, useSpoken, type Words } from '@/i18n';
 import type { DraftLine } from '@/services/collection';
@@ -77,6 +78,7 @@ interface DraftCardProps {
 }
 function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
   const { headName, place, changedAt, step, isOld, canOpen, canDiscard } = draft;
+  const { stacks } = useAppearance();
   const language = useLanguage();
   const format = useFormat();
   const spoken = useSpoken();
@@ -86,7 +88,8 @@ function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
     <Card testID={`draft-${number}`}>
       <AppText
         words={headName === null ? 'drafts.no_name' : { text: headName }}
-        role="heading"
+        // At 200 percent a long name would be broken in two on the smallest phone.
+        role={stacks ? 'labelStrong' : 'heading'}
         header
       />
       {village === '' ? null : <AppText words={{ text: village }} />}
