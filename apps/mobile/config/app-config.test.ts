@@ -12,6 +12,7 @@ import {
   readBuildNumber,
   readHasCipher,
   readVariant,
+  STORE_URL,
   VARIANTS,
   type Variant,
 } from './identity';
@@ -34,6 +35,7 @@ interface ResolvedConfig extends Record<string, unknown> {
   ios: { bundleIdentifier: string; buildNumber: string };
   extra: {
     apiBaseUrl: string;
+    storeUrl: string;
     receiptKeys: unknown;
     testPage?: string;
     router: Record<string, unknown>;
@@ -245,6 +247,11 @@ describe('what a build may talk to', () => {
       expect(IDENTITY[variant].apiBaseUrl).toMatch(/^https:/);
       expect(resolved[variant].extra.apiBaseUrl).toBe(IDENTITY[variant].apiBaseUrl);
     }
+  });
+
+  it('says where a newer app is found, until the server has said it', () => {
+    expect(STORE_URL).toMatch(/^https:/);
+    for (const variant of VARIANTS) expect(resolved[variant].extra.storeUrl).toBe(STORE_URL);
   });
 
   it('is another server in a test build only, and never the real app', () => {

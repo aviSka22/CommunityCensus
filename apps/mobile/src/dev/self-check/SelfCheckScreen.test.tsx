@@ -43,10 +43,10 @@ const formOf = (versionNo: number, status: StoredVersion['status'], text: string
 });
 const newerFormat = formText(3).replace('"format": 1', '"format": 2');
 
-const apiBaseUrl = 'https://api.test.example.org';
+const addresses = { apiBaseUrl: 'https://api.test.example.org', storeUrl: '' };
 const KEY_ID = testKeys[0]?.key_id ?? 'no key';
 const ONE: World = {
-  info: { variant: 'preview', version: '0.1.0', buildNumber: '7', apiBaseUrl },
+  info: { variant: 'preview', version: '0.1.0', buildNumber: '7', ...addresses },
   keys: [KEY_ID],
   // The first of the eleven is too old to count, so the middle is 2050 and not 2000.
   open: [100, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500],
@@ -72,7 +72,7 @@ const ONE: World = {
   places: { listId: 'synthetic-1', version: 1, count: 30_294 },
 };
 const ANOTHER: World = {
-  info: { variant: 'development', version: '0.2.0', buildNumber: '8', apiBaseUrl },
+  info: { variant: 'development', version: '0.2.0', buildNumber: '8', ...addresses },
   keys: [],
   open: [],
   taken: { add_household: [], step: [120], save: [80, 90] },

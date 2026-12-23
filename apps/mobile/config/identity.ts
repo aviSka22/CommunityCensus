@@ -8,6 +8,12 @@ export const APP_NAME = 'Community Census';
 export const APP_SLUG = 'communitycensus';
 const BASE_ID = 'org.example.communitycensus';
 
+/**
+ * Where a newer app is found, until the server has said it (S29). A placeholder like the ID above:
+ * the stores name an app by its permanent ID.
+ */
+export const STORE_URL = 'https://example.org/communitycensus';
+
 export const VARIANTS = ['development', 'preview', 'production'] as const;
 export type Variant = (typeof VARIANTS)[number];
 
