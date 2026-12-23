@@ -9,7 +9,10 @@ import pytest
 from sqlalchemy import Engine, Row, text
 
 from app.core.actor import Actor, acting_as
+from app.core.areas import loader
 from app.core.db import transaction
+from app.core.place_files import IN_THIS_REPOSITORY, in_folder, read_places
+from app.modules.forms import location_rules
 from app.modules.forms import publish as change
 from app.modules.forms.review import Review
 from app.modules.forms.validate import CheckedForm
@@ -18,6 +21,7 @@ from tests.forms.samples import VERSION_1
 OPERATOR = Actor("technical", label="synthetic.operator")
 NOW = datetime(2027, 1, 18, 6, 30, tzinfo=UTC)
 NOTHING_READ = Review({}, {})
+STATE_AND_DISTRICTS = read_places(in_folder(IN_THIS_REPOSITORY))
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +67,19 @@ class Forms:
         with acting_as(OPERATOR), transaction(self.engine) as db:
             return change.withdraw(db, number, now=self.now)
 
+    def load_places(self) -> None:
+        """The state with its districts and taluks, which a location rule names."""
+        with acting_as(OPERATOR), transaction(self.engine) as db:
+            loader.load_base(db, STATE_AND_DISTRICTS, live=self.live)
+
+    def first_location_rule(self) -> list[location_rules.Change]:
+        with acting_as(OPERATOR), transaction(self.engine) as db:
+            return location_rules.load_base(db, now=self.now)
+
+    def apply_rules(self, file: bytes) -> list[location_rules.Change]:
+        with acting_as(OPERATOR), transaction(self.engine) as db:
+            return location_rules.apply(db, file, now=self.now)
+
     def rows(self, query: str, **given: object) -> list[Row[Any]]:
         with transaction(self.engine) as db:
             return list(db.execute(text(query), given).all())
@@ -78,7 +95,7 @@ class Forms:
 
 @pytest.fixture
 def forms(engine: Engine) -> Forms:
-    """On a server that is not live, with no form yet."""
+    """On a server that is not live, with no form and no place yet."""
     return Forms(engine)
 
 

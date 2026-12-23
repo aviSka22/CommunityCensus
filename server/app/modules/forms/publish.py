@@ -25,7 +25,7 @@ from app.modules.forms.validate import CheckedForm, Finding, check_file, read_fo
 type Status = Literal["testing", "published", "withdrawn"]
 type Refusal = Literal[
     "unknown_version", "already_published", "already_withdrawn", "start_too_soon", "last_usable",
-    "unknown_member",
+    "unknown_member", "places_missing",
 ]  # fmt: skip
 
 REFUSALS: Mapping[Refusal, str] = {
@@ -37,6 +37,8 @@ REFUSALS: Mapping[Refusal, str] = {
     "start_too_soon": "phones that are offline must get the version before it starts",
     "last_usable": "no other version is in use, so nobody could begin a form",
     "unknown_member": "there is no member with this ID",
+    "places_missing": "this server does not have the state and its districts yet. Load the places"
+    " first",
 }
 
 # On live a phone that is offline for two days still gets the version before it starts.
@@ -310,7 +312,7 @@ def _add(
             "changes_core": checked.changes_core,
             "added": len(form.added),
             "now": now,
-            "by": _name_of_actor(),
+            "by": name_of_actor(),
         },
     )
     _put_parts(db, form)
@@ -370,7 +372,7 @@ def _of_option(option: Option, version_no: int) -> dict[str, object]:
 def _change(
     db: Session, change: TextClause, version: Version, action: str, now: datetime, **given: object
 ) -> Version:
-    values = {"version_no": version.number, "now": now, "by": _name_of_actor(), **given}
+    values = {"version_no": version.number, "now": now, "by": name_of_actor(), **given}
     db.execute(change, values)
     audit.write(db, action, detail={"version": version.number, "hash": version.hash})
     return replace(_version(db, version.number), changed=True)
@@ -390,7 +392,7 @@ def _find(db: Session, which: TextClause, **given: object) -> Version | None:
     return Version(row.version_no, row.status, row.starts_at, row.definition_hash, changed=False)
 
 
-def _name_of_actor() -> str:
+def name_of_actor() -> str:
     """As the audit trail names an actor: a technical person by account name, a member by ID."""
     actor = current_actor()
     return actor.label or f"{actor.type}:{actor.id}"

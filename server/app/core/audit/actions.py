@@ -79,6 +79,7 @@ _ACTIONS = (
     Action("device.bound"),
     Action("device.credential_issued"),
     Action("device.replaced"),
+    Action("form.location_rule_changed", {"rule": Kind.CODE, "hash": Kind.PUBLIC_HASH}),
     Action("form.test_group_changed", {"in_group": Kind.FLAG}),
     Action(
         "form.version_loaded",
