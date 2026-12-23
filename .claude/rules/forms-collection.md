@@ -83,7 +83,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - The draft holds the rule, the best reading and the state (`putLocation`). Behind the Place page the rule stays as it was, whatever the server sends.
 - `finalLocation` alone turns that into what the record says: the reading, or `rule_off`, `no_reading` or `permission_refused`; `met_elsewhere` under every rule; and under Required the reason that the member chose, `no_signal_indoors`, `permission_refused` or `entered_later`, with the flag `location_missing`. The server compares none of it with the rule, so a change is proven on the phone.
 - The system asks once, behind the page Why we ask for location (stage `explaining`), and nobody where every rule is Off.
-- A change of a saved household keeps the location of its record and never looks (S16).
+- A change of a saved household keeps the location of its record (`savedLocation`) and never looks (S16).
 - In tests `FakeLocation` is the phone. `appOn` stands under Off until a test sets `world.rules`, and `openForm` until it is given a `rule`.
 
 **A family that may be counted already (S15).** What is found is asked about on a page of its own (stage `duplicate`), after Next on the household questions and before Save writes; `duplicates.ts` of the flow says when.

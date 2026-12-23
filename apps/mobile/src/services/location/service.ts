@@ -1,4 +1,10 @@
-import type { DraftLocation, Location, Reading, YesOrNo } from '@/services/record-store/types';
+import type {
+  DraftLocation,
+  Location,
+  Reading,
+  RecordContent,
+  YesOrNo,
+} from '@/services/record-store/types';
 import type { Clock } from '@/storage/ports';
 
 /** A place as the phone gives it. */
@@ -128,4 +134,22 @@ export function finalLocation({ atHome, location }: Looked): FinalLocation | nul
   if (rule !== 'required')
     return without(state === 'refused' ? 'permission_refused' : 'no_reading');
   return why === undefined ? null : without(why, 'location_missing');
+}
+
+/**
+ * What the draft holds while a saved household is changed (S16). Nobody looks again then, so the
+ * next record says the same of the location as this one.
+ */
+export function savedLocation({
+  location,
+  flags,
+}: Pick<RecordContent, 'location' | 'flags'>): DraftLocation | null {
+  if (!('reason' in location)) return { rule: 'try', reading: location, state: 'found' };
+  const { reason } = location;
+  const none = { reading: null, state: 'none' } as const;
+  if (reason === 'met_elsewhere') return null;
+  if (reason === 'rule_off') return { rule: 'off', ...none };
+  if (reason === 'no_reading') return { rule: 'try', ...none };
+  if (flags.includes('location_missing')) return { rule: 'required', ...none, why: reason };
+  return { rule: 'try', reading: null, state: 'refused' };
 }

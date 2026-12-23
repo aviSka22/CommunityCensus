@@ -1,7 +1,7 @@
 /** @jest-environment node */
-import type { DraftLocation, Reading } from '@/services/record-store/types';
+import type { DraftLocation, Reading, YesOrNo } from '@/services/record-store/types';
 
-import { finalLocation, look, TRY_SECONDS, type Fix, type Found } from './service';
+import { finalLocation, look, savedLocation, TRY_SECONDS, type Fix, type Found } from './service';
 import { FakeLocation, fixOf } from './testing';
 
 const START = new Date('2027-03-08T05:46:03.900Z');
@@ -251,6 +251,23 @@ describe('what the record says', () => {
       location: reading(17),
       flags: [],
     });
+  });
+
+  it('is said again by a change of the household, whatever it was', () => {
+    const reasons = ['no_signal_indoors', 'permission_refused', 'entered_later'] as const;
+    const said: readonly (readonly [YesOrNo, DraftLocation | null])[] = [
+      ['yes', looked(found)],
+      ['yes', looked()],
+      ['yes', looked({ state: 'refused' })],
+      ['yes', looked({ rule: 'off' })],
+      ['yes', null],
+      ['no', null],
+      ...reasons.map((why) => ['yes', looked({ rule: 'required', why })] as const),
+    ];
+    for (const [atHome, location] of said) {
+      const before = finalLocation({ atHome, location })!;
+      expect(finalLocation({ atHome, location: savedLocation(before) })).toEqual(before);
+    }
   });
 
   it('is nothing of a family that is met somewhere else, whatever the draft holds', () => {
