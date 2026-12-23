@@ -2,12 +2,7 @@
 # left unfinished. No other one is open on this phone.
 appId: ${APP_ID}
 ---
-- launchApp:
-    clearState: false
-- extendedWaitUntil:
-    visible:
-      id: 'home'
-    timeout: 60000
+- runFlow: ../form/first-form.yaml
 - runFlow:
     file: ../form/agree.yaml
     env:

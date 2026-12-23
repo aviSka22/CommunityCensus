@@ -173,6 +173,7 @@ describe('a household through the screens', () => {
       nextYear: 2027,
     };
     const all = [
+      flow('first-form'),
       flow('decline', { COUNT: '1' }),
       flow('refuse', levelsOf(first.place, TEXTS)),
       flow('holds', { COUNT: '1' }),
@@ -358,6 +359,14 @@ describe('the driver, with a phone that is played', () => {
     expect(told.slice(0, restart).at(-1)).toMatch(/^cat/);
     expect(told.slice(0, restart).at(-2)).toBe('am force-stop org.example.app');
     expect(told.slice(restart)).toContain('maestro holds 20');
+    // Before the first form of all the app explains the location, and at no other time.
+    const flows = told.filter((line) => line.startsWith('maestro '));
+    expect(flows.slice(0, 3)).toEqual([
+      'maestro first-form',
+      'maestro offline',
+      expect.stringMatching(/^maestro agree /),
+    ]);
+    expect(started(told, 'first-form')).toHaveLength(1);
     expect(started(told, 'save')).toHaveLength(26);
     // Maestro is ended after half an hour, and twenty households take as long.
     const runs = [1, 2].map((one) =>

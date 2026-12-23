@@ -540,6 +540,29 @@ describe('leaving and coming back', () => {
   });
 });
 
+describe('a phone that was never asked where it is', () => {
+  it('says why before the system asks, goes Home by Back, and says it no second time', async () => {
+    const phone = await signInOn(new Phone(), ANNA_ID, undefined, { device_id: ANNA_ID });
+    phone.location.isAsked = false;
+    const { app } = await openHome(phone);
+    await press('add-household');
+    expect(app.getPathname()).toBe('/household');
+    expect(screen.getByTestId('why-location')).toBeOnTheScreen();
+    // The page has no Back of its own. The phone's leads around no question: it leads Home.
+    await act(() => router.back());
+    expect(app.getPathname()).toBe('/');
+    expect(phone.location.wanted).toEqual([]);
+    await press('add-household');
+    await press('why-location-continue');
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    expect(phone.location.wanted).toEqual(['ask']);
+    await press('back');
+    await press('add-household');
+    expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
+    expect(phone.location.wanted).toEqual(['ask']);
+  });
+});
+
 describe('a family that does not agree', () => {
   it('leaves one more in the count of its village, and the member is told so', async () => {
     const { app } = await openHome();

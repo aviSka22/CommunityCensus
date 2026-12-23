@@ -93,8 +93,13 @@ function mustSay(content: RecordContent | undefined, household: Household) {
 }
 
 it('enter households one after another, each as its fixture says', async () => {
-  const { played, run, saved } = await begin();
+  const phone = new Phone();
+  phone.location.isAsked = false;
+  const { played, run, saved, pictures } = await begin(phone);
   played.airplane(true);
+  // The first form of a phone is the only one that says why the app asks for the location.
+  await run([flow('first-form')]);
+  expect(pictures.splice(0)).toEqual(['why-location']);
   const moved = {
     ...TWO,
     place: { ...ONE.place, village_id: TWENTY.at(-1)?.place.village_id ?? '' },
