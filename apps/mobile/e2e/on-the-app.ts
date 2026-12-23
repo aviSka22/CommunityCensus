@@ -91,6 +91,8 @@ export interface PlayedPhone extends Played<Seen> {
   airplane(isOn: boolean): void;
 }
 
+/** The one button of a page with one field: the flows of S05 press it above the open keyboard. */
+const LIFTED: readonly string[] = ['send-code', 'check-code'];
 /** So many rows of a list that is searched stand above the keyboard, on the smallest phone. */
 const ABOVE_THE_KEYBOARD = 2;
 function isFoundFirst(piece: TestInstance): boolean {
@@ -162,7 +164,8 @@ export function phoneWithTheApp(
       const isField = piece.type === 'TextInput';
       if (field !== null && field !== id) {
         // It may lie over any button. A tap beside all of them closes it, and so does another field.
-        if (!isField && isButton(piece) && !isFoundFirst(piece)) {
+        const isAbove = LIFTED.includes(id) || isFoundFirst(piece);
+        if (!isField && isButton(piece) && !isAbove) {
           throw new Error('is tapped with the keyboard open');
         }
         await leave();
