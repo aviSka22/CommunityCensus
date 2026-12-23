@@ -54,6 +54,7 @@ describe('the line of counts', () => {
     expect(screen.getByTestId('probe-broken')).toHaveTextContent('0');
     // The first words are 16 letters long and stood in lines of 10 and 6.
     expect(log.mock.calls).toEqual([
+      ['opened planted'],
       ['broken planted 16 10,6'],
       ['probe planted 0 0 1 0 0'],
       ['probe planted 0 0 0 0 0'],
@@ -71,8 +72,34 @@ describe('the line of counts', () => {
     await fireEvent(screen.getByTestId('planted-text'), 'textLayout', lines('Try again'));
     await act(() => jest.advanceTimersByTime(1000));
     expect(log.mock.calls).toEqual([
+      ['opened planted'],
       ['cut planted needs 100.0x24.0 wide 16.0,16.0,96.0,40.0'],
       ['probe planted 1 0 0 0 0'],
     ]);
+  });
+
+  it('says every 5 seconds of a page that does not come to rest how often it changed', async () => {
+    await renderIn(
+      { language: 'en' },
+      <LayoutProbe page="planted">
+        <AppText words="common.try_again" testID="planted-text" />
+      </LayoutProbe>,
+    );
+    log.mockClear();
+    const change = async (times: number) => {
+      for (let time = 0; time < times; time += 1) {
+        await act(() => jest.advanceTimersByTime(250));
+        await fireEvent(screen.getByTestId('planted-text'), 'textLayout', lines('Try again'));
+      }
+    };
+    await change(19);
+    expect(log).not.toHaveBeenCalled();
+    await change(21);
+    expect(log.mock.calls).toEqual([['restless planted 20 0 0 0'], ['restless planted 40 0 0 0']]);
+    await act(() => jest.advanceTimersByTime(60_000));
+    // It has come to rest, and a change after that is no restlessness.
+    await change(1);
+    expect(log).toHaveBeenLastCalledWith('probe planted 0 0 0 0 0');
+    expect(log).toHaveBeenCalledTimes(3);
   });
 });

@@ -38,12 +38,18 @@ const COUNTS = ['clipped', 'small', 'broken', 'missing', 'astray'] as const;
 /** The page counts as drawn when nothing on it changed for this long. */
 const QUIET_MS = 400;
 
+/** A page that has not come to rest for this long is told of, so that it can be seen why. */
+const RESTLESS_MS = 5000;
+
+/** What can change on a page, in the order in which the counts of a restless one are written. */
+const CHANGES = ['text', 'pressable', 'column', 'gone'] as const;
+
 /** Holds what the texts and pressables of one page reported. */
 class Reports implements Measure {
   private readonly texts = new Map<string, MeasuredText>();
   private readonly pressables = new Map<string, Drawn>();
   private readonly columns = new Map<string, Drawn>();
-  private changed: () => void = () => undefined;
+  private changed: (what: (typeof CHANGES)[number]) => void = () => undefined;
 
   text: Measure['text'] = (id, element, shown, fontSize, { nativeEvent: { lines } }) => {
     this.texts.set(id, {
@@ -52,33 +58,52 @@ class Reports implements Measure {
       lines: lines.map(({ text }) => text),
       needed: textSize(lines, fontSize),
     });
-    this.changed();
+    this.changed('text');
   };
 
   pressable: Measure['pressable'] = (id, element) => {
     this.pressables.set(id, element as unknown as Drawn);
-    this.changed();
+    this.changed('pressable');
   };
 
   column: Measure['column'] = (id, element) => {
     this.columns.set(id, element as unknown as Drawn);
-    this.changed();
+    this.changed('column');
   };
 
   gone: Measure['gone'] = (id) => {
     const known = [this.texts, this.pressables, this.columns];
-    if (known.some((reported) => reported.delete(id))) this.changed();
+    if (known.some((reported) => reported.delete(id))) this.changed('gone');
   };
 
-  /** Null while the page still changes, and the counts once it stands still. */
-  follow(tell: (findings: Findings | null) => void): () => void {
+  /**
+   * Null while the page still changes, and the counts once it stands still. While it does not, it
+   * says from time to time how often each kind of thing changed.
+   */
+  follow(
+    tell: (findings: Findings | null) => void,
+    tellRestless: (changes: readonly number[]) => void,
+  ): () => void {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    this.changed = () => {
+    let restlessFrom = Date.now();
+    const times = { text: 0, pressable: 0, column: 0, gone: 0 };
+    const wait = () => {
       clearTimeout(timer);
       tell(null);
-      timer = setTimeout(() => tell(this.findings()), QUIET_MS);
+      timer = setTimeout(() => {
+        timer = undefined;
+        tell(this.findings());
+      }, QUIET_MS);
     };
-    this.changed();
+    this.changed = (what) => {
+      if (timer === undefined) restlessFrom = Date.now();
+      times[what] += 1;
+      wait();
+      if (Date.now() - restlessFrom < RESTLESS_MS) return;
+      restlessFrom = Date.now();
+      tellRestless(CHANGES.map((change) => times[change]));
+    };
+    wait();
     return () => {
       clearTimeout(timer);
       this.changed = () => undefined;
@@ -115,24 +140,23 @@ export function LayoutProbe({ page, children }: { page: string; children: ReactN
   const [reports] = useState(() => new Reports());
   const [findings, setFindings] = useState<Findings | null>(null);
   // Another page or another cell is measured anew, also where no text of it changed.
-  useEffect(
-    () =>
-      reports.follow((found) => {
+  // The harness waits in the phone's log for the line of counts. It shows the others when a page is
+  // wrong or did not come. They hold no text of the page.
+  useEffect(() => {
+    // eslint-disable-next-line no-console
+    const write = (mark: string, words: string) => console.info(`${mark} ${page} ${words}`.trim());
+    write('opened', '');
+    return reports.follow(
+      (found) => {
         setFindings(found);
         if (found === null) return;
-        // The harness waits for the last of these lines in the phone's log. They hold no text of
-        // the page.
-        const counted = ['probe', page, ...COUNTS.map((count) => found[count])].join(' ');
-        const lines = [
-          ...found.cuts.map((cut) => `cut ${page} ${cut}`),
-          ...found.breaks.map((lengths) => `broken ${page} ${lengths}`),
-          counted,
-        ];
-        // eslint-disable-next-line no-console
-        for (const line of lines) console.info(line);
-      }),
-    [reports, page],
-  );
+        for (const cut of found.cuts) write('cut', cut);
+        for (const lengths of found.breaks) write('broken', lengths);
+        write('probe', COUNTS.map((count) => found[count]).join(' '));
+      },
+      (changes) => write('restless', changes.join(' ')),
+    );
+  }, [reports, page]);
 
   return (
     <View style={styles.fill}>

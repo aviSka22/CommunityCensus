@@ -36,6 +36,8 @@ if (verb === 'shell') {
       const cut = clipped === '0' ? '' : `cut ${page} needs 9.0x9.0 wide\n`;
       const words = broken === '0' ? '' : `broken ${page} 16 10,6\n`;
       appendFileSync(spoken, `${cut}${words}probe ${page} ${instead}\n`);
+    } else if (fault !== 'dead') {
+      appendFileSync(spoken, `opened ${page}\nrestless ${page} 300 0 0 0\n`);
     }
   }
 } else if (verb === 'exec-out') {
