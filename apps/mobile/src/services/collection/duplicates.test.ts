@@ -284,9 +284,10 @@ describe('the same family', () => {
     const [first, second] = await before.store.listRecords();
     await fillUpTo(before, 'review');
     await before.flow.close();
+    const [draft] = await draftsOf(before);
     const { member } = await openStoreOn(phone);
     await copyAsChange(member, first?.id ?? '');
-    await member.database.write((to) => to.run('DELETE FROM draft WHERE base_rev = 0'));
+    await before.store.discardDraft(draft ?? '');
 
     const app = await appOn(phone);
     const { flow, store } = app;
@@ -308,7 +309,7 @@ it('a phone that cannot look at its households says so once, and the form goes o
   const { flow, store } = app;
   await saveOne(app);
   await atHousehold(app);
-  phone.fault = failing(/FROM household_key/);
+  phone.fault = failing(/household_key AS other/);
   await flow.next();
   expect(flow.state()).toMatchObject({
     ...{ stage: 'duplicate', trouble: null },
