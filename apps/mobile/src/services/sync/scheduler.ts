@@ -54,6 +54,8 @@ export interface Scheduler {
 }
 
 export const inWords = (date: Date): string => `${date.toISOString().slice(0, 19)}Z`;
+/** A time to come. Never up to a second too early: the words know of no part of one. */
+const toCome = (time: number): string => inWords(new Date(Math.ceil(time / 1000) * 1000));
 
 interface Moment {
   /** By `elapsed`. */
@@ -71,7 +73,7 @@ export function createScheduler({ clock, chance, act }: SchedulerParts): Schedul
 
   const inFrom = (milliseconds: number): Moment => ({
     at: clock.elapsed() + milliseconds,
-    shown: inWords(new Date(clock.now().getTime() + milliseconds)),
+    shown: toCome(clock.now().getTime() + milliseconds),
   });
   /** The wait for a busy server, while it lasts. */
   const hold = (): Moment | null => (held !== null && clock.elapsed() < held.at ? held : null);
@@ -110,9 +112,9 @@ export function createScheduler({ clock, chance, act }: SchedulerParts): Schedul
     goOnFrom(waited) {
       step = Math.min(waited.step, WAITS.length);
       // How long the app was away, only the phone's clock can say. An end that is too far ahead was
-      // written before that clock went back, and holds nothing.
+      // written before that clock went back, and holds nothing. It was written in whole seconds.
       const left = Date.parse(waited.heldUntil ?? '') - clock.now().getTime();
-      if (!(left > 0 && left <= LONGEST_HOLD_MS)) return;
+      if (!(left > 0 && left < LONGEST_HOLD_MS + 1000)) return;
       held = inFrom(left);
       askedWhileHeld();
     },

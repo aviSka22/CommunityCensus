@@ -177,6 +177,20 @@ describe('a busy server', () => {
     expect(gaps(runs)).toEqual([40, 120]);
   });
 
+  it('is asked no moment too early by the app that is started next', async () => {
+    const before = phone();
+    before.clock.set('2027-03-08T06:00:00.400Z');
+    before.scheduler.failed(3600);
+    const { clock, scheduler, runs, pass } = phone({ fails: false });
+    clock.set('2027-03-08T06:00:00.500Z');
+    scheduler.goOnFrom(before.scheduler.waited());
+    await pass(3599.8);
+    expect(scheduler.isHeld()).toBe(true);
+    await pass(1);
+    expect(scheduler.isHeld()).toBe(false);
+    expect(runs).toHaveLength(1);
+  });
+
   it.each([
     ['is over', '2027-03-08T05:59:00Z'],
     ['was written before the clock went back', '2027-03-09T06:00:00Z'],
