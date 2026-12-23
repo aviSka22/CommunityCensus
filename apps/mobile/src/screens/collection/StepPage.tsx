@@ -44,9 +44,9 @@ const ON_THE_NOTICE = ['consent.not_kept', 'consent.not_kept_safe'] as const;
 const FULL: Readonly<Record<Trouble['at'], Words>> = {
   start: 'space.full_nothing_lost',
   drafts: 'space.full_nothing_lost',
-  discard: 'drafts.not_discarded_safe',
+  discard: 'space.full_nothing_changed',
   answer: 'space.full_earlier',
-  decline: 'declined.not_noted_safe',
+  decline: 'space.full_nothing_changed',
   save: 'space.full_draft',
 };
 

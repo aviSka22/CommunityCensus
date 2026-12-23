@@ -213,14 +213,15 @@ describe('Discard', () => {
     expect(step()).toBe('step-meeting');
   });
 
-  it('says that it could not, and does it when it is tried again', async () => {
+  it.each([
+    ['broken', /^Could not discard this draft\.It is as it was\. Please try again\./],
+    ['full', /^This phone is full\.Nothing was changed\. Free some space and try again\./],
+  ] as const)('says so on a %s phone, and is done when it is tried again', async (how, words) => {
     const { phone } = await openList();
-    setFault(phone, 'broken');
+    setFault(phone, how);
     await press('discard-1');
     await press('discard');
-    expect(screen.getByTestId('state-error')).toHaveTextContent(
-      /^Could not discard this draft\.It is as it was\. Please try again\./,
-    );
+    expect(screen.getByTestId('state-error')).toHaveTextContent(words);
     expect(await draftsOn(phone)).toHaveLength(3);
     await press('back');
     expect(rows()).toHaveLength(3);

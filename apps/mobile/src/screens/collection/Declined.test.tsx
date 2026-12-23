@@ -150,8 +150,8 @@ describe('what a finger or the phone does', () => {
   });
 
   it.each([
-    ['broken', /^Could not note this\.This family is not counted\. Please try again\./],
-    ['full', /^This phone is full\.This family is not counted\. Please try again\./],
+    ['broken', /^Could not note this\.Nothing was changed\. Please try again\./],
+    ['full', /^This phone is full\.Nothing was changed\. Free some space and try again\./],
   ] as const)('a phone that is %s says so, and the village stays chosen', async (how, words) => {
     const { phone } = await changedMind();
     await press('next');
