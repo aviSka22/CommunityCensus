@@ -1,73 +1,149 @@
-import { MainButton } from '@/design-system/components/actions/buttons';
+import { memo, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/design-system/base/AppText';
+import { Banner } from '@/design-system/components/feedback/Banner';
 import { ReviewRow } from '@/design-system/components/records/ReviewRow';
+import { Questions } from '@/design-system/components/structure/Questions';
+import { SoftCheckSheet } from '@/design-system/form/SoftCheckSheet';
+import { space } from '@/design-system/tokens';
 import { useLanguage, type Words } from '@/i18n';
 import {
-  CONSENT,
-  HOUSEHOLD,
-  isAsked,
-  isGiven,
-  MEETING,
-  optionWords,
-  type Question,
+  AT_HOME,
+  PLACE,
+  pageOf,
+  softIn,
+  type CollectionState,
+  type Page,
 } from '@/services/collection';
-import type { Answers } from '@/services/record-store/types';
+import { buildView, type Question, type SoftProblem } from '@/services/form-engine';
 
+import { nameWords, useFamilyWords } from './family-words';
+import { FormPage } from './FormPage';
+import { metWords } from './Meeting';
 import { placeLine } from './Place';
-import { StepPage, type StepProps } from './StepPage';
+import type { StepProps } from './StepPage';
 
-function answerWords(question: Question, answers: Answers): Words {
-  const answer = answers[question.code];
-  if (!isGiven(answer)) return 'glossary.not_answered';
-  const text = String(answer);
-  return question.options.includes(text) ? optionWords(question, text) : { text };
+interface GroupProps {
+  readonly title: Words;
+  readonly children: ReactNode;
 }
+/** The answers of one page, or about one person. */
+const Group = ({ title, children }: GroupProps) => (
+  <View>
+    <AppText words={title} role="heading" header />
+    {children}
+  </View>
+);
+
+/** What the lines say, and nothing else of the form. */
+type LinesProps = Pick<StepProps, 'flow'> &
+  Pick<CollectionState, 'definition' | 'answers' | 'persons' | 'atHome' | 'place' | 'today'>;
+
+/**
+ * A line for every answer: 125 of them for a family of 16. They are drawn again only when what they
+ * say has changed, and not at each step of Save.
+ */
+const Lines = memo(function Lines({ flow, ...form }: LinesProps) {
+  const { definition, persons, place, today } = form;
+  const language = useLanguage();
+  const words = useFamilyWords(form);
+  const view = definition === null ? null : buildView(definition, form, today);
+
+  /** `person` is the number of a card. What the review itself asks stands there as a question. */
+  function rows(questions: readonly Question[], person: number | null = null) {
+    const asked = person === null ? form : persons[person - 1];
+    const id = person === null ? null : (persons[person - 1]?.id ?? null);
+    return questions.map((question) => (
+      <ReviewRow
+        key={question.code}
+        question={{ text: question.label[language] }}
+        answer={words.answer(question, asked?.answers[question.code]) ?? 'glossary.not_answered'}
+        onChange={() => flow.change(pageOf(question), question.code, id)}
+        testID={`review-${person === null ? '' : `${person}-`}${question.code}`}
+      />
+    ));
+  }
+  const askedOn = (page: Page) =>
+    (view?.steps ?? [])
+      .flatMap(({ questions }) => questions)
+      .filter((question) => pageOf(question) === page);
+
+  return (
+    <>
+      <Group title="meeting.title">
+        <ReviewRow
+          question="review.where"
+          answer={metWords(form)}
+          onChange={() => flow.change('meeting', AT_HOME)}
+          testID="review-at_home"
+        />
+        <ReviewRow
+          question="review.lives"
+          answer={place === null ? 'glossary.not_answered' : { text: placeLine(place, language) }}
+          onChange={() => flow.change('place', PLACE)}
+          testID="review-place"
+        />
+      </Group>
+      <Group title="household.title">{rows([...askedOn('household'), ...askedOn('added')])}</Group>
+      {view?.members.map(({ id, questions }, at) => (
+        <Group key={id} title={nameWords(persons, id)}>
+          {rows(questions, at + 1)}
+        </Group>
+      ))}
+      <Group title="household.respondent_title">{rows(askedOn('respondent'))}</Group>
+      <Group title="consent.title">{rows(askedOn('consent'))}</Group>
+    </>
+  );
+});
 
 /** Everything that was answered, before it is saved. A line leads to its question and back. */
 export function ReviewView(props: StepProps) {
   const { form, flow } = props;
-  const { answers, atHome, place, stage } = form;
-  const language = useLanguage();
-  const isSaving = stage === 'saving';
-  const rowsOf = (page: 'consent' | 'household', questions: readonly Question[]) =>
-    questions
-      .filter((question) => isAsked(question, answers))
-      .map((question) => (
-        <ReviewRow
-          key={question.code}
-          question={question.label}
-          answer={answerWords(question, answers)}
-          onChange={() => flow.change(page, question.code)}
-          testID={`review-${question.code}`}
-        />
-      ));
+  const { definition, answers, persons, atHome, place, today, soft } = form;
+  const said = { definition, answers, persons, atHome, place, today };
+  const { passed } = softIn(form, flow.lookups);
+  /** The questions of Save that the member has closed, to look at the answers. */
+  const [closed, setClosed] = useState<readonly SoftProblem[] | null>(null);
+  const isSaving = form.stage === 'saving';
+
   return (
-    <StepPage
-      {...props}
-      page="review"
-      title="review.title"
-      action={
-        <MainButton
-          words={isSaving ? 'review.saving' : 'glossary.save'}
-          busy={isSaving}
-          onPress={() => void flow.save()}
-          testID="save"
-        />
-      }
-    >
-      <ReviewRow
-        question="review.where"
-        answer={MEETING.find(({ id }) => id === atHome)?.words ?? 'glossary.not_answered'}
-        onChange={() => flow.change('meeting', 'at_home')}
-        testID="review-at_home"
+    <>
+      <FormPage
+        {...props}
+        title="review.title"
+        onNext={(passedNow) => void flow.save(passedNow)}
+        nextWords={isSaving ? 'review.saving' : 'glossary.save'}
+        nextBusy={isSaving}
+        nextID="save"
+      >
+        {() => (
+          <Questions>
+            <Lines flow={flow} {...said} />
+            {passed.length === 0 ? null : (
+              <Group title="review.passed">
+                <View style={styles.passed}>
+                  {passed.map(({ code, about, words }) => (
+                    <Banner
+                      key={`${code} ${about}`}
+                      kind="information"
+                      words={words}
+                      testID="passed"
+                    />
+                  ))}
+                </View>
+              </Group>
+            )}
+          </Questions>
+        )}
+      </FormPage>
+      <SoftCheckSheet
+        problems={soft === closed ? [] : soft}
+        onPass={() => void flow.save(soft)}
+        onClose={() => setClosed(soft)}
       />
-      {rowsOf('consent', CONSENT)}
-      <ReviewRow
-        question="review.lives"
-        answer={place === null ? 'glossary.not_answered' : { text: placeLine(place, language) }}
-        onChange={() => flow.change('place', 'place')}
-        testID="review-place"
-      />
-      {rowsOf('household', HOUSEHOLD)}
-    </StepPage>
+    </>
   );
 }
+
+const styles = StyleSheet.create({ passed: { gap: space.md, paddingTop: space.md } });

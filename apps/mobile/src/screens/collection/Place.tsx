@@ -7,6 +7,7 @@ import { Card } from '@/design-system/components/structure/Card';
 import { InSight } from '@/design-system/components/structure/InSight';
 import { Questions } from '@/design-system/components/structure/Questions';
 import { useLanguage, type Language, type TextKey } from '@/i18n';
+import { PLACE } from '@/services/collection';
 import { find, LEVELS, list, type Level, type NamedPlace, type Place } from '@/services/places';
 
 import { StepPage, type StepProps } from './StepPage';
@@ -110,8 +111,8 @@ export function PlaceView(props: StepProps) {
   const village = place === null ? null : find(place.village_id);
 
   return (
-    <StepPage {...props} page="place" title="place.title">
-      <InSight look={look?.at === 'place' ? look : null}>
+    <StepPage {...props} title="place.title">
+      <InSight look={look?.at === PLACE ? look : null}>
         {place === null || village === null || isPicking ? null : (
           <Card>
             <AppText words={{ text: village.names[language] }} role="heading" testID="village" />
@@ -128,7 +129,7 @@ export function PlaceView(props: StepProps) {
       {place !== null && !isPicking ? null : (
         <Pickers
           start={place}
-          isMissing={problems['place'] !== undefined}
+          isMissing={problems.some(({ question }) => question === PLACE)}
           onPlace={(chosen) => {
             flow.choosePlace(chosen);
             setPicking(chosen === null);

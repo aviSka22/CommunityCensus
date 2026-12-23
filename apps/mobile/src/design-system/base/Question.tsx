@@ -15,17 +15,21 @@ export interface QuestionProps {
   readonly hint?: Words;
   /** What is wrong and what to do, in words. */
   readonly error?: Words;
+  /** The page itself reads the error aloud: of several that appear at once, only the first. */
+  readonly errorIsSpoken?: boolean;
 }
 
 /**
- * The label stands above and stays in sight; "required" is said in words; what is wrong stands
- * beside the question with an icon, and is read aloud when it appears.
+ * The label stands above and stays in sight; "required" is said in words. What is wrong stands
+ * under it with an icon, before the answers: a page that moves to the question then shows it,
+ * however long its list is. It is read aloud when it appears.
  */
 export function Question({
   label,
   required = false,
   hint,
   error,
+  errorIsSpoken = false,
   children,
 }: QuestionProps & { children: ReactNode }) {
   return (
@@ -35,13 +39,18 @@ export function Question({
         {required ? <AppText words="glossary.required" tone="textSecondary" /> : null}
         {hint === undefined ? null : <AppText words={hint} tone="textSecondary" />}
       </View>
-      {children}
       {error === undefined ? null : (
         <View style={styles.error}>
           <Icon name="error" tone="error" />
-          <AppText words={error} tone="error" live="assertive" testID="question-error" />
+          <AppText
+            words={error}
+            tone="error"
+            live={errorIsSpoken ? undefined : 'assertive'}
+            testID="question-error"
+          />
         </View>
       )}
+      {children}
     </View>
   );
 }

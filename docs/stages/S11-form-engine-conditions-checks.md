@@ -119,6 +119,7 @@ No release screen is added. The screens that use these components are built in S
 | Hard | `date_in_future` | A date is after today |
 | Hard | `mobile_not_ten_digits` | A mobile number, after digit conversion, is not exactly ten digits |
 | Hard | `no_head` | No member is marked as head, on Next of the members step and at Save |
+| Hard | `not_a_number`, `not_a_date` | What was typed is no number, or no date that exists; the record store would refuse it |
 | Soft | `family_over_15` | More than 15 members |
 | Soft | `head_under_18` | The head's age is under 18 |
 | Soft | `same_name_twice` | Two members have the same comparison key |

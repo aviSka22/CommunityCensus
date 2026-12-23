@@ -6,6 +6,7 @@ import { useSpoken, type Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space } from '../../tokens';
 
@@ -29,9 +30,10 @@ export function MemberCard({
   children,
   testID,
 }: MemberCardProps) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const spoken = useSpoken();
   const line = spoken(...summary);
+  const words = <AppText words={line} role="labelStrong" />;
   return (
     <View
       testID={testID}
@@ -40,7 +42,7 @@ export function MemberCard({
       <AppPressable
         name={spoken(line, complete ? 'card.complete' : 'card.incomplete')}
         state={{ expanded: open }}
-        onPress={onToggle}
+        onPress={onceForTwo(onToggle, ANYWHERE)}
         style={styles.head}
         testID={testID === undefined ? undefined : `${testID}-head`}
       >
@@ -49,21 +51,23 @@ export function MemberCard({
             name={complete ? 'success' : 'edit'}
             tone={complete ? 'success' : 'textSecondary'}
           />
-          <View style={styles.words}>
-            <AppText words={line} role="labelStrong" />
-          </View>
+          <View style={styles.beside}>{stacks ? null : words}</View>
           <Icon name={open ? 'fold' : 'unfold'} tone="textSecondary" />
         </View>
+        {stacks ? words : null}
       </AppPressable>
-      {open ? <View style={styles.questions}>{children}</View> : null}
+      {open ? <View style={[styles.questions, stacks && styles.close]}>{children}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: shape.border, borderRadius: shape.radius },
-  head: { padding: space.md, borderRadius: shape.radius },
+  // A long name needs the whole width at 200 percent, so it stands under the marks then.
+  head: { padding: space.md, gap: space.xs, borderRadius: shape.radius },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  words: { flex: 1 },
+  beside: { flex: 1 },
   questions: { gap: space.xl, padding: space.md, paddingTop: space.sm },
+  // The largest text needs the width.
+  close: { paddingHorizontal: space.sm },
 });

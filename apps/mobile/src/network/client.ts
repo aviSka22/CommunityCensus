@@ -4,6 +4,7 @@ import type { paths } from './generated/api-types';
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type Json<T> = T extends { content: { 'application/json': infer Body } } ? Body : undefined;
 type BodyOf<O> = O extends { requestBody: infer Asked } ? Json<Asked> : undefined;
+type QueryOf<O> = O extends { parameters: { query?: infer Query } } ? NonNullable<Query> : never;
 type AnswerOf<O> = O extends { responses: infer Given }
   ? {
       [Status in keyof Given]: Status extends 200 | 201 | 202 | 204 ? Json<Given[Status]> : never;
@@ -32,6 +33,8 @@ export type Request<M extends Method, R extends RouteWith<M>> = {
   readonly repeatKey?: string;
   /** The one status that counts as an answer, for a route where nothing less may pass. */
   readonly status?: 200;
+  /** Stands in the address, which is logged: a number, a code or an ID, and nothing of a person. */
+  readonly query?: QueryOf<paths[R][M]>;
 } & (BodyOf<paths[R][M]> extends undefined
   ? { readonly body?: never }
   : { readonly body: BodyOf<paths[R][M]> });
@@ -63,6 +66,14 @@ export interface Client {
     route: R,
     request: Request<M, R>,
   ): Promise<Answer<M, R>>;
+}
+
+/** The address of a question. What is not given is left out. */
+function addressOf(route: string, query: object = {}): string {
+  const given = Object.entries(query)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([name, value]) => `${name}=${encodeURIComponent(String(value))}`);
+  return given.length === 0 ? route : `${route}?${given.join('&')}`;
 }
 
 /**
@@ -123,7 +134,7 @@ export function createClient(parts: ClientParts): Client {
   }
 
   return {
-    async send(method, route, { as, repeatKey, status, body }) {
+    async send(method, route, { as, repeatKey, status, query, body }) {
       const token = tokenOf(as);
       const headers: Record<string, string> = {
         Accept: 'application/json',
@@ -143,7 +154,7 @@ export function createClient(parts: ClientParts): Client {
       const askAs = (bearer: string | null) =>
         once(
           method,
-          route,
+          addressOf(route, query),
           bearer === null ? headers : { ...headers, Authorization: `Bearer ${bearer}` },
           body,
           status,

@@ -8,6 +8,7 @@
 #                                                 every build that is kept trusts (PA-49)
 #   tools/phone/job-server start out/server       a new database, three members, the API over TLS
 #   tools/phone/job-server code out/server 2      the newest code of the second member
+#   tools/phone/job-server forms out/server …     tools/ops/forms on its database
 #   tools/phone/job-server ask out/server         answers what the server holds, one question a line
 #                                                 (tools/fault-injection/compare says which)
 #   tools/phone/job-server stop out/server
@@ -19,7 +20,7 @@
 # phone and the server, and the road takes the port that the app knows.
 # Everything else in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
-command="${1:?usage: tools/phone/job-server authority|start|code|ask|stop <folder>}"
+command="${1:?usage: tools/phone/job-server authority|start|code|forms|ask|stop <folder>}"
 folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly command folder root port="${JOB_SERVER_PORT:-8443}"
@@ -95,10 +96,11 @@ for line in sys.stdin:
     home = json.loads(line)
     print(home["mobile"], home["members"][0]["name_en"])' >"$folder/people"
   cut -d " " -f 1 "$folder/people" >"$folder/members"
+  # Their IDs in the same order, for the commands that ask for one.
   while read -r mobile name; do
     with_settings "$root/tools/people/add-member" --mobile "$mobile" --name "$name" \
-      --language kn >/dev/null </dev/null
-  done <"$folder/people"
+      --language kn </dev/null
+  done <"$folder/people" >"$folder/member-ids"
 
   # "exec", so that the number kept is the server's own and not that of a shell around it.
   (cd "$root/server" && use_settings &&
@@ -137,6 +139,7 @@ case "$command" in
   authority) make_authority "${3:-new}" ;;
   start) stop; start ;;
   code) code_of "${3:-}" ;;
+  forms) with_settings "$root/tools/ops/forms" "${@:3}" ;;
   ask) answer_questions ;;
   stop) stop ;;
   *) fail "unknown command $command" ;;

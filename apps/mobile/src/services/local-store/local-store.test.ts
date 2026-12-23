@@ -1,9 +1,12 @@
 /** @jest-environment node */
 import { ANNA as ANNAS_NUMBER, BELA as BINAS_NUMBER, Phone, sentCode, signedIn } from '@/dev/phone';
 import type { Auth } from '@/services/auth/auth';
+import { APP_FORM_ONLY } from '@/services/form-engine/definitions/store';
+import { FakeForms, pageOf } from '@/services/form-engine/definitions/testing';
 import type { RecordStore } from '@/services/record-store/store';
-import { ANNA, BINA, finalOf, PHONE, PLACE } from '@/services/record-store/testing';
+import { ANNA, BINA, finalOf, openStoreOn, PHONE, PLACE } from '@/services/record-store/testing';
 import { currentName, keptName } from '@/storage/member-files';
+import { STEPS } from '@/storage/migrations/steps';
 import { failing } from '@/storage/node/phone';
 
 import type { LocalStore, Protection } from './local-store';
@@ -190,5 +193,59 @@ describe('a sign-in', () => {
     await signIn(phone, auth, ANNA, { device_id: BINA, device_code: 'M2QX' });
     expect(opened).toEqual([]);
     expect((await saveOne(store)).reference).toBe('M2QX-0002');
+  });
+});
+
+describe('the versions of the form', () => {
+  const heldIn = (store: LocalStore) => ({
+    versions: store
+      .forms()
+      .versions()
+      .map(({ versionNo }) => versionNo),
+    marker: store.forms().marker(),
+  });
+  const OF_THE_APP = { versions: [1], marker: 0 };
+
+  it('are those in the file of who is signed in, and the one of the app for nobody', async () => {
+    const phone = new Phone();
+    const { auth, store } = await start(phone);
+    expect(store.forms()).toBe(APP_FORM_ONLY);
+    await signIn(phone, auth, ANNA);
+    expect(heldIn(store)).toEqual(OF_THE_APP);
+    const server = new FakeForms();
+    server.load(2);
+    server.testers.add(ANNA);
+    await store.forms().apply(pageOf(server, ANNA, 0));
+    const annas = { versions: [1, 2], marker: 3 };
+    expect(heldIn(store)).toEqual(annas);
+
+    await signIn(phone, auth, BINA);
+    expect(heldIn(store)).toEqual(OF_THE_APP);
+    await signIn(phone, auth, ANNA);
+    expect(heldIn(store)).toEqual(annas);
+    // The same member again, whose file stays open.
+    await signIn(phone, auth, ANNA);
+    expect(heldIn(store)).toEqual(annas);
+    expect(heldIn((await start(phone)).store)).toEqual(annas);
+  });
+
+  it.each([
+    ['have no place', /CREATE TABLE form_definition/],
+    ['cannot be read', /FROM form_state/],
+  ])('that %s keep nobody from collecting', async (_what, step) => {
+    const phone = new Phone();
+    const older = await openStoreOn(phone.disk, ANNA, STEPS.slice(0, 2));
+    await older.member.database.close();
+    const { auth, store } = await start(phone);
+    phone.disk.fault = failing(step);
+    await signIn(phone, auth, ANNA);
+    expect(store.state().protection).toBe('open');
+    expect(store.forms()).toBe(APP_FORM_ONLY);
+    expect((await saveOne(store)).reference).toBe('K7FM-0001');
+
+    phone.disk.fault = () => undefined;
+    const { store: later } = await start(phone);
+    expect(later.forms().canKeep).toBe(true);
+    expect(await references(later)).toEqual(['K7FM-0001']);
   });
 });

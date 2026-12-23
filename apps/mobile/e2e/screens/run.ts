@@ -13,8 +13,9 @@ import path from 'node:path';
 import { adb, followLog, losses, phoneSaid, shell, type Reader } from '../adb.ts';
 
 import { addressOf, nameOf, PROFILES, verdict } from './cells.ts';
-import { PAGES } from './pages.ts';
+import { formPages, PAGES } from './pages.ts';
 
+const EVERY_PAGE = [...PAGES, ...formPages(path.join(import.meta.dirname, '../../../..'))];
 /** The first page also waits for the app to start. */
 const FIRST_MS = Number(process.env['SCREENS_FIRST_MS'] ?? 90_000);
 const NEXT_MS = Number(process.env['SCREENS_NEXT_MS'] ?? 20_000);
@@ -38,7 +39,7 @@ function probed(name: string): Reader<{ counts: readonly number[]; faults: reado
 /** Whether every page of the profile showed, with nothing wrong. */
 async function take(profileName: ProfileName, appId: string, folder: string): Promise<boolean> {
   const { display, shots } = PROFILES[profileName];
-  const all = [...shots(PAGES)].sort((a, b) => a.phoneScale - b.phoneScale);
+  const all = [...shots(EVERY_PAGE)].sort((a, b) => a.phoneScale - b.phoneScale);
   const out = path.join(folder, profileName);
   mkdirSync(out, { recursive: true });
 

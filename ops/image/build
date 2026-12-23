@@ -16,7 +16,8 @@ fi
 
 tag="$(git rev-parse HEAD)"
 # An image of files that no commit holds must not pass for one of a commit.
-[[ -z "$(git status --porcelain -- server ops)" ]] || tag+=-changed
+changed="$(git status --porcelain -- server ops data/reference apps/mobile/src/i18n/review.json)"
+[[ -z "$changed" ]] || tag+=-changed
 options=(--quiet --provenance=false --platform linux/amd64 --file ops/image/Dockerfile --tag "communitycensus:$tag")
 [[ -z "${SSL_CERT_FILE:-}" ]] || options+=(--secret "id=ca,src=$SSL_CERT_FILE")
 docker build "${options[@]}" . > /dev/null

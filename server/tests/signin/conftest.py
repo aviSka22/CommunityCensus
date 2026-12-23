@@ -241,9 +241,10 @@ def server(
         yield server
         seen = server.seen | {message.code for _number, message in sms.sent}
         assert [value for value in seen if _is_in(value, log_capture)] == []
+        # Among the 64 digits of a hash those of a code stand now and then, and mean nothing.
         entries = server.rows(
-            "SELECT concat_ws(' ', actor_label, action, subject_type, reason_code, detail::text)"
-            " FROM audit_event"
+            "SELECT concat_ws(' ', actor_label, action, subject_type, reason_code,"
+            " regexp_replace(detail::text, '[0-9a-f]{64}', '', 'g')) FROM audit_event"
         )
         assert [value for value in seen for (entry,) in entries if value in entry] == []
 

@@ -84,7 +84,7 @@ The phone checks in this order (`services/sync/receipt-check.ts`), stops at the 
 
 **The sync route on the server (S08)** is in `server/app/modules/sync/`. Every record comes in through `batch.py`.
 
-- **The order of an item**, in its own transaction. First the slow work, with no lock: size, hash, erasure list, already here, parse, whose bytes they are. Then, from `append` on, while every other record of the census waits: ledger entry, submission, savepoint with the register, receipt, COMMIT. Nothing slow, and no call to anything but the database, comes after `append`.
+- **The order of an item**, in its own transaction. First the slow work, with no lock: size, hash, erasure list, already here, parse, whose bytes they are, is their form version loaded. Then, from `append` on, while every other record of the census waits: ledger entry, submission, savepoint with the register, receipt, COMMIT. Nothing slow, and no call to anything but the database, comes after `append`.
 - **One moment**: the ledger entry's `at` is also the submission's `received_at`, the receipt's `server_time` and the version rows' `at`. A repeat gets the stored receipt, never a new one.
 - **What goes wrong costs one item.** An `ApiError` ends the request; any other fault answers `busy` for that item and stores nothing of it. A fault of the projector makes the record `unreadable`, never `busy`.
 - **Waiting.** One lock is waited for `sync_lock_wait_ms`. A whole request is kept waiting for `_LONGEST_WAIT_SECONDS`, whatever it waits for, and what is still locked then is `busy`: the answer must come before the phone gives up. The gate counts from when the request came, without the time in which its body came (`request.state.waiting_since`).

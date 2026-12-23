@@ -1,0 +1,82 @@
+{
+  "at_home": "yes",
+  "place": {
+    "district_id": "9d181f70-b171-54cd-9703-d4e1ef98b160",
+    "taluk_id": "aab134f4-e045-5eb8-b5c1-e7b0efa10de9",
+    "hobli_id": "73a203bf-4099-5710-bcdd-ad1e9b03863a",
+    "village_id": "33d4a091-b1ad-5dd1-9047-7458ea6b9536"
+  },
+  "answers": {
+    "consent_count": "yes",
+    "consent_contact": "yes",
+    "sub_community": "other",
+    "head_name": "K. Shivanna",
+    "mobile": "0633892673",
+    "ration_card": "bpl",
+    "income_band": "upto_100000",
+    "house_ownership": "rented",
+    "house_type": "pucca",
+    "land": "upto_2_acres",
+    "sub_community_other": "Sample group 5"
+  },
+  "people": [
+    {
+      "gender": "male",
+      "birth": {
+        "age": 43
+      },
+      "marital_status": "married",
+      "education": "sslc",
+      "work": "own_farm"
+    },
+    {
+      "name": "K. Anitha",
+      "relation": "spouse",
+      "gender": "female",
+      "birth": {
+        "age": 38
+      },
+      "marital_status": "married",
+      "education": "middle",
+      "work": "home",
+      "own_mobile": "0120866251"
+    },
+    {
+      "name": "K. Ramesha",
+      "relation": "son",
+      "gender": "male",
+      "birth": {
+        "age": 19
+      },
+      "lives_where": "elsewhere_karnataka",
+      "marital_status": "never_married",
+      "education": "puc",
+      "studying": "yes",
+      "study_class": "degree",
+      "work": "student"
+    },
+    {
+      "name": "K. Nagarathna",
+      "relation": "daughter",
+      "gender": "female",
+      "birth": {
+        "age": 9
+      },
+      "education": "below_primary",
+      "studying": "yes",
+      "study_class": "class_04"
+    },
+    {
+      "name": "K. Sharada",
+      "relation": "mother",
+      "gender": "female",
+      "birth": {
+        "birth_date": "1955-03-07"
+      },
+      "marital_status": "widowed",
+      "education": "never_went_to_school",
+      "work": "no_work"
+    }
+  ],
+  "respondent": 1
+}

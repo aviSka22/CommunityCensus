@@ -1,22 +1,48 @@
-import type { Collection } from '@/services/collection/flow';
-import type { Answers, Place, YesOrNo } from '@/services/record-store/types';
+import type { Collection, Page } from '@/services/collection';
+import type { RecordStore } from '@/services/record-store/store';
+import type { Answers, DraftPerson, Place, YesOrNo } from '@/services/record-store/types';
 
+import five from '../../../../../tools/synthetic/family-of-five.json';
+import sixteen from '../../../../../tools/synthetic/family-of-sixteen.json';
 import households from '../../../../../tools/synthetic/phase1-households-20.json';
 
 export interface GivenHousehold {
   readonly atHome: YesOrNo;
   readonly place: Place;
   readonly answers: Answers;
+  /** Each as their card asks for them. The first one is the head, whose name is known by then. */
+  readonly people: readonly Answers[];
+}
+/** As the files of `tools/synthetic/` have it. Who answers is left to the form. */
+interface Fixture {
+  readonly at_home: string;
+  readonly place: Place;
+  readonly answers: object;
+  readonly people: readonly object[];
 }
 
+const given = ({ at_home: atHome, place, answers, people }: Fixture): GivenHousehold => ({
+  atHome: atHome as YesOrNo,
+  place,
+  answers: answers as Answers,
+  people: people as readonly Answers[],
+});
+
 export const HOUSEHOLDS_GIVEN = households.length;
+export const FAMILY_OF_FIVE = given(five);
+const FAMILIES: Readonly<Record<string, GivenHousehold>> = {
+  'family-of-five': FAMILY_OF_FIVE,
+  'family-of-sixteen': given(sixteen),
+};
 
 /** Household `number` of the fixture `phase1-households-20`, from 0. It begins anew after the last. */
 export function givenHousehold(number: number): GivenHousehold {
   const one = households[number % HOUSEHOLDS_GIVEN];
   if (one === undefined) throw new Error(`There is no household ${number}.`);
-  return { atHome: one.at_home as YesOrNo, place: one.place, answers: one.answers as Answers };
+  return given(one);
 }
+/** The family of the fixture that has this name, or null where there is none. */
+export const givenFamily = (name: string): GivenHousehold | null => FAMILIES[name] ?? null;
 
 /**
  * `filled` now; `kept` when the form stood at Review already, with every answer of this household;
@@ -32,40 +58,83 @@ const isSame = (one: object, other: object): boolean => {
   return JSON.stringify(given(one)) === JSON.stringify(given(other));
 };
 
-/** Gives every answer of a household as a member does, up to Review. Only Save is left. */
-export async function fillForm(form: Collection, household: GivenHousehold): Promise<Filled> {
-  const { atHome, place, answers } = household;
+/** What the cards hold in the end: also what the form has written there itself. */
+function isThisFamily(persons: readonly DraftPerson[], { answers, people }: GivenHousehold) {
+  const known = [{ name: answers['head_name'] ?? null, relation: 'head' }];
+  return (
+    persons.length === people.length &&
+    people.every((card, at) =>
+      isSame(persons[at]?.answers ?? {}, { lives_where: 'here', ...known[at], ...card }),
+    )
+  );
+}
+
+/** Where the form is left: with the cards filled in, or with nothing to do but Save. */
+export type Until = 'members' | 'review';
+
+/** Gives every answer of a household as a member does, page by page. */
+export async function fillForm(
+  form: Collection,
+  household: GivenHousehold,
+  until: Until = 'review',
+): Promise<Filled> {
+  const { atHome, place, answers, people } = household;
   const isThis = () => {
     const now = form.state();
+    const { respondent, ...given } = now.answers;
     return (
       now.stage === 'form' &&
-      now.page === 'review' &&
+      now.page === until &&
       now.atHome === atHome &&
       isSame(now.place ?? {}, place) &&
-      isSame(now.answers, answers)
+      isSame(given, answers) &&
+      isThisFamily(now.persons, household) &&
+      (until === 'members' || respondent === now.persons[0]?.id)
     );
   };
   await form.start();
   if (form.state().page === 'review') return isThis() ? 'kept' : 'other';
 
-  const give = (codes: readonly string[]) => {
-    for (const code of codes) {
-      const answer = answers[code];
-      if (typeof answer !== 'string') continue;
-      if (TYPED.has(code)) form.type(code, answer);
-      else form.choose(code, answer);
+  const give = (given: Answers, person: string | null = null) => {
+    for (const [code, answer] of Object.entries(given)) {
+      if (answer !== null) form.answer(code, answer, person);
     }
   };
-  form.meetAt(atHome);
-  await form.next();
-  give(CONSENT);
-  await form.next();
-  form.choosePlace(place);
-  await form.next();
-  give(Object.keys(answers).filter((code) => !CONSENT.includes(code)));
-  await form.next();
+  const { consent_count = null, consent_contact = null, ...ofTheFamily } = answers;
+  /** The other pages ask nothing that must be answered: who is answering stands there already. */
+  const on: Partial<Record<Page, () => void>> = {
+    meeting: () => form.meetAt(atHome),
+    consent: () => give({ consent_count, consent_contact }),
+    place: () => form.choosePlace(place),
+    household: () => give(ofTheFamily),
+    members() {
+      form.setPeople(people.length);
+      form.state().persons.forEach(({ id }, at) => give(people[at] ?? {}, id));
+    },
+  };
+  for (let page: Page | null = null; page !== form.state().page;) {
+    page = form.state().page;
+    on[page]?.();
+    if (page !== until) await form.next();
+  }
   return isThis() ? 'filled' : 'other';
 }
 
-const CONSENT: readonly string[] = ['consent_count', 'consent_contact'];
-const TYPED = new Set(['sub_community_other', 'head_name', 'mobile']);
+/**
+ * The head is somebody else's relative now, so that nobody is the head, though the household still
+ * has the name of one. No page lets a member do that, and Save has to refuse it all the same.
+ */
+export async function takeHeadAway(form: Collection, store: RecordStore): Promise<void> {
+  await form.close();
+  const [draft] = await store.listDrafts();
+  if (draft === undefined) throw new Error('There is no unfinished form.');
+  await store.updateDraft(draft.recordId, ({ answers, persons, ...content }) => ({
+    ...content,
+    answers: { ...answers, head_name: persons[0]?.answers['name'] ?? null },
+    persons: persons.map(({ answers: own, ...person }, at) => ({
+      ...person,
+      answers: at === 0 ? { ...own, relation: 'other_relative' } : own,
+    })),
+  }));
+  await form.start();
+}

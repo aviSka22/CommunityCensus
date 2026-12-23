@@ -24,7 +24,7 @@ from app.main import create_app
 from app.modules.people.add_member import add_member
 from app.modules.signin.sms.standin import Standin
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
-from tests.databases import CensusDatabase
+from tests.databases import CensusDatabase, load_form
 
 ROOT = Path(__file__).parents[3]
 MOBILE = "0912345678"
@@ -175,11 +175,12 @@ def test_an_older_app_is_answered_as_before(signed_in: tuple[App, str], folder: 
 
 
 def test_records_are_answered_and_stored_as_before(
-    signed_in: tuple[App, str], folder: Path, engine: Engine
+    signed_in: tuple[App, str], folder: Path, engine: Engine, database: CensusDatabase
 ) -> None:
     """Three households, on a session that had run out and then on a new one, the same three
     again, and one of a member who was switched off.
     """
+    load_form(database)
     app, _code = signed_in
     phone = Phone(
         uuid.UUID(app.kept["member_id"]), uuid.UUID(app.kept["device_id"]), app.kept["device_code"]

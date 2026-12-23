@@ -1,0 +1,23 @@
+# One tap, and another answer stands in place of the one that was chosen.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: preset.yaml
+    env:
+      CODE: ${CODE}
+      OPTION: ${FROM}
+- runFlow:
+    file: choose.yaml
+    env:
+      CODE: ${CODE}
+      OPTION: ${TO}
+- assertVisible:
+    id: 'choice-${TO}'
+    childOf:
+      id: 'field-${CODE}'
+    selected: true
+- assertNotVisible:
+    id: 'choice-${FROM}'
+    childOf:
+      id: 'field-${CODE}'
+    selected: true

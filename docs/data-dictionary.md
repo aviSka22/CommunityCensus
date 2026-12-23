@@ -244,6 +244,7 @@ A record is **unreadable** when no such rows can be made of it. The code is the 
 | `not_json`, `unknown_format` | Not JSON in UTF-8; a byte format that this server does not know |
 | `not_as_written` | Not written the way format 1 is: rules 2 and 3 of its README |
 | `record`, `record.<key>` | Not what the schema says, and where. Also a time that no calendar has, and a number above 2147483647, the most that a column holds |
+| `form_version_unknown` | The record names no form version, or one that is not in `form_version`. `submission.form_version` keeps the number |
 | `another_record`, `another_revision` | The bytes name another ID or revision than the phone sent them under |
 | `answers.consent_count` | Any answer but `yes`, or none |
 | `answers.<code>` | An answer that its column cannot hold: of another kind, a birth date that no calendar has, an age above 2147483647 |
@@ -274,6 +275,7 @@ Rights: SELECT, INSERT, UPDATE
 | `frozen` | boolean | no | True only for a locked owner (PA-45) |
 | `former_ids` | uuid[] | no | IDs that a phone of this member held before a restore (PA-51) |
 | `updated_at` | timestamp with time zone | no | |
+| `form_test_group` | boolean | no | Gets a version of the form while it is only being tried out |
 
 ### `device`
 
@@ -339,6 +341,103 @@ Rights: SELECT, INSERT, UPDATE
 | `created_at` | timestamp with time zone | no | |
 | `ended_at` | timestamp with time zone | yes | |
 | `end_reason` | text | yes | Set exactly when the session is over |
+
+## The form
+
+What the phones ask, by version. The file format, and what may change from one version to the next, are in [`data/reference/forms/`](../data/reference/forms/README.md). Rows are written only by the commands of `tools/ops/forms`.
+
+### `form_version`
+
+One row for each version that was ever loaded. Never deleted.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `version_no` | integer | no | The number that a record names in `form_version` |
+| `based_on` | integer | yes | The version before it. Empty only for version 1 |
+| `status` | text | no | `testing`, `published` or `withdrawn`. Moves only forwards |
+| `definition_text` | text | no | The file exactly as loaded |
+| `definition_hash` | text | no | Hash of that text |
+| `consent_notice_version` | integer | no | `consent_notice` |
+| `changes_core` | boolean | no | A core question, a sub-community or the notice differs from the version before |
+| `added_question_count` | integer | no | Questions that are not core |
+| `starts_at` | timestamp with time zone | yes | New forms use it from then on. Set exactly when it is published |
+| `loaded_at` | timestamp with time zone | no | |
+| `loaded_by` | text | no | This and the next two pairs: the actor as the audit trail names it |
+| `published_at` | timestamp with time zone | yes | |
+| `published_by` | text | yes | |
+| `withdrawn_at` | timestamp with time zone | yes | Set exactly when it is withdrawn |
+| `withdrawn_by` | text | yes | |
+| `created_seq` | bigint | no | The change number of its loading, from `form_change_seq` |
+| `change_seq` | bigint | no | The number of its last change. A phone asks for all changes after the last one it has |
+
+### `question`
+
+One row for each question of any version. Its code, scope, type and `core` never change.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `code` | text | no | The key of its answer in a record |
+| `scope` | text | no | `household` or `member` |
+| `type` | text | no | |
+| `core` | boolean | no | One of the plan's own questions |
+| `register_column` | text | yes | Its column in `household` or `person`. Empty for an added question, whose answer is in `added_answers`, and for `consent_count`, without which there is no record |
+| `first_version` | integer | no | `form_version` |
+| `label_kn` | text | no | This and the next: as in the newest loaded version |
+| `label_en` | text | no | |
+| `updated_in_version` | integer | no | The version that wrote the labels last |
+
+### `option`
+
+One row for each option of a choice question.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `question_code` | text | no | `question` |
+| `code` | text | no | What a record holds |
+| `label_kn` | text | no | |
+| `label_en` | text | no | |
+| `first_version` | integer | no | `form_version` |
+| `retired_in_version` | integer | yes | Not offered from this version on. Once set, it stays |
+| `placeholder` | boolean | no | Made up until the committee gives the real one |
+
+### `sub_community`
+
+The options of the question `sub_community`.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `code` | text | no | What a record holds |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `position` | integer | no | From 1, in the order of the list |
+| `is_other` | boolean | no | True on one row: the family says its own word |
+| `placeholder` | boolean | no | As in `option` |
+| `first_version` | integer | no | `form_version` |
+| `retired_in_version` | integer | yes | As in `option` |
+
+### `consent_notice`
+
+Each wording that was ever read to a family. A new wording is a new row.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `version` | integer | no | The number that a record names as its notice |
+| `text_kn` | text | no | |
+| `text_en` | text | no | |
+| `text_hash` | text | no | Hash of the Kannada text, a zero byte and the English text |
+| `kn_reviewed` | boolean | no | A native speaker has read it |
+| `legal_reviewed` | boolean | no | The lawyer has read it |
+| `created_at` | timestamp with time zone | no | |
 
 ## Operations
 
@@ -491,8 +590,22 @@ Rights: SELECT, INSERT
 | `audit_checkpoint_append_only` | `audit_checkpoint` | UPDATE, DELETE and TRUNCATE |
 | `ledger_head_moves_by_one` | `ledger_head` | A number that does not rise by exactly one, and an epoch that falls |
 | `ledger_head_one_row` | `ledger_head` | A second row, DELETE and TRUNCATE |
+| `form_version_never_deleted`, and the same for `question`, `option`, `sub_community` and `consent_notice` | the table of that name | DELETE and TRUNCATE |
+| `form_version_fixed_columns`, and the same for the other four | the table of that name | A change of any column but those named in "Columns that change" |
+| `form_version_moves_forwards` | `form_version` | Any step but `testing` to `published` or `withdrawn`, and `published` to `withdrawn` |
+| `option_stays_retired`, `sub_community_stays_retired` | the table of that name | A change of `retired_in_version` once it is set |
 
 The triggers hold for every login, `census_release` included.
+
+Columns that change, in the five tables of the form. `census_app` may update these and no others:
+
+| Table | Columns |
+| --- | --- |
+| `form_version` | `status`, `starts_at`, `published_at`, `published_by`, `withdrawn_at`, `withdrawn_by`, `change_seq` |
+| `question` | `register_column`, `label_kn`, `label_en`, `updated_in_version` |
+| `option` | `label_kn`, `label_en`, `retired_in_version`, `placeholder` |
+| `sub_community` | `name_kn`, `name_en`, `position`, `placeholder`, `retired_in_version` |
+| `consent_notice` | `kn_reviewed`, `legal_reviewed` |
 
 ## The two hash rules
 
@@ -519,7 +632,7 @@ The stage that creates one of the last three grants `census_retention` DELETE on
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 2** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 3** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -531,7 +644,7 @@ One row per unfinished form. Removed only inside Save, or when it holds no answe
 | `base_rev` | integer | no | 0 for a new household; else the revision that is being changed |
 | `form_version` | integer | no | The form version it was started with |
 | `step` | text | no | The step the member was on |
-| `answers` | text | no | JSON: the household's answers by question code, `persons` as an ordered list of `{id, answers}`, and `at_home` |
+| `answers` | text | no | JSON: the household's answers by question code, `persons` as an ordered list of `{id, answers, presets}`, the household's own `presets`, and `at_home`. `presets` holds the codes of the answers that the form chose and nobody has touched (S12); it is absent where there are none, and never reaches a record |
 | `place` | text | yes | JSON: the four area IDs |
 | `consent_at` | text | yes | When consent was asked |
 | `created_at` | text | no | |
@@ -601,7 +714,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | Key | Value |
 | --- | --- |
 | `device_code`, `ref_counter`, `byte_format` | What the next reference and the next record begin with (S06) |
-| `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save, and the next form offers it (S07) |
+| `last_place` | The four place IDs of the household saved last, as JSON. It is written in the transaction of that Save. The next form offers it, or the place of an open draft that is newer (S07, S12) |
+| `last_sub_community` | The code that the household saved last gave as its sub-community. It is written in the transaction of that Save, and stands first in the list of the next form (S12) |
 | `ledger_epoch` | The epoch of the server's ledger that the phone goes by. Not there means 1 (S09, S17) |
 | `failed_receipts` | How many receipts failed a check. Not there means none (S09, S17) |
 | `last_sync_at`, `last_sync_result` | When the last run that found something to send ended, and how: `all_sent`, `some_left`, `sign_in_needed` or `failed` (S09) |
@@ -619,6 +733,30 @@ One row per household that was tried (S09). Bookkeeping only: it never says that
 | `next_attempt_at` | text | yes | Used from S16 |
 | `last_answer` | text | no | The server's code for the household, the receipt check that failed, or why the whole request had no answer |
 
+### Phone: `form_definition`
+
+One row per version of the form that the phone holds, as the server last described it (S10). Version 1 comes with the app and is written at every opening that does not find it. On a phone whose structure could not be changed there is no table, and the form in the app is used.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `version_no` | integer | no | Primary key |
+| `status` | text | no | `testing`, `published` or `withdrawn`. A status that the build does not know is kept and never used |
+| `starts_at` | text | yes | From when new forms are begun on it, in the server's time. Empty when it was never published, and for the version from the app until the server has described it |
+| `definition_text` | text | no | The form file, character for character ([ADR-0057](decisions/0057-form-definition-format-version-1.md)) |
+| `definition_hash` | text | no | SHA-256 of that text in UTF-8, checked before the row is written |
+| `change_seq` | integer | no | The number of the server's last change to it. 0 for the version from the app |
+| `fetched_at` | text | yes | When it came from the server. Empty for the version from the app |
+
+### Phone: `form_state`
+
+One row: how far the phone has asked for the versions of the form (S10).
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `only_row` | integer | no | Primary key. Always 1 |
+| `marker` | integer | no | The server's marker of the last page that was stored. It changes only in the transaction of that page |
+| `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
+
 ### What the phone's database itself refuses
 
 | Table | Refuses |
@@ -626,5 +764,7 @@ One row per household that was tried (S09). Bookkeeping only: it never says that
 | `record` | Every delete; a change of `id` or `reference`; a row that replaces another |
 | `revision` | Every delete, every change, a row that replaces another |
 | `receipt` | Every delete, every change, a row that replaces another |
+| `form_definition` | Every delete |
+| `form_state` | A second row; a `test_group` that is neither 0 nor 1 |
 
 Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).

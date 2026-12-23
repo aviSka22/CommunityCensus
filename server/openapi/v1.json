@@ -30,6 +30,7 @@
           "code": {
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
+              "bad_marker",
               "code_exhausted",
               "code_expired",
               "code_used",
@@ -169,6 +170,95 @@
           "error"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "FormChanges": {
+        "description": "The versions that changed, in the order of their changes, each once.",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "marker": {
+            "description": "Send it as `since` once this page is stored",
+            "title": "Marker",
+            "type": "integer"
+          },
+          "test_group": {
+            "description": "Whether this member tries out versions before they are published. A phone that learns that it does begins again from 0",
+            "title": "Test Group",
+            "type": "boolean"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/FormVersion"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "marker",
+          "has_more",
+          "test_group",
+          "versions"
+        ],
+        "title": "FormChanges",
+        "type": "object"
+      },
+      "FormVersion": {
+        "description": "One version of the form, as it stands now.",
+        "properties": {
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "definition_hash": {
+            "description": "SHA-256 of the text in UTF-8, in lower-case hexadecimal",
+            "title": "Definition Hash",
+            "type": "string"
+          },
+          "definition_text": {
+            "description": "The file, byte for byte",
+            "title": "Definition Text",
+            "type": "string"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From then on new forms use it. Empty when it was never published",
+            "title": "Starts At"
+          },
+          "status": {
+            "enum": [
+              "testing",
+              "published",
+              "withdrawn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_no",
+          "status",
+          "starts_at",
+          "definition_hash",
+          "change_seq",
+          "definition_text"
+        ],
+        "title": "FormVersion",
         "type": "object"
       },
       "LiveAnswer": {
@@ -937,6 +1027,193 @@
         "summary": "Health Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/v1/reference/forms": {
+      "get": {
+        "description": "The form versions that changed after a marker, so that a phone asks for no more than that.",
+        "operationId": "form_versions",
+        "parameters": [
+          {
+            "description": "The marker of the last answer that the phone has stored whole",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "The marker of the last answer that the phone has stored whole",
+              "minimum": 0,
+              "title": "Since",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormChanges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No such marker: begin again from 0"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The database is out of reach"
+          }
+        },
+        "summary": "Form Versions",
+        "tags": [
+          "reference"
         ]
       }
     },

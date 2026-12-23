@@ -6,24 +6,26 @@ import { renderRouter } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
 
 import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import type { Client } from '@/network/client';
 import type { Auth } from '@/services/auth/auth';
 import { tenDigits } from '@/services/auth/mobile';
-import * as fixedForm from '@/services/collection/fixed-form';
-import { createCollection, type Collection } from '@/services/collection/flow';
-import { isGiven } from '@/services/collection/hard-checks';
-import { createTiming, MARKS, median } from '@/services/collection/timing';
+import type { Collection } from '@/services/collection';
+import { createCollection } from '@/services/collection/flow';
+import { createTiming } from '@/services/collection/timing';
 import type { LocalStore } from '@/services/local-store/local-store';
 import { progressOf } from '@/services/sending/progress';
 import type { TrustedKeys } from '@/services/sync/keys';
 import { createSender, type Sender } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
+import { nodeRandom } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
 
 /** What the app that is open now is made of. */
 export interface Running {
   auth: Auth;
+  server: Client;
   store: LocalStore;
   collection: Collection;
   sender: Sender;
@@ -45,6 +47,9 @@ export const auth = {
   get auth() {
     return running.auth;
   },
+  get server() {
+    return running.server;
+  },
   useAuth: () => useFollowed(running.auth),
 };
 export const localStore = {
@@ -53,19 +58,18 @@ export const localStore = {
   },
   useLocalStore: () => useFollowed(running.store),
 };
-export const collection = Object.assign(
-  {
-    get collection() {
-      return running.collection;
-    },
-    useCollection: () => useFollowed(running.collection),
+/** In place of `services/collection/app-form`: the rest of that service is the app's own. */
+export const appForm = {
+  get appForm() {
+    return running.collection;
   },
-  fixedForm,
-  { isGiven, MARKS, median },
-);
+};
 export const sending = {
   get sending() {
     return running.sending;
+  },
+  get sender() {
+    return running.sender;
   },
   lastRun: () => running.sender.state().last,
   useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
@@ -99,7 +103,7 @@ let step: Promise<unknown> = Promise.resolve();
  * A test that ran over its time goes on beside the next one, which has another app on the screen.
  * It stops at its next step, and the next test waits for the one that it was in.
  */
-function take<Done>(act: () => Promise<Done>): Promise<Done> {
+export function take<Done>(act: () => Promise<Done>): Promise<Done> {
   if (expect.getState().currentTestName !== test) throw new Error('This test is over.');
   const taken = act();
   step = taken.catch(() => undefined);
@@ -114,12 +118,16 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.store = phone.startStore(running.auth);
   running.collection = createCollection({
     records: () => running.store.records(),
+    forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
     clock: { now: () => new Date() },
+    random: nodeRandom,
     timing: createTiming(() => performance.now()),
+    lookups: {},
   });
   running.store.subscribe(running.collection.followMember);
   const { server } = phone;
+  running.server = server;
   running.sender = createSender({
     recordsOf: recordsIn(running.store),
     transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
@@ -154,8 +162,11 @@ export async function openApp(phone: Phone, initialUrl = '/', keys?: TrustedKeys
   await step;
   const { store } = assemble(phone, keys);
   const app = await renderRouter('./app', { initialUrl });
-  // The files are real ones, so the first gate takes as long as they do.
-  await act(() => store.check());
+  // The files are real ones, so the first gate takes as long as they do. The app opens them by
+  // itself: a check after its own would open them a second time.
+  await act(async () => {
+    if (store.state().protection === 'checking') await store.check();
+  });
   return app;
 }
 
@@ -181,5 +192,13 @@ export const tap = (element: Parameters<typeof user.press>[0]) =>
     await user.press(element);
   });
 export const press = (testID: string) => tap(screen.getByTestId(testID));
+/** The app goes on by itself until this is so. Its files and its answers take their own time. */
+export async function until(isSo: () => boolean) {
+  while (!isSo()) {
+    await take(async () => {
+      await act(() => jest.advanceTimersByTimeAsync(20));
+    });
+  }
+}
 export const type = (testID: string, text: string) =>
   take(() => user.type(screen.getByTestId(testID), text));

@@ -2,12 +2,12 @@
 import { rulesBroken } from './lint-fixture';
 
 describe('import rules', () => {
-  it.each(['src/services/record-store/example.ts', 'src/services/sync/engine/example.ts'])(
-    'refuses React Native in %s',
-    (asPath) => {
-      expect(rulesBroken('headless-imports-react-native.ts', asPath)).toEqual([
-        'no-restricted-imports',
-      ]);
+  it.each(['record-store', 'sync/engine', 'form-engine', 'text', 'reference'])(
+    'refuses React Native in the service %s',
+    (service) => {
+      expect(
+        rulesBroken('headless-imports-react-native.ts', `src/services/${service}/example.ts`),
+      ).toEqual(['no-restricted-imports']);
     },
   );
 
@@ -22,6 +22,25 @@ describe('import rules', () => {
       [],
     );
     expect(rulesBroken('screen-imports-storage.ts', 'src/services/drafts/example.ts')).toEqual([]);
+  });
+});
+
+describe('the form for a household', () => {
+  it.each(['src/screens/collection/Example.ts', 'src/services/collection/example.ts'])(
+    'asks for no role and no assignment in %s',
+    (asPath) => {
+      expect(rulesBroken('asks-for-a-role.ts', asPath)).toEqual([
+        'no-restricted-imports',
+        'no-restricted-imports',
+      ]);
+    },
+  );
+
+  it('keeps the rule of every screen, and leaves the others their own', () => {
+    expect(rulesBroken('screen-imports-storage.ts', 'src/screens/collection/Example.ts')).toEqual([
+      'no-restricted-imports',
+    ]);
+    expect(rulesBroken('asks-for-a-role.ts', 'src/screens/team/Example.ts')).toEqual([]);
   });
 });
 

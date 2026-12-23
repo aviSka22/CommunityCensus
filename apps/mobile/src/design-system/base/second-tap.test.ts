@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import type { GestureResponderEvent } from 'react-native';
 
-import { ANYWHERE, onceForTwo, SECOND_TAP_MS } from './second-tap';
+import { ANYWHERE, onceForTwo, SECOND_TAP_MS, unlessSecond } from './second-tap';
 
 /** A tap of a finger. One of a screen reader has no place. */
 const at = (pageX: number, pageY: number) =>
@@ -53,6 +53,21 @@ describe('two taps in a hurry', () => {
     now += SECOND_TAP_MS;
     onceForTwo(second, ANYWHERE)(at(180, 560));
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('are two for rows to tick, but not when the first answered the question before them', () => {
+    const [answer, tick] = [jest.fn(), jest.fn()];
+    onceForTwo(answer, ANYWHERE)(at(180, 300));
+    now += SECOND_TAP_MS - 1;
+    unlessSecond(tick)();
+    expect(tick).not.toHaveBeenCalled();
+    now += 1;
+    unlessSecond(tick)();
+    unlessSecond(tick)();
+    expect(tick).toHaveBeenCalledTimes(2);
+    now -= 5000;
+    unlessSecond(tick)();
+    expect(tick).toHaveBeenCalledTimes(3);
   });
 
   it('are two when the clock went back between them', () => {

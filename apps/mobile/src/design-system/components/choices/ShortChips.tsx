@@ -4,6 +4,7 @@ import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
 import { Question } from '../../base/Question';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import { useAppearance } from '../../theme/appearance';
 import { shape, size, space } from '../../tokens';
 import type { ChoiceRowsProps } from './ChoiceRow';
@@ -13,12 +14,13 @@ export function ShortChips<Id extends string>({
   options,
   value,
   onChange,
+  testID,
   ...question
 }: ChoiceRowsProps<Id>) {
   const { color } = useAppearance();
   return (
     <Question {...question}>
-      <View accessibilityRole="radiogroup" style={styles.chips}>
+      <View accessibilityRole="radiogroup" collapsable={false} testID={testID} style={styles.chips}>
         {options.map(({ id, words }) => {
           const chosen = id === value;
           return (
@@ -27,7 +29,7 @@ export function ShortChips<Id extends string>({
               name={words}
               role="radio"
               state={{ selected: chosen, checked: chosen }}
-              onPress={() => onChange(id)}
+              onPress={onceForTwo(() => onChange(id), ANYWHERE)}
               pressedGround={chosen ? 'text' : 'surface'}
               testID={`choice-${id}`}
               style={[

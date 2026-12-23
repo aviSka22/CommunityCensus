@@ -1,10 +1,10 @@
 /** The phone that the flows of the sending run on, and the app on it. */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 
 import {
   adb,
+  airplaneMode,
   followLog,
   openAddress,
   phoneSaid,
@@ -18,7 +18,6 @@ import { middleOf, type Spot } from '../form/said.ts';
 
 import { readOnPhone, type OnPhone } from './holdings.ts';
 
-const AIRPLANE = path.join(import.meta.dirname, '../../../../tools/phone/airplane');
 const XCRUN = process.env['XCRUN'] ?? 'xcrun';
 /** Of a page that opens, with the app that may have to start for it. */
 const PATIENCE_MS = Number(process.env['SYNC_PATIENCE_MS'] ?? 90_000);
@@ -45,8 +44,7 @@ export function android(port: number): Phone {
       await restartPhone();
       reverse();
     },
-    network: (isOn) =>
-      void execFileSync(AIRPLANE, [isOn ? 'off' : 'on'], { stdio: 'inherit', timeout: 60_000 }),
+    network: (isOn) => airplaneMode(!isOn),
     picture: (file) => writeFileSync(file, adb(['exec-out', 'screencap', '-p'])),
   };
 }

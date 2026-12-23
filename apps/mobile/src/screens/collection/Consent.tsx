@@ -1,11 +1,10 @@
 import { AppText } from '@/design-system/base/AppText';
 import { Card } from '@/design-system/components/structure/Card';
-import { Questions } from '@/design-system/components/structure/Questions';
 import { useLanguage, type Language, type TextKey } from '@/i18n';
-import { CONSENT, CONTACT, COUNT } from '@/services/collection';
+import { isRefused } from '@/services/collection';
 
-import { QuestionField } from './QuestionField';
-import { StepPage, type StepProps } from './StepPage';
+import { FormPage } from './FormPage';
+import { nextWords, type StepProps } from './StepPage';
 
 /**
  * Who is collecting, why, what is recorded, who will see names, how a record is corrected or
@@ -34,22 +33,22 @@ function Notice({ language }: { language: Language }) {
 export function ConsentView(props: StepProps) {
   const { form } = props;
   const language = useLanguage();
-  const isDeclined = form.answers[COUNT.code] === 'no';
+  const isDeclined = isRefused(form);
   return (
-    <StepPage
+    <FormPage
       {...props}
-      page="consent"
       title="consent.title"
-      nextWords={isDeclined ? 'consent.end' : undefined}
+      // Whoever does not agree is asked nothing more.
+      asks={({ code }) => !isDeclined || code === form.definition?.consent.count_question}
+      nextWords={isDeclined ? 'consent.end' : nextWords(form)}
     >
-      <AppText words="consent.read_aloud" tone="textSecondary" />
-      <Questions>
-        <Notice language="kn" />
-        {language === 'kn' ? null : <Notice language={language} />}
-        {CONSENT.filter((question) => !isDeclined || question !== CONTACT).map((question) => (
-          <QuestionField key={question.code} question={question} {...props} />
-        ))}
-      </Questions>
-    </StepPage>
+      {() => (
+        <>
+          <AppText words="consent.read_aloud" tone="textSecondary" />
+          <Notice language="kn" />
+          {language === 'kn' ? null : <Notice language={language} />}
+        </>
+      )}
+    </FormPage>
   );
 }

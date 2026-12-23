@@ -5,7 +5,17 @@ import { renderRouter } from 'expo-router/testing-library';
 import { fillForm, givenHousehold } from '@/dev/fill/fill-form';
 import { Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { connect, openApp, press, running, signInOn, tap, type, user } from '@/dev/whole-app';
+import {
+  connect,
+  loadPages,
+  openApp,
+  press,
+  running,
+  signInOn,
+  tap,
+  type,
+  user,
+} from '@/dev/whole-app';
 import { find, list } from '@/services/places';
 import { syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
@@ -14,14 +24,17 @@ import { StorageError } from '@/storage/ports';
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
-jest.mock('@/services/collection', () => mockWhole().collection);
+jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
+loadPages();
 
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const [family] = syntheticHouseholds(1);
 if (family === undefined) throw new Error('The generator gave no household.');
-const HEAD = family.members[0]?.name_kn ?? '';
+const [head] = family.members;
+if (head === undefined) throw new Error('The household has no head.');
+const HEAD = head.name_kn;
 const MOBILE = family.mobile;
 
 async function openHome(phone?: Phone) {
@@ -70,12 +83,33 @@ async function meetAndAgree(atHome = 'yes') {
 }
 /** The whole text at once. One test types letter by letter: the page is drawn for each of them. */
 const enter = (testID: string, text: string) => user.paste(screen.getByTestId(testID), text);
-async function fillHousehold() {
+async function aboutTheFamily() {
   await press('choice-sc04');
   await enter('field-head_name', HEAD);
   await enter('field-mobile', MOBILE);
   await press('choice-bpl');
   await press('next');
+}
+/** A long list opens over the page. */
+async function pick(code: string, option: string) {
+  await press(`field-${code}`);
+  await press(`choice-${option}`);
+}
+/** A family of one: the head, who answers for it. Name and relation stand on the card already. */
+async function aboutTheHead({ age = head?.age ?? 0 } = {}) {
+  await enter('people-count', '1');
+  await answer('gender', head?.gender ?? '');
+  await enter('age', String(age));
+  await answer('marital_status', 'married');
+  await pick('education', 'sslc');
+  await pick('work', 'own_farm');
+  await press('next');
+  expect(screen.getByTestId('step-respondent')).toBeOnTheScreen();
+  await press('next');
+}
+async function fillHousehold() {
+  await aboutTheFamily();
+  await aboutTheHead();
 }
 /** From the first page to Review. The first household of a phone has no place to start from. */
 async function fillIn({ atHome = 'yes' } = {}) {
@@ -106,34 +140,39 @@ beforeAll(async () => {
 beforeEach(() => act(() => choose({ language: 'en', languageChosen: 'yes' })));
 
 describe('a household', () => {
-  it('goes from Home through four steps to its reference, and is counted', async () => {
+  it('goes from Home through five steps to its reference, and is counted', async () => {
     const { app } = await openHome();
     expect(screen.getByText('No families yet')).toBeOnTheScreen();
     await press('add-household');
     expect(app.getPathname()).toBe('/household');
-    expect(screen.getByText('Step 1 of 4')).toBeOnTheScreen();
+    expect(screen.getByText('Step 1 of 5')).toBeOnTheScreen();
     // Nothing is chosen in advance.
     for (const row of screen.getAllByRole('radio')) expect(row).not.toBeChecked();
     await meetAndAgree();
-    expect(screen.getByText('Step 2 of 4')).toBeOnTheScreen();
+    expect(screen.getByText('Step 2 of 5')).toBeOnTheScreen();
     await pickPlace(...FIRST_VILLAGE);
     expect(screen.getByTestId('village')).toHaveTextContent('Sample village 1');
     await press('next');
-    expect(screen.getByText('Step 3 of 4')).toBeOnTheScreen();
-    await fillHousehold();
-    expect(screen.getByText('Step 4 of 4')).toBeOnTheScreen();
+    expect(screen.getByText('Step 3 of 5')).toBeOnTheScreen();
+    await aboutTheFamily();
+    expect(screen.getByText('Step 4 of 5')).toBeOnTheScreen();
+    await aboutTheHead();
+    expect(screen.getByText('Step 5 of 5')).toBeOnTheScreen();
     const row = (code: string) => screen.getByTestId(`review-${code}`);
     expect(row('at_home')).toHaveAccessibleName('Meeting place, At their home, Change');
     expect(row('consent_contact')).toHaveAccessibleName(/, No, Change$/);
     expect(row('place')).toHaveTextContent(
       /Sample village 1, Sample hobli 1, Sample taluk 1, Sample district 1/,
     );
-    expect(row('sub_community')).toHaveAccessibleName('Sub-community, Sub-community 4, Change');
+    expect(row('sub_community')).toHaveAccessibleName('Sub-community, Sub-community 04, Change');
     expect(row('head_name')).toHaveTextContent(new RegExp(HEAD));
     expect(row('mobile')).toHaveTextContent(new RegExp(MOBILE));
     expect(row('ration_card')).toHaveAccessibleName('Ration card, BPL, Change');
     expect(row('land')).toHaveAccessibleName(/, Not answered, Change$/);
     expect(screen.queryByTestId('review-sub_community_other')).toBeNull();
+    expect(row('1-relation')).toHaveAccessibleName(/, Head of the family, Change$/);
+    expect(row('1-birth')).toHaveAccessibleName(`Age or date of birth, ${head.age} years, Change`);
+    expect(row('respondent')).toHaveAccessibleName(`Who is answering?, ${HEAD}, Change`);
     await press('save');
     expect(screen.getByText('Saved on this phone')).toBeOnTheScreen();
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
@@ -314,9 +353,12 @@ describe('a household', () => {
     await enter('field-mobile', MOBILE);
     await press('choice-bpl');
     await press('next');
+    await aboutTheHead();
     await press('save');
+    const name = '\u0C95\u0CCA\u0CAA\u0CCD\u0CAA \u0C97\u0CCC\u0CA1';
     expect(await savedContent()).toMatchObject({
-      answers: { head_name: '\u0C95\u0CCA\u0CAA\u0CCD\u0CAA \u0C97\u0CCC\u0CA1' },
+      answers: { head_name: name },
+      persons: [{ answers: { name } }],
     });
   });
 
@@ -371,13 +413,17 @@ describe('a household', () => {
 describe('leaving and coming back', () => {
   it('goes back a step at a time, by the button and by the phone, and then Home', async () => {
     const { app } = await openAtReview();
+    await press('back');
+    expect(screen.getByTestId('step-respondent')).toBeOnTheScreen();
     await act(() => router.back());
+    expect(screen.getByTestId('step-members')).toBeOnTheScreen();
+    await press('back');
     expect(screen.getByTestId('step-household')).toBeOnTheScreen();
-    await press('back');
-    expect(screen.getByTestId('step-place')).toBeOnTheScreen();
     await act(() => router.back());
-    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    expect(screen.getByTestId('step-place')).toBeOnTheScreen();
     await press('back');
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    await act(() => router.back());
     expect(screen.getByTestId('step-meeting')).toBeOnTheScreen();
     expect(app.getPathname()).toBe('/household');
     await act(() => router.back());
@@ -457,7 +503,7 @@ describe('a family that does not agree', () => {
     await press('review-consent_count');
     await answer('consent_count', 'no');
     // To Review, page by page to the first one, and Home.
-    for (let page = 0; page < 6; page += 1) await act(() => router.back());
+    for (let page = 0; page < 8; page += 1) await act(() => router.back());
     expect(app.getPathname()).toBe('/');
     expect(screen.getByTestId('nothing-stored')).toBeOnTheScreen();
     expect(await stored()).toEqual({ drafts: 0, records: 0 });
@@ -482,15 +528,15 @@ describe('the consent notice', () => {
 
 describe('an answer that is missing or wrong', () => {
   it.each([
-    ['en', 'Choose one answer.', 'Write the answer first.', 'A mobile number has ten digits.'],
-    ['kn', 'ಒಂದು ಉತ್ತರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.', 'ಮೊದಲು ಉತ್ತರ ಬರೆಯಿರಿ.', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಹತ್ತು ಅಂಕಿಗಳು ಇರಬೇಕು.'],
+    ['en', 'This answer is needed.', 'A mobile number has ten digits.'],
+    ['kn', 'ಈ ಉತ್ತರ ಬೇಕು.', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಹತ್ತು ಅಂಕಿಗಳು ಇರಬೇಕು.'],
   ] as const)(
     'holds Next, with the reason beside the question, in %s',
-    async (language, choice, text, digits) => {
+    async (language, needed, digits) => {
       await openHome();
       await press('add-household');
       await press('next');
-      expect(screen.getByText('Choose one answer.')).toBeOnTheScreen();
+      expect(screen.getByText('This answer is needed.')).toBeOnTheScreen();
       await meetAndAgree();
       await press('next');
       expect(screen.getByText('Choose the place of the family.')).toBeOnTheScreen();
@@ -498,8 +544,8 @@ describe('an answer that is missing or wrong', () => {
       await press('next');
       await act(() => choose({ language }));
       await press('next');
-      expect(screen.getAllByText(choice)).toHaveLength(2);
-      expect(screen.getAllByText(text)).toHaveLength(2);
+      // Two that are chosen and two that are written; nothing beside those that may stay open.
+      expect(screen.getAllByText(needed)).toHaveLength(4);
       for (const wrong of [MOBILE.slice(0, 9), `${MOBILE}1`]) {
         await enter('field-mobile', wrong);
         expect(screen.getByText(digits)).toBeOnTheScreen();

@@ -1,11 +1,18 @@
 import { act, render } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
-import { Dimensions } from 'react-native';
+import * as ReactNative from 'react-native';
 import { SafeAreaProvider, type Metrics } from 'react-native-safe-area-context';
+import { Path, Svg } from 'react-native-svg';
 
 import { AppearanceProvider } from '@/design-system/theme/appearance';
 import type { Language } from '@/i18n';
 import { devicePreferences, type Appearance, type Preferences } from '@/storage/device-prefs';
+
+// React Native loads a part when it is first used. With nothing cached that takes longer than a
+// test may, so the parts that the app is made of are loaded here, where no limit runs.
+void [ReactNative.View, ReactNative.Text, ReactNative.TextInput, ReactNative.Pressable];
+void [ReactNative.ScrollView, ReactNative.FlatList, ReactNative.KeyboardAvoidingView];
+void [ReactNative.Modal, ReactNative.Image, Svg, Path];
 
 export interface Cell extends Appearance {
   readonly language: Language;
@@ -50,7 +57,7 @@ function App({ children }: { children: ReactNode }) {
 
 /** The phone's own text scale. React Native's test setup would report 2. */
 export function scalePhone(fontScale: number): void {
-  Dimensions.set({ window: { ...SMALL_PHONE.frame, scale: 2, fontScale } });
+  ReactNative.Dimensions.set({ window: { ...SMALL_PHONE.frame, scale: 2, fontScale } });
 }
 
 /** Draws an element as it stands in the app, in one cell. */

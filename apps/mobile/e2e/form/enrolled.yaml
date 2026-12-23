@@ -1,0 +1,25 @@
+# Save, thanks and the reference. Add next household opens a new form with the place kept; that
+# family does not agree, so Home counts this one alone.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'save'
+- runFlow: reference.yaml
+- takeScreenshot: 'enrolled-${LANGUAGE}'
+- tapOn:
+    id: 'add-next'
+- runFlow:
+    file: visit.yaml
+    env:
+      AT_HOME: 'no'
+      CONTACT: 'no'
+- runFlow:
+    file: place-kept.yaml
+    env:
+      NAME: ${NAME}
+- runFlow: leave.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'home-count'
+      text: '(.* )?${COUNT} .*'
+    timeout: 10000

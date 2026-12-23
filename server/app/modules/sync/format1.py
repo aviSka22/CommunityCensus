@@ -17,6 +17,10 @@ type Answer = str | int | list[str] | dict[str, str] | dict[str, int] | None
 type Answers = Mapping[str, Answer]
 
 
+# The code of a record that names no form version, or one that is not loaded.
+FORM_VERSION_UNKNOWN = "form_version_unknown"
+
+
 class UnreadableRecord(Exception):  # noqa: N818 - the word for it in the plan (sync-protocol 7)
     """These bytes make no row of the register. The fault is the record's, not the server's.
 
@@ -135,8 +139,10 @@ def read_format1(payload: bytes) -> Record1:
 
     A text is taken as it stands: a phone composes with the Unicode version that its system has.
     """
-    record = _Part(_content(payload), "record", _RECORD)
+    record = _Part(_content(payload), "record", _RECORD, set(_RECORD) - {"form_version"})
     record.whole("format", 1, 1)
+    if not record.has("form_version"):
+        raise UnreadableRecord(FORM_VERSION_UNKNOWN)
     app = record.part("app", ("build", "version"))
     consent = record.part("consent", ("at", "notice_version"))
     place = record.part("place", ("district_id", "taluk_id", "hobli_id", "village_id"))

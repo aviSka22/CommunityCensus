@@ -10,12 +10,17 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
 from psycopg import sql
 from sqlalchemy import make_url
 
+from app.core.actor import Actor, acting_as
+from app.core.db import make_engine, transaction
+from app.modules.forms.publish import load_base
+from app.modules.forms.review import FORMS, Review
 from migrations.bootstrap import bootstrap
 from migrations.upgrade import upgrade
 
@@ -24,6 +29,8 @@ from migrations.upgrade import upgrade
 ADMIN_ADDRESS = os.environ.get(
     "TEST_DATABASE_ADMIN_URL", "postgresql://postgres@127.0.0.1:55432/postgres"
 )
+
+FIRST_FORM = FORMS / "form-v0001.json"
 
 _TURN = Path(tempfile.gettempdir()) / "communitycensus-tests.turn"
 
@@ -74,6 +81,25 @@ def prepare(database: CensusDatabase, revision: str = "head") -> None:
     """The two steps of a real host: the admin's, then the release login's."""
     bootstrap_alone(database)
     upgrade(database.release, revision)
+
+
+def load_form(database: CensusDatabase) -> None:
+    """Version 1 of the form, as every deployment brings it.
+
+    For every test that sends records: one that names a form version nobody has loaded is held.
+    """
+    engine = make_engine(database.app, pool_size=1)
+    try:
+        with acting_as(Actor("technical", label="synthetic.deployment")), transaction(engine) as db:
+            load_base(
+                db,
+                FIRST_FORM.read_bytes(),
+                live=False,
+                review=Review({}, {}),
+                now=datetime.now(UTC),
+            )
+    finally:
+        engine.dispose()
 
 
 def bootstrap_alone(database: CensusDatabase) -> None:

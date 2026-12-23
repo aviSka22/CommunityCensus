@@ -34,6 +34,12 @@ def test_every_answer_is_one_that_the_form_offers() -> None:
             assert offered is None or answer is None or answer in offered
         assert re.fullmatch(r"0\d{9}", answers["mobile"])
         assert (answers["sub_community"] == "other") == ("sub_community_other" in answers)
+        # A household of one: the head, whose name and relation the form knows by then.
+        [card] = household["people"]
+        assert {"gender", "birth", "marital_status", "education", "work"} <= card.keys()
+        for code, answer in card.items():
+            assert code == "birth" or answer in questions[code]
+        assert ("studying" in card) == (card["birth"]["age"] <= 25)
     left_open = [code for one in households for code, given in one["answers"].items() if not given]
     assert set(left_open) == {"income_band", "house_ownership", "house_type", "land"}
     assert {one["answers"]["sub_community"] for one in households} > {"other"}

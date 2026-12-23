@@ -7,6 +7,7 @@ import { ChoicesPage, OpenPickerPage } from './pages/Choices';
 import { EntryPage, PinPage } from './pages/Entry';
 import { FeedbackPage } from './pages/Feedback';
 import { FormatsPage, LayoutPage } from './pages/FormatsAndLayout';
+import { QuestionPage, SoftChecksPage } from './pages/Forms';
 import { FoundationsPage } from './pages/Foundations';
 import { MapPage, PeoplePage } from './pages/PeopleAndMap';
 import { RecordsPage } from './pages/Records';
@@ -32,6 +33,8 @@ export const GALLERY = {
   picker: { title: 'gallery.page_picker', Content: OpenPickerPage },
   entry: { title: 'gallery.page_entry', Content: EntryPage },
   pin: { title: 'gallery.page_pin', Content: PinPage },
+  question: { title: 'gallery.page_question', Content: QuestionPage },
+  soft_checks: { title: 'gallery.page_soft_checks', Content: SoftChecksPage },
   feedback: { title: 'gallery.page_feedback', Content: FeedbackPage },
   records: { title: 'gallery.page_records', Content: RecordsPage },
   people: { title: 'gallery.page_people', Content: PeoplePage },

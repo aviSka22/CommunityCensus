@@ -28,3 +28,14 @@ export function onceForTwo(onPress: () => void, within = ONE_SPOT) {
     if (!isSecond) onPress();
   };
 }
+
+/**
+ * For what is tapped one after another in a hurry, as rows to tick: each of those taps counts. The
+ * second tap of a double tap on something else does not, because the page has moved under it.
+ */
+export function unlessSecond(onPress: () => void) {
+  return (): void => {
+    const since = performance.now() - last.at;
+    if (since < 0 || since >= SECOND_TAP_MS) onPress();
+  };
+}

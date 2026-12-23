@@ -20,14 +20,20 @@ export function playLog(spoken) {
   }, 5);
 }
 
+/** The page that stands there has fallen silent, and says everything again since its address. */
+export function sayAgain(spoken) {
+  const lines = now(spoken).split('\n').slice(0, -1);
+  const opened = lines.findLastIndex((line) => line.startsWith('opened '));
+  if (opened === -1) return;
+  const said = lines.slice(opened).filter((line) => !line.startsWith('again '));
+  appendFileSync(spoken, said.map((line) => `again ${line.replace(/^~/, '')}\n`).join(''));
+}
+
 /**
- * Another page opens. Just before, the one that stood there says everything again, as it does after
- * a silence, and that is no answer to the new address.
+ * Another page opens. Just before, the one that stood there says everything again, and that is no
+ * answer to the new address.
  */
 export function openPage(spoken, query) {
-  const lines = now(spoken).split('\n').slice(0, -1);
-  const before = lines.findLastIndex((line) => line.startsWith('opened '));
-  const again = before === -1 ? [] : lines.slice(before).map((line) => `again ${line}`);
-  const opened = `opened ${new URLSearchParams(query).get('n')}`;
-  appendFileSync(spoken, [...again, opened].map((line) => `${line}\n`).join(''));
+  sayAgain(spoken);
+  appendFileSync(spoken, `opened ${new URLSearchParams(query).get('n')}\n`);
 }

@@ -1,4 +1,4 @@
-import { toLatinDigits } from '@/i18n/format/number';
+import { toLatinDigits } from '@/services/text/digits';
 
 import { AnyField, type FieldProps } from './TextField';
 

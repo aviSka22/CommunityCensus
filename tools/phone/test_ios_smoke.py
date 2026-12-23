@@ -1,6 +1,7 @@
 """The script of the iPhone job, beside programs that are played."""
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -14,11 +15,11 @@ echo "$call" >>"$CALLS"
 [[ -z "$FAILS" || "$call" != *"$FAILS"* ]]
 """
 TOOLS = ("phone/ios-build", "phone/job-server", "phone/maestro", "phone/entry-flows",
-         "phone/sync-flows")  # fmt: skip
+         "phone/sync-flows", "phone/sign-in", "phone/form-flows")  # fmt: skip
 
 
-def play(folder: Path, fails: str = "") -> tuple[int, str]:
-    """How the job ends when the call that holds these words fails, and the last tool it ran."""
+def play(folder: Path, fails: str = "", *part: str) -> tuple[int, list[str]]:
+    """How the job ends when the call that holds these words fails, and the tools that it ran."""
     for name in TOOLS:
         tool = folder / "tools" / name
         tool.parent.mkdir(parents=True, exist_ok=True)
@@ -35,7 +36,7 @@ def play(folder: Path, fails: str = "") -> tuple[int, str]:
     (folder / "server/receipt-public.json").write_text("{}", "utf-8")
     calls = folder / "calls"
     done = subprocess.run(
-        [folder / "tools/phone/ios-smoke", "iPhone 17", folder / "out", folder / "server"],
+        [folder / "tools/phone/ios-smoke", "iPhone 17", folder / "out", folder / "server", *part],
         env={**os.environ, "PATH": f"{programs}:{os.environ['PATH']}", "HOME": str(folder),
              "CALLS": str(calls), "FAILS": fails},
         check=False, capture_output=True, text=True,
@@ -43,35 +44,52 @@ def play(folder: Path, fails: str = "") -> tuple[int, str]:
     ran = [line for line in calls.read_text("utf-8").splitlines() if not line.startswith("xcrun")]
     assert ("== On the screen" in done.stdout) == (done.returncode != 0 and "build" not in fails)
     assert ran[-1].startswith("job-server stop") or fails in ran[-1]
-    flows = [line for line in ran if not line.startswith("job-server")]
-    return done.returncode, flows[-1].split()[0]
+    return done.returncode, [line.split()[0] for line in ran if not line.startswith("job-server")]
 
 
 def test_every_flow_runs_in_a_job_that_ends_well(tmp_path: Path) -> None:
-    assert play(tmp_path) == (0, "maestro")
+    status, ran = play(tmp_path)
+    assert status == 0
+    flows = ["maestro", "maestro", "entry-flows", "maestro", "sync-flows", "maestro"]
+    assert ran == ["ios-build", *flows]
 
 
-def test_the_simulator_is_prepared_for_links_before_any_flow_checks_the_app(tmp_path: Path) -> None:
-    play(tmp_path)
-    calls = (tmp_path / "calls").read_text("utf-8").splitlines()
-    installed = next(at for at, call in enumerate(calls) if call.startswith("xcrun simctl install"))
-    assert calls[installed + 1].endswith(" e2e/ios/first-link.yaml")
-    assert calls[installed + 2].endswith(" e2e/smoke.yaml e2e/ios/gallery.yaml")
+def test_the_form_has_a_job_of_its_own(tmp_path: Path) -> None:
+    assert play(tmp_path, "", "form") == (0, ["ios-build", "maestro", "sign-in", "form-flows"])
 
 
 @pytest.mark.parametrize(
-    ("fails", "last"),
+    ("part", "first_check"),
+    [("flows", r"maestro .* e2e/smoke\.yaml e2e/ios/gallery\.yaml"), ("form", "sign-in .*")],
+)
+def test_the_simulator_is_prepared_for_links_before_any_flow_checks_the_app(
+    part: str, first_check: str, tmp_path: Path
+) -> None:
+    play(tmp_path, "", part)
+    calls = (tmp_path / "calls").read_text("utf-8").splitlines()
+    installed = next(at for at, call in enumerate(calls) if call.startswith("xcrun simctl install"))
+    assert calls[installed + 1].endswith(" e2e/ios/first-link.yaml")
+    assert re.fullmatch(first_check, calls[installed + 2])
+
+
+@pytest.mark.parametrize(
+    ("fails", "last", "part"),
     [
-        ("ios-build", "ios-build"),
-        ("e2e/ios/first-link.yaml", "maestro"),
-        ("e2e/smoke.yaml", "maestro"),
-        ("entry-flows", "entry-flows"),
-        ("e2e/ios/reinstalled.yaml", "maestro"),
-        ("sync-flows", "sync-flows"),
-        ("e2e/ios/measured.yaml", "maestro"),
+        ("ios-build", "ios-build", "flows"),
+        ("e2e/ios/first-link.yaml", "maestro", "flows"),
+        ("e2e/smoke.yaml", "maestro", "flows"),
+        ("entry-flows", "entry-flows", "flows"),
+        ("e2e/ios/reinstalled.yaml", "maestro", "flows"),
+        ("sync-flows", "sync-flows", "flows"),
+        ("e2e/ios/measured.yaml", "maestro", "flows"),
+        ("e2e/ios/first-link.yaml", "maestro", "form"),
+        ("sign-in", "sign-in", "form"),
+        ("form-flows", "form-flows", "form"),
     ],
 )
-def test_the_job_ends_at_the_first_flow_that_fails(fails: str, last: str, tmp_path: Path) -> None:
-    status, ran = play(tmp_path, fails)
+def test_the_job_ends_at_the_first_flow_that_fails(
+    fails: str, last: str, part: str, tmp_path: Path
+) -> None:
+    status, ran = play(tmp_path, fails, part)
     assert status != 0
-    assert ran == last
+    assert ran[-1] == last

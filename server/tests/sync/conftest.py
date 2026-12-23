@@ -31,7 +31,7 @@ from app.modules.signin.devices import Findings, Held, bind_device
 from app.modules.signin.devices import Phone as PhoneFacts
 from app.modules.signin.sessions import start_session
 from tests.conftest import LogCapture
-from tests.databases import CensusDatabase
+from tests.databases import CensusDatabase, load_form
 
 OPERATOR = Actor("technical", label="synthetic.operator")
 NAME = "Synthetika Udaharane"
@@ -223,6 +223,7 @@ def sync_world(
     """Five members, each signed in on a phone. After every test the log and the audit trail are
     searched for what the phones hold and for what the families said.
     """
+    load_form(database)
     app = create_app(database_settings, file_store=file_store)
     key = public_half(receipt_key(database_settings.receipt_signing_key))
     with TestClient(app) as client:

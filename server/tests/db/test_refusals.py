@@ -25,8 +25,18 @@ MAY_UPDATE = {
     "ledger_head", "household", "person", "member", "device", "session", "idempotency_key",
     "config", "job", "job_schedule",
 }  # fmt: skip
-# Only the state of a code, its tries and the key that used it ever change.
-MAY_UPDATE_SOME_COLUMNS = {"otp_code"}
+# Of these rows only the columns named here ever change.
+MAY_UPDATE_SOME_COLUMNS = {
+    "otp_code": {"state", "tries_used", "verify_key"},
+    "form_version": {
+        "status", "starts_at", "published_at", "published_by", "withdrawn_at", "withdrawn_by",
+        "change_seq",
+    },
+    "question": {"register_column", "label_kn", "label_en", "updated_in_version"},
+    "option": {"label_kn", "label_en", "retired_in_version", "placeholder"},
+    "sub_community": {"name_kn", "name_en", "position", "placeholder", "retired_in_version"},
+    "consent_notice": {"kn_reviewed", "legal_reviewed"},
+}  # fmt: skip
 TABLES = sorted({*APPEND_ONLY, *MAY_UPDATE, *MAY_UPDATE_SOME_COLUMNS})
 A_COLUMN = {
     "submission": "payload",
@@ -119,7 +129,7 @@ def test_every_table_is_listed_here(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 19
+    assert len(TABLES) == 24
 
 
 @pytest.mark.usefixtures("stored")
@@ -179,15 +189,18 @@ def test_the_application_login_holds_exactly_these_rights(two_logins: Logins) ->
         assert held == expected, table
 
 
-def test_only_three_columns_of_a_one_time_code_ever_change(two_logins: Logins) -> None:
-    names = two_logins.admin.execute("""
+@pytest.mark.parametrize("table", sorted(MAY_UPDATE_SOME_COLUMNS))
+def test_only_some_columns_of_these_ever_change(two_logins: Logins, table: str) -> None:
+    names = two_logins.admin.execute(
+        """
         SELECT column_name::text,
-               has_column_privilege('census_app', 'otp_code', column_name, 'UPDATE')
-        FROM information_schema.columns WHERE table_name = 'otp_code'
-    """).fetchall()
-    assert {name for name, may_change in names if may_change} == {
-        "state", "tries_used", "verify_key",
-    }  # fmt: skip
+               has_column_privilege('census_app', table_name::text, column_name, 'UPDATE')
+        FROM information_schema.columns WHERE table_name = %s
+        """,
+        (table,),
+    ).fetchall()
+    may_change = {name for name, may in names if may}
+    assert may_change == MAY_UPDATE_SOME_COLUMNS[table]
 
 
 def test_a_later_table_gives_only_reading_and_adding(two_logins: Logins) -> None:

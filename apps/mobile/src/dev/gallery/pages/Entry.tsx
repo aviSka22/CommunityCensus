@@ -1,3 +1,4 @@
+import { DateField } from '@/design-system/components/entry/DateField';
 import { DateOrAgeField, NO_DATE_OR_AGE } from '@/design-system/components/entry/DateOrAgeField';
 import { NumberField } from '@/design-system/components/entry/NumberField';
 import { OtpField } from '@/design-system/components/entry/OtpField';
@@ -54,9 +55,16 @@ export function EntryPage() {
           )}
         </Kept>
       </Example>
+      <Example name="DateField">
+        <Kept first={{ day: '8', month: '3', year: '2019' }}>
+          {(value, keep) => <DateField label="gallery.moved_in" value={value} onChange={keep} />}
+        </Kept>
+      </Example>
       <Example name="DateOrAgeField">
         <Kept first={{ ...NO_DATE_OR_AGE, age: '67' }}>
-          {(value, keep) => <DateOrAgeField required value={value} onChange={keep} />}
+          {(value, keep) => (
+            <DateOrAgeField label="gallery.age_or_birth" required value={value} onChange={keep} />
+          )}
         </Kept>
       </Example>
     </>

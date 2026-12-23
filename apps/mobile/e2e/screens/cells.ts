@@ -34,7 +34,9 @@ const KANNADA_LARGEST = {
   phoneScale: 1,
 } as const;
 
-const isGallery = ({ screen }: Page) => screen.startsWith('gallery-');
+/** What every screen is made of, and the form, whose words come from its own file. */
+const isInEveryPlace = ({ screen }: Page) =>
+  screen.startsWith('gallery-') || screen === 'form-preview';
 const planted = (pages: readonly Page[]): Shot[] =>
   pages
     .filter((page) => page.planted)
@@ -60,15 +62,15 @@ function matrix(pages: readonly Page[]): Shot[] {
   ];
 }
 
-/** The gallery in both languages, and what leaders use in Kannada; Extra large. */
+/** The gallery and the form in both languages, and what leaders use in Kannada; Extra large. */
 function edges(pages: readonly Page[]): Shot[] {
   const real = pages.filter((page) => !page.planted);
   const ready = (page: Page, language: Shot['language']) =>
     ({ page, state: 'ready', ...KANNADA_LARGEST, language }) as const;
   return [
     ...planted(pages),
-    ...real.filter((page) => isGallery(page) || page.leaders).map((page) => ready(page, 'kn')),
-    ...real.filter(isGallery).map((page) => ready(page, 'en')),
+    ...real.filter((page) => isInEveryPlace(page) || page.leaders).map((page) => ready(page, 'kn')),
+    ...real.filter(isInEveryPlace).map((page) => ready(page, 'en')),
   ];
 }
 
@@ -131,10 +133,9 @@ export function verdict(shot: Shot, counts: readonly number[]): string | null {
   if (counts.length !== COUNTS.length || counts.some((count) => !Number.isInteger(count))) {
     return `the probe wrote "${counts.join(' ')}"`;
   }
-  const [clipped = 0, small = 0, broken = 0, ...others] = counts;
-  if (shot.page.planted) {
-    const seen = clipped === 1 && small === 1 && broken === 1 && others.every((n) => n === 0);
-    return seen ? null : `the probe counted ${counts.join(' ')} of the planted 1 1 1 0 0`;
+  if (shot.page.planted !== undefined) {
+    const [counted, planted] = [counts.join(' '), shot.page.planted.join(' ')];
+    return counted === planted ? null : `the probe counted ${counted} of the planted ${planted}`;
   }
   const wrong = COUNTS.flatMap((name, at) => (counts[at] === 0 ? [] : [`${name} ${counts[at]}`]));
   return wrong.length === 0 ? null : wrong.join(', ');

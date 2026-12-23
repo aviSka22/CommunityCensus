@@ -1,3 +1,5 @@
+import { normaliseForSave } from '@/services/text/normalise';
+
 import type { RecordContent } from './types';
 
 export const BYTE_FORMAT = 1;
@@ -13,22 +15,6 @@ export class NotRecordable extends Error {
 type Json = string | number | null | readonly Json[] | { readonly [key: string]: Json };
 /** Gives the value as it is written down, or refuses it. */
 type Shape = (value: unknown, where: string) => Json;
-
-const LONE_SURROGATE = /[\uD800-\uDFFF]/gu;
-/**
- * Control characters, one of which no database takes in a text, and Unicode's spaces. The joiners
- * of Kannada (U+200C, U+200D) are neither.
- */
-const SPACES =
-  /[\u0000-\u0020\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+/g;
-
-/** Text as it is saved: Unicode NFC, no space at either end, one space between words. */
-export const tidyText = (text: string): string =>
-  text
-    .replace(LONE_SURROGATE, '\uFFFD')
-    .normalize('NFC')
-    .replace(SPACES, ' ')
-    .replace(/^ | $/g, '');
 
 const CODE = /^[a-z][a-z0-9_]*$/;
 
@@ -86,7 +72,7 @@ const age = object({ age: whole(0) });
 const answer: Shape = (value, where) => {
   if (value === null) return null;
   // What was only spaces is no answer.
-  if (typeof value === 'string') return tidyText(value) || null;
+  if (typeof value === 'string') return normaliseForSave(value) || null;
   if (typeof value === 'number') return whole(Number.MIN_SAFE_INTEGER)(value, where);
   if (Array.isArray(value)) return codes(value, where);
   return isRow(value) && 'age' in value ? age(value, where) : birthDate(value, where);

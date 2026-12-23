@@ -17,9 +17,11 @@ const strip = (offline: boolean) =>
 /** The list of pages. Test builds only. */
 export function GalleryIndex({
   onOpen,
+  onForms,
   onBack,
 }: {
   onOpen: (page: GalleryPageId) => void;
+  onForms: () => void;
   onBack: () => void;
 }) {
   const offline = useOffline();
@@ -29,6 +31,7 @@ export function GalleryIndex({
       strip={strip(offline)}
       testID="gallery"
     >
+      <ListRow title="gallery.form_preview" onPress={onForms} testID="open-form-preview" />
       {(Object.keys(GALLERY) as GalleryPageId[]).map((id) => (
         <ListRow
           key={id}

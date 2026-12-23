@@ -7,6 +7,7 @@ import type { Step } from '@/storage/migrations/runner';
 import { STEPS } from '@/storage/migrations/steps';
 import { nodeRandom, nodeSha256 } from '@/storage/node';
 import { mustBeOpen, type PhoneFolder } from '@/storage/node/phone';
+import type { Clock } from '@/storage/ports';
 
 import type { Outgoing } from './sending';
 import { openRecordStore, type RecordStore } from './store';
@@ -29,6 +30,7 @@ export async function openStoreOn(
   phone: PhoneFolder,
   memberId = ANNA,
   steps: readonly Step[] = STEPS,
+  clock: Clock = { now: () => NOW },
 ) {
   const { index, members } = await phone.start(steps);
   const member = mustBeOpen(await members.open(memberId));
@@ -37,7 +39,7 @@ export async function openStoreOn(
     memberId,
     device: PHONE,
     app: { build: 42, version: '0.1.0' },
-    clock: { now: () => NOW },
+    clock,
     random: nodeRandom,
     sha256: nodeSha256,
   });
@@ -71,6 +73,7 @@ export const finalOf = (answers: Answers, persons: FinalAnswers['persons'] = {})
   answers,
   persons,
   consent: { at: '2027-03-08T05:40:12Z', notice_version: 1 },
+  location: { reason: 'rule_off' },
   flags: [],
   atHome: 'yes',
 });

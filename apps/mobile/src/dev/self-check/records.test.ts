@@ -7,7 +7,7 @@ import { holdingsForLog, readHoldings, recordsSection } from './records';
 
 let mockStore: RecordStore | null = null;
 jest.mock('@/services/local-store', () => ({ localStore: { records: () => mockStore } }));
-jest.mock('@/services/collection', () => ({}));
+jest.mock('@/services/collection/app-form', () => ({}));
 
 const said = async () =>
   Object.fromEntries(
@@ -51,6 +51,28 @@ describe('what the phone holds', () => {
       trimmed: ['0', null],
       verified: ['3 of 3', true],
       drafts: ['none', null],
+      'newest-form': ['1', null],
+      'newest-flags': ['none', null],
+    });
+  });
+
+  it('names the form of the newest household, and the checks that were passed in it', async () => {
+    const { store } = await openStoreOn(new PhoneFolder());
+    mockStore = store;
+    const none = { 'newest-form': ['none', null], 'newest-flags': ['none', null] };
+    expect(await said()).toMatchObject(none);
+    const [first, second] = syntheticHouseholds(2);
+    for (const [household, flags] of [
+      [first, []],
+      [second, ['head_under_18', 'same_name_twice']],
+    ] as const) {
+      if (household === undefined) throw new Error('no household');
+      const { draftId, final } = await fillIn(store, household);
+      await store.save(draftId, { ...final, flags });
+    }
+    expect(await said()).toMatchObject({
+      'newest-form': ['1', null],
+      'newest-flags': ['head_under_18, same_name_twice', null],
     });
   });
 

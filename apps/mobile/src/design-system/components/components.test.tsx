@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { choose, renderIn, scalePhone } from '@/dev/render';
@@ -16,7 +16,9 @@ import { SuccessState } from '../states/SuccessState';
 import { MainButton } from './actions/buttons';
 import { RiskyActionSheet } from './actions/RiskyActionSheet';
 import { ChoiceRows, TickRows, type Option } from './choices/ChoiceRow';
+import { ChosenField } from './choices/ChosenField';
 import { SearchPicker } from './choices/SearchPicker';
+import { ShortChips } from './choices/ShortChips';
 import { DateOrAgeField, NO_DATE_OR_AGE } from './entry/DateOrAgeField';
 import { NumberField } from './entry/NumberField';
 import { OtpField } from './entry/OtpField';
@@ -28,6 +30,7 @@ import { AreaShapes } from './map/AreaShapes';
 import { initialsOf } from './people/initials';
 import { MemberCard } from './records/MemberCard';
 import { RecordComparison } from './records/RecordComparison';
+import { ReviewRow } from './records/ReviewRow';
 import { BottomSheet } from './structure/BottomSheet';
 
 const nothing = () => undefined;
@@ -69,6 +72,40 @@ describe('status', () => {
     // @ts-expect-error: the type check is the test; `tsc` fails if this ever compiles.
     const pill = <StatusPill tone="success" />;
     expect(pill).toBeTruthy();
+  });
+});
+
+describe('takes no tap right after another, for the page has moved under it:', () => {
+  const pressed = jest.fn();
+  const rows = { label: 'gallery.days', options: DAYS, value: null, onChange: pressed } as const;
+
+  it.each<[string, 'radio' | 'button', ReactElement]>([
+    ['a row with an answer', 'radio', <ChoiceRows key="row" {...rows} />],
+    ['a chip', 'radio', <ShortChips key="chip" {...rows} />],
+    [
+      'the field that opens a list',
+      'button',
+      <ChosenField key="field" label="gallery.days" chosen={undefined} onPress={pressed} />,
+    ],
+    [
+      'an answer on Review',
+      'button',
+      <ReviewRow key="review" question="gallery.name" answer={{ text: 'x' }} onChange={pressed} />,
+    ],
+    [
+      'the head of a card, which would fold again',
+      'button',
+      <MemberCard key="card" summary={[]} open={false} complete onToggle={pressed}>
+        {null}
+      </MemberCard>,
+    ],
+  ])('%s', async (_, role, row) => {
+    pressed.mockClear();
+    await renderIn({}, row);
+    jest.spyOn(performance, 'now').mockReturnValue((now += SECOND_TAP_MS));
+    const [first] = screen.getAllByRole(role);
+    for (let taps = 0; taps < 2; taps += 1) await userEvent.press(first as never);
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -200,7 +237,10 @@ describe('fields', () => {
 
   it('age stands before the date of birth, and each part is given by itself', async () => {
     const given = jest.fn();
-    await renderIn({}, <DateOrAgeField value={NO_DATE_OR_AGE} onChange={given} />);
+    await renderIn(
+      {},
+      <DateOrAgeField label="gallery.age_or_birth" value={NO_DATE_OR_AGE} onChange={given} />,
+    );
     const labels = ['age', 'day', 'month', 'year'];
     const order = screen
       .getAllByTestId(/^(age|day|month|year)$/)
@@ -248,6 +288,26 @@ describe('what is read aloud by itself', () => {
     expect(screen.getByTestId('question-error')).toHaveProp('accessibilityLiveRegion', 'assertive');
     expect(said).not.toHaveBeenCalled();
   });
+});
+
+it('a success says its lines, then the reference, and then what comes next', async () => {
+  await renderIn(
+    {},
+    <SuccessState
+      words={{ text: 'Saved' }}
+      lines={[{ text: 'Thank you' }, { text: 'Three so far' }]}
+      reference="K7M2-QD"
+      detail={{ text: 'Sent later' }}
+    />,
+  );
+  expect(screen.getAllByText(/./).map(({ children }) => children[0])).toEqual([
+    'Saved',
+    'Thank you',
+    'Three so far',
+    'Reference',
+    'K7M2-QD',
+    'Sent later',
+  ]);
 });
 
 describe('actions', () => {
@@ -323,6 +383,22 @@ describe('figures and records', () => {
     expect(screen.queryByLabelText('Age in years')).toBeNull();
     await rerender(card(true));
     expect(screen.getByLabelText('Age in years')).toBeOnTheScreen();
+  });
+
+  it('a member card has its words under its marks at 200 percent, and between them at every size of the app', async () => {
+    const words = [{ text: 'Granddaughter' }];
+    await renderIn(
+      { textSize: 'extraLarge' },
+      <MemberCard summary={words} open={false} complete onToggle={nothing}>
+        {null}
+      </MemberCard>,
+    );
+    const holdsWords = () => screen.getByText('Granddaughter').parent;
+    const head = screen.getByRole('button');
+    expect(holdsWords()?.parent).toHaveStyle({ flexDirection: 'row' });
+    await act(() => scalePhone(2));
+    // The marks take 72 of the 302 points that a phone of 360 has for them.
+    expect(holdsWords()).toBe(head);
   });
 
   it('two records mark a difference in words, in both of them', async () => {

@@ -38,6 +38,7 @@ export function StatesPage() {
       <Example name="SuccessState">
         <SuccessState
           words="gallery.thanks"
+          lines={['gallery.short']}
           reference={referenceOf(0)}
           detail="state.kept_safe"
           action={<MainButton words="gallery.sample_action" onPress={nothing} />}

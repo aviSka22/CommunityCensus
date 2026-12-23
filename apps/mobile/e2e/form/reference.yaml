@@ -1,0 +1,9 @@
+# The household is saved, and its reference stands there. It is known by its shape: for an iPhone it
+# is one thing with the words above it, which has no ID.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'saved'
+    timeout: 10000
+- assertVisible: '.*[A-Z0-9]+-[0-9]{4}'

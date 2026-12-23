@@ -12,9 +12,11 @@ export const fault = process.env.FAKE_FAULT ?? '';
 export const phone = existsSync(file)
   ? JSON.parse(readFileSync(file, 'utf8'))
   : {
-      records: 0,
+      records: Number(/^holds (\d+)$/.exec(fault)?.[1] ?? 0),
       half: 0,
       form: null,
+      /** The checks that were passed in the newest household. */
+      flags: 'none',
       screen: 'home',
       /** Of the page that the app was last asked to open, while it runs. */
       address: null,

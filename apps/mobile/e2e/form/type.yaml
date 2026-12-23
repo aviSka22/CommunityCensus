@@ -1,13 +1,15 @@
-# Text for one question. Enter closes the keyboard: while it is open, the middle of a small phone,
-# where Maestro begins to scroll, is Next. Maestro's own way is Back, which can leave the step.
+# Text in one field.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
     element:
-      id: 'field-${CODE}'
+      id: ${FIELD}
     direction: DOWN
     timeout: 60000
 - tapOn:
-    id: 'field-${CODE}'
+    id: ${FIELD}
 - inputText: ${TEXT}
-- pressKey: Enter
+- runFlow:
+    file: keyboard-away.yaml
+    env:
+      FIELD: ${FIELD}

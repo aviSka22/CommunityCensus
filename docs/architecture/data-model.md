@@ -71,7 +71,7 @@ Active (counted), Held (not counted until released), Duplicate, Withdrawn, Erase
 ## 7. Names and text
 
 - Text is stored as typed, after Unicode NFC normalisation, trimming and collapsing of spaces at Save.
-- **Comparison key, version 1** (shared by the phone and the server, with one set of test vectors): NFC; remove zero-width joiner and non-joiner; lower-case Latin letters; drop full stops. Used for the same-name check, the on-phone duplicate warning and place search.
+- **Comparison key, version 1** (shared by the phone and the server, with one set of test vectors): NFC; remove zero-width joiner and non-joiner; lower-case Latin letters; drop full stops; NFC once more, because a sign that is taken away can leave two that belong together. Used for the same-name check, the on-phone duplicate warning and place search. The vectors are `data/reference/text/comparison-key-v1.json`; the two implementations are `apps/mobile/src/services/text/comparison-key.ts` and `server/app/core/text/comparison_key.py`. The key is made of the text as it is saved. It is stored in tables and in the place list, so a change is a version 2 beside version 1, never an edit (S11).
 - **Name key for duplicate finding** (S37): built on the comparison key. Kannada is transliterated to Latin and reduced to a consonant skeleton, and candidates are compared by trigram similarity. Tested on the prepared name set of master plan Part 16.
 - Mobile numbers are stored in full. Kannada digits typed into a number field are converted to Latin digits.
 
@@ -79,7 +79,7 @@ Active (counted), Held (not counted until released), Duplicate, Withdrawn, Erase
 
 One encrypted file per member ([security.md](security.md), section 5). A member has more than one only when an earlier file would not open: it is kept aside, untouched, beside the fresh one (PA-47). A separate practice file holds make-believe families only; it is the one file that is emptied and recreated (S20, PA-26).
 
-The columns of structure version 1 (S06) are in the [data dictionary](../data-dictionary.md), "Phone database". The three tables marked with a stage arrive later, through the migration runner.
+The columns of every table that stands are in the [data dictionary](../data-dictionary.md), "Phone database". Those marked with a stage came, or come, with it, through the migration runner.
 
 | Table | Holds |
 | --- | --- |
@@ -91,8 +91,10 @@ The columns of structure version 1 (S06) are in the [data dictionary](../data-di
 | `declined_tally` (S13) | Village ID and a count |
 | `inbox_item` (S26) | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
 | `phone_status` | Secured marker, epoch, last contact, versions |
+| `form_definition` (S10) | The versions of the form that this phone holds, each with its exact text, its hash, its status and its start |
+| `form_state` (S10) | One row: the marker of the last page of versions that was stored, and whether the member tries out versions before they are published |
 
-Reference data (forms, sub-communities) lives in the member's database. Place lists ship as a separate read-only database bundled with the app and updated by changes only; inside it each place's UUID is stored once and whole-number row keys link the tables, and no row number leaves the file (S14, PA-49). Practice mode uses its own separate file, and nothing in it is a record.
+Reference data (forms, sub-communities) lives in the member's database. Version 1 of the form is part of the app and is put into every file that does not have it, so a form always opens. A page of versions is stored only when every text in it has its hash, in one transaction with the marker, so a fetch that is cut off leaves the last complete set in use. No version is deleted: a form is finished on the version that it was begun on. Place lists ship as a separate read-only database bundled with the app and updated by changes only; inside it each place's UUID is stored once and whole-number row keys link the tables, and no row number leaves the file (S14, PA-49). Practice mode uses its own separate file, and nothing in it is a record.
 
 The phone's structure has a version number; the record bytes have their own format version. Both are constants in the build, and only a new store build can change them (PA-46).
 

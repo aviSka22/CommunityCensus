@@ -9,7 +9,7 @@ import { createAuth, type ThisDevice } from '@/services/auth/auth';
 import { INSTALL_ID, openEntries } from '@/services/auth/entries';
 import { openRecordStore, type RecordStore } from '@/services/record-store/store';
 import { rowsOf } from '@/services/record-store/testing';
-import type { Receipt } from '@/services/record-store/types';
+import type { Receipt, RecordContent } from '@/services/record-store/types';
 import { trustedKeys } from '@/services/sync/keys';
 import { createSender, type Run, type Sender } from '@/services/sync/sender';
 import { createTransport, type SentRecord, type Transport } from '@/services/sync/transport';
@@ -19,6 +19,7 @@ import { mustBeOpen, PhoneFolder } from '@/storage/node/phone';
 
 import { throughNetwork, type Exchange, type NetworkFault } from '../transport-faults';
 
+import { enrolIn } from './enrol';
 import type { Household } from './households';
 import { register, type OnPhone } from './register';
 import { failWith, STACK, type ReceiptKey, type Switch } from './stack';
@@ -42,6 +43,7 @@ interface Running {
 export interface Answered {
   readonly record_id: string;
   readonly answer: string;
+  readonly reason?: string;
   readonly receipt?: Receipt;
 }
 export type Counts = Readonly<Record<string, number>>;
@@ -195,19 +197,27 @@ export class TestPhone {
   }
 
   /** Every answer through the draft and then Save, as the form does it. */
-  async save(households: readonly Household[]): Promise<void> {
+  async save(households: readonly Household[], formVersion = 1): Promise<void> {
     const { store } = this.app;
     for (const { at_home: atHome, place, answers } of households) {
-      const { recordId, createdAt: at } = await store.createDraft(1, 'meeting');
+      const { recordId, createdAt: at } = await store.createDraft(formVersion, 'meeting');
       await store.putProgress(recordId, { atHome, consentAt: at });
       for (const [code, answer] of Object.entries(answers)) {
         await store.putAnswer(recordId, null, code, answer);
       }
       await store.putPlace(recordId, place);
       const consent = { at, notice_version: 1 };
-      await store.save(recordId, { answers, persons: {}, consent, flags: [], atHome });
+      const location = { reason: 'rule_off' } as const;
+      await store.save(recordId, { answers, persons: {}, consent, flags: [], location, atHome });
       this.#promised.add(recordId);
     }
+  }
+
+  /** A family of `tools/synthetic/`, through the pages of the form. Gives what the bytes say. */
+  async enrol(family: string): Promise<RecordContent> {
+    const said = await enrolIn(this.app.store, family);
+    this.#promised.add(said.record_id);
+    return said;
   }
 
   /** The server fails in these ways for this phone, and for no other. */

@@ -6,7 +6,7 @@ import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
 import { Question, type QuestionProps } from '../../base/Question';
-import { ANYWHERE, onceForTwo } from '../../base/second-tap';
+import { ANYWHERE, onceForTwo, unlessSecond } from '../../base/second-tap';
 import type { IconName } from '../../icons/paths';
 import { useAppearance } from '../../theme/appearance';
 import { shape, size, space } from '../../tokens';
@@ -34,7 +34,7 @@ function MarkedRow({
   role,
   marks,
 }: MarkedRowProps & { role: 'radio' | 'checkbox'; marks: { on: IconName; off: IconName } }) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const spoken = useSpoken();
   return (
     <AppPressable
@@ -46,9 +46,10 @@ function MarkedRow({
       style={[
         styles.row,
         { backgroundColor: color.background, borderColor: marked ? color.brand : color.border },
+        stacks && styles.closeRow,
       ]}
     >
-      <View style={styles.inside}>
+      <View style={[styles.inside, stacks && styles.closeInside]}>
         <Icon name={marked ? marks.on : marks.off} tone={marked ? 'brand' : 'textSecondary'} />
         <View style={styles.words}>
           <AppText words={words} role="question" />
@@ -72,8 +73,15 @@ export function ChoiceRow({ onPress, ...props }: MarkedRowProps) {
 }
 
 /** One answer of a question that takes several. */
-export function TickRow(props: MarkedRowProps) {
-  return <MarkedRow role="checkbox" marks={{ on: 'tickOn', off: 'tickOff' }} {...props} />;
+export function TickRow({ onPress, ...props }: MarkedRowProps) {
+  return (
+    <MarkedRow
+      role="checkbox"
+      marks={{ on: 'tickOn', off: 'tickOff' }}
+      onPress={unlessSecond(onPress)}
+      {...props}
+    />
+  );
 }
 
 export interface ChoiceRowsProps<Id extends string> extends QuestionProps {
@@ -114,17 +122,19 @@ export interface TickRowsProps<Id extends string> extends QuestionProps {
   readonly options: readonly Option<Id>[];
   readonly value: readonly Id[];
   readonly onChange: (ids: readonly Id[]) => void;
+  readonly testID?: string;
 }
 
 export function TickRows<Id extends string>({
   options,
   value,
   onChange,
+  testID,
   ...question
 }: TickRowsProps<Id>) {
   return (
     <Question {...question}>
-      <View style={styles.rows}>
+      <View collapsable={false} testID={testID} style={styles.rows}>
         {options.map(({ id, words }) => {
           const marked = value.includes(id);
           return (
@@ -152,5 +162,8 @@ const styles = StyleSheet.create({
     borderRadius: shape.radius,
   },
   inside: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // The largest text needs the width: a word that does not fit on a line is broken.
+  closeRow: { paddingHorizontal: space.sm },
+  closeInside: { gap: space.sm },
   words: { flex: 1 },
 });

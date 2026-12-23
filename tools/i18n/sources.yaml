@@ -4,6 +4,7 @@
 # kind: files    two files, one for each {language}
 #       pairs    one JSON or YAML file in which a text is an object with "en" and "kn"
 #       errors   the server's error catalogue
+#       forms    the versions of the form, one JSON file each; the newest wording of each counts
 # drawn_by_app   the app draws it, so its fonts must hold every character
 
 - id: app
@@ -30,3 +31,9 @@
 - id: sms
   kind: pairs
   path: server/app/modules/signin/sms/texts.json
+
+# Live takes a version for collection only when every wording of it was reviewed here (S10).
+- id: form
+  kind: forms
+  path: data/reference/forms/form-v*.json
+  drawn_by_app: true

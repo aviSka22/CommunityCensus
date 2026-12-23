@@ -7,7 +7,9 @@ import { matrix, renderIn } from '@/dev/render';
 import { translate, type Language } from '@/i18n';
 import type { AppInfo } from '@/services/app-info';
 import type { Mark } from '@/services/collection/timing';
-import type { SavedRecord } from '@/services/record-store/types';
+import { formText } from '@/services/form-engine/definitions/testing';
+import type { StoredVersion } from '@/services/form-engine/understand';
+import type { RecordContent, SavedRecord } from '@/services/record-store/types';
 import type { Run } from '@/services/sending';
 
 import { SelfCheckScreen } from './SelfCheckScreen';
@@ -20,12 +22,22 @@ interface World {
   readonly keys: readonly string[];
   readonly open: readonly number[];
   readonly taken: Readonly<Record<Mark, readonly number[]>>;
+  readonly preview: readonly number[];
   readonly byState: Readonly<Record<SavedRecord['state'], number>>;
   readonly looked: number;
   readonly wrong: number;
   readonly drafts: readonly string[];
+  readonly newest: Pick<RecordContent, 'form_version' | 'flags'>;
   readonly run: Omit<Run, 'memberId'>;
+  readonly forms: readonly StoredVersion[];
 }
+
+const startsAt = '2026-12-01T00:00:00Z';
+const formOf = (versionNo: number, status: StoredVersion['status'], text: string) => ({
+  ...{ versionNo, status, startsAt },
+  definition: JSON.parse(text) as unknown,
+});
+const newerFormat = formText(3).replace('"format": 1', '"format": 2');
 
 const apiBaseUrl = 'https://api.test.example.org';
 const KEY_ID = testKeys[0]?.key_id ?? 'no key';
@@ -35,22 +47,29 @@ const ONE: World = {
   // The first of the eleven is too old to count, so the middle is 2050 and not 2000.
   open: [100, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500],
   taken: { add_household: [310], step: [90, 70], save: [60, 40, 50] },
+  // The middle one counts, not a slow one.
+  preview: [30, 10, 9000, 20],
   byState: { saved: 1, received: 13, held: 2, secured: 3, trimmed: 4 },
   looked: 24,
   wrong: 0,
   drafts: ['review'],
+  newest: { form_version: 1, flags: ['head_under_18', 'same_name_twice'] },
   run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
+  forms: [formOf(1, 'published', formText(1))],
 };
 const ANOTHER: World = {
   info: { variant: 'development', version: '0.2.0', buildNumber: '8', apiBaseUrl },
   keys: [],
   open: [],
   taken: { add_household: [], step: [120], save: [80, 90] },
+  preview: [],
   byState: { saved: 5, received: 6, held: 7, secured: 8, trimmed: 9 },
   looked: 35,
   wrong: 1,
   drafts: [],
+  newest: { form_version: 3, flags: [] },
   run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
+  forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
 };
 
 let mockWorld = ONE;
@@ -65,19 +84,22 @@ jest.mock('@/services/app-info', () => ({
   readAppInfo: () => mockWorld.info,
   readReceiptKeys: () => mockWorld.keys.map((key_id) => ({ key_id })),
 }));
+jest.mock('@/dev/form-preview/step-timing', () => ({
+  stepTiming: { taken: () => ({ step: mockWorld.preview }) },
+}));
 jest.mock('@/services/app-open', () => ({ appOpen: { taken: () => mockWorld.open } }));
 jest.mock('@/services/auth', () => ({
   auth: { holdings: () => Promise.resolve({ session: true, device: true, upload: false }) },
 }));
-jest.mock('@/services/collection', () => ({
-  ...jest.requireActual<object>('@/services/collection/timing'),
-  collection: {
+jest.mock('@/services/collection/app-form', () => ({
+  appForm: {
     state: () => ({ stage: 'closed' }),
     timing: { taken: () => mockWorld.taken, forget: () => undefined },
   },
 }));
 jest.mock('@/services/local-store', () => ({
   localStore: {
+    forms: () => ({ versions: () => mockWorld.forms }),
     records: () => ({
       memberId: 'anna',
       verifyAllHashes: () =>
@@ -88,6 +110,13 @@ jest.mock('@/services/local-store', () => ({
       countByState: () => Promise.resolve(mockWorld.byState),
       listDrafts: () =>
         Promise.resolve([{ step: 'place' }, ...mockWorld.drafts.map((step) => ({ step }))]),
+      listRecords: () => Promise.resolve([{ id: 'newest', latestRev: 2 }, { id: 'older' }]),
+      readRevision: (id: string, rev: number) =>
+        Promise.resolve(
+          id === 'newest' && rev === 2
+            ? { bytes: new TextEncoder().encode(JSON.stringify(mockWorld.newest)) }
+            : null,
+        ),
     }),
   },
 }));
@@ -121,7 +150,7 @@ const hosts = (is: (props: Host['props']) => boolean) =>
   screen.container.queryAll(({ props }: Host) => is(props)) as unknown as Host[];
 
 /** By its test ID, what each line of the sections says after its label. */
-const SECTIONS = /^check-(build|timings|records|sending|receipts)-/;
+const SECTIONS = /^check-(build|timings|records|sending|receipts|forms)-/;
 const said = () =>
   Object.fromEntries(
     hosts(({ testID }) => SECTIONS.test(String(testID))).map(({ props }) => {
@@ -184,6 +213,7 @@ describe('the self-check screen', () => {
       'timings-add_household': '310 ms (1)',
       'timings-step': '80 ms (2)',
       'timings-save': '50 ms (3)',
+      'timings-preview_step': '25 ms (4)',
       'records-all': '23',
       'records-saved': '1',
       'records-received': '13',
@@ -192,16 +222,20 @@ describe('the self-check screen', () => {
       'records-trimmed': '4',
       'records-verified': '24 of 24',
       'records-drafts': 'place, review',
+      'records-newest-form': '1',
+      'records-newest-flags': 'head_under_18, same_name_twice',
       'sending-received': '11',
       'sending-held': '5',
       'sending-failed-checks': '0',
       'sending-ending': 'all_sent',
       'receipts-passed': '18 of 18',
       'receipts-verify': expect.stringMatching(/^\d+(\.\d)? ms \(100\)$/) as string,
+      'forms-held': '1 published',
+      'forms-not-understood': 'none',
     });
     expect(verdicts('ok')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
-      'receipts-passed',
+      ...['receipts-passed', 'forms-not-understood'],
     ]);
     expect(verdicts('failed')).toEqual([]);
   });
@@ -222,6 +256,7 @@ describe('the self-check screen', () => {
     expect(same.filter((id) => !id.startsWith('receipts-'))).toEqual([]);
     expect(verdicts('failed')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
+      'forms-not-understood',
     ]);
   });
 
@@ -290,13 +325,13 @@ describe('the self-check screen', () => {
         .getAllByRole('header')
         .map(({ props }) => props['children'] as string);
       expect(headings).toEqual(
-        (['title', 'build', 'timings', 'records', 'sending', 'receipts'] as const).map((key) =>
-          translate(cell.language, `self_check.${key}`),
+        (['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const).map(
+          (key) => translate(cell.language, `self_check.${key}`),
         ),
       );
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
-        ...['open-gallery', 'do-enter-households', 'do-send'],
+        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-send'],
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);

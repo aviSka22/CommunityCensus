@@ -36,6 +36,9 @@ export interface Compared {
   readonly problems: readonly string[];
 }
 
+/** A row of the register, by the names of its columns. */
+export type RegisterRow = Readonly<Record<string, unknown>>;
+
 type Waiting = { resolve: (line: string) => void; reject: (error: Error) => void };
 
 let running: ChildProcess | null = null;
@@ -88,6 +91,8 @@ export const register = {
   /** What a leader does from S22, and what only time does. */
   change: (memberId: string, to: 'switched_off' | 'session_run_out') =>
     ask<object>({ ask: to, member_id: memberId }),
+  /** Two more versions of the form, both of which have started. The second is withdrawn again. */
+  addForms: () => ask<{ in_use: number; withdrawn: number }>({ ask: 'forms' }),
   /**
    * The server stops in the middle of this phone's batch until `letGo`: so many records are
    * stored, and the next one waits for the ledger.
@@ -97,6 +102,12 @@ export const register = {
   letGo: () => ask<object>({ ask: 'let_go' }),
   compare: (deviceId: string, records: readonly OnPhone[]) =>
     ask<Compared>({ ask: 'compare', device_id: deviceId, records }),
+  /** One household as it stands in the register, and its people in their order. */
+  household: (recordId: string) =>
+    ask<{ household: RegisterRow; persons: readonly RegisterRow[] }>({
+      ask: 'household',
+      record_id: recordId,
+    }),
   /** The whole ledger and the bytes of every record. */
   verify: () => ask<{ broken_at: number | null; wrong: readonly number[] }>({ ask: 'verify' }),
 };

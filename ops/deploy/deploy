@@ -68,8 +68,15 @@ put_back() {
   exit 1
 }
 
+# The structure, and then version 1 of the form where there is none yet: every record names one.
+# The second step is the application's own work, so it runs with the application's login.
+prepare_database() {
+  docker compose --progress quiet run --rm --no-deps -T migrate &&
+    docker compose --progress quiet run --rm --no-deps -T --env OPERATOR_ID api forms load-base
+}
+
 say "from ${previous:-none} to $new"
-if ! docker compose --progress quiet run --rm --no-deps -T migrate; then
+if ! prepare_database; then
   record "migration_failed"
   say "FAILED: the migration. Nothing was replaced."
   exit 1

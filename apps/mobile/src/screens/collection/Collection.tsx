@@ -1,14 +1,16 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, type ComponentType } from 'react';
 
-import { collection, useCollection, type Page } from '@/services/collection';
+import { useCollection, useFlow, type Page } from '@/services/collection';
 import { useOffline } from '@/services/network-state';
 
 import { ConsentView } from './Consent';
-import { HouseholdView } from './Household';
+import { AddedView, HouseholdView } from './Household';
 import { useAddHousehold } from './LowSpace';
 import { MeetingView } from './Meeting';
+import { MembersView } from './Members';
 import { PlaceView } from './Place';
+import { RespondentView } from './Respondent';
 import { ReviewView } from './Review';
 import { SavedView } from './Saved';
 import type { StepProps } from './StepPage';
@@ -18,43 +20,42 @@ const VIEW: Readonly<Record<Page, ComponentType<StepProps>>> = {
   consent: ConsentView,
   place: PlaceView,
   household: HouseholdView,
+  added: AddedView,
+  members: MembersView,
+  respondent: RespondentView,
   review: ReviewView,
 };
 
 /** The form is one route. Which page of it stands is the flow's to say, also after a restart. */
 export function CollectionScreen() {
   const router = useRouter();
+  const flow = useFlow();
   const form = useCollection();
   const offline = useOffline();
-  const { add, sheet } = useAddHousehold();
-  const { stage, page, reference } = form;
+  const { add, sheet } = useAddHousehold(() => void flow.addNext());
+  const { stage, page, saved } = form;
   const isOver = stage === 'closed' || stage === 'saved';
 
   // The phone's own back button and gesture do what Back does.
-  usePreventRemove(!isOver, collection.back);
+  usePreventRemove(!isOver, flow.back);
   useEffect(() => {
     if (stage === 'closed') router.dismissTo('/');
   }, [stage, router]);
   useEffect(() => {
     if (stage !== 'form' && stage !== 'saved') return;
-    const frame = requestAnimationFrame(() => collection.timing.drawn());
+    const frame = requestAnimationFrame(() => flow.timing.drawn());
     return () => cancelAnimationFrame(frame);
-  }, [stage, page]);
+  }, [stage, page, flow]);
 
   if (stage === 'closed') return null;
-  if (stage === 'saved') {
+  if (saved !== null) {
     return (
       <>
-        <SavedView
-          reference={reference ?? ''}
-          offline={offline}
-          onNext={add}
-          onDone={() => void collection.close()}
-        />
+        <SavedView saved={saved} offline={offline} onNext={add} onDone={() => void flow.close()} />
         {sheet}
       </>
     );
   }
   const View = VIEW[page];
-  return <View form={form} flow={collection} offline={offline} />;
+  return <View form={form} flow={flow} offline={offline} />;
 }

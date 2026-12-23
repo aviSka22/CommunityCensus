@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One version of the form, format 1",
+  "description": "What a form file holds. What each part means, and what may change from one version to the next, is in README.md. A file is checked by the server's validator, which also holds it against the version before.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version_no",
+    "based_on",
+    "consent",
+    "lists",
+    "questions"
+  ],
+  "properties": {
+    "format": { "const": 1 },
+    "version_no": { "type": "integer", "minimum": 1 },
+    "based_on": {
+      "description": "The version before this one. null for version 1.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "consent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notice_version",
+        "text",
+        "count_question",
+        "contact_question"
+      ],
+      "properties": {
+        "notice_version": { "type": "integer", "minimum": 1 },
+        "text": {
+          "description": "The whole notice in both languages. Each line is one paragraph.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kn", "en"],
+          "properties": {
+            "kn": { "$ref": "#/$defs/kannada" },
+            "en": { "$ref": "#/$defs/english" }
+          }
+        },
+        "count_question": { "$ref": "#/$defs/code" },
+        "contact_question": { "$ref": "#/$defs/code" }
+      }
+    },
+    "lists": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sub_community"],
+      "properties": {
+        "sub_community": {
+          "description": "The options of the one question of type sub_community.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/name" }
+        }
+      }
+    },
+    "questions": {
+      "description": "In the order of the screen, within each scope.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/question" }
+    }
+  },
+  "$defs": {
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "kannada": {
+      "description": "Holds at least one Kannada letter.",
+      "type": "string",
+      "pattern": "[\u0c85-\u0cb9\u0cdd\u0cde\u0ce0\u0ce1]"
+    },
+    "english": { "type": "string", "pattern": "\\S" },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "kn", "en"],
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "kn": { "$ref": "#/$defs/kannada" },
+        "en": { "$ref": "#/$defs/english" },
+        "retired": {
+          "description": "Not offered any more. An answer that holds it keeps its label.",
+          "const": true
+        },
+        "placeholder": {
+          "description": "Made up until the committee gives the real one.",
+          "const": true
+        }
+      }
+    },
+    "name": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "kn", "en"],
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "kn": { "$ref": "#/$defs/kannada" },
+        "en": { "$ref": "#/$defs/english" },
+        "other_text": {
+          "description": "The one entry after which the family's own word is asked, by the question whose condition names it.",
+          "const": true
+        },
+        "retired": { "const": true },
+        "placeholder": { "const": true }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["question", "when", "option"],
+      "properties": {
+        "question": { "$ref": "#/$defs/code" },
+        "when": { "enum": ["has", "has_not"] },
+        "option": { "$ref": "#/$defs/code" }
+      }
+    },
+    "ages": {
+      "description": "Completed years, both ends included.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "min": { "type": "integer", "minimum": 0 },
+        "max": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "scope", "type", "core", "mandatory", "label"],
+      "properties": {
+        "code": { "$ref": "#/$defs/code" },
+        "scope": { "enum": ["household", "member"] },
+        "step": {
+          "description": "Of a household question only. Absent means household.",
+          "enum": ["consent", "household", "members", "review"]
+        },
+        "type": {
+          "enum": [
+            "single_choice",
+            "multi_choice",
+            "number",
+            "short_text",
+            "date",
+            "yes_no",
+            "name",
+            "mobile",
+            "birth_or_age",
+            "member_ref",
+            "sub_community"
+          ]
+        },
+        "core": { "type": "boolean" },
+        "mandatory": { "type": "boolean" },
+        "ask_age": { "$ref": "#/$defs/ages" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "label": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kn", "en"],
+          "properties": {
+            "kn": { "$ref": "#/$defs/kannada" },
+            "en": { "$ref": "#/$defs/english" }
+          }
+        },
+        "options": {
+          "description": "Of single_choice and multi_choice, and of no other type.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/option" }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": { "enum": ["single_choice", "multi_choice"] }
+            }
+          },
+          "then": { "required": ["options"] },
+          "else": { "properties": { "options": false } }
+        },
+        {
+          "if": { "properties": { "scope": { "const": "member" } } },
+          "then": { "properties": { "step": false } },
+          "else": { "properties": { "ask_age": false } }
+        },
+        {
+          "if": { "properties": { "core": { "const": false } } },
+          "then": {
+            "properties": {
+              "code": { "type": "string", "pattern": "^q[0-9]{3}$" },
+              "step": { "const": "household" },
+              "ask_age": false,
+              "type": {
+                "enum": [
+                  "single_choice",
+                  "multi_choice",
+                  "number",
+                  "short_text",
+                  "date",
+                  "yes_no"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

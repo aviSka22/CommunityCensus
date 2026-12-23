@@ -1,0 +1,23 @@
+# The Form preview, on a step with nothing answered: types into one question. The keyboard stays open.
+appId: ${APP_ID}
+---
+- stopApp
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: form-preview?form=form-all-types&step=household
+- extendedWaitUntil:
+    visible:
+      id: 'step-household'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: 'field-${CODE}'
+- inputText: ${TEXT}
+- assertNotVisible:
+    id: 'question-error'
+- takeScreenshot: 'keyboard-${CODE}'

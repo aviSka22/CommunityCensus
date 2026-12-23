@@ -1,5 +1,6 @@
 /** The running emulator, for the drivers of the flows. */
 import { execFileSync, spawn } from 'node:child_process';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
 
 const ADB = process.env['ADB'] ?? 'adb';
@@ -8,6 +9,11 @@ const ADB = process.env['ADB'] ?? 'adb';
 export const adb = (args: readonly string[], patience = 60_000): Buffer =>
   execFileSync(ADB, args, { maxBuffer: 64 * 1024 * 1024, timeout: patience });
 export const shell = (command: string) => adb(['shell', command]);
+
+const AIRPLANE = path.join(import.meta.dirname, '../../../tools/phone/airplane');
+/** By the script that knows how an old Android takes it. */
+export const airplaneMode = (isOn: boolean) =>
+  void execFileSync(AIRPLANE, [isOn ? 'on' : 'off'], { stdio: 'inherit', timeout: 60_000 });
 
 /**
  * What stands on the screen now, or nothing while it still moves. Through a file, because

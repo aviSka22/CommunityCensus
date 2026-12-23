@@ -1,10 +1,23 @@
-# One level of the place. A small phone shows the last ones only after some scrolling.
+# One of a list that opens over the page: a level of the place, or a question with many answers. A
+# small phone shows the last rows, of the page and of the list, only after some scrolling. The page
+# behind can have a choice of the same name, so the choice is looked for in the list.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
     element:
-      id: 'place-${LEVEL}'
+      id: ${FIELD}
+    direction: DOWN
+    timeout: 60000
 - tapOn:
-    id: 'place-${LEVEL}'
+    id: ${FIELD}
+- scrollUntilVisible:
+    element:
+      id: 'choice-${OPTION}'
+      childOf:
+        id: 'picker-list'
+    direction: DOWN
+    timeout: 60000
 - tapOn:
-    id: 'choice-${PLACE}'
+    id: 'choice-${OPTION}'
+    childOf:
+      id: 'picker-list'

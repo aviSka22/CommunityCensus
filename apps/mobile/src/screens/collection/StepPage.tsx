@@ -1,25 +1,28 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
+import { AppText } from '@/design-system/base/AppText';
 import { MainButton } from '@/design-system/components/actions/buttons';
+import { BottomSheet } from '@/design-system/components/structure/BottomSheet';
 import { StepHeader } from '@/design-system/components/structure/StepHeader';
 import { TopBar } from '@/design-system/components/structure/TopBar';
 import type { ErrorStateProps } from '@/design-system/states/ErrorState';
-import { ScreenStates } from '@/design-system/states/ScreenStates';
+import { ScreenStates, type ScreenStatesProps } from '@/design-system/states/ScreenStates';
 import type { Words } from '@/i18n';
 import {
-  stepOf,
-  STEPS,
+  stepNumber,
   type Collection,
   type CollectionState,
-  type Page,
-  type Problem,
   type Trouble,
 } from '@/services/collection';
+import { STEPS } from '@/services/form-engine';
 
 /** What every page of the form is given: what stands, and what the member can do. */
 export interface StepProps {
   readonly form: CollectionState;
-  readonly flow: Omit<Collection, 'state' | 'subscribe' | 'timing' | 'lowSpace' | 'start'>;
+  readonly flow: Omit<
+    Collection,
+    'state' | 'subscribe' | 'timing' | 'lowSpace' | 'start' | 'addNext' | 'followMember' | 'close'
+  >;
   readonly offline: boolean;
 }
 
@@ -42,46 +45,62 @@ function errorOf({ at, isFull }: Trouble): Pick<ErrorStateProps, 'what' | 'keptS
   return isFull ? { what: 'space.full', keptSafe: FULL[at] } : { what, keptSafe };
 }
 
-/** The words beside a question that keeps the member on the page. */
-export function problemWords(problem: Problem | undefined, isTyped: boolean): Words | undefined {
-  if (problem === undefined) return undefined;
-  if (problem === 'not_ten_digits') return 'household.not_ten_digits';
-  return isTyped ? 'household.missing_text' : 'household.missing_choice';
+/** What stands around every page: the way back, and what loads or went wrong. */
+export function aroundStep({
+  form: { stage, trouble },
+  flow,
+  offline,
+}: StepProps): Pick<ScreenStatesProps, 'state' | 'error' | 'offline' | 'top'> {
+  return {
+    state: trouble !== null ? 'error' : stage === 'opening' ? 'loading' : 'ready',
+    error:
+      trouble === null ? undefined : { ...errorOf(trouble), onRetry: () => void flow.tryAgain() },
+    offline,
+    top: <TopBar title="home.add" onBack={flow.back} />,
+  };
+}
+
+/** The main button of a page. One that was opened from Review leads back to it. */
+export const nextWords = ({ isChanging }: CollectionState): Words =>
+  isChanging ? 'review.back' : 'common.next';
+
+/** The help "?" beside the header. S50 writes what it opens; one line stands there until then. */
+export function useHelp() {
+  const [open, setOpen] = useState(false);
+  return {
+    onHelp: () => setOpen(true),
+    sheet: (
+      <BottomSheet open={open} title="common.help" onClose={() => setOpen(false)} testID="help">
+        <AppText words="household.help" />
+      </BottomSheet>
+    ),
+  };
 }
 
 export interface StepPageProps extends StepProps {
-  readonly page: Page;
   readonly title: Words;
-  /** In place of Next. */
-  readonly action?: ReactNode;
-  readonly nextWords?: Words;
   readonly children: ReactNode;
 }
 
-/** The frame of one page of the form: Back, the step, and Next, which is never switched off. */
-export function StepPage(props: StepPageProps) {
-  const { page, title, form, flow, offline, action, nextWords, children } = props;
-  const { stage, trouble, isChanging } = form;
+/** The frame of a page that asks no question of the form itself. Next is never switched off. */
+export function StepPage({ title, children, ...props }: StepPageProps) {
+  const { form, flow } = props;
+  const around = aroundStep(props);
+  const { onHelp, sheet } = useHelp();
   const next = (
-    <MainButton
-      words={nextWords ?? (isChanging ? 'review.back' : 'common.next')}
-      onPress={() => void flow.next()}
-      testID="next"
-    />
+    <MainButton words={nextWords(form)} onPress={() => void flow.next()} testID="next" />
   );
   return (
-    <ScreenStates
-      state={trouble !== null ? 'error' : stage === 'opening' ? 'loading' : 'ready'}
-      error={
-        trouble === null ? undefined : { ...errorOf(trouble), onRetry: () => void flow.tryAgain() }
-      }
-      offline={offline}
-      top={<TopBar title="home.add" onBack={flow.back} />}
-      action={trouble === null ? (action ?? next) : undefined}
-      testID={`step-${page}`}
-    >
-      <StepHeader step={stepOf[page]} of={STEPS} title={title} />
-      {children}
-    </ScreenStates>
+    <>
+      <ScreenStates
+        {...around}
+        action={around.state === 'error' ? undefined : next}
+        testID={`step-${form.page}`}
+      >
+        <StepHeader step={stepNumber(form.page)} of={STEPS.length} title={title} onHelp={onHelp} />
+        {children}
+      </ScreenStates>
+      {sheet}
+    </>
   );
 }

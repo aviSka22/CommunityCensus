@@ -76,3 +76,4 @@ Records 0017 to 0038 were written in the final revalidation of 2026-12-19. In th
 | [0054](0054-one-plain-server-per-environment-and-the-handover-package.md) | One plain Linux server per environment, set up by script; one handover package | Engineering default (PA-50) |
 | [0055](0055-a-leader-approves-a-helper-before-they-join.md) | A leader approves a sanchalaka's helper before they join | Owner decision (PA-53); details are engineering defaults |
 | [0056](0056-record-byte-format-version-1.md) | Record byte format, version 1 | Engineering default (S06); stable |
+| [0057](0057-form-definition-format-version-1.md) | Form definition format, version 1 | Engineering default (S10); stable |

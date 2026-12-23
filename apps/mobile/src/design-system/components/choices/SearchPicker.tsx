@@ -2,19 +2,17 @@ import { useState } from 'react';
 import { FlatList, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useSpoken, type Words } from '@/i18n';
+import type { Words } from '@/i18n';
 
-import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
-import { Icon } from '../../base/Icon';
 import { Question, type QuestionProps } from '../../base/Question';
-import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
 import { useAppearance } from '../../theme/appearance';
-import { shape, size, space } from '../../tokens';
+import { size, space } from '../../tokens';
 import { TextField } from '../entry/TextField';
 import { TopBar } from '../structure/TopBar';
 import { ChoiceRow, type Option } from './ChoiceRow';
+import { ChosenField } from './ChosenField';
 
 export interface SearchPickerProps<Id extends string> extends QuestionProps {
   readonly value: Option<Id> | null;
@@ -63,7 +61,6 @@ export function SearchPicker<Id extends string>({
   ...question
 }: SearchPickerProps<Id>) {
   const { color } = useAppearance();
-  const spoken = useSpoken();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(startOpen);
   const [typed, setTyped] = useState('');
@@ -79,23 +76,12 @@ export function SearchPicker<Id extends string>({
 
   return (
     <Question {...question}>
-      <AppPressable
-        name={spoken(question.label, value?.words)}
-        onPress={onceForTwo(() => setOpen(true), ANYWHERE)}
+      <ChosenField
+        label={question.label}
+        chosen={value?.words}
+        onPress={() => setOpen(true)}
         testID={testID}
-        style={[styles.field, { borderColor: color.border }]}
-      >
-        <View style={styles.inside}>
-          <View style={styles.words}>
-            <AppText
-              words={value?.words ?? 'picker.choose'}
-              role="question"
-              tone={value === null ? 'textSecondary' : 'text'}
-            />
-          </View>
-          <Icon name="unfold" tone="textSecondary" />
-        </View>
-      </AppPressable>
+      />
       <Modal
         visible={open}
         animationType="none"
@@ -118,6 +104,7 @@ export function SearchPicker<Id extends string>({
             data={linesOf(found, typed === '' ? recent : [])}
             keyExtractor={(line) => line.id}
             keyboardShouldPersistTaps="handled"
+            testID="picker-list"
             contentContainerStyle={{ paddingBottom: insets.bottom + space.lg }}
             ListEmptyComponent={
               <AdaptiveColumn>
@@ -153,15 +140,6 @@ export function SearchPicker<Id extends string>({
 }
 
 const styles = StyleSheet.create({
-  field: {
-    minHeight: size.choiceRow,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderWidth: shape.border,
-    borderRadius: shape.radius,
-  },
-  inside: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  words: { flex: 1 },
   page: { flex: 1 },
   line: { paddingTop: size.touchGap },
 });

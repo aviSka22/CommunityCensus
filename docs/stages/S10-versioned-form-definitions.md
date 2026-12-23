@@ -144,7 +144,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 
 **`GET /v1/reference/forms`**. Route class `member`. Not audited: it changes nothing and reads no record.
 - Query: `since` (whole number, default 0), `limit` (1 to 10, default from `config`).
-- Answer: `marker`; `has_more`; `test_group` (boolean); `versions`, ordered by `change_seq`, each with `version_no`, `status`, `starts_at`, `definition_hash`, `change_seq`, and `definition_text`, which is null when `since` is at or past the version's `created_seq`.
+- Answer: `marker`; `has_more`; `test_group` (boolean); `versions`, ordered by `change_seq`, each with `version_no`, `status`, `starts_at`, `definition_hash`, `change_seq`, and `definition_text`, always there ([ADR-0057](../decisions/0057-form-definition-format-version-1.md)).
 - Which versions: every `published` and `withdrawn` version; `testing` versions only when the caller's `form_test_group` is true.
 - Errors: 400 `bad_marker`; the session codes of S05; 503 `try_later`. A read needs no repeat key.
 

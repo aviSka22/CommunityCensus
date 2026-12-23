@@ -14,8 +14,8 @@ import { progressOf, type Progress } from './progress';
 export type { Progress } from './progress';
 export type { Run } from '@/services/sync/sender';
 
-/** The app's one sender. */
-const sender = createSender({
+/** The app's one sender. `sending` below starts it, and nothing else does. */
+export const sender = createSender({
   recordsOf: recordsIn(localStore),
   transport: createTransport({ server, credentialOf: auth.uploadCredential }),
   keys: trustedKeys(readReceiptKeys()),

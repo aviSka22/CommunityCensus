@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# On a running phone that has a test build of the app: sign the first member in, for flows that
+# need a member and no more. The server is stopped again: a family is entered without one.
+#
+#   tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro
+#
+# The app was built to trust the authority of out/server (tools/phone/job-server). An emulator has
+# to know this machine's port as its own: adb reverse tcp:8443 tcp:8443.
+set -Eeuo pipefail # with -E, what fails in flow() is explained as well
+app_id="$1"
+server="$(cd "$2" && pwd)"
+debug="$(mkdir -p "$3" && cd "$3" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly app_id server debug root
+
+# On a Mac ios-smoke does that.
+[[ "$(uname)" == Darwin ]] || trap '"$root/tools/phone/explain-failure" "$app_id"' ERR
+trap '"$root/tools/phone/job-server" stop "$server"' EXIT
+"$root/tools/phone/job-server" start "$server"
+
+# flow parts/new-member.yaml NAME=value …
+flow() {
+  local file="$1" given=(--env "APP_ID=$app_id") one
+  shift
+  for one in "$@"; do given+=(--env "$one"); done
+  "$root/tools/phone/maestro" "$debug" "${given[@]}" "$root/apps/mobile/e2e/$file"
+}
+flow parts/new-member.yaml "MOBILE=$(sed -n 1p "$server/members")"
+code="$("$root/tools/phone/job-server" code "$server" 1)"
+flow parts/enter-code.yaml "CODE=$code"

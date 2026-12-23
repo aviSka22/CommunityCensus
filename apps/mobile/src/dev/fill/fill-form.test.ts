@@ -1,42 +1,43 @@
 /** @jest-environment node */
-import { createCollection } from '@/services/collection/flow';
-import { createTiming } from '@/services/collection/timing';
-import { openStoreOn } from '@/services/record-store/testing';
+import { appOn, lastSaved } from '@/services/collection/testing';
 import { isFormatOne } from '@/services/record-store/testing-format';
-import type { RecordContent } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
-import { fillForm, givenHousehold } from './fill-form';
+import { fillForm, givenFamily, givenHousehold, takeHeadAway } from './fill-form';
 
-async function startOn(phone: PhoneFolder) {
-  const { store } = await openStoreOn(phone);
-  const form = createCollection({
-    records: () => store,
-    freeBytes: () => 1e10,
-    clock: { now: () => new Date() },
-    timing: createTiming(() => 0),
-  });
-  return { store, form };
-}
+import five from '../../../../../tools/synthetic/family-of-five.json';
+import sixteen from '../../../../../tools/synthetic/family-of-sixteen.json';
+
+const family = (name: string) => {
+  const one = givenFamily(name);
+  if (one === null) throw new Error(name);
+  return one;
+};
 
 describe('the form that is filled for the flows', () => {
   it('takes each of the 20 households, and saves what they answered in format 1', async () => {
-    const { store, form } = await startOn(new PhoneFolder());
+    const { store, flow: form } = await appOn(new PhoneFolder());
     for (let number = 0; number < 20; number += 1) {
       const household = givenHousehold(number);
       expect(await fillForm(form, household)).toBe('filled');
       await form.save();
       expect(form.state().stage).toBe('saved');
-      const [saved] = await store.listRecords();
-      const { bytes } = (await store.readRevision(saved?.id ?? '', 1)) ?? {};
-      const content = JSON.parse(new TextDecoder().decode(bytes)) as RecordContent;
+      const content = await lastSaved(store);
       expect(isFormatOne(content)).toBe(true);
+      const [head] = content.persons;
       expect(content).toMatchObject({
         form_version: 1,
         consent: { notice_version: 1 },
         at_home: household.atHome,
         place: household.place,
-        answers: household.answers,
+        answers: { ...household.answers, respondent: head?.id },
+      });
+      expect(content.persons).toHaveLength(household.people.length);
+      expect(head?.answers).toMatchObject({
+        name: household.answers['head_name'],
+        relation: 'head',
+        lives_where: 'here',
+        ...household.people[0],
       });
     }
     expect(await store.countWaiting()).toBe(20);
@@ -45,13 +46,61 @@ describe('the form that is filled for the flows', () => {
 
   it('says after a restart whether the unfinished form still holds that household', async () => {
     const phone = new PhoneFolder();
-    expect(await fillForm((await startOn(phone)).form, givenHousehold(4))).toBe('filled');
-    expect(await fillForm((await startOn(phone)).form, givenHousehold(4))).toBe('kept');
-    expect(await fillForm((await startOn(phone)).form, givenHousehold(5))).toBe('other');
-    const { store, form } = await startOn(phone);
-    const [draft] = await store.listDrafts();
-    await store.putAnswer(draft?.recordId ?? '', null, 'land', null);
-    expect(givenHousehold(4).answers['land']).not.toBeNull();
-    expect(await fillForm(form, givenHousehold(4))).toBe('other');
+    const again = async (number: number) =>
+      fillForm((await appOn(phone)).flow, givenHousehold(number));
+    expect(await again(4)).toBe('filled');
+    expect(await again(4)).toBe('kept');
+    expect(await again(5)).toBe('other');
+    const { store } = await appOn(phone);
+    const [{ recordId, answers, persons } = { recordId: '', answers: {}, persons: [] }] =
+      await store.listDrafts();
+    /** One answer of this draft is gone: of the household, or of the head. */
+    const without = (code: string) =>
+      store.updateDraft(recordId, () => ({
+        answers: { ...answers, ...(code in answers ? { [code]: null } : {}) },
+        persons: persons.map((one) =>
+          code in one.answers ? { ...one, answers: { ...one.answers, [code]: null } } : one,
+        ),
+      }));
+    for (const lost of ['land', 'work', 'birth', 'name']) {
+      await without(lost);
+      expect(await again(4)).toBe('other');
+    }
+    await store.updateDraft(recordId, () => ({ answers, persons }));
+    expect(await again(4)).toBe('kept');
+  });
+
+  it('takes a family of five, and saves what each of them answered', async () => {
+    const { store, flow: form } = await appOn(new PhoneFolder());
+    expect(await fillForm(form, family('family-of-five'))).toBe('filled');
+    expect(await fillForm(form, family('family-of-five'))).toBe('kept');
+    await form.save();
+    const { persons, answers, flags } = await lastSaved(store);
+    expect(flags).toEqual([]);
+    expect(answers).toMatchObject({ ...five.answers, respondent: persons[0]?.id });
+    expect(persons.map((one) => one.answers)).toMatchObject(five.people);
+    expect(givenFamily('no-such-family')).toBeNull();
+  });
+
+  it('stops at the cards, with everybody on them', async () => {
+    const { flow: form } = await appOn(new PhoneFolder());
+    expect(await fillForm(form, family('family-of-sixteen'), 'members')).toBe('filled');
+    const { page, persons, soft } = form.state();
+    expect([page, persons.length, soft]).toEqual(['members', sixteen.people.length, []]);
+  });
+
+  it('leaves a family without a head, which Save refuses until there is one', async () => {
+    const { store, flow: form } = await appOn(new PhoneFolder());
+    await fillForm(form, family('family-of-five'));
+    await takeHeadAway(form, store);
+    expect(form.state()).toMatchObject({ stage: 'form', page: 'review' });
+    await form.save();
+    const { page, problems, persons } = form.state();
+    expect([page, problems.map(({ code }) => code)]).toEqual(['members', ['no_head']]);
+    form.answer('relation', 'head', persons[0]?.id ?? null);
+    await form.next();
+    await form.save();
+    expect(form.state().stage).toBe('saved');
+    expect((await lastSaved(store)).persons).toHaveLength(5);
   });
 });

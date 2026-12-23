@@ -30,7 +30,7 @@ from app.main import create_app
 from app.modules.signin.sessions import start_session
 from app.modules.signin.sms.standin import Standin
 from tests.conftest import STARTING_ENVIRONMENT
-from tests.databases import new_database, prepare
+from tests.databases import load_form, new_database, prepare
 from tools.synthetic.members import add_member, mobile_of
 
 SETS = Path(__file__).resolve().parents[2] / "server/tests/fixtures/requests"
@@ -80,6 +80,7 @@ def replay(folder: Path) -> Result:
     asked = {file.name: json.loads(file.read_text("utf-8")) for file in files}
     with new_database() as database, tempfile.TemporaryDirectory() as kept:
         prepare(database)
+        load_form(database)
         settings = load_settings(
             {
                 **STARTING_ENVIRONMENT,

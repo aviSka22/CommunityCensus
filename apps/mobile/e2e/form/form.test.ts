@@ -12,31 +12,137 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { CONSENT, HOUSEHOLD } from '@/services/collection/fixed-form';
+import { pageOf } from '@/services/collection';
+import { buildView, optionsOf, presets } from '@/services/form-engine';
+import { RELATION_GENDER_V1 } from '@/services/form-engine/presets';
+import { question, TODAY, VERSION_1 } from '@/services/form-engine/testing';
+import type { Answers } from '@/services/record-store/types';
 
-import households from '../../../../tools/synthetic/phase1-households-20.json';
-
-import { asOneRun, flow, QUESTIONS, throughTheForm, type Flow, type Household } from './household';
+import { asPattern, checksOnScreen, enrol } from './enrol';
+import { familyIn, textsIn, twentyIn } from './given';
+import {
+  asOneRun,
+  cardFlows,
+  flow,
+  impliedGender,
+  IN_A_LIST,
+  ON_THE_CARD,
+  QUESTIONS,
+  throughTheForm,
+  type Flow,
+  type Household,
+} from './household';
 import { around, fateOf, FIRST_AIM, steer, type Aim } from './kills';
-import { filledIn, heldIn, middleOf, timingIn } from './said';
+import { filledIn, flagsIn, heldIn, measuredIn, middleOf, timingIn } from './said';
 
-const twenty = households as unknown as readonly Household[];
+const ROOT = path.resolve(__dirname, '../../../..');
+const twenty = twentyIn(ROOT);
+const TEXTS = textsIn(ROOT);
 const nameOf = (id: string) => `name of ${id}`;
 const filesOf = (flows: readonly Flow[]) => flows.map(({ file }) => file.replace('.yaml', ''));
+const NAMED: Readonly<Record<string, string>> = {
+  card: 'name',
+  relation: 'relation',
+  date: 'birth',
+};
+/** The question that each flow answers, where it answers one. */
+const codesOf = (flows: readonly Flow[]) =>
+  flows.flatMap(({ file, env }) => {
+    const field = env?.FIELD === 'age' ? 'birth' : /^field-(.+)/.exec(env?.FIELD ?? '')?.[1];
+    return NAMED[file.replace('.yaml', '')] ?? env?.CODE ?? field ?? [];
+  });
+
+/** Nothing on a card is left open, and nothing is said that the form has chosen itself. */
+function mustAnswer({ answers, people }: Household) {
+  const head = { name: answers['head_name'] ?? null, relation: 'head' };
+  const persons = people.map((card, at) => ({
+    id: `p${at}`,
+    answers: { ...(at === 0 ? head : {}), ...card } as Answers,
+  }));
+  const { members } = buildView(VERSION_1, { answers: {}, persons }, TODAY);
+  members.forEach(({ questions }, at) => {
+    const card = people[at] ?? {};
+    const { gender, lives_where } = presets(card as Answers, persons, TODAY);
+    const known = { ...(at === 0 ? head : {}), gender, lives_where };
+    const isSaid = (code: string) => code in card && !(code === 'gender' && card[code] === gender);
+    const isOpen = (code: string) => !isSaid(code) && (known[code as 'gender'] ?? null) === null;
+    const codes = questions.map(({ code }) => code);
+    expect(codesOf(cardFlows(card, at))).toEqual(codes.filter(isSaid));
+    expect(questions.filter(({ code, mandatory }) => mandatory && isOpen(code))).toEqual([]);
+  });
+}
 
 describe('a household through the screens', () => {
   const [first, second] = twenty;
   if (first === undefined || second === undefined) throw new Error('no fixture');
 
   it('gives every answer of the fixture, once, in the order of the page', () => {
-    expect(QUESTIONS).toEqual(HOUSEHOLD.map(({ code }) => code));
+    const asked = VERSION_1.questions.filter((one) => pageOf(one) === 'household');
+    const mandatoryFirst = [true, false].flatMap((must) =>
+      asked.filter(({ mandatory }) => mandatory === must).map(({ code }) => code),
+    );
+    expect(QUESTIONS).toEqual(mandatoryFirst);
     for (const one of twenty) {
-      const codes = throughTheForm(one, undefined, 1, nameOf).flatMap(({ env }) => env?.CODE ?? []);
+      const flows = throughTheForm(one, undefined, 1, nameOf);
       const given = Object.entries(one.answers).filter(([, answer]) => answer !== null);
-      const consent = CONSENT.map(({ code }) => code);
-      expect(codes).toEqual(QUESTIONS.filter((code) => given.some(([name]) => name === code)));
-      expect([...consent, ...codes].sort()).toEqual(given.map(([code]) => code).sort());
+      const consent = ['consent_count', 'consent_contact'];
+      const [card = {}] = one.people;
+      const ofTheFamily = codesOf(flows).filter((code) => !(code in card));
+      expect(ofTheFamily).toEqual(
+        QUESTIONS.filter((code) => given.some(([name]) => name === code)),
+      );
+      expect([...consent, ...ofTheFamily].sort()).toEqual(given.map(([code]) => code).sort());
     }
+  });
+
+  it('gives the head, on the open card, every answer that the form still asks for', () => {
+    for (const one of twenty) {
+      expect(one.people).toHaveLength(1);
+      const { age } = one.people[0]?.['birth'] as { readonly age: number };
+      const flows = throughTheForm(one, undefined, 1, nameOf);
+      expect(flows).toContainEqual(flow('type', { FIELD: 'age', TEXT: `${age}` }));
+      mustAnswer(one);
+    }
+    // A list opens over the page where there are more than seven choices. A relation has a sheet.
+    const long = ON_THE_CARD.filter(
+      (code) => optionsOf(VERSION_1, question(VERSION_1, code)).length > 7,
+    );
+    expect(long).toEqual(['relation', ...IN_A_LIST]);
+  });
+
+  it.each(['family-of-five', 'family-of-five-en', 'family-of-twelve', 'family-of-sixteen'])(
+    'gives each of the %s on a card of their own what the form has not chosen',
+    (name) => {
+      const family = familyIn(ROOT, name);
+      mustAnswer(family);
+      const flows = throughTheForm(family, undefined, 1, nameOf);
+      const cards = flows.filter(({ file }) => file === 'card.yaml');
+      const others = family.people.slice(1);
+      expect(cards).toEqual(
+        others.map((card, at) => flow('card', { NUMBER: `${at + 2}`, NAME: `${card['name']}` })),
+      );
+    },
+  );
+
+  it('knows which gender the form hears in a relation', () => {
+    const relations = optionsOf(VERSION_1, question(VERSION_1, 'relation')).map(({ code }) => code);
+    expect(relations.map((one) => impliedGender(one))).toEqual(
+      relations.map((one) => RELATION_GENDER_V1.get(one) ?? null),
+    );
+  });
+
+  it('looks for a text as it is written, whatever Maestro makes of its marks', () => {
+    for (const language of ['kn', 'en'] as const) {
+      const texts = [
+        TEXTS.text('home.add', language),
+        TEXTS.text('check.hard.mobile_not_ten_digits', language),
+        ...['work', 'education'].map((code) => TEXTS.label(code, language)),
+      ];
+      for (const text of texts) expect(text).toMatch(new RegExp(`^${asPattern(text)}$`));
+    }
+    expect(asPattern('A (b) + c?')).toBe('A .b. . c.');
+    expect(() => TEXTS.text('no.such.text', 'en')).toThrow(/no.such.text/);
+    expect(() => TEXTS.nameOf('no such place')).toThrow(/no such place/);
   });
 
   it('chooses the place on a new phone, and then only what is another', () => {
@@ -54,10 +160,17 @@ describe('a household through the screens', () => {
 
   it('gives each flow all that it asks for', () => {
     const texts = (file: string) => readFileSync(path.join(__dirname, file), 'utf8');
+    const setting = { language: 'kn', isOffline: true } as const;
+    const checked = {
+      one: first,
+      sixteen: familyIn(ROOT, 'family-of-sixteen'),
+      nextYear: 2027,
+    };
     const all = [
-      flow('offline'),
       flow('decline', { COUNT: '1' }),
       flow('holds', { COUNT: '1' }),
+      ...enrol(familyIn(ROOT, 'family-of-five'), 1, setting, TEXTS),
+      ...checksOnScreen(checked, 2, setting, TEXTS),
       ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, nameOf)),
     ];
     for (const { file, env } of all) {
@@ -142,6 +255,11 @@ describe('what the phone says', () => {
     expect(timingIn(words('store 20 19 none'))).toBeNull();
     expect(filledIn(words('form 3 kept'), 3)).toBe('kept');
     expect(filledIn(words('form 3 kept'), 4)).toBeNull();
+    const flags = 'check records-newest-flags head_under_18, same_name_twice';
+    expect(flagsIn(words(flags))).toBe('head_under_18, same_name_twice');
+    expect(flagsIn(words('check records-newest-form 1'))).toBeNull();
+    expect(measuredIn(words('check timings-entered 10 of 10'))).toBe('10 of 10');
+    expect(measuredIn(words('check records-entered 20 of 20'))).toBeNull();
   });
 
   it('gives the middle of a button on the screen', () => {
@@ -163,18 +281,19 @@ describe('the driver, with a phone that is played', () => {
   });
   afterEach(() => rmSync(folder, { recursive: true }));
 
-  function run(flows: readonly string[], fault = '') {
+  function run(words: readonly string[], fault = '') {
     const phone = path.join(folder, 'phone');
     const summary = path.join(folder, 'summary');
     const done = spawnSync(
       path.resolve(__dirname, '../../../../tools/phone/form-flows'),
-      ['org.example.app', path.join(folder, 'out'), ...flows],
+      ['org.example.app', path.join(folder, 'out'), ...words],
       {
         encoding: 'utf8',
         env: {
           ...process.env,
           PATH: `${path.join(folder, 'bin')}:${process.env['PATH']}`,
           MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
+          XCRUN: path.join(__dirname, '../sync/fake-xcrun.mjs'),
           FAKE_PHONE: phone,
           FAKE_FAULT: fault,
           // Only a page that never shows is waited for to the end, and a lost one for half of it.
@@ -192,34 +311,111 @@ describe('the driver, with a phone that is played', () => {
     'cmd connectivity airplane-mode enable',
     'cmd connectivity airplane-mode disable',
   ];
+  const switched = (told: readonly string[]) => told.filter((line) => line.includes('airplane'));
+  const started = (told: readonly string[], flowName: string) =>
+    told.filter((line) => line.startsWith(`maestro ${flowName}`));
 
   it('goes through all of them without a network, and tells what it found', () => {
     const { status, told, summary, stderr } = run([]);
     expect(stderr).toBe('');
     expect(summary).toMatch(
-      /^- core-form-offline-20: 20 of 20 saved .* 19 times .* changed 2 times/,
+      /^- core-form-offline-20 \(\d+ s\): 20 of 20 saved .* 19 times .* changed 2 times/,
     );
     expect(summary).toContain(
       '| add_household | 20 | 412 |\n| step | 80 | 95 |\n| save | 20 | 63 |',
     );
-    expect(summary).toContain('- decline: nothing stored, 20 held before and after');
     expect(summary).toMatch(
-      /- double-tap-save: 3 pairs .* \(the slowest 84 ms\), .* 0 slower pairs/,
+      /- enrol-five \(\d+ s\): .* in kn and in en without a network, .*; 22 held/,
     );
-    expect(summary).toMatch(/- kill-during-save: 14 kills from .* no half record\n$/);
+    expect(summary).toMatch(/- checks-on-screen \(\d+ s\): .* 3 soft checks passed with one tap/);
+    // Counted from a new start of the app: the twenty of the first flow are not among them.
+    expect(summary).toMatch(/- measure-form \(\d+ s\): .* entered a family of five 10 times/);
+    expect(summary).toContain('| add_household | 10 | 412 |\n| step | 40 | 95 |\n| save | 10 |');
+    expect(summary).toMatch(/- decline \(\d+ s\): nothing stored, 34 held before and after/);
+    expect(summary).toMatch(
+      /- double-tap-save \(\d+ s\): 3 pairs .* \(the slowest 84 ms\), .* 0 slower pairs/,
+    );
+    expect(summary).toMatch(/- kill-during-save \(\d+ s\): 14 kills from .* no half record\n$/);
     expect(status).toBe(0);
-    expect([told[0], told.at(-1)]).toEqual(inFlight);
+    expect(switched(told)).toEqual(inFlight);
+    expect(told.findIndex((line) => line.startsWith('am start'))).toBeGreaterThan(
+      told.indexOf(`${inFlight[0]}`),
+    );
+    expect(told.at(-1)).toBe(inFlight[1]);
     // The app is closed, then the phone goes off, and only then are the records counted again.
     const restart = told.indexOf('reboot');
     expect(told.slice(0, restart).at(-1)).toMatch(/^cat/);
     expect(told.slice(0, restart).at(-2)).toBe('am force-stop org.example.app');
     expect(told.slice(restart)).toContain('maestro holds 20');
-    expect(told.filter((line) => line.startsWith('maestro save'))).toHaveLength(20);
+    expect(started(told, 'save')).toHaveLength(22);
+    // Maestro is ended after half an hour, and twenty households take as long.
+    const runs = [1, 2].map((one) =>
+      readFileSync(path.join(folder, 'out', `core-form-offline-20-${one}.yaml`), 'utf8'),
+    );
+    expect(runs.map((one) => one.split('save.yaml').length - 1)).toEqual([10, 10]);
+    expect(started(told, 'enrolled')).toEqual([
+      expect.stringMatching(/^maestro enrolled kn .* 21$/),
+      expect.stringMatching(/^maestro enrolled en .* 22$/),
+    ]);
+    // The small phone is the old one's.
+    expect(told.filter((line) => line.startsWith('wm'))).toEqual([]);
   }, 60_000);
+
+  it('enrols in Kannada on the smallest phone, and gives the display back', () => {
+    const { status, told, summary } = run(['enrol-five-small']);
+    expect(summary).toMatch(
+      /^- enrol-five-small \(\d+ s\): .* in kn without a network, .*; 1 held/,
+    );
+    expect(status).toBe(0);
+    const shape = ['wm size 640x1136', 'wm density 320', 'wm size reset', 'wm density reset'];
+    expect(told.filter((line) => line.startsWith('wm'))).toEqual(shape);
+    const [enrolled] = started(told, 'enrolled');
+    const at = told.indexOf(`${enrolled}`);
+    expect(at).toBeGreaterThan(told.indexOf(`${shape[1]}`));
+    expect(at).toBeLessThan(told.indexOf(`${shape[2]}`));
+  }, 60_000);
+
+  it('enrols on the iPhone too, which is told of no aeroplane mode', () => {
+    const iphone = ['--iphone', 'iPhone 17', '--held', '21'];
+    const { status, told, summary } = run(iphone, 'holds 21');
+    expect(summary).toMatch(
+      /^- enrol-five \(\d+ s\): .* in kn and in en without the server, .*; 23 held/,
+    );
+    expect(status).toBe(0);
+    // On this machine the script beside Maestro takes every phone for an Android one.
+    const helper = 'am force-stop dev.mobile.maestro';
+    expect(told.filter((line) => !line.startsWith('maestro') && line !== helper)).toEqual([]);
+    expect(started(told, 'offline')).toEqual([]);
+    expect(started(told, 'holds')).toEqual(['maestro holds 23']);
+  }, 60_000);
+
+  it('keeps the last screen of the iPhone when the flow fails there', () => {
+    const { status, told } = run(['--iphone', 'iPhone 17', '--held', '3'], 'nothing is preset');
+    expect(status).toBe(1);
+    const picture = path.join(folder, 'out', 'enrol-five.png');
+    expect(told.at(-1)).toBe(`simctl io iPhone 17 screenshot ${picture}`);
+    expect(existsSync(picture)).toBe(true);
+  }, 60_000);
+
+  it.each([
+    [['place']],
+    [['--iphone', 'iPhone 17']],
+    [['--held', '3']],
+    [['decline', '--iphone', 'iPhone 17', '--held', '3']],
+  ])('does not know %j', (words) => {
+    const { status, stderr, told } = run(words);
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/^usage: run.ts/);
+    expect(told).toEqual(['']);
+  });
 
   it.each([
     ['core-form-offline-20', 'not counted', /FAILED: Command failed/],
     ['core-form-offline-20', 'lost at the restart', /FAILED: Command failed/],
+    ['enrol-five', 'nothing is preset', /FAILED: Command failed/],
+    ['enrol-five-small', 'nothing is preset', /FAILED: Command failed/],
+    ['checks-on-screen', 'a flag is missing', /FAILED: the saved bytes say: head_under_18, same/],
+    ['measure-form', 'measuring stops', /FAILED: entered: 3 of 10/],
     ['decline', 'stores a no', /FAILED: 1 held, 1 verified, drafts: none; not 0/],
     ['double-tap-save', 'two records', /FAILED: 2 held, 2 verified, drafts: none; not 1/],
     ['double-tap-save', 'reference gone', /FAILED: "reference" was not in sight/],
@@ -243,7 +439,7 @@ describe('the driver, with a phone that is played', () => {
 
   it('sends the same address again when the first went astray, and tells of it', () => {
     const { status, summary, stdout, told } = run(['kill-during-save'], LOST);
-    expect(summary).toMatch(/- kill-during-save: 14 kills/);
+    expect(summary).toMatch(/- kill-during-save \(\d+ s\): 14 kills/);
     expect(status).toBe(0);
     const fills = told.filter((line) => line.includes('://fill?'));
     expect(fills[1]).toBe(fills[0]);
@@ -253,10 +449,18 @@ describe('the driver, with a phone that is played', () => {
     expect(stdout).toContain(`\n- ${link}\n`);
   }, 60_000);
 
-  it('goes on after one that failed, and knows only its own flows', () => {
+  it('hears what was measured when the screen says it again, and tells of it', () => {
+    const { status, summary, stdout } = run(['measure-form'], 'the last word is lost');
+    expect(summary).toContain('| add_household | 10 | 412 |\n| step | 40 | 95 |\n| save | 10 |');
+    expect(status).toBe(0);
+    const late =
+      '1 answers did not come at once\n- org.example.app://self-check?do=measure-form&n=';
+    expect(stdout).toContain(late);
+  }, 60_000);
+
+  it('goes on after one that failed', () => {
     const { status, summary } = run(['decline', 'kill-during-save'], 'stores a no');
-    expect(summary).toMatch(/- decline: FAILED.*\n- kill-during-save: 14 kills/);
+    expect(summary).toMatch(/- decline .*: FAILED.*\n- kill-during-save .*: 14 kills/);
     expect(status).toBe(1);
-    expect(run(['place']).status).toBe(2);
   }, 60_000);
 });

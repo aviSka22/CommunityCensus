@@ -30,6 +30,12 @@ _ENTRIES = (
         en="This request is not complete. Please update the app and try again.",
     ),
     ErrorEntry(
+        code="bad_marker",
+        status=400,
+        kn="ಇದನ್ನು ನವೀಕರಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+        en="This could not be updated. Please try again.",
+    ),
+    ErrorEntry(
         code="sign_in_required",
         status=401,
         kn="ದಯವಿಟ್ಟು ಸೈನ್ ಇನ್ ಮಾಡಿ.",

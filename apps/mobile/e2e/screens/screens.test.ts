@@ -1,19 +1,69 @@
 /** @jest-environment node */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { addressOf, nameOf, PROFILES, verdict, type Shot } from './cells';
-import { PAGES, type Page } from './pages';
+import { formPages, PAGES as FIXED, type Page } from './pages';
 
-const real = PAGES.filter((page) => !page.planted);
+const REPOSITORY = path.resolve(__dirname, '../../../..');
+const PAGES = [...FIXED, ...formPages(REPOSITORY)];
+const real = PAGES.filter((page) => page.planted === undefined);
 const otherStates = real.flatMap((page) => page.states.filter((state) => state !== 'ready'));
+
+describe('the pages of a form', () => {
+  const FORMS = 'data/reference/forms';
+  let root = '';
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'forms-'));
+    mkdirSync(path.join(root, FORMS), { recursive: true });
+    cpSync(path.join(REPOSITORY, FORMS), path.join(root, FORMS), { recursive: true });
+  });
+  afterEach(() => rmSync(root, { recursive: true }));
+  const fixtures = () => formPages(root).map(({ fixture }) => fixture);
+
+  it('are its steps that ask something, and its lists', () => {
+    expect(fixtures()).toEqual([
+      'form-v0001-consent',
+      'form-v0001-household',
+      'form-v0001-members',
+      'form-v0001-options',
+    ]);
+  });
+
+  it('are there for a new version with no other change, on the usual and on the smallest phone', () => {
+    const before = fixtures();
+    writeFileSync(
+      path.join(root, FORMS, 'form-v0002.json'),
+      JSON.stringify({ questions: [{ scope: 'household' }, { scope: 'member' }] }),
+    );
+    const added = ['household', 'members', 'options'].map((page) => `form-v0002-${page}`);
+    expect(fixtures()).toEqual([...before, ...added]);
+    for (const [profile, cells] of [
+      [PROFILES.phone, 16],
+      [PROFILES.small, 2],
+      [PROFILES.look, 2],
+    ] as const) {
+      const shots = profile.shots(formPages(root)).map(({ page }) => page.fixture);
+      for (const page of added) expect(shots.filter((one) => one === page)).toHaveLength(cells);
+    }
+  });
+});
 
 describe('the cells', () => {
   it('are 16 for every page, and one more for every other state', () => {
     const shots = PROFILES.phone.shots(PAGES);
-    expect(shots).toHaveLength(1 + real.length * 16 + otherStates.length);
+    expect(shots).toHaveLength(2 + real.length * 16 + otherStates.length);
     expect(new Set(shots.map(nameOf)).size).toBe(shots.length);
     for (const page of real) {
       const ready = shots.filter((shot) => shot.page === page && shot.state === 'ready');
@@ -98,7 +148,8 @@ describe('the verdict', () => {
     phoneScale: 1,
   });
   const plain = shot(real[0]);
-  const planted = shot(PAGES.find((page) => page.planted));
+  const planted = shot(PAGES.find((page) => page.screen === 'planted'));
+  const longWord = shot(PAGES.find((page) => page.fixture === 'form-long-word-household'));
 
   it('names each count that is not 0', () => {
     expect(verdict(plain, [0, 0, 0, 0, 0])).toBeNull();
@@ -115,6 +166,8 @@ describe('the verdict', () => {
     expect(verdict(planted, [1, 1, 1, 0, 0])).toBeNull();
     expect(verdict(planted, [0, 0, 0, 0, 0])).toMatch(/planted/);
     expect(verdict(planted, [1, 1, 0, 0, 0])).toMatch(/planted/);
+    expect(verdict(longWord, [0, 0, 1, 0, 0])).toBeNull();
+    expect(verdict(longWord, [0, 0, 0, 0, 0])).toMatch(/planted/);
   });
 
   it('comes with an address that names the whole cell', () => {
@@ -264,5 +317,6 @@ describe('the driver, with a phone that is played', () => {
     const { status, stdout } = run('small', 'blind');
     expect(status).toBe(1);
     expect(stdout).toContain('of the planted 1 1 1 0 0');
+    expect(stdout).toContain('of the planted 0 0 1 0 0');
   }, 60_000);
 });

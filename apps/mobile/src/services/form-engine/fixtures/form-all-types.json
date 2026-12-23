@@ -1,0 +1,216 @@
+{
+  "format": 1,
+  "version_no": 7,
+  "based_on": 6,
+  "consent": {
+    "notice_version": 1,
+    "text": {
+      "kn": "ಇದು ಪರೀಕ್ಷೆಗಾಗಿ ಮಾಡಿದ ನಮೂನೆ.\nಇದು ಯಾವ ಕುಟುಂಬಕ್ಕೂ ಅಲ್ಲ.",
+      "en": "This form was made for tests.\nIt is for no family."
+    },
+    "count_question": "consent_count",
+    "contact_question": "consent_contact"
+  },
+  "lists": {
+    "sub_community": [
+      { "code": "sc01", "kn": "ಉಪ ಸಮುದಾಯ 01", "en": "Sub-community 01" },
+      { "code": "sc02", "kn": "ಉಪ ಸಮುದಾಯ 02", "en": "Sub-community 02" },
+      { "code": "sc03", "kn": "ಉಪ ಸಮುದಾಯ 03", "en": "Sub-community 03", "retired": true },
+      { "code": "sc04", "kn": "ಉಪ ಸಮುದಾಯ 04", "en": "Sub-community 04" },
+      { "code": "sc05", "kn": "ಉಪ ಸಮುದಾಯ 05", "en": "Sub-community 05" },
+      { "code": "sc06", "kn": "ಉಪ ಸಮುದಾಯ 06", "en": "Sub-community 06" },
+      { "code": "sc07", "kn": "ಉಪ ಸಮುದಾಯ 07", "en": "Sub-community 07" },
+      { "code": "sc08", "kn": "ಉಪ ಸಮುದಾಯ 08", "en": "Sub-community 08" },
+      { "code": "other", "kn": "ಇತರೆ", "en": "Other", "other_text": true }
+    ]
+  },
+  "questions": [
+    {
+      "code": "consent_count",
+      "scope": "household",
+      "step": "consent",
+      "type": "yes_no",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಗಣತಿಯಲ್ಲಿ ಸೇರಲು ಒಪ್ಪಿಗೆ ಇದೆಯೇ?", "en": "Does the family agree to be counted?" }
+    },
+    {
+      "code": "consent_contact",
+      "scope": "household",
+      "step": "consent",
+      "type": "yes_no",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಮುಂದೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಬಹುದೇ?", "en": "May we contact the family later?" }
+    },
+    {
+      "code": "sub_community",
+      "scope": "household",
+      "type": "sub_community",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಉಪ ಸಮುದಾಯ", "en": "Sub-community" }
+    },
+    {
+      "code": "sub_community_other",
+      "scope": "household",
+      "type": "short_text",
+      "core": true,
+      "mandatory": true,
+      "condition": { "question": "sub_community", "when": "has", "option": "other" },
+      "label": { "kn": "ಉಪ ಸಮುದಾಯದ ಹೆಸರು", "en": "Name of the sub-community" }
+    },
+    {
+      "code": "head_name",
+      "scope": "household",
+      "type": "name",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು", "en": "Head of the family" }
+    },
+    {
+      "code": "mobile",
+      "scope": "household",
+      "type": "mobile",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "en": "Mobile number" }
+    },
+    {
+      "code": "q001",
+      "scope": "household",
+      "type": "single_choice",
+      "core": false,
+      "mandatory": false,
+      "label": {
+        "kn": "ಮನೆಗೆ ನೀರು ಎಲ್ಲಿಂದ ಬರುತ್ತದೆ?",
+        "en": "Where does the water of the house come from?"
+      },
+      "options": [
+        { "code": "tap", "kn": "ಮನೆಯ ನಲ್ಲಿ", "en": "Tap in the house" },
+        { "code": "street_tap", "kn": "ಬೀದಿ ನಲ್ಲಿ", "en": "Tap in the street" },
+        { "code": "well", "kn": "ಬಾವಿ", "en": "Well" },
+        { "code": "borewell", "kn": "ಕೊಳವೆ ಬಾವಿ", "en": "Borewell" },
+        { "code": "tank", "kn": "ಕೆರೆ", "en": "Lake" },
+        { "code": "river", "kn": "ನದಿ", "en": "River" },
+        { "code": "tanker", "kn": "ಟ್ಯಾಂಕರ್", "en": "Tanker" },
+        { "code": "neighbour", "kn": "ಪಕ್ಕದ ಮನೆ", "en": "The house next door" },
+        { "code": "other", "kn": "ಇತರೆ", "en": "Other" }
+      ]
+    },
+    {
+      "code": "q002",
+      "scope": "household",
+      "type": "multi_choice",
+      "core": false,
+      "mandatory": true,
+      "label": { "kn": "ಮನೆಯಲ್ಲಿ ಯಾವ ವಾಹನಗಳಿವೆ?", "en": "Which vehicles are in the house?" },
+      "options": [
+        { "code": "bicycle", "kn": "ಸೈಕಲ್", "en": "Bicycle" },
+        { "code": "motorcycle", "kn": "ಬೈಕ್", "en": "Motorcycle" },
+        { "code": "bullock_cart", "kn": "ಎತ್ತಿನ ಗಾಡಿ", "en": "Bullock cart", "retired": true },
+        { "code": "none", "kn": "ಯಾವುದೂ ಇಲ್ಲ", "en": "None" }
+      ]
+    },
+    {
+      "code": "q003",
+      "scope": "household",
+      "type": "number",
+      "core": false,
+      "mandatory": true,
+      "condition": { "question": "q002", "when": "has_not", "option": "none" },
+      "label": { "kn": "ಎಷ್ಟು ವಾಹನಗಳಿವೆ?", "en": "How many vehicles are there?" }
+    },
+    {
+      "code": "q004",
+      "scope": "household",
+      "type": "short_text",
+      "core": false,
+      "mandatory": false,
+      "condition": { "question": "q002", "when": "has", "option": "bullock_cart" },
+      "label": { "kn": "ಗಾಡಿಯನ್ನು ಯಾವುದಕ್ಕೆ ಬಳಸುತ್ತಾರೆ?", "en": "What is the cart used for?" }
+    },
+    {
+      "code": "q005",
+      "scope": "household",
+      "type": "date",
+      "core": false,
+      "mandatory": false,
+      "label": { "kn": "ಈ ಊರಿಗೆ ಬಂದ ದಿನಾಂಕ", "en": "Date of coming to this village" }
+    },
+    {
+      "code": "q006",
+      "scope": "household",
+      "type": "yes_no",
+      "core": false,
+      "mandatory": false,
+      "label": { "kn": "ಯಾರಾದರೂ ಸಂಘದ ಸದಸ್ಯರೇ?", "en": "Is anyone a member of a society?" }
+    },
+    {
+      "code": "name",
+      "scope": "member",
+      "type": "name",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಹೆಸರು", "en": "Name" }
+    },
+    {
+      "code": "relation",
+      "scope": "member",
+      "type": "single_choice",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರೊಂದಿಗೆ ಸಂಬಂಧ", "en": "Relation to the head of the family" },
+      "options": [
+        { "code": "head", "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು", "en": "Head of the family" },
+        { "code": "spouse", "kn": "ಗಂಡ ಅಥವಾ ಹೆಂಡತಿ", "en": "Husband or wife" },
+        { "code": "son", "kn": "ಮಗ", "en": "Son" },
+        { "code": "daughter", "kn": "ಮಗಳು", "en": "Daughter" },
+        { "code": "other_relative", "kn": "ಬೇರೆ ಸಂಬಂಧಿಕರು", "en": "Another relative" }
+      ]
+    },
+    {
+      "code": "own_mobile",
+      "scope": "member",
+      "type": "mobile",
+      "core": true,
+      "mandatory": false,
+      "label": { "kn": "ಸ್ವಂತ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "en": "Own mobile number" }
+    },
+    {
+      "code": "birth",
+      "scope": "member",
+      "type": "birth_or_age",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ವಯಸ್ಸು ಅಥವಾ ಹುಟ್ಟಿದ ದಿನಾಂಕ", "en": "Age or date of birth" }
+    },
+    {
+      "code": "q007",
+      "scope": "member",
+      "type": "yes_no",
+      "core": false,
+      "mandatory": true,
+      "condition": { "question": "q006", "when": "has", "option": "yes" },
+      "label": { "kn": "ಇವರು ಸಂಘದ ಸದಸ್ಯರೇ?", "en": "Is this person a member of the society?" }
+    },
+    {
+      "code": "q008",
+      "scope": "member",
+      "type": "short_text",
+      "core": false,
+      "mandatory": false,
+      "condition": { "question": "q007", "when": "has", "option": "yes" },
+      "label": { "kn": "ಸಂಘದ ಹೆಸರು", "en": "Name of the society" }
+    },
+    {
+      "code": "respondent",
+      "scope": "household",
+      "step": "members",
+      "type": "member_ref",
+      "core": true,
+      "mandatory": true,
+      "label": { "kn": "ಯಾರು ಉತ್ತರ ಹೇಳುತ್ತಿದ್ದಾರೆ?", "en": "Who is answering?" }
+    }
+  ]
+}

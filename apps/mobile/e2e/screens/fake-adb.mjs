@@ -12,6 +12,9 @@ const spoken = `${log}.spoken`;
 const [verb, ...rest] = process.argv.slice(2);
 const fault = process.env.FAKE_FAULT ?? '';
 
+/** What this phone counts on the pages with a planted fault. */
+const PLANTED = { 'planted.': '1 1 1 0 0', 'long-word': '0 0 1 0 0' };
+
 const partsOf = (command) => {
   const address = new URL(/'(\S+)'/.exec(command)[1]);
   const part = (name) => address.searchParams.get(name);
@@ -29,7 +32,8 @@ if (verb === 'shell') {
   appendFileSync(log, `${command}\n`);
   if (command.startsWith('am start')) {
     const { page, opened, isFirst } = partsOf(command);
-    const counts = page.startsWith('planted') && fault !== 'blind' ? '1 1 1 0 0' : '0 0 0 0 0';
+    const [, counts = '0 0 0 0 0'] =
+      Object.entries(PLANTED).find(([name]) => fault !== 'blind' && page.includes(name)) ?? [];
     const [wrong, instead] = fault.split('=');
     const well = `probe ${page} ${counts}\n`;
     /** What is heard of a page whose address, or a line of it, is lost on the way. */

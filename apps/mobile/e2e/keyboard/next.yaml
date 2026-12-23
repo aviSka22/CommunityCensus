@@ -1,0 +1,12 @@
+# The lowest edge of Next is what a keyboard would cover first. It takes a tap: the form then says
+# what is missing.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'next'
+    point: '50%,97%'
+- extendedWaitUntil:
+    visible:
+      id: 'question-error'
+    timeout: 10000
+- takeScreenshot: 'keyboard-${CODE}-next'

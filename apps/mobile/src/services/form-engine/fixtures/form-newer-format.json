@@ -1,0 +1,28 @@
+{
+  "format": 2,
+  "version_no": 3,
+  "based_on": 2,
+  "consent": {
+    "notice_version": 1,
+    "text": { "kn": "ಇದು ಪರೀಕ್ಷೆಗಾಗಿ ಮಾಡಿದ ನಮೂನೆ.", "en": "This form was made for tests." },
+    "count_question": "consent_count",
+    "contact_question": "consent_contact"
+  },
+  "lists": {
+    "sub_community": [{ "code": "sc01", "kn": "ಉಪ ಸಮುದಾಯ 01", "en": "Sub-community 01" }]
+  },
+  "sections": [
+    {
+      "code": "family",
+      "label": { "kn": "ಕುಟುಂಬದ ಬಗ್ಗೆ", "en": "About the family" },
+      "questions": [
+        {
+          "code": "head_name",
+          "type": "name",
+          "ask": { "always": true },
+          "label": { "kn": "ಕುಟುಂಬದ ಮುಖ್ಯಸ್ಥರು", "en": "Head of the family" }
+        }
+      ]
+    }
+  ]
+}

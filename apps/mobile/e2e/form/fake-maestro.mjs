@@ -15,12 +15,24 @@ const FLOWS = {
   agree: () => (phone.added += 1),
   save: ({ COUNT }) => {
     save();
+    phone.flags = phone.next ?? 'none';
     return `${phone.records}` === COUNT && !(fault === 'not counted' && phone.records === 7);
   },
   measured: () => phone.added > 0 && fault !== 'a receipt is wrong',
   decline: ({ COUNT }) => {
     if (fault === 'stores a no') phone.records += 1;
     return `${phone.records}` === COUNT || fault === 'stores a no';
+  },
+  preset: () => fault !== 'nothing is preset',
+  enrolled: ({ COUNT }) => {
+    save();
+    return `${phone.records}` === COUNT;
+  },
+  filled: ({ FAMILY }) => {
+    const all = ['family_over_15', 'head_under_18', 'same_name_twice'];
+    const passed = fault === 'a flag is missing' ? all.slice(1) : all;
+    phone.next = FAMILY === 'family-of-sixteen' ? passed.join(', ') : 'none';
+    return true;
   },
   holds: ({ COUNT }) => `${phone.records}` === COUNT && phone.half === 0 && phone.form === null,
 };

@@ -61,7 +61,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 
 - **Commands** (S02), from `server/`: `python -m migrations bootstrap` once for each database with its admin account, then `python -m migrations`, which refuses every login but `census_release`. In development `tools/dev/db-prepare` does both.
 - **A new revision** (S02): SQL in `migrations/versions/NNNN_name.py`; every right beyond SELECT and INSERT for `census_app` is granted in it, because the default gives only those two; its table goes into `docs/data-dictionary.md`; `python -m migrations.frozen --add` writes its line in `versions.lock`. A table that only gains rows also gets the trigger `refuse_change()`.
-- **Error codes of our own triggers** (S02): `CC001` append-only, `CC002` ledger head, `CC003` erasure not available.
+- **Error codes of our own triggers** (S02): `CC001` append-only, `CC002` ledger head, `CC003` erasure not available, `CC004` a state that never goes back (S10).
 - **Writing** (S02): a block `with transaction(engine) as db:`, or the request's own session, which the gate commits. Slow work first, `append` last. Its caller never touches `ledger_head`; S17's epoch change goes through the ledger service too, because the trigger allows a new epoch only together with the next number.
 - **A job** (S02): a function that takes a `JobRun`, one line in `app/worker/jobs/__init__.py`, and for a repeated one a row in `job_schedule`. It must be safe to run twice. It fails with `JobError("a_code")`.
 - **An adjustable number** (S02): one line in `app/core/settings/keys.py` and a seed row in a new revision. Read it with `config.integer("key")`; it is at most 60 seconds old.

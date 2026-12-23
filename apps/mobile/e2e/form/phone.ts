@@ -4,10 +4,22 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { adb, followLog, phoneSaid, screenNow, shell, type Reader } from '../adb.ts';
 
 import type { Held } from './kills.ts';
-import { filledIn, heldIn, middleOf, ranFor, timingIn, type Spot, type Timing } from './said.ts';
+import {
+  filledIn,
+  flagsIn,
+  heldIn,
+  measuredIn,
+  middleOf,
+  ranFor,
+  timingIn,
+  type Spot,
+  type Timing,
+} from './said.ts';
 
 /** Of a page that opens, or a phone that starts. The app may have to start for the page. */
 const PATIENCE_MS = Number(process.env['FORM_PATIENCE_MS'] ?? 90_000);
+/** Ten households through the pages of the form, by the app's own hand. */
+const MEASURING_MS = PATIENCE_MS * 4;
 const LOOKS = 5;
 
 export const closeApp = (appId: string) => shell(`am force-stop ${appId}`);
@@ -15,24 +27,40 @@ export const closeApp = (appId: string) => shell(`am force-stop ${appId}`);
 /** Opens pages of the app by their addresses, and reads what they write to the phone's log. */
 export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): Promise<T> {
   const log = followLog();
-  async function open<Said>(page: string, reader: () => Reader<Said>) {
-    const said = await log.open(`${appId}://${page}`, appId, reader, PATIENCE_MS);
+  async function open<Said>(page: string, reader: () => Reader<Said>, patience = PATIENCE_MS) {
+    const said = await log.open(`${appId}://${page}`, appId, reader, patience);
     if (said !== null) return said;
     const [name] = page.split('?');
     throw new Error(`${name} did not show. The log says:\n${phoneSaid()}`);
   }
+  /** The times stand in the log before what is held. */
+  function reading(): Reader<Holds> {
+    const timings: Timing[] = [];
+    return (words) => {
+      const timing = timingIn(words);
+      if (timing !== null) timings.push(timing);
+      const held = heldIn(words);
+      return held === null ? null : { ...held, timings };
+    };
+  }
+  /** What the screen says before it has entered them is of the time before. */
+  function measuring(): Reader<Measured> {
+    const read = reading();
+    let entered: string | null = null;
+    return (words) => {
+      if (entered === null) {
+        entered = measuredIn(words);
+        return null;
+      }
+      const holds = read(words);
+      return holds === null ? null : { ...holds, entered };
+    };
+  }
   try {
     return await act({
-      held: () =>
-        open('self-check', () => {
-          const timings: Timing[] = [];
-          return (words) => {
-            const timing = timingIn(words);
-            if (timing !== null) timings.push(timing);
-            const held = heldIn(words);
-            return held === null ? null : { ...held, timings };
-          };
-        }),
+      held: () => open('self-check', reading),
+      measured: () => open('self-check?do=measure-form', measuring, MEASURING_MS),
+      flags: () => open('self-check', () => flagsIn),
       async fill(number, wanted) {
         const page = `fill?household=${number}`;
         const found = await open(page, () => (words) => filledIn(words, number));
@@ -43,9 +71,21 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
     log.stop();
   }
 }
+interface Holds extends Held {
+  /** Taken since the app started. */
+  readonly timings: readonly Timing[];
+}
+interface Measured extends Holds {
+  /** `10 of 10`. */
+  readonly entered: string;
+}
 export interface App {
-  /** What the store holds, and the times taken since the app started. */
-  held(): Promise<Held & { readonly timings: readonly Timing[] }>;
+  /** What the store holds. */
+  held(): Promise<Holds>;
+  /** Lets the app enter a family of five through its pages, and says how often. */
+  measured(): Promise<Measured>;
+  /** What the bytes of the newest household say of the checks that were passed in it. */
+  flags(): Promise<string>;
   /**
    * Leads to Review with the answers of synthetic household `number`. They are given now, or they
    * were kept since the last time, whichever is `wanted`.

@@ -4,7 +4,7 @@ import { AppText } from '@/design-system/base/AppText';
 import { MainButton } from '@/design-system/components/actions/buttons';
 import { BottomSheet } from '@/design-system/components/structure/BottomSheet';
 import { useFormat } from '@/i18n';
-import { collection } from '@/services/collection';
+import { useFlow } from '@/services/collection';
 
 export interface LowSpaceSheetProps {
   /** Bytes. Null while there is enough. */
@@ -32,23 +32,23 @@ export function LowSpaceSheet({ left, onContinue, onClose }: LowSpaceSheetProps)
 }
 
 /** Add household, from Home and from Saved: the warning where it is due, and then the form. */
-export function useAddHousehold(onOpen?: () => void): {
+export function useAddHousehold(open: () => void): {
   readonly add: () => void;
   readonly sheet: ReactNode;
 } {
+  const flow = useFlow();
   const [left, setLeft] = useState<number | null>(null);
-  function open() {
+  function goOn() {
     setLeft(null);
-    void collection.start();
-    onOpen?.();
+    open();
   }
   function add() {
-    const low = collection.lowSpace();
-    if (low === null) open();
+    const low = flow.lowSpace();
+    if (low === null) goOn();
     else setLeft(low);
   }
   return {
     add,
-    sheet: <LowSpaceSheet left={left} onContinue={open} onClose={() => setLeft(null)} />,
+    sheet: <LowSpaceSheet left={left} onContinue={goOn} onClose={() => setLeft(null)} />,
   };
 }

@@ -1,0 +1,181 @@
+/**
+ * The whole app in a test, as the phone that `player.ts` plays the flows on. The pages, the form,
+ * the store and its files are the app's own (`src/dev/whole-app.ts`), so a flow that asks for
+ * something that is not there, or in another order than the app does, fails here. There is no
+ * layout: that a small phone shows a thing after some scrolling, a phone has to say.
+ */
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
+import type { TestInstance } from 'test-renderer';
+
+import type { Phone } from '@/dev/phone';
+import { connect, openApp, take, tap, user } from '@/dev/whole-app';
+
+import type { Played, Thing } from './player';
+
+interface Shown extends Thing {
+  readonly piece: TestInstance;
+}
+
+type Open = (link: { readonly url: string }) => void;
+interface Linking {
+  addEventListener: (what: 'url', open: Open) => { remove: () => void };
+}
+/** What the router of the app that runs does with a link. */
+let follow: Open | null = null;
+function hearLinks() {
+  jest
+    .spyOn(jest.requireMock<Linking>('expo-linking'), 'addEventListener')
+    .mockImplementation((_what, listener) => {
+      follow = listener;
+      return { remove: () => void (follow = follow === listener ? null : follow) };
+    });
+}
+
+const isPiece = (child: TestInstance | string): child is TestInstance => typeof child !== 'string';
+const textIn = (piece: TestInstance): string =>
+  piece.children.map((child) => (isPiece(child) ? textIn(child) : child)).join('');
+
+function thingOf(piece: TestInstance, depth: number): Shown {
+  const {
+    testID,
+    accessibilityLabel,
+    accessibilityState: state = {},
+    value,
+    editable,
+  } = piece.props;
+  const own =
+    piece.type === 'Text' ? textIn(piece) : piece.type === 'TextInput' ? value : undefined;
+  return {
+    id: typeof testID === 'string' ? testID : '',
+    words: [own, accessibilityLabel].filter((words) => typeof words === 'string'),
+    selected: (state as { selected?: boolean }).selected === true,
+    enabled: (state as { disabled?: boolean }).disabled !== true && editable !== false,
+    depth,
+    piece,
+  };
+}
+
+/** What a screen reader can reach. A sheet or a list over the page leaves nothing of it in reach. */
+function inSight(): Shown[] {
+  const cache = new WeakMap<TestInstance, boolean>();
+  const found: Shown[] = [];
+  const read = (piece: TestInstance, depth: number) => {
+    if (isHiddenFromAccessibility(piece, { cache })) return;
+    found.push(thingOf(piece, depth));
+    piece.children.filter(isPiece).forEach((child) => read(child, depth + 1));
+  };
+  const above = screen.container.queryAll(({ type }) => type === 'Modal').at(-1);
+  read(above ?? screen.container, 0);
+  return found;
+}
+
+const ROUND_MS = 20;
+const rest = () =>
+  take(async () => {
+    await act(() => jest.advanceTimersByTimeAsync(ROUND_MS));
+  });
+
+export interface PlayedPhone extends Played<Shown> {
+  /** In aeroplane mode it also starts the app without a network. */
+  airplane(isOn: boolean): void;
+}
+
+/** A tap on it, or on what stands in it, does something. */
+const isButton = (piece: TestInstance | null): boolean =>
+  piece !== null && (typeof piece.props['onClick'] === 'function' || isButton(piece.parent));
+
+/** The app on this phone, closed until a flow opens it. `pictures` hears which were taken. */
+export function phoneWithTheApp(
+  phone: Phone,
+  pictures: string[] = [],
+  platform: Played['platform'] = 'Android',
+): PlayedPhone {
+  hearLinks();
+  let isRunning = false;
+  let isInAirplane = false;
+  /** The page that the app was last asked for, while it runs. */
+  let address: string | null = null;
+  let down = 0;
+  /** The field that the keyboard writes into. */
+  let field: string | null = null;
+
+  const writing = () => {
+    const piece = inSight().find(({ id }) => id !== '' && id === field)?.piece;
+    if (piece === undefined) throw new Error('no field was tapped');
+    return piece;
+  };
+  async function leave() {
+    const piece = inSight().find(({ id }) => id === field)?.piece;
+    field = null;
+    if (piece !== undefined) await fireEvent(piece, 'blur');
+  }
+  async function start(page: string) {
+    await openApp(phone, `/${page.replace(/^\//, '')}`);
+    if (isInAirplane) await connect(false);
+    isRunning = true;
+    address = page;
+  }
+
+  return {
+    airplane: (isOn) => void (isInAirplane = isOn),
+    platform,
+    patience: 300,
+    look: () => Promise.resolve(isRunning ? inSight() : []),
+    async tap({ id, piece }) {
+      const isField = piece.type === 'TextInput';
+      if (field !== null && field !== id) {
+        // It may lie over any button. A tap beside all of them closes it, and so does another field.
+        if (!isField && isButton(piece)) throw new Error('is tapped with the keyboard open');
+        await leave();
+      }
+      await tap(piece);
+      if (!isField) return;
+      if (id === '') throw new Error('a field without an ID cannot be written into');
+      field = id;
+      await fireEvent(piece, 'focus');
+    },
+    write: (text) => take(() => user.type(writing(), text, { skipPress: true, skipBlur: true })),
+    erase: (letters) =>
+      take(() =>
+        user.type(writing(), '{Backspace}'.repeat(letters), { skipPress: true, skipBlur: true }),
+      ),
+    async enter() {
+      if (platform === 'iOS') throw new Error('an iPhone has no such key beside its digits');
+      await fireEvent(writing(), 'submitEditing');
+      await leave();
+    },
+    async scroll() {
+      // A long list draws its first rows, and the others only when it moves.
+      const list = inSight().find(({ id }) => id === 'picker-list')?.piece;
+      if (list === undefined) return;
+      const [width, height] = [320, 10_000];
+      const seen = { contentSize: { width, height }, layoutMeasurement: { width, height } };
+      await take(() => user.scrollTo(list, { y: (down += height), ...seen }));
+    },
+    async open(link) {
+      const page = link.replace(/^[^:]+:\/+/, '');
+      if (!isRunning) return start(page);
+      // A phone does nothing where the page is open that is asked for.
+      if (page === address || follow === null) return;
+      address = page;
+      const to = follow;
+      await take(async () => {
+        await act(() => to({ url: link }));
+      });
+    },
+    async launch() {
+      if (isRunning) await screen.unmount();
+      await start('');
+    },
+    async stop() {
+      if (isRunning) await screen.unmount();
+      isRunning = false;
+      field = null;
+    },
+    picture: (name) => {
+      pictures.push(name);
+      return Promise.resolve();
+    },
+    rest,
+  };
+}
