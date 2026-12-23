@@ -159,7 +159,7 @@ export function checksOnScreen(
     flow('clear', { FIELD: 'age' }),
     flow('date', { DAY: '1', MONTH: '1', YEAR: `${nextYear}` }),
     stopped('date_in_future', 'members', 'field-birth'),
-    flow('leave'),
+    flow('leave', levelsOf(one.place)),
 
     flow('filled', { FAMILY: 'family-of-five', HOW: 'without=head', AT: 'review' }),
     stopped('no_head', 'members', 'field-relation', 'save'),

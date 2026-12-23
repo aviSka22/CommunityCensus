@@ -139,5 +139,5 @@ export async function takeHeadAway(form: Collection, store: RecordStore): Promis
       answers: at === 0 ? { ...own, relation: 'other_relative' } : own,
     })),
   }));
-  await form.start();
+  await form.resume(draft.recordId);
 }
