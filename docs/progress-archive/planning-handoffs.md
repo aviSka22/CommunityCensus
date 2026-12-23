@@ -2,6 +2,20 @@
 
 Older handoff notes from planning sessions, newest first. Moved here unchanged from PROGRESS.md.
 
+## Handoff note moved from PROGRESS on 2026-12-23, at the join of S13
+
+**2026-12-22. Planning session that made the final sign-off review before building. No stage. Mode at the end: planning, signed off; waiting for the owner's instruction to begin Stage 1.**
+
+- Started from `claude/project-thread-aszziu` at 4bec04a; worked and pushed only there. Planning documents only. No application code, scaffold, dependency or build file exists.
+- Git audit: three remote branches; the history is one line with no merges; `main` (3aa0192) and `claude/intelligent-babbage-8i8ocj` (fb45874, pull request 1) are both contained in the build branch; no commit exists anywhere that it lacks.
+- Completed: ten independent reviews (architecture, database, security, older users, testing, deployment, unattended running, and every stage file read one by one); PA-48 to PA-52 with decision records [0053](../decisions/0053-the-build-runs-unattended.md) and [0054](../decisions/0054-one-plain-server-per-environment-and-the-handover-package.md); the session routine in ROADMAP; this ledger's fixed parts; 54 stage files, the architecture documents and the rules corrected; two independent checks of the result, and their findings fixed; [PLANNING-SIGNOFF](../PLANNING-SIGNOFF.md) written.
+- Tests run: `check_stages.py` 70 of 70, 0 problems. `build_codes.py` and `--ids` equal TRACEABILITY sections 1 and 8. FIELD-VERIFICATION regenerated with no row ID changed. Counts are in PLANNING-SIGNOFF. Nothing is built, so nothing is measured.
+- After the sign-off, the same day: the owner asked that a helper added by a sanchalaka join only after a leader above approves. Written in as PA-53 with [ADR-0055](../decisions/0055-a-leader-approves-a-helper-before-they-join.md); S05, S22, S24, S26, S28, S41, S50 and S52 changed; three [A] criteria appended (S24 two, S26 one). This reverses PA-37's "no approval" for a sanchalaka's own additions only.
+- Stopping point: nothing is half-written. The commit and its push are confirmed in the report to the owner, not here.
+- New questions: none. New inputs: IN-G1-15, IN-G1-16, IN-G2-12. New rows: FV-S57-12, FV-S70-16, FV-S70-17.
+- First action for the next session: read CLAUDE.md, ROADMAP and this ledger. If the owner's instruction to begin Stage 1 is quoted above, start S01; if not, say so and stop.
+- Do not assume: that any stage has started; that anything is deployed or run on a phone; that any figure is measured; that any Kannada text has been checked by a native reader; that CI minutes are unlimited.
+
 ## Handoff note moved from PROGRESS on 2026-12-22, at the final planning sign-off
 
 **2026-12-22. Planning session that applied the owner's final decisions after a final architecture review. No stage. Mode at the end: planning, finished; waiting for the owner's instruction to start building.**
