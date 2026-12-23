@@ -174,11 +174,18 @@
         "type": "object"
       },
       "FormChanges": {
-        "description": "The versions that changed, in the order of their changes, each once.",
+        "description": "What changed, in the order of the changes, each once.",
         "properties": {
           "has_more": {
             "title": "Has More",
             "type": "boolean"
+          },
+          "location_rules": {
+            "items": {
+              "$ref": "#/components/schemas/LocationRule"
+            },
+            "title": "Location Rules",
+            "type": "array"
           },
           "marker": {
             "description": "Send it as `since` once this page is stored",
@@ -202,7 +209,8 @@
           "marker",
           "has_more",
           "test_group",
-          "versions"
+          "versions",
+          "location_rules"
         ],
         "title": "FormChanges",
         "type": "object"
@@ -273,6 +281,37 @@
           }
         },
         "title": "LiveAnswer",
+        "type": "object"
+      },
+      "LocationRule": {
+        "description": "Whether phones look for their location while a form is open, as it stands now.",
+        "properties": {
+          "area_id": {
+            "description": "A district, or the state: its rule is that of every district without one",
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "off",
+              "try",
+              "required"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "rule",
+          "change_seq"
+        ],
+        "title": "LocationRule",
         "type": "object"
       },
       "Mobile": {
@@ -1234,7 +1273,7 @@
     },
     "/v1/reference/forms": {
       "get": {
-        "description": "The form versions that changed after a marker, so that a phone asks for no more than that.",
+        "description": "The form versions and location rules that changed after a marker.",
         "operationId": "form_versions",
         "parameters": [
           {

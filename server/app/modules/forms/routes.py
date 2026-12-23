@@ -1,5 +1,6 @@
-"""The form versions that a phone has not seen yet."""
+"""The form versions and location rules that a phone has not seen yet."""
 
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -39,8 +40,18 @@ class FormVersion(BaseModel):
     definition_text: str = Field(description="The file, byte for byte")
 
 
+class LocationRule(BaseModel):
+    """Whether phones look for their location while a form is open, as it stands now."""
+
+    area_id: uuid.UUID = Field(
+        description="A district, or the state: its rule is that of every district without one"
+    )
+    rule: Literal["off", "try", "required"]
+    change_seq: int
+
+
 class FormChanges(BaseModel):
-    """The versions that changed, in the order of their changes, each once."""
+    """What changed, in the order of the changes, each once."""
 
     marker: int = Field(description="Send it as `since` once this page is stored")
     has_more: bool
@@ -49,6 +60,7 @@ class FormChanges(BaseModel):
         "that learns that it does begins again from 0"
     )
     versions: list[FormVersion]
+    location_rules: list[LocationRule]
 
 
 def _whole_second(moment: datetime) -> datetime:
@@ -75,7 +87,7 @@ def form_versions(
     since: Marker = 0,
     limit: Annotated[int | None, Query(ge=_PAGE.least, le=_PAGE.most)] = None,
 ) -> FormChanges:
-    """The form versions that changed after a marker, so that a phone asks for no more than that."""
+    """The form versions and location rules that changed after a marker."""
     most = limit or request.app.state.config_table.integer(_PAGE.name)
     changes = changes_since(db, request.state.caller.member_id, since, most)
     return FormChanges(
@@ -92,5 +104,9 @@ def form_versions(
                 definition_text=version.definition_text,
             )
             for version in changes.versions
+        ],
+        location_rules=[
+            LocationRule(area_id=rule.area_id, rule=rule.rule, change_seq=rule.change_seq)
+            for rule in changes.location_rules
         ],
     )

@@ -83,6 +83,7 @@ export class FakeForms {
       has_more: changed.length > versions.length,
       test_group: isTester,
       versions,
+      location_rules: [],
     };
   }
 
