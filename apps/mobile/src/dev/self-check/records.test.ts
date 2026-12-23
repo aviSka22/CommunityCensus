@@ -53,27 +53,38 @@ describe('what the phone holds', () => {
       drafts: ['none', null],
       'newest-form': ['1', null],
       'newest-flags': ['none', null],
+      'newest-location': ['rule_off', null],
     });
   });
 
-  it('names the form of the newest household, and the checks that were passed in it', async () => {
+  it('names the form of the newest household, the checks passed in it, and whether it has a location', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
     mockStore = store;
-    const none = { 'newest-form': ['none', null], 'newest-flags': ['none', null] };
+    const none = {
+      'newest-form': ['none', null],
+      'newest-flags': ['none', null],
+      'newest-location': ['none', null],
+    };
     expect(await said()).toMatchObject(none);
     const [first, second] = syntheticHouseholds(2);
-    for (const [household, flags] of [
-      [first, []],
-      [second, ['head_under_18', 'same_name_twice']],
+    const at = '2026-12-23T10:00:00Z';
+    const reading = { lat_ud: 10_123_456, lon_ud: 70_654_321, accuracy_m: 9, at };
+    for (const [household, more] of [
+      [first, {}],
+      [second, { flags: ['head_under_18', 'same_name_twice'], location: reading }],
     ] as const) {
       if (household === undefined) throw new Error('no household');
       const { draftId, final } = await fillIn(store, household);
-      await store.save(draftId, { ...final, flags });
+      await store.save(draftId, { ...final, ...more });
     }
-    expect(await said()).toMatchObject({
+    const all = await said();
+    expect(all).toMatchObject({
       'newest-form': ['1', null],
       'newest-flags': ['head_under_18, same_name_twice', null],
+      'newest-location': ['reading', null],
     });
+    // Whether there is one, and never where that is.
+    expect(JSON.stringify(all)).not.toMatch(/10_?123|70_?654/);
   });
 
   it('is nothing where nobody is signed in', async () => {

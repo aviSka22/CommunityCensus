@@ -38,9 +38,11 @@ export async function readHoldings(
 export const holdingsForLog = ({ records, verified, drafts }: Holdings) =>
   `store ${records} ${verified} ${drafts.join(',') || 'none'}`;
 
+type Newest = Pick<RecordContent, 'form_version' | 'location' | 'flags'>;
+
 /**
- * What the bytes of the newest household say of the form it was given on, and which checks the
- * member has passed. Codes only.
+ * What the bytes of the newest household say of the form it was given on, which checks the member
+ * has passed, and why it has no location where it has none. Codes only, and never where it is.
  */
 async function readNewest(store: Pick<RecordStore, 'listRecords' | 'readRevision'>) {
   const [newest] = await store.listRecords();
@@ -48,8 +50,10 @@ async function readNewest(store: Pick<RecordStore, 'listRecords' | 'readRevision
   const revision = await store.readRevision(newest.id, newest.latestRev);
   if (revision === null) return null;
   const said: unknown = JSON.parse(new TextDecoder().decode(revision.bytes));
-  return said as Pick<RecordContent, 'form_version' | 'flags'>;
+  return said as Newest;
 }
+const locationIn = ({ location }: Newest): string =>
+  'reason' in location ? location.reason : 'reading';
 
 /** The households on this phone by their state, and whether their bytes are what was saved. */
 export const recordsSection: Section = {
@@ -91,6 +95,12 @@ export const recordsSection: Section = {
         id: 'newest-flags',
         words: 'self_check.newest_flags',
         value: newest?.flags.join(', ') || 'none',
+        ok: null,
+      },
+      {
+        id: 'newest-location',
+        words: 'self_check.newest_location',
+        value: newest === null ? 'none' : locationIn(newest),
         ok: null,
       },
     ];

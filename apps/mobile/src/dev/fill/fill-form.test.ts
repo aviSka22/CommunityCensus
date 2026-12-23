@@ -117,6 +117,17 @@ describe('the form that is filled for the flows', () => {
     expect(phoneLocation.wanted[0]).toBe('ask');
   });
 
+  it('stops at Household, where Next is still to be pressed', async () => {
+    const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
+    await fillForm(form, places, givenHousehold(0));
+    await form.save();
+    expect(await fillForm(form, places, givenHousehold(0), 'household')).toBe('filled');
+    expect(form.state()).toMatchObject({ stage: 'form', page: 'household', soft: [] });
+    await form.next();
+    expect(form.state().stage).toBe('duplicate');
+    expect(await store.countWaiting()).toBe(1);
+  });
+
   it('stops at the cards, with everybody on them', async () => {
     const { flow: form, places } = await appWithVillages(new PhoneFolder());
     expect(await fillForm(form, places, family('family-of-sixteen'), 'members')).toBe('filled');

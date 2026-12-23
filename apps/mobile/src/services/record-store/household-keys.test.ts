@@ -176,7 +176,7 @@ describe('what households are compared by', () => {
 
 describe('a phone that had households before it had a place for their keys', () => {
   /** Two that are saved, one of them with bytes that say nothing, and two that are unfinished. */
-  async function phoneBefore() {
+  const phoneBefore = async () => {
     const phone = new PhoneFolder();
     const { store, member } = await openStoreOn(phone, ANNA, STEPS.slice(0, 5));
     const { recordId } = await saveOne(store, first);
@@ -185,7 +185,7 @@ describe('a phone that had households before it had a place for their keys', () 
     await store.createDraft(1, 'meeting');
     await member.database.close();
     return { phone, recordId, silent };
-  }
+  };
 
   it('has them at the first start of this app, and asks once', async () => {
     const { phone } = await phoneBefore();

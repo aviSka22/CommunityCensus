@@ -10,7 +10,7 @@ import type { Mark } from '@/services/collection/timing';
 import { formText } from '@/services/form-engine/definitions/testing';
 import type { StoredVersion } from '@/services/form-engine/understand';
 import type { HeldPlaces } from '@/services/places/store';
-import type { RecordContent, SavedRecord } from '@/services/record-store/types';
+import type { LocationRule, RecordContent, SavedRecord } from '@/services/record-store/types';
 import type { Run } from '@/services/sending';
 
 import { SelfCheckScreen } from './SelfCheckScreen';
@@ -28,9 +28,10 @@ interface World {
   readonly looked: number;
   readonly wrong: number;
   readonly drafts: readonly string[];
-  readonly newest: Pick<RecordContent, 'form_version' | 'flags'>;
+  readonly newest: Pick<RecordContent, 'form_version' | 'location' | 'flags'>;
   readonly run: Omit<Run, 'memberId'>;
   readonly forms: readonly StoredVersion[];
+  readonly rules: readonly LocationRule[];
   readonly places: Awaited<ReturnType<HeldPlaces['about']>>;
 }
 
@@ -55,9 +56,14 @@ const ONE: World = {
   looked: 24,
   wrong: 0,
   drafts: ['review'],
-  newest: { form_version: 1, flags: ['head_under_18', 'same_name_twice'] },
+  newest: {
+    form_version: 1,
+    location: { reason: 'met_elsewhere' },
+    flags: ['head_under_18', 'same_name_twice'],
+  },
   run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
   forms: [formOf(1, 'published', formText(1))],
+  rules: ['try'],
   places: { listId: 'synthetic-1', version: 1, count: 30_294 },
 };
 const ANOTHER: World = {
@@ -70,9 +76,14 @@ const ANOTHER: World = {
   looked: 35,
   wrong: 1,
   drafts: [],
-  newest: { form_version: 3, flags: [] },
+  newest: {
+    form_version: 3,
+    location: { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 5, at: startsAt },
+    flags: [],
+  },
   run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
   forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
+  rules: ['off', 'required'],
   places: { listId: 'karnataka-1', version: 12, count: 31_007 },
 };
 
@@ -103,7 +114,10 @@ jest.mock('@/services/collection/app-form', () => ({
 }));
 jest.mock('@/services/local-store', () => ({
   localStore: {
-    forms: () => ({ versions: () => mockWorld.forms }),
+    forms: () => ({
+      versions: () => mockWorld.forms,
+      locationRules: () => new Map(mockWorld.rules.map((rule, at) => [`place ${at}`, rule])),
+    }),
     records: () => ({
       memberId: 'anna',
       verifyAllHashes: () =>
@@ -235,6 +249,7 @@ describe('the self-check screen', () => {
       'records-drafts': 'place, review',
       'records-newest-form': '1',
       'records-newest-flags': 'head_under_18, same_name_twice',
+      'records-newest-location': 'met_elsewhere',
       'sending-received': '11',
       'sending-held': '5',
       'sending-failed-checks': '0',
@@ -243,6 +258,7 @@ describe('the self-check screen', () => {
       'receipts-verify': expect.stringMatching(/^\d+(\.\d)? ms \(100\)$/) as string,
       'forms-held': '1 published',
       'forms-not-understood': 'none',
+      'forms-location-rules': 'try 1',
       'places-list': 'synthetic-1',
       'places-version': '1',
       'places-count': '30294',

@@ -4,8 +4,8 @@ import { FillScreen } from '@/dev/fill/FillScreen';
 import { useOpened } from '@/dev/to-driver';
 
 /**
- * `fill?household=3` of the twenty, or `fill?household=family-of-five`. `&until=members` stops at
- * the cards, and `&without=head` leaves a form that Save must refuse.
+ * `fill?household=3` of the twenty, or `fill?household=family-of-five`. `&until=household` stops
+ * there, `&until=members` at the cards, and `&without=head` leaves a form that Save must refuse.
  */
 export default function FillRoute() {
   useOpened();
@@ -21,7 +21,7 @@ export default function FillRoute() {
   return (
     <FillScreen
       household={household}
-      until={until === 'members' ? until : undefined}
+      until={until === 'household' || until === 'members' ? until : undefined}
       isWithoutHead={without === 'head'}
     />
   );

@@ -81,8 +81,8 @@ async function passAgain(form: Collection): Promise<void> {
   if (form.state().stage === 'duplicate') await form.passDuplicate();
 }
 
-/** Where the form is left: with the cards filled in, or with nothing to do but Save. */
-export type Until = 'members' | 'review';
+/** Where the form is left: before anybody is asked for, with the cards, or with only Save to do. */
+export type Until = 'household' | 'members' | 'review';
 
 /**
  * Gives every answer of a household as a member does, page by page. Its village is one of the list
@@ -105,8 +105,8 @@ export async function fillForm(
       now.place !== null &&
       isSame(placeOf(now.place) ?? {}, place) &&
       isSame(given, answers) &&
-      isThisFamily(now.persons, household) &&
-      (until === 'members' || respondent === now.persons[0]?.id)
+      (until === 'household' || isThisFamily(now.persons, household)) &&
+      (until !== 'review' || respondent === now.persons[0]?.id)
     );
   };
   await form.start();
