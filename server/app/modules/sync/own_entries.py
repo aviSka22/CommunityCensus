@@ -10,7 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import text
 
 from app.core.errors import ApiError, ErrorResponse
-from app.core.instants import INDIAN_TIME, as_utc_text
+from app.core.instants import as_utc_text, indian_day
 from app.core.routes import OR_BAD_LIMIT, Db, declare, gated_router
 
 router = gated_router("/me", "me")
@@ -100,7 +100,7 @@ def own_entries(
                 record_id=row.id,
                 reference=row.reference,
                 village_id=row.village_id,
-                collected_on=row.collected_at and row.collected_at.astimezone(INDIAN_TIME).date(),
+                collected_on=row.collected_at and indian_day(row.collected_at),
                 status=row.status,
             )
             for row in page
