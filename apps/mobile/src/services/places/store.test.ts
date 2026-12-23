@@ -167,10 +167,10 @@ describe('a copy that is damaged', () => {
     };
     const places = createPlaces({ ...parts, storage: slow, carried: phone.carrying(FIRST) });
     await places.about();
-    let brought = 0;
+    const opened: string[] = [];
     phone.fault = (step) => {
-      if (step === 'bring places.new.db') brought += 1;
-      else if (brought === 0) failing(/WHERE p\.id/, 11)(step);
+      if (/^(bring|open) /.test(step)) opened.push(step);
+      else if (opened.length === 0) failing(/WHERE p\.id/, 11)(step);
     };
     // The first one finds it damaged. The other finds it closed, between two statements, when the
     // new copy is already under way.
@@ -180,7 +180,7 @@ describe('a copy that is damaged', () => {
     ]);
     expect(one?.names.en).toBe('Mysuru');
     expect(found.places.map(({ names }) => names.en)).toEqual(['Mysuru']);
-    expect(brought).toBe(1);
+    expect(opened).toEqual(['bring places.new.db', 'open places.new.db', `open ${COPY}`]);
   });
 
   it('is not asked without an end, where the list of the app has the same fault', async () => {
