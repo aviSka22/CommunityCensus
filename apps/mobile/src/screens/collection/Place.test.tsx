@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { answer, keptOn, openForm, press, problems } from '@/dev/form-on-phone';
+import { pageMoved } from '@/dev/render';
 import type { Page } from '@/services/collection';
 import { familyOf, HERE, lastSaved, openNewest, THERE } from '@/services/collection/testing';
 import { placeOf } from '@/services/places/place';
@@ -96,9 +97,11 @@ describe('a village that is not offered any more', () => {
     await comeBack('place', [HOBLI, THERE]);
     expect(screen.getByTestId('step-place')).toBeOnTheScreen();
     expect(problems()).toEqual([GONE]);
+    await pageMoved();
     expect(inSight()).toEqual(['village']);
     await press('next');
     expect(problems()).toEqual([GONE]);
+    await pageMoved();
     expect(inSight()).toEqual(['village', 'village']);
     // The first row that is empty has moved up, and nothing of the old place is left.
     const [district = THERE] = chainOf(THERE);
