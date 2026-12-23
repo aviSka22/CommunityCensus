@@ -56,12 +56,14 @@ beforeAll(async () => {
   census.requests.length = 0;
 
   globalThis.fetch = census.fetch as typeof fetch;
-  jest.replaceProperty(AppState, 'currentState', 'background');
+  Object.assign(AppState, { currentState: 'background' });
   // As the entry of the app does it: nothing is loaded before this but the tasks.
-  await import('./background');
-  const { engine } = await import('./index');
-  const { appOpen } = await import('@/services/app-open');
-  const { localStore } = await import('@/services/local-store');
+  jest.requireActual('./background');
+  const { engine } = jest.requireActual<typeof import('./index')>('./index');
+  const { appOpen } =
+    jest.requireActual<typeof import('@/services/app-open')>('@/services/app-open');
+  const { localStore } =
+    jest.requireActual<typeof import('@/services/local-store')>('@/services/local-store');
   const events: SyncEvent[] = [];
   engine.subscribe((event) => void (event !== null && events.push(event)));
   app = { events, appOpen, localStore };
@@ -90,7 +92,7 @@ it('asks the server for nothing where nothing waits', async () => {
 
 it('is no start of the app that is timed, also not once somebody opens it', () => {
   const before = app.appOpen.taken();
-  jest.replaceProperty(AppState, 'currentState', 'active');
+  Object.assign(AppState, { currentState: 'active' });
   app.appOpen.drawn();
   expect(app.appOpen.taken()).toEqual(before);
 });

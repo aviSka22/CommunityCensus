@@ -59,8 +59,14 @@ export async function openSendingApp(parts: SendingParts) {
   });
   const front = new Set<(isInFront: boolean) => void>();
   const network = new Set<() => void>();
+  /** Between two Saves of a test that wants many. The last of them starts the run for all. */
+  let isBetweenSaves = false;
   const triggers = createTriggers({
-    engine,
+    engine: {
+      ...engine,
+      run: (trigger, budget) =>
+        isBetweenSaves ? Promise.resolve(null) : engine.run(trigger, budget),
+    },
     open: store,
     front: {
       isInFront: () => phone.isSeen,
@@ -96,6 +102,17 @@ export async function openSendingApp(parts: SendingParts) {
     front.forEach((listener) => listener(isInFront));
   }
 
+  /** The server knows the new session. */
+  async function signIn(member: string, more: object = {}): Promise<void> {
+    const given = { device_id: member, access_expires_in: HALF_A_DAY, ...more };
+    const { access_token, upload_credential } = signedIn(member, given);
+    phone.replies = [sentCode, signedIn(member, given)];
+    server.sessions.set(access_token, member);
+    if (upload_credential !== null) server.credentials.set(upload_credential, member);
+    await auth.requestCode(NUMBERS[member] ?? ANNAS_NUMBER);
+    await auth.verifyCode('123456');
+  }
+
   const stop = triggers.start();
   await store.check();
   await quiet();
@@ -104,7 +121,9 @@ export async function openSendingApp(parts: SendingParts) {
     /** Without waiting for the run that it starts. */
     start: {
       front: () => bring(true),
+      leave: () => bring(false),
       network: () => network.forEach((listener) => listener()),
+      signIn,
     },
     /** The app is left. */
     leave: async () => {
@@ -121,21 +140,18 @@ export async function openSendingApp(parts: SendingParts) {
     },
     /** So long goes by, with every run that starts by itself in it. */
     pass: (milliseconds: number) => clock.pass(milliseconds, quiet),
+    /** So many are saved, and one run comes for all of them. */
     save: async (count: number) => {
       const ids: string[] = [];
-      for (let time = 0; time < count; time += 1) ids.push((await saveAny(records())).recordId);
+      for (let left = count; left > 0; left -= 1) {
+        isBetweenSaves = left > 1;
+        ids.push((await saveAny(records())).recordId);
+      }
       await quiet();
       return ids;
     },
-    /** Signs in, and the server knows the new session. */
     signIn: async (member: string, more: object = {}) => {
-      const given = { device_id: member, access_expires_in: HALF_A_DAY, ...more };
-      const { access_token, upload_credential } = signedIn(member, given);
-      phone.replies = [sentCode, signedIn(member, given)];
-      server.sessions.set(access_token, member);
-      if (upload_credential !== null) server.credentials.set(upload_credential, member);
-      await auth.requestCode(NUMBERS[member] ?? ANNAS_NUMBER);
-      await auth.verifyCode('123456');
+      await signIn(member, more);
       await quiet();
     },
     /** The system ends the app, here and now. It throws `Killed`, like the steps that follow. */

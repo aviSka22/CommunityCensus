@@ -29,9 +29,10 @@ it('times no start that the phone made in the background, where Home stands befo
   const app = start('preview');
   const before = app.taken();
   mockSince.mockClear();
-  const state = jest.replaceProperty(AppState, 'currentState', 'background');
+  const { currentState } = AppState;
+  Object.assign(AppState, { currentState: 'background' });
   app.drawn();
-  state.restore();
+  Object.assign(AppState, { currentState });
   // Whoever opens it later finds it running.
   app.drawn();
   expect(mockSince).not.toHaveBeenCalled();

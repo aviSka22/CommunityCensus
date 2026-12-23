@@ -556,14 +556,14 @@ describe('in whose name it is sent', () => {
     expect((await rowsOf(member)).status).toMatchObject({ last_run_result: 'sign_in_needed' });
   });
 
-  it.each<Refusal>([
+  it.each([
     [403, 'not_allowed'],
     // The words of a state with another status are not that state.
     [500, 'phone_lost'],
     [409, 'member_switched_off'],
-  ])('is never the credential after %i %s', async (...refusal) => {
+  ])('is never the credential after %i %s', async (status, code) => {
     const { server, sender, states } = await phoneWith(1);
-    server.refused.set(ANNA, refusal);
+    server.refused.set(ANNA, [status, code]);
     expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'failed' });
     expect(ways(server)).toEqual([SESSION]);
     expect(await states()).toEqual(['saved']);

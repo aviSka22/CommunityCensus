@@ -1,11 +1,10 @@
 /** @jest-environment node */
-import { createHash } from 'node:crypto';
-
 import type { Phone } from '@/dev/phone';
 import { ANNA, BINA, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
-import { FakeServer, TestClock } from '@/services/sync/testing';
+import { FakeServer } from '@/services/sync/testing';
 import { currentName, keptName } from '@/storage/member-files';
 import { failing, Killed } from '@/storage/node/phone';
+import { watch } from '@/storage/testing';
 
 import {
   appOfAnna,
@@ -71,9 +70,7 @@ describe('a phone that two members share', () => {
     expect(await expectSafe(phone, server)).toEqual(Array(5).fill('held'));
 
     // Bina has one household, and hears of no other: not of its number, not of its names.
-    expect((await app.records().listRecords()).map(({ recordId, id }) => recordId ?? id)).toEqual(
-      binas,
-    );
+    expect((await app.records().listRecords()).map(({ id }) => id)).toEqual(binas);
     expect(app.engine.status()).toMatchObject({ waiting: 0, inFlight: [] });
     expect(app.engine.state().last).toMatchObject({ memberId: BINA, received: 1, held: 0 });
     const told = JSON.stringify([app.events, ...spies.map(({ mock }) => mock.calls)]);
@@ -102,8 +99,13 @@ describe('a phone that two members share', () => {
   it('looks into a file once after each start, though the phone had counted nothing in it', async () => {
     const { phone, server, clock, app } = await appOfAnna();
     const connect = cut(server);
-    // A full phone: the household is saved, and the count beside the file is not written.
-    phone.disk.fault = failing(/^device-index.*(INSERT|UPDATE)/, 13);
+    // The phone is full: the household is saved, and the count beside the file is not written.
+    const isFull = failing(/^device-index.*(INSERT|UPDATE)/, 13);
+    let isSaved = false;
+    phone.disk.fault = (step) => {
+      isSaved ||= step.includes('INSERT INTO revision');
+      if (isSaved) isFull(step);
+    };
     const [recordId = ''] = await app.save(1);
     phone.disk.fault = () => undefined;
     await app.signIn(BINA);
@@ -118,27 +120,47 @@ describe('a phone that two members share', () => {
     expect(opened).toEqual([]);
   });
 
-  it.each<[string, (phone: Phone, server: FakeServer) => void]>([
-    ['the key of her file is gone', (phone) => void phone.keys.delete(KEY)],
-    ['her file is of no use', (phone) => phone.disk.parts().files.remove(currentName(ANNA))],
-    ['her credential is gone', (phone) => void phone.keys.delete(`upload.${ANNA}`)],
-    ['the server refuses her credential', (_phone, server) => void server.credentials.clear()],
-  ])('sends the second’s though %s, and leaves the first’s as they are', async (_what, spoil) => {
-    const { phone, server, clock, app } = await appWith(2);
-    await app.leave();
+  /** Bina's household waits, and two of Anna's, whose file or whose credential is then spoilt. */
+  async function bothWait(spoil: (phone: Phone, server: FakeServer) => void) {
+    const { phone, server, clock, app, ids: annas } = await appWith(2);
     const connect = cut(server);
     await app.signIn(BINA);
     const binas = await app.save(1);
     end(app);
     spoil(phone, server);
-    const before = phone.disk.look()[currentName(ANNA)];
     connect();
     server.requests.length = 0;
+    return { phone, server, clock, annas, binas };
+  }
+
+  it.each<[string, (phone: Phone) => void]>([
+    ['the key of her file is gone', (phone) => void phone.keys.delete(KEY)],
+    ['her file is of no use', (phone) => phone.disk.parts().files.remove(currentName(ANNA))],
+    ['her credential is gone', (phone) => void phone.keys.delete(`upload.${ANNA}`)],
+  ])('sends the second’s though %s, and leaves every byte of the first’s', async (_what, spoil) => {
+    const { phone, server, clock, binas } = await bothWait(spoil);
+    const annas = () =>
+      Object.entries(phone.disk.look()).filter(([name]) => name.startsWith(currentName(ANNA)));
+    const before = annas();
     const next = await openSendingApp({ phone, server, clock });
-    expect(asked(server)[0]).toEqual(binas);
-    expect([...server.stored.keys()]).toEqual(binas);
-    if (server.requests.length === 1) expect(phone.disk.look()[currentName(ANNA)]).toBe(before);
+    expect(asked(server)).toEqual([binas]);
+    expect(annas()).toEqual(before);
     expect(next.engine.status()).toMatchObject({ waiting: 0, last: { result: 'all_sent' } });
+  });
+
+  it('sends the second’s though the server refuses the credential of the first', async () => {
+    const { phone, server, clock, annas, binas } = await bothWait((_phone, at) => {
+      at.credentials.clear();
+    });
+    const next = await openSendingApp({ phone, server, clock });
+    expect(asked(server)).toEqual([binas, annas]);
+    expect([...server.stored.keys()]).toEqual(binas);
+    expect(await expectSafe(phone, server)).toEqual(['saved', 'saved']);
+    // It is not for Bina to do anything about it, and he is not told.
+    expect(next.engine.status()).toMatchObject({
+      ...{ waiting: 0, paused: null, sessionOver: null },
+      last: { result: 'all_sent' },
+    });
   });
 });
 
@@ -162,29 +184,64 @@ describe('the first member, who signs in again while the phone sends hers for he
   }
 
   it('waits for no answer: the request is ended, and her households go on her session', async () => {
-    const { phone, clock } = await shared();
-    const server = serverOfBoth();
-    let ended: AbortSignal | undefined;
-    server.arriving = (signal) => {
-      if (server.requests.at(-1)?.on !== CCU) return;
-      ended = signal;
+    const parts = { ...(await shared()), server: serverOfBoth() };
+    const connect = cut(parts.server);
+    const app = await openSendingApp(parts);
+    connect();
+    parts.server.requests.length = 0;
+    const ended: AbortSignal[] = [];
+    parts.server.arriving = (signal) => {
+      if (parts.server.requests.at(-1)?.on !== CCU) return;
+      ended.push(signal);
       return new Promise(() => undefined);
     };
-    const parts = { phone, server, clock };
-    let app: SendingApp | undefined;
-    void openSendingApp(parts).then((opened) => (app = opened));
-    while (ended === undefined) await turn();
-    // The app is there, though its first run is not over.
-    const { auth } = phone.running;
-    phone.replies = [...signInReplies(ANNA)];
-    await auth.requestCode('0912345678');
-    await auth.verifyCode('123456');
-    expect(ended.aborted).toBe(true);
-    while (app === undefined) await turn();
-    await app.quiet();
-    expect(on(server)).toEqual([`cca_${BINA}`, CCU, CCA]);
-    expect(await expectSafe(phone, server)).toEqual(Array(3).fill('received'));
+    const run = app.triggers.syncNow();
+    while (ended.length === 0) await turn();
+    await app.signIn(ANNA);
+    expect(ended.map(({ aborted }) => aborted)).toEqual([true]);
+    expect(on(parts.server)).toEqual([`cca_${BINA}`, CCU, CCA]);
+    expect(await expectSafe(parts.phone, parts.server)).toEqual(Array(3).fill('received'));
+    // The run was Bina's, and what it did for him stays true.
+    expect(await run).toMatchObject({ memberId: BINA, received: 1 });
+    expect(app.engine.status()).toMatchObject({ waiting: 0, isRunning: false });
   });
+
+  /** One sign-in for each step of the sending, in four parts that take turns with the steps. */
+  it.each([0, 1, 2, 3])(
+    'finds each of them in her file, sent once, at whichever step she comes (%i of 4)',
+    async (part) => {
+      const prepared = await shared();
+      for (let at = part; ; at += 4) {
+        const parts = { phone: prepared.phone.twin(), clock: prepared.clock };
+        const server = serverOfBoth();
+        const connect = cut(server);
+        const app = await openSendingApp({ ...parts, server });
+        connect();
+        const signIn: { over?: Promise<void> } = {};
+        let step = 0;
+        let isOver = false;
+        const { seen } = watch(parts.phone.disk, () => {
+          if (step === at && !isOver) signIn.over = app.signIn(ANNA);
+          step += 1;
+        });
+        await app.triggers.syncNow();
+        isOver = true;
+        await signIn.over;
+        await app.quiet();
+        expect(seen.most).toBeLessThanOrEqual(1);
+        expect(await expectSafe(parts.phone, server)).not.toContain('saved');
+        expect(await expectSafe(parts.phone, server, BINA)).toEqual(['received']);
+        expect(server.stored.size).toBe(4);
+        if (signIn.over === undefined) {
+          expect(at).toBeGreaterThan(20);
+          return;
+        }
+        expect(app.records().memberId).toBe(ANNA);
+        expect(app.engine.status()).toMatchObject({ waiting: 0, isRunning: false });
+        end(app);
+      }
+    },
+  );
 });
 
 describe('files that were set aside', () => {
@@ -266,4 +323,3 @@ describe('files that were set aside', () => {
     );
   });
 });
-void [createHash, TestClock];
