@@ -65,6 +65,16 @@ async function phoneOfThree() {
   return { ...opened, phone, savedId, draftId, draft, rest, words };
 }
 
+/** As a later build opens a saved household to be changed. Here nothing stands in it yet. */
+const beginChange = ({ database }: OpenMember, id: string) =>
+  database.write((transaction) =>
+    transaction.run(
+      `INSERT INTO draft (record_id, base_rev, form_version, step, answers, created_at, updated_at)
+       VALUES (?, 1, 1, 'review', '{"answers":{},"persons":[],"atHome":null}', 't', 't')`,
+      id,
+    ),
+  );
+
 describe.each(WAYS)('%s', (_name, take, counts) => {
   const tally = counts === 0 ? [] : [{ villageId: VILLAGE, count: counts }];
 
@@ -97,17 +107,8 @@ describe.each(WAYS)('%s', (_name, take, counts) => {
     const before = await everything();
     await expect(take(store, savedId)).rejects.toEqual(refused);
     expect(await everything()).toEqual(before);
-    // As a later build opens one: the answers of the saved household, to be changed.
-    const change = (id: string) =>
-      member.database.write((transaction) =>
-        transaction.run(
-          `INSERT INTO draft (record_id, base_rev, form_version, step, answers, created_at, updated_at)
-           VALUES (?, 1, 1, 'review', '{"answers":{},"persons":[],"atHome":null}', 't', 't')`,
-          id,
-        ),
-      );
-    await change(savedId);
-    await change('c0c0c0c0-0000-4000-8000-000000000001');
+    await beginChange(member, savedId);
+    await beginChange(member, 'c0c0c0c0-0000-4000-8000-000000000001');
     const changing = await everything();
     for (const id of [savedId, 'c0c0c0c0-0000-4000-8000-000000000001']) {
       await expect(take(store, id)).rejects.toEqual(refused);
@@ -214,4 +215,12 @@ it('a form that nothing was given in goes whole or stays whole wherever the app 
     },
   );
   expect(kills).toBeGreaterThan(4);
+});
+
+it('the change of a saved household is no empty form, even while nothing stands in it', async () => {
+  const { store, member, savedId } = await phoneOfThree();
+  await beginChange(member, savedId);
+  const before = await restOf(member, '');
+  expect(await store.eraseEmptyDraft(savedId)).toBe(false);
+  expect(await restOf(member, '')).toEqual(before);
 });

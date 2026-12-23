@@ -5,7 +5,7 @@ import { Killed, PhoneFolder } from '@/storage/node/phone';
 import { StorageError } from '@/storage/ports';
 
 import type { RecordStore } from './store';
-import { ANNA, chance, finalOf, NOW, openStoreOn, PLACE } from './testing';
+import { ANNA, chance, finalOf, foundIn, NOW, openStoreOn, PLACE } from './testing';
 import { RecordStoreError } from './trouble';
 import type { Answer, Draft, YesOrNo } from './types';
 
@@ -23,7 +23,7 @@ interface World {
   readonly drafts: Map<string, Draft>;
   readonly declined: Map<string, number>;
   readonly saved: string[];
-  /** Declined or given up. */
+  /** Declined, given up, or left with nothing in it. */
   readonly gone: string[];
 }
 interface Now {
@@ -170,6 +170,16 @@ const ACTS = {
     world.drafts.delete(recordId);
     world.gone.push(recordId);
   },
+  /** The form is left. It goes only where nothing at all was given in it. */
+  async leave(now: Now) {
+    const { recordId, answers, persons, atHome, place, consentAt } = anyDraft(now);
+    const given = [...Object.keys(answers), ...persons, atHome, place, consentAt];
+    const isEmpty = given.every((one) => one === null);
+    expect(await now.store.eraseEmptyDraft(recordId)).toBe(isEmpty);
+    if (!isEmpty) return;
+    now.world.drafts.delete(recordId);
+    now.world.gone.push(recordId);
+  },
   /** Of a family that has gone, or of one that is saved. Nothing changes, and nobody is counted. */
   async again({ store, world, pick }: Now) {
     const id = pick([...world.gone, ...world.saved, 'none']);
@@ -180,7 +190,7 @@ type Name = keyof typeof ACTS;
 
 const OFTEN: readonly Name[] = ['act', 'act', 'act', 'act', 'answer', 'add', 'page'];
 const SELDOM: readonly Name[] = ['remove', 'place', 'note', 'again', 'save', 'decline', 'discard'];
-const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin'];
+const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin', 'leave'];
 
 /** What an act may end with: the app was ended, there was no room, or it is refused. */
 function isExpected(name: Name, error: unknown): boolean {
@@ -209,6 +219,7 @@ async function walk(seed: number): Promise<void> {
   let app = await open();
 
   for (let sequence = 0; sequence < SEQUENCES; sequence += 1) {
+    const goneBefore = world.gone.length;
     let left = upTo(LONGEST);
     let untilFull = Infinity;
     let commits = 0;
@@ -269,6 +280,8 @@ async function walk(seed: number): Promise<void> {
     );
     const records = await store.listRecords();
     expect(records.map(({ id }) => id).sort()).toEqual([...world.saved].sort());
+    // The ID stands beside all that a family said, so where it is no more, nothing of it is.
+    expect(foundIn(phone, world.gone.slice(goneBefore))).toEqual([]);
     counted.sequences += 1;
   }
 }
