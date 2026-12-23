@@ -383,8 +383,8 @@ describe('the driver, with a phone that is played', () => {
     );
     expect(status).toBe(0);
     // On this machine the script beside Maestro takes every phone for an Android one.
-    const helper = 'am force-stop dev.mobile.maestro';
-    expect(told.filter((line) => !line.startsWith('maestro') && line !== helper)).toEqual([]);
+    const helper = /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$/;
+    expect(told.filter((line) => !helper.test(line))).toEqual([]);
     expect(started(told, 'offline')).toEqual([]);
     expect(started(told, 'holds')).toEqual(['maestro holds 23']);
   }, 60_000);

@@ -33,6 +33,7 @@ case "$*" in
     else
       echo '<node text="Network: on: ok" resource-id="check-network"/>' >window
     fi ;;
+  *"pm list packages dev.mobile.maestro") printf 'package:%s\\r\\n' dev.mobile.maestro{,.test} ;;
   *"am force-stop dev.mobile.maestro"*) rm -f helper ;;
   *"rm -f"*) rm -f window ;;
   *cat*) cat window ;;

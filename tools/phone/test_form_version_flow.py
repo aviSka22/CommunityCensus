@@ -47,9 +47,16 @@ def run(folder: Path, *, fails_at: str = "nowhere") -> tuple[int, list[str]]:
     maestro = play(
         folder, "maestro", f'echo "phone: $*" >>"{told}"', f'[[ "$*" != *"{fails_at}"* ]]'
     )
+    # The phone has Maestro's helper.
+    play(folder, "adb", "printf 'package:%s\\n' dev.mobile.maestro{,.test}")
     done = subprocess.run(
         [FLOW, "org.example.app", server, folder / "out"],
-        env=os.environ | {"JOB_SERVER": str(job_server), "MAESTRO": str(maestro)},
+        env=os.environ
+        | {
+            "JOB_SERVER": str(job_server),
+            "MAESTRO": str(maestro),
+            "PATH": f"{folder}:{os.environ['PATH']}",
+        },
         capture_output=True,
         text=True,
         check=False,
