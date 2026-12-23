@@ -166,6 +166,11 @@ export const PAGES: readonly Page[] = [
     ['household', ['ready'], 'changing'],
     ['household', ['error'], 'not-kept'],
     ['household', ['error'], 'answer-full'],
+    // What stands between Next and the people where the family may be counted already (S15).
+    ['possible-duplicate', ['ready', 'loading', 'offline'], 'one'],
+    ['possible-duplicate', ['ready'], 'most'],
+    ['possible-duplicate', ['ready'], 'counted'],
+    ['possible-duplicate', ['error'], 'unread'],
     ['added', ['ready', 'loading', 'offline'], 'default'],
     ['added', ['error'], 'not-kept'],
     ['members', ['ready', 'loading', 'offline'], 'first'],

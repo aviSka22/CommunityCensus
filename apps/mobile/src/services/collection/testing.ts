@@ -198,7 +198,7 @@ export async function openNewest(flow: Collection): Promise<void> {
   if (newest !== undefined) await flow.resume(newest.id);
 }
 
-/** From wherever the form stands up to a page. */
+/** From wherever the form stands up to a page. A family that was there before is another one. */
 export async function fillUpTo(
   { flow }: Pick<App, 'flow'>,
   until: Page,
@@ -209,6 +209,7 @@ export async function fillUpTo(
     const { page } = flow.state();
     fillPage(flow, family);
     await flow.next();
+    if (flow.state().stage === 'duplicate') await flow.passDuplicate();
     if (flow.state().page === page) {
       throw new Error(`The form stays at ${page}: ${JSON.stringify(problemsOf(flow))}`);
     }

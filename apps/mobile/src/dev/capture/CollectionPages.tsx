@@ -9,6 +9,7 @@ import { LowSpaceSheet } from '@/screens/collection/LowSpace';
 import { MeetingView } from '@/screens/collection/Meeting';
 import { MembersView, RemoveQuestion } from '@/screens/collection/Members';
 import { PlaceView } from '@/screens/collection/Place';
+import { PossibleDuplicateView } from '@/screens/collection/PossibleDuplicate';
 import { RespondentView } from '@/screens/collection/Respondent';
 import { ReviewView } from '@/screens/collection/Review';
 import { SavedView } from '@/screens/collection/Saved';
@@ -19,6 +20,7 @@ import {
   AT_HOME,
   PLACE,
   softIn,
+  type Alike,
   type CollectionState,
   type DraftLine,
   type Page,
@@ -87,8 +89,9 @@ function usePeople(family: typeof FAMILY): readonly DraftPerson[] {
 
 const none = () => Promise.resolve();
 /** Nothing that is tapped in a picture does anything. */
-const FLOW: StepProps['flow'] & PageProps<'startNew' | 'resume' | 'discard' | 'decline'>['flow'] = {
-  lookups: {},
+const FLOW: StepProps['flow'] &
+  PageProps<'startNew' | 'resume' | 'discard' | 'decline'>['flow'] &
+  PageProps<'passDuplicate' | 'discardDuplicate'>['flow'] = {
   placeLists: listsOf(VILLAGES),
   startNew: none,
   resume: none,
@@ -107,6 +110,8 @@ const FLOW: StepProps['flow'] & PageProps<'startNew' | 'resume' | 'discard' | 'd
   change: nothing,
   save: none,
   decline: none,
+  passDuplicate: none,
+  discardDuplicate: none,
   tryAgain: none,
 };
 
@@ -125,6 +130,10 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
     isPlaceGone: false,
     location: FOUND,
     isAskedWhy: false,
+    onlineCheck: null,
+    isAsking: false,
+    mobileOnPhone: null,
+    alike: null,
     answers: {
       consent_count: 'yes',
       consent_contact: 'yes',
@@ -253,6 +262,49 @@ export function DraftsPage({ fixture }: CapturedScreenProps) {
   );
 }
 
+/** `one` was found on this phone, `counted` by the server, and `most` is all that can stand here. */
+export function PossibleDuplicatePage({ fixture }: CapturedScreenProps) {
+  const language = useLanguage();
+  const isLoading = useContext(ForcedStateContext) === 'loading';
+  const form = useForm('household', fixture);
+  const { head_name: headName, mobile } = form.form.answers;
+  const same = { headName: String(headName), mobile: String(mobile), village: LONG_VILLAGE.names };
+  const saved = { isDraft: false, at: '2027-03-01T05:46:03Z', differs: [] } as const;
+  const [another] = VILLAGES;
+  const onPhone: NonNullable<Alike['onPhone']> = [
+    {
+      ...{ ...saved, ...same, id: 'r1', reference: referenceOf(0) },
+      ...{ headName: nameOf(people[5], language), differs: ['headName'] },
+    },
+    {
+      ...{ ...saved, ...same, id: 'r2', reference: referenceOf(1) },
+      ...{ village: another?.names ?? null, mobile: '0912345679', differs: ['mobile', 'village'] },
+    },
+    {
+      ...{ ...saved, ...same, id: 'd1', isDraft: true, reference: null },
+      ...{ headName: null, village: null, differs: ['headName', 'village'] },
+    },
+  ];
+  const counted = { taluk: LONG_VILLAGE.taluk?.names ?? null, date: '2027-02-27' };
+  const canDiscard = true;
+  const alike: Readonly<Record<string, Alike>> = {
+    one: { onPhone: onPhone.slice(0, 1), counted: null, canDiscard },
+    most: { onPhone, counted, canDiscard },
+    counted: { onPhone: [], counted, canDiscard },
+    unread: { onPhone: null, counted: null, canDiscard },
+  };
+  return (
+    <PossibleDuplicateView
+      {...form}
+      form={{
+        ...form.form,
+        stage: 'duplicate',
+        alike: isLoading ? null : (alike[fixture] ?? null),
+      }}
+    />
+  );
+}
+
 export function PlacePage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
     new: NEW,
@@ -340,7 +392,7 @@ export function ReviewPage({ fixture }: CapturedScreenProps) {
       ? { persons }
       : { stage: fixture === 'saving' ? 'saving' : 'form' },
   );
-  const { toAsk } = softIn(form, flow.lookups);
+  const { toAsk } = softIn(form);
   const soft = fixture === 'asked' ? toAsk : [];
   const passed = fixture === 'passed' ? toAsk : [];
   return <ReviewView form={{ ...form, soft, passed }} flow={flow} offline={offline} />;

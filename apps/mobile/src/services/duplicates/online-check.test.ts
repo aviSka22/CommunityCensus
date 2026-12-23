@@ -15,7 +15,8 @@ const YES = {
   ...{ counted: true, checks_left: 39, date: '2027-02-27' },
   ...{ taluk_id: TALUK, taluk_name_kn: 'ದೂರ', taluk_name_en: 'Far' },
 };
-type Reply = { readonly status: number; readonly body: object } | 'none' | 'never';
+/** The page of a hotel's network comes in place of an answer. */
+type Reply = { readonly status: number; readonly body: object } | 'none' | 'never' | 'page';
 const good = (body: object): Reply => ({ status: 200, body });
 const refused = (status: number, code: string): Reply => ({
   status,
@@ -50,8 +51,9 @@ function phoneWith(...replies: Reply[]) {
       const reply = replies.shift() ?? 'none';
       if (reply === 'none') return Promise.reject(new TypeError('Network request failed'));
       if (reply === 'never') return new Promise(() => undefined);
-      const text = () => Promise.resolve(JSON.stringify(reply.body));
-      return Promise.resolve({ status: reply.status, text } as Response);
+      const { status, body } = reply === 'page' ? { status: 200, body: null } : reply;
+      const text = () => Promise.resolve(body === null ? '<html></html>' : JSON.stringify(body));
+      return Promise.resolve({ status, text } as Response);
     },
   });
   const failing = (what: 'reads' | 'writes') =>
@@ -112,16 +114,12 @@ describe('the server is asked about a mobile number', () => {
   });
 
   it('with an ID for each question, and the same one until that is answered', async () => {
-    const { ask, asked, phone } = phoneWith(
-      ...['none' as const, good({}), good(NO), good(NO), 'none' as const, 'none' as const],
-      ...['none' as const, 'none' as const],
-    );
-    const keys = () => asked.map(({ key }) => key);
-    expect(await ask(NUMBER)).toBeNull();
-    // An answer that is none leaves open whether the question was counted. So does no answer.
-    await ask(NUMBER);
-    expect(keys()[1]).toBe(keys()[0]);
-    await ask(NUMBER);
+    const lost: readonly Reply[] = ['none', 'page'];
+    const { ask, asked, phone } = phoneWith(...lost, good(NO), good(NO));
+    // Whether the question was counted is open, also where something else has answered.
+    expect([await ask(NUMBER), await ask(NUMBER)]).toEqual([null, null]);
+    expect(await ask(NUMBER)).toMatchObject({ counted: false });
+    // Another number, the same one after its answer, another member, another day, another number.
     await ask('0000000001');
     await ask('0000000001');
     phone.memberId = BINA;
@@ -129,8 +127,10 @@ describe('the server is asked about a mobile number', () => {
     phone.now = new Date('2027-03-08T18:30:00Z');
     await ask('0000000001');
     await ask('0000000002');
-    const [first, , third, fourth, ...others] = keys();
-    expect(new Set([first, third, fourth, ...others]).size).toBe(7);
+    const [first, second, third, ...others] = asked.map(({ key }) => key);
+    expect([second, third]).toEqual([first, first]);
+    expect(others).toHaveLength(5);
+    expect(new Set([first, ...others]).size).toBe(6);
   });
 });
 
@@ -142,7 +142,7 @@ describe('nobody is told of it, and the form goes on, where', () => {
     ['the member was signed out', refused(401, 'signed_out')],
     ['the member is paused', refused(403, 'access_paused')],
     ['there is no network', 'none' as const],
-    ['something else answers', good({ hello: 'you' })],
+    ['something else answers', 'page' as const],
   ])('%s', async (_why, reply) => {
     const { ask, phone } = phoneWith(reply);
     const consoles = (['debug', 'info', 'log', 'warn', 'error'] as const).map((how) =>
