@@ -17,7 +17,7 @@ import {
   until,
   user,
 } from '@/dev/whole-app';
-import { syntheticHouseholds } from '@/services/record-store/testing';
+import { saveAny, syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
 import { StorageError } from '@/storage/ports';
 
@@ -424,6 +424,24 @@ describe('a household', () => {
       );
     }
   }, 120_000);
+});
+
+it('is counted alike on Saved and on Home, also beside a file that was set aside', async () => {
+  const { phone, app } = await openHome();
+  await act(async () => {
+    for (let one = 0; one < 2; one += 1) await saveAny(records());
+  });
+  await app.unmount();
+  // At the next start the key store has lost the key of the file (PA-47).
+  phone.keys.delete(`dbkey.${ANNA_ID}`);
+  await openHome(phone);
+  await press('carry-on');
+  await answerAll();
+  await press('add-household');
+  await press('save');
+  expect(screen.getByText('You have added 3 families')).toBeOnTheScreen();
+  await press('done');
+  expect(screen.getByTestId('home-count')).toHaveTextContent('3 families on this phone');
 });
 
 describe('leaving and coming back', () => {

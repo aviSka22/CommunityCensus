@@ -17,6 +17,7 @@ import { createTiming } from './timing';
  */
 export const appForm = createCollection({
   records: () => localStore.records(),
+  keptWaiting: () => localStore.keptWaiting(),
   forms: () => localStore.forms(),
   freeBytes: () => expoFiles.freeBytes(),
   clock: expoClock,

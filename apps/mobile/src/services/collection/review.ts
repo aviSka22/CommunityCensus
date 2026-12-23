@@ -1,3 +1,4 @@
+import { countHouseholds } from '@/services/entries/count';
 import {
   finalAnswers,
   notPassed,
@@ -26,10 +27,10 @@ export interface Reviewing extends Pick<Collection, 'change' | 'save'> {
   pass(problems: readonly SoftProblem[]): void;
 }
 
-/** The member's own households on this phone. The one that was just saved is safe either way. */
-const countOwn = (records: CollectionRecords): Promise<number | null> =>
-  records.countByState().then(
-    (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0),
+/** What Home says too. The household that was just saved is safe, also where nothing was counted. */
+const countOwn = (records: CollectionRecords, kept: number): Promise<number | null> =>
+  countHouseholds(records, kept).then(
+    ({ all }) => all,
     () => null,
   );
 
@@ -147,7 +148,7 @@ export function createReviewing(
     if (isHere() && !isWritten) return set({ stage: 'form' });
     try {
       const { reference } = await records.save(draftId, final);
-      const ownCount = await countOwn(records);
+      const ownCount = await countOwn(records, desk.parts.keptWaiting());
       // The household is with its member. Whoever is here now is told nothing of it.
       if (!isHere()) return;
       notePlace(desk);

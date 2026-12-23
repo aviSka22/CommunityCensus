@@ -157,6 +157,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   const clock = { now: () => new Date() };
   running.collection = createCollection({
     records: () => running.store.records(),
+    keptWaiting: () => running.store.keptWaiting(),
     forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
     clock,

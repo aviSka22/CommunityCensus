@@ -4,29 +4,23 @@ import { localStore, useLocalStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
 import { engine, useSending } from '@/services/sending';
 
+import { countHouseholds, type HouseholdCount } from './count';
+
 /** How many households the member has on this phone. S18 adds the other counts. */
 export type Counted =
   | { readonly state: 'loading' }
   | { readonly state: 'error' }
-  | {
+  | ({
       readonly state: 'ready';
-      readonly all: number;
-      /**
-       * Those of them that are not yet at the server. They count also in a file that was set aside:
-       * the member saved them, and nothing may call them sent.
-       */
-      readonly waiting: number;
       /** Those of them that the server has refused again and again (stage S16). */
       readonly stuck: number;
-    };
+    } & HouseholdCount);
 
 async function count(records: RecordStore | null, kept: number): Promise<Counted> {
   try {
     if (records === null) return { state: 'error' };
-    const { saved, received, held, secured, trimmed } = await records.countByState();
-    const waiting = saved + kept;
-    const all = waiting + received + held + secured + trimmed;
-    return { state: 'ready', all, waiting, stuck: await records.countStuck() };
+    const counted = await countHouseholds(records, kept);
+    return { state: 'ready', ...counted, stuck: await records.countStuck() };
   } catch {
     return { state: 'error' };
   }
