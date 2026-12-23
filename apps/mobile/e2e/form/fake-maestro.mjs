@@ -3,7 +3,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { fault, keep, phone, save, told } from './fake-phone.mjs';
+import { begin, refuse, save } from './fake-forms.mjs';
+import { closed, fault, keep, phone, told } from './fake-phone.mjs';
+
+/** What the flow `decline` types, and the self-check screen looks for. */
+const MARKER = ['Quercus Marker', '0707070707'];
 
 phone.address = null;
 phone.helper = true;
@@ -12,16 +16,43 @@ const steps = JSON.parse(readFileSync(process.argv.at(-1), 'utf8').split('\n---\
 /** Whether the flow finds what it looks for. */
 const FLOWS = {
   offline: () => phone.offline,
-  agree: () => (phone.added += 1),
+  agree() {
+    phone.added += 1;
+    return begin('by hand');
+  },
+  type({ TEXT }) {
+    if (MARKER.includes(TEXT)) phone.marked += 1;
+    return true;
+  },
+  'go-on'({ PAGE }) {
+    if (phone.drafts.length > 0) phone.drafts[0].page = PAGE;
+    return true;
+  },
   save: ({ COUNT }) => {
     save();
     phone.flags = phone.next ?? 'none';
     return `${phone.records}` === COUNT && !(fault === 'not counted' && phone.records === 7);
   },
   measured: () => phone.added > 0 && fault !== 'a receipt is wrong',
-  decline: ({ COUNT }) => {
+  decline({ VILLAGE }) {
+    begin('by hand');
+    refuse(VILLAGE);
     if (fault === 'stores a no') phone.records += 1;
-    return `${phone.records}` === COUNT || fault === 'stores a no';
+    return true;
+  },
+  drafts() {
+    closed();
+    return phone.drafts.length > 0;
+  },
+  resume: ({ NUMBER, PAGE }) => phone.drafts[Number(NUMBER) - 1]?.page === PAGE,
+  leave({ VILLAGE }) {
+    const { marked } = phone;
+    const [draft] = phone.drafts;
+    refuse(fault === 'a no is counted elsewhere' ? 'another-village' : VILLAGE);
+    if (fault === 'a no is not counted') phone.declined[VILLAGE] -= 1;
+    if (fault === 'the words stay') phone.marked = marked;
+    if (fault === 'the refused form stays') phone.drafts.unshift(draft);
+    return true;
   },
   preset: () => fault !== 'nothing is preset',
   'place-stands': () => fault !== 'no hobli comes',
@@ -35,9 +66,12 @@ const FLOWS = {
     const all = ['family_over_15', 'head_under_18', 'same_name_twice'];
     const passed = fault === 'a flag is missing' ? all.slice(1) : all;
     phone.next = FAMILY === 'family-of-sixteen' ? passed.join(', ') : 'none';
-    return true;
+    return begin(FAMILY);
   },
-  holds: ({ COUNT }) => `${phone.records}` === COUNT && phone.half === 0 && phone.form === null,
+  holds: ({ COUNT }) =>
+    `${phone.records}` === COUNT && phone.half === 0 && phone.drafts.length === 0,
+  // One that was stored on a No is left to the driver.
+  'holds-none': () => phone.records === 0 || fault === 'stores a no',
 };
 
 for (const { runFlow } of steps) {

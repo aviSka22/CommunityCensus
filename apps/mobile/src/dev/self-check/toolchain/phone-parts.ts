@@ -3,9 +3,19 @@ import { getLoadedFonts } from 'expo-font';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import { expoFiles, expoKeyStore, expoSha256, expoStorage } from '@/storage/expo';
+import {
+  expoFiles,
+  expoKeyStore,
+  expoRandom,
+  expoSha256,
+  expoStorage,
+  phoneKeys,
+} from '@/storage/expo';
+import { createDatabaseKeys } from '@/storage/key-manager';
 
 import { isExcludedFromBackup } from '../../../../modules/backup-exclusion';
+
+import type { MemberFileParts } from '../search';
 
 import type { ToolchainParts } from './checks';
 
@@ -25,4 +35,10 @@ export const phoneParts: ToolchainParts = {
   sha256: expoSha256,
   keyStore: { ...expoKeyStore, remove: (key) => SecureStore.deleteItemAsync(key) },
   fonts: () => (Platform.OS === 'android' ? fontsInTheApp() : getLoadedFonts()),
+};
+
+/** What it takes to look into a member's file beside the app itself. */
+export const memberFileParts: MemberFileParts = {
+  storage: expoStorage,
+  keys: createDatabaseKeys(phoneKeys, expoRandom),
 };

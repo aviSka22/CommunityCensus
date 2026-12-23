@@ -1,0 +1,13 @@
+# Home says that no household was entered yet, and so does the self-check screen.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'state-empty'
+    timeout: 60000
+- runFlow:
+    file: held.yaml
+    env:
+      COUNT: '0'

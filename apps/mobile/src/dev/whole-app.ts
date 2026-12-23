@@ -20,9 +20,11 @@ import type { TrustedKeys } from '@/services/sync/keys';
 import { createSender, type Sender } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
-import { nodeRandom } from '@/storage/node';
+import { createDatabaseKeys } from '@/storage/key-manager';
+import { memoryKeys, nodeRandom } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
+import type { MemberFileParts } from './self-check/search';
 
 /** What the app that is open now is made of. */
 export interface Running {
@@ -33,6 +35,8 @@ export interface Running {
   places: HeldPlaces;
   sender: Sender;
   sending: Triggers;
+  /** What looks into the members' files beside the store. */
+  memberFiles: MemberFileParts;
 }
 export const running = {} as Running;
 
@@ -82,6 +86,13 @@ export const sending = {
   },
   lastRun: () => running.sender.state().last,
   useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
+};
+/** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
+export const phoneParts = {
+  phoneParts: {},
+  get memberFileParts() {
+    return running.memberFiles;
+  },
 };
 type Hear = (state: { readonly isConnected: boolean }) => void;
 const hearing = new Set<Hear>();
@@ -157,6 +168,10 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
       return () => void front.delete(listener);
     },
   });
+  running.memberFiles = {
+    storage: phone.disk.parts().storage,
+    keys: createDatabaseKeys(memoryKeys(phone.keys), nodeRandom),
+  };
   return running;
 }
 

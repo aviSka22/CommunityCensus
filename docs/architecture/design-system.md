@@ -131,6 +131,7 @@ Every stage that adds or changes a screen must show, as [A] criteria: all five s
 - Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent.
 - The probe's three counts are 0 on every page: texts clipped, targets under 48 by 48, and words broken across lines.
 - Leaders' screens are also captured at 320 by 568, Extra large, Kannada. The small profile is an Android 7 (API 24) image with 2 GB of memory.
+- The gallery, the form, and the screens of S13 (the notice, a family that declines, the unfinished households, Home after it) are captured at 320 by 568 and at 800 by 1280, Extra large, in both languages.
 - A change to `kn.json`, or to any file in `data/reference/forms/`, runs the matrix (S11's Form preview for a form file).
 
 **The session looks.** Nobody else looks at a screen during the build. Before a stage is TESTED, the session opens each new screen's Kannada, Light picture at Normal and at 200 percent, and records pass or fail on five points in Progress notes: the right screen; nothing overlapping or hidden; every glyph drawn; the main button visible; the wording matches the stage.

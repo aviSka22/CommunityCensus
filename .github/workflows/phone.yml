@@ -55,9 +55,13 @@ jobs:
     strategy:
       fail-fast: false # which of them fails says much about why
       matrix:
-        # The oldest image and the newest, and the flows of the form, which take an hour alone and
-        # run on the newest.
-        part: [oldest, newest, form]
+        # The oldest image and the newest, and on the newest the flows of the form, which take an
+        # hour alone. Those about unfinished forms end the app a hundred times, and are a part of
+        # their own (S13).
+        part: [oldest, newest, form, form-drafts]
+        include:
+          - part: form-drafts
+            flows: decline kill-each-step
     concurrency:
       group: phone-android-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: false
@@ -103,15 +107,15 @@ jobs:
           TEST_AUTHORITY: ${{ github.workspace }}/out/server/authority.pem
         run: tools/phone/android-build preview out/android
       - name: Build the development variant
-        if: matrix.part != 'form'
+        if: ${{ !startsWith(matrix.part, 'form') }}
         run: tools/phone/android-build development out/android
       - name: Nothing goes into a backup or a transfer
-        if: matrix.part != 'form'
+        if: ${{ !startsWith(matrix.part, 'form') }}
         run: |
           tools/checks/backup-exclusion out/android/preview-emulator.apk
           tools/checks/backup-exclusion out/android/development-emulator.apk
       - name: Download size on ARM phones
-        if: matrix.part != 'form'
+        if: ${{ !startsWith(matrix.part, 'form') }}
         run: tools/phone/android-size out/android/preview.aab | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Let the emulator use the machine's own processor
         run: |
@@ -168,7 +172,7 @@ jobs:
             'tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens'
             'tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard'
       - name: The flows of the form, on the newest stable image
-        if: matrix.part == 'form'
+        if: startsWith(matrix.part, 'form')
         timeout-minutes: 95
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -184,7 +188,7 @@ jobs:
             'adb install -r out/android/preview-emulator.apk'
             'adb reverse tcp:8443 tcp:8443'
             'tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro'
-            'tools/phone/form-flows org.example.communitycensus.preview out/android/form'
+            'tools/phone/form-flows org.example.communitycensus.preview out/android/form ${{ matrix.flows }}'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -210,9 +214,9 @@ jobs:
             fi
           done
       - name: Which texts each picture shows, for the native reader's sheet
-        if: always() && matrix.part != 'form'
+        if: always() && !startsWith(matrix.part, 'form')
         run: tools/phone/screen-keys out/screens/keys.json
-      - if: always() && matrix.part != 'form'
+      - if: always() && !startsWith(matrix.part, 'form')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-${{ matrix.part }}

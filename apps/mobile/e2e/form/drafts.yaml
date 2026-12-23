@@ -1,0 +1,15 @@
+# The app starts anew, and Add household leads to the list of the forms that are unfinished.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'drafts'
+    timeout: 10000
