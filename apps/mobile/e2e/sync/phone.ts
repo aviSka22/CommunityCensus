@@ -43,7 +43,7 @@ export function android(port: number): Phone {
 }
 
 /** The simulator of this name. It shares this machine's own "localhost". */
-export function iPhone(device: string): Phone {
+export function iPhone(device: string, authority: string): Phone {
   const simctl = (verb: string, ...given: readonly string[]) =>
     execFileSync(XCRUN, ['simctl', verb, device, ...given], { timeout: 600_000 });
   return {
@@ -52,6 +52,9 @@ export function iPhone(device: string): Phone {
       simctl('shutdown');
       simctl('boot');
       simctl('bootstatus', '-b');
+      // `clearKeychain` resets the key store, and it seems with it the authorities that the
+      // simulator was given: it reached the server until it started anew, and then no more.
+      simctl('keychain', 'add-root-cert', authority);
       return Promise.resolve();
     },
     network: () => undefined,

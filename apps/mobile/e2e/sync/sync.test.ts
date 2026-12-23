@@ -264,7 +264,7 @@ describe('the driver, with a phone and a server that are played', () => {
   it.each<[string, string, RegExp]>([
     ['phase1-end-to-end', 'loses one at the restart', /FAILED: holds failed/],
     ['phase1-end-to-end', 'forgets one', /FAILED: not within 2 s: all twenty are on the server/],
-    ['phase1-end-to-end', 'the button is dead', /FAILED: not within 2 s: all twenty are on the/],
+    ['phase1-end-to-end', 'the button is dead', /FAILED: not within 2 s: Sync now has asked/],
     ['phase1-end-to-end', 'stored twice', /FAILED: the server: 20 stored, 0 held; .* 2 times in/],
     ['phase1-end-to-end', 'held for a leader', /FAILED: the server: 20 stored, 1 held; /],
     ['kill-during-upload', 'nothing shows', /FAILED: self-check did not show/],
@@ -313,6 +313,7 @@ describe('the driver, with a phone and a server that are played', () => {
       'simctl shutdown iPhone 17',
       'simctl boot iPhone 17',
       'simctl bootstatus iPhone 17 -b',
+      `simctl keychain iPhone 17 add-root-cert ${path.join(folder, 'server/authority.pem')}`,
     ]);
     expect(run(['--iphone', 'iPhone 17', 'kill-during-upload'], '', iPhone).status).toBe(2);
     expect(run(['place']).status).toBe(2);
