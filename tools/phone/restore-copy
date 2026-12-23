@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# What the phones of a job sent is in a nightly copy, and the copy can be restored (P1-5 of S09).
+# The copy and the restore are S03's own programs, in S03's own image and stack; only the database
+# that is copied is the job server's (tools/phone/job-server). It is restored on another server.
+#
+#   tools/phone/restore-copy out/server 20          on a fresh stack, thrown away at the end with
+#                                                   the private key that was made for it
+#   tools/phone/restore-copy out/server 20 --here   on the stack that is up
+#
+# 20 is how many households the flows before it sent: so many must stand in the job server's
+# database, in the copy and in what was restored. Needs containers, so no iPhone job has it. The
+# job server need not run: its database stays when it stops.
+set -euo pipefail
+usage="usage: tools/phone/restore-copy <server folder> <submissions> [--here]"
+address="$(sed -n 's/^DATABASE_URL_APP=//p' "${1:?$usage}/settings")"
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+readonly address asked="${2:?$usage}" is_here="${3:-}"
+readonly database=communitycensus-db network=census-stack_default
+
+step="the stack"
+say() {
+  local line="- the nightly copy of what the phone sent, restored: $*"
+  echo "$line"
+  [[ -z "${GITHUB_STEP_SUMMARY:-}" ]] || echo "$line" >>"$GITHUB_STEP_SUMMARY"
+}
+finish() {
+  # Not by the exit status: a script that its time limit ends comes here with the last one, a 0.
+  [[ -z "$step" ]] || say "FAILED at $step"
+  docker network disconnect "$network" "$database" 2>/dev/null || true
+  [[ -n "$is_here" ]] || ops/compose/stack down
+}
+trap finish EXIT
+
+# With the job server's database in the place of the stack's own.
+in_worker() {
+  docker exec --interactive --env OPERATOR_ID=phone-job \
+    --env DATABASE_URL_APP="postgresql://census_app@$database/${address##*/}" \
+    census-stack-worker-1 "$@"
+}
+
+# How many submissions, the last ledger number and its hash: of the database, or of a manifest.
+facts() {
+  in_worker python - "$@" <<'PYTHON'
+import json, os, sys
+from dataclasses import asdict
+
+import psycopg
+
+from app.core.config import CommandSettings, load
+from app.core.ops.facts import read_facts
+from app.core.ops.offsite import OffsiteStore
+
+settings = load(CommandSettings, os.environ)
+if sys.argv[1:]:
+    found = json.loads(OffsiteStore(settings).get(sys.argv[1]))
+else:
+    with psycopg.connect(settings.database_url_app.get_secret_value()) as connection:
+        found = asdict(read_facts(connection))
+print(found["row_counts"]["submission"], found["highest_ledger_no"], found["highest_entry_hash"])
+PYTHON
+}
+
+if [[ -z "$is_here" ]]; then
+  ops/compose/stack down
+  ops/compose/stack up
+fi
+docker network connect "$network" "$database"
+before="$(facts)"
+
+step="the copy"
+copied="$(in_worker entry ops backup nightly-copy)"
+echo "$copied"
+manifest="$(sed -n 's/.*"manifest": "\([^"]*\)".*/\1/p' <<<"$copied")"
+
+step="the restore"
+settings="$HOME/.cache/communitycensus-stack"
+PGPASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$settings/db.env")"
+export PGPASSWORD OPERATOR_ID=phone-job
+docker exec census-stack-db-1 createdb --username postgres phone_copy
+# As an operator does it, because the key is given to the container's account.
+as_operator=()
+[[ "$(id -u)" == 0 ]] || as_operator=(sudo --preserve-env)
+ops/compose/stack run "${as_operator[@]}" ops/backup/restore-verify \
+  "$manifest" "$settings/backup.key" postgresql://postgres@db/phone_copy
+
+# The restore found in the restored database what the manifest says.
+step="the comparison"
+after="$(facts "$manifest")"
+read -r submissions last_number _ <<<"$after"
+echo "before the copy: $before; restored: $after; sent: $asked"
+[[ "$after" == "$before" && "$submissions" == "$asked" ]]
+step=
+say "$submissions submissions, last ledger number $last_number, verified"
