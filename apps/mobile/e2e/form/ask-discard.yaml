@@ -6,8 +6,10 @@ appId: ${APP_ID}
       id: 'discard-${NUMBER}'
     direction: DOWN
     timeout: 60000
-- tapOn:
-    id: 'discard-${NUMBER}'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'discard-${NUMBER}'
 - extendedWaitUntil:
     visible:
       text: '.*${NAME}.*'
