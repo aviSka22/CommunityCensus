@@ -32,8 +32,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ON_MAC = sys.platform == "darwin"
 HELPER = "dev.mobile.maestro"
-# As the drivers call it, which run the flows through here.
-ADB = os.environ.get("ADB", "adb")
 # What Maestro says when it has reached the phone, before the first step of a flow.
 REACHED = "Running on "
 # On a Mac it builds up its helper on the simulator first, which has taken minutes.
@@ -97,7 +95,7 @@ def explain(run: subprocess.Popen[bytes], folder: Path) -> None:
     if ON_MAC:
         tell("The simulators", ["xcrun", "simctl", "list", "devices", "booted"])
     else:
-        tell("The phones", [ADB, "devices", "-l"])
+        tell("The phones", ["adb", "devices", "-l"])
 
 
 def once(command: list[str], folder: Path) -> tuple[int, bool]:
@@ -146,7 +144,7 @@ def make_ready(given: tuple[str, ...]) -> None:
     while not ON_MAC and time.monotonic() - began < READY_SECONDS:
         try:
             done = subprocess.run(
-                [ADB, "shell", "pm", "list", "packages", *apps],
+                ["adb", "shell", "pm", "list", "packages", *apps],
                 capture_output=True, text=True, timeout=10, check=False,
             )  # fmt: skip
         except (OSError, subprocess.TimeoutExpired) as error:
@@ -163,7 +161,7 @@ def stop_helper() -> None:
     """Else `uiautomator`, with which the drivers find a button, is told: "already registered"."""
     if ON_MAC:
         return
-    command = [ADB, "shell", "am", "force-stop", HELPER]
+    command = ["adb", "shell", "am", "force-stop", HELPER]
     try:
         subprocess.run(command, capture_output=True, timeout=20, check=True)
     except (OSError, subprocess.SubprocessError) as error:

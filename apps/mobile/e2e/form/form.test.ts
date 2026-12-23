@@ -1,6 +1,14 @@
 /** @jest-environment node */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -149,6 +157,8 @@ describe('the driver, with a phone that is played', () => {
   let folder = '';
   beforeEach(() => {
     folder = mkdtempSync(path.join(tmpdir(), 'form-'));
+    mkdirSync(path.join(folder, 'bin'));
+    symlinkSync(path.join(__dirname, 'fake-adb.mjs'), path.join(folder, 'bin', 'adb'));
   });
   afterEach(() => rmSync(folder, { recursive: true }));
 
@@ -162,7 +172,7 @@ describe('the driver, with a phone that is played', () => {
         encoding: 'utf8',
         env: {
           ...process.env,
-          ADB: path.join(__dirname, 'fake-adb.mjs'),
+          PATH: `${path.join(folder, 'bin')}:${process.env['PATH']}`,
           MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
           FAKE_PHONE: phone,
           FAKE_FAULT: fault,
