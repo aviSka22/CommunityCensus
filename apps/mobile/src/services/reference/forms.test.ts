@@ -191,6 +191,32 @@ describe('the phone begins again from the first change', () => {
     expect(sinceIn(later)).toEqual([6, 0, 4]);
   });
 
+  it('and has the rules for the location that the server has then, and no other', async () => {
+    const { server, now, forms, fetchForms } = await setUp();
+    server.setRule('state', 'try');
+    server.setRule('district', 'required');
+    await fetchForms();
+    const rules = () => Object.fromEntries(forms.locationRules());
+    expect(rules()).toEqual({ state: 'try', district: 'required' });
+
+    // The backup is from before the district had a rule. The network is lost between two pages.
+    now.server = server.restored();
+    now.server.pageSize = 1;
+    now.server.setRule('state', 'off');
+    now.server.reply = (page) => {
+      if (page.marker > 2) throw new TypeError();
+      return page;
+    };
+    expect(await fetchForms()).toBe('failed');
+    expect(rules()).toEqual({ state: 'try', district: 'required' });
+    now.server.reply = (page) => page;
+    expect(await fetchForms()).toBe('applied');
+    expect(sinceIn(now.server)).toEqual([4, 0, 2, 2]);
+    expect(rules()).toEqual({ state: 'off' });
+    expect(await fetchForms()).toBe('nothing_new');
+    expect(rules()).toEqual({ state: 'off' });
+  });
+
   it('but only once, whatever the server says', async () => {
     const { server, now, forms, fetchForms } = await setUp();
     await fetchForms();

@@ -63,8 +63,9 @@ async function startAgain(
 /** Every page that the server has for Anna, from where the phone stands. */
 async function fetchAll(forms: HeldDefinitions, server: FakeForms) {
   for (let pages = 0; pages < 100; pages += 1) {
-    const page = pageOf(server, ANNA, forms.marker());
-    await forms.apply(page);
+    const since = forms.marker();
+    const page = pageOf(server, ANNA, since);
+    await forms.apply(page, since);
     if (!page.has_more) return;
   }
   throw new Error('The phone does not get to the last page.');
@@ -126,7 +127,7 @@ describe('the version that comes with the app', () => {
     expect(member.structure).toBe(2);
     expect(forms.canKeep).toBe(false);
     expect(seen(forms)).toEqual({ new: 1, marker: 0, held: { 1: 'published' } });
-    await expect(forms.apply(pageOf(new FakeForms(), ANNA, 0))).rejects.toThrow('no place');
+    await expect(forms.apply(pageOf(new FakeForms(), ANNA, 0), 0)).rejects.toThrow('no place');
     const { draftId, final } = await fillIn(store, household);
     await store.save(draftId, final);
     await member.database.close();
@@ -170,7 +171,7 @@ describe('a page from the server', () => {
     server.load(3);
     server.publish(3, LATER);
     const page = pageOf(server, ANNA, 0);
-    await forms.apply(page);
+    await forms.apply(page, 0);
     expect(seen(forms)).toEqual({
       ...{ new: 2, marker: 6 },
       held: { 1: 'published', 2: 'published', 3: 'published' },
@@ -204,7 +205,8 @@ describe('a page from the server', () => {
     server.publish(2, STARTED);
     server.load(3);
     server.publish(3, STARTED);
-    const page = pageOf(server, ANNA, forms.marker());
+    const since = forms.marker();
+    const page = pageOf(server, ANNA, since);
     const [second, third] = page.versions;
     if (second === undefined || third === undefined) throw new Error('Two versions are sent.');
     const texts = [
@@ -215,15 +217,16 @@ describe('a page from the server', () => {
     ];
     for (const text of texts) {
       const spoiled = { ...page, versions: [second, { ...third, definition_text: text }] };
-      await expect(forms.apply(spoiled)).rejects.toThrow('Version 3 of the form');
+      await expect(forms.apply(spoiled, since)).rejects.toThrow('Version 3 of the form');
       expect({ held: seen(forms), rows: await rowsIn(member) }).toEqual(before);
     }
-    await forms.apply(page);
+    await forms.apply(page, since);
     expect(seen(forms).new).toBe(3);
   });
 
   it.each([
     ['the second version cannot be written', /INSERT INTO form_definition/],
+    ['the location rules cannot be taken out', /DELETE FROM location_rule/],
     ['a location rule cannot be written', /INSERT INTO location_rule/],
     ['the marker cannot be written', /UPDATE form_state/],
     ['the phone is full at the end', /COMMIT/],
@@ -245,7 +248,7 @@ describe('a page from the server', () => {
         failing(step, 13)(now);
       }
     };
-    await expect(forms.apply(pageOf(server, ANNA, 0))).rejects.toThrow('storage full');
+    await expect(forms.apply(pageOf(server, ANNA, 0), 0)).rejects.toThrow('storage full');
     phone.fault = () => undefined;
     expect(await now()).toEqual(before);
     await fetchAll(forms, server);
@@ -302,9 +305,9 @@ describe('a page from the server', () => {
     };
     expect([...found].map((one) => JSON.parse(one) as unknown)).toEqual([whole[0], between]);
     expect(whole[1]).toMatchObject({ new: 3, marker: 7 });
-    // Two transactions, each with a BEGIN, two versions or a version and a rule, the marker and a
-    // COMMIT.
-    expect(kills).toBe(10);
+    // Two transactions, each with a BEGIN, two versions or a version and a rule, the end of the
+    // rules that stood there, the marker and a COMMIT.
+    expect(kills).toBe(12);
   });
 
   it('changes what is known of a version, and takes none away', async () => {
@@ -341,7 +344,7 @@ describe('a page from the server', () => {
     const corrected = formText(2).replace('Own mobile number', 'Mobile number');
     restored.load(2, corrected);
     restored.publish(2, STARTED);
-    await app.forms.apply(pageOf(restored, ANNA, 0));
+    await app.forms.apply(pageOf(restored, ANNA, 0), 0);
     expect(app.forms.get(2)?.definition).toEqual(JSON.parse(corrected));
     expect(before).not.toEqual(JSON.parse(corrected));
     await startAgain(phone, app);
@@ -390,6 +393,46 @@ describe('the location rules', () => {
     });
     expect(later.forms.marker()).toBe(6);
     await startAgain(phone, later);
+  });
+
+  it('are those of the server alone, once the phone has begun again and has every page', async () => {
+    const phone = new PhoneFolder();
+    const app = await start(phone);
+    const server = new FakeForms();
+    server.setRule(STATE, 'try');
+    server.setRule(HERE, 'required');
+    server.setRule(THERE, 'off');
+    await fetchAll(app.forms, server);
+    const restored = server.restored();
+    restored.pageSize = 2;
+    restored.setRule(THERE, 'required');
+    restored.setRule(STATE, 'off');
+    // The first page has no word of the state and of the first district, whose rules go on.
+    await app.forms.apply(pageOf(restored, ANNA, 0), 0);
+    const between = { [STATE]: 'try', [HERE]: 'required', [THERE]: 'required' };
+    expect(Object.fromEntries(app.forms.locationRules())).toEqual(between);
+    // The app is closed between two pages, and the pages go on where they stopped.
+    const later = await startAgain(phone, app);
+    expect(Object.fromEntries(later.forms.locationRules())).toEqual(between);
+    expect(later.forms.marker()).toBe(3);
+    await fetchAll(later.forms, restored);
+    const after = { [STATE]: 'off', [THERE]: 'required' };
+    expect(Object.fromEntries(later.forms.locationRules())).toEqual(after);
+    expect((await rowsIn(later.member)).rules).toHaveLength(2);
+    await startAgain(phone, later);
+  });
+
+  it('that are gone from the server go also where its last page has nothing on it', async () => {
+    const { forms, member } = await start(new PhoneFolder());
+    const server = new FakeForms();
+    server.setRule(HERE, 'required');
+    await fetchAll(forms, server);
+    const page = pageOf(server.restored(), ANNA, 0);
+    await forms.apply({ ...page, has_more: true }, 0);
+    expect(forms.locationRules().get(HERE)).toBe('required');
+    await forms.apply({ ...page, versions: [] }, page.marker);
+    expect(forms.locationRules()).toEqual(new Map());
+    expect((await rowsIn(member)).rules).toEqual([]);
   });
 
   it('are asked for again by an app that has a place for them, after one that had none', async () => {

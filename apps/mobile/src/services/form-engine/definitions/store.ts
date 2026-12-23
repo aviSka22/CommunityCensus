@@ -13,6 +13,8 @@ import { BUNDLED } from './bundled';
 export type FormsPage = Answer<'get', '/v1/reference/forms'>;
 type Row = FormsPage['versions'][number] & { readonly fetched_at: string | null };
 type RuleRow = FormsPage['location_rules'][number];
+/** By the ID of a district or of the state. */
+type RuleRows = ReadonlyMap<string, RuleRow>;
 
 /** The versions of the form that the file of one member holds. */
 export interface HeldDefinitions extends DefinitionStore {
@@ -35,9 +37,11 @@ export interface HeldDefinitions extends DefinitionStore {
   readonly canKeep: boolean;
   /**
    * Everything on the page and its marker in one transaction, or nothing of it. It fails where a
-   * text is not the one that its hash is of, and where the storage does.
+   * text is not the one that its hash is of, and where the storage does. `since` is the marker that
+   * the page was asked with. From 0 the server names every location rule that it has, and with the
+   * last page one that it has not named is gone here too.
    */
-  apply(page: FormsPage): Promise<void>;
+  apply(page: FormsPage, since: number): Promise<void>;
 }
 
 export interface DefinitionParts {
@@ -48,7 +52,7 @@ export interface DefinitionParts {
 
 interface State {
   readonly versions: ReadonlyMap<number, StoredVersion>;
-  readonly rules: Rules;
+  readonly rules: RuleRows;
   readonly marker: number;
   readonly inTestGroup: boolean;
 }
@@ -86,8 +90,23 @@ const versionIn = (row: Told): StoredVersion => ({
 });
 const byNumber = (rows: readonly Told[]) =>
   rows.map((row) => [row.version_no, versionIn(row)] as const);
-const byPlace = (rows: readonly Pick<RuleRow, 'area_id' | 'rule'>[]) =>
-  rows.map(({ area_id, rule }) => [area_id, rule] as const);
+const byPlace = (rows: readonly RuleRow[]) => new Map(rows.map((row) => [row.area_id, row]));
+
+/** The number of a rule that was not named since the phone began again. The server's begin at 1. */
+const NOT_NAMED = 0;
+
+/**
+ * The rules once this page is in. One that the server does not name from 0 to the last page was
+ * made after its backup, which was put back. It holds until that page, because the pages may stop
+ * and go on another day.
+ */
+function rulesWith(held: RuleRows, page: FormsPage, since: number): RuleRows {
+  const before = [...held.values()].map((row) =>
+    since === 0 ? { ...row, change_seq: NOT_NAMED } : row,
+  );
+  const rules = [...byPlace([...before, ...page.location_rules]).values()];
+  return byPlace(page.has_more ? rules : rules.filter((row) => row.change_seq !== NOT_NAMED));
+}
 
 /** As it stands now: another status or start takes the place of the one before. */
 const write = (transaction: Transaction, row: Row) =>
@@ -107,14 +126,18 @@ const write = (transaction: Transaction, row: Row) =>
     row.fetched_at,
   );
 
-const writeRule = (transaction: Transaction, { area_id, rule, change_seq }: RuleRow) =>
-  transaction.run(
-    `INSERT INTO location_rule (area_id, rule, change_seq) VALUES (?, ?, ?)
-     ON CONFLICT (area_id) DO UPDATE SET rule = excluded.rule, change_seq = excluded.change_seq`,
-    area_id,
-    rule,
-    change_seq,
-  );
+/** In place of those that stand there: at most one for the state, and one for each district. */
+async function writeRules(transaction: Transaction, rules: RuleRows): Promise<void> {
+  await transaction.run('DELETE FROM location_rule');
+  for (const { area_id, rule, change_seq } of rules.values()) {
+    await transaction.run(
+      'INSERT INTO location_rule (area_id, rule, change_seq) VALUES (?, ?, ?)',
+      area_id,
+      rule,
+      change_seq,
+    );
+  }
+}
 
 async function read({ database, structure }: DefinitionParts['member']): Promise<State> {
   const rows = await database.all<Told>(
@@ -126,40 +149,44 @@ async function read({ database, structure }: DefinitionParts['member']): Promise
   const rules =
     structure < WITH_RULES
       ? []
-      : await database.all<RuleRow>('SELECT area_id, rule FROM location_rule');
+      : await database.all<RuleRow>('SELECT area_id, rule, change_seq FROM location_rule');
   return {
     versions: new Map(byNumber(rows)),
-    rules: new Map(byPlace(rules)),
+    rules: byPlace(rules),
     marker: state?.marker ?? 0,
     inTestGroup: state?.test_group === 1,
   };
 }
 
-function holding(first: State, keep: ((page: FormsPage) => Promise<void>) | null): HeldDefinitions {
+/** Puts a page on the storage, and with it the rules as they are then. */
+type Keep = (page: FormsPage, rules: RuleRows) => Promise<void>;
+
+function holding(first: State, keep: Keep | null): HeldDefinitions {
   let state = first;
   return {
     versions: () =>
       [...state.versions.values()].filter((one) => one.status !== 'testing' || state.inTestGroup),
     get: (versionNo) => state.versions.get(versionNo) ?? null,
-    locationRules: () => state.rules,
+    locationRules: () => new Map([...state.rules].map(([area, { rule }]) => [area, rule])),
     marker: () => state.marker,
     inTestGroup: () => state.inTestGroup,
     canKeep: keep !== null,
 
-    async apply(page) {
+    async apply(page, since) {
       if (keep === null) throw new Error('There is no place for a version of the form.');
-      const { marker, test_group: inTestGroup, versions, location_rules: rules } = page;
+      const { marker, test_group: inTestGroup, versions } = page;
+      const rules = rulesWith(state.rules, page, since);
       const isNews =
-        versions.length + rules.length > 0 ||
+        versions.length + page.location_rules.length > 0 ||
+        rules.size < state.rules.size ||
         marker !== state.marker ||
         inTestGroup !== state.inTestGroup;
       if (!isNews) return;
       // Only what is on the storage is ever used.
-      await keep(page);
+      await keep(page, rules);
       state = {
-        ...{ marker, inTestGroup },
+        ...{ marker, inTestGroup, rules },
         versions: new Map([...state.versions, ...byNumber(versions)]),
-        rules: new Map([...state.rules, ...byPlace(rules)]),
       };
     },
   };
@@ -194,8 +221,8 @@ export async function openDefinitions(parts: DefinitionParts): Promise<HeldDefin
     state = { ...state, versions };
   }
 
-  return holding(state, async (page) => {
-    const { versions, location_rules: rules, marker, test_group: inTestGroup } = page;
+  return holding(state, async (page, rules) => {
+    const { versions, marker, test_group: inTestGroup } = page;
     for (const { version_no, definition_text, definition_hash } of versions) {
       const hash = await hashOf(sha256, new TextEncoder().encode(definition_text));
       if (hash !== definition_hash) {
@@ -209,7 +236,7 @@ export async function openDefinitions(parts: DefinitionParts): Promise<HeldDefin
       }
       // Without a place for them they are used until the app is closed. The step that makes the
       // place has them sent again.
-      if (structure >= WITH_RULES) for (const rule of rules) await writeRule(transaction, rule);
+      if (structure >= WITH_RULES) await writeRules(transaction, rules);
       await transaction.run(
         'UPDATE form_state SET marker = ?, test_group = ?',
         marker,

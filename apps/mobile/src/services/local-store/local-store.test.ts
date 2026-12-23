@@ -231,7 +231,7 @@ describe('the versions of the form', () => {
     const server = new FakeForms();
     server.load(2);
     server.testers.add(ANNA);
-    await store.forms().apply(pageOf(server, ANNA, 0));
+    await store.forms().apply(pageOf(server, ANNA, 0), 0);
     const annas = { versions: [1, 2], marker: 3 };
     expect(heldIn(store)).toEqual(annas);
 

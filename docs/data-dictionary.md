@@ -963,13 +963,13 @@ One row: how far the phone has asked for the versions of the form (S10).
 
 ### Phone: `location_rule`
 
-Whether phones look for their location while a form is open, as the server last said it (S15). A row changes only in the transaction of the page that brought it. A district without a row goes by the state's, and where the state has none too, the phone tries.
+Whether phones look for their location while a form is open, as the server last said it (S15). A row changes only in the transaction of the page that brought it. A phone that begins again from marker 0 is told of every rule there is: a row that no page has named goes with the last page, and holds until then. A district without a row goes by the state's, and where the state has none too, the phone tries.
 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `area_id` | text | no | Primary key. The ID of a district, or of the state |
 | `rule` | text | no | `off`, `try` or `required`. A rule that the build does not know is kept, and works like `try` |
-| `change_seq` | integer | no | The number of the server's last change to it |
+| `change_seq` | integer | no | The number of the server's last change to it. 0 while the phone has begun again and no page has named it yet |
 
 ### Phone: `household_key`
 
