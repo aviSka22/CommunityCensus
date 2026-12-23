@@ -85,6 +85,16 @@ def test_what_is_told_of_a_household(sync_world: SyncWorld) -> None:
     assert items[unread_id] == nothing | {"record_id": unread_id, "status": "held"}
 
 
+def test_a_clock_in_the_last_hours_of_the_calendar_breaks_no_page(sync_world: SyncWorld) -> None:
+    """India is ahead of it, and has no day left. The household was stored like any other."""
+    phone = sync_world.senders[0]
+    (last, ordinary) = store(phone, ["9999-12-31T23:59:59Z", "2027-03-08T06:00:00Z"])
+    first = ask(sync_world, phone, limit=1)
+    second = ask(sync_world, phone, limit=1, cursor=first["next_cursor"])
+    told = [(item["record_id"], item["collected_on"]) for item in first["items"] + second["items"]]
+    assert told == [(last, "9999-12-31"), (ordinary, "2027-03-08")]
+
+
 def test_a_household_that_cannot_be_read_stands_where_it_came_in(sync_world: SyncWorld) -> None:
     """Nobody knows when it was collected, and paging needs a place for it."""
     phone = sync_world.senders[0]
