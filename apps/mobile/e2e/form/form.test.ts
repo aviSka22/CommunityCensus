@@ -34,12 +34,13 @@ import {
   type Household,
 } from './household';
 import { around, fateOf, FIRST_AIM, steer, type Aim } from './kills';
+import { placeStep } from './place-step';
 import { filledIn, flagsIn, heldIn, measuredIn, middleOf, timingIn } from './said';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const twenty = twentyIn(ROOT);
 const TEXTS = textsIn(ROOT);
-const nameOf = (id: string) => `name of ${id}`;
+const NAMES = { nameOf: (id: string) => `name of ${id}`, typedFor: (id: string) => `typed ${id}` };
 const filesOf = (flows: readonly Flow[]) => flows.map(({ file }) => file.replace('.yaml', ''));
 const NAMED: Readonly<Record<string, string>> = {
   card: 'name',
@@ -75,7 +76,6 @@ function mustAnswer({ answers, people }: Household) {
 
 describe('a household through the screens', () => {
   const [first, second] = twenty;
-  if (first === undefined || second === undefined) throw new Error('no fixture');
 
   it('gives every answer of the fixture, once, in the order of the page', () => {
     const asked = VERSION_1.questions.filter((one) => pageOf(one) === 'household');
@@ -84,7 +84,7 @@ describe('a household through the screens', () => {
     );
     expect(QUESTIONS).toEqual(mandatoryFirst);
     for (const one of twenty) {
-      const flows = throughTheForm(one, undefined, 1, nameOf);
+      const flows = throughTheForm(one, undefined, 1, NAMES);
       const given = Object.entries(one.answers).filter(([, answer]) => answer !== null);
       const consent = ['consent_count', 'consent_contact'];
       const [card = {}] = one.people;
@@ -100,7 +100,7 @@ describe('a household through the screens', () => {
     for (const one of twenty) {
       expect(one.people).toHaveLength(1);
       const { age } = one.people[0]?.['birth'] as { readonly age: number };
-      const flows = throughTheForm(one, undefined, 1, nameOf);
+      const flows = throughTheForm(one, undefined, 1, NAMES);
       expect(flows).toContainEqual(flow('type', { FIELD: 'age', TEXT: `${age}` }));
       mustAnswer(one);
     }
@@ -116,7 +116,7 @@ describe('a household through the screens', () => {
     (name) => {
       const family = familyIn(ROOT, name);
       mustAnswer(family);
-      const flows = throughTheForm(family, undefined, 1, nameOf);
+      const flows = throughTheForm(family, undefined, 1, NAMES);
       const cards = flows.filter(({ file }) => file === 'card.yaml');
       const others = family.people.slice(1);
       expect(cards).toEqual(
@@ -144,18 +144,23 @@ describe('a household through the screens', () => {
     expect(asPattern('A (b) + c?')).toBe('A .b. . c.');
     expect(() => TEXTS.text('no.such.text', 'en')).toThrow(/no.such.text/);
     expect(() => TEXTS.nameOf('no such place')).toThrow(/no such place/);
+    const { place } = twenty[0];
+    expect(TEXTS.nameOf(place.village_id)).toBe('Havalagiri|ಹವಳಗಿರಿ');
+    expect(TEXTS.typedFor(place.hobli_id, 'en')).toBe('Sample Parijata');
   });
 
   it('chooses the place on a new phone, and then only what is another', () => {
     const { place } = first;
     const moved = { ...place, village_id: 'another' };
-    const flowsWith = (before?: typeof place) => throughTheForm(second, before, 2, nameOf);
-    expect(filesOf(flowsWith())).toContain('place-new');
+    const flowsWith = (before?: typeof place) => throughTheForm(second, before, 2, NAMES);
+    expect(flowsWith()).toContainEqual(flow('place-new', levelsOf(place, NAMES)));
     expect(filesOf(flowsWith(place)).slice(0, 3)).toEqual(['agree', 'place-kept', 'go-on']);
     const [, kept, changed] = flowsWith(moved);
     expect(kept).toEqual(flow('place-kept', { NAME: 'name of another' }));
+    const { village_id: VILLAGE, hobli_id: hobli } = place;
+    const named = { TYPED: `typed ${VILLAGE}`, NAME: `name of ${VILLAGE}` };
     expect(changed).toEqual(
-      flow('place-change', { VILLAGE: place.village_id, NAME: nameOf(place.village_id) }),
+      flow('place-change', { VILLAGE, ...named, HOBLI_NAME: `name of ${hobli}` }),
     );
   });
 
@@ -169,11 +174,12 @@ describe('a household through the screens', () => {
     };
     const all = [
       flow('decline', { COUNT: '1' }),
-      flow('refuse', levelsOf(first.place)),
+      flow('refuse', levelsOf(first.place, TEXTS)),
       flow('holds', { COUNT: '1' }),
       ...enrol(familyIn(ROOT, 'family-of-five'), 1, setting, TEXTS),
       ...checksOnScreen(checked, 2, setting, TEXTS),
-      ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, nameOf)),
+      ...placeStep([first, second], 2, setting, TEXTS),
+      ...twenty.flatMap((one, at) => throughTheForm(one, twenty[at - 1]?.place, at + 1, NAMES)),
     ];
     for (const { file, env } of all) {
       const asked = [...texts(file).matchAll(/\$\{(\w+)\}/g)].map(([, name]) => name);
@@ -330,10 +336,13 @@ describe('the driver, with a phone that is played', () => {
       /- enrol-five \(\d+ s\): .* in kn and in en without a network, .*; 22 held/,
     );
     expect(summary).toMatch(/- checks-on-screen \(\d+ s\): .* 3 soft checks passed with one tap/);
+    expect(summary).toMatch(
+      /- place-step \(\d+ s\): in kn and in en the place of the last .*hobli/,
+    );
     // Counted from a new start of the app: the twenty of the first flow are not among them.
     expect(summary).toMatch(/- measure-form \(\d+ s\): .* entered a family of five 10 times/);
     expect(summary).toContain('| add_household | 10 | 412 |\n| step | 40 | 95 |\n| save | 10 |');
-    expect(summary).toMatch(/- decline \(\d+ s\): nothing stored, 34 held before and after/);
+    expect(summary).toMatch(/- decline \(\d+ s\): nothing stored, 38 held before and after/);
     expect(summary).toMatch(
       /- double-tap-save \(\d+ s\): 3 pairs .* \(the slowest 84 ms\), .* 0 slower pairs/,
     );
@@ -349,7 +358,7 @@ describe('the driver, with a phone that is played', () => {
     expect(told.slice(0, restart).at(-1)).toMatch(/^cat/);
     expect(told.slice(0, restart).at(-2)).toBe('am force-stop org.example.app');
     expect(told.slice(restart)).toContain('maestro holds 20');
-    expect(started(told, 'save')).toHaveLength(22);
+    expect(started(told, 'save')).toHaveLength(26);
     // Maestro is ended after half an hour, and twenty households take as long.
     const runs = [1, 2].map((one) =>
       readFileSync(path.join(folder, 'out', `core-form-offline-20-${one}.yaml`), 'utf8'),
@@ -418,6 +427,8 @@ describe('the driver, with a phone that is played', () => {
     ['enrol-five', 'nothing is preset', /FAILED: Command failed/],
     ['enrol-five-small', 'nothing is preset', /FAILED: Command failed/],
     ['checks-on-screen', 'a flag is missing', /FAILED: the saved bytes say: head_under_18, same/],
+    ['place-step', 'no hobli comes', /FAILED: Command failed/],
+    ['place-step', 'half a place is saved', /FAILED: Command failed/],
     ['measure-form', 'measuring stops', /FAILED: entered: 3 of 10/],
     ['decline', 'stores a no', /FAILED: 1 held, 1 verified, drafts: none; not 0/],
     ['double-tap-save', 'two records', /FAILED: 2 held, 2 verified, drafts: none; not 1/],

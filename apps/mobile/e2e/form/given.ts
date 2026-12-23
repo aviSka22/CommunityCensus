@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import type { Texts } from './enrol.ts';
 import type { Household } from './household.ts';
@@ -16,11 +17,22 @@ interface InBoth {
 const reader = (root: string) => (file: string) =>
   JSON.parse(readFileSync(path.join(root, file), 'utf8')) as unknown;
 
+type Twenty = readonly [Household, Household, ...Household[]];
 export const twentyIn = (root: string) =>
-  reader(root)('tools/synthetic/phase1-households-20.json') as readonly Household[];
+  reader(root)('tools/synthetic/phase1-households-20.json') as Twenty;
 /** `family-of-five` and the others beside it (`tools/synthetic/families.py`). */
 export const familyIn = (root: string, name: string) =>
   reader(root)(`tools/synthetic/${name}.json`) as Household;
+
+/** The two names of a place of the list that `build-bundle` gave to the app of this checkout. */
+function namesIn(root: string): (id: string) => InBoth | undefined {
+  const file = path.join(root, 'apps/mobile/assets/places/places.db');
+  const list = new DatabaseSync(file, { readOnly: true });
+  const find = list.prepare(
+    "SELECT name_kn AS kn, name_en AS en FROM place WHERE id = unhex(?, '-')",
+  );
+  return (id) => find.get(id) as InBoth | undefined;
+}
 
 export function textsIn(root: string): Texts {
   const read = reader(root);
@@ -31,11 +43,9 @@ export function textsIn(root: string): Texts {
   const { questions } = read('data/reference/forms/form-v0001.json') as {
     readonly questions: readonly { readonly code: string; readonly label: InBoth }[];
   };
-  const places = read('apps/mobile/src/services/places/fixed-places.json') as readonly ({
-    readonly id: string;
-  } & InBoth)[];
+  const placeOf = namesIn(root);
   /** Without its text a flow would look for the word "undefined". */
-  const there = (what: string, found: string | undefined): string => {
+  const there = <Found>(what: string, found: Found | undefined): Found => {
     if (found === undefined) throw new Error(`there is no ${what}`);
     return found;
   };
@@ -44,8 +54,9 @@ export function textsIn(root: string): Texts {
     label: (code, language) =>
       there(code, questions.find((one) => one.code === code)?.label[language]),
     nameOf(id) {
-      const place = places.find((one) => one.id === id);
-      return there(id, place && `${place.en}|${place.kn}`);
+      const { en, kn } = there(id, placeOf(id));
+      return `${en}|${kn}`;
     },
+    typedFor: (id, language) => there(id, placeOf(id))[language],
   };
 }

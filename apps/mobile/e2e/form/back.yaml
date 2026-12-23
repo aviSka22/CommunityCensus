@@ -1,0 +1,9 @@
+# Back, to the page PAGE of the form.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'step-${PAGE}'
+    timeout: 10000

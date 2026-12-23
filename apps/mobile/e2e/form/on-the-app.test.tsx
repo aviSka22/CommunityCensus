@@ -8,9 +8,10 @@ import path from 'node:path';
 
 import { ANNA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { loadPages, running, signInOn } from '@/dev/whole-app';
+import { listOfApp, loadPages, running, signInOn } from '@/dev/whole-app';
 import { contentOf } from '@/services/collection/testing';
 import { FakeForms } from '@/services/form-engine/definitions/testing';
+import { FakePlaces } from '@/services/places/testing';
 import type { RecordContent } from '@/services/record-store/types';
 
 import { phoneWithTheApp } from '../on-the-app';
@@ -19,11 +20,13 @@ import { playerOn, type Env } from '../player';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
 import { familyIn, textsIn, twentyIn } from './given';
 import { flow, levelsOf, throughTheForm, type Flow, type Household } from './household';
+import { ELSEWHERE, placeStep } from './place-step';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 jest.mock('@/dev/form-preview/form-files');
@@ -37,7 +40,7 @@ jest.mock('@/dev/self-check/toolchain/checks', () => ({
 const ROOT = path.join(__dirname, '../../../..');
 const TEXTS = textsIn(ROOT);
 const TWENTY = twentyIn(ROOT);
-const [ONE, TWO] = TWENTY as [Household, Household];
+const [ONE, TWO] = TWENTY;
 const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const offline = { isOffline: true } as const;
 
@@ -98,13 +101,13 @@ it('enter households one after another, each as its fixture says', async () => {
   };
   await run([
     flow('offline'),
-    ...throughTheForm(ONE, undefined, 1, TEXTS.nameOf),
-    ...throughTheForm(moved, ONE.place, 2, TEXTS.nameOf),
+    ...throughTheForm(ONE, undefined, 1, TEXTS),
+    ...throughTheForm(moved, ONE.place, 2, TEXTS),
   ]);
   const [first, second] = await saved();
   mustSay(first, ONE);
   mustSay(second, moved);
-  const declining = flow('decline', { COUNT: '2', ...levelsOf(ONE.place) });
+  const declining = flow('decline', { COUNT: '2', ...levelsOf(ONE.place, TEXTS) });
   await run([flow('holds', { COUNT: '2' }), declining]);
   expect(await saved()).toHaveLength(2);
 }, 120_000);
@@ -158,12 +161,52 @@ it('are stopped by each hard check, and pass the soft ones with one tap', async 
   ]);
 }, 180_000);
 
+it('go on with no place that is half chosen, and find a village by its name', async () => {
+  const { played, run, saved, pictures } = await begin();
+  played.airplane(true);
+  for (const [at, language] of (['kn', 'en'] as const).entries()) {
+    await run(placeStep([ONE, TWO], 2 * (at + 1), { language, ...offline }, TEXTS));
+  }
+  const households = await saved();
+  const moved = { ...TWO, place: ELSEWHERE };
+  expect(households).toHaveLength(4);
+  for (const [at, one] of [ONE, moved, ONE, moved].entries()) mustSay(households[at], one);
+  const thrice = (language: string) =>
+    ['taluk', 'village', 'taluk'].map((level) => `stopped-place-${level}-${language}`);
+  expect(pictures).toEqual([...thrice('kn'), ...thrice('en')]);
+}, 180_000);
+
+it('bring a new, a renamed and a retired village with one opening, and ask again where the household lives', async () => {
+  const server = new FakePlaces(listOfApp());
+  server.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
+  const phone = new Phone();
+  const { run, pictures } = await begin(phone);
+  phone.reference.places = server;
+  await run([flow('../places/begun')]);
+  const [renamed, retired] = [server.named('Bellipura'), server.named('Kogilekoppa')];
+  // What `tools/synthetic/places --next` changes in this taluk, for the small list of this app.
+  server.load([
+    { id: renamed.id, name_en: 'Muttinapura', name_kn: 'ಮುತ್ತಿನಪುರ' },
+    { id: retired.id, status: 'retired' },
+    {
+      ...renamed,
+      id: '59226e32-1c5a-427d-b4e2-a1feab9b41ab',
+      ...{ name_en: 'Navilukatte', name_kn: 'ನವಿಲುಕಟ್ಟೆ' },
+    },
+  ]);
+  await run([flow('../places/held', { VERSION: '2' }), flow('../places/changed')]);
+  expect(pictures).toEqual(['places-version', 'place-update']);
+  const [draft, ...others] = (await running.store.records()?.listDrafts()) ?? [];
+  expect(others).toEqual([]);
+  expect(draft).toMatchObject({ place: { village_id: '59226e32-1c5a-427d-b4e2-a1feab9b41ab' } });
+}, 120_000);
+
 it('keep the version that a form was begun on, and take the new one for the next', async () => {
   const phone = new Phone();
   const forms = new FakeForms();
   forms.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
   const { run, saved } = await begin(phone);
-  phone.reference = forms;
+  phone.reference.forms = forms;
   await run([flow('../form-versions/begun')]);
   forms.load(
     2,

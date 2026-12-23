@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The flows of the form on the running phone, with a test build on it and a member signed in:
 # twenty households without a network, a family of five in both languages, what the form refuses or
-# asks about, a family that declines, double taps on Save, and kills while a record is saved. What
-# they check is in apps/mobile/e2e/form/run.ts.
+# asks about, a place that is half chosen, a family that declines, double taps on Save, and kills
+# while a record is saved. What they check is in apps/mobile/e2e/form/run.ts.
 #
 #   tools/phone/form-flows org.example.communitycensus.preview out/android/form
 #   tools/phone/form-flows org.example.communitycensus.preview out/android/form kill-during-save

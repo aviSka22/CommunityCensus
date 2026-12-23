@@ -75,20 +75,34 @@ export type Manner = (code: string, answering: readonly Flow[], card?: Card) => 
 /** To enter a household is only to answer. */
 const onlyAnswering: Manner = (_code, answering) => answering;
 
-/** The first household chooses each level. After that the last place stands there already. */
-function placeFlows(place: Place, before: Place | undefined, nameOf: (id: string) => string) {
-  const village = place.village_id;
-  if (before === undefined) return [flow('place-new', levelsOf(place))];
-  const kept = flow('place-kept', { NAME: nameOf(before.village_id) });
-  if (village === before.village_id) return [kept];
-  return [kept, flow('place-change', { VILLAGE: village, NAME: nameOf(village) })];
+export type Language = 'kn' | 'en';
+/** What the places are called. */
+export interface PlaceNames {
+  /** In either language, as a pattern. */
+  nameOf(id: string): string;
+  /** In one of them, to be typed. */
+  typedFor(id: string, language: Language): string;
 }
-export const levelsOf = (place: Place) => ({
+/** A village by its name in the list of a taluk, and what it lies in. */
+export const villageOf = (place: Place, names: PlaceNames, language: Language = 'kn') => ({
+  VILLAGE: place.village_id,
+  TYPED: names.typedFor(place.village_id, language),
+  NAME: names.nameOf(place.village_id),
+  HOBLI_NAME: names.nameOf(place.hobli_id),
+});
+/** The same from the district down. The hobli is chosen by nobody: the village brings it. */
+export const levelsOf = (place: Place, names: PlaceNames, language?: Language) => ({
   DISTRICT: place.district_id,
   TALUK: place.taluk_id,
-  HOBLI: place.hobli_id,
-  VILLAGE: place.village_id,
+  ...villageOf(place, names, language),
 });
+/** The first household chooses from every list. After that the last place stands there already. */
+function placeFlows(place: Place, before: Place | undefined, names: PlaceNames) {
+  if (before === undefined) return [flow('place-new', levelsOf(place, names))];
+  const kept = flow('place-kept', { NAME: names.nameOf(before.village_id) });
+  if (place.village_id === before.village_id) return [kept];
+  return [kept, flow('place-change', villageOf(place, names))];
+}
 
 export function answerFlow(code: string, answer: string | Birth): Flow {
   if (typeof answer !== 'string') return birthFlow(answer);
@@ -148,10 +162,10 @@ export const throughTheForm = (
   household: Household,
   before: Place | undefined,
   count: number,
-  nameOf: (id: string) => string,
+  names: PlaceNames,
 ): readonly Flow[] => [
   agree(household),
-  ...placeFlows(household.place, before, nameOf),
+  ...placeFlows(household.place, before, names),
   ...upToReview(household),
   flow('save', { COUNT: `${count}` }),
 ];

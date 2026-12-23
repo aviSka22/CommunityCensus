@@ -24,6 +24,9 @@ const FLOWS = {
     return `${phone.records}` === COUNT || fault === 'stores a no';
   },
   preset: () => fault !== 'nothing is preset',
+  'place-stands': () => fault !== 'no hobli comes',
+  stopped: ({ FIELD, BUTTON }) =>
+    fault !== 'half a place is saved' || FIELD !== 'place-taluk' || BUTTON !== 'save',
   enrolled: ({ COUNT }) => {
     save();
     return `${phone.records}` === COUNT;
