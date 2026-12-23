@@ -148,6 +148,12 @@ const ANSWER_TYPES: Readonly<Record<QuestionType, AnswerType>> = {
 export const readAnswer = (question: Question, given: Answer | undefined, around: Around): Read =>
   ANSWER_TYPES[question.type].read(given ?? null, around);
 
+/** A mobile number as a record holds it, or null for what is not one, or not one yet. */
+export function mobileIn(given: Answer | undefined): string | null {
+  const { answer, wrong } = ANSWER_TYPES.mobile.read(given ?? null, { today: '', persons: [] });
+  return wrong === null && typeof answer === 'string' ? answer : null;
+}
+
 /** Every option of a question, the retired ones too. */
 export const optionsOf = (definition: FormDefinition, question: Question): readonly Option[] =>
   ANSWER_TYPES[question.type].options?.(definition, question) ?? [];

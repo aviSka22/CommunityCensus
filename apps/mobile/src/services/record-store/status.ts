@@ -9,6 +9,9 @@ export interface Status {
   lastPlace(): Promise<Place | null>;
   /** The sub-community that the household saved last gave, by its code. */
   lastSubCommunity(): Promise<string | null>;
+  /** The day in India on which the server had no answer left for "already counted?" (S15). */
+  onlineStopDay(): Promise<string | null>;
+  stopOnlineChecks(day: string): Promise<void>;
 }
 
 /** Of an open draft that was worked on after the last Save. The rows of `record` are in its order. */
@@ -43,5 +46,8 @@ export async function openStatus(
       return place === null ? null : (JSON.parse(place) as Place);
     },
     lastSubCommunity: () => readStatus(member.database, 'last_sub_community'),
+    onlineStopDay: () => readStatus(member.database, 'already_counted_stop_day'),
+    stopOnlineChecks: (day) =>
+      write((transaction) => writeStatus(transaction, 'already_counted_stop_day', day)),
   };
 }

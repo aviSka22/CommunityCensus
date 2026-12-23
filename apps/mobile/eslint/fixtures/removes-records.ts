@@ -7,6 +7,8 @@ export const changesPlaces = [
   'DELETE FROM alias_staging',
   'INSERT OR REPLACE INTO place_alias VALUES (?)',
 ];
+// Allowed in the one file that keeps what households are compared by, and nowhere else.
+export const removesKey = 'DELETE FROM household_key WHERE record_id = ?';
 // These four are allowed, every one after them is not.
 export const allowed = (columns: string) => [
   "UPDATE record SET state = 'saved' WHERE id = ?",

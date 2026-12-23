@@ -56,6 +56,23 @@ export interface DraftLocation {
 
 export type YesOrNo = 'yes' | 'no';
 
+/**
+ * What the server said when it was asked whether a family with this number is counted already: no,
+ * or yes with the taluk and the day in India on which that was (master plan Part 7).
+ */
+export interface OnlineCheck {
+  readonly mobile: string;
+  readonly counted: boolean;
+  /** Its names are null where the server does not know them. */
+  readonly taluk: {
+    readonly id: string;
+    readonly names: { readonly kn: string; readonly en: string } | null;
+  } | null;
+  readonly date: string | null;
+  /** The day in India on which it was asked. Another day may have another answer. */
+  readonly day: string;
+}
+
 /** What one revision of a household says: byte format 1, before it is written down. */
 export interface RecordContent {
   readonly format: 1;
@@ -113,6 +130,8 @@ export interface Draft extends DraftContent {
   readonly place: Place | null;
   /** Null until the phone was to look, and for a family that is met somewhere else. */
   readonly location: DraftLocation | null;
+  /** The last answer of the server about a number of this household, or null while there is none. */
+  readonly onlineCheck: OnlineCheck | null;
   /** The answer to the first question of all, "Where are you meeting this family?" (PA-39). */
   readonly atHome: YesOrNo | null;
   /** The time of the first answer to the notice. */
@@ -171,6 +190,21 @@ export type VerifiedReceipt = Receipt & { readonly [passed]: true };
 /** What Save gives back: the same however often it is asked. */
 export interface Saved extends Revision {
   readonly reference: string;
+}
+
+/** Another household of this member on this phone, that may be the same family (S15). */
+export interface Match {
+  readonly recordId: string;
+  readonly kind: 'draft' | 'record';
+  /** `mobile` also where the name of the head is the same. */
+  readonly because: 'mobile' | 'name';
+  readonly headName: string | null;
+  readonly mobile: string | null;
+  readonly villageId: string | null;
+  /** Null for a draft. */
+  readonly reference: string | null;
+  /** When it was saved last, or begun. */
+  readonly savedAt: string;
 }
 
 /** What a list shows of a saved household without reading its bytes. */

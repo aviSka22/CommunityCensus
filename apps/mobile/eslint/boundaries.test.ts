@@ -4,6 +4,7 @@ import { rulesBroken } from './lint-fixture';
 describe('import rules', () => {
   it.each([
     ...['record-store', 'sync/engine', 'form-engine', 'text', 'reference', 'places', 'location'],
+    'duplicates',
   ])('refuses React Native in the service %s', (service) => {
     expect(
       rulesBroken('headless-imports-react-native.ts', `src/services/${service}/example.ts`),
