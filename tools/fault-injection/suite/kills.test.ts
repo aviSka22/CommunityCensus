@@ -50,11 +50,13 @@ const RUN = join(import.meta.dirname, '../runner/killed-run.ts');
 async function runApart({ folder }: TestPhone, kill?: Kill): Promise<Ended> {
   const given = [folder.folder, JSON.stringify(Object.fromEntries(folder.keys))];
   if (kill !== undefined && 'before' in kill) given.push(String(kill.before));
-  const child = spawn(process.execPath, [...process.execArgv, RUN, ...given], {
+  // It is an app and no test: what goes wrong in it stands in the log and in its exit code.
+  const flags = process.execArgv.filter((flag) => !flag.startsWith('--test'));
+  const child = spawn(process.execPath, [...flags, RUN, ...given], {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const ended = new Promise<string | null>((resolve) =>
-    child.once('close', (_code, signal) => resolve(signal)),
+  const ended = new Promise<{ code: number | null; signal: string | null }>((resolve) =>
+    child.once('close', (code, signal) => resolve({ code, signal })),
   );
   const began: Record<string, number> = {};
   let within: Part | null = null;
@@ -68,8 +70,11 @@ async function runApart({ folder }: TestPhone, kill?: Kill): Promise<Ended> {
       void wait(kill.after).then(() => child.kill('SIGKILL'));
     }
   });
-  const isKilled = (await ended) === 'SIGKILL';
-  assert.ok(isKilled || began['done'] !== undefined, 'The app ended by itself before its time.');
+  const { code, signal } = await ended;
+  // A machine that is short of memory ends one too, and that is no kill of this test.
+  const isKilled = kill !== undefined && signal === 'SIGKILL';
+  const how = `code ${code}, signal ${signal}, after ${Object.keys(began).join(', ') || 'nothing'}`;
+  assert.ok(isKilled || began['done'] !== undefined, `The app ended before its time: ${how}.`);
   return { began, within, statements };
 }
 
