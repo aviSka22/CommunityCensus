@@ -1,4 +1,4 @@
-"""What a receipt says, how it is signed, and the command that makes a key pair."""
+"""What the server signs and in which words, and the command that makes a key pair."""
 
 import base64
 import json
@@ -16,7 +16,15 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import SecretStr
 
 from app.core.receipt_key import key_id_of, public_half, receipt_key
-from app.modules.sync.receipts import Receipt, ReceiptSigner, signed_text
+from app.modules.sync.receipts import (
+    HeldRecord,
+    Receipt,
+    ReceiptSigner,
+    held_text,
+    resend_text,
+    secured_text,
+    signed_text,
+)
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
 
 ROOT = Path(__file__).parents[3]
@@ -76,6 +84,66 @@ def test_the_signed_text_is_written_as_it_always_was() -> None:
         "2027-03-08T05:46:09.000000Z\n"
         "21fe31dfa154a261"
     )
+
+
+def test_the_texts_of_a_checkin_are_written_as_they_always_were() -> None:
+    """The phones of the whole census read these too."""
+    key_id = "21fe31dfa154a261"
+    other = uuid.UUID("0E6C2D15-93F1-4B7E-8C55-4A1D7E0B9F26")
+    assert secured_text(
+        secured_up_to=1042, ledger_epoch=2, source="offsite", published_at=AT, key_id=key_id
+    ) == ("census-secured-v1\n1042\n2\noffsite\n2027-03-08T05:46:09.000000Z\n21fe31dfa154a261")
+    assert resend_text(ledger_epoch=2, floor=700, issued_at=AT, key_id=key_id) == (
+        "census-resend-v1\n2\n700\n2027-03-08T05:46:09.000000Z\n21fe31dfa154a261"
+    )
+    records = [HeldRecord(other, HASH), HeldRecord(RECORD, HASH)]
+    assert held_text(server_time=AT, records=records, key_id=key_id) == (
+        "census-held-v1\n"
+        "2027-03-08T05:46:09.000000Z\n"
+        f"0e6c2d15-93f1-4b7e-8c55-4a1d7e0b9f26 {HASH}\n"
+        f"3f2a9c1e-7b54-4d0a-9e61-0c8d5b7a2f43 {HASH}\n"
+        "21fe31dfa154a261"
+    )
+    assert held_text(server_time=AT, records=[], key_id=key_id) == (
+        "census-held-v1\n2027-03-08T05:46:09.000000Z\n21fe31dfa154a261"
+    )
+
+
+def test_a_held_list_stands_in_the_order_of_its_ids() -> None:
+    """Whoever puts it together, and in whichever order the database gave the rows."""
+    signer = ReceiptSigner(SETTING)
+    records = [HeldRecord(uuid.UUID(int=number << 120), HASH) for number in range(255)]
+    listed = signer.held(server_time=AT, records=records)
+    assert signer.held(server_time=AT, records=reversed(records)) == listed
+    names = [str(one.record_id) for one in listed.records]
+    assert names == sorted(names)
+    assert len(names) == 255
+
+
+def test_the_server_knows_its_own_receipt_from_what_a_phone_says() -> None:
+    signer = ReceiptSigner(SETTING)
+    receipt = a_receipt(signer)
+    assert signer.gave(receipt)
+    # The same moment in another zone is the same receipt.
+    assert signer.gave(replace(receipt, server_time=AT.astimezone(UTC)))
+    another = ReceiptSigner(SecretStr(base64.b64encode(secrets.token_bytes(32)).decode()))
+    for other in (
+        replace(receipt, record_id=uuid.uuid4()),
+        replace(receipt, rev=3),
+        replace(receipt, payload_hash=HASH[::-1]),
+        replace(receipt, ledger_no=1043),
+        replace(receipt, ledger_epoch=2),
+        replace(receipt, server_time=AT + timedelta(microseconds=1)),
+        replace(receipt, signature=""),
+        replace(receipt, signature="no base64 at all!"),
+        replace(receipt, signature="ಸಹಿ"),
+        # A true receipt of another key, under its own name and under this one.
+        a_receipt(another),
+        replace(a_receipt(another), key_id=signer.key_id),
+        # A signature of this key, but for another kind of text.
+        replace(receipt, signature=signer.held(server_time=AT, records=[]).signature),
+    ):
+        assert not signer.gave(other)
 
 
 def test_a_receipt_is_good_for_what_it_says_and_for_nothing_else() -> None:
