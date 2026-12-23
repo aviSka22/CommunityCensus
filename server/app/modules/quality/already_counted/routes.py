@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.areas import names
 from app.core.errors import ErrorResponse
-from app.core.instants import INDIAN_TIME
+from app.core.instants import indian_day
 from app.core.routes import Db, declare, gated_router
 from app.modules.quality.already_counted.service import Question, answer
 
@@ -94,6 +94,6 @@ def already_counted(request: Request, db: Db, asked: NumberQuestion) -> CountedA
         taluk_id=taluk_id,
         taluk_name_kn=taluk and taluk.kn,
         taluk_name_en=taluk and taluk.en,
-        date=found.earliest.collected_at.astimezone(INDIAN_TIME).date(),
+        date=indian_day(found.earliest.collected_at),
         checks_left=found.checks_left,
     )
