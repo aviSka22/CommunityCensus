@@ -23,7 +23,7 @@ appId: ${APP_ID}
       - runFlow:
           file: ../parts/open.yaml
           env:
-            PAGE: toolchain
+            PAGE: self-check
       - scrollUntilVisible:
           element:
             id: 'check-forms-held'

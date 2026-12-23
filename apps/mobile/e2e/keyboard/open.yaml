@@ -10,11 +10,14 @@ appId: ${APP_ID}
     visible:
       id: 'step-household'
     timeout: 60000
-- runFlow:
-    file: ../form/type.yaml
-    env:
-      CODE: ${CODE}
-      TEXT: ${TEXT}
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: 'field-${CODE}'
+- inputText: ${TEXT}
 - assertNotVisible:
     id: 'question-error'
 - takeScreenshot: 'keyboard-${CODE}'
