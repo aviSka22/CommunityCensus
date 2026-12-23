@@ -111,6 +111,8 @@ export interface Draft extends DraftContent {
   /** The page of the position. */
   readonly step: string;
   readonly place: Place | null;
+  /** Null until the phone was to look, and for a family that is met somewhere else. */
+  readonly location: DraftLocation | null;
   /** The answer to the first question of all, "Where are you meeting this family?" (PA-39). */
   readonly atHome: YesOrNo | null;
   /** The time of the first answer to the notice. */

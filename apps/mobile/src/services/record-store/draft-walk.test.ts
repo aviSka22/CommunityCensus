@@ -7,7 +7,7 @@ import { StorageError } from '@/storage/ports';
 import type { RecordStore } from './store';
 import { ANNA, chance, finalOf, foundIn, NOW, openStoreOn, PLACE } from './testing';
 import { RecordStoreError } from './trouble';
-import type { Answer, Draft, YesOrNo } from './types';
+import type { Answer, Draft, DraftLocation, YesOrNo } from './types';
 
 const PHONES = 20;
 const SEQUENCES = 50;
@@ -97,6 +97,7 @@ const ACTS = {
       persons: [],
       atHome: null,
       place: null,
+      location: null,
       consentAt: null,
       createdAt: at,
       updatedAt: at,
@@ -134,6 +135,17 @@ const ACTS = {
     wrote(now, draft, { persons: draft.persons.filter(({ id }) => id !== person) });
   },
   place: choosePlace,
+  async locate(now: Now) {
+    const draft = anyDraft(now);
+    const reading = { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 34, at: now.at };
+    const location = now.pick<DraftLocation | null>([
+      { rule: 'try', reading, state: 'trying' },
+      { rule: 'required', reading: null, state: 'refused', why: 'entered_later' },
+      null,
+    ]);
+    await now.store.putLocation(draft.recordId, location);
+    wrote(now, draft, { location });
+  },
   async page(now: Now) {
     const draft = anyDraft(now);
     const step = now.pick(PAGES);
@@ -189,7 +201,10 @@ const ACTS = {
 type Name = keyof typeof ACTS;
 
 const OFTEN: readonly Name[] = ['act', 'act', 'act', 'act', 'answer', 'add', 'page'];
-const SELDOM: readonly Name[] = ['remove', 'place', 'note', 'again', 'save', 'decline', 'discard'];
+const SELDOM: readonly Name[] = [
+  ...(['remove', 'place', 'locate', 'note'] as const),
+  ...(['again', 'save', 'decline', 'discard'] as const),
+];
 const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin', 'leave'];
 
 /** What an act may end with: the app was ended, there was no room, or it is refused. */

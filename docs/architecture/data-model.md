@@ -86,7 +86,7 @@ The columns of every table that stands are in the [data dictionary](../data-dict
 
 | Table | Holds |
 | --- | --- |
-| `draft` | One row per unfinished form: IDs, form version, answers, and where it stands, down to the question (S13) |
+| `draft` | One row per unfinished form: IDs, form version, answers, and where it stands, down to the question (S13); what the phone has found of its location, and the server's answer to "already counted?" (S15) |
 | `record` | One row per household: ID, reference, state, flags, hold reason, server status, trim time |
 | `revision` | One row per Save: record ID, revision number, bytes, hash, saved time. Never updated. |
 | `receipt` | Verified receipts, with ledger number and epoch |
@@ -95,7 +95,9 @@ The columns of every table that stands are in the [data dictionary](../data-dict
 | `inbox_item` (S26) | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
 | `phone_status` | Secured marker, epoch, last contact, versions |
 | `form_definition` (S10) | The versions of the form that this phone holds, each with its exact text, its hash, its status and its start |
-| `form_state` (S10) | One row: the marker of the last page of versions that was stored, and whether the member tries out versions before they are published |
+| `form_state` (S10) | One row: the marker of the last page of versions and location rules that was stored, and whether the member tries out versions before they are published |
+| `location_rule` (S15) | Whether phones look for their location, for the state and for each district that has a rule of its own |
+| `household_key` (S15) | By household, the mobile number and the comparison key of the head's name, for the warning that a family stands on this phone already |
 | `place_recent` (S14) | The villages that the member has chosen, for the top of the list when they look for one in that taluk again. A help, never a record |
 
 Reference data (forms, sub-communities) lives in the member's database. Version 1 of the form is part of the app and is put into every file that does not have it, so a form always opens. A page of versions is stored only when every text in it has its hash, in one transaction with the marker, so a fetch that is cut off leaves the last complete set in use. No version is deleted: a form is finished on the version that it was begun on. Practice mode uses its own separate file, and nothing in it is a record.

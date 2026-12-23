@@ -1,6 +1,7 @@
 import type { Answer } from '@/network/client';
+import type { Rules } from '@/services/location/rule';
 import { hashOf } from '@/services/record-store/hash';
-import type { Database, Transaction } from '@/storage/database';
+import type { Transaction } from '@/storage/database';
 import type { OpenMember } from '@/storage/member-files';
 import type { Clock, Sha256 } from '@/storage/ports';
 
@@ -11,6 +12,7 @@ import { BUNDLED } from './bundled';
 /** What the server answers when it is asked for the versions that changed after a marker. */
 export type FormsPage = Answer<'get', '/v1/reference/forms'>;
 type Row = FormsPage['versions'][number] & { readonly fetched_at: string | null };
+type RuleRow = FormsPage['location_rules'][number];
 
 /** The versions of the form that the file of one member holds. */
 export interface HeldDefinitions extends DefinitionStore {
@@ -21,6 +23,11 @@ export interface HeldDefinitions extends DefinitionStore {
   versions(): readonly StoredVersion[];
   /** Any version that is held, for a form that was begun on it. */
   get(versionNo: number): StoredVersion | null;
+  /**
+   * Whether phones look for their location, by the ID of a district or the state. The server sends
+   * these with the versions, and one marker counts the changes of both.
+   */
+  locationRules(): Rules;
   /** The server's number of the last change that is held here. The next question starts from it. */
   marker(): number;
   inTestGroup(): boolean;
@@ -41,12 +48,14 @@ export interface DefinitionParts {
 
 interface State {
   readonly versions: ReadonlyMap<number, StoredVersion>;
+  readonly rules: Rules;
   readonly marker: number;
   readonly inTestGroup: boolean;
 }
 
-/** The first structure with the two tables. */
+/** The first structure with the versions and their marker, and the first with the rules. */
 const STRUCTURE = 3;
+const WITH_RULES = 6;
 
 /** The version that comes with the app, until the server has said when it started. */
 const OF_THE_APP: Row = {
@@ -77,6 +86,8 @@ const versionIn = (row: Told): StoredVersion => ({
 });
 const byNumber = (rows: readonly Told[]) =>
   rows.map((row) => [row.version_no, versionIn(row)] as const);
+const byPlace = (rows: readonly Pick<RuleRow, 'area_id' | 'rule'>[]) =>
+  rows.map(({ area_id, rule }) => [area_id, rule] as const);
 
 /** As it stands now: another status or start takes the place of the one before. */
 const write = (transaction: Transaction, row: Row) =>
@@ -96,15 +107,29 @@ const write = (transaction: Transaction, row: Row) =>
     row.fetched_at,
   );
 
-async function read(database: Database): Promise<State> {
+const writeRule = (transaction: Transaction, { area_id, rule, change_seq }: RuleRow) =>
+  transaction.run(
+    `INSERT INTO location_rule (area_id, rule, change_seq) VALUES (?, ?, ?)
+     ON CONFLICT (area_id) DO UPDATE SET rule = excluded.rule, change_seq = excluded.change_seq`,
+    area_id,
+    rule,
+    change_seq,
+  );
+
+async function read({ database, structure }: DefinitionParts['member']): Promise<State> {
   const rows = await database.all<Told>(
     'SELECT version_no, status, starts_at, definition_text FROM form_definition',
   );
   const [state] = await database.all<{ marker: number; test_group: number }>(
     'SELECT marker, test_group FROM form_state',
   );
+  const rules =
+    structure < WITH_RULES
+      ? []
+      : await database.all<RuleRow>('SELECT area_id, rule FROM location_rule');
   return {
     versions: new Map(byNumber(rows)),
+    rules: new Map(byPlace(rules)),
     marker: state?.marker ?? 0,
     inTestGroup: state?.test_group === 1,
   };
@@ -116,21 +141,25 @@ function holding(first: State, keep: ((page: FormsPage) => Promise<void>) | null
     versions: () =>
       [...state.versions.values()].filter((one) => one.status !== 'testing' || state.inTestGroup),
     get: (versionNo) => state.versions.get(versionNo) ?? null,
+    locationRules: () => state.rules,
     marker: () => state.marker,
     inTestGroup: () => state.inTestGroup,
     canKeep: keep !== null,
 
     async apply(page) {
       if (keep === null) throw new Error('There is no place for a version of the form.');
-      const { marker, test_group: inTestGroup, versions } = page;
+      const { marker, test_group: inTestGroup, versions, location_rules: rules } = page;
       const isNews =
-        versions.length > 0 || marker !== state.marker || inTestGroup !== state.inTestGroup;
+        versions.length + rules.length > 0 ||
+        marker !== state.marker ||
+        inTestGroup !== state.inTestGroup;
       if (!isNews) return;
       // Only what is on the storage is ever used.
       await keep(page);
       state = {
         ...{ marker, inTestGroup },
         versions: new Map([...state.versions, ...byNumber(versions)]),
+        rules: new Map([...state.rules, ...byPlace(rules)]),
       };
     },
   };
@@ -138,7 +167,7 @@ function holding(first: State, keep: ((page: FormsPage) => Promise<void>) | null
 
 /** The form of the app alone, where there is no file that can keep others. */
 export const APP_FORM_ONLY: HeldDefinitions = holding(
-  { versions: new Map(byNumber([OF_THE_APP])), marker: 0, inTestGroup: false },
+  { versions: new Map(byNumber([OF_THE_APP])), rules: new Map(), marker: 0, inTestGroup: false },
   null,
 );
 
@@ -154,7 +183,7 @@ export async function openDefinitions(parts: DefinitionParts): Promise<HeldDefin
 
   let state: State;
   try {
-    state = await read(database);
+    state = await read(member);
   } catch {
     return APP_FORM_ONLY;
   }
@@ -165,7 +194,8 @@ export async function openDefinitions(parts: DefinitionParts): Promise<HeldDefin
     state = { ...state, versions };
   }
 
-  return holding(state, async ({ versions, marker, test_group: inTestGroup }) => {
+  return holding(state, async (page) => {
+    const { versions, location_rules: rules, marker, test_group: inTestGroup } = page;
     for (const { version_no, definition_text, definition_hash } of versions) {
       const hash = await hashOf(sha256, new TextEncoder().encode(definition_text));
       if (hash !== definition_hash) {
@@ -177,6 +207,9 @@ export async function openDefinitions(parts: DefinitionParts): Promise<HeldDefin
       for (const version of versions) {
         await write(transaction, { ...version, fetched_at: fetchedAt });
       }
+      // Without a place for them they are used until the app is closed. The step that makes the
+      // place has them sent again.
+      if (structure >= WITH_RULES) for (const rule of rules) await writeRule(transaction, rule);
       await transaction.run(
         'UPDATE form_state SET marker = ?, test_group = ?',
         marker,

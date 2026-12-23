@@ -4,7 +4,7 @@ import { addDraft, atBeginningOf, draftIn, draftsIn, writeDraft } from './draft-
 import { move } from './moves';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
-import type { Answer, Draft, DraftContent, Place, Position, YesOrNo } from './types';
+import type { Answer, Draft, DraftContent, DraftLocation, Place, Position, YesOrNo } from './types';
 
 /** The unfinished forms. Save closes one (`save.ts`), and `draft-erase.ts` has the other ways out. */
 export interface Drafts {
@@ -23,6 +23,8 @@ export interface Drafts {
   ): Promise<void>;
   /** Null takes it away: another one is only half chosen. */
   putPlace(draftId: string, place: Place | null): Promise<void>;
+  /** What the phone has found so far. A file that could not be changed yet has no place for it. */
+  putLocation(draftId: string, location: DraftLocation | null): Promise<void>;
   /**
    * The page that the form goes to, at its beginning, and the two things that it notes and that are
    * no answers to its questions.
@@ -77,6 +79,7 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
         persons: [],
         atHome: null,
         place: null,
+        location: null,
         consentAt: null,
         createdAt: at,
         updatedAt: at,
@@ -108,6 +111,7 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
         position: at ?? draft.position,
       })),
     putPlace: (draftId, place) => changeDraft(draftId, (draft) => ({ ...draft, place })),
+    putLocation: (draftId, location) => changeDraft(draftId, (draft) => ({ ...draft, location })),
     putProgress: (draftId, { step, ...noted }) =>
       changeDraft(draftId, (draft) => ({
         ...draft,

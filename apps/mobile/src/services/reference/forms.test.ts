@@ -85,6 +85,24 @@ describe('the question for the form', () => {
     expect(newFormOn(forms)).toBe(7);
   });
 
+  it('brings each location rule, also one that changed alone', async () => {
+    const { server, forms, fetchForms } = await setUp();
+    server.pageSize = 1;
+    server.setRule('state', 'try');
+    publish(server, 2);
+    server.setRule('district', 'required');
+    expect(await fetchForms()).toBe('applied');
+    // Each on a page of its own, in the order of their last change.
+    expect(sinceIn(server)).toEqual([0, 2, 3, 5]);
+    expect(Object.fromEntries(forms.locationRules())).toEqual({
+      ...{ state: 'try', district: 'required' },
+    });
+    server.setRule('district', 'off');
+    expect(await fetchForms()).toBe('applied');
+    expect(forms.locationRules().get('district')).toBe('off');
+    expect(await fetchForms()).toBe('nothing_new');
+  });
+
   it('tells what is new also where the last page holds nothing', async () => {
     const { server, forms, fetchForms } = await setUp();
     server.load(2);

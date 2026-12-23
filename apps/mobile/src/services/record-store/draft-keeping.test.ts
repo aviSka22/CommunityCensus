@@ -50,6 +50,7 @@ const OTHERS: Readonly<Record<string, Call>> = {
     store.updateDraft(draftId, () => ({ answers: {}, persons: [] })),
   putAnswer: (store, { draftId }) => store.putAnswer(draftId, null, 'consent_count', 'no'),
   putPlace: (store, { draftId }) => store.putPlace(draftId, PLACE),
+  putLocation: (store, { draftId }) => store.putLocation(draftId, null),
   putProgress: (store, { draftId }) => store.putProgress(draftId, { step: 'meeting' }),
   addPerson: (store, { draftId }) => store.addPerson(draftId),
   removePerson: (store, { draftId, person }) => store.removePerson(draftId, person),

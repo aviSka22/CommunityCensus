@@ -13,10 +13,20 @@ import {
   syntheticHouseholds,
 } from './testing';
 import { RecordStoreError } from './trouble';
+import type { DraftLocation } from './types';
 
 const [household, another] = syntheticHouseholds(2, 13);
 if (household === undefined || another === undefined) throw new Error('No households were made.');
 const COMMIT = `${currentName(ANNA)}: COMMIT`;
+
+const FOUND: DraftLocation = {
+  rule: 'try',
+  reading: {
+    ...{ lat_ud: 10_000_001, lon_ud: 70_000_001, accuracy_m: 34 },
+    at: '2027-03-08T05:46:03Z',
+  },
+  state: 'found',
+};
 
 interface Here {
   readonly draftId: string;
@@ -37,6 +47,7 @@ const WRITES: Readonly<Record<string, (store: RecordStore, here: Here) => Promis
   putAnswer: (store, { draftId, person }) =>
     store.putAnswer(draftId, person, 'birth', { birth_date: '1980-02-29' }),
   putPlace: (store, { draftId }) => store.putPlace(draftId, { ...PLACE, village_id: 'v2' }),
+  putLocation: (store, { draftId }) => store.putLocation(draftId, FOUND),
   'putProgress, a page': (store, { draftId }) => store.putProgress(draftId, { step: 'review' }),
   'putProgress, the consent': (store, { draftId }) =>
     store.putProgress(draftId, { atHome: 'no', consentAt: '2027-03-08T05:40:12Z' }),
@@ -116,14 +127,41 @@ describe.each(Object.entries(WRITES))('%s', (_name, write) => {
   });
 });
 
+it('keeps the location beside the answers, whichever of them is written last', async () => {
+  const { phone, here } = await phoneWithForms();
+  const { draftId } = here;
+  const { store } = await openStoreOn(phone);
+  expect((await store.getDraft(draftId))?.location).toBeNull();
+  await store.putLocation(draftId, FOUND);
+  const before = await store.getDraft(draftId);
+  await store.putAnswer(draftId, null, 'mobile', '0123456789');
+  await store.putLocation(draftId, { ...FOUND, rule: 'required' });
+  expect(await (await openStoreOn(phone)).store.getDraft(draftId)).toEqual({
+    ...before,
+    answers: { ...before?.answers, mobile: '0123456789' },
+    position: { page: 'members', person: null, code: 'mobile' },
+    location: { ...FOUND, rule: 'required' },
+  });
+  await store.putLocation(draftId, null);
+  expect((await store.getDraft(draftId))?.location).toBeNull();
+});
+
 it('says nothing of the family in the error of a write that did not work', async () => {
   const { phone, here } = await phoneWithForms();
   const { store } = await openStoreOn(phone);
   phone.fault = failing(/UPDATE/, 13);
-  const error = await store.putAnswer(here.draftId, null, 'head_name', 'Synthetika').then(
-    () => null,
-    (caught: Error) => caught,
-  );
-  expect(error).toBeInstanceOf(RecordStoreError);
-  expect(`${error} ${error?.stack} ${JSON.stringify(error)}`).not.toMatch(/Synthetika|head_name/);
+  const { draftId } = here;
+  for (const write of [
+    store.putAnswer(draftId, null, 'head_name', 'Synthetika'),
+    store.putLocation(draftId, FOUND),
+  ]) {
+    const error = await write.then(
+      () => null,
+      (caught: Error) => caught,
+    );
+    expect(error).toBeInstanceOf(RecordStoreError);
+    expect(`${error} ${error?.stack} ${JSON.stringify(error)}`).not.toMatch(
+      /Synthetika|head_name|0000001/,
+    );
+  }
 });

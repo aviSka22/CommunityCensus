@@ -22,6 +22,7 @@ import { FakeForms, formText, pageOf, sha256Of } from './testing';
 
 const STARTED = '2027-03-08T05:46:03Z';
 const LATER = '2027-03-08T05:46:04Z';
+const A_DISTRICT = '00000001-0000-4000-8000-000000000001';
 
 const openForms = (member: OpenMember) =>
   openDefinitions({ member, clock: { now: () => NOW }, sha256: nodeSha256 });
@@ -35,6 +36,7 @@ const rowsIn = async ({ database }: OpenMember) => ({
     'SELECT * FROM form_definition ORDER BY version_no',
   ),
   state: await database.all('SELECT marker, test_group FROM form_state'),
+  rules: await database.all('SELECT * FROM location_rule ORDER BY area_id'),
 });
 /** What a new form is begun on, and everything that is held. */
 const seen = (forms: HeldDefinitions) => ({
@@ -51,6 +53,7 @@ async function startAgain(
   const later = await start(phone);
   expect(later.forms.versions()).toEqual(forms.versions());
   expect(later.forms.inTestGroup()).toBe(forms.inTestGroup());
+  expect(later.forms.locationRules()).toEqual(forms.locationRules());
   expect(seen(later.forms)).toEqual(seen(forms));
   for (const { definition_text, definition_hash } of (await rowsIn(later.member)).versions) {
     expect(sha256Of(String(definition_text))).toBe(definition_hash);
@@ -221,6 +224,7 @@ describe('a page from the server', () => {
 
   it.each([
     ['the second version cannot be written', /INSERT INTO form_definition/],
+    ['a location rule cannot be written', /INSERT INTO location_rule/],
     ['the marker cannot be written', /UPDATE form_state/],
     ['the phone is full at the end', /COMMIT/],
   ])('leaves everything as it was when %s', async (_what, step) => {
@@ -229,7 +233,12 @@ describe('a page from the server', () => {
     const server = new FakeForms();
     server.load(2);
     server.publish(2, STARTED);
-    const before = { held: seen(forms), rows: await rowsIn(member) };
+    server.setRule(A_DISTRICT, 'required');
+    const now = async () => ({
+      ...{ held: seen(forms), rules: forms.locationRules() },
+      rows: await rowsIn(member),
+    });
+    const before = await now();
     let writes = 0;
     phone.fault = (now) => {
       if (step.test(now) && (step.source !== 'INSERT INTO form_definition' || ++writes === 2)) {
@@ -238,9 +247,10 @@ describe('a page from the server', () => {
     };
     await expect(forms.apply(pageOf(server, ANNA, 0))).rejects.toThrow('storage full');
     phone.fault = () => undefined;
-    expect({ held: seen(forms), rows: await rowsIn(member) }).toEqual(before);
+    expect(await now()).toEqual(before);
     await fetchAll(forms, server);
     expect(seen(forms).new).toBe(2);
+    expect(forms.locationRules()).toEqual(new Map([[A_DISTRICT, 'required']]));
   });
 
   it('is there whole or not at all, wherever the app is killed between two of them', async () => {
@@ -251,6 +261,7 @@ describe('a page from the server', () => {
       server.load(versionNo);
       server.publish(versionNo, STARTED);
     }
+    server.setRule(A_DISTRICT, 'required');
     const first = await start(phone);
     const whole = [seen(first.forms)];
     const { marker } = pageOf(server, ANNA, 0);
@@ -278,8 +289,11 @@ describe('a page from the server', () => {
       kills += 1;
       const later = await start(other);
       found.add(JSON.stringify(seen(later.forms)));
+      // The rule is on the last page, beside the last version.
+      expect(later.forms.locationRules().size).toBe(seen(later.forms).marker === 7 ? 1 : 0);
       await fetchAll(later.forms, server);
-      expect(seen(later.forms)).toMatchObject({ new: 3, marker: 6 });
+      expect(seen(later.forms)).toMatchObject({ new: 3, marker: 7 });
+      expect(later.forms.locationRules().get(A_DISTRICT)).toBe('required');
       await later.member.database.close();
     }
     const between = {
@@ -287,9 +301,10 @@ describe('a page from the server', () => {
       held: { 1: 'published', 2: 'published' },
     };
     expect([...found].map((one) => JSON.parse(one) as unknown)).toEqual([whole[0], between]);
-    expect(whole[1]).toMatchObject({ new: 3, marker: 6 });
-    // Two transactions, each with a BEGIN, its versions (two and one), the marker and a COMMIT.
-    expect(kills).toBe(9);
+    expect(whole[1]).toMatchObject({ new: 3, marker: 7 });
+    // Two transactions, each with a BEGIN, two versions or a version and a rule, the marker and a
+    // COMMIT.
+    expect(kills).toBe(10);
   });
 
   it('changes what is known of a version, and takes none away', async () => {
@@ -344,6 +359,55 @@ describe('a page from the server', () => {
       ...{ new: 1, marker: 6 },
       held: { 1: 'published', 2: 'published', 3: 'published' },
     });
+  });
+});
+
+describe('the location rules', () => {
+  const [STATE, HERE, THERE] = ['state', A_DISTRICT, 'another district'];
+
+  it('come with the versions, and one that changes later leaves the others as they are', async () => {
+    const phone = new PhoneFolder();
+    const app = await start(phone);
+    const { forms } = app;
+    expect(forms.locationRules()).toEqual(new Map());
+    const server = new FakeForms();
+    server.setRule(STATE, 'try');
+    server.setRule(HERE, 'required');
+    server.setRule(THERE, 'off');
+    await fetchAll(forms, server);
+    expect(Object.fromEntries(forms.locationRules())).toEqual({
+      ...{ [STATE]: 'try', [HERE]: 'required', [THERE]: 'off' },
+    });
+    const later = await startAgain(phone, app);
+
+    server.setRule(HERE, 'off');
+    await fetchAll(later.forms, server);
+    expect(Object.fromEntries(later.forms.locationRules())).toEqual({
+      ...{ [STATE]: 'try', [HERE]: 'off', [THERE]: 'off' },
+    });
+    expect((await rowsIn(later.member)).rules).toContainEqual({
+      ...{ area_id: HERE, rule: 'off', change_seq: 6 },
+    });
+    expect(later.forms.marker()).toBe(6);
+    await startAgain(phone, later);
+  });
+
+  it('are asked for again by an app that has a place for them, after one that had none', async () => {
+    const phone = new PhoneFolder();
+    const before = await start(phone, STEPS.slice(0, 5));
+    const server = new FakeForms();
+    server.setRule(STATE, 'off');
+    await fetchAll(before.forms, server);
+    // They hold while this app is open, and its marker is past them.
+    expect(before.forms.locationRules()).toEqual(new Map([[STATE, 'off']]));
+    expect(before.forms.marker()).toBe(3);
+    await before.member.database.close();
+
+    const { forms } = await start(phone);
+    expect(forms.locationRules()).toEqual(new Map());
+    expect(seen(forms)).toEqual({ new: 1, marker: 0, held: { 1: 'published' } });
+    await fetchAll(forms, server);
+    expect(forms.locationRules()).toEqual(new Map([[STATE, 'off']]));
   });
 });
 
