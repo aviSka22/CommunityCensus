@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+type State = 'ready' | 'loading' | 'empty' | 'error' | 'offline' | 'too_old';
+
 /**
  * The pages of the screenshot matrix (PA-52). A stage that adds a screen adds its lines here and
  * the screen itself in `src/dev/capture/screens.tsx`; the harness stays as it is.
@@ -10,10 +12,11 @@ import path from 'node:path';
 export interface Page {
   readonly screen: string;
   /**
-   * `ready` is taken in all 16 cells; every other state in Kannada, Light, Extra large, and
-   * `offline` on the small phone at 200 percent too.
+   * The first is what the page is there for. That need not be its content: some are there for what
+   * went wrong. It is taken in all 16 cells, and the session looks at it. Every other one is taken
+   * in Kannada, Light, Extra large, and `offline` on the small phone at 200 percent too.
    */
-  readonly states: readonly ('ready' | 'loading' | 'empty' | 'error' | 'offline' | 'too_old')[];
+  readonly states: readonly [State, ...State[]];
   readonly fixture: string;
   /** A leaders' screen is also taken on the small phone, Extra large, Kannada. */
   readonly leaders: boolean;

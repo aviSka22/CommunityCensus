@@ -128,7 +128,7 @@ Every stage that adds or changes a screen must show, as [A] criteria: all five s
 
 **The matrix** (PA-52). A page entry is a screen, a state and a fixture, opened through a test-build route that forces the state.
 
-- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent.
+- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent. A page entry that is there for such a state, as the one for a Save that failed, has it in every cell, and the session looks at it in that state.
 - The probe's three counts are 0 on every page: texts clipped, targets under 48 by 48, and words broken across lines.
 - Leaders' screens are also captured at 320 by 568, Extra large, Kannada. The small profile is an Android 7 (API 24) image with 2 GB of memory.
 - The gallery, the form, and the screens of S13 (the notice, a family that declines, the unfinished households, Home after it) are captured at 320 by 568 and at 800 by 1280, Extra large, in both languages.

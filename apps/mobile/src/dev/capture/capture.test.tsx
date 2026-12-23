@@ -86,7 +86,7 @@ describe('the page list', () => {
       // The tall pictures show a page to its end; the other states are taken on the usual phone.
       const cell = { language: 'kn', theme: 'light', phoneScale: 1 } as const;
       const picture =
-        state === 'ready'
+        state === page.states[0]
           ? `look/${nameOf({ page, state, ...cell, textSize: 'normal' })}`
           : `phone/${nameOf({ page, state, ...cell, textSize: 'extraLarge' })}`;
       shownIn[`${picture}.png`] = [...mockKeys].sort();

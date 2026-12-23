@@ -19,7 +19,8 @@ import { formPages, PAGES as FIXED, type Page } from './pages';
 const REPOSITORY = path.resolve(__dirname, '../../../..');
 const PAGES = [...FIXED, ...formPages(REPOSITORY)];
 const real = PAGES.filter((page) => page.planted === undefined);
-const otherStates = real.flatMap((page) => page.states.filter((state) => state !== 'ready'));
+/** All but the first of each page, which is what the page is there for. */
+const otherStates = real.flatMap((page) => page.states.slice(1));
 
 describe('the pages of a form', () => {
   const FORMS = 'data/reference/forms';
@@ -66,22 +67,29 @@ describe('the cells', () => {
     expect(shots).toHaveLength(2 + real.length * 16 + otherStates.length);
     expect(new Set(shots.map(nameOf)).size).toBe(shots.length);
     for (const page of real) {
-      const ready = shots.filter((shot) => shot.page === page && shot.state === 'ready');
-      expect(ready.filter(({ phoneScale }) => phoneScale === 1)).toHaveLength(12);
-      expect(ready.filter(({ phoneScale }) => phoneScale === 2)).toHaveLength(4);
+      const first = shots.filter((shot) => shot.page === page && shot.state === page.states[0]);
+      expect(first.filter(({ phoneScale }) => phoneScale === 1)).toHaveLength(12);
+      expect(first.filter(({ phoneScale }) => phoneScale === 2)).toHaveLength(4);
     }
-    const others = shots.filter(({ state }) => state !== 'ready').map(nameOf);
+    const others = shots.filter(({ page, state }) => state !== page.states[0]).map(nameOf);
     expect(others).toEqual(
       real.flatMap(({ screen, fixture, states }) =>
-        states
-          .filter((state) => state !== 'ready')
-          .map((state) => `${screen}.${state}.${fixture}.kn.light.extraLarge.100`),
+        states.slice(1).map((state) => `${screen}.${state}.${fixture}.kn.light.extraLarge.100`),
       ),
     );
     for (const state of ['loading', 'empty', 'error', 'offline', 'too_old']) {
       expect(others).toContain(`sample.${state}.default.kn.light.extraLarge.100`);
     }
   });
+
+  it.each(Object.entries(PROFILES))(
+    'of the profile %s show no page in a state that is not its own',
+    (_, { shots }) => {
+      // Shown as ready, a page that is there for what went wrong is another page.
+      const wrong = shots(PAGES).filter(({ page, state }) => !page.states.includes(state));
+      expect(wrong.map(nameOf)).toEqual([]);
+    },
+  );
 
   it('take a leaders’ page on the small phone, and no other page of the app', () => {
     const page = (screen: string, leaders: boolean): Page => ({
@@ -148,6 +156,10 @@ describe('the cells', () => {
     expect(names).toHaveLength(real.length * 2);
     expect(names).toContain('sample.ready.default.kn.light.normal.100');
     expect(names).toContain('sample.ready.default.kn.light.extraLarge.200');
+    // A page that is there for what went wrong or for nothing yet is seen so, and not as ready.
+    expect(names).toContain('review.error.full.kn.light.normal.100');
+    expect(names).toContain('review.error.full.kn.light.extraLarge.200');
+    expect(names).toContain('home.empty.none.kn.light.extraLarge.200');
   });
 
   it('use displays of 411, 320, 800 and 360 points', () => {
