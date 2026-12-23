@@ -60,6 +60,16 @@ export function scalePhone(fontScale: number): void {
   ReactNative.Dimensions.set({ window: { ...SMALL_PHONE.frame, scale: 2, fontScale } });
 }
 
+/** After two frames of the phone. By then a page has moved to where it leads, if it moves. */
+export async function pageMoved(): Promise<void> {
+  await act(
+    () =>
+      new Promise<void>((moved) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => moved()));
+      }),
+  );
+}
+
 /** Draws an element as it stands in the app, in one cell. */
 export async function renderIn({ phoneScale = 1, ...cell }: Partial<Cell>, element: ReactElement) {
   await act(() => {

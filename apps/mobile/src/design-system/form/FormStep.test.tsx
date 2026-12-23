@@ -2,7 +2,7 @@ import { act, fireEvent, screen, userEvent, within } from '@testing-library/reac
 import { useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
-import { renderIn } from '@/dev/render';
+import { pageMoved, renderIn } from '@/dev/render';
 import { translate, type Language } from '@/i18n';
 import {
   finalAnswers,
@@ -206,6 +206,7 @@ describe('Next with something wrong', () => {
     });
     await draw(VERSION_1, draftOf({}), 'household');
     await press('next');
+    await pageMoved();
     // The gap above it is the one at the top of the page.
     expect(scrolled.mock.calls).toEqual([[{ y: 640 - space.lg, animated: false }]]);
   });

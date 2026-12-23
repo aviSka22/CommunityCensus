@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
-import { renderIn } from '@/dev/render';
+import { pageMoved, renderIn } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
 import { OfflineStrip } from '../../states/OfflineStrip';
@@ -89,6 +89,67 @@ describe('the strip that says there is no network', () => {
   });
 });
 
+describe('a question that the page moves to', () => {
+  const measureLayout = View.prototype.measureLayout as jest.Mock;
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  const [FIELD, QUESTION] = [700, 80];
+  const page = (look: object | null) => (
+    <Screen>
+      <InSight look={look}>
+        <AppText words="gallery.short" />
+      </InSight>
+    </Screen>
+  );
+  let waiting: (() => void)[] = [];
+  let told: number[] = [];
+  let stands = FIELD;
+
+  /**
+   * One frame of an Android phone. It carries out what the app told it since the last one, lets
+   * the app go on, and draws. Next has added a line to each question that lacks its answer, so
+   * the field that has the keyboard goes down with its page: in the frame that draws this,
+   * Android scrolls back to that field (its TextView does when it is measured again).
+   */
+  function frame(drawsTheLines: boolean) {
+    stands = told.splice(0).at(-1) ?? stands;
+    waiting.splice(0).forEach((act) => act());
+    if (drawsTheLines) stands = FIELD;
+  }
+  beforeEach(() => {
+    [waiting, told, stands] = [[], [], FIELD];
+    jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((act) => waiting.push(() => act(0)));
+    measureLayout.mockReset();
+    measureLayout.mockImplementation((_page, tell: (x: number, y: number) => void) =>
+      tell(0, QUESTION),
+    );
+    scrollTo.mockReset();
+    scrollTo.mockImplementation(({ y }: { y: number }) => told.push(y));
+  });
+  afterEach(() => {
+    jest.mocked(global.requestAnimationFrame).mockRestore();
+    measureLayout.mockReset();
+    scrollTo.mockReset();
+  });
+
+  // What the app draws reaches the phone a moment later, so perhaps not in the first frame.
+  it.each([1, 2])('stays in sight when frame %i draws what is missing', async (drawn) => {
+    const { rerender } = await renderIn({}, page(null));
+    await rerender(page({}));
+    for (const now of [1, 2, 3, 4]) frame(now === drawn);
+    expect(stands).toBe(QUESTION - space.lg);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('is left alone when its page has gone meanwhile', async () => {
+    const { unmount } = await renderIn({}, page({}));
+    await unmount();
+    [1, 2, 3].forEach(() => frame(false));
+    expect(measureLayout).not.toHaveBeenCalled();
+  });
+});
+
 it('moves to a question with the gap above it that a page has at its top', async () => {
   // Nothing is laid out in a test, so the question is told where it stands on the page.
   const measureLayout = View.prototype.measureLayout as jest.Mock;
@@ -104,6 +165,7 @@ it('moves to a question with the gap above it that a page has at its top', async
       </InSight>
     </Screen>,
   );
+  await pageMoved();
   expect(ScrollView.prototype.scrollTo).toHaveBeenLastCalledWith({
     y: 500 - space.lg,
     animated: false,

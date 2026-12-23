@@ -166,6 +166,7 @@ jobs:
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync phase1-end-to-end'
             'timeout --verbose 15m tools/phone/restore-copy out/server 20'
             'tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens'
+            'tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard'
       - name: The flows of the form, on the newest stable image
         if: matrix.part == 'form'
         timeout-minutes: 95
@@ -201,8 +202,13 @@ jobs:
           retention-days: 14
       # A session in the cloud can read this log, but its network may refuse the files of a job.
       - name: The pictures that the session looks at, small, in the log
-        if: always() && hashFiles('out/screens/look/*.png') != ''
-        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/mobile/e2e/look/run.ts write out/screens/look
+        if: always() && hashFiles('out/screens/look/*.png', 'out/screens/keyboard/*.png') != ''
+        run: |
+          for folder in out/screens/look out/screens/keyboard; do
+            if [[ -d "$folder" ]]; then
+              node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/mobile/e2e/look/run.ts write "$folder"
+            fi
+          done
       - name: Which texts each picture shows, for the native reader's sheet
         if: always() && matrix.part != 'form'
         run: tools/phone/screen-keys out/screens/keys.json
