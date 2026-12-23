@@ -82,7 +82,7 @@ CI is `.github/workflows/ci.yml` (every push) and `phone.yml` (emulator and simu
 | Contract | `tools/openapi/write-snapshot --check`; `tools/openapi/self-test`; `tools/openapi/check-breaking` |
 | Repository | `tools/checks/test-guard`; `tools/checks/stage-results`; `tools/checks/lint-tools` (`--fix` repairs); `tools/checks/move-table`; `tools/checks/failure-table <folder>`, on the reports of the three suites, those of the app in three parts (CI jobs `mobile-tests` and `failure-table`) |
 | Places | `tools/load-places/build-bundle` writes the file that the app carries, `apps/mobile/assets/places/places.db`: once in a checkout and after each change, because no commit has it. `check`, `stamp` and `load <list>` in the same folder (`database.md`). The made-up list is `tools/synthetic/places`, its next version `--next <folder>` |
-| Receipts | `tools/keys/receipt-vectors` writes `data/reference/receipt/` again; `tools/keys/receipt-keypair <new file>` |
+| Receipts, step-up | `tools/keys/receipt-vectors` writes `data/reference/receipt/` again, `tools/keys/step-up-vectors` `data/reference/step-up/`; `tools/keys/receipt-keypair <new file>` |
 | Load | `tools/load/smoke`: about five minutes, on a database of its own (CI job `load-smoke`); its phones come from `tools/load/seed-phones` |
 | Sync | `tools/fault-injection/run`: every named test and 500 walks on a stack of its own (CI job `sync-faults`); `--here [<file>...]` on the stack that is up. `tools/fixtures/replay`: every kept set of requests (CI job `fixture-replay`); `tools/fixtures/record <new folder>` |
 | Scans | `tools/scan/secret-scan`; `tools/scan/dependency-scan`; `tools/scan/code-scan` |
