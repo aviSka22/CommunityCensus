@@ -8,6 +8,8 @@ export const PREFERENCES = {
   language: ['kn', 'en'],
   /** Whether the language is the member's choice yet: until it is, only Welcome opens (S05). */
   languageChosen: ['no', 'yes'],
+  /** Whether the server has yet to hear of a language that was chosen in Settings (S18). */
+  languageUnsent: ['no', 'yes'],
   theme: ['light', 'dark', 'phone'],
   textSize: ['normal', 'large', 'extraLarge'],
   /** Whether the system was told to ask for the location. It is told once on a phone (S15). */

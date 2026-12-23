@@ -22,6 +22,7 @@ describe('device preferences', () => {
     expect(openPreferences(new Files()).all()).toEqual({
       language: 'kn',
       languageChosen: 'no',
+      languageUnsent: 'no',
       theme: 'light',
       textSize: 'normal',
       locationAsked: 'no',
@@ -60,16 +61,62 @@ describe('device preferences', () => {
     expect(openPreferences(new Files(whole, '{"langu')).all().theme).toBe('dark');
   });
 
-  it('keeps the choice in memory when the phone cannot write', () => {
+  it('keeps the choice in memory when the phone cannot write, says so, and writes it when asked', () => {
     const files = new Files();
+    const { replace } = files;
     files.replace = () => {
       throw new Error('no space');
     };
     const store = openPreferences(files);
     const heard = jest.fn();
     store.subscribe(heard);
+    expect(store.isKept()).toBe(true);
     store.set('theme', 'dark');
     expect(store.all().theme).toBe('dark');
+    expect(store.isKept()).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(1);
+    store.keep();
+    expect(store.isKept()).toBe(false);
+    expect(openPreferences(files).all().theme).toBe('light');
+    files.replace = replace;
+    store.keep();
+    expect(store.isKept()).toBe(true);
+    // The first refusal and this success are news. The second refusal is none.
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(openPreferences(files).all().theme).toBe('dark');
+  });
+
+  it('writes a choice that was not kept along with the next one', () => {
+    const files = new Files();
+    const { replace } = files;
+    files.replace = () => {
+      throw new Error('no space');
+    };
+    const store = openPreferences(files);
+    store.set('theme', 'dark');
+    files.replace = replace;
+    store.set('textSize', 'large');
+    expect(store.isKept()).toBe(true);
+    expect(openPreferences(files).all()).toMatchObject({ theme: 'dark', textSize: 'large' });
+  });
+
+  it('changes several at once in one write, and tells of them once', () => {
+    const files = new Files();
+    const written: string[] = [];
+    const { replace } = files;
+    files.replace = (content) => {
+      written.push(content);
+      replace(content);
+    };
+    const store = openPreferences(files);
+    const heard = jest.fn();
+    store.subscribe(heard);
+    store.change({ language: 'en', languageChosen: 'yes', languageUnsent: 'yes' });
+    expect(written).toHaveLength(1);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(openPreferences(files).all()).toMatchObject({ language: 'en', languageUnsent: 'yes' });
+    store.change({ language: 'en', languageChosen: 'yes' });
+    expect(written).toHaveLength(1);
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
