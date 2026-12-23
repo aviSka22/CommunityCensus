@@ -133,6 +133,23 @@ describe('the next version of the list', () => {
     expect(statSync(phone.path(`${COPY}-wal`)).size).toBe(0);
   });
 
+  it('leaves no such log where the change did not work either: it would hold the last room of a full phone', async () => {
+    const { phone, places, server } = await setUp();
+    // More than SQLite keeps in memory until the end, so a part of it is in the log before.
+    const long = 'a'.repeat(500_000);
+    const hobli = server.named('Sample Parijata');
+    server.load([1, 2, 3, 4, 5, 6].map((number) => villageIn(hobli, number, long, 'ಹೊಸ')));
+    const logSize = () => statSync(phone.path(`${COPY}-wal`)).size;
+    let most = 0;
+    phone.fault = (step) => {
+      most = Math.max(most, logSize());
+      failing(/COMMIT/, 13)(step);
+    };
+    await expect(updateFrom(server, places)).rejects.toThrow('full');
+    expect(most).toBeGreaterThan(1e6);
+    expect(logSize()).toBe(0);
+  });
+
   it('brings a retired place back', async () => {
     const { phone, places, server } = await setUp();
     const { retired } = loadThree(server);

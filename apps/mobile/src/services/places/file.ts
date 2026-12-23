@@ -60,6 +60,15 @@ async function openCopy({ storage, files }: PlacesFileParts) {
   }
 }
 
+/**
+ * The log goes into the file, or it would stay as large as the largest change was, and keep the
+ * room of the phone from the households. Also after a change that did not work: SQLite had written
+ * a part of that. Where the phone has no room for the file to grow, the next one tries again.
+ */
+async function emptyLog(connection: Connection): Promise<void> {
+  await connection.run('PRAGMA wal_checkpoint(TRUNCATE)').catch(() => undefined);
+}
+
 /** The app's own list, whole, beside the copy that is in use. */
 async function bring({ storage, files, carried }: PlacesFileParts): Promise<ListHeld> {
   removeWhole(files, NEW);
@@ -113,8 +122,10 @@ export async function openCopyToSearch(
     copy ??= await openCopy(parts);
     if (copy === null) throw new StorageError(CORRUPT);
   }
-  await copy.connection.run('PRAGMA query_only = ON');
-  return copy.connection;
+  const { connection } = copy;
+  await emptyLog(connection);
+  await connection.run('PRAGMA query_only = ON');
+  return connection;
 }
 
 /** All of the work or nothing of it, on a connection of its own beside the one that searches. */
@@ -125,9 +136,8 @@ export async function changeCopy(
   const connection = await storage.open(NAME);
   try {
     await inTransaction(connection, work);
-    // The log goes into the file at once, so that it does not stay as large as this change was.
-    await connection.run('PRAGMA wal_checkpoint(TRUNCATE)').catch(() => undefined);
   } finally {
+    await emptyLog(connection);
     await connection.close();
   }
 }

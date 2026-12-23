@@ -1,5 +1,13 @@
 /** @jest-environment node */
-import { copyFileSync, readdirSync, readFileSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 
 import { openStoreOn } from '@/services/record-store/testing';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
@@ -61,6 +69,20 @@ describe('the copy that is searched', () => {
     const answers = await Promise.all([places.get(mysuru.id), places.about(), places.about()]);
     expect(answers[0]?.names.en).toBe('Mysuru');
     expect(opened).toHaveLength(1);
+  });
+
+  it('is rid of the log that an update left beside it, and of nothing that stands in it', async () => {
+    const phone = new PhoneFolder();
+    await startPlaces(phone, FIRST).about();
+    // The phone was full when the log was to go into the file, and then the app was ended.
+    const update = new DatabaseSync(phone.path(COPY));
+    update.exec('UPDATE place_meta SET version = 2');
+    const later = phone.twin();
+    update.close();
+    const logSize = () => statSync(later.path(`${COPY}-wal`)).size;
+    expect(logSize()).toBeGreaterThan(0);
+    expect(await startPlaces(later, FIRST).about()).toMatchObject({ version: 2 });
+    expect(logSize()).toBe(0);
   });
 
   it('cannot be changed by who searches', async () => {
