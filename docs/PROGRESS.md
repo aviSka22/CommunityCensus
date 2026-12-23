@@ -36,7 +36,7 @@ Last updated: 2026-12-23, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S09: what is open is the iPhone (criterion A1), the double tap (S07 A4), the last broken words of the matrix, the self-check screen on the emulator (A10), then the gate run (12) and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, S10 and S11 reviewed, S12 under review; S13 and S14 are nearly built; S15 to S19 are begun. |
+| Stage and activity | S09: what is open is one phone run with every job green on the commit that gets the tag, the gate run and the tag itself (12), and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, reviewed, and are being brought up to this branch. The server parts of S13, S14, S15 and S18 and the check-in of S17 are built; those of S13 and S14 are reviewed too, S15's is under review. The screens and the phone parts of S13 to S16 and S18, the markers of S17 and the server part of S19 are being built. |
 | Last green commit and CI run | `ci.yml`: 56edfd8, run 51297229059, all nine jobs. `phone.yml` on 56edfd8, run 51297229024: the iPhone and both Androids are green (1,037 of 1,037 pages, 20 households from end to end on each, 100 kills during Save, the restored copy). The build without a cipher was not made at first, because Maven Central refused the download (429); that job was started again. |
 
 ## Next action
