@@ -3,7 +3,8 @@
 
     tools/phone/maestro <folder for what it writes> --env APP_ID=... <flow>...
 
-After a flow that failed, the job's log says at which step, and what was on the screen then.
+After a flow that failed, the job's log says at which step, and what was on the screen then. Where
+no step failed, it has the end of Maestro's own log.
 
 Maestro has no limit for its own start: on Android 7 one said nothing until GitHub ended the job,
 almost two hours later. So a start that comes to no flow in time is ended here, with what can be
@@ -44,6 +45,10 @@ START_SECONDS = float(os.environ.get("MAESTRO_START_SECONDS", "660" if ON_MAC el
 FLOW_SECONDS = float(os.environ.get("MAESTRO_FLOW_SECONDS", "1800"))
 TIMED_OUT = 124
 CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
+# After a failure Maestro writes a line for each call that led to it. The first few tell enough.
+CALL = re.compile(r"\s+at \S+\(")
+MOST_CALLS = 5
+MOST_LINES = 60
 
 
 def environment() -> dict[str, str]:
@@ -81,15 +86,25 @@ def tell(title: str, command: list[str]) -> None:
         say(f"no answer: {type(error).__name__}")
 
 
+def end_of_log(folder: Path) -> None:
+    """The last lines that Maestro wrote about the newest run in this folder."""
+    say("== The end of Maestro's own log")
+    logs = sorted(folder.rglob("maestro.log"), key=lambda file: file.stat().st_mtime_ns)
+    lines: list[str] = []
+    calls = 0
+    for line in logs[-1].read_text("utf-8", errors="replace").splitlines() if logs else ():
+        calls = calls + 1 if CALL.match(line) else 0
+        if calls <= MOST_CALLS:
+            lines.append(line)
+    for line in lines[-MOST_LINES:]:
+        say(CODE.sub("(six digits)", line))
+
+
 def explain(run: subprocess.Popen[bytes], folder: Path) -> None:
     """Where a Maestro stands that does not go on."""
     jstack = Path(os.environ.get("JAVA_HOME", "")) / "bin" / "jstack"
     tell("Its threads", [str(jstack) if jstack.is_file() else "jstack", str(run.pid)])
-    logs = sorted(folder.rglob("maestro.log"), key=lambda file: file.stat().st_mtime_ns)
-    say("== The end of its own log")
-    for log in logs[-1:]:
-        for line in log.read_text("utf-8", errors="replace").splitlines()[-60:]:
-            say(CODE.sub("(six digits)", line))
+    end_of_log(folder)
     if ON_MAC:
         tell("The simulators", ["xcrun", "simctl", "list", "devices", "booted"])
     else:
@@ -135,6 +150,17 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
         end(run)
 
 
+def explain_failure(folder: Path, began: str, result: int) -> None:
+    """At which step it failed. A run that hung has said already where it stood."""
+    command: list[str | Path] = [HERE / "flow-failures", folder, began]
+    told = subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False).stdout
+    if told.strip():
+        say(told.rstrip())
+    elif result != TIMED_OUT:
+        say(f"MAESTRO FAILED WITHOUT A STEP THAT FAILED: it ended with {result}")
+        end_of_log(folder)
+
+
 def main(out: str, *given: str) -> int:
     folder = Path(out).resolve()
     folder.mkdir(parents=True, exist_ok=True)
@@ -163,7 +189,7 @@ def main(out: str, *given: str) -> int:
         if not ON_MAC:
             maestro_helper.stop()
         if result:
-            subprocess.run([HERE / "flow-failures", folder, began], check=False)
+            explain_failure(folder, began, result)
     return result
 
 

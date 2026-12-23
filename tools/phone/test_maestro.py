@@ -30,6 +30,11 @@ case "$PLAYS" in
   fails)
     printf '%s' "$STEPS" >"$4/.maestro/tests/$starts/commands-(run).json"
     exit 1 ;;
+  "fails without a step")
+    echo "[ERROR] the phone went away" >>"$log"
+    for call in $(seq 100); do printf '\\tat maestro.One.call%s(One.kt:1)\\n' "$call"; done >>"$log"
+    echo "Caused by: it was asked for 482913" >>"$log"
+    exit 1 ;;
 esac
 """
 # The phone that somebody left busy says only at the second question whether our app is installed.
@@ -229,6 +234,23 @@ def test_a_flow_that_fails_is_told_and_not_tried_again(maestro: Played) -> None:
     assert len(maestro.starts) == 1
     assert "sync-now is not visible" in done.stdout
     assert "HANGS" not in done.stdout
+    # The step says enough.
+    assert "own log" not in done.stdout
+
+
+def test_a_failure_without_a_step_that_failed_shows_maestros_own_log(maestro: Played) -> None:
+    done = maestro.run("fails without a step")
+    assert done.returncode == 1
+    assert len(maestro.starts) == 1
+    _, log = done.stdout.split("MAESTRO FAILED WITHOUT A STEP THAT FAILED: it ended with 1\n")
+    assert log.splitlines() == [
+        "== The end of Maestro's own log",
+        "typed (six digits) for the 0912345678",
+        "[ERROR] the phone went away",
+        # Of a hundred calls that led there, the first tell enough.
+        *[f"\tat maestro.One.call{number}(One.kt:1)" for number in range(1, 6)],
+        "Caused by: it was asked for (six digits)",
+    ]
 
 
 def test_a_start_that_never_speaks_is_ended_and_made_once_more(maestro: Played) -> None:
