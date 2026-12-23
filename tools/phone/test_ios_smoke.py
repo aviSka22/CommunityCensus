@@ -1,0 +1,67 @@
+"""The script of the iPhone job, beside programs that are played."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).with_name("ios-smoke")
+PLAYED = """#!/usr/bin/env bash
+call="$(basename "$0") $*"
+echo "$call" >>"$CALLS"
+[[ -z "$FAILS" || "$call" != *"$FAILS"* ]]
+"""
+TOOLS = ("phone/ios-build", "phone/job-server", "phone/maestro", "phone/entry-flows",
+         "phone/sync-flows")  # fmt: skip
+
+
+def play(folder: Path, fails: str = "") -> tuple[int, str]:
+    """How the job ends when the call that holds these words fails, and the last tool it ran."""
+    for name in TOOLS:
+        tool = folder / "tools" / name
+        tool.parent.mkdir(parents=True, exist_ok=True)
+        tool.write_text(PLAYED, "utf-8")
+        tool.chmod(0o755)
+    shutil.copy(SCRIPT, folder / "tools/phone")
+    programs = folder / "programs"
+    for place in (programs, folder / "tools/dev", folder / "apps/mobile", folder / "server"):
+        place.mkdir(parents=True)
+    (programs / "xcrun").write_text(PLAYED, "utf-8")
+    (folder / "tools/dev/fetch-tool").write_text("#!/bin/sh\necho true\n", "utf-8")
+    for program in (programs / "xcrun", folder / "tools/dev/fetch-tool"):
+        program.chmod(0o755)
+    (folder / "server/receipt-public.json").write_text("{}", "utf-8")
+    calls = folder / "calls"
+    done = subprocess.run(
+        [folder / "tools/phone/ios-smoke", "iPhone 17", folder / "out", folder / "server"],
+        env={**os.environ, "PATH": f"{programs}:{os.environ['PATH']}", "HOME": str(folder),
+             "CALLS": str(calls), "FAILS": fails},
+        check=False, capture_output=True, text=True,
+    )  # fmt: skip
+    ran = [line for line in calls.read_text("utf-8").splitlines() if not line.startswith("xcrun")]
+    assert ("== On the screen" in done.stdout) == (done.returncode != 0 and "build" not in fails)
+    assert ran[-1].startswith("job-server stop") or fails in ran[-1]
+    flows = [line for line in ran if not line.startswith("job-server")]
+    return done.returncode, flows[-1].split()[0]
+
+
+def test_every_flow_runs_in_a_job_that_ends_well(tmp_path: Path) -> None:
+    assert play(tmp_path) == (0, "sync-flows")
+
+
+@pytest.mark.parametrize(
+    ("fails", "last"),
+    [
+        ("ios-build", "ios-build"),
+        ("e2e/smoke.yaml", "maestro"),
+        ("entry-flows", "entry-flows"),
+        ("e2e/ios/reinstalled.yaml", "maestro"),
+        ("sync-flows", "sync-flows"),
+    ],
+)
+def test_the_job_ends_at_the_first_flow_that_fails(fails: str, last: str, tmp_path: Path) -> None:
+    status, ran = play(tmp_path, fails)
+    assert status != 0
+    assert ran == last

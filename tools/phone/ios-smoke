@@ -32,7 +32,9 @@ xcrun simctl install "$device" "$out/preview.app"
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
 
 # What tools/phone/explain-failure says for Android. A job holds synthetic data only.
-explain() {
+# In a shell of its own, as its brackets say: "set +e" in this one let the job go on after a flow
+# that had failed, and end well.
+explain() (
   set +e
   echo "== On the screen"
   "$maestro" hierarchy 2>/dev/null |
@@ -41,10 +43,11 @@ explain() {
   echo "== Crashes"
   find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -30 -exec head -c 6000 {} \;
   echo "== What the app said"
-  xcrun simctl spawn "$device" log show --last 5m --style compact \
-    --predicate 'subsystem == "com.facebook.react.log" OR messageType == fault' |
+  local said='messageType == error OR messageType == fault OR eventMessage CONTAINS "with error"'
+  xcrun simctl spawn "$device" log show --last 5m --style compact --predicate \
+    "process BEGINSWITH 'CommunityCensus' AND (subsystem == 'com.facebook.react.log' OR $said)" |
     tail -60 | cut -c1-300
-}
+)
 trap explain ERR
 cd "$root/apps/mobile"
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
