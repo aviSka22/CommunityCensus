@@ -1,6 +1,6 @@
 import { act, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { colors, scale } from '@/design-system/tokens';
 import { FAMILY_OF_FIVE, fillForm } from '@/dev/fill/fill-form';
@@ -136,6 +136,17 @@ describe('a choice in Settings', () => {
     expect(app.getPathname()).toBe('/household');
     expect(screen.getByTestId('field-head_name')).toHaveDisplayValue(typed);
     expect(running.collection.state()).toMatchObject({ answers, persons, place, atHome, page });
+  });
+
+  it('in dark theme reaches the ground on which a page comes', async () => {
+    await open();
+    await press('settings-theme-text-size');
+    await press('choice-dark');
+    const drawn = screen.container
+      .queryAll(() => true)
+      .map(({ props }) => StyleSheet.flatten(props['style'] as ViewStyle)?.backgroundColor);
+    const dark: readonly unknown[] = [undefined, 'transparent', ...Object.values(colors.dark)];
+    expect([...new Set(drawn)].filter((one) => !dark.includes(one))).toEqual([]);
   });
 
   it('is there at the next start', async () => {

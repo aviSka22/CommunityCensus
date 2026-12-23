@@ -1,8 +1,8 @@
-import { Stack, usePathname } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 
-import { AppearanceProvider } from '@/design-system/theme/appearance';
+import { AppearanceProvider, useAppearance } from '@/design-system/theme/appearance';
 import { markMissingText } from '@/i18n';
 import { firstStop } from '@/navigation/gates';
 import { UpdateGate, useUpdateGate } from '@/navigation/update-gate';
@@ -61,6 +61,16 @@ function LinkWatch() {
   return null;
 }
 
+/** The router draws a ground under each page that comes. Left to itself it is light in every theme. */
+function Ground({ children }: { children: ReactNode }) {
+  const { theme, color } = useAppearance();
+  const look = useMemo(() => {
+    const own = theme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...own, colors: { ...own.colors, background: color.background } };
+  }, [theme, color]);
+  return <ThemeProvider value={look}>{children}</ThemeProvider>;
+}
+
 export default function RootLayout() {
   useEffect(() => {
     // Before the gate looks, so that a file which opens finds all of them ready.
@@ -70,7 +80,9 @@ export default function RootLayout() {
   }, []);
   return (
     <AppearanceProvider>
-      <Start />
+      <Ground>
+        <Start />
+      </Ground>
       <LinkWatch />
     </AppearanceProvider>
   );
