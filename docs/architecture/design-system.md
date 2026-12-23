@@ -103,7 +103,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 - Changing an answer from Review returns to Review.
 - A double tap on Save makes one record. The second tap of a double tap never presses, answers or opens what has come in place of the first (engineering default, S07). Within 400 milliseconds of a tap a button takes none on the same spot; a row that answers or opens something takes none anywhere, because the page has moved on to the next question. Next still counts right after an answer. Rows to tick take one tap after another, however fast, but not one that comes right after an answer to the question before them (S11). The Saved screen says thank you and shows the member's own count of households (PA-39).
 - Leaving a form never asks a question, because the draft is already saved. Nothing times out while a form is open.
-- The step header says "Step 2 of 5".
+- The step header says "Step 2 of 5". From the Place page on a line of its own under the title says in one word how it stands with the location, and opens the sheet that says more. Nothing on the page moves when the word changes (S15).
 
 ## 8. Navigation
 

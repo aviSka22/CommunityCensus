@@ -31,7 +31,7 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | This number is not invited | All | Mobile number or OTP | N | S05 |
 | Profile set-up (name, optional photo) | All | First sign-in | N | S25 |
 | Set PIN (only on a phone with no screen lock) | All | Onboarding; Forgot PIN | W | S19 |
-| Why we ask for location | All | Before the first form | W | S15 |
+| Why we ask for location (once on a phone, and not where every rule is Off) | All | Before the first form | W | S15 |
 | Why we ask for alerts | All | Onboarding; first reminder | W | S19 |
 | Unlock | All | A record opened from My entries; Team tab; data team area | W | S19 |
 | + Encryption not available (four messages: no cipher in the build; the phone's storage or key store does not answer, also before it is known who is signed in; earlier work was kept, Continue; the records are of a newer app) | All | Start-up gate; it stands in place of every other screen, so no link leads past it | W | S06; the fourth message moves to the Update screen in S18 |
@@ -59,7 +59,7 @@ From S09 the minimal Home has Sync now, a secondary button under Add household, 
 | Members list ("How many people in the family?", then one card per person holding that person's questions, one card open at a time, presets visible, PA-39, PA-52) | All | Household questions; Added questions | W | S12 |
 | Added questions (of the household; left out while the form has none. Those about a person stand on that person's card) | All | Household questions | W | S12 |
 | + Who is answering (the members of 18 or over, or every member where nobody is; the head stands chosen, PA-39) | All | Members list | W | S12 |
-| Location status (no reading when met somewhere else) | All | Any step | W | S15 |
+| Location status (a sheet: whether the phone looks, has found the household, and how near; no reading when met somewhere else; at Save it asks why there is none, where the district wants one) | All | The line under the title of a step, from Place on; Review, with Save | W | S15 |
 | Review (every answer in groups, each line opening its question and leading back) | All | Who is answering | W | S12 |
 | Saved (thank you, own count, reference) | All | Review | W | S12 |
 | Possible duplicate | All | Household questions; Review | W | S15 |

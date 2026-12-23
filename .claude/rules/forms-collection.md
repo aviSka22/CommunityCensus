@@ -50,6 +50,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 
 - Attempted only while a form is open, for up to a minute, and only when the family is met at their home (PA-39). Never between households.
 - The rule is Off, Try or Required, for the state or per district. A missing location never blocks saving. Under Required the collector gives a reason and the record is flagged.
+- No page, name for a screen reader, address, log or error says where a family is. A page says how near the reading is, and nothing more (`src/navigation/location.test.tsx`).
 
 ## Conventions added during implementation
 
@@ -75,6 +76,15 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - A place is chosen with `PlaceRows` (`place/`), on its own page and for a family that declined. What is chosen for the count alone never reaches the draft.
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
 - **A page of questions** is a `FormPage` (`src/screens/collection/`), which gives `FormStep` what the flow holds; a page without a question of the form (the meeting place, the place) is a `StepPage`. Both take the help "?", the trouble and the way back from the same place. What an answer says is put in words by `useFamilyWords` and by nothing else (S12).
+
+**The location on the phone (S15).** `src/services/location/` has the rule of a place (`ruleFor`: its district's, else the state's, else Try), one attempt (`look`: a minute at most, `TRY_SECONDS`, which no route sends) and the one line to the phone itself (`platform.ts`; `eslint/boundaries.mjs` refuses another).
+
+- `locating.ts` of the flow says when: the family is met at home, its form is in front, and a district stands on the Place page or was gone on from. It follows the state of the form. So whatever ends the form, or puts another app over it, ends the looking too, and a new way out has nothing to call.
+- The draft holds the rule, the best reading and the state (`putLocation`). Behind the Place page the rule stays as it was, whatever the server sends.
+- `finalLocation` alone turns that into what the record says: the reading, or `rule_off`, `no_reading` or `permission_refused`; `met_elsewhere` under every rule; and under Required the reason that the member chose, `no_signal_indoors`, `permission_refused` or `entered_later`, with the flag `location_missing`. The server compares none of it with the rule, so a change is proven on the phone.
+- The system asks once, behind the page Why we ask for location (stage `explaining`), and nobody where every rule is Off.
+- A change of a saved household keeps the location of its record and never looks (S16).
+- In tests `FakeLocation` is the phone. `appOn` stands under Off until a test sets `world.rules`, and `openForm` until it is given a `rule`.
 
 **The form engine** is `src/services/form-engine/` (S11): functions without a state, which import nothing of React Native. A definition and the answers go in; out come what is asked (`buildView`), what is wrong (`checkField`, `checkStep`, `checkAll`), what is preset (`presets`) and what the record says (`finalAnswers`).
 
