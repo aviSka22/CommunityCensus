@@ -56,12 +56,16 @@ function shell(command) {
   else if (command === 'am force-stop dev.mobile.maestro') phone.helper = false;
   else if (command.startsWith('am force-stop')) phone.address = null;
   else if (after !== undefined) kill(after - before);
-  else if (command.startsWith('date')) {
-    save();
+  else if (command.includes('monkey -f')) {
+    // With one tap, or with one that misses the button, the form stays as it was.
+    if (command.split('Tap(200,240)').length === 3) save();
     if (fault === 'two records') phone.records += 1;
     if (fault === 'reference gone') phone.screen = 'home';
-    const slow = fault === 'slow taps' ? 500 : 84;
-    process.stdout.write(`1790000000000000000\n${1790000000000 + slow}000000\n`);
+    const took = 1000 + (fault === 'slow taps' ? 500 : 84);
+    process.stdout.write(
+      `Events injected: 6\n## Network stats: elapsed time=${took}ms (0ms mobile`,
+    );
+    process.stdout.write(`, 0ms wifi, ${took}ms not connected)\n`);
   } else if (command.startsWith('input tap')) save();
   else if (command.startsWith('cat /proc')) process.stdout.write(`start-${phone.start}\n`);
   else if (command.startsWith('getprop')) process.stdout.write('1\n');

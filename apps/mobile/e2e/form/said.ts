@@ -22,6 +22,15 @@ export function timingIn([first, mark, taken, median]: readonly string[]): Timin
 export const filledIn = ([mark, number, filled]: readonly string[], wanted: number) =>
   mark === 'form' && number === `${wanted}` && filled !== undefined ? filled : null;
 
+/**
+ * How many milliseconds the phone's `monkey` was at its script, from before the first step to after
+ * the last. Null where it did not come to the end, or a tap went nowhere.
+ */
+export function ranFor(said: string): number | null {
+  const [, took] = /elapsed time=(\d+)ms/.exec(said) ?? [];
+  return took === undefined || /Injection Failed|^\*\* /m.test(said) ? null : Number(took);
+}
+
 export interface Spot {
   readonly x: number;
   readonly y: number;

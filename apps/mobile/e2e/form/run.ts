@@ -24,6 +24,8 @@ const DOUBLE_TAPS = Number(process.env['FORM_DOUBLE_TAPS'] ?? 20);
 const KILLS = Number(process.env['FORM_KILLS'] ?? 100);
 /** Two taps so close together are a double tap (S07). Slower pairs are not counted. */
 const DOUBLE_TAP_MS = 100;
+/** So long after the first tap comes the second, in turn: before and while the record is written. */
+const GAPS_MS = [0, 20, 40];
 
 const read = (file: string) =>
   JSON.parse(readFileSync(path.join(import.meta.dirname, '../../../..', file), 'utf8')) as unknown;
@@ -99,15 +101,17 @@ const doubleTap: Check = ({ appId }) =>
   withApp(appId, async (app) => {
     let { records } = await app.held();
     let save: Spot | null = null;
-    let [quick, slow, slowest] = [0, 0, 0];
+    let [quick, slow, slowest, quickest] = [0, 0, 0, Infinity];
     while (quick < DOUBLE_TAPS) {
       if (quick + slow === DOUBLE_TAPS * 3) {
-        throw new Error(`only ${quick} of ${quick + slow} pairs came within ${DOUBLE_TAP_MS} ms`);
+        const tooFew = `only ${quick} of ${quick + slow} pairs came within ${DOUBLE_TAP_MS} ms`;
+        throw new Error(`${tooFew} (the quickest ${quickest} ms)`);
       }
       closeApp(appId);
       await app.fill(records, 'filled');
       save ??= spotOf('save');
-      const took = tapTwice(save);
+      const took = tapTwice(save, GAPS_MS[(quick + slow) % GAPS_MS.length] ?? 0);
+      quickest = Math.min(quickest, took);
       if (took <= DOUBLE_TAP_MS) {
         spotOf('reference');
         quick += 1;
