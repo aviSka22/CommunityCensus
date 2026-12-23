@@ -243,6 +243,24 @@ describe('a family that is on this phone already', () => {
     expect(await store.listDrafts()).toEqual(stood);
   });
 
+  it('is asked about in the next form too, whatever was passed in the one before', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow } = app;
+    await saveOne(app);
+    await atHousehold(app);
+    await flow.next();
+    await flow.passDuplicate();
+    await flow.close();
+    // That form goes, so that nothing is alike but the household that was passed there.
+    await flow.start();
+    const [draft] = await draftsOf(app);
+    await flow.discard(draft ?? '');
+    await atHousehold(app);
+    await flow.next();
+    expect(standsAt(app)).toEqual(['duplicate', 'household']);
+    expect(flow.state().alike?.onPhone).toHaveLength(1);
+  });
+
   it('leads back to Review where the number was changed from there', async () => {
     const app = await appOn(new PhoneFolder());
     const { flow } = app;
