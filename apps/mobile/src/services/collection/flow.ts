@@ -85,6 +85,9 @@ export function createCollection(parts: CollectionParts): Collection {
       desk.show({ answers, persons, presets }, { definition, atHome, place, lastSubCommunity });
       desk.act('head', withHeadOnce(headId, desk.today()));
       desk.enter(page, { stage: 'form' });
+      // The family said No, and that was cut off before the draft was erased.
+      const { count_question: count } = definition.consent;
+      if (page === 'review' && answers[count] !== 'yes') reviewing.change('consent', count);
     } catch (error) {
       timing.forget();
       set(isLeft() ? CLOSED : { trouble: { at: 'start', isFull: isFull(error) } });
