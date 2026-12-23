@@ -41,10 +41,10 @@ describe('SQL that would remove or change what was saved', () => {
     'removes no draft in %s',
     (asPath) => {
       const { drafts } = refusedAt(asPath);
-      // The one line, and the one that removes a receipt behind it.
+      // Those two lines, and the one that removes a receipt behind it.
       const both = refused.filter((line) => lines[line - 1]?.includes('DELETE FROM draft'));
       expect(both).toHaveLength(1);
-      expect(drafts).toEqual([removesDraft, ...both]);
+      expect(drafts).toEqual([removesDraft, removesDraft + 1, ...both]);
     },
   );
 

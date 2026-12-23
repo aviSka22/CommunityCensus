@@ -110,6 +110,17 @@ describe('a draft', () => {
     }
   });
 
+  it('is told of when it comes, and each time that something is written in it', async () => {
+    const { store } = await openStoreOn(new PhoneFolder());
+    const changes: Changed[] = [];
+    store.subscribe((what) => changes.push(what));
+    const { recordId } = await store.createDraft(1, 'meeting');
+    expect(changes).toEqual(['drafts']);
+    await store.putAnswer(recordId, null, 'land', 'none');
+    await store.putPlace(recordId, PLACE);
+    expect(changes).toEqual(['drafts', 'drafts', 'drafts']);
+  });
+
   it('is erased as an empty one only while nothing at all was given in it', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
     const { recordId: empty } = await store.createDraft(1, 'meeting');

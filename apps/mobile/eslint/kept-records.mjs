@@ -2,9 +2,8 @@
  * Nothing saved is ever removed or changed (CLAUDE.md, rules 1 and 2). The database refuses it by
  * its triggers; this refuses the SQL that would try, or that would take the triggers away.
  *
- * Only a draft is ever deleted, and by one statement in one file: inside Save, by a decline, by a
- * discard, or when nothing was given in it (S13). S17 adds the one guarded trim, and changes this
- * list with it.
+ * Only a draft is ever deleted, and by one file: inside Save, by a decline, by a discard, or when
+ * nothing was given in it (S13). S17 adds the one guarded trim, and changes this list with it.
  */
 const KEPT = 'A saved record is never removed, replaced or changed: write a new row.';
 const DRAFT = 'A draft goes only by the ways out in draft-erase.ts, and by Save.';

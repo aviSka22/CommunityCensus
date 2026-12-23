@@ -1,5 +1,6 @@
-// Allowed in the one file that removes a draft, and nowhere else.
+// These two are allowed in the one file that removes a draft, and nowhere else.
 export const removesDraft = 'DELETE FROM draft WHERE record_id = ?';
+export const removesDraftsToo = 'delete from draft';
 // These four are allowed, every one after them is not.
 export const allowed = (columns: string) => [
   "UPDATE record SET state = 'saved' WHERE id = ?",
