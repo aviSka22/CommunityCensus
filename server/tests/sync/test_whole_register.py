@@ -81,15 +81,20 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
         *(
             (
                 f"UPDATE household SET {change} WHERE {FIRST_HOUSEHOLD}",
-                ["has another location or other flags in the register than in its bytes"],
+                [f"has another {name} in the register than in its bytes"],
             )
-            for change in (
-                "location = ST_Translate(location, 0.000001, 0)",
-                "location = ST_Translate(location, 0, -0.000001)",
-                "location_accuracy = location_accuracy + 1",
-                "location_at = location_at - interval '1 second'",
-                "location_reason = 'no_reading'",
-                "flags = '{location_missing}'",
+            for name, change in (
+                ("member_id", "collected_by = device_id"),
+                ("consent_at", "consent_at = consent_at + interval '1 second'"),
+                ("consent_notice_version", "consent_notice_version = 2"),
+                ("consent_contact", "consent_contact = NOT consent_contact"),
+                ("respondent", "respondent_person_id = id"),
+                ("lat_ud", "location = ST_Translate(location, 0, -0.000001)"),
+                ("lon_ud", "location = ST_Translate(location, 0.000001, 0)"),
+                ("location_accuracy", "location_accuracy = location_accuracy + 1"),
+                ("location_at", "location_at = location_at - interval '1 second'"),
+                ("location_reason", "location_reason = 'no_reading'"),
+                ("flags", "flags = '{location_missing}'"),
             )
         ),
     ],

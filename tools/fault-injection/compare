@@ -58,12 +58,15 @@ _NEWEST_FORM = text("SELECT definition_text FROM form_version ORDER BY version_n
 _HOLD_LEDGER = text("SELECT 1 FROM ledger_head WHERE id = 1 FOR UPDATE")
 _STORED_SO_FAR = text("SELECT count(*) FROM submission WHERE device_id = :device_id")
 _LONGEST_WAIT_SECONDS = 10
-# A record that the server took twice would stand twice in one of the last three. The location is
-# in the record's own whole numbers.
+# A record that the server took twice would stand twice in one of the last three. What the register
+# holds of the consent and the location is in the record's own words and whole numbers.
 _STORED = text("""
     SELECT s.record_id, s.rev AS stored_rev, encode(sha256(s.payload), 'hex') AS bytes_hash,
-        s.payload, h.flags, h.location_reason, h.location_accuracy, h.location_at,
+        s.payload, CAST(h.collected_by AS text) AS member_id, h.consent_at,
+        h.consent_notice_version, h.consent_contact,
+        CAST(h.respondent_person_id AS text) AS respondent,
         round(ST_Y(h.location) * 1000000) AS lat_ud, round(ST_X(h.location) * 1000000) AS lon_ud,
+        h.location_accuracy, h.location_at, h.location_reason, h.flags,
         r.rev, r.payload_hash, r.ledger_no, r.ledger_epoch, r.server_time, r.key_id, r.signature,
         r.answer, r.hold_reason,
         (SELECT count(*) FROM receipt_log l WHERE l.record_id = s.record_id) AS receipts,
@@ -169,22 +172,36 @@ def _wrong_in_the_register(row: Row[Any]) -> list[str]:
         if (count := getattr(row, where)) != 1
     ]
     # Of a record that it could not read the register says nothing.
-    if row.hold_reason != "unreadable" and _is_told_otherwise(row):
-        found.append("has another location or other flags in the register than in its bytes")
+    if row.households and row.hold_reason != "unreadable":
+        found += [
+            f"has another {name} in the register than in its bytes"
+            for name, said in _in_the_bytes(row.payload).items()
+            if getattr(row, name) != said
+        ]
     return found
 
 
-def _is_told_otherwise(row: Row[Any]) -> bool:
-    """The register against the bytes: where the family was met, or why that is not known (S15)."""
-    said = json.loads(row.payload)
-    location = said["location"]
-    at = location.get("at") and datetime.fromisoformat(location["at"])
-    reading = (location.get("lat_ud"), location.get("lon_ud"), location.get("accuracy_m"), at)
-    return (
-        (row.lat_ud, row.lon_ud, row.location_accuracy, row.location_at) != reading
-        or row.location_reason != location.get("reason")
-        or row.flags != said["flags"]
-    )
+def _in_the_bytes(payload: bytes) -> Json:
+    """The consent record (S13), and where the family was met or why that is not known (S15)."""
+    said = json.loads(payload)
+    consent, answers, location = said["consent"], said["answers"], said["location"]
+    return {
+        "member_id": said["member_id"],
+        "consent_at": _moment(consent["at"]),
+        "consent_notice_version": consent["notice_version"],
+        "consent_contact": {"yes": True, "no": False}.get(answers.get("consent_contact")),
+        "respondent": answers.get("respondent"),
+        "lat_ud": location.get("lat_ud"),
+        "lon_ud": location.get("lon_ud"),
+        "location_accuracy": location.get("accuracy_m"),
+        "location_at": _moment(location.get("at")),
+        "location_reason": location.get("reason"),
+        "flags": said["flags"],
+    }
+
+
+def _moment(written: str | None) -> datetime | None:
+    return None if written is None else datetime.fromisoformat(written)
 
 
 def verify(engine: Engine) -> Json:
