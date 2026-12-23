@@ -186,7 +186,7 @@ def _come_back(world: SyncWorld, stop: threading.Event) -> int:
         )
         known = answer["status_marker"]
         released += [one["status"] for one in answer["statuses"]].count("released")
-        world.set("markers_paused", value=False)
+        world.end_pause()
     return released
 
 

@@ -32,6 +32,7 @@ from app.modules.people.add_member import add_member
 from app.modules.signin.devices import Findings, Held, bind_device
 from app.modules.signin.devices import Phone as PhoneFacts
 from app.modules.signin.sessions import start_session
+from app.modules.sync.pause import end_pause
 from tests.conftest import LogCapture
 from tests.databases import CensusDatabase, load_form
 
@@ -278,7 +279,13 @@ class SyncWorld:
             epoch, floor, issued_at, signed.key_id, signed.signature,
         )  # fmt: skip
         self.without_guards("UPDATE ledger_head SET epoch = %(epoch)s", epoch=epoch)
+        self.end_pause()
         return int(epoch)
+
+    def end_pause(self) -> None:
+        """Only the raise of the epoch does it."""
+        with transaction(self.engine) as db:
+            end_pause(db, by="synthetic")
 
     def without_guards(self, *statements: str, **given: object) -> None:
         without_guards(self.database, *statements, **given)

@@ -265,8 +265,8 @@ def test_a_lost_entry_pauses_the_markers_and_is_written_down_once(sync_world: Sy
         answer = phone.check_in(phone.alone if turn % 2 else phone.session, trim_due=due)
         assert (named(answer), signs_held(sync_world, answer)) == (kept, True)
         assert behind(sync_world) == (True, [entry])
-    # The households are sent again, get new numbers, and the server has them once more.
-    sync_world.set("markers_paused", value=False)
+    # The new epoch ends the pause. The households are sent again and get new numbers.
+    sync_world.raise_epoch(floor=2)
     again = [answer["receipt"] for answer in phone.answers(*sync_world.sent[2:4])]
     assert len(named(phone.check_in(trim_due=[*due[:2], *again]))) == 4
     assert behind(sync_world) == (False, [entry])
