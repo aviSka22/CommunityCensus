@@ -100,6 +100,18 @@ describe.each(matrix)('in $language, $theme, $textSize, phone at $phoneScale', (
   });
 });
 
+it('the tab bar has the full width of the phone, as in the app: its words need it at 320', async () => {
+  await renderIn({}, <GalleryPageScreen page="structure" onBack={nothing} />);
+  let taken = 0;
+  for (let one = screen.getByTestId('tab-home').parent; one !== null; one = one.parent) {
+    const style = StyleSheet.flatten<ViewStyle>(one.props['style'] as ViewStyle) ?? {};
+    for (const side of [style.paddingHorizontal, style.paddingLeft, style.paddingRight]) {
+      taken += Number(side ?? 0);
+    }
+  }
+  expect(taken).toBe(0);
+});
+
 it.each(PAGES)('%s speaks the language of the member', async (page) => {
   const namesIn = async (language: Language) => {
     const { unmount } = await renderIn(

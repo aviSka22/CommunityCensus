@@ -7,7 +7,7 @@ import { OfflineStrip } from '@/design-system/states/OfflineStrip';
 import { useOffline } from '@/services/network-state';
 
 import { AppearanceBar } from './AppearanceBar';
-import { GALLERY, type GalleryPageId } from './pages';
+import { GALLERY, type GalleryPage, type GalleryPageId } from './pages';
 
 const strip = (offline: boolean) =>
   offline ? <OfflineStrip words="gallery.offline" /> : undefined;
@@ -45,11 +45,12 @@ export function GalleryIndex({
 /** One page, with the switches above it. */
 export function GalleryPageScreen({ page, onBack }: { page: GalleryPageId; onBack: () => void }) {
   const offline = useOffline();
-  const { title, Content } = GALLERY[page];
+  const { title, Content, Tabs }: GalleryPage = GALLERY[page];
   return (
     <Screen
       top={<TopBar title={title} onBack={onBack} trailing={<AppearanceBar />} />}
       strip={strip(offline)}
+      tabs={Tabs === undefined ? undefined : <Tabs />}
       testID={`gallery-${page}`}
     >
       <Content />

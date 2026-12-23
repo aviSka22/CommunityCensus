@@ -12,17 +12,19 @@ import { FoundationsPage } from './pages/Foundations';
 import { MapPage, PeoplePage } from './pages/PeopleAndMap';
 import { RecordsPage } from './pages/Records';
 import { StatesPage } from './pages/States';
-import { DialogPage, SheetPage, StructurePage } from './pages/Structure';
+import { DialogPage, SheetPage, StructurePage, StructureTabs } from './pages/Structure';
 
-interface GalleryPage {
+export interface GalleryPage {
   readonly title: TextKey;
   readonly Content: ComponentType;
+  /** Stands at the foot of the page, over the full width of the phone. */
+  readonly Tabs?: ComponentType;
 }
 
 /** Every page of the gallery. A new page also gets its line in `e2e/screens/pages.ts`. */
 export const GALLERY = {
   foundations: { title: 'gallery.page_foundations', Content: FoundationsPage },
-  structure: { title: 'gallery.page_structure', Content: StructurePage },
+  structure: { title: 'gallery.page_structure', Content: StructurePage, Tabs: StructureTabs },
   sheet: { title: 'gallery.page_sheet', Content: SheetPage },
   dialog: { title: 'gallery.page_dialog', Content: DialogPage },
   actions: { title: 'gallery.page_actions', Content: ActionsPage },
