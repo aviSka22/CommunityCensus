@@ -12,6 +12,7 @@ import {
   lastSaved,
   openNewest,
   problemsOf,
+  quiet,
   THERE,
 } from './testing';
 
@@ -175,6 +176,21 @@ describe('a list of places that cannot be opened', () => {
     await flow.next();
     await flow.save();
     expect((await lastSaved(store)).place).toEqual(placeOf(HERE));
+  });
+
+  it('keeps no old village behind a part of another place that is chosen', async () => {
+    const phone = new PhoneFolder();
+    const before = await appOn(phone);
+    await fillUpTo(before, 'review', FAMILY);
+    await before.flow.close();
+
+    const { flow, store, world } = await appOn(phone);
+    world.villages = null;
+    await openNewest(flow);
+    flow.choosePlace(TALUK);
+    await quiet();
+    expect(flow.state()).toMatchObject({ place: TALUK, isPlaceUnread: false });
+    expect(await store.listDrafts()).toMatchObject([{ place: null }]);
   });
 
   it('names no village among the unfinished households, and each of them opens', async () => {

@@ -51,6 +51,26 @@ describe.each(WIDER.map((place) => [place.level, place] as const))(
       expect(flow.state()).toMatchObject({ page: 'place', place: null });
     });
 
+    it('the place of the last household does not take its place behind that page', async () => {
+      const phone = new PhoneFolder();
+      const app = await appOn(phone);
+      await fillUpTo(app, 'review', FAMILY);
+      await app.flow.save();
+      await app.flow.startNew();
+      await fillUpTo(app, 'review', FAMILY);
+      app.flow.change('place', 'place');
+      app.flow.choosePlace(wider);
+      await quiet();
+
+      const { flow, store } = await appOn(phone);
+      await openNewest(flow);
+      expect(flow.state()).toMatchObject({ page: 'review', place: null, isPlaceGone: false });
+      await flow.save();
+      expect(await store.listRecords()).toHaveLength(1);
+      expect(flow.state()).toMatchObject({ page: 'place', place: null });
+      expect(problemsOf(flow)).toEqual([['place', null, 'mandatory_missing']]);
+    });
+
     it('the place of the last household is offered again on the way to its page alone', async () => {
       const phone = new PhoneFolder();
       const app = await appOn(phone);
