@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core import audit
+from app.core import areas, audit
 from app.core.db import hold_form_lock
 from app.core.place_files import BASE, IN_THIS_REPOSITORY, in_folder, read_places
 from app.modules.forms.publish import RefusedChangeError, name_of_actor
@@ -28,7 +28,6 @@ _FIRST = b'{"format": 1, "state": "try", "districts": []}'
 
 _ACTIVE = text("SELECT area_id, rule FROM location_rule WHERE status = 'active'")
 _ANY = text("SELECT EXISTS (SELECT FROM location_rule)")
-_HERE = text("SELECT count(*) FROM area WHERE id = ANY(:ids)")
 _REPLACE = text("""
     UPDATE location_rule SET status = 'replaced' WHERE area_id = :area_id AND status = 'active'
 """)
@@ -125,7 +124,7 @@ def apply(db: Session, file: bytes, *, now: datetime) -> list[Change]:
     held: dict[uuid.UUID, Rule] = {row.area_id: row.rule for row in db.execute(_ACTIVE)}
     wanted = dict.fromkeys(held, rules.of_state) | dict(rules.by_place)
     changed = {place: rule for place, rule in wanted.items() if held.get(place) != rule}
-    if db.execute(_HERE, {"ids": list(changed)}).scalar_one() != len(changed):
+    if areas.names(db, changed).keys() != changed.keys():
         raise RefusedChangeError("places_missing")
     for place, rule in changed.items():
         given = {"area_id": place, "rule": rule, "hash": rules.hash, "now": now}

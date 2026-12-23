@@ -93,9 +93,11 @@ def test_the_first_deployment_brought_the_form_and_the_places_and_no_later_one_a
     assert rules == [("state", "try", "active")]
     # The form, its first location rule, and the places.
     assert told == (2, 1)
-    said = run("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry",
-               "forms", "validate", "form-v0001.json")  # fmt: skip
+    # The files that they came from are in the image, for the commands.
+    forms = ("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry", "forms")
+    said = run(*forms, "validate", "form-v0001.json")
     assert said.startswith("This is loaded. Version 1 is published")
+    assert run(*forms, "location-rules", "check").startswith("This can be applied.")
 
 
 def test_a_failing_migration_replaces_nothing(variant: Callable[[str], str]) -> None:

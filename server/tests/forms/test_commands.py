@@ -139,6 +139,17 @@ def test_a_new_server_gets_the_form_and_the_first_location_rule_once(
     ]  # fmt: skip
 
 
+def test_a_server_from_before_the_location_rules_gets_the_first_one(
+    command: Command, forms: Forms, capsys: pytest.CaptureFixture[str]
+) -> None:
+    forms.load_places()
+    forms.load_base()
+    assert command("load-base") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Nothing changed: there is a form.", "The location rule of Karnataka is try."
+    ]  # fmt: skip
+
+
 @pytest.mark.usefixtures("places")
 def test_a_wrong_file_is_refused_before_anything_is_written(
     command: Command, forms: Forms, tmp_path: Path, capsys: pytest.CaptureFixture[str]
