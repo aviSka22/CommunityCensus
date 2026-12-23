@@ -74,7 +74,12 @@ def test_the_earliest_household_that_counts_is_told(desk: Desk) -> None:
 
 @pytest.mark.parametrize(
     ("saved_at", "day"),
-    [("2027-03-07T18:29:59Z", "2027-03-07"), ("2027-03-07T18:30:00Z", "2027-03-08")],
+    [
+        ("2027-03-07T18:29:59Z", "2027-03-07"),
+        ("2027-03-07T18:30:00Z", "2027-03-08"),
+        # A phone's clock can stand where India, which is ahead of it, has no day left.
+        ("9999-12-31T23:59:59Z", "9999-12-31"),
+    ],
 )
 def test_the_day_is_that_of_india(desk: Desk, saved_at: str, day: str) -> None:
     desk.counts(1, NUMBER, saved_at=saved_at)
