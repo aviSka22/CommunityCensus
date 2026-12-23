@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
 from tools.synthetic.place_list import ROOT, next_place_list, place_list
 
 FLOW = Path(__file__).with_name("place-update-flow")
@@ -42,9 +43,16 @@ def run(folder: Path, *, fails_at: str = "nowhere") -> tuple[int, list[str]]:
     fails = f'[[ "$*" != *{fails_at}* ]]'
     job_server = play(folder, "job-server", f'echo "server: $1 ${{*:3}}" >>"{told}"', fails)
     maestro = play(folder, "maestro", f'echo "phone: $*" >>"{told}"', fails)
+    # The phone has Maestro's helper.
+    play(folder, "adb", "printf 'package:%s\\n' dev.mobile.maestro{,.test}")
     done = subprocess.run(
         [FLOW, "org.example.app", server, folder / "out"],
-        env=os.environ | {"JOB_SERVER": str(job_server), "MAESTRO": str(maestro)},
+        env=os.environ
+        | {
+            "JOB_SERVER": str(job_server),
+            "MAESTRO": str(maestro),
+            "PATH": f"{folder}:{os.environ['PATH']}",
+        },
         capture_output=True,
         text=True,
         check=False,
