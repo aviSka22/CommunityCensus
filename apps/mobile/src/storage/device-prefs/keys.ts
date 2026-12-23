@@ -10,6 +10,8 @@ export const PREFERENCES = {
   languageChosen: ['no', 'yes'],
   theme: ['light', 'dark', 'phone'],
   textSize: ['normal', 'large', 'extraLarge'],
+  /** Whether the system was told to ask for the location. It is told once on a phone (S15). */
+  locationAsked: ['no', 'yes'],
 } as const satisfies Readonly<Record<string, readonly [string, ...string[]]>>;
 
 export type PreferenceKey = keyof typeof PREFERENCES;

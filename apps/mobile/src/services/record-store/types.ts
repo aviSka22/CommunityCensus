@@ -23,22 +23,36 @@ export interface Place {
   readonly village_id: string;
 }
 
+/** Where a phone was, in whole microdegrees, and how far off that may be, in whole metres. */
+export interface Reading {
+  readonly lat_ud: number;
+  readonly lon_ud: number;
+  readonly accuracy_m: number;
+  readonly at: string;
+}
+
+/** What a collector says where the district wants a reading and there is none. */
+export type WhyNone = 'no_signal_indoors' | 'permission_refused' | 'entered_later';
+
 export type Location =
-  | {
-      readonly lat_ud: number;
-      readonly lon_ud: number;
-      readonly accuracy_m: number;
-      readonly at: string;
-    }
-  | {
-      readonly reason:
-        | 'rule_off'
-        | 'no_reading'
-        | 'no_signal_indoors'
-        | 'permission_refused'
-        | 'entered_later'
-        | 'met_elsewhere';
-    };
+  Reading | { readonly reason: 'rule_off' | 'no_reading' | 'met_elsewhere' | WhyNone };
+
+/** Whether a phone looks for its location while a form is open (master plan Part 7, D13). */
+export type LocationRule = 'off' | 'try' | 'required';
+
+/**
+ * How the looking stands for a household that is met at its home. A family that is met somewhere
+ * else has none (PA-39).
+ */
+export interface DraftLocation {
+  /** That of its district when the place was confirmed, whatever the server has said since. */
+  readonly rule: LocationRule;
+  /** The best one so far. */
+  readonly reading: Reading | null;
+  readonly state: 'trying' | 'found' | 'none' | 'refused';
+  /** The collector was asked, under `required`. */
+  readonly why?: WhyNone;
+}
 
 export type YesOrNo = 'yes' | 'no';
 

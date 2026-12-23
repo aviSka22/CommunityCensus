@@ -1,0 +1,52 @@
+import type { Fix, LocationPlatform } from './service';
+
+/** A made-up place. No family lives there: it is in the sea. */
+export const fixOf = (accuracy: number | null, latitude = 10, longitude = 70): Fix => ({
+  latitude,
+  longitude,
+  accuracy,
+});
+
+/** A phone that is where the test says. For the tests of this service and of those above it. */
+export class FakeLocation implements LocationPlatform {
+  /** What the app wanted of the phone, in its order. */
+  readonly wanted: ('ask' | 'isAllowed' | 'watch')[] = [];
+  readonly #heard = new Set<(fix: Fix) => void>();
+  #wasAsked: boolean;
+  /** What the member answers to the system, or has set in the phone since. */
+  allows = true;
+  /** Set to make the phone slow, or fail. */
+  ready: () => Promise<void> = () => Promise.resolve();
+
+  constructor({ wasAsked = true } = {}) {
+    this.#wasAsked = wasAsked;
+  }
+
+  /** How many listen to where the phone is. More than one is never right. */
+  get listeners(): number {
+    return this.#heard.size;
+  }
+  /** The phone has found itself, more or less. */
+  give(fix: Fix): void {
+    this.#heard.forEach((onFix) => onFix(fix));
+  }
+
+  wasAsked = () => this.#wasAsked;
+  async ask() {
+    this.wanted.push('ask');
+    this.#wasAsked = true;
+    await this.ready();
+  }
+  async isAllowed() {
+    this.wanted.push('isAllowed');
+    return this.allows;
+  }
+  async watch(onFix: (fix: Fix) => void) {
+    this.wanted.push('watch');
+    await this.ready();
+    // Each listener is its own, also where it is the same function.
+    const own = (fix: Fix) => onFix(fix);
+    this.#heard.add(own);
+    return () => void this.#heard.delete(own);
+  }
+}
