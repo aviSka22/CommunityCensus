@@ -11,15 +11,15 @@ One line for every item of [master plan](../../master-plan.md) Part 18, Stage 1,
 
 | Item | Class | Result | Evidence |
 | --- | --- | --- | --- |
-| P1-1. Signed in by a code, 20 households with the network off, a restart, the network back: all 20 on the server with matching hashes, none twice | [A] | open, 0 of 2 platforms | `tools/phone/sync-flows … phase1-end-to-end`, on the emulator (jobs `android-emulator`) and, with `--iphone`, on the simulator (`ios-simulator`). Not run there yet |
+| P1-1. Signed in by a code, 20 households with the network off, a restart, the network back: all 20 on the server with matching hashes, none twice | [A] | open, 1 of 2 platforms | `tools/phone/sync-flows … phase1-end-to-end`. Both Android images, jobs `android-emulator`, run 51208580240 on 82439f7: 20 of 20, each once on the server with a receipt that it signed. On the simulator (`ios-simulator`, run 51208469529) the households were saved and there after a restart, and the sending ended with "Sign in again": being looked into |
 | | [F] | open | FV-S09-01, on the reference phone |
 | | [X] | open | FV-S09-02, with a real SMS code. Gate G1 |
-| P1-2. Killing the app during upload loses nothing | [A] | open | Without a phone: 100 of 100 kills, 0 lost, 0 doubled; `run kill-during-upload`, job `sync-faults`. On the emulator, 100 kills while the app sends: `tools/phone/sync-flows … kill-during-upload`, not run there yet |
+| P1-2. Killing the app during upload loses nothing | [A] | pass | Without a phone: 100 of 100 kills, 0 lost, 0 doubled; `run kill-during-upload`, job `sync-faults`, run 51208580200. On the emulator (Android 7), 100 kills while the app was sending: 680 households, 0 lost, 0 doubled; `tools/phone/sync-flows … kill-during-upload`, run 51208580240 on 82439f7 |
 | | [F] | open | FV-S09-03, 10 kills on the reference phone |
-| P1-3. The app refuses to collect when encryption is absent | [A] | open | `tools/phone/no-cipher`, job `no-cipher`: not run yet. In Jest such a phone shows the first message at every link and collects nothing: `npx jest src/navigation src/services/local-store` |
+| P1-3. The app refuses to collect when encryption is absent | [A] | open | Passes on 82439f7: such a build shows the first message at every link and never reaches Add household; `tools/phone/no-cipher`, job `no-cipher`, run 51208580240. The criterion asks for it on the tagged commit |
 | P1-4. Every component shows correctly in both languages, both themes and three text sizes | [A] | open | `tools/phone/screens small` and `phone,tablet,look`, jobs `android-emulator`: not green yet. On the simulator the five pages of the gallery count 0 cut texts, 0 small targets and 0 broken words: `e2e/ios/gallery.yaml`, run 51149152528 |
 | | [F] | open | FV-S04-01: a person looks through the pictures. FV-S04-02: a native reader |
-| P1-5. One backup has been restored | [A] | open | `tools/phone/restore-copy out/server 20`, straight after `phase1-end-to-end` in the job `android-emulator (newest)`: the nightly copy of the job server's database, with the 20 households of the phone, is restored by S03's `ops/backup/restore-verify` and compared (every table, the last ledger number, its hash, the chain). Not run there yet. In a session, with 20 households that a phone without a screen sent: 20 submissions, last ledger number 20, verified; with one changed or one missing it failed. The tests of that are `tests/stack/test_phone_copy.py`, job `stack` |
+| P1-5. One backup has been restored | [A] | pass | `tools/phone/restore-copy out/server 20`, straight after `phase1-end-to-end` in the job `android-emulator (newest)`, run 51208580240 on 82439f7: the nightly copy with the 20 households of the phone, restored by S03's `ops/backup/restore-verify` on another server: 20 submissions, last ledger number 20, its hash and the chain verified. With one row changed or missing it fails (`tests/stack/test_phone_copy.py`, job `stack`) |
 | | [X] | open | FV-S09-04, on the hosted test environment. Gate G1 |
 
 ## Tests
@@ -36,9 +36,9 @@ One line for every item of [master plan](../../master-plan.md) Part 18, Stage 1,
 
 | Item | Class | Result | Evidence |
 | --- | --- | --- | --- |
-| The app is killed during Save | [A] | open | In Jest, a process killed 203 times: 0 half records; `npx jest src/services/record-store/kill`. On the emulator: `tools/phone/form-flows … kill-during-save`, not green yet |
-| The app is killed during upload | [A] | open | As P1-2 |
-| The network is lost | [A] | open | Without a phone: `run network-drop-during-upload`, `run reply-lost-after-commit`, job `sync-faults`. On the emulator: `tools/phone/sync-flows … network-lost-during-upload`, not run there yet |
+| The app is killed during Save | [A] | pass | In Jest, a process killed 203 times: 0 half records; `npx jest src/services/record-store/kill`. On the emulator: `tools/phone/form-flows … kill-during-save`: 100 kills, no half record and no lost answer, run 51208580240 on 82439f7 |
+| The app is killed during upload | [A] | pass | As P1-2 |
+| The network is lost | [A] | pass | Without a phone: `run network-drop-during-upload`, `run reply-lost-after-commit`, job `sync-faults`. On the emulator: `tools/phone/sync-flows … network-lost-during-upload`: 700 households, each once on the server, every receipt on the phone (Android 7), run 51208580240 on 82439f7 |
 | The same record is sent twice | [A] | pass | `run same-batch-twice`, job `sync-faults`; `uv run pytest tests/sync -k very_same_receipts`, job `server`: one submission, and the same receipt again |
 | A build without encryption | [A] | open | As P1-3 |
 

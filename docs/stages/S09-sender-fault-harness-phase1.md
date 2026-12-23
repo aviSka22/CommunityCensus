@@ -215,7 +215,7 @@ This stage:
 - [x] 6 Minimal Home additions
 - [x] 7 Server fault switches
 - [x] 8 Tier 1 harness and named tests
-- [ ] 9 Tier 2 flows (`tools/phone/sync-flows`): written, on both images and the simulator; the kills and the lost network have not passed on a phone image yet
+- [ ] 9 Tier 2 flows (`tools/phone/sync-flows`): all three pass on Android 7; the iPhone is open
 - [x] 10 Recorder and replay
 - [x] 11 Self-check screen (link `self-check`; the local module `modules/process-start` says when the process began, ADR-0028)
 - [ ] 12 Phase-gate run and tag (the fixed test-only keys are there)
@@ -227,11 +227,11 @@ This stage:
 
 Results. A<n> counts the [A] criteria from the top. Run in a session: the harness with `tools/fault-injection/run` against the container stack, 31 of 31 cases, 0 skipped, 279 seconds, twice with other seeds (887938, 965709); each of its 17 named tests went red with a fault planted for it.
 
-- A1 (P1-1) | open | Needs an emulator and a simulator (activity 9)
-- A2 (P1-2) | open | Tier 1: 100 of 100 kills during upload, 0 lost, 0 doubled (23 before the request was with the server, 45 while it worked, 32 while receipts were checked). On the emulator: not run | `run kill-during-upload` | 95ca1c8 | none | 2026-12-22
+- A1 (P1-1) | open | 1 of 2 platforms. Both Android images: 20 of 20 saved without a network, there after a restart, sent with Sync now, each once on the server with a receipt that it signed (147 s and 119 s). On the iPhone the sending ended with "Sign in again"; being looked into | `tools/phone/sync-flows … phase1-end-to-end` | 82439f7 | run 51208580240, `android-emulator`; run 51208469529, `ios-simulator` | 2026-12-23
+- A2 (P1-2) | pass | Tier 1: 100 of 100 during upload. Emulator (Android 7): 100 of 100, 54 before the server had stored anything new, 6 before a receipt was on the phone, 40 with some receipts kept; 680 households, 0 lost, 0 doubled | `tools/fault-injection/run`; `tools/phone/sync-flows … kill-during-upload` | 82439f7 | run 51208580200, `sync-faults`; run 51208580240, `android-emulator` (oldest) | 2026-12-23
 - A3 (P1-3) | open | On the tagged commit (activity 12)
 - A4 (P1-4) | open | On the tagged commit (activity 12)
-- A5 (P1-5) | open | After `phase1-end-to-end` (activity 9)
+- A5 (P1-5) | pass | 20 submissions, last ledger number 20, its hash and the chain verified, on another server; with one row changed or missing it fails | `tools/phone/restore-copy out/server 20` | 82439f7 | run 51208580240, `android-emulator` (newest) | 2026-12-23
 - A6 | pass | 5 of 5 mark 0 records sent; the spare key's receipt marks the record Received | `run receipt-`; `npx jest src/services/sync/sender` | 95ca1c8 | none | 2026-12-22
 - A7 | pass | Every named test, 31 of 31 cases, and the restore after them | `tools/fault-injection/run` | 7b5aa9f | run 51198748870, `sync-faults` | 2026-12-22
 - A8 | pass | 20 of 20 hashes verified after the change to structure 2; a stop half-way restores the copy with the same checksum | `npx jest src/storage` | 95ca1c8 | none | 2026-12-22

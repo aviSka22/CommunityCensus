@@ -2,7 +2,7 @@
 
 The first place to look for the current state. It is short on purpose: it holds the current position and the newest handoff note only. Older notes are in [progress-archive/](progress-archive/README.md). Status words are defined in [ROADMAP](ROADMAP.md).
 
-Last updated: 2026-12-22, by the session that received the owner's instruction to build and began Stage 1.
+Last updated: 2026-12-23, by the session that received the owner's instruction to build and began Stage 1.
 
 ## Where the project is
 
@@ -36,12 +36,12 @@ Last updated: 2026-12-22, by the session that received the owner's instruction t
 
 | | |
 | --- | --- |
-| Stage and activity | S09: what is open is a green run of the flows of sending on emulators (activity 9), the literal restore of what the phones sent (criterion A5), the gate run (12) and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, S10 and S11 reviewed, S12 under review; S13 and S14 are nearly built; S15 to S19 are begun. |
-| Last green commit and CI run | `ci.yml`: 7b5aa9f, run 51198748870, all nine jobs. `phone.yml`: the iPhone job is green four times, last on c8a44b5 (run 51192286954); GitHub had no Mac free for the next one. The Android jobs are not green yet. On 7b5aa9f (run 51198748786) the build without a cipher shows its gate at every link and never a screen of the app (`no-cipher`, green). On Android 7, 20 of 20 households were saved without a network, were there after the app was ended and the phone restarted, went out with Sync now and were received, each once on the server with a receipt that it signed; 46 of 46 pictures show, 2 of them with a broken word. The kills, the lost network and the network flow failed there: Maestro's helper, which stays on the phone now, went on running, and nothing else could read the screen. Repaired in the commit before this one, not yet seen on a phone. |
+| Stage and activity | S09: what is open is the iPhone (criterion A1), the double tap (S07 A4), the last broken words of the matrix, the self-check screen on the emulator (A10), then the gate run (12) and the last lines of the records (13). At the same time, in worktrees: S10, S11 and S12 stand on one trial branch, S10 and S11 reviewed, S12 under review; S13 and S14 are nearly built; S15 to S19 are begun. |
+| Last green commit and CI run | `ci.yml`: 7b5aa9f, run 51198748870, all nine jobs. On 82439f7 (run 51208580200) eight of nine: the code scan found two lines in `tools/phone/maestro`, repaired since. `phone.yml` on 82439f7 (run 51208580240): the build without a cipher is green. Android 7 passes everything but two pictures of the matrix, and with it 100 kills while the app was sending: 680 households, 0 lost, 0 doubled. The newest image passes the smoke, network, sign-in and sending flows, 100 kills during Save and the restore of what the phone sent; open there are the double tap (only 1 of 60 pairs was quick enough to prove anything) and 37 pictures. The iPhone job was green last on c8a44b5 (run 51192286954), before the flows of sending were in it. On 2d21fb6 (run 51208469529) a digit of the code was lost while it was typed, and the sending ended with "Sign in again"; on 82439f7 GitHub had no Mac free. |
 
 ## Next action
 
-[S09](stages/S09-sender-fault-harness-phase1.md): the gate run and the tag (activity 12), then the results of the criteria that a phone run shows. Open in CI, and first when a run allows it: S01 (A10, A11, A13, A22), S03 (A14), S04 (A10 to A13, A15, A18 to A22), S05 (A1, A11, A12), S06 (A8, A9, A16, A18, and the rest of activity 1) and S07 (A1, A3, A4, A12, A13).
+[S09](stages/S09-sender-fault-harness-phase1.md): the gate run and the tag (activity 12), then the results of the criteria that a phone run shows. Open in CI, and first when a run allows it: S01 (A22), S03 (A14), S04 (A10, A11, A15, A18, A19, A20, A21, A22), S05 (A11), S06 (A18) and S07 (A4, A13).
 
 ## Open defects
 
