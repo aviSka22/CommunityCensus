@@ -215,13 +215,16 @@ def test_the_forty_first_question_of_a_day_is_refused(
 
 
 def test_the_limit_is_the_setting(desk: Desk) -> None:
+    first = uuid.uuid4()
     desk.world.set("already_counted_daily_limit", 1)
-    assert desk.told(NUMBER)["checks_left"] == 0
+    assert desk.told(NUMBER, check_id=first)["checks_left"] == 0
     assert desk.ask(NUMBER).status_code == 429
     desk.world.set("already_counted_daily_limit", 3)
     assert desk.told(NUMBER)["checks_left"] == 1
+    # Set to less than was asked already: nobody has fewer than none left.
     desk.world.set("already_counted_daily_limit", 0)
     assert desk.ask(NUMBER).status_code == 429
+    assert desk.told(NUMBER, check_id=first)["checks_left"] == 0
 
 
 @pytest.mark.parametrize(
