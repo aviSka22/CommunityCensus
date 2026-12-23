@@ -1,0 +1,22 @@
+# On the code screen: type TYPED, all six digits of it.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'otp-code'
+- eraseText: 6
+- inputText: ${TYPED}
+# The first tap after Maestro has started sometimes does not reach an iPhone, and then nothing is
+# typed. Only an empty box is tapped again: a digit that the app lost is found below.
+- runFlow:
+    when:
+      platform: iOS
+      notVisible:
+        id: 'otp-code'
+        text: '[0-9]+'
+    commands:
+      - tapOn:
+          id: 'otp-code'
+      - inputText: ${TYPED}
+- assertVisible:
+    id: 'otp-code'
+    text: '[0-9]{6}'

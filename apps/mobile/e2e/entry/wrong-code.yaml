@@ -1,9 +1,10 @@
 # A wrong code says how many tries are left and lets nobody in; the right one still does.
 appId: ${APP_ID}
 ---
-- tapOn:
-    id: 'otp-code'
-- inputText: ${WRONG}
+- runFlow:
+    file: ../parts/type-code.yaml
+    env:
+      TYPED: ${WRONG}
 - tapOn:
     id: 'check-code'
 - extendedWaitUntil:
