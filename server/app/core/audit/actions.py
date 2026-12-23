@@ -87,6 +87,9 @@ _ACTIONS = (
     ),
     Action("form.version_published", {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH}),
     Action("form.version_withdrawn", {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH}),
+    Action("household.already_counted_checked", {"counted": Kind.FLAG}),
+    # Never the number, nor its hash: the reason says what was wrong.
+    Action("household.already_counted_refused"),
     Action("member.created"),
     Action("ops.used", {"command": Kind.CODE}),
     Action("otp.failed", {"number": Kind.KEYED_HASH}),

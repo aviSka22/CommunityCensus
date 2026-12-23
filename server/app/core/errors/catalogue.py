@@ -36,6 +36,12 @@ _ENTRIES = (
         en="This could not be updated. Please try again.",
     ),
     ErrorEntry(
+        code="bad_number",
+        status=400,
+        kn="ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯಲ್ಲಿ ಹತ್ತು ಅಂಕಿಗಳು ಇರಬೇಕು.",
+        en="A mobile number has ten digits.",
+    ),
+    ErrorEntry(
         code="sign_in_required",
         status=401,
         kn="ದಯವಿಟ್ಟು ಸೈನ್ ಇನ್ ಮಾಡಿ.",
@@ -168,6 +174,12 @@ _ENTRIES = (
         status=429,
         kn="ಈ ನೆಟ್‌ವರ್ಕ್‌ನಿಂದ ಹಲವು ಕೋಡ್‌ಗಳನ್ನು ಕೇಳಲಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
         en="Too many codes were asked for from this network. Please try again after some time.",
+    ),
+    ErrorEntry(
+        code="limit_reached",
+        status=429,
+        kn="ಇಂದು ಇನ್ನು ಸಂಖ್ಯೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಆಗುವುದಿಲ್ಲ. ನೀವು ಕೆಲಸ ಮುಂದುವರಿಸಬಹುದು.",
+        en="No more numbers can be checked today. You can go on working.",
     ),
     ErrorEntry(
         code="internal_error",
