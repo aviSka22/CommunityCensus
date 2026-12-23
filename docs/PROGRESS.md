@@ -111,7 +111,7 @@ CLAUDE.md, then ROADMAP (its "How work proceeds" is the session routine), then t
 
 **2026-12-23, during the build, in a session that goes on. Stages S09 to S19. Mode: implementation, unattended (PA-48), several agents in worktrees with one lead who joins (PA-54).**
 
-- Where the work stands is in "Now" above and in each stage's Progress notes. What is pushed is whole: every commit on the build branch passed the gate before its push.
+- Where the work stands is in "Now" above and in each stage's Progress notes. What is pushed was checked here where it changes something, and the whole gate runs on GitHub right after the push (since the evening of 23 December; the machine is too small for a whole gate beside the agents). A stage's results are entered when that run is green; a red one is repaired before the next stage is joined.
 - Not on GitHub: the stages that are prepared in worktrees (S13's last flows, S15 to S19). They live on the build machine alone. The owner has been asked whether they may be pushed as a backup, because the repository is public. If the machine is lost before they are joined, they are written again from their stage files.
 - First action for the next session: "Next action" above. Look at the last runs of `ci.yml` and `phone.yml` on the head of the build branch first; a job of the iPhone that is "cancelled" after 15 minutes got no Mac from GitHub, and is started again with the run's failed jobs.
 - Known to be slow: the screenshot matrix on an emulator (about an hour), and the app's whole test suite beside other work on a small machine, where a test can run over its 5 seconds. Such a test is repeated alone; no limit is raised.
