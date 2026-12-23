@@ -4,9 +4,10 @@ It is on only where ``REQUEST_RECORDER_DIR`` names a folder, and never on live. 
 into a file of its own with the answer it got, and ``tools/fixtures/replay`` sends it again to the
 server of today: whatever an app in the field once sent is answered as it was then.
 
-No token, no upload credential and no one-time code is kept. What is kept of the headers stands in
-a list, so an unknown header is left out. Of the key that names a repeated request its beginning is
-kept: it tells which requests had the same one, and the secret scan takes a whole one for a secret.
+No token, no upload credential, no one-time code and nothing of a step-up confirmation is kept.
+What is kept of the headers stands in a list, so an unknown header is left out. Of the key that
+names a repeated request its beginning is kept: it tells which requests had the same one, and the
+secret scan takes a whole one for a secret.
 """
 
 import gzip
@@ -34,9 +35,13 @@ _KEPT_HEADERS = (
     _REPEAT_KEY,
     "content-encoding",  # the body is kept unpacked, and packed again to be sent
 )
-# Of these two only which one came is kept, never what it held.
-_ASKED_WITH = {"session": "authorization", "credential": "x-upload-credential"}
-_SECRETS = frozenset({"access_token", "refresh_token", "upload_credential"})
+# Of these only which one came is kept, never what it held.
+_ASKED_WITH = {
+    "session": "authorization",
+    "credential": "x-upload-credential",
+    "proof": "x-step-up-proof",
+}
+_SECRETS = frozenset({"access_token", "refresh_token", "upload_credential", "secret", "nonce"})
 # In an answer the field "code" names an error. In a request it is a one-time code.
 _SECRETS_OF_A_REQUEST = _SECRETS | {"code"}
 

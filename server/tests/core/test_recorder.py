@@ -1,8 +1,10 @@
 """Requests are kept without their secrets, and an older app's requests are answered as before."""
 
+import base64
 import gzip
 import json
 import re
+import secrets
 import subprocess
 import uuid
 from collections.abc import Iterator
@@ -20,6 +22,7 @@ from app.core.actor import Actor, acting_as
 from app.core.config import load_settings
 from app.core.db import transaction
 from app.core.files import FileStore
+from app.core.stepup.proof import proof_of, proof_text
 from app.main import create_app
 from app.modules.people.add_member import add_member
 from app.modules.signin.sms.standin import Standin
@@ -41,12 +44,15 @@ class App:
         self.kept: dict[str, Any] = {}
 
     def post(self, path: str, body: dict[str, Any], **headers: str) -> dict[str, Any]:
-        content = json.dumps(body).encode()
+        return self.send("POST", path, json.dumps(body).encode(), **headers)
+
+    def send(self, method: str, path: str, body: bytes, **headers: str) -> dict[str, Any]:
         if headers.get("Content-Encoding") == "gzip":
-            content = gzip.compress(content)
-        answer = self._client.post(
+            body = gzip.compress(body)
+        answer = self._client.request(
+            method,
             f"/v1/{path}",
-            content=content,
+            content=body,
             headers={
                 "Content-Type": "application/json",
                 "X-App-Version": "1.0.0",
@@ -162,6 +168,37 @@ def test_a_request_is_kept_without_a_secret(signed_in: tuple[App, str], folder: 
     # Enough to tell which requests had the same one, and still of the form that a phone sends.
     assert renewed["headers"]["idempotency-key"][:8] == repeat_key[:8]
     assert uuid.UUID(renewed["headers"]["idempotency-key"]).version == 4
+
+
+def test_a_confirmation_is_kept_without_its_secrets_and_made_again(
+    signed_in: tuple[App, str], folder: Path
+) -> None:
+    app, _code = signed_in
+    session = {"Authorization": f"Bearer {app.kept['access_token']}"}
+    secret = secrets.token_bytes(32)
+    held = {"secret": base64.b64encode(secret).decode()}
+    app.send("PUT", "me/step-up-secret", json.dumps(held).encode(), **session)
+    seen = {held["secret"]}
+    for note in ("ಪರೀಕ್ಷೆ", "another"):
+        given = app.send("POST", "step-up/challenge", b"", **session)
+        body = json.dumps({"note": note}).encode()
+        signed = proof_text(base64.b64decode(given["nonce"]), "POST", b"/v1/step-up/probe", body)
+        proof = proof_of(secret, signed).decode()
+        confirmed = {"X-Step-Up-Challenge": given["challenge_id"], "X-Step-Up-Proof": proof}
+        run_out = {"Authorization": "Bearer cca_run_out"}
+        refused = app.send("POST", "step-up/probe", body, **run_out, **confirmed)
+        assert refused["error"]["code"] == "sign_in_required"
+        assert app.send("POST", "step-up/probe", body, **session, **confirmed) == {"ok": True}
+        seen |= {given["nonce"], proof}
+    assert len(seen) == 5
+    text = "".join(file.read_text("utf-8") for file in folder.iterdir())
+    assert not [one for one in seen if one in text]
+    registered, challenged, _refused, probed = kept_in(folder)[2:6]
+    assert registered["body"] == {"secret": "[secret]"}
+    assert challenged["answer"]["body"]["nonce"] == "[secret]"
+    assert probed["asked_with"] == ["session", "proof"]
+    result = replay(folder)
+    assert (result.requests, result.failures) == (9, [])
 
 
 def test_only_what_an_app_sends_is_kept(client: TestClient, folder: Path) -> None:
