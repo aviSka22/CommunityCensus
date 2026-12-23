@@ -6,6 +6,7 @@ import type { Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText, BarContext } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { onceForTwo } from '../../base/second-tap';
 import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
 import { space } from '../../tokens';
 
@@ -25,7 +26,7 @@ export function TopBar({ title, onBack, trailing }: TopBarProps) {
           {onBack === undefined ? (
             <View />
           ) : (
-            <AppPressable name="common.back" onPress={onBack} testID="back">
+            <AppPressable name="common.back" onPress={onceForTwo(onBack)} testID="back">
               <View style={styles.back}>
                 <Icon name="back" tone="brand" />
                 <AppText words="common.back" role="labelStrong" tone="brand" inBar />

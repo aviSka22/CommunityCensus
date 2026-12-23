@@ -34,6 +34,9 @@ import { ReviewRow } from './records/ReviewRow';
 import { BottomSheet } from './structure/BottomSheet';
 import { Card } from './structure/Card';
 import { Dialog } from './structure/Dialog';
+import { ListRow } from './structure/ListRow';
+import { TabBar } from './structure/TabBar';
+import { TopBar } from './structure/TopBar';
 
 const nothing = () => undefined;
 
@@ -50,6 +53,11 @@ const DAYS: readonly Option<'monday' | 'tuesday'>[] = [
   { id: 'monday', words: 'gallery.monday' },
   { id: 'tuesday', words: 'gallery.tuesday' },
 ];
+
+const TABS = [
+  { id: 'news', icon: 'news', words: 'glossary.tab_news' },
+  { id: 'home', icon: 'home', words: 'glossary.tab_home' },
+] as const;
 
 describe('status', () => {
   it.each(Object.keys(STATUS) as Status[])(
@@ -81,9 +89,20 @@ describe('takes no tap right after another, for the page has moved under it:', (
   const pressed = jest.fn();
   const rows = { label: 'gallery.days', options: DAYS, value: null, onChange: pressed } as const;
 
-  it.each<[string, 'radio' | 'button', ReactElement]>([
+  it.each<[string, 'radio' | 'button' | 'tab', ReactElement]>([
     ['a row with an answer', 'radio', <ChoiceRows key="row" {...rows} />],
     ['a chip', 'radio', <ShortChips key="chip" {...rows} />],
+    [
+      'a row that opens a page',
+      'button',
+      <ListRow key="open" title="gallery.days" onPress={pressed} />,
+    ],
+    ['a tab', 'tab', <TabBar key="tab" tabs={TABS} selected="home" onSelect={pressed} />],
+    [
+      'Back, which would go two pages back',
+      'button',
+      <TopBar key="back" title="gallery.days" onBack={pressed} />,
+    ],
     [
       'the field that opens a list',
       'button',

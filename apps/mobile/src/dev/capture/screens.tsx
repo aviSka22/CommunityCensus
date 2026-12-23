@@ -32,6 +32,7 @@ import { LocationStatusPage, WhyLocationPage } from './LocationPages';
 import { PlacePickerPage } from './PlacePages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
+import { AnnouncementsPage, EntriesPage } from './ShellPages';
 
 /** What a page shows its content from: a name that only the screen itself understands. */
 export interface CapturedScreenProps {
@@ -75,6 +76,8 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   review: ReviewPage,
   saved: SavedPage,
   'low-space': LowSpacePage,
+  entries: EntriesPage,
+  announcements: AnnouncementsPage,
   'form-preview': FormPreviewPage,
   sample: SampleScreen,
   planted: PlantedFaults,

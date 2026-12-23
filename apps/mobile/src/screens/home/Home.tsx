@@ -10,6 +10,7 @@ import {
 import { ShortNotice } from '@/design-system/components/feedback/ShortNotice';
 import { TopBar } from '@/design-system/components/structure/TopBar';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
+import { AppTabs } from '@/navigation/tabs';
 import { useAddHousehold } from '@/screens/collection/LowSpace';
 import { appOpen } from '@/services/app-open';
 import { useCollection, useFlow } from '@/services/collection';
@@ -67,7 +68,7 @@ export interface HomeViewProps {
 
 const NOTHING = { all: 0, waiting: 0, stuck: 0 };
 
-/** Two buttons and up to three lines. S18 gives Home its profile row, its counts and the tabs. */
+/** Two buttons and up to three lines. S18's package 18-H gives Home its profile row and its counts. */
 export function HomeView(props: HomeViewProps) {
   const { counted, progress, isDeclined, offline, slots } = props;
   const { onAdd, onReadAgain, onSync, onSignInAgain } = props;
@@ -113,6 +114,7 @@ export function HomeView(props: HomeViewProps) {
           )}
         </>
       }
+      tabs={<AppTabs selected="home" />}
       testID="home"
     >
       {isDeclined ? (

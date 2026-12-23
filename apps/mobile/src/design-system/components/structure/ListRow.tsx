@@ -6,6 +6,7 @@ import { useSpoken, type Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { ANYWHERE, onceForTwo } from '../../base/second-tap';
 import type { IconName } from '../../icons/paths';
 import { useAppearance } from '../../theme/appearance';
 import { shape, size, space } from '../../tokens';
@@ -28,7 +29,7 @@ export function ListRow({ title, detail, icon, extra, onPress, name, testID }: L
   return (
     <AppPressable
       name={name ?? spoken(title, detail)}
-      onPress={onPress}
+      onPress={onceForTwo(onPress, ANYWHERE)}
       testID={testID}
       style={[styles.row, { borderBottomColor: color.border }]}
     >

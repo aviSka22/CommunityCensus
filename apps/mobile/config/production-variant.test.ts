@@ -33,9 +33,12 @@ const TEST_ONLY =
 describe('the production variant', () => {
   it('has no gallery route and no capture route', () => {
     expect(filesIn('production', 'app')).toEqual([
+      'app/(app)/(tabs)/_layout.tsx',
+      'app/(app)/(tabs)/announcements.tsx',
+      'app/(app)/(tabs)/entries.tsx',
+      'app/(app)/(tabs)/index.tsx',
       'app/(app)/_layout.tsx',
       'app/(app)/household.tsx',
-      'app/(app)/index.tsx',
       'app/(entry)/_layout.tsx',
       'app/(entry)/mobile.tsx',
       'app/(entry)/not-invited.tsx',

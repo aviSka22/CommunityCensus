@@ -81,7 +81,7 @@ The pages up to Saved are one route, with Resume draft and the page for the vill
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| Inbox | All | Tab | W (cached) | S26 |
+| Inbox | All | Tab | W (cached) | S18, empty; S26 |
 | Announcement or notice | All | Inbox; push tap | W (cached) | S26 |
 | Compose | L and above | Inbox | N | S55 |
 | Sent (what was sent, to whom, how many people; no read counts: PA-30) | L and above | Inbox | L | S55 |
