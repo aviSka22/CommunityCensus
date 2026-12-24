@@ -4,7 +4,6 @@
  */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { shell } from '../adb.ts';
 import { inputWhileFull } from '../form/full.ts';
 import { closeApp, tapOn } from '../form/phone.ts';
 
@@ -17,6 +16,7 @@ import {
   TWENTY,
   untilItSays,
   type Check,
+  type Run,
 } from './check.ts';
 import { withApp } from './phone.ts';
 import { AT_ONCE } from './relay.ts';
@@ -52,12 +52,12 @@ export const storageFullOnReceipt: Check = (run) =>
 
 const KEPT = '/data/local/tmp/census-kept';
 /** All but what SQLite makes anew at each start. */
-const OF_MEMBERS = "ls | grep '^member-' | grep -v 'shm$'";
+const OF_MEMBERS = 'ls | grep ^member- | grep -v shm';
 
-/** The members' files of the app, for an adb that may do everything. The app must not run. */
-function filesOf(appId: string) {
+/** The members' files of the app, which root alone can read. The app must not run. */
+function filesOf({ phone, appId }: Run) {
   const inside = (command: string) =>
-    `${shell(`cd /data/data/${appId}/files/census-db && ${command}`)}`.trim();
+    phone.asRoot(`cd /data/data/${appId}/files/census-db && ${command}`);
   return {
     /** The checksum of each. */
     look: () => inside(`md5sum $(${OF_MEMBERS})`),
@@ -72,11 +72,9 @@ function filesOf(appId: string) {
 /** Longer than the first wait of the engine, with its random part. */
 const CLOSED_MS = setting('SYNC_CLOSED_MS', 40_000);
 
-export const newerSchema: Check = (run) => run.phone.asRoot(() => besideANewerFile(run));
-
-const besideANewerFile: Check = (run) => {
+export const newerSchema: Check = (run) => {
   const { appId, relay } = run;
-  const files = filesOf(appId);
+  const files = filesOf(run);
   return withApp(run, async (app) => {
     await relay.shut();
     const { server } = await enterTwenty(run, app);

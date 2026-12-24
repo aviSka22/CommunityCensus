@@ -8,7 +8,17 @@ import { playLog } from '../fake-log.mjs';
 
 import { outside } from './fake-outside.mjs';
 import { open } from './fake-pages.mjs';
-import { change, fault, isClosed, killed, phone, send, spoken, told } from './fake-phone.mjs';
+import {
+  change,
+  endConnection,
+  fault,
+  isClosed,
+  killed,
+  phone,
+  send,
+  spoken,
+  told,
+} from './fake-phone.mjs';
 
 const [verb, ...rest] = process.argv.slice(2);
 
@@ -58,28 +68,29 @@ async function shell(command) {
   } else if (command === 'pm list packages dev.mobile.maestro') {
     print('package:dev.mobile.maestro\npackage:dev.mobile.maestro.test');
   } else if (command === 'am force-stop dev.mobile.maestro') change(() => ({ helper: false }));
+  else if (/^am force-stop [^ ]*app$/.test(command)) endConnection();
   // Nobody can read the screen while Maestro's helper runs.
   else if (command.includes('uiautomator') && !phone().helper) print(screen());
 }
 
+if (phone().isAway && verb !== 'wait-for-device') {
+  process.stderr.write('adb: device offline\n');
+  process.exit(1);
+}
 if (verb === 'logcat') {
   if (rest[0] === '-c') rmSync(spoken, { force: true });
   else playLog(spoken);
 } else if (verb === 'shell') await shell(rest.join(' '));
 else if (verb === 'reboot') {
   told('reboot');
+  endConnection();
   change(({ starts, saved }) => ({
     starts: starts + 1,
     page: null,
     road: null,
-    isRoot: false,
     saved: fault === 'loses one at the restart' ? saved.slice(1) : saved,
   }));
-} else if (verb === 'root' || verb === 'unroot') {
-  told(verb);
-  // What goes on over adb ends with it: also the road.
-  change(() => ({ isRoot: verb === 'root' && fault !== 'nobody may be root', road: null }));
-} else if (verb === 'wait-for-device') told(verb);
+} else if (verb === 'wait-for-device') change(() => ({ isAway: false }));
 else if (verb === 'reverse') {
   told(`reverse ${rest[0]}`);
   change(() => ({ road: Number(rest[1].replace('tcp:', '')) }));

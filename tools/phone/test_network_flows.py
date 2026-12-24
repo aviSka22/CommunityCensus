@@ -92,3 +92,17 @@ def test_a_screen_that_cannot_be_read_is_no_answer(tmp_path: Path) -> None:
     done = play(tmp_path, version=37, slow=0)
     assert done.returncode == 1
     assert "not within 5 seconds" in done.stderr
+
+
+def test_a_phone_that_does_not_answer_is_not_taken_for_an_old_one(tmp_path: Path) -> None:
+    adb = tmp_path / "adb"
+    adb.write_text("#!/bin/sh\necho 'adb: device offline' >&2\nexit 1\n", "utf-8")
+    adb.chmod(0o755)
+    done = subprocess.run(
+        [SCRIPT.with_name("airplane"), "off"],
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        check=False, capture_output=True, text=True,
+    )  # fmt: skip
+    assert done.returncode == 1
+    assert "airplane: the phone did not say which Android it has\n" in done.stderr
+    assert "syntax error" not in done.stderr

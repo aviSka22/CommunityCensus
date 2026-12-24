@@ -41,8 +41,13 @@ export interface Phone {
   trustTheServer(): void;
   /** Aeroplane mode. The iPhone simulator has none: there only the road to the server is cut. */
   network(isOn: boolean): void;
-  /** Meanwhile adb may do everything. An emulator without Google's shop allows it. */
-  asRoot<T>(act: () => Promise<T>): Promise<T>;
+  /** Waits until the phone answers again, and makes its road to the server anew. */
+  comeBack(): void;
+  /**
+   * Runs a command that may do everything, and gives what it says. An emulator without Google's shop
+   * allows it. adb itself stays as it is: it would start anew as root, and the phone goes away then.
+   */
+  asRoot(command: string): string;
   /** Sets the clock so many milliseconds off the right time, and nothing puts it right but 0. */
   setClock(off: number): void;
   /** So far off the right time it is. */
@@ -56,11 +61,9 @@ export interface Phone {
 export function android(port: number): Phone {
   const reverse = () => adb(['reverse', `tcp:${APP_PORT}`, `tcp:${port}`]);
   reverse();
-  /** It starts its side of the phone anew, and with it goes the road. */
-  function become(who: 'root' | 'unroot'): void {
-    adb([who]);
-    adb(['wait-for-device']);
-    reverse();
+  function asRoot(command: string): string {
+    if (command.includes("'")) throw new Error(`a quote would end the command: ${command}`);
+    return `${shell(`su root sh -c '${command}'`)}`.trim();
   }
   return {
     speaking: emulator,
@@ -73,19 +76,14 @@ export function android(port: number): Phone {
     // Its build of the app trusts the server by itself.
     trustTheServer: () => undefined,
     network: (isOn) => airplaneMode(!isOn),
-    async asRoot(act) {
-      become('root');
-      try {
-        if (`${shell('id -u')}`.trim() !== '0') throw new Error('adb cannot be root on this phone');
-        return await act();
-      } finally {
-        // Root has room on a storage that is full for every app, and no flow has to think of that.
-        become('unroot');
-      }
+    comeBack() {
+      adb(['wait-for-device'], PATIENCE_MS);
+      reverse();
     },
+    asRoot,
     setClock(off) {
       shell(`settings put global auto_time ${off === 0 ? 1 : 0}`);
-      shell(`date -u ${asDateTakesIt(new Date(Date.now() + off))}`);
+      asRoot(`date -u ${asDateTakesIt(new Date(Date.now() + off))}`);
     },
     clock: () => Number(`${shell('date +%s')}`.trim()) * 1000 - Date.now(),
     picture: (file) => writeFileSync(file, adb(['exec-out', 'screencap', '-p'])),

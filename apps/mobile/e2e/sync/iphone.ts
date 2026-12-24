@@ -80,6 +80,7 @@ export function iPhone(device: string, authority: string): Phone {
     },
     trustTheServer,
     network: () => undefined,
+    comeBack: () => undefined,
     asRoot: notHere,
     setClock: notHere,
     clock: notHere,

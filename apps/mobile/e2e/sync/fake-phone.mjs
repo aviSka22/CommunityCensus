@@ -13,7 +13,9 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { connect } from 'node:net';
+import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 
@@ -35,7 +37,7 @@ export const NOTHING = { saved: [], received: [], held: [], spoilt: 0, structure
 const FRESH = { ...NOTHING, member: null, asked: null, made: 0, others: {}, says: '' };
 /** `clock`: so many milliseconds off the right time. */
 const PHONE = { offline: false, starts: 1, kills: 0, road: null, page: null, trusts: true };
-const NEW = { ...FRESH, ...PHONE, clock: 0, isRoot: false, isFull: false };
+const NEW = { ...FRESH, ...PHONE, clock: 0, isFull: false };
 
 export const phone = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : NEW);
 /** In one move, because the app and the commands are processes of their own. */
@@ -47,23 +49,50 @@ export function change(how) {
   renameSync(whole, file);
 }
 
+/** The connection that the app has open, as a place and as the number of a program. */
+const open = `${file}.open`;
+const opener = `${file}.opener`;
+/** The app, or the phone, is gone, and with it what was open. */
+export function endConnection() {
+  if (!existsSync(opener)) return;
+  end(opener);
+  rmSync(open, { force: true });
+}
+function end(program) {
+  try {
+    process.kill(Number(readFileSync(program, 'utf8')), 'SIGKILL');
+  } catch {
+    // It was gone already.
+  }
+  rmSync(program, { force: true });
+}
+/** After a run that went well a connection stays open, and the next run goes on with it. */
+async function leaveConnection(road) {
+  if (existsSync(open)) return;
+  const program = path.join(import.meta.dirname, 'fake-connection.mjs');
+  const kept = spawn(process.execPath, [program, `${road}`, open], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  kept.unref();
+  writeFileSync(opener, `${kept.pid}`);
+  while (!existsSync(open) && kept.exitCode === null) await pause(5);
+}
+
 /** The app was ended while it did something. */
-export const killed = () =>
+export function killed() {
+  endConnection();
   change(({ kills, saved }) => ({
     kills: kills + 1,
     page: null,
     saved: fault === 'loses one at a kill' && kills === 2 ? saved.slice(1) : saved,
     spoilt: fault === 'a byte changes' && kills === 2 ? 1 : 0,
   }));
+}
 /** The app of an iPhone, where it is running. Nothing is left of it that counts as a kill. */
 export function endApp() {
-  if (!existsSync(running)) return;
-  try {
-    process.kill(Number(readFileSync(running, 'utf8')), 'SIGKILL');
-  } catch {
-    // It was gone already.
-  }
-  rmSync(running);
+  endConnection();
+  if (existsSync(running)) end(running);
 }
 
 /** With its key store cleared, in which an iPhone also has the authorities that it was given. */
@@ -155,7 +184,9 @@ export async function send(reached = () => undefined) {
   if (isClosed() && fault !== 'asks beside a newer file') return 'failed';
   const left = Object.values(phone().others).some(({ saved }) => saved.length > 0);
   if (phone().saved.length === 0 && !left) return 'all_sent';
-  const socket = connect(road, '127.0.0.1').on('error', () => undefined);
+  const isOpen = existsSync(open);
+  const socket = isOpen ? connect(open) : connect(road, '127.0.0.1');
+  socket.on('error', () => undefined);
   const answers = createInterface({ input: socket })[Symbol.asyncIterator]();
   /** Null where the connection was lost. */
   const ask = async (what) => {
@@ -164,8 +195,9 @@ export async function send(reached = () => undefined) {
     const { value } = await answers.next().catch(() => ({}));
     return value === undefined ? null : JSON.parse(value);
   };
-  // A server whose certificate does not count yet is asked for nothing.
-  if (isDateWrong()) {
+  // A server whose certificate does not count yet is asked for nothing. Over a connection that was
+  // open before nobody looks at it again.
+  if (!isOpen && isDateWrong()) {
     socket.destroy();
     change(() => ({ says: fault === 'says nothing of the date' ? '' : CHECK_DATE }));
     return fault === 'blames the network' ? 'failed' : 'certificate_date';
@@ -197,5 +229,6 @@ export async function send(reached = () => undefined) {
     });
   }
   socket.destroy();
+  if (isThere) await leaveConnection(road);
   return isThere ? 'all_sent' : 'failed';
 }

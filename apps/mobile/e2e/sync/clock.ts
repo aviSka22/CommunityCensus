@@ -1,4 +1,6 @@
 /** The flow in which somebody sets the clock of the phone while its households wait (S16). */
+import { closeApp } from '../form/phone.ts';
+
 import {
   enterTwenty,
   look,
@@ -32,6 +34,8 @@ function mustBeOff(run: Run, by: number): void {
 
 /** Nothing can be sent before the date is right. The app says so, and holds every household. */
 async function mustWaitForTheDate(run: Run, app: App, waiting: number): Promise<void> {
+  // One that starts anew has no connection to go on with, so it has to look at the certificate.
+  closeApp(run.appId);
   await run.relay.open(AT_ONCE);
   const ending = await app.send();
   if (ending !== 'certificate_date') throw new Error(`with such a date the run was: ${ending}`);
@@ -42,9 +46,7 @@ async function mustWaitForTheDate(run: Run, app: App, waiting: number): Promise<
   if (saved !== waiting) throw new Error(`${waiting - saved} were sent with such a date`);
 }
 
-export const clockJump: Check = (run) => run.phone.asRoot(() => jumpEachTime(run));
-
-const jumpEachTime: Check = async (run) => {
+export const clockJump: Check = async (run) => {
   const { phone, relay } = run;
   try {
     await withApp(run, async (app) => {
@@ -69,9 +71,15 @@ const jumpEachTime: Check = async (run) => {
         }
       }
     });
-  } finally {
-    phone.setClock(0);
+  } catch (error) {
+    try {
+      phone.setClock(0);
+    } catch {
+      // What went wrong first is what has to be said.
+    }
+    throw error;
   }
+  phone.setClock(0);
   const each = TWENTY * 2;
   return [
     `with the clock set ${JUMPS.map(({ name }) => name).join(', ')}, while ${TWENTY} waited and`,

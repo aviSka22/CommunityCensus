@@ -195,8 +195,9 @@ async function main(): Promise<number> {
       } catch (error) {
         right = false;
         report(`- ${name}: FAILED: ${messageOf(error)} (${took()})`);
-        phone.picture(path.join(folder, `${name}.png`));
+        // Whatever it was, the next one begins with a phone that answers (`signIn`).
         try {
+          phone.picture(path.join(folder, `${name}.png`));
           phone.explain(appId, serverFolder);
         } catch (error) {
           console.log(`the phone could not be asked: ${messageOf(error)}`);
@@ -204,6 +205,7 @@ async function main(): Promise<number> {
       }
     }
   } finally {
+    phone.comeBack();
     phone.network(true);
     server.stop();
     await relay.stop();

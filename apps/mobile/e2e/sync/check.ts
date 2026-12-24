@@ -64,6 +64,7 @@ export const signInNext = (run: Run, before: Flow) =>
 
 /** The app as on a new phone, and a member who signs in. */
 export async function signIn(run: Run): Promise<void> {
+  run.phone.comeBack();
   run.phone.network(true);
   await run.relay.open(AT_ONCE);
   signInNext(run, flow('fresh'));
@@ -96,7 +97,12 @@ export async function look(run: Run, app: App): Promise<Both> {
   return both;
 }
 
+/**
+ * They stay on the phone until the road is open. It is cut and not only shut: over a connection that
+ * the app still has they would go at once, whatever the date of the phone is by then.
+ */
 export async function enterTwenty(run: Run, app: App): Promise<Both> {
+  await run.relay.cut();
   await app.enter();
   run.entered += TWENTY;
   return look(run, app);

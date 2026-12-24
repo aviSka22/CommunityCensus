@@ -9,7 +9,9 @@ case "$1" in
   off) number=0 word=disable told=false ;;
   *) echo "airplane: on or off" >&2 && exit 2 ;;
 esac
-if (($(adb shell getprop ro.build.version.sdk | tr -d '\r') >= 28)); then
+sdk="$(adb shell getprop ro.build.version.sdk | tr -d '\r')" || true
+[[ "$sdk" =~ ^[0-9]+$ ]] || { echo "airplane: the phone did not say which Android it has" >&2 && exit 1; }
+if ((sdk >= 28)); then
   adb shell cmd connectivity airplane-mode "$word"
 else
   adb shell settings put global airplane_mode_on "$number"
