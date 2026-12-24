@@ -288,6 +288,53 @@ describe('a copy that is of no use goes before the list of the app comes, which 
   });
 });
 
+describe('the file of a copy goes only when nobody has it open', () => {
+  // Its room would not come back, and whoever closes it later takes the log of the next one away.
+  const goes = `remove ${COPY}`;
+  /** Every file that goes, and how many have it open. The copy is damaged until it is gone. */
+  function watch(phone: PhoneFolder) {
+    const open = new Map<string, number>();
+    const gone: [step: string, open: number][] = [];
+    const count = (name: string, more: number) => open.set(name, (open.get(name) ?? 0) + more);
+    phone.fault = (step) => {
+      const [act = '', name = ''] = step.split(' ');
+      if (act === 'open') count(name, 1);
+      if (step === `${act} close`) count(act.slice(0, -1), -1);
+      if (act === 'remove' || act === 'rename') gone.push([step, open.get(name) ?? 0]);
+      if (!gone.some(([one]) => one === goes)) failing(/WHERE p\.id/, 11)(step);
+    };
+    return gone;
+  }
+
+  it.each([
+    ['the app comes with a later one', FIRST, SECOND],
+    ['it cannot be read', versioned(7, 'PRAGMA user_version = 2'), FIRST],
+    ['it proves damaged in use', FIRST, FIRST],
+  ])('where %s', async (_when, before, carried) => {
+    const phone = new PhoneFolder();
+    copyFileSync(before, phone.path(COPY));
+    const gone = watch(phone);
+    expect(await startPlaces(phone, carried).get(mysuru.id)).not.toBeNull();
+    expect(gone).toContainEqual([goes, 0]);
+    expect(gone.filter(([, open]) => open > 0)).toEqual([]);
+  });
+
+  it('where a page of an update is being written into it', async () => {
+    const phone = new PhoneFolder();
+    const gone = watch(phone);
+    const places = startPlaces(phone, FIRST);
+    const server = new FakePlaces(FIRST);
+    server.load([{ id: mysuru.id, name_en: 'Fetched' }]);
+    const update = await places.beginUpdate();
+    const page = server.page(update.listId, update.version, null);
+    if (!('areas' in page)) throw new Error('No page.');
+    const [, found] = await Promise.all([update.apply(page), places.get(mysuru.id)]);
+    expect(found?.names.en).toBe('Mysuru');
+    expect(gone).toContainEqual([goes, 0]);
+    expect(gone.filter(([, open]) => open > 0)).toEqual([]);
+  });
+});
+
 describe('a trouble that passes', () => {
   it('leaves the copy as it is, and the next question is answered', async () => {
     const phone = new PhoneFolder();
