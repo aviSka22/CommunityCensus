@@ -7,6 +7,7 @@ import type { Words } from '@/i18n';
 import { AppText } from '../../base/AppText';
 import { Question, type QuestionProps } from '../../base/Question';
 import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
+import { mountingOf } from '../../layout/long-list';
 import { useAppearance } from '../../theme/appearance';
 import { size, space } from '../../tokens';
 import { TextField } from '../entry/TextField';
@@ -14,16 +15,7 @@ import { TopBar } from '../structure/TopBar';
 import { ChoiceRow, type Option } from './ChoiceRow';
 import { ChosenField } from './ChosenField';
 
-/** However long the list is, the phone holds no more rows of it at a time (S14). */
-export const MOST_MOUNTED = 30;
-/** The first rows stay mounted wherever a longer list stands, and these fill a phone. */
-const FIRST_ROWS = 8;
-/** One row reaches over the edge at each end. */
-const ROWS_OVER_THE_EDGE = 2;
 const LOWEST_ROW = size.choiceRow + size.touchGap;
-/** The window of a list is told in heights of what is in sight, which is always mounted. */
-const windowIn = (height: number) =>
-  Math.max(1, ((MOST_MOUNTED - FIRST_ROWS - ROWS_OVER_THE_EDGE) * LOWEST_ROW) / height);
 
 export interface PickerOption<Id extends string> extends Option<Id> {
   /** Under the words: what tells it from another one that is called the same. */
@@ -95,7 +87,7 @@ export function SearchPicker<Id extends string>({
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(startOpen);
   const [typed, setTyped] = useState('');
-  const [windowSize, setWindowSize] = useState(1);
+  const [height, setHeight] = useState<number | null>(null);
   const list = useRef<FlatListInstance>(null);
   const lines = instead === undefined ? linesOf(found, typed === '' ? recent : []) : [];
 
@@ -144,9 +136,8 @@ export function SearchPicker<Id extends string>({
             ref={list}
             data={lines}
             keyExtractor={(line) => line.id}
-            initialNumToRender={lines.length > MOST_MOUNTED ? FIRST_ROWS : undefined}
-            windowSize={windowSize}
-            onLayout={({ nativeEvent }) => setWindowSize(windowIn(nativeEvent.layout.height))}
+            {...mountingOf(lines.length, height, LOWEST_ROW)}
+            onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
             keyboardShouldPersistTaps="handled"
             // The keyboard covers the end of the list, and is in the way of whoever moves it.
             keyboardDismissMode="on-drag"

@@ -10,12 +10,14 @@ import {
   type ViewProps,
 } from 'react-native';
 
+import { playList } from '@/dev/played-list';
 import { pageMoved, renderIn } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
 import { MainButton } from '../actions/buttons';
 import { TextField } from '../entry/TextField';
 import { OfflineStrip } from '../../states/OfflineStrip';
+import { MOST_MOUNTED } from '../../layout/long-list';
 import { space } from '../../tokens';
 
 import { InSight } from './InSight';
@@ -363,6 +365,7 @@ describe('a long list under the pieces of a page', () => {
   const HEIGHT = 600;
   const rowsOf = (count: number, onNearEnd?: () => void): Rows => ({
     keys: Array.from({ length: count }, (_, at) => `key-${at}`),
+    lowest: 56,
     draw: (at) => <AppText words={{ text: `row ${at}` }} testID={`row-${at}`} />,
     onNearEnd,
   });
@@ -398,11 +401,35 @@ describe('a long list under the pieces of a page', () => {
     expect(scrollerOf('row-0')).toBe(scroller);
   });
 
-  it('draws only the rows about the screen, however many there are', async () => {
-    await renderIn({}, page(rowsOf(2000)));
-    await layOut(2000);
-    expect(drawn()).toContain('row-0');
-    expect(drawn().length).toBeLessThanOrEqual(30);
+  describe('has never more than thirty rows, and all that are in sight', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    // Of the small phone, of a phone and of a tablet, with rows as low as they are said to be, and
+    // with a little and a lot above the first of them.
+    it.each([
+      [110, 56, 90],
+      [340, 56, 90],
+      [1100, 56, 300],
+      [340, 120, 300],
+      [680, 120, 300],
+      [1100, 120, 300],
+    ])('in %i points, each %i high, under %i of others', async (height, rowHeight, above) => {
+      await renderIn({}, page({ ...rowsOf(2000), lowest: rowHeight }));
+      const list = playList({
+        ...{ testID: 'rows', row: 'row-', count: 2000, height, rowHeight },
+        above: { testID: 'above-rows', height: above },
+      });
+      await list.begin();
+      expect(list.mounted()).toEqual(expect.arrayContaining(list.inSight(0)));
+      // By a finger, in one long throw, back again, and to the end.
+      for (const y of [30, 400, 800, 48_000, 47_600, 100, list.end]) {
+        await list.moveTo(y);
+        expect(list.mounted()).toEqual(expect.arrayContaining(list.inSight(y)));
+      }
+      expect(list.most.rows).toBeGreaterThanOrEqual(8);
+      expect(list.most.rows).toBeLessThanOrEqual(MOST_MOUNTED);
+    });
   });
 
   it('says when the member comes near its end, and not before', async () => {

@@ -61,6 +61,9 @@ export interface SyncDetailsViewProps {
   readonly onBack: () => void;
 }
 
+/** The reference, the state and one line: a little less than they are at the smallest text size. */
+const LOWEST_ROW = 96;
+
 const NOTHING: SyncDetails = { waiting: 0, lastSyncAt: null, records: [], kept: 0 };
 
 /** What is on this phone alone, why, and one button that sends it. It names no family. */
@@ -85,6 +88,7 @@ export function SyncDetailsView(props: SyncDetailsViewProps) {
       }
       rows={{
         keys: records.map(({ id }) => id),
+        lowest: LOWEST_ROW,
         draw: (at) => {
           const record = records[at];
           if (record === undefined) return null;

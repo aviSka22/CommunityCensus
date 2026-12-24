@@ -1,4 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -12,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
+import { mountingOf, useRowPlaces } from '../../layout/long-list';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space } from '../../tokens';
 
@@ -24,6 +32,8 @@ export interface Rows {
   readonly keys: readonly string[];
   /** Only the rows about the screen are drawn. */
   readonly draw: (at: number) => ReactNode;
+  /** No row is lower than this, whatever it says: there are never more than thirty at a time. */
+  readonly lowest: number;
   /** The member comes near the last one. */
   readonly onNearEnd?: () => void;
 }
@@ -74,6 +84,50 @@ function useStrip(isThere: boolean, scrollTo: (y: number) => void) {
   return { stripAt, onScroll, onLayout };
 }
 
+interface RowListProps extends Pick<ScrollViewProps, 'onScroll'> {
+  readonly rows: Rows;
+  readonly list: RefObject<FlatListInstance | null>;
+  /** What stands above the first row, and scrolls with it. */
+  readonly pieces: ReactNode;
+}
+
+function RowList({ rows, list, pieces, onScroll }: RowListProps) {
+  const { keys, draw, lowest, onNearEnd } = rows;
+  const [height, setHeight] = useState<number | null>(null);
+  const places = useRowPlaces(keys, lowest);
+  return (
+    <FlatList
+      ref={list}
+      style={styles.fill}
+      data={keys}
+      keyExtractor={(key) => key}
+      renderItem={({ item, index }) => (
+        <View onLayout={(event) => places.onRow(item, event)}>
+          <AdaptiveColumn>{draw(index)}</AdaptiveColumn>
+        </View>
+      )}
+      ListHeaderComponent={
+        <View onLayout={places.onAbove} testID="above-rows">
+          {pieces}
+        </View>
+      }
+      ListHeaderComponentStyle={styles.above}
+      contentContainerStyle={styles.end}
+      keyboardShouldPersistTaps="handled"
+      onScroll={onScroll}
+      // Left to itself it draws ten pages above the screen and ten below it.
+      {...mountingOf(keys.length, height, lowest)}
+      getItemLayout={places.getItemLayout}
+      onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+      // The strip can stand outside the piece that it belongs to, which Android would leave out.
+      removeClippedSubviews={false}
+      onEndReached={onNearEnd}
+      onEndReachedThreshold={1}
+      testID="rows"
+    />
+  );
+}
+
 /** The frame of every screen: safe areas, keyboard, the slots, and the centred column. */
 export function Screen({
   banner,
@@ -120,28 +174,7 @@ export function Screen({
   );
   function content() {
     if (!scrolls) return <View style={styles.fill}>{children}</View>;
-    if (rows !== undefined) {
-      return (
-        <FlatList
-          ref={list}
-          style={styles.fill}
-          data={rows.keys}
-          keyExtractor={(key) => key}
-          renderItem={({ index }) => <AdaptiveColumn>{rows.draw(index)}</AdaptiveColumn>}
-          ListHeaderComponent={pieces}
-          ListHeaderComponentStyle={styles.above}
-          contentContainerStyle={styles.end}
-          keyboardShouldPersistTaps="handled"
-          onScroll={onScroll}
-          // One page above the screen and one below it. Left to itself it draws ten of each.
-          windowSize={3}
-          // The strip can stand outside the piece that it belongs to, which Android would leave out.
-          removeClippedSubviews={false}
-          onEndReached={rows.onNearEnd}
-          onEndReachedThreshold={1}
-        />
-      );
-    }
+    if (rows !== undefined) return <RowList {...{ rows, list, pieces, onScroll }} />;
     return (
       <ScrollView
         ref={scroll}

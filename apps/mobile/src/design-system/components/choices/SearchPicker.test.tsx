@@ -2,11 +2,13 @@ import { act, fireEvent, screen, userEvent, within } from '@testing-library/reac
 import { FlatList, StyleSheet, type TextStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
+import { MOST_MOUNTED } from '@/design-system/layout/long-list';
 import { scale, size, type } from '@/design-system/tokens';
+import { playList } from '@/dev/played-list';
 import { choose, renderIn, scalePhone } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
-import { MOST_MOUNTED, SearchPicker, type PickerOption } from './SearchPicker';
+import { SearchPicker, type PickerOption } from './SearchPicker';
 
 const nothing = () => undefined;
 const long: readonly PickerOption<string>[] = Array.from({ length: 1000 }, (_, at) => ({
@@ -22,63 +24,17 @@ beforeEach(async () => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-/** The numbers of the options that are mounted now. */
-const mounted = (): number[] =>
-  screen
-    .queryAllByTestId(/^choice-/)
-    .map(({ props }) => Number(String(props['testID']).replace('choice-', '')));
-
-/** What the list has put around a row, to be told how high it is. */
-function cellOf(at: number) {
-  let cell = screen.getByTestId(`choice-${at}`);
-  while (cell.props['onLayout'] === undefined && cell.parent !== null) cell = cell.parent;
-  return cell;
-}
-
 describe('what the list holds', () => {
   // The list mounts more after a while, which a busy machine would stretch or skip.
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
   /** A phone's list of this height, whose rows are as low as a row can be. */
-  function listOf(height: number) {
-    const row = size.choiceRow + size.touchGap;
-    const list = screen.getByTestId('picker-list');
-    const most = { rows: 0 };
-    /** The phone lays out what is mounted, and the list then mounts more, until it has enough. */
-    async function settle() {
-      for (let before: number[] = []; before.join() !== mounted().join();) {
-        before = mounted();
-        for (const at of before) {
-          // What the list has let go while the others were laid out needs no place any more.
-          if (screen.queryByTestId(`choice-${at}`) === null) continue;
-          const layout = { x: 0, y: at * row, width: 320, height: row };
-          await fireEvent(cellOf(at), 'layout', { nativeEvent: { layout } });
-        }
-        await act(() => jest.advanceTimersByTimeAsync(60));
-        most.rows = Math.max(most.rows, mounted().length);
-      }
-    }
-    async function moveTo(y: number) {
-      const contentSize = { width: 320, height: long.length * row };
-      const layoutMeasurement = { width: 320, height };
-      await fireEvent.scroll(list, {
-        nativeEvent: { contentOffset: { x: 0, y }, contentSize, layoutMeasurement },
-      });
-      await settle();
-    }
-    async function begin() {
-      const layout = { x: 0, y: 0, width: 320, height };
-      await fireEvent(list, 'layout', { nativeEvent: { layout } });
-      await fireEvent(list, 'contentSizeChange', 320, long.length * row);
-      await settle();
-    }
-    const inSight = (y: number) => {
-      const [first, end] = [Math.floor(y / row), Math.ceil((y + height) / row)];
-      return Array.from({ length: end - first }, (_, at) => first + at);
-    };
-    return { begin, moveTo, inSight, most, end: long.length * row - height };
-  }
+  const listOf = (height: number) =>
+    playList({
+      ...{ testID: 'picker-list', row: 'choice-', count: long.length, height },
+      rowHeight: size.choiceRow + size.touchGap,
+    });
 
   // Of the small phone with its keyboard open, of a phone, and of a tablet.
   it.each([110, 420, 680, 1100])(
@@ -95,7 +51,7 @@ describe('what the list holds', () => {
           startOpen
         />,
       );
-      const { begin, moveTo, inSight, most, end } = listOf(height);
+      const { begin, moveTo, inSight, mounted, most, end } = listOf(height);
       await begin();
       expect(mounted()).toEqual(expect.arrayContaining(inSight(0)));
       // By a finger, in one long throw, back again, and to the end.
@@ -193,7 +149,7 @@ describe('the picker', () => {
       pickerWith({ startOpen: true, recent: long.slice(0, 1), below: 'common.help', instead }),
     );
     expect(screen.getByText('It comes.')).toBeOnTheScreen();
-    expect(mounted()).toEqual([]);
+    expect(screen.queryAllByTestId(/^choice-/)).toEqual([]);
     expect(screen.queryByTestId('picker-below')).toBeNull();
     expect(screen.queryByTestId('picker-nothing')).toBeNull();
   });
