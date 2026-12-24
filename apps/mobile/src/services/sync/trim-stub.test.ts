@@ -142,6 +142,18 @@ describe('what stays of a household that was trimmed', () => {
     },
   );
 
+  it('is in a file that was written anew where something went, and at no other check-in', async () => {
+    const opened = await openFamilies();
+    let anew = 0;
+    opened.phone.fault = (step) => void (anew += Number(step.includes('VACUUM')));
+    const seen: number[] = [];
+    for (const after of [DAY, 7 * DAY, LATER, LATER + MINUTE]) {
+      await checkIn(opened, after);
+      seen.push(anew);
+    }
+    expect(seen).toEqual([0, 0, 1, 1]);
+  });
+
   it('is all of it where the family asked to be erased and the trim is not yet due', async () => {
     const opened = await openFamilies();
     const { member } = opened;

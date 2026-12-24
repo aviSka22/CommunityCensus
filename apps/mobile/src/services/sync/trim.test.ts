@@ -278,6 +278,17 @@ describe('what the server does not hold by its own word', () => {
     }
   });
 
+  it('is not one that this very answer has made due, beside others that were asked about', async () => {
+    const { member, one, other, checkIn: ask } = await openDue();
+    await member.database.write(({ run }) =>
+      run('UPDATE record SET trim_at = ? WHERE id = ?', serverTime(LATER), one),
+    );
+    // The list leaves it out, because nobody has asked. That says nothing of it.
+    expect(await ask(LATER)).toEqual({ asked: [other], changed: ['records'] });
+    expect(await statesOn(member)).toEqual({ [one]: 'secured', [other]: 'trimmed' });
+    expect(await ask(LATER)).toEqual({ asked: [one], changed: ['records'] });
+  });
+
   it('is only what this request has asked about', async () => {
     const { member, server, store, send, checkIn: ask } = await openDue();
     const { recordId: young } = await saveAny(store);
