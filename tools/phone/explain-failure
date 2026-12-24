@@ -15,9 +15,7 @@ adb shell dumpsys window windows | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedA
 echo "== The app's process"
 adb shell ps | tr -d '\r' | grep -F "$app" || echo "not running"
 echo "== On the screen"
-adb shell uiautomator dump /data/local/tmp/window.xml >/dev/null 2>&1
-adb shell cat /data/local/tmp/window.xml | grep -oE '(text|content-desc|resource-id)="[^"]+"' |
-  sed -E 's/(^|[^0-9])[0-9]{6}([^0-9]|$)/\1(six digits)\2/g' | head -60
+"$(dirname "${BASH_SOURCE[0]}")/on-screen"
 echo "== Crashes"
 adb logcat -b crash -d -v brief | tr -d '\r' | tail -150 | cut -c1-400
 echo "== What the app and React Native said"

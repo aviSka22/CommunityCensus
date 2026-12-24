@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""What stands on the screen of a running Android phone, each part with its bounds, for a job's log.
+
+    tools/phone/on-screen
+
+A keyboard is one line, and a one-time code is not repeated.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.phone.screen_parts import lines, on_the_phone
+
+if __name__ == "__main__":
+    print("\n".join(lines(on_the_phone())) or "nothing")

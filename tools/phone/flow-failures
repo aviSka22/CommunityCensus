@@ -11,20 +11,16 @@ alone.
 """
 
 import json
-import re
 import sys
 from pathlib import Path
 
-SHOWN = ("resource-id", "text", "accessibilityText", "bounds")
-MOST_LINES = 80
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.phone.screen_parts import kept_by_maestro, lines, without_codes
+
 MOST_LETTERS = 300
 # What a flow was given or typed, and its steps, of which the one that failed is told by itself.
 UNTOLD = frozenset({"env", "text", "commands"})
-CODE = re.compile(r"(?<!\d)\d{6}(?!\d)")
-
-
-def without_codes(text: str) -> str:
-    return CODE.sub("(six digits)", text)
 
 
 def told(value: object) -> object:
@@ -34,16 +30,6 @@ def told(value: object) -> object:
     if not isinstance(value, dict):
         return value
     return {name: told(part) for name, part in value.items() if name not in UNTOLD}
-
-
-def lines(node: object) -> list[str]:
-    """What a person or a flow could find on the screen, from the top down."""
-    if not isinstance(node, dict):
-        return []
-    given = node.get("attributes", {})
-    said = [str(given[name]) for name in SHOWN if given.get(name)]
-    own = [" | ".join(said)] if any(given.get(name) for name in SHOWN[:3]) else []
-    return own + [line for child in node.get("children", []) for line in lines(child)]
 
 
 def failures(file: Path) -> list[str]:
@@ -61,7 +47,7 @@ def failures(file: Path) -> list[str]:
         number = f"step-{about.get('sequenceNumber', -2) + 1:03d}"
         for screen in file.parent.glob(f"screen-hierarchy/{number}-*.json"):
             found.append(f"-- On the screen when {number} of {flow} failed")
-            found += lines(json.loads(screen.read_text("utf-8")))[:MOST_LINES]
+            found += lines(kept_by_maestro(json.loads(screen.read_text("utf-8"))))
     return found
 
 

@@ -81,3 +81,45 @@ def test_only_what_was_written_after_a_file_is_told(folder: Path, tmp_path: Path
     os.utime(later, ns=(0, written.stat().st_mtime_ns + 1))
     assert "home is not visible" in said(folder, earlier)
     assert not said(folder, later)
+
+
+def part(name: str, bounds: str, *children: object, **words: str) -> object:
+    given = {"resource-id": name, "text": "", "accessibilityText": "", "bounds": bounds}
+    return {"attributes": given | words, "children": list(children)}
+
+
+def test_the_keyboard_is_one_line_and_the_bar_none(tmp_path: Path) -> None:
+    keys = "com.google.android.inputmethod.latin:id"
+    system = "com.android.systemui:id"
+    # As on the newest Android at 320 by 568: every window, and the one in front last.
+    windows = [
+        part(
+            f"{system}/status_bar", "[0,0][640,48]",
+            part(f"{system}/clock", "[8,0][67,48]", text="3:39"),
+        ),
+        part(
+            "", "[0,48][640,1136]",
+            part("android:id/content", "[0,48][640,1136]"),
+            part(f"{keys}/access_points", "[4,570][88,646]", accessibilityText="Open menu"),
+            part("", "[88,570][236,646]", text="Sample"),
+            *[part(f"{keys}/D{at}", f"[{at},662][{at + 1},758]", text="q") for at in range(90)],
+            part(f"{keys}/space", "[160,950][480,1040]", accessibilityText="Space"),
+        ),
+        part(
+            "", "[0,0][640,1136]",
+            part("org.example.app:id/action_bar_root", "[0,0][640,1136]"),
+            part("question-error", "[96,256][608,304]", text="Give an answer."),
+            part("field-mobile", "[32,360][608,328]"),
+        ),
+    ]  # fmt: skip
+    screens = tmp_path / "next" / "screen-hierarchy"
+    screens.mkdir(parents=True)
+    (tmp_path / "next" / "commands.json").write_text(json.dumps([step(4, "FAILED", "home")]))
+    listed = {"attributes": {}, "children": [{"attributes": {}, "children": windows}]}
+    (screens / "step-005-assertCondition-home.json").write_text(json.dumps(listed), "utf-8")
+    assert said(tmp_path).splitlines()[3:] == [
+        "(the keyboard) | [0,570][480,1040]",
+        "org.example.app:id/action_bar_root | [0,0][640,1136]",
+        "question-error | Give an answer. | [96,256][608,304]",
+        "field-mobile | [32,360][608,328], out of sight",
+    ]
