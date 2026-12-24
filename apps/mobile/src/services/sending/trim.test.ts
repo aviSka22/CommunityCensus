@@ -119,6 +119,46 @@ it('restore-shared-phone: hers go again on her credential, though she never sign
   expect(server.checkins.at(-1)?.on).toBe(HER_CREDENTIAL);
 });
 
+it('restore-after-sign-out: they go again by the daily check-in of a phone that nobody opens any more', async () => {
+  const signing = signingServer();
+  const { server } = signing;
+  const { phone, clock, app } = await appOfAnna({ server, checkin });
+  const ids = await app.save(3);
+  copied(signing);
+  await app.triggers.syncNow();
+  expect(await statesOf(phone)).toEqual(['secured', 'secured', 'secured']);
+  const before = await rowsFor(phone, 'revision');
+
+  // She signs out for good. Only the phone itself starts the app from here on, in the background.
+  expect(() => app.end()).toThrow(Killed);
+  for (const entry of ['member.current', `session.${ANNA}`]) {
+    expect(phone.keys.delete(entry)).toBe(true);
+  }
+  phone.isSeen = false;
+  const alone = await openSendingApp({ phone, server, clock, checkin });
+  const wakeNextDay = async () => {
+    server.checkins.length = server.requests.length = 0;
+    await alone.pass(DAY);
+    await alone.triggers.inBackground(new AbortController().signal);
+    expect(alone.auth.state().memberId).toBeNull();
+    expect(server.checkins.map((one) => one.on)).toEqual([HER_CREDENTIAL]);
+    return on(server);
+  };
+  expect(await wakeNextDay()).toEqual([]);
+
+  lostAll(signing);
+  expect(server.stored.size).toBe(0);
+  expect(await wakeNextDay()).toEqual([HER_CREDENTIAL]);
+  expect([...server.stored.keys()].sort()).toEqual([...ids].sort());
+  for (const { record_id: id, bytes } of before) {
+    expect(server.stored.get(String(id))?.bytes).toEqual(Buffer.from(bytes as Uint8Array));
+  }
+  // The server holds them, for nobody is signed in. It has them, and nothing here waits any more.
+  expect(await statesOf(phone)).toEqual(['held', 'held', 'held']);
+  expect(await rowsFor(phone, 'revision')).toEqual(before);
+  expect(await wakeNextDay()).toEqual([]);
+});
+
 it('one marker and one list are for both files of a member, the one that was set aside too', async () => {
   const signing = signingServer();
   const { server, census } = signing;
