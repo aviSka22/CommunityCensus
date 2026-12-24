@@ -15,6 +15,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import LiteralString
 
 import psycopg
 from psycopg import conninfo, sql
@@ -45,7 +46,7 @@ def bring_back(store: OffsiteStore, admin: Admin, manifest_key: str) -> None:
         sys.exit("restore: this is not the copy that the manifest names")
     run_program(*("age", "--decrypt", "--identity", "/key", "--output", str(plain), str(encrypted)))
     drop(admin, _NEW)
-    admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(_NEW)))
+    admin.execute(named("CREATE DATABASE", sql.Identifier(_NEW)))
     restore_dump(plain, address(_NEW))
     if exists(admin, _ASIDE):
         drop(admin, _IN_SERVICE)
@@ -70,22 +71,25 @@ def undo(settings: Settings, store: OffsiteStore, admin: Admin) -> None:
         client.delete_object(Bucket=settings.offsite_bucket or "", Key=key)
 
 
+def named(*parts: LiteralString | sql.Identifier) -> sql.Composed:
+    """A statement about databases, whose names cannot be parameters."""
+    return sql.SQL(" ").join(sql.SQL(part) if isinstance(part, str) else part for part in parts)
+
+
 def exists(admin: Admin, name: str) -> bool:
     found = admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", [name])
     return found.fetchone() is not None
 
 
 def drop(admin: Admin, name: str) -> None:
-    admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+    admin.execute(named("DROP DATABASE IF EXISTS", sql.Identifier(name), "WITH (FORCE)"))
 
 
 def rename(admin: Admin, name: str, to: str) -> None:
     # `compare` keeps a connection between two questions, and looks first whether it still has it.
     theirs = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s"
     admin.execute(theirs, [name])
-    admin.execute(
-        sql.SQL("ALTER DATABASE {} RENAME TO {}").format(sql.Identifier(name), sql.Identifier(to))
-    )
+    admin.execute(named("ALTER DATABASE", sql.Identifier(name), "RENAME TO", sql.Identifier(to)))
 
 
 def main() -> None:
