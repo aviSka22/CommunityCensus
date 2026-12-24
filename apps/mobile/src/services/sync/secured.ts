@@ -46,10 +46,9 @@ export const applyMarker: AnswerPart = async (transaction, { answer, keys, chang
 
   await writeStatus(transaction, 'secured_epoch', String(marker.ledger_epoch));
   await writeStatus(transaction, 'secured_up_to', String(marker.secured_up_to));
-  const upTo = "record.state IN ('received', 'held') AND receipt.ledger_no <= ?";
-  const receipts = await currentReceipts(transaction, upTo, marker.secured_up_to);
+  const receipts = await currentReceipts(transaction, "record.state IN ('received', 'held')");
   for (const receipt of receipts) {
-    if (!isInLedger(receipt, known)) continue;
+    if (receipt.ledger_no > marker.secured_up_to || !isInLedger(receipt, known)) continue;
     await applyMove(transaction, receipt.record_id, 'secured', { kind: 'marker_verified', marker });
     changed('records');
   }
