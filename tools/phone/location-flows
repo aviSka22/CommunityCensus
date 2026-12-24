@@ -93,7 +93,7 @@ flow location/rule-change.yaml "RULES=required 1, try 1"
 flow location/required.yaml FAMILY=8 COUNT=6
 flow location/other-district.yaml FAMILY=9 COUNT=7
 say "- location-required: the reason asked, none chosen before, saved with location_missing"
-say "- rule-change: one opening of the app brought it; another district still tries"
+say "- rule-change: one check-in brought it; another district still tries"
 
 location_switch true
 not_asked_during location-elsewhere flow location/elsewhere.yaml FAMILY=3 COUNT=8

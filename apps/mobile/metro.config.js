@@ -17,11 +17,12 @@ const TEST_BUILDS_ONLY = [
   'src/dev/self-check',
   'src/design-system/probe',
 ];
+/** `x.test-build.ts` stands in the place of `x.ts` in a test build, and nowhere else. */
+const IN_ITS_PLACE = 'test-build.ts';
 
-const folderPattern = (folder) => {
-  const whole = path.join(__dirname, ...folder.split('/')) + path.sep;
-  return new RegExp(`^${whole.replaceAll(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`)}`);
-};
+const quoted = (text) => text.replaceAll(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`);
+const folderPattern = (folder) =>
+  new RegExp(`^${quoted(path.join(__dirname, ...folder.split('/')) + path.sep)}`);
 
 const config = getDefaultConfig(__dirname);
 // What the app and the server share.
@@ -29,8 +30,13 @@ config.watchFolders = [...config.watchFolders, path.join(__dirname, '../../data/
 
 if (process.env.APP_VARIANT === 'production') {
   const blocked = [config.resolver.blockList ?? []].flat();
-  config.resolver.blockList = [...blocked, ...TEST_BUILDS_ONLY.map(folderPattern)];
+  config.resolver.blockList = [
+    ...blocked,
+    ...TEST_BUILDS_ONLY.map(folderPattern),
+    new RegExp(`\\.${quoted(IN_ITS_PLACE)}$`),
+  ];
 } else {
+  config.resolver.sourceExts = [IN_ITS_PLACE, ...config.resolver.sourceExts];
   // The synthetic households that `src/dev/fill` puts into the form.
   config.watchFolders.push(path.join(__dirname, '../../tools/synthetic'));
 }

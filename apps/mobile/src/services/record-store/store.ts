@@ -11,7 +11,7 @@ import { createRecords, type Records } from './records';
 import { createSaving, type Saving, type SavingParts } from './save';
 import { createSending, type Sending } from './sending';
 import { openStatus, type Status } from './status';
-import { createTools, type Changed } from './tools';
+import { createTools, type Changed, type StoreTools } from './tools';
 
 export type { Changed } from './tools';
 export { RecordStoreError, type RecordStoreTrouble } from './trouble';
@@ -27,6 +27,8 @@ export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records,
   readonly memberId: string;
   /** For the sender, and for nobody else. */
   readonly sending: Sending;
+  /** For the check-in, and for nobody else (S17). */
+  readonly checkin: StoreTools<SendableFile>;
   subscribe(listener: (what: Changed) => void): () => void;
 }
 
@@ -54,6 +56,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     ...createMatching(tools),
     ...status,
     sending: createSending(tools, inFlight, sha256),
+    checkin: tools,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -62,8 +65,8 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
 }
 
 /**
- * The households of a file in which nobody is at work, only to be sent (PA-47). Nothing else can be
- * read of them, and nobody is told of them. `isKept`: the file was set aside.
+ * The households of a file in which nobody is at work, only to be sent and checked in (PA-47).
+ * Nothing else can be read of them, and nobody is told of them. `isKept`: the file was set aside.
  */
 export function openToBeSent({
   member,
@@ -73,7 +76,8 @@ export function openToBeSent({
 }: Pick<RecordStoreParts, 'clock' | 'sha256'> & {
   readonly member: SendableFile;
   readonly isKept: boolean;
-}): Sending {
-  const tools = createTools(member, clock, () => undefined);
-  return createSending(tools, inFlightIn(member.database), sha256, isKept);
+}): Pick<RecordStore, 'sending' | 'checkin'> {
+  const checkin = createTools(member, clock, () => undefined);
+  const inFlight = inFlightIn(member.database);
+  return { sending: createSending(checkin, inFlight, sha256, isKept), checkin };
 }

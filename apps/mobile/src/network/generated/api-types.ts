@@ -283,7 +283,7 @@ export interface components {
         };
         /**
          * CheckinAnswer
-         * @description What is new since the markers that the phone sent. A phone that shows only its upload credential gets the first fields, up to `held`, and is told nothing of the others.
+         * @description What is new since the markers that the phone sent. A phone that shows only its upload credential gets the first fields, up to `resend`, and is told nothing of the others.
          */
         CheckinAnswer: {
             /**

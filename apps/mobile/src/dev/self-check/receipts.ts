@@ -18,7 +18,8 @@ const breathe = () => new Promise((goOn) => setTimeout(goOn));
 export function receiptsOf(given: Reference, now: () => number): Section {
   const { trusted_keys, phone_holds, vectors } = given;
   const revisions = phone_holds.revisions.map(({ rev, payload_hash: hash }) => ({ rev, hash }));
-  const here = { recordId: phone_holds.record_id, revisions, keys: trustedKeys(trusted_keys) };
+  const keys = trustedKeys(trusted_keys);
+  const here = { recordId: phone_holds.record_id, revisions, keys, floors: {} };
   // The epoch is the phone's own business, so here it goes by the one of the receipt.
   const check = ({ receipt }: Vector) =>
     checkReceipt(receipt, { ...here, ledgerEpoch: receipt.ledger_epoch });

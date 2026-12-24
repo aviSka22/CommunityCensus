@@ -1,0 +1,13 @@
+# One check-in, as Sync now brings it, also on a phone that holds no household yet: Home has no such
+# button then. An app that was left less than five minutes ago makes none by itself. Ends on the
+# self-check screen when the run is over. What new form or list there is came in that run.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: open.yaml
+    env:
+      PAGE: self-check?do=send
+- scrollUntilVisible:
+    element:
+      id: 'check-sending-ending'
+    timeout: 60000

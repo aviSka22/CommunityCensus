@@ -11,6 +11,7 @@ const HERE: HeldHere = {
   recordId: holds.record_id,
   revisions: holds.revisions.map(({ rev, payload_hash: hash }) => ({ rev, hash })),
   ledgerEpoch: 1,
+  floors: {},
   keys: trustedKeys(keys),
 };
 const vector = (name: string): Receipt => {
@@ -75,6 +76,27 @@ describe('the checks of a receipt', () => {
       expect(checkReceipt(receipt, { ...HERE, ledgerEpoch: 2 })).toBe(receipt);
     },
   );
+
+  it('take a receipt of an older epoch where every restore since has left its entry (PA-25)', () => {
+    const at = (ledgerEpoch: number, floors: HeldHere['floors']) =>
+      checkReceipt(good, { ...HERE, ledgerEpoch, floors });
+    expect(good).toMatchObject({ ledger_epoch: 1, ledger_no: 1042 });
+    expect(at(2, { '2': 1042 })).toBe(good);
+    expect(at(3, { '2': 1042, '3': 5000 })).toBe(good);
+    const without: HeldHere['floors'][] = [
+      ...[
+        { '2': 1041, '3': 5000 },
+        { '2': 1042, '3': 0 },
+      ],
+      ...[{ '3': 5000 }, { '2': 1042 }, {}],
+    ];
+    for (const floors of without) expect(at(3, floors)).toBe('receipt_ledger_epoch');
+    // Every other check comes first, and none is any looser for it.
+    const spoilt = { ...good, signature: vector('last-revision').signature };
+    expect(checkReceipt(spoilt, { ...HERE, ledgerEpoch: 2, floors: { '2': 1042 } })).toBe(
+      'receipt_signature',
+    );
+  });
 
   it('take a receipt for any revision that is still on the phone, and for no other', () => {
     const [first, second] = HERE.revisions;

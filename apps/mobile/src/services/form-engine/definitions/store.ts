@@ -42,6 +42,11 @@ export interface HeldDefinitions extends DefinitionStore {
    * last page one that it has not named is gone here too.
    */
   apply(page: FormsPage, since: number): Promise<void>;
+  /**
+   * The server was put back to an earlier day, and the next question starts from 0. On the storage
+   * the check-in has said so already (S17). What is held stays.
+   */
+  beginAgain(): void;
 }
 
 export interface DefinitionParts {
@@ -188,6 +193,9 @@ function holding(first: State, keep: Keep | null): HeldDefinitions {
         ...{ marker, inTestGroup, rules },
         versions: new Map([...state.versions, ...byNumber(versions)]),
       };
+    },
+    beginAgain() {
+      state = { ...state, marker: 0 };
     },
   };
 }

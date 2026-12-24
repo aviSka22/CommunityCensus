@@ -11,6 +11,18 @@ export const changesPlaces = [
 export const removesKey = 'DELETE FROM household_key WHERE record_id = ?';
 // Allowed in the one file that keeps what the server says of the location, and nowhere else.
 export const removesRules = 'DELETE FROM location_rule';
+// Allowed in the one file that says what the server has of them, and nowhere else.
+export const removesEvent = 'DELETE FROM phone_event_out WHERE acked_at < ?';
+// Allowed in the one file that trims, and nowhere else.
+export const permits = [
+  'INSERT INTO trim_permit (record_id) VALUES (?)',
+  'insert or ignore into trim_permit select id from record',
+  'UPDATE trim_permit SET record_id = ?',
+  'UPDATE OR IGNORE trim_permit SET record_id = ?',
+  'INSERT INTO main.trim_permit VALUES (?)',
+  'UPDATE "trim_permit" SET record_id = ?',
+  'DELETE FROM trim_permit WHERE record_id = ?',
+];
 // Allowed in the one file that makes the moves, and nowhere else.
 export const writesState = (columns: string) => [
   "UPDATE record SET state = 'saved' WHERE id = ?",
@@ -36,6 +48,8 @@ export const refused = (table: string) => [
   'delete from record where id = ?',
   `DELETE FROM ${table}`,
   'DELETE FROM draft; DELETE FROM receipt',
+  'DELETE FROM revision_of_another',
+  'DELETE FROM "revision"',
   'DELETE FROM place WHERE id = ?',
   'UPDATE revision SET bytes = ?',
   'UPDATE OR IGNORE receipt SET answer = ?',
@@ -46,5 +60,6 @@ export const refused = (table: string) => [
   'REPLACE INTO revision VALUES (?)',
   "UPDATE OR REPLACE record SET id = 'other'",
   'DROP TRIGGER revision_never_deleted',
+  'DROP TRIGGER revision_only_trimmed',
   `ALTER TABLE ${table} DROP COLUMN bytes`,
 ];

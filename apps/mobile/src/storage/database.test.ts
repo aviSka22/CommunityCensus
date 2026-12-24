@@ -1,4 +1,6 @@
 /** @jest-environment node */
+import { statSync } from 'node:fs';
+
 import { createDatabase, flushEveryCommit, unlock } from './database';
 import { createDatabaseKeys, KeyStoreSilent } from './key-manager';
 import { memoryKeys, nodeRandom, nodeStorage } from './node';
@@ -47,6 +49,51 @@ describe('the one writer', () => {
     const failed = database.write(({ run }) => run('INSERT INTO t VALUES (1)'));
     await expect(failed).rejects.toMatchObject({ trouble: 'full', code: 13 });
     expect(await numbers(database)).toEqual([]);
+  });
+});
+
+describe('a file that is written anew', () => {
+  /** Of 40 rows, each on pages of its own, 30 are gone. */
+  async function openHollow() {
+    const phone = new PhoneFolder();
+    const connection = await phone.parts().storage.open('t.db');
+    await connection.run('PRAGMA journal_mode = WAL');
+    await connection.run('CREATE TABLE t (n INTEGER, bytes BLOB)');
+    const database = createDatabase(connection);
+    for (let n = 1; n <= 40; n += 1) {
+      await database.write(({ run }) => run('INSERT INTO t VALUES (?, zeroblob(9000))', n));
+    }
+    await database.write(({ run }) => run('DELETE FROM t WHERE n % 4 <> 0'));
+    await database.emptyLog();
+    const size = () => ['', '-wal'].map((end) => statSync(phone.path(`t.db${end}`)).size);
+    return { phone, database, size };
+  }
+  const left = Array.from({ length: 10 }, (_, at) => (at + 1) * 4);
+
+  it('holds the rows as they stood and nothing else', async () => {
+    const { database, size } = await openHollow();
+    const [before = 0] = size();
+    const during = database.writeAnew();
+    // What comes meanwhile waits its turn.
+    expect(await numbers(database)).toEqual(left);
+    await during;
+    const [after = 0, log] = size();
+    expect(log).toBe(0);
+    expect(after).toBeLessThan(before / 3);
+    expect(await numbers(database)).toEqual(left);
+  });
+
+  it.each([
+    ['is full', 13],
+    ['fails', 10],
+  ])('is the file as it was where the storage %s, and the work goes on', async (_what, code) => {
+    const { phone, database, size } = await openHollow();
+    const before = size();
+    phone.fault = failing(/VACUUM/, code);
+    await database.writeAnew();
+    expect(size()).toEqual(before);
+    await database.write(({ run }) => run('INSERT INTO t VALUES (41, NULL)'));
+    expect(await numbers(database)).toEqual([...left, 41]);
   });
 });
 

@@ -17,6 +17,7 @@ const OLDER = [
   { from: 3, next: /ALTER TABLE draft/ },
   { from: 4, next: /CREATE TABLE place_recent/ },
   { from: 5, next: /CREATE TABLE location_rule/ },
+  { from: 6, next: /CREATE TABLE phone_event_out/ },
 ];
 
 it('is asked of every structure before this one', () => {

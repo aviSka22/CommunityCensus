@@ -508,8 +508,8 @@ describe('the check-in', () => {
   it('is ended where its member goes, and is no one else’s', async () => {
     const seen: { memberId: string; isEnded: () => boolean }[] = [];
     let finish = (): void => undefined;
-    const afterBatches: AfterBatches = ({ memberId, signal }) => {
-      seen.push({ memberId, isEnded: () => signal.aborted });
+    const afterBatches: AfterBatches = ({ own, signal }) => {
+      seen.push({ memberId: own?.memberId ?? 'nobody', isEnded: () => signal.aborted });
       return new Promise((resolve) => {
         finish = resolve;
         signal.addEventListener('abort', () => resolve());
