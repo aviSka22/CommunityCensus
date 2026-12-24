@@ -47,7 +47,7 @@ async function forgetErased(
   transaction: Transaction,
   which: string,
   ...values: string[]
-): Promise<void> {
+): Promise<boolean> {
   const erased = await transaction.all<{ id: string }>(
     `SELECT id FROM record WHERE server_status = 'erased' AND head_name IS NOT NULL AND ${which}`,
     ...values,
@@ -57,6 +57,7 @@ async function forgetErased(
     await transaction.run(keys, id);
     await transaction.run('UPDATE record SET head_name = NULL WHERE id = ?', id);
   }
+  return erased.length > 0;
 }
 
 /**
@@ -79,38 +80,40 @@ async function letGo(
   await transaction.run('DELETE FROM trim_permit WHERE record_id = ?', recordId);
 }
 
+/** What becomes of one household. All is read again: since the question a change may have begun. */
+const settle = ({ member, now, write }: CheckinFile, recordId: string, held: VerifiedHeld) =>
+  write(async (transaction) => {
+    const [due] = await currentReceipts(transaction, `${DUE} AND record.id = ?`, recordId);
+    if (due === undefined) return null;
+    const isHeld = held.records.some(
+      (one) => one.record_id === recordId && one.payload_hash === due.payload_hash,
+    );
+    if (isHeld) await letGo(transaction, recordId, held, now());
+    else await sendAgain(transaction, member.structure, recordId, { kind: 'held_missing', held });
+    return isHeld ? 'records' : 'saved';
+  });
+
 /**
  * After an answer is applied, for each household that this very request has asked about. The server
  * has just signed that it holds it, and it is trimmed; or the signed list leaves it out, and it goes
- * again. Each is a transaction of its own, and one that fails is due again the next time.
+ * again. Each is a transaction of its own. One that fails holds back no other, and is due again the
+ * next time.
  */
 export async function trimDue(file: CheckinFile, trimming: Trimming): Promise<void> {
-  const { member, now, write } = file;
   const { answer, keys, asked, changed } = trimming;
-  const { database, structure } = member;
+  const { database, structure } = file.member;
   if (structure < CHECKIN_STRUCTURE) return;
-  // Of a family that asked for it only after its household was trimmed.
-  await write((transaction) => forgetErased(transaction, "state = 'trimmed'"));
   const held = checkHeld(answer.held, { keys, serverTime: answer.server_time });
-  if (typeof held === 'string') return;
-
-  /** Everything is read again: a change may have been opened while the request was on its way. */
-  const settle = (recordId: string) =>
-    write(async (transaction) => {
-      const [due] = await currentReceipts(transaction, `${DUE} AND record.id = ?`, recordId);
-      if (due === undefined) return null;
-      const isHeld = held.records.some(
-        (one) => one.record_id === recordId && one.payload_hash === due.payload_hash,
-      );
-      if (isHeld) await letGo(transaction, recordId, held, now());
-      else await sendAgain(transaction, structure, recordId, { kind: 'held_missing', held });
-      return isHeld ? 'records' : 'saved';
-    });
   let isAnyGone = false;
-  for (const { record_id: recordId } of asked) {
-    const what = await settle(recordId).catch(() => null);
-    if (what !== null) changed(what);
-    isAnyGone ||= what === 'records';
+  if (typeof held !== 'string') {
+    for (const { record_id: recordId } of asked) {
+      const what = await settle(file, recordId, held).catch(() => null);
+      if (what !== null) changed(what);
+      isAnyGone ||= what === 'records';
+    }
   }
-  if (isAnyGone) await database.emptyLog();
+  // A family can ask for it only after its household was trimmed.
+  const later = file.write((transaction) => forgetErased(transaction, "state = 'trimmed'"));
+  isAnyGone = (await later.catch(() => false)) || isAnyGone;
+  if (isAnyGone) await database.writeAnew();
 }
