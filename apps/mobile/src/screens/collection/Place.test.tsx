@@ -138,7 +138,10 @@ describe('a list of places that cannot be opened', () => {
     expect(screen.queryByTestId('state-error')).toBeNull();
     await press('next');
     expect(screen.getByTestId('declined')).toBeOnTheScreen();
-    expect(screen.getByTestId('state-error')).toHaveTextContent(/^Could not open the place list\./);
+    // This family said No, so no answer of theirs is kept that could be safe.
+    expect(screen.getByTestId('state-error')).toHaveTextContent(
+      /^Could not open the place list\.Nothing was changed\./,
+    );
     expect(screen.queryByTestId('confirm')).toBeNull();
     world.villages = [HERE, THERE];
     await press('retry');

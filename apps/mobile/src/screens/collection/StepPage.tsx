@@ -61,15 +61,18 @@ function errorOf(
 
 /** What stands where a village is asked for, while the list of places cannot be opened. */
 const UNREAD = { what: 'place.not_opened', keptSafe: 'place.not_opened_safe' } as const;
+/** The same for a family that said No. Nothing of it is kept, so no answers are safe. */
+const UNREAD_AFTER_NO = { ...UNREAD, keptSafe: 'declined.not_noted_safe' } as const;
 
 /** What stands around every page: the way back, and what loads or went wrong. */
 export function aroundStep(
   { form: { stage, page, trouble, isPlaceUnread }, flow, offline }: PageProps<never>,
   title: Words = 'home.add',
 ): Pick<ScreenStatesProps, 'state' | 'error' | 'offline' | 'top'> {
-  const isUnread =
-    isPlaceUnread && (stage === 'declining' || (stage === 'form' && page === 'place'));
-  const error = trouble !== null ? errorOf(trouble, page) : isUnread ? UNREAD : null;
+  const isDeclining = stage === 'declining';
+  const isUnread = isPlaceUnread && (isDeclining || (stage === 'form' && page === 'place'));
+  const unread = isDeclining ? UNREAD_AFTER_NO : UNREAD;
+  const error = trouble !== null ? errorOf(trouble, page) : isUnread ? unread : null;
   return {
     state: error !== null ? 'error' : stage === 'opening' ? 'loading' : 'ready',
     error: error === null ? undefined : { ...error, onRetry: () => void flow.tryAgain() },
