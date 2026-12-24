@@ -11,10 +11,11 @@ from tools.synthetic.submissions import append_submissions
 from app.core.config import Settings
 from app.core.db import transaction
 from app.core.files import FileStoreError
+from app.core.logging.redaction import redact_fields
 from app.core.ops.runs import Run, RunFailedError, database_time, write_row
 from app.core.settings import ConfigTable
 from app.modules.sync.markers import NoMarkerError
-from app.modules.sync.pause import begin_pause
+from app.modules.sync.pause import WHAT_TO_DO, begin_pause
 from app.worker.jobs import handlers
 from app.worker.registry import JobError, JobRun
 from tests.databases import CensusDatabase
@@ -415,7 +416,9 @@ def test_a_store_that_does_not_answer(copies: Copies) -> None:
 # What stops it: the ledger
 
 
-def test_entries_lost_since_the_copy(copies: Copies, database: CensusDatabase) -> None:
+def test_entries_lost_since_the_copy(
+    copies: Copies, database: CensusDatabase, caplog: pytest.LogCaptureFixture
+) -> None:
     """Nobody told the server that it lost some. It finds out at its next run."""
     copies.make()
     copies.publish()
@@ -423,9 +426,14 @@ def test_entries_lost_since_the_copy(copies: Copies, database: CensusDatabase) -
     assert refused(copies) == "ledger_lost_entries"
     assert paused(copies.engine)
     assert losses_told(copies.engine) == [{"ledger_no": 10, "ledger_epoch": 1}]
-    # Said once. What follows is for a person to do.
+    # Said once. What follows is for a person to do, and the log says what that is.
     copies.make()
     copies.publish()
+    (said,) = [vars(one) for one in caplog.records if one.message == "markers_paused"]
+    assert (said["levelname"], redact_fields(said["fields"])) == (
+        "ERROR",
+        {"ledger_epoch": 1, "found_by": "publish_marker", "what_to_do": WHAT_TO_DO},
+    )
     assert losses_told(copies.engine) == [{"ledger_no": 10, "ledger_epoch": 1}]
     assert markers(copies.engine) == [(1, 10, "standin")]
 
