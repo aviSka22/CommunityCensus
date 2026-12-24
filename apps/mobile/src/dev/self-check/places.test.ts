@@ -47,15 +47,17 @@ it('searches a hundred times, and says how long one took and how much memory the
   asked.mockRestore();
 });
 
-it('says that it is wrong where a search takes a second or the memory grows by ten megabytes', async () => {
-  let [now, size] = [0, 0];
-  const clock = jest.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
+it('says that it is wrong where one search takes a second or the memory grows by ten megabytes', async () => {
+  let [now, size, looks] = [0, 0, 0];
+  const clock = jest
+    .spyOn(performance, 'now')
+    .mockImplementation(() => (now += (looks += 1) === 20 ? 1000 : 1));
   engine.HermesInternal = {
     getInstrumentedStats: () => ({ js_heapSize: (size += 10 * 1024 ** 2) }),
   };
   const lines = await found();
   clock.mockRestore();
-  expect(lines['search-time']).toMatchObject({ value: '1000.0 ms, 1000.0 ms', ok: false });
+  expect(lines['search-time']).toMatchObject({ value: '1.0 ms, 1000.0 ms', ok: false });
   expect(lines['search-memory']).toMatchObject({ value: '10.0 MB', ok: false });
 });
 
