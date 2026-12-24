@@ -72,7 +72,7 @@ Three flags sit beside the state and change only what the member is told:
 | Sending | Received | A receipt that passes the checks in section 5 | Receipt, state, ledger number and epoch |
 | Sending | Held | The same, with the receipt marked held. Where its first answer was lost and a check-in has brought a later `released` since, it is Received at once | Receipt, state, hold reason |
 | Held | Received | Check-in lists the record as released | State. A change of the member's word only: nothing about bytes, sending or trimming depends on it, because Received and Held are secured and trimmed alike. |
-| Received or Held | Secured | A signed secured marker of the phone's epoch covers the receipt's ledger number, and the receipt is of that epoch or passes the floor rule of section 5 | State; trim time = server time + 7 days |
+| Received or Held | Secured | A signed secured marker of the phone's epoch covers the receipt's ledger number, and the receipt is of that epoch or passes the floor rule of section 5 | State; trim time = server time + 7 days, by the answer or by the marker's own signed time, whichever is later |
 | Secured | Trimmed | Server time, as last heard at a check-in, has passed the trim time, and the same check-in's signed `held` list names the record at its received revision | Details removed; summary and receipt kept |
 | Received, Held or Secured | Saved | A signed resend instruction (new epoch, floor M) and the receipt is above M; or, for a Secured record at its trim time, a signed `held` list that leaves it out | State; the old receipt is kept as history. The phone applies instructions oldest first, one epoch at a time, and keeps the epoch and floor of each. |
 

@@ -151,6 +151,17 @@ describe('a good marker', () => {
     expect(new Set(await trimTimes())).toEqual(new Set([serverTime(days * DAY)]));
   });
 
+  it('counts the days from its own signed time where the clock of the answer stands before that', async () => {
+    const { hear, trimTimes } = await openFour();
+    // The server came back with a clock of another year. The marker was signed at two that night.
+    const published_at = '2027-03-08T02:00:00.000000Z';
+    await hear((server) => ({
+      ...marker(ALL, { published_at })(server),
+      server_time: '1970-01-01T00:00:07.000000Z',
+    }));
+    expect(new Set(await trimTimes())).toEqual(new Set(['2027-03-15T02:00:00.000000Z']));
+  });
+
   it.each([
     ['without decimals', '2027-03-08T06:12:49Z'],
     ['with another zone', '2027-03-08T06:12:49.120000+05:30'],
