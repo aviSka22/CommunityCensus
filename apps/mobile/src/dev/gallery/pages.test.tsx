@@ -51,7 +51,7 @@ const INVENTORY: Partial<Record<GalleryPageId, readonly string[]>> = {
     'Counter',
     'Figure',
   ],
-  records: ['ReviewRow', 'MemberCard', 'RecordSummary', 'RecordComparison'],
+  records: ['ReviewRow', 'MemberCard', 'RecordSummary', 'StateChips', 'RecordComparison'],
   people: ['PhotoOrInitials'],
   map: ['AreaShapes', 'Legend'],
   states: ['LoadingState', 'EmptyState', 'OfflineStrip', 'ErrorState', 'SuccessState'],
@@ -70,10 +70,10 @@ const controls = (): Host[] =>
 
 const spokenNames = () => controls().map(({ props }) => props['accessibilityLabel']);
 
-it('shows all 46 components and the 5 state pieces', () => {
+it('shows all 47 components and the 5 state pieces', () => {
   const { states = [], ...components } = INVENTORY;
   // `Screen`, the scaffold, is what every page stands in; `FormStep` is the Form preview's.
-  expect(new Set(['Screen', 'FormStep', ...Object.values(components).flat()]).size).toBe(46);
+  expect(new Set(['Screen', 'FormStep', ...Object.values(components).flat()]).size).toBe(47);
   expect(states).toHaveLength(5);
 });
 
