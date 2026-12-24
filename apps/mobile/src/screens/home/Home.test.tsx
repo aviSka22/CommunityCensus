@@ -31,6 +31,7 @@ function draw(change: Partial<HomeViewProps> = {}, cell: Partial<Cell> = {}) {
     { language: 'en', textSize: 'normal', ...cell },
     <HomeView
       counted={counted()}
+      elsewhere={0}
       name="Synthetika"
       progress={{ isSending: false, stopped: null }}
       status={{ paused: null, sessionOver: null }}
@@ -105,6 +106,17 @@ describe('the own count', () => {
   ] as const)('is a thank-you: %s, %i', async (language, own, words) => {
     await draw({ counted: counted({ own }) }, { language });
     expect(screen.getByTestId('home-count')).toHaveTextContent(words);
+  });
+
+  it('counts what only the server has, of which there is nothing to send', async () => {
+    await draw({ elsewhere: 40 });
+    expect(screen.getByTestId('home-count')).toHaveTextContent(/added 43 families\.$/);
+    expect(screen.getByTestId('sync-status')).toBeOnTheScreen();
+    // After a reinstall: the phone has none yet, and is no phone without a family.
+    await screen.unmount();
+    await draw({ counted: counted(NONE_YET), elsewhere: 40 });
+    expect(screen.getByTestId('home-count')).toHaveTextContent(/added 40 families\.$/);
+    expect(screen.queryByTestId('sync-status')).toBeNull();
   });
 
   it('is no thank-you for nothing', async () => {

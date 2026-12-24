@@ -1,3 +1,4 @@
+import { isUntouched } from '@/services/record-store/draft-erase';
 import type { Cursor, ListedRecord, Marks, WaitingRecord } from '@/services/record-store/entries';
 import type { RecordStore } from '@/services/record-store/store';
 import type { Draft } from '@/services/record-store/types';
@@ -31,8 +32,8 @@ export interface EntriesRead {
   counts(): Promise<Readonly<Record<Chip, number>>>;
   /** All that the member has saved here. */
   own(): Promise<number>;
-  /** The newest first, under one chip or all of them. */
-  page(chip: Chip | null, after: Cursor | null): Promise<EntriesPage>;
+  /** The newest first, under one chip or all of them, as many as are asked for. */
+  page(chip: Chip | null, after: Cursor | null, most?: number): Promise<EntriesPage>;
   /** Those that wait, the oldest first, as they are sent. */
   waitingRecords(): Promise<readonly WaitingRecord[]>;
   /** When the phone last heard from the server, in the server's own time. */
@@ -68,26 +69,37 @@ export const flagsOf = (marks: Omit<Marks, 'state'>): Flags => ({
 const isBefore = (one: Cursor, other: Cursor): boolean =>
   one.at === other.at ? one.id > other.id : one.at > other.at;
 
-/** All that a member has saved on this phone, wherever each one is on its way. */
+/**
+ * All that a member has saved, wherever each one is on its way. `beside`: those that this file does
+ * not hold.
+ */
 export async function countOwn(
   records: Pick<RecordStore, 'countByState'>,
-  kept: number,
+  beside: number,
 ): Promise<number> {
   const { saved, received, held, secured, trimmed } = await records.countByState();
-  return saved + received + held + secured + trimmed + kept;
+  return saved + received + held + secured + trimmed + beside;
 }
 
 export function createEntriesRead(records: ReadRecords, beside: Beside): EntriesRead {
   const { entries } = records;
 
-  /** A form in which nothing at all was given is no household (S13). */
-  const drafts = async () => (await records.listDrafts()).filter(({ atHome }) => atHome !== null);
+  /**
+   * Those that Resume draft lists too. It takes away the forms in which nothing was given. Here
+   * they are only left out: this is read also while a form is open over the page, and that one may
+   * have nothing in it yet.
+   */
+  const drafts = async () => (await records.listDrafts()).filter((draft) => !isUntouched(draft));
 
-  async function savedPage(chip: Chip | null, after: Cursor | null): Promise<readonly Entry[]> {
+  async function savedPage(
+    chip: Chip | null,
+    after: Cursor | null,
+    most: number,
+  ): Promise<readonly Entry[]> {
     const kinds = (await entries.countByMarks()).filter(
       (marks) => chip === null || chipOf(memberWord(marks.state, flagsOf(marks))) === chip,
     );
-    const rows = await entries.list(kinds, after, PAGE + 1);
+    const rows = await entries.list(kinds, after, most + 1);
     return rows.map((row) => ({
       ...{ ...row, ...memberWord(row.state, flagsOf(row)) },
       ...{ kind: 'saved' as const, at: row.firstSavedAt },
@@ -115,14 +127,14 @@ export function createEntriesRead(records: ReadRecords, beside: Beside): Entries
 
     own: () => countOwn(records, beside.keptWaiting()),
 
-    async page(chip, after) {
+    async page(chip, after, most = PAGE) {
       const found = [
         ...(chip === null || chip === 'draft' ? await draftPage(after) : []),
-        ...(chip === 'draft' ? [] : await savedPage(chip, after)),
+        ...(chip === 'draft' ? [] : await savedPage(chip, after, most)),
       ].sort((one, other) => (isBefore(one, other) ? -1 : 1));
-      const page = found.slice(0, PAGE);
+      const page = found.slice(0, most);
       const last = page.at(-1);
-      const isLast = found.length <= PAGE || last === undefined;
+      const isLast = found.length <= most || last === undefined;
       return { entries: page, next: isLast ? null : { at: last.at, id: last.id } };
     },
 

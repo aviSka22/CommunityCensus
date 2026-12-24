@@ -3,9 +3,10 @@ import { useSyncExternalStore } from 'react';
 import type { Language } from '@/i18n';
 import { auth, server } from '@/services/auth';
 import { engine } from '@/services/sending';
+import { onContact } from '@/services/sync/contact';
 import { devicePreferences, type Appearance } from '@/storage/device-prefs';
 
-import { createLanguageToServer, onContact } from './language';
+import { createLanguageToServer } from './language';
 
 export type { Appearance } from '@/storage/device-prefs';
 

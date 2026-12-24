@@ -18,6 +18,7 @@ import { useFlow, useIsDeclined } from '@/services/collection';
 import { useEntries, type Read } from '@/services/entries';
 import { readHome, type HomeCounts } from '@/services/entries/pages';
 import { useOffline } from '@/services/network-state';
+import { useElsewhere } from '@/services/own-entries';
 import { useSending, useSyncStatus, type Progress } from '@/services/sending';
 import { whyNotSent, type Waits } from '@/services/sending/why';
 import { useUpdates, type UpdateStatus } from '@/services/update-status';
@@ -49,6 +50,7 @@ export function HomeScreen() {
     <>
       <HomeView
         counted={counted}
+        elsewhere={useElsewhere()}
         name={useAuth().name}
         progress={useSending()}
         status={useSyncStatus()}
@@ -69,6 +71,8 @@ export function HomeScreen() {
 
 export interface HomeViewProps {
   readonly counted: Read<HomeCounts>;
+  /** How many more households of the member the server has, as far as it has said (S18). */
+  readonly elsewhere: number;
   /** Of who is signed in. */
   readonly name: string | null;
   readonly progress: Progress;
@@ -86,10 +90,10 @@ export interface HomeViewProps {
 
 /** Where every household begins. It names the member and no family: anybody may be looking on. */
 export function HomeView(props: HomeViewProps) {
-  const { counted, name, progress, status, update, tooOld, isDeclined, offline, slots } = props;
-  const { onAdd, onReadAgain, onOpen } = props;
+  const { counted, elsewhere, name, progress, status, update, tooOld, offline, slots } = props;
+  const { isDeclined, onAdd, onReadAgain, onOpen } = props;
   const counts = counted.state === 'ready' ? counted.read : null;
-  const isNone = counts?.own === 0;
+  const isNone = counts?.own === 0 && elsewhere === 0;
   // What was noted, and what waits here for others, is said also where there is no family yet.
   const hasMoreToSay = isDeclined || (counts?.othersWaiting ?? 0) > 0;
   return (
@@ -128,25 +132,27 @@ export function HomeView(props: HomeViewProps) {
         <ShortNotice kind="success" words="declined.noted" testID="nothing-stored" />
       ) : null}
       {counts === null ? null : (
-        <Counts {...counts} isSending={progress.isSending} onOpen={onOpen} />
+        <Counts {...counts} {...{ elsewhere, onOpen }} isSending={progress.isSending} />
       )}
     </ScreenStates>
   );
 }
 
-interface CountsProps extends HomeCounts {
+interface CountsProps extends HomeCounts, Pick<HomeViewProps, 'elsewhere'> {
   readonly isSending: boolean;
   readonly onOpen: (page: Href) => void;
 }
 
 function Counts(props: CountsProps) {
-  const { own, waiting, needAttention, lastSyncAt, othersWaiting, isSending, onOpen } = props;
+  const { own, waiting, needAttention, lastSyncAt, othersWaiting } = props;
+  const { elsewhere, isSending, onOpen } = props;
+  const all = own + elsewhere;
   const format = useFormat();
   const lastSync = lastSyncAt === null ? undefined : format.dateTime(new Date(lastSyncAt));
   return (
     <>
       <AppText
-        words={own === 0 ? 'home.none' : { key: 'home.thanks', count: own }}
+        words={all === 0 ? 'home.none' : { key: 'home.thanks', count: all }}
         role="heading"
         testID="home-count"
       />
@@ -158,6 +164,7 @@ function Counts(props: CountsProps) {
           testID="home-attention"
         />
       )}
+      {/* Of those that the server alone has there is nothing to send. */}
       {own === 0 ? null : (
         <StatusRow
           {...lineOf(waiting, isSending)}

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { BackHandler } from 'react-native';
 
 import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
@@ -15,6 +15,7 @@ import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
 import { createOnlineCheck } from '@/services/duplicates/online-check';
 import type { LocalStore } from '@/services/local-store/local-store';
+import { createOwnEntries, type OwnEntries } from '@/services/own-entries/own-entries';
 import type { FakeLocation } from '@/services/location/testing';
 import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
@@ -40,6 +41,7 @@ export interface Running {
   location: FakeLocation;
   engine: Engine;
   sending: Triggers;
+  ownEntries: OwnEntries;
   /** What looks into the members' files beside the store. */
   memberFiles: MemberFileParts;
 }
@@ -97,6 +99,24 @@ export const sending = {
     return progressOf(useFollowed(running.engine), memberId, sessionOver);
   },
   useSyncStatus: () => useFollowed({ ...running.engine, state: running.engine.status }),
+};
+/** In place of `services/own-entries`. */
+export const ownEntries = {
+  ownEntries: {
+    start: () => running.ownEntries.start(running.engine),
+    list: (how?: { isAskedFor?: boolean }) => running.ownEntries.list(how),
+    more: () => running.ownEntries.more(),
+  },
+  useElsewhere: () => {
+    const { subscribe, elsewhere } = running.ownEntries;
+    return useSyncExternalStore(subscribe, elsewhere, elsewhere);
+  },
+  useOwnEntries(isInFront: boolean, offline: boolean) {
+    useEffect(() => {
+      if (isInFront && !offline) void running.ownEntries.list();
+    }, [isInFront, offline]);
+    return useFollowed(running.ownEntries);
+  },
 };
 /** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
 export const phoneParts = {
@@ -179,7 +199,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   const clock = { now: () => new Date() };
   running.collection = createCollection({
     records: () => running.store.records(),
-    keptWaiting: () => running.store.keptWaiting(),
+    ownBeside: () => running.store.keptWaiting() + running.ownEntries.elsewhere(),
     forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
     clock,
@@ -220,6 +240,10 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
       hearing.add(hear);
       return () => void hearing.delete(hear);
     },
+  });
+  running.ownEntries = createOwnEntries({
+    ...{ server, open: running.store, places: running.places, clock: phoneClock },
+    isOffline: () => Promise.resolve(!hasNetwork),
   });
   running.memberFiles = {
     storage: phone.disk.parts().storage,

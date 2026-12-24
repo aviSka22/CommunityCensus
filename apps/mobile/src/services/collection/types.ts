@@ -278,8 +278,8 @@ export interface Forms extends DefinitionStore {
 export interface CollectionParts {
   /** The households of who is signed in; null where nobody is. */
   readonly records: () => CollectionRecords | null;
-  /** How many more of theirs wait in files that were set aside. */
-  readonly keptWaiting: () => number;
+  /** How many more of theirs there are: in files that were set aside, and at the server alone. */
+  readonly ownBeside: () => number;
   readonly forms: () => Forms;
   readonly freeBytes: () => number;
   readonly clock: Clock;

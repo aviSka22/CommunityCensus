@@ -59,6 +59,7 @@ export function HomePage({ fixture }: CapturedScreenProps) {
   return (
     <HomeView
       counted={{ state: 'ready', read: COUNTED[fixture] ?? counts(1204, { waiting: 38 }) }}
+      elsewhere={0}
       name={nameOf(people[4], language)}
       {...AT_REST}
       update={NO_UPDATE}

@@ -13,7 +13,7 @@ import type { CollectionRecords } from './types';
 function openDesk() {
   const desk = createDesk({
     records: () => null,
-    keptWaiting: () => 0,
+    ownBeside: () => 0,
     forms: () => ({ versions: () => [], get: () => null, locationRules: () => new Map() }),
     freeBytes: () => 0,
     clock: { now: () => NOW },

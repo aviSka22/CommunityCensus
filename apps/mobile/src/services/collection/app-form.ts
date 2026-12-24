@@ -5,6 +5,7 @@ import { createOnlineCheck } from '@/services/duplicates/online-check';
 import { localStore } from '@/services/local-store';
 import { phoneLocation } from '@/services/location/platform';
 import { isOffline } from '@/services/network-state';
+import { ownEntries } from '@/services/own-entries';
 import { places } from '@/services/places/app-places';
 import { expoClock, expoFiles, expoRandom } from '@/storage/expo';
 
@@ -17,7 +18,7 @@ import { createTiming } from './timing';
  */
 export const appForm = createCollection({
   records: () => localStore.records(),
-  keptWaiting: () => localStore.keptWaiting(),
+  ownBeside: () => localStore.keptWaiting() + ownEntries.elsewhere(),
   forms: () => localStore.forms(),
   freeBytes: () => expoFiles.freeBytes(),
   clock: expoClock,

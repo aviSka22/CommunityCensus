@@ -1,6 +1,4 @@
 import type { Language } from '@/i18n/translate';
-import type { Ending } from '@/services/record-store/sending';
-import type { Engine } from '@/services/sync/engine';
 
 export interface LanguageParts {
   /** What this phone speaks, and whether the server has yet to hear of it. */
@@ -34,12 +32,3 @@ export function createLanguageToServer({ chosen, markSent, memberId, send }: Lan
     },
   };
 }
-
-/** After any other ending the server is out of reach, or asks for a sign-in first. */
-const REACHED: readonly Ending[] = ['all_sent', 'some_left'];
-
-/** Calls back after each run of the engine in which nothing speaks against asking the server. */
-export const onContact = (engine: Pick<Engine, 'subscribe'>, act: () => void): (() => void) =>
-  engine.subscribe((event) => {
-    if (event?.kind === 'run_finished' && REACHED.includes(event.result)) act();
-  });

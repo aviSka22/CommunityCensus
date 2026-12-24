@@ -12,6 +12,7 @@ import { readAppInfo } from '@/services/app-info';
 import { appOpen } from '@/services/app-open';
 import { useAuth } from '@/services/auth';
 import { localStore, useLocalStore } from '@/services/local-store';
+import { ownEntries } from '@/services/own-entries';
 import { reference } from '@/services/reference';
 import { sending } from '@/services/sending';
 import { settings } from '@/services/settings';
@@ -78,7 +79,10 @@ function Ground({ children }: { children: ReactNode }) {
 export default function RootLayout() {
   useEffect(() => {
     // Before the gate looks, so that a file which opens finds all of them ready.
-    const stops = [settings.start(), reference.start(), sending.start(), startUpdates()];
+    const stops = [
+      ...[settings.start(), ownEntries.start(), reference.start()],
+      ...[sending.start(), startUpdates()],
+    ];
     void localStore.check();
     return () => stops.forEach((stop) => stop());
   }, []);

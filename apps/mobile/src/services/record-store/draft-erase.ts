@@ -42,7 +42,18 @@ export interface Erasing {
   eraseEmptyChange(recordId: string): Promise<boolean>;
 }
 
-const isUntouched = ({ baseRev, answers, persons, atHome, place, consentAt }: Draft): boolean =>
+/**
+ * A form in which nothing at all was given is no household: the app was ended on its first page.
+ * No list shows it.
+ */
+export const isUntouched = ({
+  baseRev,
+  answers,
+  persons,
+  atHome,
+  place,
+  consentAt,
+}: Draft): boolean =>
   baseRev === 0 &&
   Object.keys(answers).length === 0 &&
   persons.length === 0 &&

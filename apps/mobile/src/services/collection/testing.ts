@@ -85,7 +85,7 @@ export async function appOn(phone: PhoneFolder, memberId = ANNA) {
   let ticks = 0;
   const flow = createCollection({
     records: () => world.store,
-    keptWaiting: () => 0,
+    ownBeside: () => 0,
     forms: () => ({
       versions: () =>
         world.versions.filter(({ status }) => status !== 'testing' || world.isInTestGroup),
