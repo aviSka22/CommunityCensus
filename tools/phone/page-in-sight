@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""How much of a page that scrolls one sees on a running Android phone, from top to bottom in dots.
+
+    tools/phone/page-in-sight
+
+Fails where no such page is in front.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.phone.screen_parts import page_on_the_phone
+
+if __name__ == "__main__":
+    page = page_on_the_phone().box
+    if page.top >= page.bottom:
+        sys.exit("page-in-sight: no page that scrolls is in sight")
+    print(page.bottom - page.top)

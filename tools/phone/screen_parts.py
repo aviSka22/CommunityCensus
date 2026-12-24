@@ -101,6 +101,12 @@ def on_the_phone() -> Part:
     return Part()
 
 
+def page_on_the_phone() -> Part:
+    """The page that scrolls. Its box is what one sees of it, above Next and above a keyboard."""
+    pages = (part for part in on_the_phone().all() if part.given.get("scrollable") == "true")
+    return next(pages, Part())
+
+
 def without_codes(text: str) -> str:
     """No one-time code may stand in a log: no six digits that stand alone."""
     return CODE.sub("(six digits)", text)
