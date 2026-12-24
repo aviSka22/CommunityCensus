@@ -35,7 +35,7 @@ export class Phone {
   /** What the households go to. Without one they find no network. */
   census: Pick<FakeServer, 'fetch'> | null = null;
   /** What knows the form and the lists. Without one there is no network for them. */
-  reference: Pick<FakeForms, 'fetch'> | null = null;
+  reference: FakeForms | null = null;
   /** Of the app that was started last. */
   server = {} as Client;
   #ids = 0;
@@ -93,7 +93,7 @@ export class Phone {
     });
     this.server = {
       send: (method, route, request) => {
-        if (route === '/v1/sync/batch' || route.startsWith('/v1/reference/')) {
+        if (route.startsWith('/v1/sync/') || route.startsWith('/v1/reference/')) {
           return client.send(method, route, request);
         }
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };

@@ -51,7 +51,8 @@ export type Noted =
   | 'last_run_result'
   | 'app_left_at'
   | 'last_checkin_at'
-  | 'sending_on_credential';
+  | 'sending_on_credential'
+  | 'held_to_list';
 export type Notes = Readonly<Partial<Record<Noted, string>>>;
 
 /** What the sender alone reads and writes of a member's households. */
@@ -97,6 +98,7 @@ const NOTED: Readonly<Record<Noted, true>> = {
   app_left_at: true,
   last_checkin_at: true,
   sending_on_credential: true,
+  held_to_list: true,
 };
 
 /** Saved, and no change of it is open. The rows of `record` are in the order of the first Saves. */

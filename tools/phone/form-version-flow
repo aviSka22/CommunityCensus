@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On a running phone, after the flows of signing in (tools/phone/entry-flows): a new version of the
-# form reaches the member of the test group when the app is opened once, and another member only
-# when it is published (S10).
+# form reaches the member of the test group with one check-in, and another member only when it is
+# published (S10, S17).
 #
 #   tools/phone/form-version-flow org.example.communitycensus.preview out/server out/android/maestro
 #
@@ -32,11 +32,11 @@ flow form-versions/holds.yaml NAME=test-group "VERSIONS=1 published, 2 testing"
 flow parts/sign-in-again.yaml
 flow parts/ask-for-code.yaml "MOBILE=$(sed -n 2p "$server/members")"
 flow parts/enter-code.yaml "CODE=$("$job_server" code "$server" 2)"
-# Twice: the second opening shows what the first one has brought.
+# Twice: the second time shows what the first one has brought.
 flow form-versions/holds.yaml NAME=not-published "VERSIONS=1 published"
 flow form-versions/holds.yaml NAME=still-not-published "VERSIONS=1 published"
 
 # New forms may begin on it 48 hours from now at the earliest.
 forms publish 2 --starts-at "$(date -u -d '+3 days' +%Y-%m-%dT%H:%M+00:00)"
 flow form-versions/holds.yaml NAME=published "VERSIONS=1 published, 2 published"
-echo "a new version of the form came with one opening: to the test group, and to all when published" >&2
+echo "a new version of the form came with one check-in: to the test group, and to all when published" >&2

@@ -1,6 +1,7 @@
-# The app is opened once, and the phone then holds the versions VERSIONS of the form: it asked for
-# them by itself. The page says what is held when it is opened, so it is opened again until the
-# answer of the server is in the file. Ends in the app again.
+# One check-in, and the phone then holds the versions VERSIONS of the form: it asked for them by
+# itself, because the answer said that there are new ones. Sync now brings the check-in, for an app
+# that was left less than five minutes ago makes none by itself. The page says what is held when it
+# is opened, so it is opened again until all of it is in the file. Ends in the app again.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -9,6 +10,7 @@ appId: ${APP_ID}
     visible:
       id: 'home'
     timeout: 60000
+- runFlow: ../sync/sync-now.yaml
 - repeat:
     times: 10
     while:

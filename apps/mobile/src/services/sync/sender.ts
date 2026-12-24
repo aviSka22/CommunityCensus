@@ -89,12 +89,12 @@ export interface Sent extends Counts {
 }
 
 export interface BatchParts {
-  readonly transport: Transport;
+  readonly transport: Pick<Transport, 'send'>;
   readonly keys: TrustedKeys;
 }
 
 /** Null for any trouble that has nothing to do with who is asking. */
-function wordThatItIsOver(error: unknown): string | null {
+export function wordThatItIsOver(error: unknown): string | null {
   if (error instanceof NoSignIn) return 'no_session';
   if (!(error instanceof ServerError)) return null;
   const isOver =

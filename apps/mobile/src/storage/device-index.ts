@@ -19,6 +19,12 @@ export interface MemberFile {
     readonly memberKnows: boolean;
     /** It opened again, and every hash in it was looked at. */
     readonly opensAgain: boolean;
+    /** What tells the server of it, made for the first report after it was set aside (S17). */
+    readonly event?: {
+      readonly id: string;
+      /** The server has said that it has it. */
+      readonly isTold: boolean;
+    };
   };
 }
 
@@ -29,6 +35,14 @@ export interface MemberHere {
   readonly refReservedTo: number | null;
   /** The key store did not answer, and the member was asked to restart the phone. */
   readonly restartAsked: boolean;
+  /**
+   * How the server knows the files of this member: all under one ID, and by the number of the last
+   * report, for one with a lower number replaces nothing. So a fresh file goes on where the one
+   * that was set aside has stopped (S17, PA-47).
+   */
+  readonly report?: { readonly fileId: string; readonly counter: number };
+  /** They have signed in while their file did not open. It hears of it once it does. */
+  readonly hasSignedIn?: boolean;
 }
 
 export interface DeviceIndex {
@@ -40,7 +54,7 @@ export interface DeviceIndex {
   close(): Promise<void>;
 }
 
-const NOTHING: MemberHere = { files: [], refReservedTo: null, restartAsked: false };
+export const NOTHING_KNOWN: MemberHere = { files: [], refReservedTo: null, restartAsked: false };
 const NAME = 'device-index.db';
 
 /**
@@ -95,11 +109,11 @@ export async function openDeviceIndex(storage: Storage, files: FileSystem): Prom
   const database = await open().catch(openAnew);
 
   return {
-    of: (memberId) => members.get(memberId) ?? NOTHING,
+    of: (memberId) => members.get(memberId) ?? NOTHING_KNOWN,
     all: () => new Map(members),
     async change(memberId, change) {
       const here = await database.write(async (transaction) => {
-        const before = members.get(memberId) ?? NOTHING;
+        const before = members.get(memberId) ?? NOTHING_KNOWN;
         const after = change(before);
         const text = JSON.stringify(after);
         if (text === JSON.stringify(before)) return before;

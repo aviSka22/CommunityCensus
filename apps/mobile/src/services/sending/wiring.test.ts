@@ -5,7 +5,9 @@ import { TIME_LIMIT_MS } from '@/network/client';
 import { NoSignIn } from '@/network/errors';
 import { auth, server as client } from '@/services/auth';
 import { localStore } from '@/services/local-store';
+import { BYTE_FORMAT } from '@/services/record-store/serialise';
 import { ANNA, BINA, saveAny } from '@/services/record-store/testing';
+import { STRUCTURE_VERSION } from '@/storage/migrations/steps';
 
 import { lastRun, sending } from './index';
 
@@ -22,6 +24,10 @@ jest.mock('@/storage/expo', () =>
 const { census } = jest.requireActual<typeof import('@/dev/phone-edges')>('@/dev/phone-edges');
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${++mockIds}` }));
+jest.mock('expo-device', () => ({
+  ...{ osVersion: '14', modelName: 'Synthetic One', deviceName: 'The phone of Somebody' },
+  isRootedExperimentalAsync: () => Promise.resolve(false),
+}));
 
 let toFront = (_state: string): void => undefined;
 const turns = async () => {
@@ -55,7 +61,7 @@ beforeAll(async () => {
   // The app goes by the real time here. A server of another year makes the phone's date look wrong.
   census.receipt = (receipt) => ({ ...receipt, server_time: new Date().toISOString() });
   globalThis.fetch = ((url: string, init?: RequestInit) =>
-    url.endsWith('/v1/sync/batch') ? census.fetch(url, init) : answerTo(url, init)) as typeof fetch;
+    url.includes('/v1/sync/') ? census.fetch(url, init) : answerTo(url, init)) as typeof fetch;
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_what, listener) => {
     toFront = listener as typeof toFront;
     return { remove: () => undefined } as ReturnType<typeof AppState.addEventListener>;
@@ -65,6 +71,19 @@ beforeAll(async () => {
   await localStore.check();
   await signIn(ANNA, '0912345678');
   await turns();
+});
+
+it('the app that is opened checks in with what the phone is, and not with whose', () => {
+  const [first, ...more] = census.checkins;
+  expect(more).toEqual([]);
+  expect(first?.on).toBe(`cca_${ANNA}`);
+  expect(first?.report).toMatchObject({
+    ...{ os_version: '14', model: 'Synthetic One', rooted: false, form_version_in_use: 1 },
+    ...{ file_no: 1, report_counter: 1, schema_version: STRUCTURE_VERSION },
+    ...{ byte_format: BYTE_FORMAT, free_space_mb: 953_674 },
+  });
+  expect(first?.report.cipher_version).not.toBe('');
+  expect(JSON.stringify(census.checkins)).not.toContain('Somebody');
 });
 
 it('a household that is saved goes to the server, and the receipt of the build’s own keys counts', async () => {

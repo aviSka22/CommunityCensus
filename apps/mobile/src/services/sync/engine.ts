@@ -2,14 +2,19 @@ import type { Ending, Noted, Notes } from '@/services/record-store/sending';
 import type { RecordStore } from '@/services/record-store/store';
 
 import { BATCH, createBatchSize } from './batching';
+import type { CheckinRun } from './checkin';
 import type { PauseReason, SyncEvent, SyncStatus, Trigger } from './events';
-import { createMoments, type CheckinMoment, type Moments } from './moments';
+import { createMoments, type Moments } from './moments';
 import { createOneRun, either, type Found, type OneRun } from './one-run';
 import { createOtherMembers, type OtherFile, type OtherFiles } from './other-members';
 import { createScheduler, inWords, type EngineClock } from './scheduler';
 import type { BatchParts, Run, SenderState } from './sender';
+import type { Way } from './transport';
 
-type Households = Pick<RecordStore, 'memberId' | 'sending' | 'subscribe' | 'countWaiting'>;
+type Households = Pick<
+  RecordStore,
+  'memberId' | 'sending' | 'checkin' | 'subscribe' | 'countWaiting'
+>;
 
 /** The households that are open on this phone. The app's local store is one. */
 export interface OpenHouseholds {
@@ -22,13 +27,9 @@ export interface OpenHouseholds {
 
 /**
  * The check-in of S17, after the households. It is asked for only when one is due, and with no file
- * lent, so it can open any. One that fails waits for the next moment. `signal` ends it.
+ * lent, so it can open any. One that fails waits for the next moment.
  */
-export type AfterBatches = (run: {
-  readonly memberId: string;
-  readonly moment: CheckinMoment;
-  readonly signal: AbortSignal;
-}) => Promise<void>;
+export type AfterBatches = (run: CheckinRun) => Promise<void>;
 
 export interface EngineParts extends BatchParts {
   readonly open: OpenHouseholds;
@@ -107,6 +108,9 @@ export function createEngine(parts: EngineParts): Engine {
 
   let own: Own | null = null;
   let leave = (): void => undefined;
+  /** While nobody is signed in, the others on this phone are asked about at the same moments. */
+  const nobodys = createMoments(() => clock.now().getTime(), undefined);
+  const momentsOf = (one: Own | null): Moments => one?.moments ?? nobodys;
   /** What stands in the first file that opens is where the app was left. Later the engine knows. */
   let isRecalled = false;
   let size = createBatchSize();
@@ -116,8 +120,10 @@ export function createEngine(parts: EngineParts): Engine {
   /** Ends the run that is under way. */
   let running: AbortController | null = null;
   let underWay: Promise<void> = Promise.resolve();
-  /** Saved during the run. It is found before that run ends. */
+  /** Saved during the run, or lost by the server. It is found before that run ends. */
   let isSavedMeanwhile = false;
+  /** The run has heard that the server has lost some. */
+  let isAnyLost = false;
   /** Came during a run whose request may belong to a network, or a member, that is gone. */
   let comesAgain: Trigger | null = null;
 
@@ -224,38 +230,41 @@ export function createEngine(parts: EngineParts): Engine {
     return Math.max(...known) - clock.now().getTime() > WRONG_DATE_MS;
   }
 
-  /** Only where one is due. The households have gone by now, and no file is lent. */
-  async function checkIn(one: Own, signal: AbortSignal): Promise<void> {
-    if (afterBatches === undefined) return;
-    const moment = one.moments.take();
-    if (moment === null) return;
-    try {
-      await afterBatches({ memberId: one.records.memberId, moment, signal });
-    } catch {
-      return;
-    }
-    await write(one, { last_checkin_at: now() });
-  }
-
   const isSessionOver = () => (own?.sessionOver ?? null) !== null;
   /** The member for whom a run was begun is still the one who is signed in. */
   const isStill = (one: Own | null) => own?.records.memberId === one?.records.memberId;
+  /** In whose name something is asked, and on what. */
+  const asking = (one: Own) => ({
+    memberId: one.records.memberId,
+    // Of whoever is signed in now: with a new sign-in the session is asked again.
+    way: (): Way => (isStill(one) && isSessionOver() ? 'credential' : 'session'),
+    onSessionOver: (word: string) => void (one.sessionOver = word),
+  });
+
+  /** Only where one is due. The households have gone by now, and no file is lent. */
+  async function checkIn(one: Own | null, signal: AbortSignal): Promise<void> {
+    if (afterBatches === undefined) return;
+    const moment = momentsOf(one).take();
+    if (moment === null) return;
+    const whose = one && { ...asking(one), checkin: one.records.checkin };
+    const onLost = () => void (isSavedMeanwhile = isAnyLost = true);
+    try {
+      await afterBatches({ own: whose, moment, signal, onLost });
+    } catch {
+      return;
+    }
+    if (one !== null) await write(one, { last_checkin_at: now() });
+  }
 
   function begin(one: Own | null, signal: AbortSignal): OneRun {
-    const askOfLedger = async (asking: Own) => {
-      asking.moments.come('newer_epoch');
-      await checkIn(asking, signal);
+    const askOfLedger = async () => {
+      momentsOf(one).come('newer_epoch');
+      await checkIn(one, signal);
     };
     return createOneRun({
       ...{ transport, keys, size, signal, others, putOff, isDateWrong },
-      own: one && {
-        memberId: one.records.memberId,
-        sending: one.records.sending,
-        // Of whoever is signed in now: with a new sign-in the session is asked again.
-        way: () => (isStill(one) && isSessionOver() ? 'credential' : 'session'),
-        onSessionOver: (word) => (one.sessionOver = word),
-      },
-      askOfLedger: one && afterBatches ? () => askOfLedger(one) : null,
+      own: one && { ...asking(one), sending: one.records.sending },
+      askOfLedger: afterBatches ? askOfLedger : null,
       onRequest(_recordIds, isOwn) {
         state = { ...state, sendingFor: isOwn ? (one?.records.memberId ?? null) : null };
         tell(null);
@@ -286,7 +295,7 @@ export function createEngine(parts: EngineParts): Engine {
     if (trigger === 'saved') isSavedMeanwhile = true;
     if (trigger === 'opened' || trigger === 'network') comesAgain = trigger;
     const one = own;
-    void one?.ready.then(() => one.moments.heard(trigger));
+    void (one?.ready ?? Promise.resolve()).then(() => momentsOf(one).heard(trigger));
     return null;
   }
 
@@ -298,29 +307,42 @@ export function createEngine(parts: EngineParts): Engine {
     if (again !== null && !isComplete) void run(again);
   }
 
+  /** Nobody is signed in: whether there is anything to do for the others on this phone. */
+  function isForOthers(trigger: Trigger): boolean {
+    if (others.toSend(null).length > 0) return true;
+    const mayBeDue = nobodys.due() !== null || trigger === 'background';
+    return afterBatches !== undefined && mayBeDue && open.others.list().length > 0;
+  }
+
+  const isAnyWaiting = () =>
+    (own?.waiting ?? 0) > 0 || open.others.list().some(({ waiting }) => waiting > 0);
+
   async function go(trigger: Trigger, signal: AbortSignal): Promise<Run | null> {
     const one = own;
     await one?.ready;
-    one?.moments.heard(trigger);
+    momentsOf(one).heard(trigger);
     if (scheduler.isHeld()) {
       scheduler.askedWhileHeld();
       return null;
     }
-    if (one === null && others.toSend(null).length === 0) return null;
+    if (one === null && !isForOthers(trigger)) return null;
     if (trigger === 'sync_now' || trigger === 'network') scheduler.beginAgain();
     tell({ kind: 'run_started', trigger });
 
     const doing = begin(one, signal);
-    const isCheckinDue = () => afterBatches !== undefined && (one?.moments.due() ?? null) !== null;
+    const isCheckinDue = () => afterBatches !== undefined && momentsOf(one).due() !== null;
+    isAnyLost = false;
     do {
       isSavedMeanwhile = false;
       await doing.sendAll();
       state = { ...state, sendingFor: null };
       if (own !== null) await count(own);
-      if (one === null || !doing.isGoing()) break;
+      if (!doing.isGoing()) break;
       // In the background nothing is asked for that nobody waits for, but once a day (PA-33).
-      const isIdle = !doing.found().hasAsked && one.waiting === 0;
-      if (trigger === 'background' && isIdle) one.moments.comeDaily(one.notes.last_checkin_at);
+      const isIdle = !doing.found().hasAsked && (one?.waiting ?? 0) === 0;
+      if (trigger === 'background' && isIdle) {
+        momentsOf(one).comeDaily(one?.notes.last_checkin_at);
+      }
       await checkIn(one, signal);
     } while (doing.isGoing() && (isSavedMeanwhile || isCheckinDue()));
 
@@ -333,7 +355,9 @@ export function createEngine(parts: EngineParts): Engine {
     if (found.hasBrought) scheduler.beginAgain();
     if (!isStopped) {
       scheduler.rest();
-      if (found.isLeft) scheduler.failed(cut?.busySeconds ?? null);
+      // A run tries each household once. One that it has sent, and that the server has lost, waits.
+      const isLeft = found.isLeft || (isAnyLost && isAnyWaiting());
+      if (isLeft) scheduler.failed(cut?.busySeconds ?? null);
       if (cut === null && found.nextDue !== null) scheduler.comeAt(found.nextDue);
     }
     const over = one && { memberId: one.records.memberId, ending, ...counts };
@@ -383,8 +407,9 @@ export function createEngine(parts: EngineParts): Engine {
     async inFront(isInFront) {
       scheduler.open(isInFront);
       const one = own;
-      if (isInFront || one === null) return;
+      if (isInFront) return;
       const at = now();
+      if (one === null) return nobodys.left(at);
       await one.ready;
       one.moments.left(at);
       await write(one, { app_left_at: at });

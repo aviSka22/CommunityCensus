@@ -3,11 +3,10 @@ import { router } from 'expo-router';
 
 import { ANNA, BELA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { loadPages, openApp, running, signInOn, until } from '@/dev/whole-app';
+import { censusFor, loadPages, openApp, running, signInOn, until } from '@/dev/whole-app';
 import { FakeForms, pageOf } from '@/services/form-engine/definitions/testing';
 import { usableVersion } from '@/services/form-engine/understand';
 import { saveAny } from '@/services/record-store/testing';
-import { FakeServer } from '@/services/sync/testing';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
@@ -30,6 +29,7 @@ async function phoneOf(member: string, mobile: string, server: FakeForms) {
   server.sessions.set(`cca_${member}`, member);
   const phone = await signInOn(new Phone(), member, mobile, { device_id: member });
   phone.reference = server;
+  censusFor(phone, member);
   // The answer comes when Home is long on the screen.
   server.reply = (page) => new Promise((answer) => setTimeout(() => answer(page), 1000));
   return phone;
@@ -86,21 +86,22 @@ it('brings it to another member in one opening when it is published, and not bef
 
 it('sends the household that waits before it asks for the form', async () => {
   const forms = new FakeForms();
-  const census = new FakeServer();
   const phone = await phoneOf(ANNA_ID, ANNA, forms);
   const store = running.store.records();
   if (store === null) throw new Error('No store is open.');
   await saveAny(store);
-  census.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
-  phone.census = census;
+  const census = censusFor(phone, ANNA_ID);
   const asked: string[] = [];
-  census.leaving = () => void asked.push(`households: ${forms.asked.length}`);
+  census.leaving = () => {
+    const what = census.checkins.length === 0 ? 'households' : 'check-in';
+    asked.push(`${what}: ${forms.asked.length}`);
+  };
   forms.reply = (page) => {
     asked.push(`form: ${census.stored.size}`);
     return page;
   };
   await openApp(phone, '/', census.keys);
   await hasCome(forms, ANNA_ID);
-  expect(asked).toEqual(['households: 0', 'form: 1']);
+  expect(asked).toEqual(['households: 0', 'check-in: 0', 'form: 1']);
   expect(await running.store.records()?.countWaiting()).toBe(0);
 });
