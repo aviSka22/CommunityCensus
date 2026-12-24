@@ -26,6 +26,10 @@ esac
 echo "Running on a phone"
 echo "Tap on id: continue... COMPLETED"
 case "$PLAYS" in
+  "taps again")
+    for how in "" COMPLETED SKIPPED COMPLETED FAILED; do
+      echo "    Run tap-again.yaml when true is true... $how"
+    done ;;
   "never ends") hang ;;
   fails)
     printf '%s' "$STEPS" >"$4/.maestro/tests/$starts/commands-(run).json"
@@ -236,6 +240,14 @@ def test_without_its_helper_maestro_does_not_start(
     assert maestro.asked.count("install maestro-app.apk") == installs
     assert len(maestro.summary) == installs - 1
     assert maestro.starts == []
+
+
+def test_the_summary_tells_of_choices_that_took_a_second_tap(maestro: Played) -> None:
+    told = "TAPPED AGAIN: 2 choices were not chosen after the first tap (a.yaml, b.yaml)"
+    done = maestro.run("taps again")
+    assert done.returncode == 0
+    assert done.stdout.splitlines()[-1] == told
+    assert maestro.summary == [f"- {told}"]
 
 
 def test_a_phone_that_does_not_give_the_location_is_told_of(maestro: Played) -> None:

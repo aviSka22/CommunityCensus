@@ -8,20 +8,18 @@ appId: ${APP_ID}
         id: 'field-${CODE}'
     direction: DOWN
     timeout: 60000 # a list of 27
-# As in ../parts/tap.yaml.
 - runFlow:
     when:
       platform: iOS
-    commands:
-      - scrollUntilVisible:
-          element:
-            id: 'choice-${OPTION}'
-            childOf:
-              id: 'field-${CODE}'
-          direction: DOWN
-          timeout: 60000
-          centerElement: true
+    file: ../parts/in-reach.yaml
+    env:
+      ID: 'choice-${OPTION}'
+      FROM: 'field-${CODE}'
 - tapOn:
     id: 'choice-${OPTION}'
     childOf:
       id: 'field-${CODE}'
+- runFlow:
+    when:
+      platform: iOS
+    file: taken.yaml

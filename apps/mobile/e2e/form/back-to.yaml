@@ -1,12 +1,18 @@
 # The page has moved on to the next open question. This one stands above it, answered already.
 appId: ${APP_ID}
 ---
-- scrollUntilVisible:
-    element:
-      id: 'field-${CODE}'
-    direction: UP
-    timeout: 60000
-# As ../parts/tap.yaml says, an iPhone tells it whole also where it has gone under the upper bar.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'field-${CODE}'
+          direction: UP
+          timeout: 60000
+# An iPhone tells it whole also where it has gone under the upper bar. And one swipe there can be
+# longer than the room that is left beside a question: the page would go past it, up and down. So
+# the page goes back until the middle of the question is below the first third of the screen.
 - runFlow:
     when:
       platform: iOS

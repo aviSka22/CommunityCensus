@@ -13,7 +13,15 @@ import type { Phone } from '@/dev/phone';
 import { connect, openApp, take, tap, user } from '@/dev/whole-app';
 import type { TrustedKeys } from '@/services/sync/keys';
 
-import { layOut, middleOf, SCREEN, type Layout } from './iphone-layout';
+import {
+  carried,
+  layOut,
+  middleOf,
+  SCREEN,
+  scrollBarsOf,
+  swipeOf,
+  type Layout,
+} from './iphone-layout';
 import { partInSight, type Played, type Thing } from './player';
 
 interface Shown extends Thing {
@@ -94,15 +102,30 @@ function inSight(): Shown[] {
   read(onTop(), 0);
   return found;
 }
+/** An iPhone has no such thing as a radio button, so React Native says it in words. */
+function stateOf({ props }: TestInstance): readonly string[] {
+  const role = { radio: 'radio button', checkbox: 'checkbox' }[String(props['accessibilityRole'])];
+  const { checked } = (props['accessibilityState'] ?? {}) as { readonly checked?: boolean };
+  return role === undefined ? [] : [`${role}, ${checked === true ? 'checked' : 'unchecked'}`];
+}
 /** What Maestro sees of it on an iPhone: all that lies on the screen, also behind a bar. */
-function onTheScreen(things: readonly Shown[], { frames }: Layout): Shown[] {
-  const framed = things.map((one) => ({ ...one, frame: frames.get(one.piece) }));
+function onTheScreen(things: readonly Shown[], { frames, windows }: Layout): Shown[] {
+  const framed = things.map((one) => {
+    const words = [...stateOf(one.piece), ...one.words];
+    return { ...one, words, frame: frames.get(one.piece) };
+  });
+  const bars = [...windows].flatMap(([piece, window]) =>
+    scrollBarsOf(window).map((bar): Shown => {
+      return { ...bar, id: '', selected: false, enabled: true, depth: 0, piece };
+    }),
+  );
   const isOn = ({ frame }: Shown) => frame === undefined || partInSight(frame, SCREEN) >= 0.1;
-  return framed.filter((one, at) => {
+  const seen = framed.filter((one, at) => {
     const after = framed.slice(at + 1);
     const end = after.findIndex(({ depth }) => depth <= one.depth);
     return isOn(one) || (end === -1 ? after : after.slice(0, end)).some(isOn);
   });
+  return [...seen, ...bars];
 }
 /** What a component of the app has drawn. */
 function drawnBy(component: unknown): TestInstance | undefined {
@@ -196,6 +219,12 @@ export function phoneWithTheApp(
   const moved: Moved = new Map();
   const layout = () => layOut(onTop(), (one) => moved.get(one) ?? 0);
   if (platform === 'iOS') letTheAppMove(moved, layout);
+  function moveBy(points: number) {
+    for (const [one, { most }] of layout().windows) {
+      const now = Math.min(moved.get(one) ?? 0, most);
+      moved.set(one, Math.min(Math.max(now + points, 0), most));
+    }
+  }
   /** The field that the keyboard writes into. */
   let field: string | null = null;
 
@@ -262,15 +291,13 @@ export function phoneWithTheApp(
       await fireEvent(writing(), 'submitEditing');
       await leave();
     },
+    drag(from, to, ms) {
+      if (platform !== 'iOS') throw new Error('only an iPhone has a layout here');
+      moveBy(carried((from - to) * SCREEN, ms));
+      return Promise.resolve();
+    },
     async scroll(direction) {
-      if (platform === 'iOS') {
-        // The finger goes from the middle nearly to the edge and rests there, so nothing runs on.
-        const by = SCREEN * 0.4 * (direction === 'DOWN' ? 1 : -1);
-        for (const [one, { most }] of layout().windows) {
-          const now = Math.min(moved.get(one) ?? 0, most);
-          moved.set(one, Math.min(Math.max(now + by, 0), most));
-        }
-      }
+      if (platform === 'iOS') moveBy(swipeOf() * (direction === 'DOWN' ? 1 : -1));
       // A long list draws its first rows, and the others only when it moves.
       const list = inSight().find(({ id }) => id === 'picker-list')?.piece;
       if (list === undefined) return;

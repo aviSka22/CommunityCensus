@@ -7,18 +7,39 @@ appId: ${APP_ID}
       text: '${NAME}.*'
     direction: DOWN
     timeout: 60000
-# As in ../parts/tap.yaml.
+# As in ../parts/in-reach.yaml, which knows a thing by its ID alone.
 - runFlow:
     when:
       platform: iOS
     commands:
-      - scrollUntilVisible:
-          element:
-            id: 'choice-.*'
-            text: '${NAME}.*'
-          direction: DOWN
-          timeout: 60000
-          centerElement: true
+      - evalScript: ${output.reach = 'no'}
+      - runFlow:
+          when:
+            visible:
+              id: 'choice-.*'
+              text: '${NAME}.*'
+              above:
+                text: 'Horizontal scroll bar.*'
+          commands:
+            - evalScript: ${output.reach = 'yes'}
+      - runFlow:
+          when:
+            true: ${output.reach === 'no'}
+          file: ../parts/page-up.yaml
+      - evalScript: ${output.reach = 'no'}
+      - runFlow:
+          when:
+            visible:
+              id: 'choice-.*'
+              text: '${NAME}.*'
+              below:
+                text: 'Vertical scroll bar.*'
+          commands:
+            - evalScript: ${output.reach = 'yes'}
+      - runFlow:
+          when:
+            true: ${output.reach === 'no'}
+          file: ../parts/page-down.yaml
 - tapOn:
     id: 'choice-.*'
     text: '${NAME}.*'
