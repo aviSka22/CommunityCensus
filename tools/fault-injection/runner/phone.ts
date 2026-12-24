@@ -232,6 +232,20 @@ export class TestPhone {
   }
 
   /**
+   * The file of who is at work here opens no more, because its key is gone. It is set aside, and
+   * work goes on in a new one. Gives what brings the key back, before the next start.
+   */
+  async loseKey(): Promise<() => void> {
+    const name = `dbkey.${this.app.memberId}`;
+    const { keys } = this.folder;
+    const key = keys.get(name) ?? '';
+    await this.close();
+    keys.delete(name);
+    await this.start({ isSetAside: true });
+    return () => void keys.set(name, key);
+  }
+
+  /**
    * A member signs in without a code by SMS: a new one, or one who was here before. Gives their ID.
    * Whoever was signed in is so no more, and their households stay.
    */

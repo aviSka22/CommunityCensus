@@ -16,23 +16,29 @@ import tempfile
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
+from app.core.actor import Actor, acting_as
+from app.core.areas.loader import load_base
 from app.core.config import load_settings
-from app.core.db import transaction
+from app.core.db import make_engine, transaction
 from app.core.files import LocalFileStore
 from app.core.logging.redaction import HIDDEN
+from app.core.place_files import BASE, IN_THIS_REPOSITORY, in_folder, read_places
 from app.core.tokens import UPLOAD, new_token, token_hash
 from app.main import create_app
+from app.modules.forms import location_rules
 from app.modules.signin.sessions import start_session
 from app.modules.signin.sms.standin import Standin
 from tests.conftest import STARTING_ENVIRONMENT
-from tests.databases import load_form, new_database, prepare
+from tests.databases import CensusDatabase, load_form, new_database, prepare
 from tools.synthetic.members import add_member, mobile_of
 
 SETS = Path(__file__).resolve().parents[2] / "server/tests/fixtures/requests"
@@ -70,6 +76,7 @@ class Phone:
     mobile: str
     name: str | None = None
     given: dict[str, str] = field(default_factory=dict)
+    is_signed_in: bool = True
 
 
 @dataclass(slots=True)
@@ -88,6 +95,7 @@ def replay(folder: Path) -> Result:
     with new_database() as database, tempfile.TemporaryDirectory() as kept:
         prepare(database)
         load_form(database)
+        _load_state(database)
         settings = load_settings(
             {
                 **STARTING_ENVIRONMENT,
@@ -99,6 +107,18 @@ def replay(folder: Path) -> Result:
         app = create_app(settings, file_store=LocalFileStore(Path(kept)))
         with TestClient(app, raise_server_exceptions=False) as client:
             return _Replay(app, client, _phones_of(asked)).all(asked)
+
+
+def _load_state(database: CensusDatabase) -> None:
+    """The districts and taluks, and the first location rule: a phone asks for the rules together
+    with the forms, and every server has these from its first start."""
+    engine = make_engine(database.app, pool_size=1)
+    try:
+        with acting_as(Actor("technical", label="synthetic.replay")), transaction(engine) as db:
+            load_base(db, read_places(in_folder(IN_THIS_REPOSITORY), BASE), live=False)
+            location_rules.load_base(db, now=datetime.now(UTC))
+    finally:
+        engine.dispose()
 
 
 def _phones_of(asked: dict[str, Request]) -> dict[str, Phone]:
@@ -184,23 +204,23 @@ class _Replay:
                 install_id=uuid.UUID(phone.install_id),
             )
             db.execute(_NAME, {"id": phone.member_id, "name": phone.name})
-            tokens = start_session(
-                db, self._app.state.sessions, phone.member_id, phone.device_id
-            ).tokens
+            self._sign_in(db, phone)
             credential = new_token(UPLOAD)
             db.execute(_CREDENTIAL, {"id": phone.device_id, "hash": token_hash(credential)})
-        phone.given = {
-            "access_token": tokens.access_token,
-            "refresh_token": tokens.refresh_token,
-            "upload_credential": credential,
-        }
+        phone.given["upload_credential"] = credential
+
+    def _sign_in(self, db: Session, phone: Phone) -> None:
+        sessions = self._app.state.sessions
+        tokens = start_session(db, sessions, phone.member_id, phone.device_id).tokens
+        phone.given |= {"access_token": tokens.access_token, "refresh_token": tokens.refresh_token}
+        phone.is_signed_in = True
 
     def _ask(self, name: str, request: Request) -> tuple[int, Any]:
         """The request with secrets of today in the places of those that were taken out."""
         phone = self._phones.get(name)
         headers, body = dict(request["headers"]), request["body"]
         if phone is not None:
-            self._bring_about(phone, request["answer"]["body"])
+            self._bring_about(phone, request)
             # What had run out then is no secret of today, which would not be refused.
             had_run_out = _refusal(request["answer"]["body"]) == "sign_in_required"
             given = dict.fromkeys(phone.given, HIDDEN) if had_run_out else phone.given
@@ -225,13 +245,18 @@ class _Replay:
             phone.given |= {part: said[part] for part in phone.given if said.get(part)}
         return answer.status_code, said
 
-    def _bring_about(self, phone: Phone, answer: Any) -> None:  # noqa: ANN401
+    def _bring_about(self, phone: Phone, request: Request) -> None:
         """What nobody asks of the server by a request, and yet changed its answer."""
+        answer = request["answer"]["body"]
         state = "switched_off" if _was_switched_off(answer) else "active"
         with transaction(self._app.state.engine) as db:
             db.execute(_STATE, {"id": phone.member_id, "state": state})
             if _refusal(answer) == "session_expired":
                 db.execute(_SESSION_OVER, {"id": phone.device_id})
+                phone.is_signed_in = False
+            elif "session" in request["asked_with"] and not phone.is_signed_in:
+                # They had signed in again by then.
+                self._sign_in(db, phone)
 
     def _newest_code(self, mobile: str) -> str:
         code = _CODE.search(self._outbox.newest(mobile) or "")

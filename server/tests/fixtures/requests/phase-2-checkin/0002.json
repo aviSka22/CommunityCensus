@@ -1,0 +1,38 @@
+{
+ "method": "POST",
+ "path": "/v1/signin/otp/verify",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "12991c3a-9668-47a2-adeb-7bd08e6b9e9d",
+  "idempotency-key": "2e456103-0000-4000-8000-000000000000"
+ },
+ "asked_with": [],
+ "caller": null,
+ "body": {
+  "mobile": "0562251602",
+  "code": "[secret]",
+  "language": "kn",
+  "has_upload_credential": false,
+  "platform": "android",
+  "os_version": "14",
+  "model": "Synthetic One"
+ },
+ "answer": {
+  "status": 200,
+  "body": {
+   "access_token": "[secret]",
+   "access_expires_in": 3600,
+   "refresh_token": "[secret]",
+   "server_time": "2026-12-24T17:04:27.557301Z",
+   "member_id": "647c9ee2-9339-4f81-8f28-428438adee0e",
+   "name": "A. Venkatesha",
+   "device_id": "42b4a1f4-64f9-450a-b9db-5a4d2a35607b",
+   "device_code": "2WZS",
+   "upload_credential": "[secret]",
+   "first_on_this_phone": true
+  }
+ }
+}

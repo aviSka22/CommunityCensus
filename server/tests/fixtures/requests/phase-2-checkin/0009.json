@@ -1,0 +1,75 @@
+{
+ "method": "POST",
+ "path": "/v1/sync/checkin",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "12991c3a-9668-47a2-adeb-7bd08e6b9e9d",
+  "idempotency-key": "25a3d9e1-0000-4000-8000-000000000000",
+  "content-encoding": "gzip"
+ },
+ "asked_with": [
+  "credential"
+ ],
+ "caller": {
+  "member_id": "647c9ee2-9339-4f81-8f28-428438adee0e",
+  "device_id": "42b4a1f4-64f9-450a-b9db-5a4d2a35607b"
+ },
+ "body": {
+  "app_version": "0.1.0",
+  "app_build": 1,
+  "platform": "android",
+  "os_version": "14",
+  "model": "Synthetic One",
+  "schema_version": 7,
+  "byte_format": 1,
+  "form_version_in_use": 1,
+  "cipher_version": "4.6.1",
+  "rooted": false,
+  "free_space_mb": 2048,
+  "phone_time": "2026-12-24T17:04:26Z",
+  "counts": {
+   "saved": 0,
+   "received": 3,
+   "held": 2,
+   "secured": 0,
+   "trimmed": 0,
+   "stuck": 0,
+   "change_not_sent": 0
+  },
+  "highest_receipt": {
+   "epoch": 1,
+   "ledger_no": 5
+  },
+  "declined": [],
+  "file_id": "258444b7-e60b-4fc8-9e13-cb7aec1202c0",
+  "file_no": 1,
+  "report_counter": 3,
+  "kept_files": [],
+  "events": [],
+  "held_listed": [],
+  "trim_due": [],
+  "markers": {
+   "ledger_epoch": 1,
+   "secured_up_to": 0,
+   "status": {
+    "epoch": 1,
+    "ledger_no": 3
+   },
+   "forms": 2,
+   "places_version": null
+  }
+ },
+ "answer": {
+  "status": 200,
+  "body": {
+   "report_counter": 3,
+   "events_ack": [],
+   "server_time": "2026-12-24T17:04:29.686032Z",
+   "ledger_epoch": 1,
+   "resend": []
+  }
+ }
+}
