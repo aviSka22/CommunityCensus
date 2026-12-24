@@ -32,6 +32,7 @@ _KEPT_HEADERS = (
     "x-os-version",
     "x-install-id",
     _REPEAT_KEY,
+    "content-encoding",  # the body is kept unpacked, and packed again to be sent
 )
 # Of these two only which one came is kept, never what it held.
 _ASKED_WITH = {"session": "authorization", "credential": "x-upload-credential"}
