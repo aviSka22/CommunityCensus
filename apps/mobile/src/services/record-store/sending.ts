@@ -1,3 +1,4 @@
+import type { Transaction } from '@/storage/database';
 import type { SendableFile } from '@/storage/lending';
 import type { Sha256 } from '@/storage/ports';
 
@@ -108,6 +109,9 @@ const WAITS = `record.state = 'saved'
 const BEFORE_ITS_HOUR = `record.stuck = 1 AND EXISTS (SELECT 1 FROM sync_attempt
   WHERE sync_attempt.record_id = record.id AND next_attempt_at > ? AND next_attempt_at <= ?)`;
 
+/** The first structure with the number of the server's later word on a household (S17). */
+const WITH_WORDS = 7;
+
 /** What waits, and how large each one is: SQLite knows that without reading the bytes. */
 const waiting = (where: string) => `SELECT record.id AS recordId, record.latest_rev AS rev,
     length(revision.bytes) AS size
@@ -145,6 +149,25 @@ export function createSending(
   const attempts = createAttempts({ member, now });
 
   const untilItsHour = () => [now(), anHourAfter(now())] as const;
+
+  /**
+   * Where the first answer was lost, the word that the server has let a household go can be here
+   * before the answer that holds it. It comes only once, so nothing would let it go later.
+   */
+  async function asItIsNow(
+    transaction: Transaction,
+    { record_id: recordId, ledger_no: ledgerNo }: VerifiedReceipt,
+    taken: Taken,
+  ): Promise<Taken> {
+    if (taken.to !== 'held' || member.structure < WITH_WORDS) return taken;
+    const released = await transaction.all(
+      `SELECT id FROM record
+       WHERE id = ? AND server_status = 'released' AND server_status_ledger_no > ?`,
+      recordId,
+      ledgerNo,
+    );
+    return released.length === 0 ? taken : { ...taken, to: 'received', holdReason: null };
+  }
 
   return {
     async pick(most, limits = {}) {
@@ -186,8 +209,9 @@ export function createSending(
       };
     },
 
-    keep: (receipt, { to, answer, holdReason }) =>
+    keep: (receipt, taken) =>
       write(async (transaction) => {
+        const { to, answer, holdReason } = await asItIsNow(transaction, receipt, taken);
         // Read again: a change may have been saved while the request was on its way.
         const [record] = await transaction.all<{ latestRev: number }>(
           `SELECT record.latest_rev AS latestRev
