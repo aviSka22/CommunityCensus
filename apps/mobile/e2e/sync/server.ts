@@ -23,6 +23,8 @@ export function askServer(folder: string) {
   const asked = spawn(JOB_SERVER, ['ask', folder], { stdio: ['pipe', 'pipe', 'inherit'] });
   const answers = createInterface({ input: asked.stdout })[Symbol.asyncIterator]();
   return {
+    /** How many there are to sign in. */
+    members: members.length,
     /** The number of the first member, the second and so on. */
     mobile(member: number): string {
       const mobile = members[member - 1];

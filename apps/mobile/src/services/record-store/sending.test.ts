@@ -430,6 +430,17 @@ it('knows what a receipt is checked against, and the epoch that the phone goes b
   expect(await store.sending.known('none')).toEqual({ revisions: [], ...known });
 });
 
+it('knows the newest time of the server that stands in a receipt', async () => {
+  const { store, saved } = await phoneWith(3);
+  const { sending } = store;
+  expect(await sending.serverTime()).toBeNull();
+  const times = ['2027-03-08T06:12:49Z', '2027-05-02T06:00:00Z', '2027-04-01T06:00:00Z'];
+  for (const [at, server_time] of times.entries()) {
+    await sending.keep({ ...receiptFor(saved[at] as Outgoing), server_time }, RECEIVED);
+  }
+  expect(await sending.serverTime()).toBe(times[1]);
+});
+
 it('tells after a request what waits now, and how a run ended', async () => {
   const { store, member, index, first } = await phoneWith(2);
   const waiting = () => index.of(ANNA).files.map((file) => file.waiting);

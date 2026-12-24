@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { forgetNumber } from '@/services/record-store/household-keys';
-import { copyAsChange, openStoreOn } from '@/services/record-store/testing';
-import type { OnlineCheck } from '@/services/record-store/types';
+import { BINA, copyAsChange, openStoreOn } from '@/services/record-store/testing';
+import type { Match, OnlineCheck } from '@/services/record-store/types';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import type { Page } from './pages';
@@ -52,6 +52,13 @@ describe('a family that is on this phone already', () => {
   it.each([
     ['its mobile number', { head_name: 'ಬೇರೆ ಹೆಸರು' }, ['headName'], ['mobile_on_phone']],
     ['the name of its head', { mobile: '0000000001' }, ['mobile'], []],
+    // The two look the same, and one has a joiner in it that nobody sees.
+    [
+      'that name typed otherwise',
+      { mobile: '0000000001', head_name: `${NAME}\u200c` },
+      ['mobile'],
+      [],
+    ],
     ['both', {}, [], ['mobile_on_phone']],
   ])('is shown on Next by %s, and is asked about once', async (_by, other, differs, flags) => {
     const app = await appOn(new PhoneFolder());
@@ -180,6 +187,36 @@ describe('a family that is on this phone already', () => {
     expect((await lastSaved(app.store)).flags).toEqual(['mobile_on_phone']);
   });
 
+  it('is asked about for each number once, and not because of what was passed in another form', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow } = app;
+    await saveOne(app);
+    await saveOne(app, OTHER);
+    const nextWith = async (household: Family['household']) => {
+      if (flow.state().page === 'members') flow.back();
+      await quiet();
+      for (const [question, answer] of Object.entries(household)) flow.answer(question, answer);
+      await flow.next();
+      const [stage] = standsAt(app);
+      await flow.passDuplicate();
+      expect(standsAt(app)).toEqual(['form', 'members']);
+      return stage;
+    };
+    await atHousehold(app);
+    // By the name of its head alone, and then by its number too: that is another question.
+    expect(await nextWith({ mobile: '0000000002' })).toBe('duplicate');
+    expect(await nextWith({ mobile: NUMBER })).toBe('duplicate');
+    expect(await nextWith({ mobile: '0000000002' })).toBe('form');
+    await flow.close();
+    await flow.start();
+    const [draft] = await draftsOf(app);
+    await flow.discard(draft ?? '');
+
+    await atHousehold(app, OTHER);
+    expect(await nextWith({})).toBe('duplicate');
+    expect(await nextWith({ head_name: NAME, mobile: '0000000002' })).toBe('duplicate');
+  });
+
   it('is asked about at Save where the form was opened again at Review', async () => {
     const phone = new PhoneFolder();
     const before = await appOn(phone);
@@ -260,6 +297,30 @@ describe('a family that is on this phone already', () => {
     expect(flow.state()).toMatchObject({ stage: 'closed', answers: {} });
     expect(await store.listRecords()).toEqual([]);
     expect(await store.listDrafts()).toEqual(stood);
+  });
+
+  it.each([
+    // A form that is saved is closed, and stands at its beginning.
+    ['another tap on Save', ({ flow }: App) => flow.save(), ['saved', 'meeting'], 2],
+    [
+      'a tap on one of the answers',
+      ({ flow }: App) => Promise.resolve(flow.change('household', 'mobile')),
+      ['form', 'household'],
+      1,
+    ],
+  ])('is looked for by Save, and %s meanwhile saves nothing twice', async (_, taps, at, count) => {
+    const phone = new PhoneFolder();
+    const before = await appOn(phone);
+    await saveOne(before, OTHER);
+    await fillUpTo(before, 'review');
+    await before.flow.close();
+    const app = await appOn(phone.twin());
+    await openNewest(app.flow);
+    await Promise.all([app.flow.save(), taps(app)]);
+    await quiet();
+    expect(standsAt(app)).toEqual(at);
+    expect(app.flow.state().trouble).toBeNull();
+    expect(await app.store.listRecords()).toHaveLength(count);
   });
 
   it('is asked about in the next form too, whatever was passed in the one before', async () => {
@@ -393,8 +454,118 @@ describe('the same family', () => {
     expect(flow.state()).toMatchObject({ stage: 'duplicate', alike: { canDiscard: false } });
     expect(flow.state().alike?.onPhone?.map(({ id }) => id)).toEqual([second?.id]);
     await flow.discardDuplicate();
-    expect(flow.state().stage).toBe('duplicate');
+    expect(flow.state()).toMatchObject({ stage: 'duplicate', trouble: null });
     expect((await store.listDrafts()).map(({ baseRev }) => baseRev)).toEqual([1]);
+  });
+});
+
+/** What comes back only when the test lets it go. */
+function held<T>() {
+  let letGo = (_value: T): void => undefined;
+  const promise = new Promise<T>((resolve) => (letGo = resolve));
+  return { promise, letGo };
+}
+
+it('cannot be passed at Save before the page says whom it has found', async () => {
+  const phone = new PhoneFolder();
+  const before = await appOn(phone);
+  await saveOne(before);
+  await fillUpTo(before, 'review');
+  await before.flow.close();
+  const app = await appOn(phone.twin());
+  const { flow, store, places } = app;
+  await openNewest(flow);
+  const village = held<null>();
+  jest.spyOn(places, 'get').mockReturnValueOnce(village.promise);
+  const saving = flow.save();
+  await quiet();
+  expect(flow.state()).toMatchObject({ stage: 'duplicate', alike: null });
+  await flow.passDuplicate();
+  expect(standsAt(app)).toEqual(['duplicate', 'review']);
+  expect(await store.listRecords()).toHaveLength(1);
+  village.letGo(null);
+  await saving;
+  expect(flow.state().alike?.onPhone).toHaveLength(1);
+  await flow.passDuplicate();
+  expect(flow.state().stage).toBe('saved');
+});
+
+describe('whoever signs in next', () => {
+  /** Bina signs in while Anna's form still waits for something. */
+  async function binaComes({ flow, world }: App, phone: PhoneFolder) {
+    const { store } = await openStoreOn(phone, BINA);
+    world.store = store;
+    flow.followMember();
+    return store;
+  }
+
+  it('is shown no household of the member before, however late it is found', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, places } = app;
+    await saveOne(app);
+    await atHousehold(app);
+    // It is found, and only the name of its village is still to come.
+    const village = held<null>();
+    jest.spyOn(places, 'get').mockReturnValueOnce(village.promise);
+    void flow.next();
+    await quiet();
+    expect(flow.state()).toMatchObject({ stage: 'duplicate', alike: null });
+
+    const binas = await binaComes(app, phone);
+    await saveOne(app);
+    const [hers] = await binas.listRecords();
+    await atHousehold(app);
+    await flow.next();
+    const { alike } = flow.state();
+    expect(alike?.onPhone?.map(({ id }) => id)).toEqual([hers?.id]);
+    village.letGo(null);
+    await quiet();
+    expect(flow.state().alike).toBe(alike);
+  });
+
+  it('is asked nothing because of a look that the member before has begun', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store } = app;
+    await saveOne(app);
+    const matches = await store.phoneMatches({
+      ...{ answers: FAMILY.household, persons: [], recordId: 'none', place: null },
+    });
+    expect(matches).toHaveLength(1);
+    await atHousehold(app);
+    const look = held<readonly Match[]>();
+    jest.spyOn(store, 'phoneMatches').mockReturnValueOnce(look.promise);
+    void flow.next();
+    await quiet();
+    await binaComes(app, phone);
+    await atHousehold(app);
+    look.letGo(matches);
+    await quiet();
+    expect(standsAt(app)).toEqual(['form', 'household']);
+  });
+
+  it('keeps the own form where that of the member before is still being discarded', async () => {
+    const phone = new PhoneFolder();
+    const app = await appOn(phone);
+    const { flow, store } = app;
+    await saveOne(app);
+    await atHousehold(app);
+    await flow.next();
+    expect(standsAt(app)).toEqual(['duplicate', 'household']);
+    const discard = store.discardDraft.bind(store);
+    const last = held<void>();
+    jest.spyOn(store, 'discardDraft').mockImplementationOnce(async (draftId) => {
+      await last.promise;
+      return discard(draftId);
+    });
+    const discarding = flow.discardDuplicate();
+    await binaComes(app, phone);
+    await atHousehold(app);
+    last.letGo();
+    await discarding;
+    expect(standsAt(app)).toEqual(['form', 'household']);
+    expect(await store.listDrafts()).toEqual([]);
   });
 });
 
@@ -498,6 +669,22 @@ describe('the server', () => {
     expect(asked).toEqual([NUMBER]);
   });
 
+  it('is asked about each number, and the member about each that it knows', async () => {
+    const app = await asking(YES);
+    const { flow, asked } = app;
+    await atHousehold(app);
+    for (const mobile of [NUMBER, '0000000002']) {
+      flow.answer('mobile', mobile);
+      await flow.next();
+      expect(standsAt(app)).toEqual(['duplicate', 'household']);
+      await flow.passDuplicate();
+      expect(standsAt(app)).toEqual(['form', 'members']);
+      flow.back();
+      await quiet();
+    }
+    expect(asked).toEqual([NUMBER, '0000000002']);
+  });
+
   it.each([
     ['the list on the phone names', THERE.taluk?.id ?? '', THERE.taluk?.names],
     ['nobody can name', '00000009-0000-4000-8000-000000000002', null],
@@ -509,6 +696,40 @@ describe('the server', () => {
       ...NOTHING_HERE,
       counted: { taluk: names, date: '2027-02-27' },
     });
+  });
+
+  it('and the phone are heard also where the list of places cannot be opened any more', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, world } = app;
+    await saveOne(app);
+    const taluk = { id: THERE.taluk?.id ?? '', names: null };
+    world.askOnline = (mobile) => Promise.resolve({ ...YES, mobile, taluk });
+    await atHousehold(app);
+    world.villages = null;
+    await flow.next();
+    expect(flow.state().alike).toMatchObject({
+      onPhone: [{ headName: NAME, mobile: NUMBER, village: null }],
+      counted: { taluk: null, date: '2027-02-27' },
+    });
+    await flow.passDuplicate();
+    expect(standsAt(app)).toEqual(['form', 'members']);
+  });
+
+  it('says nothing in the form that is open when its answer to another one comes', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, world } = app;
+    let answer = () => undefined as void;
+    world.askOnline = (mobile) =>
+      new Promise((resolve) => {
+        answer = () => resolve({ ...YES, mobile });
+      });
+    await atHousehold(app);
+    flow.leaveField('mobile');
+    await flow.close();
+    await flow.startNew();
+    answer();
+    await quiet();
+    expect(flow.state()).toMatchObject({ stage: 'form', onlineCheck: null });
   });
 
   it('is not asked about a number that is not whole, about an own one of a person, or twice', async () => {

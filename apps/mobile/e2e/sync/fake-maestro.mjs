@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { change, enter, install, phone, send, told } from './fake-phone.mjs';
+import { change, enter, install, isClosed, phone, send, signIn, told } from './fake-phone.mjs';
 
 const words = process.argv.slice(2);
 const given = Object.fromEntries(
@@ -22,11 +22,15 @@ const FLOWS = {
     return true;
   },
   // The code of the played server is the number that it was sent to, cut short.
-  'enter-code': ({ CODE }) => {
+  'enter-code': async ({ CODE }) => {
     const { asked } = phone();
-    change(() => ({ member: asked }));
-    return asked.endsWith(CODE);
+    if (!asked.endsWith(CODE)) return false;
+    signIn(asked);
+    await send();
+    return true;
   },
+  // It stands on Home, and nowhere else.
+  'sign-in-again': () => phone().page === '/' && !isClosed(),
   households: () => {
     enter();
     return phone().offline || 'FAKE_IPHONE' in process.env;

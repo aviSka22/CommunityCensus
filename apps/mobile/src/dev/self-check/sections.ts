@@ -24,7 +24,8 @@ export type StillThere = () => boolean;
 /** A button, `do-<action>`. What it found stands under it until it is pressed again. */
 export interface Action {
   readonly id: string;
-  readonly words: TextKey;
+  /** Null where nobody is to press it by hand. Then only the address of a driver asks for it. */
+  readonly words: TextKey | null;
   run(isStillThere: StillThere): Promise<readonly Line[]>;
 }
 
