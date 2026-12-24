@@ -14,9 +14,13 @@ from app.core.settings import ConfigTable
 
 NONCE_BYTES = 32
 
-# The lock makes two requests of one phone wait for each other, so that the limit is exact.
+# The lock makes two requests of one phone wait for each other, so that the limit is exact. A session
+# that ended while its request was on the way gets none: it would count for the next one.
 _PHONE = text("""
-    SELECT step_up_secret IS NOT NULL FROM device WHERE id = :device_id FOR NO KEY UPDATE
+    SELECT d.step_up_secret IS NOT NULL AND s.ended_at IS NULL
+    FROM session s JOIN device d ON d.id = s.device_id
+    WHERE s.id = :session_id
+    FOR NO KEY UPDATE OF d
 """)
 _WAIT = text("""
     SELECT extract(epoch FROM created_at + interval '1 hour' - now()) FROM step_up_challenge
@@ -38,10 +42,15 @@ class Challenge:
 
 
 def new_challenge(
-    db: Session, config: ConfigTable, member_id: uuid.UUID, device_id: uuid.UUID
+    db: Session,
+    config: ConfigTable,
+    *,
+    member_id: uuid.UUID,
+    device_id: uuid.UUID,
+    session_id: uuid.UUID,
 ) -> Challenge:
     """For a phone that has registered its secret, and not more often than the limit says."""
-    if not db.execute(_PHONE, {"device_id": device_id}).scalar_one():
+    if not db.execute(_PHONE, {"session_id": session_id}).scalar_one():
         raise ApiError("step_up_not_registered")
     # Until the oldest of the newest so many is an hour old.
     skipped = config.integer("step_up_challenges_per_hour") - 1

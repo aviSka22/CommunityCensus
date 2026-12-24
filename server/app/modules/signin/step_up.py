@@ -122,7 +122,13 @@ def challenge_step_up(request: Request, db: Db) -> StepUpChallenge:
     """A challenge for one confirmation. A repeat gets the same one."""
     caller = request.state.caller
     config = request.app.state.config_table
-    given = new_challenge(db, config, caller.member_id, caller.device_id)
+    given = new_challenge(
+        db,
+        config,
+        member_id=caller.member_id,
+        device_id=caller.device_id,
+        session_id=caller.session_id,
+    )
     return StepUpChallenge(
         challenge_id=given.id,
         nonce=base64.b64encode(given.nonce).decode(),

@@ -267,6 +267,21 @@ def test_a_phone_gets_twenty_challenges_in_an_hour(server: Server) -> None:
     phone.challenge()
 
 
+def test_a_session_that_ended_before_its_body_came_gets_no_challenge(
+    server: Server, signed_in: ConfirmingPhone
+) -> None:
+    """Else whoever held many such requests back could use up the limit of the next sign-in."""
+    signed_in.register()
+
+    def slow() -> Iterator[bytes]:
+        server.as_admin("UPDATE session SET ended_at = now(), end_reason = 'signed_out'")
+        yield b" "
+
+    refused = signed_in.send("POST", CHALLENGE, slow())
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "step_up_not_registered")
+    assert server.rows("SELECT id FROM step_up_challenge") == []
+
+
 def test_a_new_phone_has_a_limit_of_its_own(server: Server) -> None:
     server.set("step_up_challenges_per_hour", 1)
     server.member(MOBILE)
