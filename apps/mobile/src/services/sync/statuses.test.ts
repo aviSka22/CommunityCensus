@@ -108,7 +108,7 @@ it('a word that is taken back is gone, and cannot come a second time', async () 
   expect(await row()).toMatchObject(cleared);
 });
 
-describe('goes only forward', () => {
+describe('forward-only: what the server says goes on from what the phone has', () => {
   it.each([
     ['an older word', 6, upTo(9)],
     ['the same word once more', 7, upTo(9)],
@@ -123,7 +123,7 @@ describe('goes only forward', () => {
     expect(await rowsOf(member)).toEqual(before);
   });
 
-  it('and so does the marker, also where nothing is said of any household', async () => {
+  it('the marker only rises, also where nothing is said of any household', async () => {
     const { hear, status } = await withTwo();
     await hear({ statuses: [], ...upTo(9) });
     await hear({ statuses: [], ...upTo(8) });
@@ -132,7 +132,7 @@ describe('goes only forward', () => {
     expect((await status())['status_marker']).toBe('{"epoch":1,"ledger_no":10}');
   });
 
-  it('and where nothing was told, as on the upload credential, all stays as it is', async () => {
+  it('all stays as it is where nothing was told, as on the upload credential', async () => {
     const { member, first, hear } = await withTwo();
     await hear({ statuses: [said(first, 'returned', 7)], ...upTo(9) });
     const before = await rowsOf(member);

@@ -42,7 +42,7 @@ const OPENS_A_CHANGE = `INSERT INTO draft
   (record_id, base_rev, form_version, step, answers, created_at, updated_at)
   VALUES (?, 1, 1, 'review', '{}', 't', 't')`;
 
-describe('a household of which something stands on this phone alone', () => {
+describe('change-not-sent-kept: a household of which something stands on this phone alone', () => {
   it.each<[string, (due: Due) => Promise<unknown>]>([
     ['has a newer revision', ({ member, one }) => saveChange(member, one)],
     [
@@ -213,7 +213,7 @@ describe('what the server does not hold by its own word', () => {
   });
 });
 
-describe('time', () => {
+describe('trim-timing: the time', () => {
   it('is that of the server: 7 days after the marker, and not a millionth of a second before', async () => {
     const { member, ids, checkIn: ask } = await openSecured({});
     const [record] = (await rowsOf(member)).records;
@@ -234,7 +234,7 @@ describe('time', () => {
     expect(await bytesOn(member)).toEqual([]);
   });
 
-  it('is never that of the phone, wherever its clock is put', async () => {
+  it('clock-forward-no-trim: is never that of the phone, wherever its clock is put', async () => {
     const { member, clock, ids, checkIn: ask } = await openSecured({});
     for (const day of ['2027-04-07', '2099-01-01', '1999-01-01']) {
       clock.time = new Date(`${day}T06:12:50Z`);
@@ -264,7 +264,7 @@ describe('time', () => {
     }
   });
 
-  it('is nothing without a marker: 60 days later every household is there in full', async () => {
+  it('no-marker-no-trim: is nothing without a marker, and after 60 days all are there in full', async () => {
     const opened = await openToCheckIn();
     const { store, member, server } = opened;
     for (let at = 0; at < 3; at += 1) await saveAny(store);

@@ -165,7 +165,7 @@ async function shared({ isWaiting = false } = {}) {
   return { ...parts, annas, binas };
 }
 
-describe('the report of a member', () => {
+describe('checkin-contents: the report of a member', () => {
   it('is one row at the server after twenty check-ins, and says what the file holds', async () => {
     const { phone, server, app } = await ofAnna();
     for (let time = 0; time < 20; time += 1) {
@@ -422,7 +422,7 @@ describe('a check-in that fails', () => {
   });
 });
 
-describe('the later words of the server', () => {
+describe('status-list: the later words of the server', () => {
   it('450 of them come in three requests, and none a second time', async () => {
     const { phone, server, app } = await ofAnna();
     const households = await putAnswered(app.records().checkin, 450);
@@ -490,7 +490,7 @@ describe('the later words of the server', () => {
   });
 });
 
-describe('households that wait for a sign-in', () => {
+describe('held-listing: households that wait for a sign-in', () => {
   /** Of what the credential brought after her session was over, the server holds so many. */
   async function held(count = 20) {
     const parts = await ofAnna();
@@ -610,7 +610,7 @@ it('a session that ends during it goes on with the credential, and Home hears of
   expect(asked(server)).toEqual([HERS, HER_CREDENTIAL, HER_CREDENTIAL]);
 });
 
-describe('a file that was set aside', () => {
+describe('kept-file-report: a file that was set aside', () => {
   /** Seven households wait in a file that did not open again, and none in the one after it. */
   async function withKept(how = checkin) {
     const { phone, server, clock, app } = await ofAnna({ checkin: how });

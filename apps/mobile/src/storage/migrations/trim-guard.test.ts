@@ -37,7 +37,7 @@ async function mustRefuse(database: Database, statement: string): Promise<void> 
 }
 const REMOVE_ONE = "DELETE FROM revision WHERE record_id = 'one'";
 
-describe('the bytes of a saved household', () => {
+describe('trim-guard: the bytes of a saved household', () => {
   it('go with its permit, once it is Secured and its time has come, and those of no other', async () => {
     const database = await mayTrimOne();
     await mustRefuse(database, "DELETE FROM revision WHERE record_id = 'two'");
