@@ -86,20 +86,21 @@ describe('the form that is filled for the flows', () => {
     expect(await again(4)).toBe('other');
   });
 
-  it('can be saved after a restart, also where the same family is on the phone', async () => {
-    const phone = new PhoneFolder();
-    const fill = async () => {
-      const { store, flow, places } = await appWithVillages(phone);
-      return { store, flow, filled: await fillForm(flow, places, givenHousehold(4)) };
-    };
-    const first = await fill();
-    await first.flow.save();
-    expect((await fill()).filled).toBe('filled');
-    const { store, flow, filled } = await fill();
-    expect(filled).toBe('kept');
-    await flow.save();
-    expect(flow.state().stage).toBe('saved');
-    expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
+  it('stops where the app asks whether the family is on the phone already', async () => {
+    const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
+    await fillForm(form, places, givenHousehold(4));
+    await form.save();
+    expect(await fillForm(form, places, givenHousehold(4))).toBe('known');
+    expect(form.state()).toMatchObject({ stage: 'duplicate', page: 'household', soft: [] });
+    await form.discardDuplicate();
+    // Another one that lives in the same way is asked about by nobody, also after a restart.
+    expect(await fillForm(form, places, givenHousehold(24))).toBe('filled');
+    await form.close();
+    expect(await fillForm(form, places, givenHousehold(24))).toBe('kept');
+    await form.save();
+    expect(form.state().stage).toBe('saved');
+    expect(await store.countWaiting()).toBe(2);
+    expect((await lastSaved(store)).flags).toEqual([]);
   });
 
   it('takes a family of five, and saves what each of them answered', async () => {

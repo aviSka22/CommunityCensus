@@ -1,10 +1,8 @@
-# location-off: no place wants the location any more. FAMILY is met at its home by a phone that knows
-# where it is, and nothing is read. Whoever starts this flow sees that the phone was not asked.
+# location-off: no place wants the location any more. FAMILY is met at its home, the location of the
+# phone is on, and nothing is read. Whoever starts this flow sees that the phone was not asked. It
+# sets no place: the phone's notes would then say nothing of the app.
 appId: ${APP_ID}
 ---
-- setLocation:
-    latitude: 10
-    longitude: 70
 - runFlow:
     file: household.yaml
     env:

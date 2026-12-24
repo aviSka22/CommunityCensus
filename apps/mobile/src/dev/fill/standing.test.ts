@@ -5,7 +5,7 @@ import { PhoneFolder } from '@/storage/node/phone';
 
 import { shortHash } from '../hash';
 
-import { fillForm, FAMILY_OF_FIVE } from './fill-form';
+import { fillForm, givenFamily } from './fill-form';
 import { everythingIn, standingOf } from './standing';
 
 describe('a short hash', () => {
@@ -25,11 +25,12 @@ describe('a short hash', () => {
 });
 
 describe('where a form stands', () => {
+  const five = givenFamily('family-of-five')!;
   const words = (line: string) => line.split(' ');
   /** An app whose list of places has the village of the family, and another one. */
   async function started(phone: PhoneFolder) {
     const app = await appOn(phone);
-    app.world.villages = [villageAt(FAMILY_OF_FIVE.place, 3), THERE];
+    app.world.villages = [villageAt(five.place, 3), THERE];
     return app;
   }
 
@@ -37,7 +38,7 @@ describe('where a form stands', () => {
   async function reopened(until: Page, at: string | undefined, act: (app: App) => unknown) {
     const phone = new PhoneFolder();
     const { flow, places } = await started(phone);
-    expect(await fillForm(flow, places, FAMILY_OF_FIVE, { until, at })).toBe('filled');
+    expect(await fillForm(flow, places, five, { until, at })).toBe('filled');
     const given = everythingIn(flow.state());
     const again = async () => {
       const app = await started(phone);

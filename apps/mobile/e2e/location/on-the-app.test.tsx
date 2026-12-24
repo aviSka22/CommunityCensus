@@ -47,6 +47,9 @@ const COUNTED = {
   ...{ taluk_name_kn: 'ಮೈಸೂರು', taluk_name_en: 'Mysuru', date: '2026-12-23' },
 };
 
+/** What the emulator's own receivers say, in the sea as well. */
+const ITS_OWN = { latitude: 12, longitude: 71, accuracy: 5 };
+
 loadPages('(dev)/_layout.tsx', '(dev)/self-check.tsx', '(dev)/fill.tsx', '(dev)/gallery/index.tsx');
 beforeEach(() => void jest.spyOn(console, 'info').mockImplementation(() => undefined));
 
@@ -78,11 +81,15 @@ async function begin() {
   phone.census = census;
   const pictures: string[] = [];
   const play = playerOn(phoneWithTheApp(phone, pictures, 'Android', census.keys));
-  const flow = (name = '', given: Line = []) =>
-    play(path.join(__dirname, '..', name), {
+  let isSwitchedOn = true;
+  /** A place that a flow sets is gone when it has ended. */
+  const flow = (name = '', given: Line = []) => {
+    phone.location.here = isSwitchedOn ? ITS_OWN : null;
+    return play(path.join(__dirname, '..', name), {
       APP_ID: 'org.example.app',
       ...Object.fromEntries(given.map((one) => one.split(/=(.*)/s).slice(0, 2))),
     });
+  };
   const asked = () => phone.location.wanted.filter((one) => one === 'watch').length;
 
   async function follow([command = '', ...words]: Line): Promise<void> {
@@ -98,12 +105,12 @@ async function begin() {
       forms.setRule(STATE_ID, first as LocationRule);
       forms.setRule(MYSURU, (others[0] ?? first) as LocationRule);
     }
-    if (command === 'location_switch' && first === 'false') phone.location.here = null;
+    if (command === 'location_switch') isSwitchedOn = first === 'true';
     if (command === 'sleep') await act(() => jest.advanceTimersByTimeAsync(300_000));
-    if (command === 'not_asked_during') {
+    if (command === 'asked_during' || command === 'not_asked_during') {
       const before = asked();
       await follow(others);
-      expect([first, asked()]).toEqual([first, before]);
+      expect([first, asked() > before]).toEqual([first, command === 'asked_during']);
     }
   }
   return { phone, census, forms, pictures, follow };
@@ -126,6 +133,7 @@ it('the location under each rule, and a family that is counted already', async (
     }
   }
   expect(done.filter((command) => command === 'flow')).toHaveLength(11);
+  expect(done.filter((command) => command === 'asked_during')).toHaveLength(1);
   expect(done.filter((command) => command === 'not_asked_during')).toHaveLength(3);
 
   // Once on this phone, for both members.
@@ -135,9 +143,10 @@ it('the location under each rule, and a family that is counted already', async (
     ...['duplicate-on-phone', 'already-counted'],
   ]);
 
-  const [refused, reading, nothing] = [
+  const [refused, reading, itsOwn, nothing] = [
     { reason: 'permission_refused' },
     { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 1 },
+    { lat_ud: 12_000_000, lon_ud: 71_000_000, accuracy_m: 5 },
     { reason: 'no_reading' },
   ];
   const expected: readonly (readonly [family: number, location: object, ...flags: string[]])[] = [
@@ -145,6 +154,7 @@ it('the location under each rule, and a family that is counted already', async (
     [1, refused],
     [2, refused],
     [5, reading],
+    [13, itsOwn],
     [7, nothing],
     [8, { reason: 'no_signal_indoors' }, 'location_missing'],
     [9, nothing],

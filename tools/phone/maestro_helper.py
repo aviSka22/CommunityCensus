@@ -1,4 +1,5 @@
 """Maestro's helper on an Android phone: two small apps, which must be there before Maestro starts.
+And one permission of our own app, which Maestro does not give on every phone.
 
 Maestro would install them itself, without a limit: on Android 7 that hung twice, and nothing said
 so. With `--no-reinstall-driver` it leaves out each of them that the phone has. So they are
@@ -21,6 +22,7 @@ INSTALL_SECONDS = float(os.environ.get("MAESTRO_INSTALL_SECONDS", "60"))
 # After something that hung, for the phone to answer what is installed on it.
 READY_SECONDS = float(os.environ.get("MAESTRO_READY_SECONDS", "60"))
 AGAIN = "MAESTRO'S HELPER INSTALLED AGAIN"
+LOCATION = ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION")
 
 
 def say(line: str) -> None:
@@ -106,6 +108,26 @@ def put_there(program: Path, apps: list[str]) -> bool:
             if not took:
                 return False
     return True
+
+
+def allow_location(apps: list[str]) -> None:
+    """Lets the app read the location, as Maestro does at each start of an app, with whatever else
+    the app asks for. On Android 7 that fails, Maestro says nothing of it, and the phone's own
+    question then stood over every form (S15). A flow that starts the app without its data takes the
+    permission away: it is there again for the next run. What a flow says of it itself comes later
+    and counts."""
+    for app in apps:
+        for name in LOCATION:
+            command = ["adb", "shell", "pm", "grant", app, f"android.permission.{name}"]
+            try:
+                done = subprocess.run(
+                    command, capture_output=True, text=True, timeout=20, check=False
+                )
+                refused = (done.stdout + done.stderr).strip()
+            except (OSError, subprocess.TimeoutExpired) as error:
+                refused = type(error).__name__
+            if refused:
+                say(f"THE PHONE DOES NOT GIVE {app} {name}: {refused.splitlines()[0]}")
 
 
 def stop() -> None:

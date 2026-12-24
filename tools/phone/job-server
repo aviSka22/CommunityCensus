@@ -29,10 +29,45 @@ readonly command folder root port="${JOB_SERVER_PORT:-8443}"
 
 fail() { echo "job-server: $*" >&2; exit 1; }
 
+# So many days from now, as a certificate writes it.
+day() {
+  python3 -c 'import datetime as d, sys
+now = d.datetime.now(d.timezone.utc)
+print((now + d.timedelta(days=int(sys.argv[1]))).strftime("%Y%m%d%H%M%SZ"))' "$1"
+}
+
+# sign <request> <extensions> <certificate> <who signs>... : it counts from two days ago to sixty days
+# on. A flow sets the phone's clock back by a day and on by thirty, and that must not be too much for
+# the certificate. Three years are, and then the app says that the date is wrong (S16).
+sign() {
+  local request="$1" extensions="$2" certificate="$3"
+  shift 3
+  if ! openssl ca -batch -notext -config "$folder/openssl.cnf" -in "$request" -out "$certificate" \
+    -extensions "$extensions" -startdate "$(day -2)" -enddate "$(day 60)" \
+    -keyfile "$folder/authority-key.pem" "$@" 2>"$folder/signed/log"; then
+    cat "$folder/signed/log" >&2
+    fail "no certificate was made"
+  fi
+}
+
 # One authority, new or the published one, and a certificate of it for this machine's own name.
 make_authority() {
   umask 077
-  cat >"$folder/openssl.cnf" <<'CNF'
+  rm -rf "$folder/signed" && mkdir "$folder/signed"
+  touch "$folder/signed/index" && echo 01 >"$folder/signed/serial"
+  cat >"$folder/openssl.cnf" <<CNF
+[ca]
+default_ca = job
+[job]
+new_certs_dir = $folder/signed
+database = $folder/signed/index
+serial = $folder/signed/serial
+default_md = sha256
+policy = names
+[names]
+commonName = supplied
+CNF
+  cat >>"$folder/openssl.cnf" <<'CNF'
 [req]
 distinguished_name = name
 prompt = no
@@ -57,17 +92,16 @@ CNF
   else
     openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
       -out "$folder/authority-key.pem" 2>/dev/null
-    openssl req -x509 -new -sha256 -key "$folder/authority-key.pem" -days 30 \
-      -config "$folder/openssl.cnf" -extensions authority -out "$folder/authority.pem"
+    openssl req -new -sha256 -key "$folder/authority-key.pem" -config "$folder/openssl.cnf" \
+      -out "$folder/request.pem"
+    sign "$folder/request.pem" authority "$folder/authority.pem" -selfsign
     "$root/tools/keys/receipt-keypair" "$folder/receipt.key" >"$folder/receipt-public.json"
   fi
   openssl req -new -sha256 -key "$folder/keys/key.pem" -subj /CN=localhost \
     -config "$folder/openssl.cnf" -out "$folder/request.pem"
-  openssl x509 -req -sha256 -in "$folder/request.pem" -days 30 -CA "$folder/authority.pem" \
-    -CAkey "$folder/authority-key.pem" -set_serial 1 -extfile "$folder/openssl.cnf" \
-    -extensions server -out "$folder/certificate.pem" 2>/dev/null
+  sign "$folder/request.pem" server "$folder/certificate.pem" -cert "$folder/authority.pem"
   # Nobody can make another certificate that the app would trust, but for a build that is kept.
-  rm "$folder/authority-key.pem" "$folder/request.pem"
+  rm -r "$folder/authority-key.pem" "$folder/request.pem" "$folder/signed"
 }
 
 # The settings as this shell's own, for the program that takes its place.

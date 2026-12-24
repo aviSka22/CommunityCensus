@@ -1,0 +1,17 @@
+# The app says that a choice which was tapped is not chosen. It must be after this.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/in-reach.yaml
+    env:
+      ID: 'choice-${OPTION}'
+      FROM: 'field-${CODE}'
+- tapOn:
+    id: 'choice-${OPTION}'
+    childOf:
+      id: 'field-${CODE}'
+- assertNotVisible:
+    id: 'choice-${OPTION}'
+    text: '.*, unchecked'
+    childOf:
+      id: 'field-${CODE}'

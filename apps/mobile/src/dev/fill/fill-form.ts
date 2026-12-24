@@ -9,6 +9,7 @@ import five from '../../../../../tools/synthetic/family-of-five.json';
 import sixteen from '../../../../../tools/synthetic/family-of-sixteen.json';
 import households from '../../../../../tools/synthetic/phase1-households-20.json';
 
+import { familyNumber } from './families';
 import { givenIn } from './standing';
 
 export interface GivenHousehold {
@@ -34,26 +35,30 @@ const given = ({ at_home: atHome, place, answers, people }: Fixture): GivenHouse
 });
 
 export const HOUSEHOLDS_GIVEN = households.length;
-export const FAMILY_OF_FIVE = given(five);
+const HOUSEHOLDS = households.map(given);
 const FAMILIES: Readonly<Record<string, GivenHousehold>> = {
-  'family-of-five': FAMILY_OF_FIVE,
+  'family-of-five': given(five),
   'family-of-sixteen': given(sixteen),
 };
 
-/** Household `number` of the fixture `phase1-households-20`, from 0. It begins anew after the last. */
-export function givenHousehold(number: number): GivenHousehold {
-  const one = households[number % HOUSEHOLDS_GIVEN];
-  if (one === undefined) throw new Error(`There is no household ${number}.`);
-  return given(one);
+/**
+ * Household `number`, from 0: those of the fixture `phase1-households-20`, and then others like
+ * them. With the number of households that a phone holds it is one that the phone does not know.
+ */
+export const givenHousehold = (number: number): GivenHousehold => familyNumber(number, HOUSEHOLDS);
+/** `family-of-five`, or `family-of-five-7` for another one like it. Null where there is none. */
+export function givenFamily(name: string): GivenHousehold | null {
+  const [, family = '', number = '0'] = /^(.*?)(?:-(\d+))?$/.exec(name) ?? [];
+  const one = FAMILIES[family];
+  return one === undefined ? null : familyNumber(Number(number), [one]);
 }
-/** The family of the fixture that has this name, or null where there is none. */
-export const givenFamily = (name: string): GivenHousehold | null => FAMILIES[name] ?? null;
 
 /**
  * `filled` now; `kept` when the form stood at Review already, with every answer of this household;
+ * `known` when the app asks whether the phone holds this family already, and that is left standing;
  * `other` when something else stood there, or the form did not take the answers.
  */
-export type Filled = 'filled' | 'kept' | 'other';
+export type Filled = 'filled' | 'kept' | 'known' | 'other';
 
 const isSame = (one: object, other: object): boolean =>
   JSON.stringify(givenIn(one)) === JSON.stringify(givenIn(other));
@@ -67,16 +72,6 @@ function isThisFamily(persons: readonly DraftPerson[], { answers, people }: Give
       isSame(persons[at]?.answers ?? {}, { lives_where: 'here', ...known[at], ...card }),
     )
   );
-}
-
-/**
- * After a restart of the app Save asks once more about a family that is on the phone twice. The
- * households of the fixtures come again and again, and each is another family.
- */
-async function passAgain(form: Collection): Promise<void> {
-  form.change('household', 'mobile');
-  await form.next();
-  if (form.state().stage === 'duplicate') await form.passDuplicate();
 }
 
 /** How the form is left. With nothing said it stands at Review, with nothing to do but Save. */
@@ -128,10 +123,7 @@ export async function fillForm(
   // An unfinished household stands in the list, the newest first.
   const [newest] = form.state().drafts;
   if (newest !== undefined) await form.resume(newest.id);
-  if (form.state().page === 'review') {
-    if (isThis()) await passAgain(form);
-    return isThis() ? 'kept' : 'other';
-  }
+  if (form.state().page === 'review') return isThis() ? 'kept' : 'other';
 
   const give = (given: Answers, person: string | null = null) => {
     for (const [code, answer] of Object.entries(given)) {
@@ -151,11 +143,11 @@ export async function fillForm(
       form.state().persons.forEach(({ id }, card) => give(people[card] ?? {}, id));
     },
   };
-  for (let page: Page | null = null; page !== form.state().page;) {
+  for (let page: Page | null = null; page !== form.state().page; ) {
     page = form.state().page;
     on[page]?.();
     if (page !== until) await form.next();
-    if (form.state().stage === 'duplicate') await form.passDuplicate();
+    if (form.state().stage === 'duplicate') return 'known';
   }
   const filled = isThis() ? 'filled' : 'other';
   if (at !== undefined) answerLast(form, at);

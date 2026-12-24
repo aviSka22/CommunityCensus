@@ -1,0 +1,7 @@
+# On an iPhone: what stands behind the bar at the bottom comes up by about 250 points.
+appId: ${APP_ID}
+---
+- swipe:
+    start: '50%,60%'
+    end: '50%,35%'
+    duration: 1500
