@@ -4,64 +4,13 @@ import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 
-import { openPage, playLog } from '../fake-log.mjs';
+import { playLog } from '../fake-log.mjs';
 
 import { outside } from './fake-outside.mjs';
-import {
-  change,
-  enter,
-  fault,
-  isClosed,
-  mark,
-  phone,
-  say,
-  send,
-  spoken,
-  told,
-} from './fake-phone.mjs';
+import { open } from './fake-pages.mjs';
+import { change, fault, isClosed, killed, phone, send, spoken, told } from './fake-phone.mjs';
 
 const [verb, ...rest] = process.argv.slice(2);
-
-function selfCheck() {
-  const { saved, received, held, spoilt } = phone();
-  const all = saved.length + received.length + held.length;
-  const values = {
-    all,
-    saved: saved.length,
-    received: received.length,
-    held: held.length,
-    secured: 0,
-    trimmed: 0,
-    verified: `${all - spoilt} of ${all}`,
-    drafts: 'none',
-  };
-  say(`store ${all} ${all - spoilt} none`);
-  for (const [id, value] of Object.entries(values)) say(`check records-${id} ${value}`);
-}
-
-async function open(page) {
-  if (fault === 'nothing shows') return;
-  if (fault === 'an address goes astray' && !phone().isAstray && page.startsWith('self-check')) {
-    change(() => ({ isAstray: true }));
-    return;
-  }
-  // Whatever opens the app also asks it to send.
-  await send();
-  // The page that is open already is not opened again.
-  const isOpen = phone().page === page;
-  change(() => ({ page }));
-  if (isOpen || isClosed() || !page.startsWith('self-check')) return;
-  openPage(spoken, page.split('?')[1]);
-  selfCheck();
-  const [, button] = /do=([\w-]+)/.exec(page) ?? [];
-  if (button === undefined) return;
-  if (button === 'enter-households') {
-    enter();
-    say('check records-entered 20 of 20');
-  } else if (button === 'send') say(`check sending-ending ${await send()}`);
-  else say(`check records-structure ${mark(button.replace('structure-', ''))}`);
-  selfCheck();
-}
 
 /**
  * The tap, and so many seconds later the end of the app. It does not take them: whatever this
@@ -71,12 +20,7 @@ async function tapAndKill(seconds) {
   const receipts = Math.ceil((seconds - 1.6) * 20);
   const at = seconds < 1 || fault === 'dies early' ? 'there' : seconds < 1.6 ? 'asked' : receipts;
   const end = () => {
-    change(({ kills, saved }) => ({
-      kills: kills + 1,
-      page: null,
-      saved: fault === 'loses one at a kill' && kills === 2 ? saved.slice(1) : saved,
-      spoilt: fault === 'a byte changes' && kills === 2 ? 1 : 0,
-    }));
+    killed();
     process.exit();
   };
   if (seconds > 0.1) await send((where) => where === at && end());

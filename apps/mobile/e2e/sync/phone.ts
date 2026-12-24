@@ -1,4 +1,4 @@
-/** The phone that the flows of the sending run on, and the app on it. */
+/** The emulator that the flows of the sending run on, and the app on whichever phone it is. */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -6,20 +6,19 @@ import path from 'node:path';
 import {
   adb,
   airplaneMode,
+  emulator,
   followLog,
-  openAddress,
-  phoneSaid,
   screenNow,
   shell,
   type Log,
   type Reader,
+  type Speaking,
 } from '../adb.ts';
 import { closeApp, restartPhone } from '../form/phone.ts';
 import { middleOf, type Spot } from '../form/said.ts';
 
 import { readOnPhone, type OnPhone } from './holdings.ts';
 
-const XCRUN = process.env['XCRUN'] ?? 'xcrun';
 const EXPLAIN = path.join(import.meta.dirname, '../../../../tools/phone/explain-failure');
 /** Of a page that opens, with the app that may have to start for it. */
 const PATIENCE_MS = Number(process.env['SYNC_PATIENCE_MS'] ?? 90_000);
@@ -27,10 +26,19 @@ const PATIENCE_MS = Number(process.env['SYNC_PATIENCE_MS'] ?? 90_000);
 const APP_PORT = 8443;
 
 export interface Phone {
+  /** How its app is opened and heard. */
+  readonly speaking: Speaking;
+  /**
+   * The number of the app's process, for a signal from this machine: the simulator runs its apps
+   * here. Null for the emulator, whose app only adb can reach.
+   */
+  readonly process: (() => number) | null;
   /** The system ends the app, whatever it is doing. */
   end(appId: string): void;
   /** Off and on again, until its first screen can be used. */
   restart(): Promise<void>;
+  /** Once more, after `fresh` has cleared the key store: an iPhone keeps there whom it trusts. */
+  trustTheServer(): void;
   /** Aeroplane mode. The iPhone simulator has none: there only the road to the server is cut. */
   network(isOn: boolean): void;
   /** Meanwhile adb may do everything. An emulator without Google's shop allows it. */
@@ -55,11 +63,15 @@ export function android(port: number): Phone {
     reverse();
   }
   return {
+    speaking: emulator,
+    process: null,
     end: closeApp,
     async restart() {
       await restartPhone();
       reverse();
     },
+    // Its build of the app trusts the server by itself.
+    trustTheServer: () => undefined,
     network: (isOn) => airplaneMode(!isOn),
     async asRoot(act) {
       become('root');
@@ -88,35 +100,6 @@ function asDateTakesIt(time: Date): string {
   return `${month}${day}${hour}${minute}${year}.${second}`;
 }
 
-const notHere = (): never => {
-  throw new Error('the iPhone simulator has no such thing');
-};
-
-/** The simulator of this name. It shares this machine's own "localhost". */
-export function iPhone(device: string, authority: string): Phone {
-  const simctl = (verb: string, ...given: readonly string[]) =>
-    execFileSync(XCRUN, ['simctl', verb, device, ...given], { timeout: 600_000 });
-  return {
-    end: (appId) => void simctl('terminate', appId),
-    restart() {
-      simctl('shutdown');
-      simctl('boot');
-      simctl('bootstatus', '-b');
-      // `clearKeychain` resets the key store, and it seems with it the authorities that the
-      // simulator was given: it reached the server until it started anew, and then no more.
-      simctl('keychain', 'add-root-cert', authority);
-      return Promise.resolve();
-    },
-    network: () => undefined,
-    asRoot: notHere,
-    setClock: notHere,
-    clock: notHere,
-    picture: (file) => void simctl('io', 'screenshot', file),
-    // Maestro has said it: every step that can fail there is one of its own.
-    explain: () => undefined,
-  };
-}
-
 export interface App {
   /** What the phone holds. Starts the app where it is not running. */
   holdings(): Promise<OnPhone>;
@@ -124,6 +107,8 @@ export interface App {
   enter(): Promise<void>;
   /** Sends what waits. Gives how the run ended, in the app's own word. */
   send(): Promise<string>;
+  /** The same, and waits for nothing. */
+  beginToSend(): void;
   /**
    * Writes into the member's file, for the next start of the app, that a newer app has made it, that
    * it is one change behind, or that it is as this app makes it. Gives `6 to 7`: before, and now.
@@ -132,20 +117,23 @@ export interface App {
   home(): void;
 }
 
-/** Opens pages of the app on the emulator by their addresses, and reads what they say to its log. */
-export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): Promise<T> {
-  const log = followLog();
+/** Opens pages of the app by their addresses, and reads what they say to the log of the phone. */
+export async function withApp<T>(
+  { appId, phone }: { readonly appId: string; readonly phone: Phone },
+  act: (app: App) => Promise<T>,
+): Promise<T> {
+  const log = followLog(phone.speaking);
   try {
-    return await act(opened(appId, log));
+    return await act(opened(appId, phone.speaking, log));
   } finally {
     log.stop();
   }
 }
 
-function opened(appId: string, log: Log): App {
+function opened(appId: string, phone: Speaking, log: Log): App {
   async function selfCheck<Said>(query: string, reader: () => Reader<Said>): Promise<Said> {
     const said = await log.open(`${appId}://self-check${query}`, appId, reader, PATIENCE_MS);
-    if (said === null) throw new Error(`self-check did not show. The log says:\n${phoneSaid()}`);
+    if (said === null) throw new Error(`self-check did not show. The log says:\n${phone.said()}`);
     return said;
   }
   /** Lets the page do this, and gives what one line of its report says. */
@@ -164,9 +152,10 @@ function opened(appId: string, log: Log): App {
       if (entered !== '20 of 20') throw new Error(`only ${entered} households were entered`);
     },
     send: () => letIt('send', 'sending-ending'),
+    beginToSend: () => log.openOnly(`${appId}://self-check?do=send`, appId),
     markStructure: (as) => letIt(`structure-${as}`, 'records-structure'),
 
-    home: () => void openAddress(`${appId}:///`, appId),
+    home: () => phone.open(`${appId}:///`, appId),
   };
 }
 

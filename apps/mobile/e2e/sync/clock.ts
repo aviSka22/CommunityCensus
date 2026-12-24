@@ -45,9 +45,9 @@ async function mustWaitForTheDate(run: Run, app: App, waiting: number): Promise<
 export const clockJump: Check = (run) => run.phone.asRoot(() => jumpEachTime(run));
 
 const jumpEachTime: Check = async (run) => {
-  const { phone, relay, appId } = run;
+  const { phone, relay } = run;
   try {
-    await withApp(appId, async (app) => {
+    await withApp(run, async (app) => {
       for (const { name, by, isTooFar } of JUMPS) {
         try {
           await relay.shut();

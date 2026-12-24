@@ -1,22 +1,32 @@
 /**
  * The phone of `sync.test.ts`, which `fake-adb.mjs`, `fake-xcrun.mjs` and `fake-maestro.mjs` play:
  * what it holds is in the file FAKE_PHONE, what it was told in `.told`, and its log in `.spoken`.
+ * An iPhone has the number of its running app in `.app`, and in `.links` what the app is to open.
  * Its app sends through a real connection, and does all that the flows expect, apart from what
  * FAKE_FAULT says.
  */
-import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 import { setTimeout as pause } from 'node:timers/promises';
 
 const file = process.env.FAKE_PHONE;
 export const spoken = `${file}.spoken`;
+export const links = `${file}.links`;
+export const running = `${file}.app`;
 export const fault = process.env.FAKE_FAULT ?? '';
 export const told = (line) => appendFileSync(`${file}.told`, `${line}\n`);
 export const say = (line) => appendFileSync(spoken, `${line}\n`);
 
 export const BATCH = 20;
-const RECEIPT_MS = 2;
+const RECEIPT_MS = Number(process.env.FAKE_RECEIPT_MS ?? 2);
 /** The structure of a file that this app makes, and knows. */
 const OWN = 6;
 /** What stands in the file of a new member. `writes` counts what else was written there. */
@@ -37,8 +47,30 @@ export function change(how) {
   renameSync(whole, file);
 }
 
+/** The app was ended while it did something. */
+export const killed = () =>
+  change(({ kills, saved }) => ({
+    kills: kills + 1,
+    page: null,
+    saved: fault === 'loses one at a kill' && kills === 2 ? saved.slice(1) : saved,
+    spoilt: fault === 'a byte changes' && kills === 2 ? 1 : 0,
+  }));
+/** The app of an iPhone, where it is running. Nothing is left of it that counts as a kill. */
+export function endApp() {
+  if (!existsSync(running)) return;
+  try {
+    process.kill(Number(readFileSync(running, 'utf8')), 'SIGKILL');
+  } catch {
+    // It was gone already.
+  }
+  rmSync(running);
+}
+
 /** With its key store cleared, in which an iPhone also has the authorities that it was given. */
-export const install = () => change(() => ({ ...FRESH, isCleared: true }));
+export function install() {
+  endApp();
+  change(() => ({ ...FRESH, isCleared: true }));
+}
 export const enter = () =>
   change(({ made, saved, starts, member, writes }) => ({
     made: made + BATCH,
