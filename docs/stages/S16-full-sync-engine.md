@@ -293,7 +293,8 @@ For later stages: **S17** the check-in is `afterBatches({ memberId, moment, sign
 
 Session log (newest first):
 
-- 2026-12-24: built in a worktree by two agents one after the other, joined on it, and reviewed by an agent that wrote none of it (one finding of severity 2 and two of severity 3 so far, all repaired; the review goes on). Gate on 681a06b.
+- 2026-12-24, the independent review ended: nothing of severity 1; one finding of severity 2 (c4c04b4) and five of severity 3, all repaired, the last three on de36cbc (run 51632643878, all ten jobs green). Of 33 faults that the last reviewer planted in the engine 12 went unnoticed and have tests now. The walks of the harness could not see a family that was lost inside Save; they can now, and none is lost in 500 walks with 2,300 kills. Known and left as they are, with no byte lost: after a sign-in that breaks off at the key store that member's households wait for the next sign-in of anybody, or the next start; of two members in a row whose files both do not open the first one's wait for the next trigger; in a file that could not be brought to structure 6 a change says `no_reading` for its location.
+- 2026-12-24: built in a worktree by two agents one after the other, joined on it, and reviewed by an agent that wrote none of it. Gate on 681a06b.
 - 2026-12-22: sign-off review (PA-51): busy answers never count against a record; certificate-date error named.
 - 2026-12-22: updated for PA-45, PA-47 (owner's decisions of 2026-12-22): sender for re-opened files; `frozen` now means a locked owner. One criterion appended.
 - 2026-12-21: updated for PA-33, PA-34 (owner's decisions of 2026-12-21): batches first, check-in moments, renewal, credential sending, quiet background.
