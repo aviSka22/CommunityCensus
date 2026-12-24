@@ -33,7 +33,7 @@ export function mustHold(count: number, { records, verified, drafts }: Held) {
   throw new Error(`${records} held, ${verified} verified, drafts: ${drafts}; not ${count}`);
 }
 
-/** An unfinished form: its ID, and a hash of all that the store has of it. */
+/** An unfinished form: its ID, and a hash of all that was given in it. */
 export type Unfinished = readonly [id: string, hash: string];
 /** These and no others, the newest first, each as it was. */
 export function mustStand(wanted: readonly Unfinished[], { unfinished }: Stored) {

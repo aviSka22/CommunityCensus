@@ -105,6 +105,7 @@ def test_every_flow_of_the_stage_runs_in_the_order_of_the_rules(tmp_path: Path) 
         "server: start",
         "adb: reverse tcp:8443 tcp:8443",
         "adb: shell cmd location set-location-enabled true",
+        "parts/server-answers.yaml",
         "sync/fresh.yaml",
         "parts/ask-for-code.yaml MOBILE=0100000001",
         "server: code 1",

@@ -88,7 +88,7 @@ export const storageFull: Check = async (run) => {
   });
   return [
     `with no room for one more block the page said that the phone is full and the earlier answers`,
-    `are safe; the form was byte for byte as before; with room again the same answer was kept; the`,
-    `form was then discarded, and ${records} are held as before`,
+    `are safe; the form was as before; with room again the same answer was kept; the form was then`,
+    `discarded, and ${records} are held as before`,
   ].join(' ');
 };

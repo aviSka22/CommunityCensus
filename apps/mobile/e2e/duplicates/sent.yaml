@@ -9,8 +9,10 @@ appId: ${APP_ID}
     # What it says stands under the button.
     centerElement: true
     timeout: 60000
-- tapOn:
-    id: 'do-send'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'do-send'
 - extendedWaitUntil:
     visible:
       id: 'check-sending-ending'

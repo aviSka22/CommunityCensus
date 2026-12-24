@@ -28,7 +28,7 @@ readonly idle="${LOCATION_IDLE_SECONDS:-300}"
 
 say() { echo "$*" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2; }
 fail() { say "- FAILED: $*"; return 1; }
-trap '"$root/tools/phone/explain-failure" "$app_id"' ERR
+trap '"$root/tools/phone/explain-failure" "$app_id" "$server"' ERR
 trap 'location_switch true || true; "$job_server" stop "$server"' EXIT
 
 # flow location/off.yaml NAME=value …
@@ -72,6 +72,7 @@ not_asked_during() {
 adb reverse tcp:8443 tcp:8443
 location_switch true
 
+flow parts/server-answers.yaml
 flow sync/fresh.yaml
 sign_in 1
 flow location/refused.yaml

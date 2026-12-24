@@ -307,6 +307,6 @@ export function phoneWithTheApp(
       pictures.push(name);
       return Promise.resolve();
     },
-    rest: () => rest(),
+    rest,
   };
 }
