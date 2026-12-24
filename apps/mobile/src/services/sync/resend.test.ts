@@ -282,7 +282,7 @@ describe('an instruction that does not count', () => {
     const before = await rowsOf(member);
     const good = instructionFor(server.current, 2, 1002);
     const next = instructionFor(server.current, 3, 1001);
-    const resend = [spoil(good, sent), next] as CheckinAnswer['resend'];
+    const resend = [spoil(good, sent), good, next] as CheckinAnswer['resend'];
     // A marker of an epoch that the phone does not know of secures nothing.
     expect(await hear({ resend, ...secured(sent, ALL, 3) })).toEqual([]);
     const { status, ...rows } = await rowsOf(member);

@@ -20,6 +20,7 @@ import {
   DAY,
   heldFor,
   HOUR,
+  instructionFor,
   markerFor,
   MINUTE,
   openSecured,
@@ -152,6 +153,19 @@ describe('change-not-sent-kept: a household of which something stands on this ph
       ...{ asked: [recordId], changed: ['records'] },
     });
     expect(await bytesOn(member)).toEqual([]);
+  });
+
+  it('goes again after a restore too, though the entry of the revision before is still believed', async () => {
+    const opened = await openChangeNotSent();
+    const { server, recordId, record } = opened;
+    server.stored.delete(recordId);
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1010 });
+    await checkIn(opened, LATER);
+    await opened.send();
+    expect(await record()).toMatchObject({ state: 'received', received_rev: 2 });
+    // The copy ends between the entry that was lost and the new one. The change is in neither.
+    await opened.hear({ resend: [instructionFor(server.current, 2, 1009)] }, server.keys);
+    expect(await record()).toMatchObject({ state: 'saved', resend_rev: 2 });
   });
 });
 
