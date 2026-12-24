@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createClient, type Client } from '@/network/client';
-import { createAuth, type ThisDevice } from '@/services/auth/auth';
+import { createAuth, type Auth, type ThisDevice } from '@/services/auth/auth';
 import { INSTALL_ID, openEntries } from '@/services/auth/entries';
 import { openRecordStore, type RecordStore } from '@/services/record-store/store';
 import { rowsOf } from '@/services/record-store/testing';
@@ -53,6 +53,8 @@ function located(
 interface Running {
   readonly memberId: string;
   readonly device: ThisDevice;
+  readonly auth: Auth;
+  readonly client: Client;
   readonly member: OpenMember;
   readonly store: RecordStore;
   readonly transport: Transport;
@@ -80,6 +82,12 @@ export function counted(answers: readonly Answered[]): Counts {
   for (const { answer } of answers) counts[answer] = (counts[answer] ?? 0) + 1;
   return counts;
 }
+
+/** The last entry that each restore of the server left, by the epoch that it began. */
+export type Floors = Readonly<Record<string, number>>;
+/** Those that a phone has heard of, as its file has them. */
+export const floorsIn = (written: unknown): Floors =>
+  JSON.parse((written as string | null | undefined) ?? '{}') as Floors;
 
 /** How many households stand where. What is not named is 0. */
 export interface Holding {
@@ -202,7 +210,7 @@ export class TestPhone {
       transport,
       keys: trustedKeys(this.trusts),
     });
-    this.#running = { memberId, device, member, store, transport, sender };
+    this.#running = { memberId, device, auth, client, member, store, transport, sender };
   }
 
   /** The member closes the app. */
@@ -263,10 +271,14 @@ export class TestPhone {
 
   /** The households as they stand in the phone's file. */
   async records(): Promise<readonly OnPhone[]> {
-    const { records, revisions, receipts } = await rowsOf(this.app.member);
+    const { records, revisions, receipts, status } = await rowsOf(this.app.member);
+    const floors = Object.entries(floorsIn(status['epoch_floors']));
+    // The receipt of what a restore has lost stays in the file, and says nothing any more.
+    const isLost = ({ ledger_epoch: of, ledger_no: number }: Readonly<Record<string, unknown>>) =>
+      floors.some(([epoch, floor]) => (of as number) < Number(epoch) && (number as number) > floor);
     return records.map((record) => {
       const id = record['id'] as string;
-      const row = receipts.find((one) => one['record_id'] === id);
+      const row = receipts.findLast((one) => one['record_id'] === id && !isLost(one));
       const { answer: _answer, stored_at: _storedAt, ...receipt } = row ?? {};
       return {
         id,

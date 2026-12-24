@@ -23,6 +23,7 @@ import secrets
 import sys
 import time
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -41,12 +42,13 @@ from app.modules.ledger.verify import verify_chain, verify_submissions
 from app.modules.people.add_member import add_member
 from app.modules.signin.devices import Findings, Held, Phone, bind_device
 from app.modules.signin.sessions import SessionService, no_roles, start_session
-from app.modules.sync.receipts import signed_text
+from app.modules.sync.receipts import ReceiptSigner, signed_text
 from tests.forms.samples import next_after
 
 type Json = dict[str, Any]
 
-_RECEIPT = ("rev", "payload_hash", "ledger_no", "ledger_epoch", "key_id", "signature")
+_OF_THE_KEY = ("key_id", "signature")
+_RECEIPT = ("rev", "payload_hash", "ledger_no", "ledger_epoch", *_OF_THE_KEY)
 _SENT = {"received", "held"}
 
 _CHANGES = {
@@ -62,19 +64,22 @@ _LONGEST_WAIT_SECONDS = 10
 # holds of the consent and the location is in the record's own words and whole numbers.
 _STORED = text("""
     SELECT s.record_id, s.rev AS stored_rev, encode(sha256(s.payload), 'hex') AS bytes_hash,
-        s.payload, CAST(h.collected_by AS text) AS member_id, h.consent_at,
+        s.payload, CAST(m.former_ids || m.id AS text[]) AS member_ids, h.consent_at,
         h.consent_notice_version, h.consent_contact,
         CAST(h.respondent_person_id AS text) AS respondent,
         round(ST_Y(h.location) * 1000000) AS lat_ud, round(ST_X(h.location) * 1000000) AS lon_ud,
         h.location_accuracy, h.location_at, h.location_reason, h.flags,
         r.rev, r.payload_hash, r.ledger_no, r.ledger_epoch, r.server_time, r.key_id, r.signature,
         r.answer, r.hold_reason,
+        (SELECT json_object_agg(ledger_epoch, floor) FROM resend_instruction i
+         WHERE i.ledger_epoch > r.ledger_epoch) AS floors,
         (SELECT count(*) FROM receipt_log l WHERE l.record_id = s.record_id) AS receipts,
         (SELECT count(*) FROM household h WHERE h.id = s.record_id) AS households,
         (SELECT count(*) FROM ledger_entry e
          WHERE e.subject_id = s.record_id AND e.event_type = 'submission.received') AS entries
     FROM submission s LEFT JOIN receipt_log r USING (record_id)
         LEFT JOIN household h ON h.id = s.record_id
+        LEFT JOIN member m ON m.id = h.collected_by
     WHERE CAST(:device_id AS uuid) IS NULL OR s.device_id = :device_id
 """)
 _OF_ALL_PHONES = {"device_id": None}
@@ -158,11 +163,23 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
         return found
     if (record["state"], record["hold_reason"]) != (row.answer, row.hold_reason):
         found.append(f"is {record['state']} and the server said {row.answer}")
-    given = {name: getattr(row, name) for name in _RECEIPT}
-    given |= {"record_id": str(row.record_id), "server_time": as_utc_text(row.server_time)}
-    if record["receipt"] != given:
+    if record["receipt"] is None or record["receipt"] != _given(row, record["receipt"]):
         found.append("has another receipt than the server gave")
     return found
+
+
+def _given(row: Row[Any], said: Json) -> Json:
+    """The stored receipt. A restore that ended below the entry, and a later one above it, leave
+    only one that is signed again for the epoch of the later (sync-protocol, section 5)."""
+    given = {name: getattr(row, name) for name in (*_RECEIPT, "record_id", "server_time")}
+    floors = {int(epoch): floor for epoch, floor in (row.floors or {}).items()}
+    epoch = said["ledger_epoch"]
+    ended_below = any(one < epoch and floor < row.ledger_no for one, floor in floors.items())
+    if ended_below and floors.get(epoch, 0) >= row.ledger_no:
+        signer = ReceiptSigner(SecretStr(os.environ["RECEIPT_SIGNING_KEY"]))
+        entry = {name: value for name, value in given.items() if name not in _OF_THE_KEY}
+        given = asdict(signer.receipt(**entry | {"ledger_epoch": epoch}))
+    return given | {"record_id": str(row.record_id), "server_time": as_utc_text(row.server_time)}
 
 
 def _wrong_in_the_register(row: Row[Any]) -> list[str]:
@@ -173,6 +190,9 @@ def _wrong_in_the_register(row: Row[Any]) -> list[str]:
     ]
     # Of a record that it could not read the register says nothing.
     if row.households and row.hold_reason != "unreadable":
+        # Whom a restore has lost has another ID after it, and the phone goes on with the first.
+        if json.loads(row.payload)["member_id"] not in row.member_ids:
+            found.append("is another member's in the register than in its bytes")
         found += [
             f"has another {name} in the register than in its bytes"
             for name, said in _in_the_bytes(row.payload).items()
@@ -186,7 +206,6 @@ def _in_the_bytes(payload: bytes) -> Json:
     said = json.loads(payload)
     consent, answers, location = said["consent"], said["answers"], said["location"]
     return {
-        "member_id": said["member_id"],
         "consent_at": _moment(consent["at"]),
         "consent_notice_version": consent["notice_version"],
         "consent_contact": {"yes": True, "no": False}.get(answers.get("consent_contact")),
