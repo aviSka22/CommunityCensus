@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-23. 15 of 17 [A] criteria pass. Open: A13, A17, each with its reason under Progress notes.
+**IMPLEMENTED.** Built 2026-12-23. 14 of 17 [A] criteria pass. Open: A12, A13, A17, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -257,7 +257,7 @@ Results. A<n> counts the [A] criteria from the top, without the [F] one between 
 - A9 | pass | Absent; present and empty | `FE/final-answers` | 3bc3322 | none | 2026-12-23
 - A10 | pass | Held as Latin digits; unchanged while in focus | `DF` | 3bc3322 | none | 2026-12-23
 - A11 | pass | Version 1 and `form-all-types` | `FE/types-in-one-place FE/view` | 3bc3322 | none | 2026-12-23
-- A12 | pass | Every row of the table passes in Jest (90 tests). On the oldest emulator, at 320 by 568, Next stands whole above the open keyboard on a question for text and on one for digits, and its tap shows the first problem while the keyboard is open (DEF-19, repaired with 15274f3) | `DF src/design-system/components/structure`; `tools/phone/keyboard-flow` | fb7245e | 51396425253 | 2026-12-23
+- A12 | open | Every row of the table passes in Jest (90 tests). On the oldest emulator, at 320 by 568, Next stands whole above the open keyboard on a question for text and on one for digits, and its tap shows the first problem while the keyboard is open. On the newest, whose keyboard is higher, Next stands whole above it too, but after its tap only the name of the question is in sight and not what is wrong with it (DEF-19, being repaired) | `DF src/design-system/components/structure`; `tools/phone/keyboard-flow` | db24a3e | 51417548927 | 2026-12-23
 - A13 | open | Passes in Jest and on 268 pages in a browser. On emulators 1,448 of 1,448 pages, 55 of 55 on the tablet and 69 of 69 at 320 by 568, those of the Form preview among them, with every count 0. The look at the emulator's pictures, Kannada, Light, found nothing wrong on the 7 pages of the form, and saw the end of each. Open: eleven rows in the middle of one page at 200 percent are in no picture, because the page ran on after the finger was lifted (DEF-20) | `src/screens src/dev/gallery src/dev/capture`; `tools/phone/screens` | e29548e | 51381225818 | 2026-12-23
 - A14 | pass | 0.309 ms, the median of 100, on the CI runner | `FE/speed`, job `mobile` | a24d9e7 | 51365677309 | 2026-12-23
 - A15 | pass | 14 relations, 0 other presets | `FE/presets` | 3bc3322 | none | 2026-12-23
