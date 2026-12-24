@@ -48,7 +48,7 @@ async function twentyWait() {
   return { app: show(app, parts.phone), parts };
 }
 
-/** What `e2e/sync/structure.ts` does on a phone, step by step on the app that sends. */
+/** What `e2e/sync/storage.ts` does on a phone, step by step on the app that sends. */
 describe('a file that is marked with another structure', () => {
   it('as a newer one is neither written in nor sent from, and keeps all for the app that knows it', async () => {
     const { app, parts } = await twentyWait();
