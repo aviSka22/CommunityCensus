@@ -281,11 +281,15 @@ def test_a_session_that_was_over_is_over_in_the_replay(
     assert (result.requests, len(result.records), result.failures) == (5, 2, [])
 
 
+# A receipt that has lost all but its revision, which only a fault could make.
+ALMOST_NOTHING: dict[str, Any] = {"rev": 1}
+
+
 @pytest.mark.parametrize(
     ("signed", "lost"),
     [
         (None, "items.0.receipt any more"),
-        (SignedReceipt.model_construct(rev=1), "items.0.receipt.record_id, "),
+        (SignedReceipt.model_construct(**ALMOST_NOTHING), "items.0.receipt.record_id, "),
     ],
 )
 def test_an_answer_without_what_it_had_fails_the_replay(

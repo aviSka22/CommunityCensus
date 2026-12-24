@@ -24,7 +24,7 @@ import { throughNetwork, type Exchange, type NetworkFault, type Passed } from '.
 
 import { APP, openApp, type App } from './app';
 import { enrolIn } from './enrol';
-import { filesOf, householdsIn, mustAgree, type Rows } from './files';
+import { filesOf, formsIn, givenIn, householdsIn, mustAgree, type Given, type Rows } from './files';
 import type { Household } from './households';
 import { register, type OnPhone } from './register';
 import { failWith, STACK, type ReceiptKey, type Switch } from './stack';
@@ -107,8 +107,11 @@ interface Here {
   readonly deviceCode: string;
   /** What Save said was kept: the hash of each revision, by household. All of it stays for ever. */
   readonly promised: Map<string, Map<number, string>>;
-  /** The app was ended in their Save, so nobody knows whether they are there until somebody looks. */
-  readonly unsure: Set<string>;
+  /**
+   * The forms as they stood at a Save that did not come to its end: the app was ended in it, or
+   * could not write. Nobody knows what became of them until somebody looks.
+   */
+  readonly unsure: Map<string, Given>;
 }
 
 /** What the app is built with, where it is not as in every other test. */
@@ -183,7 +186,7 @@ export class TestPhone {
     const twin = new TestPhone(this.folder.twin());
     for (const [memberId, { promised, unsure, ...here }] of this.#here) {
       const copy = new Map([...promised].map(([id, revisions]) => [id, new Map(revisions)]));
-      twin.#here.set(memberId, { ...here, promised: copy, unsure: new Set(unsure) });
+      twin.#here.set(memberId, { ...here, promised: copy, unsure: new Map(unsure) });
     }
     return twin;
   }
@@ -269,7 +272,7 @@ export class TestPhone {
     this.#here.set(memberId, {
       ...{ mobile, deviceId: device.id, deviceCode: device.code },
       promised: known?.promised ?? new Map(),
-      unsure: known?.unsure ?? new Set(),
+      unsure: known?.unsure ?? new Map(),
     });
   }
 
@@ -317,6 +320,11 @@ export class TestPhone {
       throw new Error('Nobody is signed in here.');
     }
     return { ...others, auth, local, memberId, device, store };
+  }
+
+  /** By these the server knows this phone, one for each member who has signed in on it. */
+  get deviceCodes(): readonly string[] {
+    return [...this.#here.values()].map(({ deviceCode }) => deviceCode);
   }
 
   /** The seconds for which the token of the last sign-in is good. */
@@ -401,7 +409,8 @@ export class TestPhone {
   async saveDraft(recordId: string, final: FinalAnswers): Promise<Saved> {
     const { memberId, store } = this.app;
     const { promised, unsure } = this.#of(memberId);
-    unsure.add(recordId);
+    const form = await store.getDraft(recordId);
+    if (form !== null) unsure.set(recordId, givenIn(form));
     const saved = await store.save(recordId, final);
     unsure.delete(recordId);
     const revisions = promised.get(recordId) ?? new Map<number, string>();
@@ -411,10 +420,31 @@ export class TestPhone {
 
   /** A saved household opened again and saved with these answers, as its next revision. */
   async change(recordId: string, answers: Answers): Promise<Saved> {
-    return this.saveChange(await this.app.store.openChangeDraft(recordId), answers);
+    return this.saveForm(await this.openChange(recordId), answers);
   }
 
-  saveChange({ recordId, ...said }: Draft, answers: Answers): Promise<Saved> {
+  /** What opens is all that the household said last. */
+  async openChange(recordId: string): Promise<Draft> {
+    const { store } = this.app;
+    const draft = await store.openChangeDraft(recordId);
+    const newest = await store.readRevision(recordId, draft.baseRev);
+    const said = JSON.parse(new TextDecoder().decode(newest?.bytes)) as RecordContent;
+    const { answers, persons, place, at_home: atHome, consent } = said;
+    const wanted = { recordId, baseRev: said.rev, answers, persons, place, atHome };
+    assert.deepEqual(givenIn(draft), { ...wanted, consentAt: consent.at }, recordId);
+    return draft;
+  }
+
+  /** The change of a saved household is given up: its form goes, and nothing else. */
+  async giveUpChange(recordId: string): Promise<void> {
+    const { memberId, store } = this.app;
+    this.#of(memberId).unsure.delete(recordId);
+    await store.discardChangeDraft(recordId);
+    assert.equal(await store.getDraft(recordId), null, `the change of ${recordId} is still open`);
+  }
+
+  /** The Save of a form as it stands, with these answers in the place of its own. */
+  saveForm({ recordId, ...said }: Draft, answers: Answers = {}): Promise<Saved> {
     const atHome = said.atHome ?? 'yes';
     // As the first Save had it: nobody looks a second time (S15).
     const where = finalLocation({ atHome, location: said.location });
@@ -492,6 +522,15 @@ export class TestPhone {
     const { deviceId, promised, unsure } = this.#of(memberId);
     const files = await filesOf(this.folder, memberId);
     const records = files.flatMap(householdsIn);
+    const forms = files.flatMap(formsIn);
+    const cutOff = unsure.size;
+    for (const [id, form] of unsure) {
+      const revisions = records.find((one) => one.id === id)?.revisions ?? {};
+      const isSaved = Object.keys(revisions).length > (promised.get(id)?.size ?? 0);
+      // With every word or not at all, and never in both places or in neither.
+      const stands = forms.filter(({ recordId }) => recordId === id);
+      assert.deepEqual(stands, isSaved ? [] : [form], `${id}, whose Save was cut off`);
+    }
     for (const { id, revisions } of records.filter((one) => unsure.has(one.id))) {
       // Its app has ended, so what is found now is all that there will ever be, and stays as well.
       for (const [rev, hash] of promised.get(id) ?? []) assert.equal(revisions[rev], hash, id);
@@ -520,6 +559,6 @@ export class TestPhone {
       held,
     };
     const stuck = files.flatMap((file) => file.records).filter((one) => one['stuck'] === 1).length;
-    return { stored, states, stuck };
+    return { stored, states, stuck, cutOff };
   }
 }

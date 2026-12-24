@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-23. 20 of 21 [A] criteria pass. Open: A1, with its reason under Progress notes.
+**IMPLEMENTED.** Built 2026-12-23. 21 of 21 [A] criteria pass. It is TESTED with the first run of `phone.yml` that is green with all its jobs.
 
 ## Goal and why it is needed
 
@@ -245,7 +245,7 @@ All five screens work fully offline (W) and use the screen scaffold. Entry is Ad
 
 Results. A<n> counts the [A] criteria from the top, without the three [F] ones between A14 and A15. The commands run in `apps/mobile` with `npx jest`; SC is `src/screens/collection`, CO is `src/services/collection`, NAV is `src/navigation`. The commit is the one on which the whole gate was run after joining. `run` is `tools/fault-injection/run`.
 
-- A1 | open | 2 of 4: `enrol-five` passes on the newest Android in Kannada and in English in aeroplane mode, 22 households held and verified, again in run 51381225818. On the iPhone it went up to the village in that run, then the flow tapped Next, which lay over the field it meant: an iPhone tells the whole frame of a field also where the bar covers it. The flow is being repaired. The iPhone's simulator has no aeroplane mode, so there only the server is away | `tools/phone/form-flows … enrol-five`; `src/dev/self-check NAV/household e2e/form` | e29548e | 51381225818 | 2026-12-23
+- A1 | pass | 4 of 4: `enrol-five` passes in Kannada and in English on the newest Android in aeroplane mode (22 households held and verified), and in both languages on the iPhone's simulator. That has no aeroplane mode, so there only the server is away | `tools/phone/form-flows … enrol-five`; `src/dev/self-check NAV/household e2e/form` | 48fa68c | 51570995313 | 2026-12-24
 - A2 | pass | Typed once; changed on either page it stands on both; the bytes hold it under both codes | `SC/Members CO/head-member` | 3bc3322 | none | 2026-12-23
 - A3 | pass | Families of 1, 5 and 16: after a removal, an addition and a change Review and the bytes hold exactly the final list. One card open at a time; a complete one folds to one line with a tick and opens on a tap | `SC/Members CO/members` | 3bc3322 | none | 2026-12-23
 - A4 | pass | Comes after the members, lists only who is there now, and the ID in the bytes is that of the person tapped | `SC/Respondent CO/members` | 3bc3322 | none | 2026-12-23
