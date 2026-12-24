@@ -1,0 +1,9 @@
+# The question is answered with ANSWER, `keep` or `discard`, and goes away.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: ${ANSWER}
+- extendedWaitUntil:
+    notVisible:
+      id: 'discard-question'
+    timeout: 10000

@@ -116,6 +116,8 @@ it('a file that cannot be changed yet still takes answers, a decline and a disca
     person: null,
     code: 'respondent',
   });
+  await store.putLocation(halfway, { rule: 'try', reading: null, state: 'none' });
+  expect((await store.getDraft(halfway))?.location).toBeNull();
   // There is a place for the page alone.
   expect((await store.getDraft(halfway))?.position).toEqual({
     page: 'respondent',

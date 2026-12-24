@@ -1,8 +1,8 @@
 # Data dictionary
 
-The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
+The tables as built: what the migrations in `server/migrations/` make. Why they have this shape is in [data-model](architecture/data-model.md). `tools/datadict/check` builds the schema and compares it with this file: every table, column, type, "empty allowed" and right of the application login. A migration changes this file in the same commit. "Places file" is the list of places that the app carries. The last part, "Phone database", is what the phone's migrations make, in `apps/mobile/src/storage/migrations/`; the app's tests compare it with them.
 
-- Every time is stored with its zone and set by the server, except `collected_at`, which is the phone's clock.
+- Every time is stored with its zone and set by the server, except `collected_at`, `consent_at` and `location_at`, which are the phone's clock.
 - Every hash is SHA-256, written as 64 lower-case hexadecimal characters.
 - "Code" is a value from a coded list. Codes and area IDs in the register carry no foreign key: an unknown one is stored, never refused.
 - "Rights" are those of `census_app`, the login of the API and the worker. It holds no other right on any table.
@@ -14,7 +14,7 @@ The tables as built: what the migrations in `server/migrations/` make. Why they 
 | `census_release` | yes | Owns the schema and runs the migrations. Used by nothing else. |
 | `census_app` | yes | Reads and adds in every table; changes rows only where "Rights" says so. Never deletes, empties a table, or changes structure. |
 | `census_erasure` | no | Owns `erase_household`. |
-| `census_retention` | no | Owns `prune_byproducts`. May delete from `idempotency_key` and `job` only. |
+| `census_retention` | no | Owns `prune_byproducts`. May delete from `idempotency_key`, `job` and `already_counted_check` only. |
 
 None is a superuser. A later table gives `census_app` reading and adding by default; its migration names any further right.
 
@@ -103,7 +103,7 @@ Rights: SELECT, INSERT, UPDATE
 
 ## Register
 
-What the projector makes of the submissions (S08). It can be rebuilt from them.
+What the projector makes of the submissions (S08). It can be rebuilt from them. Until then a column that a later stage added is empty in the rows from before it.
 
 ### `household`
 
@@ -130,8 +130,10 @@ Rights: SELECT, INSERT, UPDATE
 | `house_tenure` | text | yes | Code |
 | `house_type` | text | yes | Code |
 | `land_band` | text | yes | Code |
-| `location` | geometry(Point,4326) | yes | |
+| `location` | geometry(Point,4326) | yes | Where the family was met at home. Empty without a reading, as the accuracy and the time are |
 | `location_accuracy` | integer | yes | Metres |
+| `location_reason` | text | yes | Code: why there is no reading. Empty with one |
+| `location_at` | timestamp with time zone | yes | When the reading was taken |
 | `collected_by` | uuid | no | The collector: `member` |
 | `device_id` | uuid | no | The phone |
 | `organisation_id` | uuid | yes | |
@@ -144,6 +146,8 @@ Rights: SELECT, INSERT, UPDATE
 | `ledger_no` | bigint | no | The entry last applied |
 | `flags` | text[] | no | The soft checks that the phone found, as codes in order. `{}` when there are none |
 | `at_home` | boolean | yes | The family was met at their home (PA-39). Empty when the bytes do not say |
+| `consent_at` | timestamp with time zone | yes | When the family was asked whether it agrees, by the phone's clock (S13) |
+| `consent_notice_version` | integer | yes | The notice that was read to it: `version` in `consent_notice` |
 
 A record that cannot be read fills only the columns that may not be empty and `hold_reason` (PA-51).
 
@@ -216,9 +220,11 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 | `reference`, `form_version`, `flags`, `at_home` | The key of the same name; `at_home` is true for `yes` |
 | `district_id`, `taluk_id`, `hobli_id`, `village_id` | `place` |
 | `collected_at` | `saved_at` |
-| `location`, `location_accuracy` | `location`: microdegrees as a point, and metres. Empty when it gives a reason instead |
+| `location`, `location_accuracy`, `location_at` | `location`: microdegrees as a point, metres, and its time. Empty when it gives a reason instead |
+| `location_reason` | `location.reason`: `rule_off`, `no_reading`, `no_signal_indoors`, `permission_refused`, `entered_later` or `met_elsewhere` |
 | `sub_community`, `sub_community_other`, `head_name`, `mobile`, `income_band`, `house_type` | The answer under the same code |
 | `ration_card_type`, `house_tenure`, `land_band` | The answers `ration_card`, `house_ownership` and `land` |
+| `consent_at`, `consent_notice_version` | `consent`: its `at` and its `notice_version` |
 | `consent_contact` | The answer under the same code: true for `yes`, false for `no` |
 | `respondent_person_id` | The answer `respondent` |
 | `added_answers` | Every answer about the household under another code than its core codes, as it came |
@@ -235,7 +241,7 @@ Projector version 1 reads byte format 1 (`data/reference/record-format/`). Nothi
 - Each row is version 1, and its version row has the event type `submission.received`.
 - The other columns stay empty. So does the column of a question that was not asked, or asked and not answered.
 - `data` in a version is the row itself: a key for every column, times in UTC, the point as GeoJSON. `jsonb_populate_record` makes the row again from it.
-- The time of the consent and its notice, and the reason for no reading or the time of one, are in the bytes only, until S13 and S15 add their columns.
+- `consent_count` has no column, because no household stands here without its `yes`. The adult who answers, `respondent_person_id`, is recorded as consenting, as parent or guardian, for every member under 18 of the household too (master plan Part 9, "Children"). So there is one consent record for each household, and no mark for each child.
 
 A record is **unreadable** when no such rows can be made of it. The code is the reason in the audit event `sync.unreadable`:
 
@@ -439,6 +445,74 @@ Rights: SELECT, INSERT
 | `legal_reviewed` | boolean | no | The lawyer has read it |
 | `created_at` | timestamp with time zone | no | |
 
+### `location_rule`
+
+Whether a phone looks for its location while a form is open. The state has one rule, and a district one of its own where the committee asked for it. A changed rule is a new row; the row before it stays, as `replaced`.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | |
+| `area_id` | uuid | no | `area`: the state or a district. It has one `active` row at a time |
+| `rule` | text | no | `off`, `try`, or `required`: without a reading the collector says why. No rule ever stops a household from being saved |
+| `status` | text | no | `active`, then `replaced` |
+| `change_seq` | bigint | no | From `form_change_seq`, because a phone asks for changed versions and changed rules together |
+| `source_hash` | text | no | Hash of the rule file that said so |
+| `set_by` | text | no | The actor as the audit trail names it |
+| `set_at` | timestamp with time zone | no | |
+
+## Places
+
+Where a family can live, in one list with one version. The files that it is made from are in [`data/reference/places/`](../data/reference/places/README.md), and only their loader writes here. Everything else asks `server/app/core/areas/`.
+
+### `area`
+
+One row for each place: the state, 31 districts, 240 taluks, and the hoblis, villages and wards below them. Never deleted: a place that is gone is retired, and one that moves is retired and added again under a new ID.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | The same on the server, in the app and in every record |
+| `level` | text | no | `state`, `district`, `taluk`, `hobli`, `village` or `ward` |
+| `parent_id` | uuid | yes | What it lies in. Empty for the state only |
+| `district_id` | uuid | yes | Its district; empty for a district and the state |
+| `taluk_id` | uuid | yes | Its taluk; empty for a taluk and above |
+| `hobli_id` | uuid | yes | Its hobli. Every village and ward has one, and nothing else |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `key_kn` | text | no | This and the next: the comparison key, version 1, of the name |
+| `key_en` | text | no | |
+| `kn_review` | text | no | `awaiting` until a native reader has checked the Kannada name, then `reviewed` |
+| `source_code` | text | yes | Its code in the list that it came from. `SYN-` and a number in a made-up list |
+| `lgd_code` | text | yes | This and the next: codes of the supplied map files, never keys. Empty until S35 |
+| `kgis_code` | text | yes | |
+| `shape` | geometry(MultiPolygon,4326) | yes | Of a district or taluk. Empty until S35 |
+| `assembly_id` | uuid | yes | This and the next: the constituencies of a village or ward. Empty until S67 |
+| `lok_sabha_id` | uuid | yes | |
+| `status` | text | no | `active` or `retired`. A retired place is not offered, and keeps its name for earlier records |
+| `retired_at` | timestamp with time zone | yes | Set exactly while it is retired |
+| `synthetic` | boolean | no | Made up, for development and test. Live never has one |
+| `list_id` | text | no | The list that brought it: `base` for the state, the districts and the taluks |
+| `changed_in` | integer | no | The version of the list in which a phone last had something to learn about it |
+
+### `area_alias`
+
+Another name by which a district or taluk is found. It is searched and never shown.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made of the place and the key, so it is the same in the app |
+| `area_id` | uuid | no | `area` |
+| `alias` | text | no | |
+| `alias_key` | text | no | Its comparison key, version 1. One place has it once |
+| `kind` | text | no | `former_name`, `older_spelling`, `short_form` or `kn_variant` |
+| `status` | text | no | `active` or `retired` |
+| `changed_in` | integer | no | As in `area` |
+
 ## Operations
 
 ### `audit_event`
@@ -517,6 +591,10 @@ Rights: SELECT, INSERT, UPDATE
 
 The file store and the nightly copy read two of them (S03): `files.link_seconds` (300) and `backup.scratch_factor` (2). Signing in reads 13 (S05): the keys that begin with `otp_`, `access_token_` and `refresh_`, whose defaults are in [security](architecture/security.md) section 10. The sync route reads four (S08): `sync_max_items` (20) and `sync_max_item_bytes` (262,144), which are never lowered because released apps rely on them, `sync_lock_wait_ms` (5000) and `sync_busy_retry_seconds` (30).
 
+The places have two (S14): `places_list_id`, which only the loader of the places changes (`base` until a list of hoblis, villages and wards is loaded), and `places_page_size` (500).
+
+S15 has two: `already_counted_daily_limit` (40), and `location_try_seconds` (60), which no route sends: the app has the number itself.
+
 A test server that was told to fail has one row more, `test.fault_switches` (S09), written by its test route. Live has neither the route nor the row.
 
 ### `job`
@@ -575,6 +653,21 @@ Rights: SELECT, INSERT
 | `manifest_key` | text | yes | Where the manifest lies in the off-site store. Empty when none was written |
 | `detail` | jsonb | no | Codes and numbers only: the step that failed and its code, or the epoch, the highest ledger number and the size |
 
+### `already_counted_check`
+
+Each time a member asked whether a mobile number is on a household already (S15). The day's limit is counted from these rows, and a repeat is known by its ID. Added only, and pruned.
+
+Rights: SELECT, INSERT
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | uuid | no | Made by the phone for this one question |
+| `member_id` | uuid | no | `member` |
+| `device_id` | uuid | no | `device` |
+| `checked_at` | timestamp with time zone | no | |
+| `number_hash` | text | no | Keyed hash of the number, as `mobile_key` in `otp_code`. Never the number |
+| `counted` | boolean | no | What was answered |
+
 ## What the database itself refuses
 
 | Trigger | Table | Refuses |
@@ -594,10 +687,17 @@ Rights: SELECT, INSERT
 | `form_version_fixed_columns`, and the same for the other four | the table of that name | A change of any column but those named in "Columns that change" |
 | `form_version_moves_forwards` | `form_version` | Any step but `testing` to `published` or `withdrawn`, and `published` to `withdrawn` |
 | `option_stays_retired`, `sub_community_stays_retired` | the table of that name | A change of `retired_in_version` once it is set |
+| `location_rule_never_deleted` | `location_rule` | DELETE and TRUNCATE |
+| `location_rule_fixed_columns` | `location_rule` | A change of any column but `status` |
+| `location_rule_moves_forwards` | `location_rule` | Any step but `active` to `replaced` |
+| `already_counted_check_append_only` | `already_counted_check` | UPDATE and TRUNCATE |
+| `already_counted_check_only_pruned` | `already_counted_check` | Every DELETE, but that of a row over 7 days old by `census_retention` |
+| `area_never_deleted`, `area_alias_never_deleted` | the table of that name | DELETE and TRUNCATE |
+| `area_fixed_columns`, `area_alias_fixed_columns` | the table of that name | A change of any column but those named in "Columns that change", and the five of an area that a later stage writes: `lgd_code`, `kgis_code`, `shape`, `assembly_id` and `lok_sabha_id` |
 
 The triggers hold for every login, `census_release` included.
 
-Columns that change, in the five tables of the form. `census_app` may update these and no others:
+Columns that change, in the tables of the form, of its location rule and of the places. `census_app` may update these and no others:
 
 | Table | Columns |
 | --- | --- |
@@ -606,6 +706,9 @@ Columns that change, in the five tables of the form. `census_app` may update the
 | `option` | `label_kn`, `label_en`, `retired_in_version`, `placeholder` |
 | `sub_community` | `name_kn`, `name_en`, `position`, `placeholder`, `retired_in_version` |
 | `consent_notice` | `kn_reviewed`, `legal_reviewed` |
+| `location_rule` | `status` |
+| `area` | `name_kn`, `name_en`, `key_kn`, `key_en`, `kn_review`, `source_code`, `status`, `retired_at`, `changed_in` |
+| `area_alias` | `status`, `changed_in` |
 
 ## The two hash rules
 
@@ -626,13 +729,99 @@ Neither may ever change: every stored entry is verified by it.
 | `job` | `done` or `failed` for over 30 days |
 | `push_send` | Last sent over 30 days ago (table from a later stage) |
 | `diagnostic_event` | Kinds `timing`, `session_health` and `measure`, over 90 days old (table from a later stage) |
-| `already_counted_check` | Over 7 days old (table from a later stage) |
+| `already_counted_check` | Over 7 days old |
 
-The stage that creates one of the last three grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
+The stage that creates one of the two that are still to come grants `census_retention` DELETE on it. No table that only gains rows may ever be listed.
+
+## Places file
+
+`places.db`, which the app carries and copies beside the members' files (S14): one unencrypted SQLite file at **format 1** (`PRAGMA user_version`). It holds no personal data. `tools/load-places/build-bundle` writes it from `data/reference/places/`, the same bytes every time; it is never committed or edited by hand. Its size for the 30,000 made-up places is 10.3 MB, about 3 MB of the download. Every table is `STRICT`.
+
+A place's ID stands once, in `place.id`, as the 16 bytes of the UUID. Every other column names a place by its row number. A row number means something only inside one file, so none ever leaves it (PA-49).
+
+### Places: `place`
+
+Every place of the list, the retired ones too.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `row_id` | integer | no | Primary key. A place stands after the one it lies in |
+| `id` | blob | no | Unique. 16 bytes |
+| `level` | text | no | `state`, `district`, `taluk`, `hobli`, `village` or `ward` |
+| `parent_row` | integer | yes | What it lies in. Empty for the state only. Indexed |
+| `district_row` | integer | yes | Its district; empty for a district and the state |
+| `taluk_row` | integer | yes | Its taluk; empty for a taluk and above |
+| `hobli_row` | integer | yes | Its hobli; only a village and a ward have one |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `status` | text | no | `active` or `retired`. A retired place keeps its name for earlier records and is not offered |
+| `changed_in` | integer | no | The version of the list that last changed it |
+
+### Places: `place_alias`
+
+The other names of a place. They are searched and never shown.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes, the same as on the server |
+| `place_row` | integer | no | Indexed |
+| `alias` | text | no | |
+
+### Places: `place_word`
+
+What the search reads: the word keys ([data-model](architecture/data-model.md), section 7) of each active place. One row for each different word of its two names, and one for each different word of its aliases.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `level` | text | no | Of the place. Primary key: `level`, `taluk_row`, `word_key`, `place_row`, `from_alias` |
+| `taluk_row` | integer | no | Of the place; 0 for a taluk and above |
+| `word_key` | text | no | A second index: `level`, `word_key` |
+| `place_row` | integer | no | |
+| `from_alias` | integer | no | 1: a word of an alias. 0: of a name |
+| `first_word` | integer | no | 1: one of these names begins with it |
+| `district_row` | integer | no | Of the place; 0 for a district and above |
+
+### Places: `place_meta`
+
+One row: which list this is.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `list_id` | text | no | `synthetic-1` until the official list arrives |
+| `version` | integer | no | The highest `changed_in` of the list. The phone asks the server for what changed after it |
+
+### Places: `place_staging`
+
+Empty in the app's own copy. The places of `GET /v1/reference/places`, as they came, until every page is there.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes, as the next four |
+| `level` | text | no | |
+| `parent_id` | blob | yes | |
+| `district_id` | blob | yes | |
+| `taluk_id` | blob | yes | |
+| `hobli_id` | blob | yes | |
+| `name_kn` | text | no | |
+| `name_en` | text | no | |
+| `status` | text | no | |
+| `changed_in` | integer | no | |
+
+### Places: `alias_staging`
+
+The same for the aliases of that route.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `id` | blob | no | Primary key. 16 bytes |
+| `area_id` | blob | no | 16 bytes |
+| `alias` | text | no | |
+| `status` | text | no | |
+| `changed_in` | integer | no | |
 
 ## Phone database
 
-One encrypted SQLite file per member and phone, at **structure version 4** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
+One encrypted SQLite file per member and phone, at **structure version 6** (`PRAGMA user_version`). Every table is `STRICT`. Times are the phone's clock in UTC, as `YYYY-MM-DDTHH:MM:SSZ`, except `server_time` and `trim_at`, which are the server's. What is stored in `revision.bytes` is [ADR-0056](decisions/0056-record-byte-format-version-1.md).
 
 ### Phone: `draft`
 
@@ -648,8 +837,10 @@ One row per unfinished form. The app never removes one by itself. A row goes in 
 | `place` | text | yes | JSON: the four area IDs |
 | `consent_at` | text | yes | The time of the first answer to the notice |
 | `created_at` | text | no | When the form was begun |
-| `updated_at` | text | no | When something was last written in it. Seven days after this the draft is shown as old, and nothing else happens to it |
+| `updated_at` | text | no | When something was last given in it. What the phone finds by itself (`location`, `online_check`) does not change it. Seven days after this the draft is shown as old, and nothing else happens to it |
 | `position` | text | yes | JSON: `page`, `person` and `code`: where the form opens again. `code` is the question that was given something last, null at the beginning of the page; `person` is null for a question of the household. Empty in a draft that was last written before structure 4: it opens at the beginning of its `step` |
+| `location` | text | yes | JSON: what the phone has found of where the household is (S15). `rule` is that of its district when the place was confirmed; `reading` is the best one so far, or null; `state` is `trying`, `found`, `none` or `refused`; `why` is the reason that the member gave where the district wants a reading and there is none. Empty until the phone was to look, and for a family that is met somewhere else |
+| `online_check` | text | yes | JSON: what the server said of the mobile number (S15). `mobile` is the number that it was asked about; `counted` its answer; `taluk` (`id`, and `names` where the server knows them) and `date` stand with a yes, else null; `day` is the day in India on which it was asked |
 
 ### Phone: `declined_tally`
 
@@ -735,6 +926,8 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `sync_paused` | Why sending waits: `server_busy`, `no_network`, `certificate_date` or `sign_in`. Not there while it does not (S16) |
 | `sending_on_credential` | The server's word on why this member's session is over. Until the member signs in again, their households go on the upload credential (S16) |
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
+| `household_keys` | `made` once the households that were on the phone before structure 6 have their rows in `household_key` (S15) |
+| `already_counted_stop_day` | The day in India (`YYYY-MM-DD`) on which the server took no more questions whether a number is counted. Until it is over the phone asks none (S15) |
 
 ### Phone: `sync_attempt`
 
@@ -770,8 +963,42 @@ One row: how far the phone has asked for the versions of the form (S10).
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `only_row` | integer | no | Primary key. Always 1 |
-| `marker` | integer | no | The server's marker of the last page that was stored. It changes only in the transaction of that page |
+| `marker` | integer | no | The server's marker of the last page that was stored: it counts the changes of versions and of location rules. It changes only in the transaction of that page. The step to structure 6 sets it to 0, because the apps before kept no rule |
 | `test_group` | integer | no | 1 while the member tries out versions before they are published. New forms use a version in `testing` only then |
+
+### Phone: `location_rule`
+
+Whether phones look for their location while a form is open, as the server last said it (S15). A row changes only in the transaction of the page that brought it. A phone that begins again from marker 0 is told of every rule there is: a row that no page has named goes with the last page, and holds until then. A district without a row goes by the state's, and where the state has none too, the phone tries.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `area_id` | text | no | Primary key. The ID of a district, or of the state |
+| `rule` | text | no | `off`, `try` or `required`. A rule that the build does not know is kept, and works like `try` |
+| `change_seq` | integer | no | The number of the server's last change to it. 0 while the phone has begun again and no page has named it yet |
+
+### Phone: `household_key`
+
+What the phone needs to see that a family stands on it already (S15). It only repeats what the drafts and the records say.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key. The household's UUID |
+| `kind` | text | no | `draft` or `record` |
+| `mobile` | text | yes | Its mobile number. Taken out when the bytes of the record go (S17) |
+| `head_key` | text | yes | The comparison key of the head's name |
+| `village_id` | text | yes | Empty while a draft has no village |
+| `head_name` | text | yes | As the warning shows it |
+| `saved_at` | text | no | When the household was saved last; of a draft, when it was begun |
+
+### Phone: `place_recent`
+
+The villages and wards that the member has chosen, for the top of the list when they look for one in that taluk again (S14). Written after Save. It is a help and no record: where it cannot be read or written, only that help is missing.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `area_id` | text | no | Primary key. The ID of the village or ward |
+| `taluk_id` | text | no | The ID of the taluk that it lies in |
+| `used_at` | text | no | When it was chosen last |
 
 ### What the phone's database itself refuses
 
@@ -782,5 +1009,6 @@ One row: how far the phone has asked for the versions of the form (S10).
 | `receipt` | Every delete, every change, a row that replaces another |
 | `form_definition` | Every delete |
 | `form_state` | A second row; a `test_group` that is neither 0 nor 1 |
+| `household_key` | A `kind` that is neither `draft` nor `record` |
 
 Beside the members' files stands `device-index.db`, which has no key: for each member ID their file numbers, structure versions, counts and the highest reference reserved, never a name (`src/storage/device-index.ts`).

@@ -9,7 +9,10 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('expo-network', () => mockWhole().network);
+// The page of the pictures also draws the forms of the repository, which the app's bundler finds.
+jest.mock('@/dev/form-preview/form-files');
 // What needs a phone. The lines about the store are the real ones.
 jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
 jest.mock('@/dev/self-check/toolchain/checks', () => ({
@@ -77,6 +80,82 @@ it('fills the form and tells what is held, once for each link that is opened', a
     const verified = told.filter((line) => line.startsWith('check records-verified'));
     expect(verified).toEqual([`check records-verified ${number + 1} of ${number + 1}`]);
   }
+}, 60_000);
+
+/**
+ * The kill flows of S13 open `reopen` in an app that was ended, tap where the question stands, and
+ * learn from the next one what became of the tap.
+ */
+it('opens the unfinished household again after the end of the app, and tells where it stands', async () => {
+  const phone = await signInOn(new Phone(), ANNA_ID, undefined, { device_id: ANNA_ID });
+  jest.spyOn(console, 'info').mockImplementation((line: string) => void told.push(line));
+  await act(() => choose({ language: 'en', languageChosen: 'yes' }));
+  const said = async (page: string) => {
+    told.length = 0;
+    const { unmount } = await openApp(phone, `/${page}`);
+    const answer = () => told.find((line) => /^(form|stands) /.test(line));
+    while (answer() === undefined) await goOn(50);
+    return { line: `${answer()}`, unmount };
+  };
+  expect(await said('reopen').then(async ({ line, unmount }) => (await unmount(), line))).toBe(
+    'stands nowhere - - - -',
+  );
+  const filled = await said('fill?household=family-of-five&until=members&at=marital_status');
+  expect(filled.line).toBe('form family-of-five filled');
+  // The driver learns so that the form came back with everything that was given before.
+  const [, given = ''] =
+    told.map((line) => /^given ([0-9a-f]{16})$/.exec(line)).find(Boolean) ?? [];
+  await filled.unmount();
+
+  const first = await said('reopen');
+  expect(first.line).toMatch(
+    new RegExp(`^stands members marital_status 5 ${given} (?!${given})[0-9a-f]{16}$`),
+  );
+  expect(screen.getByTestId('step-members')).toBeOnTheScreen();
+  expect(screen.getByTestId('choice-widowed')).toBeSelected();
+  await press('choice-married');
+  await goOn(100);
+  await first.unmount();
+
+  const second = await said('reopen');
+  const [before, after] = [first.line, second.line].map((line) => line.split(' '));
+  expect(after?.[4]).not.toBe(before?.[4]);
+  expect(after).toEqual(before?.map((word, at) => (at === 4 ? after?.[4] : word)));
+  expect(screen.getByTestId('choice-married')).toBeSelected();
+  await second.unmount();
+}, 60_000);
+
+/** `e2e/adb.ts` rests on these three. */
+it('names the address before all else, and says everything once more after a silence', async () => {
+  const follow = await start();
+  const cell = 'state=ready&fixture=default&language=en&theme=light&textSize=normal';
+  for (const [page, lines] of [
+    ['self-check?n=17', ['opened 17', /^check build-/, /^store /, /^check receipts-/]],
+    // The page is gone when it has something to say.
+    ['fill?household=2&n=18', ['opened 18', /^form 2 filled$/]],
+    [`capture?screen=saved&${cell}&n=19`, ['opened 19', /^probe saved\.ready\./]],
+  ] as const) {
+    await follow(page, 0);
+    const once = [...told];
+    const [opened] = lines;
+    expect(once[0]).toBe(opened);
+    for (const line of lines.slice(1)) {
+      expect(once).toContainEqual(expect.stringMatching(line));
+    }
+    await goOn(5000);
+    expect(told).toEqual([...once, ...once.map((line) => `again ${line}`)]);
+    await goOn(20_000);
+    expect(told).toHaveLength(once.length * 2);
+    // Sent again, the same address changes nothing where the first has arrived.
+    if (page.startsWith('fill')) continue;
+    expect(await follow(page, 0)).toEqual([]);
+    expect(told).toEqual([]);
+  }
+  // Nobody asked for this one by a number, and nobody waits for what it says.
+  await follow('self-check');
+  const once = [...told];
+  await goOn(20_000);
+  expect(told).toEqual(once);
 }, 60_000);
 
 it('does what a link asks for once for each opening, and tells everything again', async () => {

@@ -1,0 +1,26 @@
+# From inside the app: every household that waits on this phone goes to the server now, which says
+# that it has it. Ends on Home.
+appId: ${APP_ID}
+---
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'do-send'
+    # What it says stands under the button.
+    centerElement: true
+    timeout: 60000
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'do-send'
+- extendedWaitUntil:
+    visible:
+      id: 'check-sending-ending'
+      text: '.*: all_sent'
+    timeout: 120000
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000

@@ -1,0 +1,17 @@
+# The bytes of the newest household on this phone say LOCATION: that there is a reading, or why there
+# is none. And they name FLAGS, what the household was saved in spite of.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: self-check
+- scrollUntilVisible:
+    element:
+      id: 'check-records-newest-flags'
+      text: '.*: ${FLAGS}'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'check-records-newest-location'
+      text: '.*: ${LOCATION}'

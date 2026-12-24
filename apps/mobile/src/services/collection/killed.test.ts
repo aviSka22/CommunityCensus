@@ -9,6 +9,7 @@ import {
   familyOf,
   fillPage,
   fillUpTo,
+  openNewest,
   quiet,
   type App,
 } from './testing';
@@ -24,7 +25,7 @@ function found({ flow }: App) {
 /** The app is started again on what is on the storage, and the form is opened. */
 async function openedAgain(phone: PhoneFolder): Promise<App> {
   const app = await appOn(phone);
-  await app.flow.start();
+  await openNewest(app.flow);
   return app;
 }
 
@@ -153,7 +154,7 @@ it('a phone that dies during Save holds the draft or the household, with everybo
     const [records, drafts] = [await store.listRecords(), await store.listDrafts()];
     expect(records.length + drafts.length).toBe(1);
     if (records.length === 0) {
-      await flow.start();
+      await openNewest(flow);
       expect(found({ ...now, flow })).toEqual(stood);
       await flow.save();
       expect(flow.state().stage).toBe('saved');
@@ -187,7 +188,7 @@ it('a draft of Phase 1 has one head after every opening that was cut off', async
     const phone = prepared.twin();
     const now = await appOn(phone);
     const steps = dying(phone, at);
-    await now.flow.start();
+    await openNewest(now.flow);
     await quiet();
     const taken = steps();
     await openedAgain(phone);

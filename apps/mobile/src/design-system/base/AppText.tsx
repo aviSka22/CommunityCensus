@@ -1,4 +1,4 @@
-import { useContext, useEffect, useId, useRef } from 'react';
+import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -13,6 +13,7 @@ import { translate, useLanguage, type Language, type Words } from '@/i18n';
 import { useAppearance } from '../theme/appearance';
 import { fontFamily, lineHeight, type, type TextRole, type TextTone } from '../tokens';
 
+import { withLineEnds } from './line-ends';
 import { MeasureContext } from './measure';
 
 export interface AppTextProps {
@@ -31,6 +32,9 @@ export interface AppTextProps {
   readonly live?: 'polite' | 'assertive';
   readonly testID?: string;
 }
+
+/** Every text inside it stands in a bar, also one of a component that does not know of it. */
+export const BarContext = createContext(false);
 
 /**
  * The only way to draw text. It wraps and is never cut. Its size is worked out here and not by
@@ -51,6 +55,7 @@ export function AppText({
   const chosen = useLanguage();
   const language = fixed ?? chosen;
   const shown = translate(language, words);
+  const drawn = withLineEnds(shown);
   const element = useRef<TextInstance>(null);
   const id = useId();
   const measure = useContext(MeasureContext);
@@ -62,14 +67,18 @@ export function AppText({
     AccessibilityInfo.announceForAccessibilityWithOptions(shown, { queue: true });
   }, [live, shown]);
 
+  const isInBar = useContext(BarContext) || inBar;
   const { size, weight } = type[role];
-  const drawnSize = size * (inBar ? textScale.bar : textScale.page);
+  const drawnSize = size * (isInBar ? textScale.bar : textScale.page);
   return (
     <Text
       ref={element}
       allowFontScaling={false}
       accessibilityRole={header ? 'header' : undefined}
-      accessibilityLanguage={typeof words === 'object' && 'text' in words ? undefined : language}
+      // What is drawn can hold a space more, which nobody should hear as a pause.
+      accessibilityLabel={drawn === shown ? undefined : shown}
+      // Of a text that is not the app's own the language is known only where it is given.
+      accessibilityLanguage={typeof words === 'object' && 'text' in words ? fixed : language}
       accessibilityLiveRegion={live}
       testID={testID}
       onTextLayout={
@@ -77,7 +86,7 @@ export function AppText({
           ? undefined
           : (event: TextLayoutEvent) => {
               if (element.current !== null)
-                measure.text(id, element.current, shown, drawnSize, event);
+                measure.text(id, element.current, drawn, drawnSize, event);
             }
       }
       style={[
@@ -91,7 +100,7 @@ export function AppText({
         },
       ]}
     >
-      {shown}
+      {drawn}
     </Text>
   );
 }

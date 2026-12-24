@@ -1,0 +1,15 @@
+# From the list to a new form beside the unfinished ones. With its first answer it is one of them.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'start-new'
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- tapOn:
+    id: 'choice-yes'
+- runFlow:
+    file: go-on.yaml
+    env:
+      PAGE: consent

@@ -38,7 +38,9 @@ DATABASE_URL_APP="postgresql://census_app@$host/$name"
 export DATABASE_URL_ADMIN DATABASE_URL_RELEASE DATABASE_URL_APP
 "${python[@]}" -m migrations bootstrap >&2
 "${python[@]}" -m migrations >&2
-ENVIRONMENT=development OPERATOR_ID=db-prepare "${python[@]}" -m app.modules.forms load-base >&2
+export ENVIRONMENT=development OPERATOR_ID=db-prepare
+../tools/load-places/load synthetic-1 >&2
+"${python[@]}" -m app.modules.forms load-base >&2
 
 # The keys are new each time: nothing in a development database has to outlive a session.
 new_key() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }

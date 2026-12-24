@@ -1,0 +1,11 @@
+# The village NAME stands in its row, and the hobli that it lies in stands in the one above.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'place-hobli'
+      text: '.*, (${HOBLI_NAME})'
+- scrollUntilVisible:
+    element:
+      id: 'place-village'
+      text: '.*, (${NAME})'

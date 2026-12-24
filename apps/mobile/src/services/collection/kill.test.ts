@@ -9,7 +9,7 @@ import { PhoneFolder } from '@/storage/node/phone';
 
 import type { Standing } from './answer-until-killed';
 import { stepOfPage, type Page } from './pages';
-import { appOn, familyOf, fillUpTo, quiet } from './testing';
+import { appOn, familyOf, fillUpTo, openNewest, quiet } from './testing';
 
 const KILLS = 20;
 const AT_ONCE = 4;
@@ -91,7 +91,7 @@ it(`loses nothing but the answer under way in ${KILLS} kills at each step of a f
     const said = await killedOn(phone, () => left-- === 0);
     const { flow, store } = await appOn(phone);
     expect(await store.listDrafts()).toHaveLength(1);
-    await flow.start();
+    await openNewest(flow);
     const { page, look, atHome, place, answers, persons } = flow.state();
     const found = { page, look, atHome, place, answers, persons };
     const all = said.map(({ is: _is, round: _round, ...standing }) => standing);

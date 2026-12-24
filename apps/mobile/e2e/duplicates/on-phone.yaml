@@ -1,0 +1,83 @@
+# duplicate-on-phone: FAMILY is one of the HELD households of this phone, and is met again. Both stand
+# one above the other. "The same family" asks before the new form is taken away, and then the phone
+# holds what it held. The next time it is another family, and the form goes on. The app is closed in
+# the middle, so Save asks once more; the household is saved, and its bytes say that it was asked.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- runFlow:
+    file: at-household.yaml
+    env:
+      FAMILY: ${FAMILY}
+- scrollUntilVisible:
+    element:
+      id: 'record-2'
+- takeScreenshot: 'duplicate-on-phone'
+- tapOn:
+    id: 'same-family'
+- extendedWaitUntil:
+    visible:
+      id: 'discard-question'
+    timeout: 10000
+- tapOn:
+    id: 'discard'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000
+- runFlow:
+    file: ../form/holds.yaml
+    env:
+      COUNT: ${HELD}
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- runFlow:
+    file: at-household.yaml
+    env:
+      FAMILY: ${FAMILY}
+- tapOn:
+    id: 'another-family'
+- extendedWaitUntil:
+    visible:
+      id: 'step-members'
+    timeout: 10000
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: 'fill?household=${FAMILY}'
+- extendedWaitUntil:
+    visible:
+      id: 'step-review'
+    timeout: 30000
+- tapOn:
+    id: 'save'
+- extendedWaitUntil:
+    visible:
+      id: 'another-family'
+    timeout: 10000
+- tapOn:
+    id: 'another-family'
+- runFlow:
+    file: ../form/saved.yaml
+    env:
+      COUNT: ${COUNT}
+- runFlow:
+    file: ../location/says.yaml
+    env:
+      LOCATION: ${LOCATION}
+      FLAGS: mobile_on_phone

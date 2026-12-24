@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { OpenMember } from '@/storage/member-files';
@@ -142,6 +143,21 @@ export async function saveChange(member: OpenMember, recordId: string): Promise<
   });
 }
 
+/**
+ * A draft that names the revision before it, as the change of a saved household is one: here with
+ * the words of the only draft in the file. No screen of this build begins one yet (S16).
+ */
+export function copyAsChange({ database }: OpenMember, recordId: string): Promise<void> {
+  const others =
+    'form_version, step, answers, place, location, consent_at, created_at, updated_at, position';
+  return database.write((transaction) =>
+    transaction.run(
+      `INSERT INTO draft (record_id, base_rev, ${others}) SELECT ?, 1, ${others} FROM draft`,
+      recordId,
+    ),
+  );
+}
+
 /** Everything that sending may touch, as it stands on the storage. */
 export async function rowsOf({ database, structure }: OpenMember) {
   const all = (table: string) => database.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
@@ -157,6 +173,12 @@ export async function rowsOf({ database, structure }: OpenMember) {
 /** Every row of a table, as it stands on the storage. */
 export const rowsIn = ({ database }: OpenMember, table: string) =>
   database.all<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY rowid`);
+
+/** Which of these stand anywhere in the bytes of the phone's files: databases, logs and all else. */
+export function foundIn(phone: PhoneFolder, words: readonly string[]): string[] {
+  const files = readdirSync(phone.folder).map((name) => readFileSync(join(phone.folder, name)));
+  return words.filter((word) => files.some((bytes) => bytes.includes(Buffer.from(word, 'utf8'))));
+}
 
 /**
  * Ends the app at one step of `act` after another, each time on a phone in the same state, and

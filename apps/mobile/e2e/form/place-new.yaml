@@ -1,27 +1,19 @@
-# The first household of a phone: nothing is filled in, and each level is chosen.
+# The first household of a phone: nothing is filled in, and the place is chosen from the lists.
 appId: ${APP_ID}
 ---
+# A row says what stands in it after its own name.
 - assertNotVisible:
-    id: 'village'
+    id: 'place-(district|taluk|hobli|village)'
+    text: '.+, .+'
 - runFlow:
-    file: pick.yaml
+    file: levels.yaml
     env:
-      FIELD: place-district
-      OPTION: ${DISTRICT}
+      DISTRICT: ${DISTRICT}
+      TALUK: ${TALUK}
+      TYPED: ${TYPED}
+      VILLAGE: ${VILLAGE}
 - runFlow:
-    file: pick.yaml
+    file: place-stands.yaml
     env:
-      FIELD: place-taluk
-      OPTION: ${TALUK}
-- runFlow:
-    file: pick.yaml
-    env:
-      FIELD: place-hobli
-      OPTION: ${HOBLI}
-- runFlow:
-    file: pick.yaml
-    env:
-      FIELD: place-village
-      OPTION: ${VILLAGE}
-- assertVisible:
-    id: 'village'
+      HOBLI_NAME: ${HOBLI_NAME}
+      NAME: ${NAME}

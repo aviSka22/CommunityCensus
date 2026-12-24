@@ -30,3 +30,10 @@ export function useConnected(): boolean | null {
 export function useOffline(): boolean {
   return useConnected() === false;
 }
+
+/** The same, asked once: for whoever would only try in vain. */
+export const isOffline = (): Promise<boolean> =>
+  getNetworkStateAsync().then(
+    ({ isConnected }) => isConnected === false,
+    () => false,
+  );

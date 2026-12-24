@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 12 of 22 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A10 to A13, A15 and A18 to A22, which need the emulator, the simulator or a workflow run. No page has been drawn on Android or iPhone yet.
+**IMPLEMENTED.** Built 2026-12-22. 22 of 22 [A] criteria pass, on the emulators and the iPhone simulator too. Open: one green run of `phone.yml` with all its jobs.
 
 ## Goal and why it is needed
 
@@ -290,25 +290,26 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A7 | pass | 0 raw keys: a missing, an empty and an unknown key each show English or "?" | `npx jest src/i18n/translate.test.ts` | 8cd217f | none | 2026-12-22
 - A8 | pass | 47 of 47, also with the machine set to New York and to Tokyo | `npx jest src/i18n/format` | 8cd217f | none | 2026-12-22
 - A9 | pass | The 6 kinds are refused by 7 fixtures, on the expected lines, and a right component passes | `npx jest eslint` | 8cd217f | none | 2026-12-22
-- A10 | open | Not run on an emulator. The harness passes against a played `adb`: 294 pictures planned, faults and silence found | `tools/phone/screens phone` | 8cd217f | none | 2026-12-22
-- A11 | open | Not run on an emulator | `tools/phone/screens small,tablet` | 8cd217f | none | 2026-12-22
-- A12 | open | In Jest, not on a phone: all three change at once and are read back after a restart. The flow is written | `npx jest src/design-system/theme src/storage`; `e2e/android/gallery.yaml` | 8cd217f | none | 2026-12-22
+- A10 | pass | The 17 gallery pages in 16 cells each: 272 of 272 shown, 0 clipped, 0 small targets, 0 broken words; the images are uploaded. The job itself is red for one page of S05 that did not open | `tools/phone/screens phone` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
+- A11 | pass | At 320 by 568, Extra large: 0, 0 and 0 on all 46 pages, in both languages for the gallery. On the tablet 36 of 36 pages with 0 columns out of place | `tools/phone/screens small,tablet` | d64e497; tablet 93e256e | run 51241929568, `android-emulator` (oldest); run 51239361195 (newest) | 2026-12-23
+- A12 | pass | On both images all three change on the screen without a restart and are the same after one | `e2e/android/gallery.yaml` | 82439f7 | run 51208580240, `android-emulator` | 2026-12-23
 - A13 | pass | On an iPhone 17 with iOS 26.5 the gallery opened with 0, 0 and 0 on 5 of 5 pages (foundations, structure, entry, records, states); 1 min 2 s | `e2e/ios/gallery.yaml` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
 - A14 | pass | Routes in production: 1 of 5, the start screen. The production bundle holds 0 of 4 marks of the gallery, the route and the probe; the preview bundle 4 | `npx jest config`; `tools/phone/production-bundle` | 8cd217f | none | 2026-12-22
-- A15 | open | The states, languages, themes, names and targets pass in Jest; the matrix and aeroplane mode wait for the emulator | `npx jest src/dev`; `e2e/android/gallery.yaml` | 8cd217f | none | 2026-12-22
+- A15 | pass | States, names and targets in Jest; languages, themes, sizes and 200 percent in the matrix, 0 wrong; with the network off the gallery opens and the strip says so | `npx jest src/dev`; `tools/phone/screens phone`; `tools/phone/network-flows` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A16 | pass | 203 of 203 await review, by 19 prefixes; 203 rows, 135 naming a picture, 68 "not pictured" | `tools/i18n/report`; `tools/phone/screen-keys`; `tools/i18n/export-review` | 8cd217f | none | 2026-12-22
 - A17 | pass | 18, 16 and 0 below 16 | `npx jest src/design-system/tokens.test.ts` | 8cd217f | none | 2026-12-22
-- A18 | open | In Jest the route opens the sample screen in each state, and production lacks the route; the pictures wait for the emulator | `npx jest src/dev/capture config`; `tools/phone/screens phone` | 8cd217f | none | 2026-12-22
-- A19 | open | The planted word is found, 1 of 1, in Jest; the tab words wait for the emulator | `npx jest src/design-system/probe`; `tools/phone/screens small` | 8cd217f | none | 2026-12-22
-- A20 | open | Written into `phone.yml`; not run | `.github/workflows/phone.yml` | 8cd217f | none | 2026-12-22
-- A21 | open | Both paths match the trigger of `phone.yml` in a test, 2 of 2; GitHub has started no run | `uv run pytest ../tools/checks` | 8cd217f | none | 2026-12-22
-- A22 | open | Looked at in a browser only, see below; the emulator's pictures wait | `tools/phone/screens look` | 8cd217f | none | 2026-12-22
+- A18 | pass | The sample screen in each of its states, Kannada, Light, Extra large, shown with 0 wrong; production lacks the route | `tools/phone/screens phone`; `npx jest src/dev/capture config` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
+- A19 | pass | 1 of 1 planted word found, and 0 broken words on the page of the tab bar at 320 in both languages, at the first run that has the bar over the full width | `tools/phone/screens small`; `npx jest src/design-system/probe` | d64e497 | run 51241929568, `android-emulator` (oldest) | 2026-12-23
+- A20 | pass | Android 7 (API 24) with 2 GB, 320 by 568; the page marked for leaders was taken in Kannada, Extra large | `tools/phone/screens small` | d64e497 | run 51241929568, `android-emulator` (oldest) | 2026-12-23
+- A21 | pass | 2 of 2: the push of fb7245e, which changes `kn.json` alone, started `phone.yml` (run 51396425253), and its job on the oldest emulator went through 71 of 71 pages. The push of 3238c36, which changes a file in `data/reference/forms/` alone, started it with all its jobs (run 51490813115); `no-cipher` ran green, and the emulator jobs stood in line behind an earlier run until the next push took their places, so they did not run on that commit. Both paths match the trigger in a test | `uv run pytest ../tools/checks` | 3238c36 | 51490813115 | 2026-12-24
+- A22 | pass | Every gallery page was looked at to its end in the emulator's pictures, Kannada, Light, at Normal and at 200 percent, by a session that built none of them: right page, nothing overlapping or hidden, every glyph drawn, buttons visible, wording as planned. The lower ends of the five long pages (foundations, picker, records, states, structure) were seen for the first time | `tools/phone/screens look` | e29548e | 51381225818 | 2026-12-23
 
 What the session saw in a browser. It drew the pages with `react-native-web`, in a copy outside the repository, in Kannada, Light, at Normal and at 200 percent on 320 points. That is not a phone and counts for no criterion. It showed faults that no test had: Latin letters with no weight in the semibold font; "ತಿಂಗಳು" broken in the date field; a full stop alone on a line of the banner; cards that touched; an offline icon pressed together; the text-size switch beyond the edge. All are mended, and the pages were drawn again.
 
 Engineering choices made here, each open to change:
 
 - The matrix is driven over `adb`, not by the shared Maestro flow of activity 18, and waits for the probe's line in the phone's log (ADR-0033). The live switch and the iPhone gallery are Maestro flows. The iPhone opens 5 pages, because its minute costs ten.
+- To the sides the probe judges the letters of a text, not its box: a phone gives a text whole pixels, and on the phone of the matrix the box of 36 pages stood 0.7 points beside its card with no letter lost. Letters more than half a point outside are counted as before (4792b9d)
 - A fourth profile, `look`, is 360 by 2560 points, so that the session sees each page to its end. The probe also counts columns out of place, which criterion 11 needs, and texts with no Kannada.
 - The gallery's examples are the component tests: one definition, drawn in the 16 cells of the matrix.
 - Record states and answer words are keys of the glossary (`glossary.*`), not a second list under `state.*`.

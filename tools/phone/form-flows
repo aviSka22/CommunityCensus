@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# The flows of the form on the running emulator, with a test build on it and a member signed in:
-# twenty households without a network, a family that declines, double taps on Save, and kills while
-# a record is saved. What they check is in apps/mobile/e2e/form/run.ts.
+# The flows of the form on the running phone, with a test build on it and a member signed in:
+# twenty households without a network, a family of five in both languages, what the form refuses or
+# asks about, a place that is half chosen, double taps on Save, and kills while a record is saved.
+# What they check is in apps/mobile/e2e/form/run.ts. On Android those about forms that are not saved
+# (S13) run where they are named.
 #
 #   tools/phone/form-flows org.example.communitycensus.preview out/android/form
-#   tools/phone/form-flows org.example.communitycensus.preview out/android/form kill-during-save
+#   tools/phone/form-flows org.example.communitycensus.preview out/android/form kill-each-step
+#   tools/phone/form-flows org.example.communitycensus.preview out/ios/form --iphone 'iPhone 17' --held 0
+#
+# The iPhone simulator takes the family of five, and the question before a form is discarded. Only a
+# flow can read what it holds, so the caller says how many households there are.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$root/apps/mobile/e2e/form/run.ts" "$@"

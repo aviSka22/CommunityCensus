@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Every [A] criterion passed. It becomes TESTED when `phone.yml` is green too, because TESTED asks for every workflow.
+**TESTED** 2026-12-23. All 20 [A] criteria pass; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 

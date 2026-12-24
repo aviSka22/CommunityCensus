@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { createContext, useContext, type ReactNode, type RefObject } from 'react';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 
 import type { Words } from '@/i18n';
 
@@ -19,6 +19,15 @@ export interface QuestionProps {
   readonly errorIsSpoken?: boolean;
 }
 
+/** What a question tells the piece of the page that it stands in, which may have to show it. */
+export interface Marks {
+  /** The line that says what is wrong, while there is one. */
+  readonly wrong: RefObject<ViewInstance | null>;
+  /** The keyboard writes into the question now, or no longer. */
+  readonly onTyping: (isTyping: boolean) => void;
+}
+export const MarksContext = createContext<Marks | null>(null);
+
 /**
  * The label stands above and stays in sight; "required" is said in words. What is wrong stands
  * under it with an icon, before the answers: a page that moves to the question then shows it,
@@ -32,6 +41,7 @@ export function Question({
   errorIsSpoken = false,
   children,
 }: QuestionProps & { children: ReactNode }) {
+  const marks = useContext(MarksContext);
   return (
     <View style={styles.question}>
       <View>
@@ -40,7 +50,7 @@ export function Question({
         {hint === undefined ? null : <AppText words={hint} tone="textSecondary" />}
       </View>
       {error === undefined ? null : (
-        <View style={styles.error}>
+        <View ref={marks?.wrong} style={styles.error}>
           <Icon name="error" tone="error" />
           <AppText
             words={error}

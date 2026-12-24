@@ -2,7 +2,7 @@ import { act, fireEvent, screen, userEvent, within } from '@testing-library/reac
 import { useState, type ReactElement } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 
-import { choose, renderIn } from '@/dev/render';
+import { choose, renderIn, scalePhone } from '@/dev/render';
 import type { Words } from '@/i18n';
 
 import { SECOND_TAP_MS } from '../base/second-tap';
@@ -31,6 +31,9 @@ import { initialsOf } from './people/initials';
 import { MemberCard } from './records/MemberCard';
 import { RecordComparison } from './records/RecordComparison';
 import { ReviewRow } from './records/ReviewRow';
+import { BottomSheet } from './structure/BottomSheet';
+import { Card } from './structure/Card';
+import { Dialog } from './structure/Dialog';
 
 const nothing = () => undefined;
 
@@ -342,6 +345,42 @@ describe('actions', () => {
   });
 });
 
+it('a card and a dialog hold what stands on them, on a phone too, where the flows look', async () => {
+  await renderIn(
+    {},
+    <>
+      <Card testID="card">{null}</Card>
+      <Dialog
+        open
+        title="gallery.days"
+        body="gallery.days"
+        actions={null}
+        onClose={nothing}
+        testID="dialog"
+      />
+    </>,
+  );
+  for (const one of ['card', 'dialog']) {
+    expect(screen.getByTestId(one)).toHaveProp('collapsable', false);
+  }
+});
+
+describe('a sheet', () => {
+  it('has Close under its title at 200 percent, and beside it at every size of the app', async () => {
+    await renderIn(
+      { textSize: 'extraLarge' },
+      <BottomSheet open title="gallery.days" onClose={nothing}>
+        {null}
+      </BottomSheet>,
+    );
+    const head = () => screen.getByTestId('close').parent;
+    expect(head()).toHaveStyle({ flexDirection: 'row' });
+    await act(() => scalePhone(2));
+    expect(head()).not.toHaveStyle({ flexDirection: 'row' });
+    expect(screen.getByRole('header').parent?.parent).toBe(head());
+  });
+});
+
 describe('figures and records', () => {
   it('a figure that the server has not given is never shown as 0', async () => {
     await renderIn({}, <Figure value={null} at={null} label="gallery.families_counted" />);
@@ -368,6 +407,22 @@ describe('figures and records', () => {
     expect(screen.getByLabelText('Age in years')).toBeOnTheScreen();
   });
 
+  it('a member card has its words under its marks at 200 percent, and between them at every size of the app', async () => {
+    const words = [{ text: 'Granddaughter' }];
+    await renderIn(
+      { textSize: 'extraLarge' },
+      <MemberCard summary={words} open={false} complete onToggle={nothing}>
+        {null}
+      </MemberCard>,
+    );
+    const holdsWords = () => screen.getByText('Granddaughter').parent;
+    const head = screen.getByRole('button');
+    expect(holdsWords()?.parent).toHaveStyle({ flexDirection: 'row' });
+    await act(() => scalePhone(2));
+    // The marks take 72 of the 302 points that a phone of 360 has for them.
+    expect(holdsWords()).toBe(head);
+  });
+
   it('two records mark a difference in words, in both of them', async () => {
     await renderIn(
       {},
@@ -378,13 +433,13 @@ describe('figures and records', () => {
             id: 'a',
             question: 'gallery.name',
             answers: [{ text: 'x' }, { text: 'y' }],
-            same: false,
+            differs: [0, 1],
           },
           {
             id: 'b',
             question: 'glossary.village',
             answers: [{ text: 'z' }, { text: 'z' }],
-            same: true,
+            differs: [],
           },
         ]}
       />,
@@ -392,6 +447,34 @@ describe('figures and records', () => {
     for (const side of ['record-1', 'record-2']) {
       expect(within(screen.getByTestId(side)).getAllByText('Different')).toHaveLength(1);
     }
+  });
+
+  it('several records stand one above the other, and a record can be without a line', async () => {
+    await renderIn(
+      {},
+      <RecordComparison
+        titles={[{ text: 'one' }, { text: 'two' }, { text: 'three' }]}
+        lines={[
+          {
+            ...{ id: 'a', question: 'gallery.name', differs: [2] },
+            answers: [{ text: 'x' }, { text: 'x' }, { text: 'y' }],
+          },
+          {
+            ...{ id: 'b', question: 'glossary.village', differs: [] },
+            answers: [null, { text: 'z' }, { text: 'z' }],
+          },
+        ]}
+      />,
+    );
+    const wordsOf = (record: number) =>
+      within(screen.getByTestId(`record-${record}`))
+        .getAllByText(/./)
+        .map(({ children }) => children[0]);
+    expect([1, 2, 3].map(wordsOf)).toEqual([
+      ['one', 'Name', 'x'],
+      ['two', 'Name', 'x', 'Village', 'z'],
+      ['three', 'Name', 'y', 'Different', 'Village', 'z'],
+    ]);
   });
 
   it('initials are whole written letters in every script', () => {

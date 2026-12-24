@@ -1,0 +1,9 @@
+# A name is typed while the question above it is still open, so Next will lead away from the field.
+appId: ${APP_ID}
+---
+- runFlow: nothing-answered.yaml
+- runFlow:
+    file: type.yaml
+    env:
+      CODE: head_name
+      TEXT: Sample

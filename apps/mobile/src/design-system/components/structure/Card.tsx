@@ -9,6 +9,8 @@ export function Card({ children, testID }: { children: ReactNode; testID?: strin
   const { color } = useAppearance();
   return (
     <View
+      // Without it what the card holds stands beside it on a phone, and not in it.
+      collapsable={false}
       testID={testID}
       style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}
     >

@@ -1,0 +1,39 @@
+# The app is opened once, and the phone then holds version VERSION of the list of places: it asked
+# for it by itself. The page says what is held when it is opened, so it is opened again until the
+# answer of the server is in the file. Ends in the app again.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- repeat:
+    times: 10
+    while:
+      notVisible:
+        id: 'check-places-version'
+        text: '.*: ${VERSION}'
+    commands:
+      - runFlow:
+          file: ../parts/open.yaml
+          env:
+            PAGE: gallery
+      - runFlow:
+          file: ../parts/open.yaml
+          env:
+            PAGE: self-check
+      - scrollUntilVisible:
+          element:
+            id: 'check-places-version'
+- assertVisible:
+    id: 'check-places-version'
+    text: '.*: ${VERSION}'
+- takeScreenshot: 'places-version'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000

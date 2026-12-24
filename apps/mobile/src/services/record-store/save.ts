@@ -1,9 +1,10 @@
-import { normaliseForSave } from '@/services/text/normalise';
+import { familyKeyOf } from '@/services/duplicates/household-key';
 import type { Transaction } from '@/storage/database';
 import type { Sha256 } from '@/storage/ports';
 
 import { draftIn, eraseDraft } from './draft-rows';
 import { hashOf } from './hash';
+import { keyRecord } from './household-keys';
 import { applyMove } from './moves';
 import { readStatus, writeStatus } from './phone-status';
 import { nextCount, referenceOf } from './reference';
@@ -123,7 +124,8 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
       at_home: final.atHome,
     });
     const hash = await hashOf(sha256, bytes);
-    const { head_name: headName, sub_community: subCommunity } = final.answers;
+    const { sub_community: subCommunity } = final.answers;
+    const key = familyKeyOf({ answers: final.answers, persons: [] });
 
     // Of a change that is based on an earlier revision than the newest, the storage refuses this.
     await transaction.run(
@@ -136,14 +138,10 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
       formVersion,
       savedAt,
     );
-    const shown = {
-      reference,
-      formVersion,
-      headName: typeof headName === 'string' ? normaliseForSave(headName) : null,
-      villageId: place.village_id,
-      savedAt,
-    };
+    const household = { recordId, villageId: place.village_id, savedAt };
+    const shown = { reference, formVersion, headName: key.headName, ...household };
     await applyMove(transaction, recordId, 'saved', { kind: 'save', rev, shown });
+    await keyRecord(transaction, member.structure, household, key);
     await eraseDraft(transaction, recordId);
     await remember(transaction, recordId, { place, subCommunity });
     return { recordId, rev, bytes, hash, formVersion, savedAt, reference };

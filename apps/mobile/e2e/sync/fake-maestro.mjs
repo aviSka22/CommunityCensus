@@ -47,6 +47,7 @@ const FLOWS = {
 };
 
 process.stdout.write('Running on a phone\n');
+change(() => ({ helper: true }));
 for (const { runFlow } of steps) {
   const name = path.basename(runFlow.file, '.yaml');
   const env = { ...given, ...runFlow.env };

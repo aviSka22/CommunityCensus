@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IMPLEMENTED.** Built 2026-12-23. 14 of 15 [A] criteria pass. Open: A15, with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -68,10 +68,10 @@ Reached through them, not direct dependencies: S02 (`config`, audit writer, rout
 3. **Lower list format and the synthetic list.** One CSV per list in `data/reference/places/lower/`: `level` (hobli, village or ward), `district_name`, `taluk_name`, `hobli_name`, `name_en`, `name_kn`, `source_code`, `area_id`, `status`, `changed_in`. `tools/synthetic/places` writes `synthetic-1` from a fixed seed: about 30,000 rows under the real taluks, names in both scripts, IDs derived from the seed.
 4. **Migration:** `area`, `area_alias`, their triggers and indexes, two `config` rows; the data dictionary in the same commit.
 5. **`core/areas`:** `get`, `children`, `ancestors`, `is_within`, and the name helpers. No module reads the tables directly.
-6. **Loader.** `check` (every rule under Tests), `stamp` (gives new rows an ID, sets `changed_in` on added, renamed and retired rows, raises `data/reference/places/VERSION`), `load` (adds and updates rows, retires rows that left the files, never deletes; one audit entry), `load-base` (run by the migration job: the 272 rows and their aliases when `area` is empty).
+6. **Loader.** `check` (every rule under Tests), `stamp` (gives new rows an ID, sets `changed_in` on added, renamed and retired rows, raises `data/reference/places/VERSION`), `load` (adds and updates rows, retires the rows whose status says so, refuses files that have lost a row (PA-58), never deletes; one audit entry), `load-base` (run by the migration job: the 272 rows and their aliases when `area` is empty).
 7. **Route** `GET /v1/reference/places`: registry entry, OpenAPI snapshot, interface tests.
 8. **Bundle.** `tools/load-places build-bundle` writes `places.db` from the same files, with whole-number row keys (Database changes; PA-49); the app build includes it for its variant's list.
-9. **Phone places service.** Copy the bundled file to persistent storage at first run, or when the bundled version is higher than the copy's. `get`, `parentLine`, `children`, `search`, and the updater: pages go to a staging table, then one transaction applies them and moves the version.
+9. **Phone places service.** Copy the bundled file to persistent storage at first run, or when the bundled version is higher than the copy's. `get`, `parentLine`, `children`, `search`, and the updater: pages go to a staging table, then one transaction applies them and moves the version. No update is begun, and the server is not asked, with less free room than twice the file plus 10 MB (engineering default, as S06's migration runner): the next opening tries again, and the list of before stays.
 10. **Recent picks** in the member's database, written after Save.
 11. **Place screen and picker.** Replace S07's fixed screen as step 2. Wire the picker into S13's decline screen.
 12. **Earlier test records.** If S07's fixed list used IDs that are in neither file, load those rows as retired on development and test, so earlier records still show a place.
@@ -95,8 +95,8 @@ Reached through them, not direct dependencies: S02 (`config`, audit writer, rout
 | `area` | `id` uuid, primary key; `level` text: `state`, `district`, `taluk`, `hobli`, `village`, `ward`; `parent_id` uuid, null only for the state; `district_id`, `taluk_id`, `hobli_id` uuid, the ancestors, null where they do not apply; `name_kn`, `name_en` text; `key_kn`, `key_en` text (comparison key version 1); `kn_review` text: `awaiting` or `reviewed`; `source_code` text; `lgd_code`, `kgis_code` text; `shape` geometry; `assembly_id`, `lok_sabha_id` uuid; `status` text: `active` or `retired`; `retired_at` timestamp; `synthetic` boolean; `list_id` text; `changed_in` integer | `id`, `level` and `parent_id` never change: a place that moves is retired and added again. UPDATE granted on `name_kn`, `name_en`, `key_kn`, `key_en`, `kn_review`, `source_code`, `status`, `retired_at` and `changed_in` only (the loader's renames, reviews and retirements). Codes, shape and the two links are null here (S35 and later; S35 writes them with the release login). Indexes: `parent_id`; (`level`, `status`); (`taluk_id`, `level`); `changed_in`. |
 | `area_alias` | `id` uuid, primary key; `area_id` uuid, references `area`; `alias` text; `alias_key` text; `kind` text: `former_name`, `older_spelling`, `short_form`, `kn_variant`; `status` text; `changed_in` integer | Unique on (`area_id`, `alias_key`). UPDATE granted on `status` and `changed_in` only. Indexes: `alias_key`; `changed_in`. |
 
-- `config`: `places_list_id` (`synthetic-1` on development and test); `places_page_size` 500.
-- A ward's parent is its hobli when the source gives one, otherwise its taluk; `hobli_id` may then be null (engineering default until D5 shows the source's shape).
+- `config`: `places_list_id` (`base` until a list is loaded, and set by the loader; `synthetic-1` on development and test); `places_page_size` 500.
+- Every village and ward has a hobli; one without is refused (PA-58). How an official list without a hobli for its wards is brought in is settled when it arrives (D5).
 - `household` keeps the village, hobli, taluk and district IDs as received. There is no foreign key to `area`: an unknown ID is stored, never refused.
 
 **Phone.**
@@ -234,25 +234,74 @@ The loader is an operator command, not a route.
 
 ## Progress notes
 
-- [ ] 1 Fixed IDs
-- [ ] 2 Aliases file
-- [ ] 3 Lower list format and the synthetic list
-- [ ] 4 Migration
-- [ ] 5 `core/areas`
-- [ ] 6 Loader
-- [ ] 7 Route
-- [ ] 8 Bundle
-- [ ] 9 Phone places service and updater
-- [ ] 10 Recent picks
-- [ ] 11 Place screen and picker
-- [ ] 12 Earlier test records
-- [ ] 13 Fetch at app open and self-check line
-- [ ] 14 Tests, wording, documents
+- [x] 1 Fixed IDs
+- [x] 2 Aliases file
+- [x] 3 Lower list format and the synthetic list
+- [x] 4 Migration
+- [x] 5 `core/areas`
+- [x] 6 Loader
+- [x] 7 Route
+- [x] 8 Bundle
+- [x] 9 Phone places service and updater
+- [x] 10 Recent picks
+- [x] 11 Place screen and picker
+- [x] 12 Earlier test records
+- [x] 13 Fetch at app open and self-check line
+- [x] 14 Tests, wording, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Results. A<n> counts the [A] criteria from the top. AR is `tests/areas`, run in `server` with `uv run pytest`; the other commands run in `apps/mobile` with `npx jest`: PL is `src/services/places`, CO is `src/services/collection`, SC is `src/screens/collection`, NAV is `src/navigation`. The commit is the one on which the whole gate was run after joining. Before that, on the phone's branch, the whole of Jest had run once, on d37c65c beside the work of others (load 15 to 24): 4,329 of 4,486. The 157 others, in 8 files, met the limit of 5 s or followed from one that did, and one was a race in the picker's own test, repaired in e9a0cea; each of the 8 files passed by itself afterwards. prettier, tsc and eslint were clean on cfd456d; the flow that e1bb5f8 changes was red before and green after.
+
+- A1 | pass | 272 rows; after `load-base` 1 state, 31 districts and 240 taluks with those IDs, each with both names and the right parent | `AR/test_place_files.py AR/test_loader.py` | 7b3f49d | 51411596803 | 2026-12-23
+- A2 | pass | A committed ID that differs from the last green commit fails the check, and so does a row that is gone; the check runs in the job `repo-checks` | `../tools/load-places` | 7b3f49d | 51411596803 | 2026-12-23
+- A3 | pass | As the application login a delete on either table is refused, and so is a change of `id`, `level` or `parent_id` | `AR/test_area_tables.py` | 7b3f49d | 51411596803 | 2026-12-23
+- A4 | pass | 3 rows of 30,294 carry the new version, 0 are deleted, and the same load again changes 0 | `AR/test_loader.py` | 7b3f49d | 51411596803 | 2026-12-23
+- A5 | pass | Refused where the environment is marked live, and nothing is written | `AR/test_loader.py AR/test_cli.py` | 7b3f49d | 51411596803 | 2026-12-23
+- A6 | pass | 30,513 changed rows in 62 pages, each once; another list ID is answered with `list_mismatch` | `AR/test_routes.py` | 7b3f49d | 51411596803 | 2026-12-23
+- A7 | pass | Every typed text finds what the rule finds, looked at one by one, in either script, at most 50, names that begin with it first; the query goes along an index and never through a whole table; median of 100: 0.71 ms in its taluk, 5.32 ms in the whole state at a load of 24 (Node, the app's own list of 30,294 rows; 0.31 and 2.95 on a calm machine) | `PL/search` | 7b3f49d | 51411596803 | 2026-12-23
+- A8 | pass | "Bengaluru Rural" finds Bengaluru North and "Ramanagara" Bengaluru South, in either script, by their present names | `PL/search SC/place` | 7b3f49d | 51411596803 | 2026-12-23
+- A9 | pass | Every row says what it lies in; the taluk and the district Bengaluru North stand as two | `PL/search SC/place` | 7b3f49d | 51411596803 | 2026-12-23
+- A10 | pass | A village fills its hobli; the bytes carry the four IDs of that village, typed and chosen on the whole app | `SC/place NAV/household e2e/form` | 7b3f49d | 51411596803 | 2026-12-23
+- A11 | pass | Next, Save and Confirm hold without a village or ward: none chosen; half chosen at each of the three levels, also after the app was ended there; retired; and gone from the list with its hobli, taluk or district. The draft then holds no place, or keeps the old one until another is chosen | `CO/half-chosen-place CO/place SC/Place SC/Declined` | 7b3f49d | 51411596803 | 2026-12-23
+- A12 | pass | In Jest, on the whole app: A new, a renamed and a retired village reach the same app with one opening; a record of before still names its village; a fetch that is cut between pages, and an app that is ended at any step of a page, leave the list of before. The flow `place-update` passes on the newest and on the oldest emulator: a new, a renamed and a retired village came with one opening of the app | `PL/update NAV/places e2e/form`; `tools/phone/place-update-flow` | db24a3e | 51417548927 | 2026-12-23
+- A13 | pass | At most 29 rows of a thousand mounted at every tested height, all that is in sight among them; in a browser 24 on phones and 23 on 800 by 1280. `places.db` is 10,309,632 bytes with 30,294 rows. The download with it is 18.2 MB on arm64-v8a and 16.6 MB on armeabi-v7a, of the 40 MB that S21 allows | `src/design-system/components/choices`; `tools/phone/android-size` | db24a3e | 51417548927 | 2026-12-23
+- A14 | pass | In the registry as `member` and in the snapshot; good input, bad input and a repeated call pass | `AR/test_routes.py`; `tools/openapi/write-snapshot --check` | 7b3f49d | 51411596803 | 2026-12-23
+- A15 | open | In Jest 19 states of the Place page, the picker and the page of a family that declined, in 2 languages, 2 themes and 4 sizes, 304 of 304: every text there, every control named and at least 48 by 48; what a list says to a screen reader in both languages. No page needs the network. In a browser, in 188 pictures of twelve combinations of width, language, theme and size, nothing was cut, no word broken and no target too small. On the newest emulator 14 of 1,668 pages of the matrix and 6 of the 204 of the look are wrong, all by one fault: at 200 percent with extra large text the longest village name breaks inside its second half and not at its hyphen (DEF-21). The look at the newest emulator's pictures of db24a3e (Kannada, Light, at Normal and at 200 percent) took in the 12 pages of Place, the picker and Family declined, in 26 pictures, each to its end, four of them pages of an error, and found nothing else wrong. Open: the repair of DEF-21 has to be seen, and the picker with nothing found or with a list that cannot be opened is in no picture of the look | `src/screens/screens`; `tools/phone/screens` | db24a3e | 51417548927 | 2026-12-24
+
+On an emulator (run 51417548927 on db24a3e) `place-step` passes in both languages (368 s), and so does every other flow of the form, which all choose the place from the new rows. The pictures of Place, the picker and Family declined were looked at (A15).
+
+What the session saw, in a browser like S04's and not on a phone, in Kannada, Light, on 360 by 800 and on 320 by 568. The five points are in this order: right screen; nothing overlapping or hidden; every glyph drawn; main button visible; wording as this stage says.
+
+| Screen | Normal | 200 percent |
+| --- | --- | --- |
+| Place (new, remembered, an empty row asked for, a village that is gone, not opened, not kept, reading, without a network) | pass, pass, pass, pass, pass; after a repair: the reason for the empty row stood below the edge | the same, after a repair: the longest name of a taluk was broken in two at 320 |
+| Place picker (villages with those chosen before, taluks with more than are shown, nothing found, reading, not opened) | pass, pass, pass, pass, pass | the same, after the same repair |
+| Family declined (remembered, nothing chosen yet, not opened) | pass, pass, pass, pass, pass | the same |
+
+Of 112 faults that were planted one by one in the places service, the pickers and the place of the form, the tests noticed 99 at once. The other 13 brought a test or simpler code; the heaviest was that no test had a saved household before a half-chosen place, so nothing proved that the last village does not come back behind the Place page.
+
+The server's part was reviewed by an agent that wrote none of it: 152 faults planted, 121 noticed at once, a test for each of the others since, and four repairs, the weightiest that a file which has lost places is refused and no longer retires them (PA-58). A phone that is up to date costs the server one statement of 0.07 to 0.10 ms, and a page of 500 places two statements of 0.8 to 1.0 ms. 271 Kannada names of districts and taluks and 130 other names wait for a native reader.
+
+Engineering choices made here, each open to change:
+
+- **The place of the form** is one row of the list, of any level, with what it lies in; a record gets its four IDs only from a village or ward. While less is chosen the draft holds no place, and nothing is written on the way to the first village. The last household's place is offered only up to its own page.
+- **A place that is gone.** An unfinished household can name a place that the list has retired or no longer holds. What is still offered of it stands in the rows, the first empty one says why and is in sight at once, and Next, Save and Confirm hold. The draft keeps the old place until another is chosen, so one that the list has back stands again. Only the change of a saved household keeps the place that it names. A place that is retired while the form is open is saved: the member sees it, and the server takes it.
+- **What lies in a retired place** is not offered either, whatever its own status says.
+- **The rows.** Typed, a village is looked for in its whole taluk; before that the list shows the villages of the hobli where only a hobli is chosen, else of the taluk. Taluks are looked for in the whole state, and the district comes with them. The Hobli row is not marked as required, because a village fills it. Where more than fifty fit, the line under the list says so in place of the help for a missing village.
+- **The family that declined** has the remembered village on its card, with Change, and the same four rows behind it.
+- **The list on the phone** is a copy in the app's own folder, brought out once for each build (a marker holds its hash). It is replaced by another list, by a later version that came with the app, and where it is damaged. The library's own copy in Android's cache is taken away again, so the phone holds it once beside the app.
+- **An update** is put aside page by page and applied in one transaction with its version. One that would break the list (a place in an unknown one, an unknown level, another name for an unknown place) is refused whole. The fetch comes after that of the form, opens the list before it asks, and never asks from 0.
+- **Recent picks** (phone structure 5) are written after Save alone; all are kept and five are offered.
+- **A list that cannot be opened** stands on the Place page and on that of a family that declined, with Try again, and nowhere else; no draft is touched by it.
+- **Long names.** At 200 percent a place is written as large as a label (32 in place of 36) with less space around it, so that ಹೆಗ್ಗಡದೇವನಕೋಟೆ (239 points), the longest Kannada name of a taluk, stands whole on the smallest phone. In English Hagaribommanahalli (318) and Heggadadevanakote (312) are wider than any row at 200 percent on a phone under 396 points, and go on on the next line there; nothing is cut. The matrix takes English at 200 percent on 411 points alone.
+- **Synthetic households and families** (`tools/synthetic/`) live in the made-up list now, and the drivers of the flows read the names of places from the app's own `places.db`.
+
+For later stages: **S15** `namedIn(state.place, 'district')` is the household's district; read it from the state and not from the draft, which can hold a place that nobody sees. **S17** `fetchPlaces` stands in `FETCHES`; the list's ID and version come from `places.about()`. **S18** `places.get(id)` names a retired village too. **S20** practice needs `parts.places` as well. **S21** measure on a phone: the first opening of the list, a search, the memory after 100, and the last page of an update that changes every place (2.6 s in Node). **S35, S36** the index is over the words of the name; a real list that is much larger wants the measurement again. **Native reader (OQ-16)** 17 new texts are unread: `place.cut`, `gone`, `in_district`, `in_hobli`, `in_taluk`, `no_village`, `not_opened`, `not_opened_safe`, `taluk_first`, `village_or_ward`, and seven lines of the self-check screen; and the 271 names and 130 other names of the list, in which the lines "Taluk in …" and "Hobli in …" now stand.
+
 Session log (newest first):
 
+- 2026-12-23: built in worktrees by three agents, joined on a trial branch; its server part was reviewed by an agent that wrote none of it, its part on the phone is under review. Gate on b896fd5.
 - 2026-12-22: sign-off review (PA-49): whole-number keys in the places file, size measured, comparison base named.

@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IN PROGRESS.** Begun 2026-12-23. Open: the first run on an emulator of two of its six flows, `call-interrupt` and `storage-full-mid-form` (activity 12). 16 of 16 [A] criteria pass; each result is under Progress notes.
 
 ## Goal and why it is needed
 
@@ -69,7 +69,7 @@ Reached through it, not direct dependencies: S04 (dialog, warning button, banner
 6. **Decline.** The screen Family declined: confirm the village. On Confirm, one transaction adds one to `declined_tally` for the village and deletes the draft row. The same path runs when the first answer is changed to no later in the form.
 7. **Resume draft screen and the Add household rule.** With no unfinished draft, Add household opens a new form. With one or more, it opens Resume draft: the drafts, newest first, each with Resume; and Start new.
 8. **Seven-day rule.** `isOld(draft, now)`: true when `updated_at` is 7 days old or more. Resume draft shows the highlight; S18 uses the same function.
-9. **Discard.** On Resume draft, each first draft has Discard. The dialog names the family (the head's name if typed, otherwise the village and the start time). Confirm deletes the draft row in one transaction with `secure_delete` on. The store refuses to discard a draft whose record has a saved revision.
+9. **Discard.** On Resume draft, each first draft has Discard. The dialog names the family (the head's name if typed, otherwise the village and the start time). Confirm erases the draft and every word of it in one transaction. `secure_delete` alone is not enough: it overwrites the row that is removed, not the copies that a growing draft left on pages it was moved away from. So all drafts are taken out, which clears every page of the table, and the others are put back as they stood, in the same step (`eraseEveryWord`, DEF-17). The store refuses to discard a draft whose record has a saved revision.
 10. **Storage full.** Map the store's write failure to the error state of the form screens.
 11. **Server columns.** Add `household.consent_at` and `household.consent_notice_version` and their projector mapping (S08 maps `consent_count`, `consent_contact`, `respondent` and `member_id` already).
 12. **Kill and fault flows, wording, documents.**
@@ -116,7 +116,7 @@ All three screens work fully offline (W).
 
 ## Security and privacy
 
-- A family that declines leaves no name, number, answer or ID on the phone. The draft row is deleted with `secure_delete` on, so its freed pages are overwritten (engineering default).
+- A family that declines leaves no name, number, answer or ID on the phone. `secure_delete` overwrites what is removed, but not the copies that a growing draft left on other pages. So the transaction that counts the family takes all drafts out, which clears every page of the table, and puts the others back as they stood; after it the log beside the file is emptied too, at the latest when the store is opened next (engineering default). A discard and a form in which nothing was given go the same way.
 - The declined count is a village ID and a number. It is shown on no screen and never logged.
 - No record can be saved without the consent record. The guard is in the flow and is tested.
 - The app never removes a draft by itself: no timer, no clean-up, no sign-out or PIN reset touches one (security.md section 5).
@@ -188,7 +188,7 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 
 - `docs/data-dictionary.md`: the phone column and `declined_tally`; the two server columns; under `consent_count`, that the adult respondent is recorded as consenting, as parent or guardian, for every member under 18 of the household.
 - [data-model.md](../architecture/data-model.md) section 8: the added `draft` column. [screen-map.md](../architecture/screen-map.md): confirm the three rows.
-- `.claude/rules/forms-collection.md` and `offline-sync.md`: the three ways a draft row may be deleted; the write rule (every tap, on leaving a field, 1 second after the last key).
+- `.claude/rules/forms-collection.md` and `offline-sync.md`: the three ways in which the draft of a family may be deleted (Save, a confirmed decline, a confirmed discard), and that a form in which nothing at all was given, not even the meeting place, is no family and goes when it is left or when the list is read, as before this stage; the write rule (every tap, on leaving a field, 1 second after the last key).
 - `docs/FIELD-VERIFICATION.md`: the [F] row; the inputs D3 and OQ-16 under G1. No OpenAPI change.
 
 ## Handoff
@@ -218,24 +218,79 @@ Fixtures: `family-of-five`, `two-drafts-one-old`, `draft-with-revision`, from `t
 
 ## Progress notes
 
-- [ ] 1 Phone migration
-- [ ] 2 Draft write rule
-- [ ] 3 Resume
-- [ ] 4 Consent notice
-- [ ] 5 Consent record and guard
-- [ ] 6 Decline
-- [ ] 7 Resume draft screen and the Add household rule
-- [ ] 8 Seven-day rule
-- [ ] 9 Discard
-- [ ] 10 Storage full
-- [ ] 11 Server columns
+- [x] 1 Phone migration
+- [x] 2 Draft write rule
+- [x] 3 Resume
+- [x] 4 Consent notice
+- [x] 5 Consent record and guard
+- [x] 6 Decline
+- [x] 7 Resume draft screen and the Add household rule
+- [x] 8 Seven-day rule
+- [x] 9 Discard
+- [x] 10 Storage full
+- [x] 11 Server columns
 - [ ] 12 Kill and fault flows, wording, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Results. A<n> counts the [A] criteria from the top, without the [F] one between A14 and A15: A15 is the household with two members under 18, A16 the sixty words. The commands run in `apps/mobile` with `npx jest`; SC is `src/screens/collection`, CO is `src/services/collection`, RS is `src/services/record-store`, NAV is `src/navigation`. The commit is the join; `ci.yml` run 51390640523 on it is green with every job: 4,155 tests of the app, 1,223 of the server, 57 on the container stack, 36 of 36 fault cases with 200 kills. Before that 4,111 of the 4,148 tests of the app passed on d938cd9 (`wt/s13-screens`) in one whole run on a machine that was loaded with other work (load 14 to 30 on 4 processors). The other 37 stand in ten files: 15 ran over the limit of 5 seconds, and 22 followed one of these in the same file. No limit was changed. Each of the ten files passed the same day in a narrower or quieter run (the walk at random on d938cd9; the household, its pages, Members and Review before the last commits, which are tests; the other five in the whole run before, at e10d8bb). On d938cd9 also passed: `tsc`, `eslint` (the harness too), `prettier`, `tools/i18n/check` (569 texts), `tools/checks/lint-tools`, `tools/datadict/check`, `tools/checks/test-guard`, `tools/checks/stage-results` and `tools/scan/secret-scan`. The code scan had 0 findings (186 rules on 1,257 files), but ended with an error there, because some rules ran over their own time limit on the loaded machine; the scan before it, with the same app code, ended clean.
+
+- A1 | pass | On the newest emulator the flow `kill-each-step` ended the app 20 times at each of the five steps of a family of five: 100 of 100 times the form opened at its question, in sight, with every answer but at most the one that was being given (46 kills fell before that one was written, 54 after it), and the family was then saved with all that it had said. In Jest 100 of 100 real ends (SIGKILL) of a process of its own on real files | `tools/phone/form-flows … kill-each-step`; `CO/kill` | 3565865 | 51402618280 | 2026-12-23
+- A2 | pass | 1,000 of 1,000 sequences on 20 phones with up to six drafts each: 7,012 acts, 5,577 of them written, 446 on a full phone | `RS/draft-walk` | ae8f0bd | 51390640523 | 2026-12-23
+- A3 | pass | From every page that has questions the draft opens at its page, at the question answered last and with the card of its person; a change from Review opens at Review with that line in sight; the version is its own after version 2 has started; also on the whole app after its end. The flow `call-interrupt` has not run | `CO/resume CO/drafts SC/Drafts SC/Review NAV/household` | ae8f0bd | 51390640523 | 2026-12-23
+- A4 | pass | The saved bytes hold the time of the first answer, the notice's number, both answers, who answered and the member, and pass S06's schema. The fault runs hold the register's row against the bytes of every record: member, time, notice, contact and respondent; a planted difference in each of them is named | `SC/Consent RS/store RS/serialise`; `tests/sync/test_whole_register.py`; `tools/fault-injection/run` | ae8f0bd | 51390640523 | 2026-12-23
+- A5 | pass | Refused with `consent_missing` without an answer, with a No, without a notice and with a notice number 0; draft, records and numbers as they were. The member is led to the marked question | `RS/store CO/decline` | ae8f0bd | 51390640523 | 2026-12-23
+- A6 | pass | On the newest emulator the flow `decline`, also after a name and a number were typed: one more counted for the village each time, no draft, no record, and the words that stood in the database before the No stood nowhere in it afterwards. In Jest: The family says No on the notice, after a yes to both questions and with every answer given: the count of its village one higher, no draft row, 0 hits for each name, number and ID in every byte of every file of the phone, in what the form still holds and in the console; the same while three other forms are open. | `tools/phone/form-flows … decline`; `CO/decline RS/draft-erase RS/draft-pages NAV/household` | 3565865 | 51402618280 | 2026-12-23
+- A7 | pass | Confirm says what is missing and counts nobody until the last of the four levels is chosen; a village that was shown does not count while another one is half chosen | `SC/Declined` | ae8f0bd | 51390640523 | 2026-12-23
+- A8 | pass | Both or neither with the app ended before each statement, with each statement failing or without room, and in 62 real ends (SIGKILL) of a process that declines, discards and leaves empty forms: 20 times gone and 42 times whole, all others as they stood | `RS/draft-erase RS/draft-erase-kill RS/draft-erase-at-once` | ae8f0bd | 51390640523 | 2026-12-23
+- A9 | pass | None unfinished: a new form at once. One or more: the list, newest first, each with Resume, and Start new. On the newest emulator (`resume-or-new`, 85 s) two unfinished households stood there by their names, Start new began a third beside them, and Resume opened the oldest at its question, with all three as before | `CO/drafts SC/Drafts NAV/household`; `tools/phone/form-flows … resume-or-new` | db24a3e | 51417548927 | 2026-12-23
+- A10 | pass | One second before seven days no mark, at seven days the mark with icon and words; after 7, 30 and 365 days every row in the file is as it was | `CO/drafts SC/Drafts RS/draft-age` | ae8f0bd | 51390640523 | 2026-12-23
+- A11 | pass | The dialog names the family by its head, by village and time, or by the time alone, in both languages; the second tap erases it, one tap or Keep changes nothing; a household that was saved has no Discard, and the store refuses one with `has_saved_revision`. The flow `discard` has not run | `SC/Drafts CO/drafts RS/draft-erase` | ae8f0bd | 51390640523 | 2026-12-23
+- A12 | pass | On each of the seven pages where something is answered, at Confirm and at Discard, a full phone says so, and that some space has to be freed; the rows in the file are byte for byte as before; with room again nothing is answered twice. The flow `storage-full-mid-form` has not run | `SC/full-phone SC/Declined SC/Drafts RS/draft-walk` | ae8f0bd | 51390640523 | 2026-12-23
+- A13 | pass | Kannada first in both languages of the app, spoken as Kannada; English after it in an English app. The number shown is that of the saved bytes, for notice 1 and a later one, and stays that of the draft after a new notice has started | `SC/Consent NAV/household` | ae8f0bd | 51390640523 | 2026-12-23
+- A14 | pass | In Jest 20 states of the three pages, the dialog and Home after a refusal in 2 languages, 2 themes and 4 sizes, 320 of 320: every text there, every control named and at least 48 by 48; what a screen reader says from top to bottom in both languages. In a browser nothing cut, broken or too small in ten combinations but one word, see below. On the newest emulator 1,599 of 1,599 pages of the whole matrix and 55 of 55 on the tablet, with every count 0. The look at the newest emulator's pictures of db24a3e (Kannada, Light, at Normal and at 200 percent) found nothing wrong on the 15 pages of the consent notice, Family declined, Resume draft with its question before a discard, and Home after a refusal, in 31 pictures, each to its end, five of them pages of an error. One sentence was put right after it: a family that has said No was told that its answers were safe where the list of places could not be opened | `src/screens/screens SC/spoken`; `tools/phone/screens` | db24a3e | 51417548927 | 2026-12-24
+- A15 | pass | One consent record with the grown-up who answered, for a household with two members under 18; no mark per child. The data dictionary says so under `consent_count` | `SC/Consent` | ae8f0bd | 51390640523 | 2026-12-23
+- A16 | pass | 46 Kannada words (59 English ones); Back, Help, Next and the four answers are the only controls | `SC/Consent` | ae8f0bd | 51390640523 | 2026-12-23
+
+What the session saw, in a browser like S04's and not on a phone: 24 states in ten combinations, 240 pictures (320 by 568 at Normal and at 200 percent in Kannada Light and English Dark; 360 Kannada Dark Large; 411 by 914 Extra large, English Light, and Kannada Dark at 200 percent; and to the end of each page at 360 and 320 points). The five points are in this order: right screen; nothing overlapping or hidden; every glyph drawn; main button visible; wording as this stage says.
+
+| Screen | Normal | 200 percent |
+| --- | --- | --- |
+| Consent notice (new, an answer missing, agreed, a No, an answer that is not kept, loading, offline) | pass, pass, pass, pass, pass | the same |
+| Family declined: confirm the village (remembered, none yet, not noted, loading, offline) | pass, pass, pass, pass, pass | the same |
+| Resume draft (four households, the question for a family with and without a name, unread, not discarded, loading, offline) | pass, pass, pass, pass, pass | the same, after a repair: "Krishnamurthy" was broken in two on its card. In the title of the question it still is on 320 points in English |
+| Home after a refusal | pass, pass, pass, pass, pass | the same, after a repair: the Kannada word for "noted" ran over the edge of its box |
+
+A draft is deleted by two statements, both in `RS/draft-rows.ts` (a search for `DELETE FROM draft`, in capitals and small letters, and the lint rule `eslint/kept-records.mjs`): Save closes it there, and a confirmed decline, a confirmed discard and a form in which nothing was given take it with every word that it left in the file. S07's fixed consent screen is gone. The flows of the Tests table have not run on an emulator, and the kill suite is not in the nightly run yet.
+
+48 faults were planted in the flow and the screens, each alone, and all 48 are caught. Five of them no test had noticed at first; each has a test since.
+
+The independent review had left faults without a valid result, because a test that was red without any fault stood in the way. Its last list ran again on 20bbad5, with a control first: with nothing planted 276 of 276 tests of the flow pass. Of its nine faults, C2, C7, N1 and N2 are caught by the test that is about them (C7 by the reviewer's own new one), and K1 and K4 by `CO/desk`. C1, K5 and Q2 were noticed by nobody; each has a test since (d938cd9) and is caught by it: while Confirm waits for the last answer and another member signs in, nobody is counted and the family stays with its own member (C1); a form that is closed no longer holds the time of the visit (K5); a family that agrees after the village was asked and then says No again is asked again on the way out (Q2). None of the three was a fault of the code. Nine of nine are caught now. What had looked like a catch of K1, K4 and K5 by `CO/walk` and `CO/killed` does not count: with K5 planted both files pass (24 of 24). In the whole run of the day walks 10 to 12 went over the limit of 5 seconds on the loaded machine, where each needed one second at most in a run of two files; and walk 9, with the pause in typing made to end at each of its steps in turn, is right 202 times of 202.
+
+Engineering choices made here, each open to change:
+
+- **Add household** opens the list only where a household is unfinished; **Add next household** on Saved opens a new form at once, whatever is unfinished. After the last discard a new form opens by itself.
+- **A form in which nothing was given** (it was opened, and the app ended) is no household. It is not listed, and goes when the list is read; where the phone cannot erase it, it is listed. The stage file names three ways in which a draft goes; this is a fourth, of a draft that holds nothing.
+- **A draft that this app cannot draw** (its form version is unknown or wants a newer app) stands in the list with "This app cannot open this draft yet. It is safe here." and has neither Resume nor Discard.
+- **A list that cannot be read** says that nothing is lost, and a new form can be begun all the same.
+- **A No is never written.** In its place stands "no answer" on the storage from the moment it is tapped. Next asks for the village, also in a change from Review. The way out of the form with Back asks for it once; whoever goes back from there and leaves again keeps the household unfinished, without an answer to the notice.
+- **Without a yes a household opens on the notice** and nowhere behind it, and none of its answers are shown before that. The list still names the head.
+- **The place of a declined family** is chosen on that page alone. The draft and the remembered place are told nothing of it.
+- **A Confirm that failed** is never done later by itself: only by Try again or Confirm.
+- **Try again** ends where the tap would have led: the page changes with the draft. A new draft is made after all else was read, so an opening that fails leaves none.
+- **On Review** only a line that was being changed is brought into sight when a household opens again.
+- **A change of a saved household** keeps what its family said to the notice (D9); drawing it is for S16.
+- The dialog says "draft" where the stage file says "unfinished form", because the glossary has one word for it.
+- At 200 percent a name in the list is as large as a label.
+
+For later stages: **S14** replaces the rows inside `PlaceChoice` (`SC/Place.tsx`), which both pages use; a village that is no longer in the list has to hold Next and Confirm (the page of a declined family keeps its choice in its own state). **S15** "the same family" leads to `DiscardQuestion` (`SC/Drafts.tsx`) and `flow.discard`. **S16** a change draft (`baseRev` above 0) has no Discard. **S17** `declinedTally()` is for the check-in; its trim of `record_revision` leaves copies on other pages as a draft did (`eraseEveryWord`). **S18** has to list what `unfinishedIn` (`CO/drafts.ts`) lists, not `listDrafts()` as it is, and opens a household with `flow.resume(id)`. **S19** a sign-out counts the same list. **S20** `CollectionProvider` takes another form. **Native reader (OQ-16)**: all texts under `consent.*`, `declined.*` and `drafts.*`, and the notice, are unread; so says `review.json`.
+
+Two searches after a decline: the criterion's own looks at the columns, and sees rows and not pages. The proof that no word stays is `src/services/record-store/draft-pages.test.ts`, which searches every byte of every file of the phone after a decline and a discard while three other forms are open, and shows that the plain statement does leave a copy (DEF-17). The three ways in which a draft goes (lines on `draft` and on the code search above) are those of a family; a form in which nothing was given is none (PA-57).
+
 Session log (newest first):
 
+- 2026-12-23: built in worktrees by three agents, joined on a trial branch, and reviewed by an agent that wrote none of it (DEF-17 found and repaired); a second list of the faults that the review had left open was run after it, all caught. Gate on ae8f0bd.
 - 2026-12-21, planning session, no code: desktop-foundation review (PA-43): OQ-37 added to Open decisions.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): short notice, about 60 Kannada words, no audio; meeting place first. One criterion appended.

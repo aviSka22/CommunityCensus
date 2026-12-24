@@ -4,6 +4,7 @@ paths:
   - "server/app/core/approvals/**/*"
   - "server/app/core/audit/**/*"
   - "server/app/modules/people/**/*"
+  - "server/app/modules/quality/already_counted/**/*"
   - "server/app/modules/signin/**/*"
   - "server/tests/permissions/**/*"
   - "data/reference/permissions/**/*"
@@ -68,4 +69,5 @@ The design is `docs/architecture/security.md`. Source: master plan Parts 4 and 9
 - **Secrets that a phone holds** (S05) come from `app/core/tokens.py`: 32 random bytes with the prefix `cca_` (access), `ccr_` (refresh) or `ccu_` (upload credential), stored as SHA-256. The log hides whatever begins like one. A new kind of token gets a prefix there and in `app/core/logging/redaction.py`.
 - **The roles of a member** reach the access lifetime through `app.state.sessions.roles_of`, which gives none until S22.
 - **Lock order** (S05): the member's row, then codes, phones and sessions, then the audit trail. So a route writes its audit rows last.
+- **A question with a daily limit** (S15, `modules/quality/already_counted/`): the limit is a row of `config`, and the member's rows since midnight in India are counted under a lock of the member (`FOR NO KEY UPDATE`, for which no arriving household waits). Every call has its audit entry, a refused one too (`ApiError(…, keeps_work=True)`). The phone's ID of the question is the row's key, so a repeat is answered and not counted.
 - The sign-in tests (`server/tests/signin/conftest.py`) search their log and audit trail for every number, code, token and credential they saw, after each test.

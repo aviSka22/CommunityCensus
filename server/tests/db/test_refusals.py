@@ -19,7 +19,7 @@ from tests.db.conftest import Logins
 
 APPEND_ONLY = (
     "submission", "ledger_entry", "audit_event", "audit_checkpoint", "backup_run", "receipt_log",
-    "household_version", "person_version",
+    "household_version", "person_version", "already_counted_check",
 )  # fmt: skip
 MAY_UPDATE = {
     "ledger_head", "household", "person", "member", "device", "session", "idempotency_key",
@@ -36,6 +36,12 @@ MAY_UPDATE_SOME_COLUMNS = {
     "option": {"label_kn", "label_en", "retired_in_version", "placeholder"},
     "sub_community": {"name_kn", "name_en", "position", "placeholder", "retired_in_version"},
     "consent_notice": {"kn_reviewed", "legal_reviewed"},
+    "area": {
+        "name_kn", "name_en", "key_kn", "key_en", "kn_review", "source_code", "status",
+        "retired_at", "changed_in",
+    },
+    "area_alias": {"status", "changed_in"},
+    "location_rule": {"status"},
 }  # fmt: skip
 TABLES = sorted({*APPEND_ONLY, *MAY_UPDATE, *MAY_UPDATE_SOME_COLUMNS})
 A_COLUMN = {
@@ -47,6 +53,7 @@ A_COLUMN = {
     "receipt_log": "signature",
     "household_version": "data",
     "person_version": "data",
+    "already_counted_check": "counted",
 }
 APPEND_ONLY_REFUSED = "CC001"
 LEDGER_HEAD_REFUSED = "CC002"
@@ -101,6 +108,12 @@ def stored(engine: Engine) -> None:
             """)
         )
         db.execute(_RECEIPT_AND_HISTORY)
+        db.execute(
+            text("""
+                INSERT INTO already_counted_check
+                SELECT gen_random_uuid(), member_id, id, now(), repeat('0', 64), false FROM device
+            """)
+        )
 
 
 def refusal(connection: psycopg.Connection, statement: str) -> str | None:
@@ -129,7 +142,7 @@ def test_every_table_is_listed_here(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 24
+    assert len(TABLES) == 28
 
 
 @pytest.mark.usefixtures("stored")

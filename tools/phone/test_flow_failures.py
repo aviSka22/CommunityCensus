@@ -19,7 +19,7 @@ SCREEN = {
 }
 
 
-def step(status: str, looked_for: str) -> object:
+def step(number: int, status: str, looked_for: str) -> object:
     """As Maestro writes one: a flow that was called, with what it was given and its steps."""
     typed = {"inputTextCommand": {"text": "482913"}}
     return {
@@ -31,17 +31,24 @@ def step(status: str, looked_for: str) -> object:
         },
         "metadata": {
             "status": status,
-            "error": {"message": f"{looked_for} is not visible", "hierarchyRoot": SCREEN},
+            "sequenceNumber": number,
+            "error": {"message": f"{looked_for} is not visible"},
         },
     }
 
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
-    runs = tmp_path / "out" / ".maestro" / "tests" / "2026-12-22_200046"
-    runs.mkdir(parents=True)
-    steps = [step("COMPLETED", "mobile"), step("FAILED", "home")]
-    (runs / "commands-(run).json").write_text(json.dumps(steps), "utf-8")
+    run = tmp_path / "out" / ".maestro" / "tests" / "2026-12-22_200046" / "sign-in"
+    screens = run / "screen-hierarchy"
+    screens.mkdir(parents=True)
+    # One that failed and may, one that failed, and the flow that had called it.
+    steps = [step(0, "WARNED", "mobile"), step(1, "FAILED", "home"), step(11, "FAILED", "all")]
+    (run / "commands.json").write_text(json.dumps(steps), "utf-8")
+    other = {"attributes": {"resource-id": "mobile"}}
+    for number, screen in (("001", other), ("002", SCREEN)):
+        file = screens / f"step-{number}-assertCondition-home.json"
+        file.write_text(json.dumps(screen), "utf-8")
     return tmp_path / "out"
 
 
@@ -54,10 +61,13 @@ def said(*words: str | Path) -> str:
 
 def test_the_failed_step_and_its_screen_are_told_and_no_code(folder: Path) -> None:
     lines = said(folder).splitlines()
-    assert lines[0].startswith("== commands-(run).json: ")
+    assert lines[0].startswith("== sign-in: ")
     assert '"idRegex": "home"' in lines[0]
     assert "home is not visible" in lines[1]
-    assert lines[2:] == ["otp", "otp-code | (six digits) | [0,1][9,9]", "0912345678"]
+    assert lines[2] == "-- On the screen when step-002 of sign-in failed"
+    assert lines[3:6] == ["otp", "otp-code | (six digits) | [0,1][9,9]", "0912345678"]
+    assert "all is not visible" in lines[-1]
+    assert len(lines) == 8
     assert "482913" not in "\n".join(lines)
     assert "mobile" not in "\n".join(lines)
 

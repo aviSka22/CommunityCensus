@@ -12,7 +12,7 @@ import type { Answer } from '@/services/record-store/types';
 import { PhoneFolder } from '@/storage/node/phone';
 
 import { pageOf, stepOfPage, type Page } from './pages';
-import { appOn, HERE, THERE } from './testing';
+import { appOn, HERE, openNewest, THERE } from './testing';
 import type { CollectionState, QuestionAt } from './types';
 
 /** What a draft has to bring back: the page, the question on it, and all that was given. */
@@ -134,7 +134,7 @@ const STEPS = {
   },
 };
 
-await flow.start();
+await openNewest(flow);
 say('kept');
 const fill = STEPS[stepOfPage(flow.state().page)];
 for (; ; round += 1) await fill(round % 2 === 0);

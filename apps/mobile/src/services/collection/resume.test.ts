@@ -1,9 +1,19 @@
 /** @jest-environment node */
 import type { Answer } from '@/services/record-store/types';
-import { PhoneFolder } from '@/storage/node/phone';
+import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import type { Page } from './pages';
-import { appOn, familyOf, fillPage, fillUpTo, HERE, quiet, THERE, type App } from './testing';
+import {
+  appOn,
+  familyOf,
+  fillPage,
+  fillUpTo,
+  HERE,
+  openNewest,
+  quiet,
+  THERE,
+  type App,
+} from './testing';
 
 const FAMILY = familyOf(5);
 
@@ -11,7 +21,7 @@ const FAMILY = familyOf(5);
 async function reopened(phone: PhoneFolder) {
   await quiet();
   const { flow } = await appOn(phone.twin());
-  await flow.start();
+  await openNewest(flow);
   const { stage, page, look, openCard, trouble } = flow.state();
   expect({ stage, trouble }).toEqual({ stage: 'form', trouble: null });
   return { page, look, openCard };
@@ -132,6 +142,20 @@ describe('a draft that is opened again stands', () => {
     const [draft] = await store.listDrafts();
     expect(draft?.answers['mobile']).toBe('0987654321');
     expect(draft?.persons[0]?.answers['name']).toBe('Sample');
+  });
+
+  it('at the page that came once a full phone had room, though an answer was given after Next', async () => {
+    const { flow, phone, again, store } = await formAt('respondent');
+    phone.fault = failing(/INSERT|UPDATE|DELETE/, 13);
+    await flow.next();
+    expect(flow.state()).toMatchObject({ page: 'respondent', trouble: { isFull: true } });
+    flow.answer('respondent', idAt({ flow }, 1));
+    await quiet();
+    phone.fault = () => undefined;
+    await flow.tryAgain();
+    expect(flow.state()).toMatchObject({ page: 'review', trouble: null });
+    expect((await store.listDrafts())[0]?.answers['respondent']).toBe(idAt({ flow }, 1));
+    expect(await again()).toEqual(atBeginning('review'));
   });
 
   it('at its first page where this app does not know the one that it stood on', async () => {

@@ -1,0 +1,20 @@
+# The question is left, and the keyboard closes: while it is open, the middle of a small phone,
+# where Maestro begins to scroll, is Next. On Android its own way is Back, which can leave the step.
+# An iPhone has no Enter beside its digits. A tap on words that are no button closes the keyboard:
+# of all that stands above the field, the last are its own.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Enter
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: '.+'
+          above:
+            id: ${FIELD}
+          index: -1

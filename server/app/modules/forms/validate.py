@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import NoReturn
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.modules.forms.models import (
     ADDED_TYPES,
@@ -156,6 +156,11 @@ def read_text(file: bytes) -> str:
 
 def read_form(text: str) -> Form:
     """The parts of a file, each right by itself."""
+    return read_as(Form, text)
+
+
+def read_as[Shape: BaseModel](shape: type[Shape], text: str) -> Shape:
+    """A file of format 1 of any kind. Raises ``RefusedFormError`` with what is wrong."""
     try:
         content = json.loads(text, object_pairs_hook=_each_name_once, parse_constant=_no_constant)
     except (json.JSONDecodeError, RecursionError):
@@ -164,7 +169,7 @@ def read_form(text: str) -> Form:
     if type(number) is not int or number != 1:
         _refuse("wrong_format", "format")
     try:
-        return Form.model_validate_json(text)
+        return shape.model_validate_json(text)
     except ValidationError as error:
         raise RefusedFormError(list(_shape_faults(error, content))) from None
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On a running emulator: install the preview and development variants together, then run the
-# smoke flow, the flows of Android, the flows of signing in and the flow of a new version of the
-# form on the preview variant, and look at the members' databases.
+# smoke flow, the flows of Android, the flows of signing in and the flows of a new version of the
+# form and of the list of places on the preview variant, and look at the members' databases.
 #
 #   tools/phone/android-smoke out/android out/server
 #
@@ -20,7 +20,14 @@ echo "$installed"
 grep -qx "package:$base.dev" <<<"$installed"
 grep -qx "package:$base.preview" <<<"$installed"
 
-trap '"$root/tools/phone/explain-failure" "$base.preview"' ERR
+# The image's own Messenger stopped by itself once on Android 7, and the news of that stood in front
+# of the app for minutes. No flow of the job needs it. A dialog about any other app stays.
+messenger=com.google.android.apps.messaging
+if adb shell pm list packages "$messenger" | tr -d '\r' | grep -x "package:$messenger"; then
+  adb shell pm disable-user --user 0 "$messenger"
+fi
+
+trap '"$root/tools/phone/explain-failure" "$base.preview" "$server"' ERR
 cd "$root/apps/mobile"
 "$root/tools/phone/maestro" "$builds/maestro" --env "APP_ID=$base.preview" e2e/smoke.yaml
 "$root/tools/phone/network-flows" "$base.preview" "$builds/maestro"
@@ -31,5 +38,6 @@ trap '"$root/tools/phone/job-server" stop "$server"' EXIT
 "$root/tools/phone/job-server" start "$server"
 "$root/tools/phone/entry-flows" "$base.preview" "$server" "$builds/maestro"
 "$root/tools/phone/form-version-flow" "$base.preview" "$server" "$builds/maestro"
+"$root/tools/phone/place-update-flow" "$base.preview" "$server" "$builds/maestro"
 # Three members have signed in by now.
 "$root/tools/phone/member-files" "$base.preview" 3 "$builds/files"

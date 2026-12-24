@@ -33,7 +33,7 @@ export function BottomSheet({
   hasOneButton = false,
   testID,
 }: BottomSheetProps) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -59,8 +59,8 @@ export function BottomSheet({
           ]}
         >
           <AdaptiveColumn>
-            <View style={styles.head}>
-              <View style={styles.title}>
+            <View style={stacks ? styles.stacked : styles.sideBySide}>
+              <View style={!stacks && styles.beside}>
                 <AppText words={title} role="heading" header />
               </View>
               {hasOneButton ? null : (
@@ -92,14 +92,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: shape.radius,
     paddingTop: space.sm,
   },
-  head: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    columnGap: space.sm,
-  },
-  title: { flexGrow: 1, flexShrink: 1 },
+  sideBySide: { flexDirection: 'row', alignItems: 'center', columnGap: space.sm },
+  // The words of a title need the whole width at 200 percent.
+  stacked: { alignItems: 'flex-start' },
+  beside: { flex: 1 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { gap: space.md, paddingVertical: space.sm },
   action: { gap: space.sm, paddingTop: space.sm },

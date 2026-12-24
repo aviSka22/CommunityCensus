@@ -25,7 +25,7 @@ What only a person can do is below. Everything else is `ops/deploy/provision`. D
    unset DATABASE_URL_ADMIN
    ```
 
-   It prepares the database, gets the certificate, installs the timers, migrates, loads version 1 of the form, starts the API and the worker, and runs the smoke test. The last line is `provision: done`. Run it a second time without the admin account: it must say `0 changes`. From another network: `ops/smoke/run <name>`.
+   It prepares the database, gets the certificate, installs the timers, migrates, loads the state with its districts and taluks, version 1 of the form and the state's location rule, starts the API and the worker, and runs the smoke test. The last line is `provision: done`. Run it a second time without the admin account: it must say `0 changes`. From another network: `ops/smoke/run <name>`.
 9. **The copy.** The nightly copy is on as soon as `OFFSITE_BUCKET` is set. Make the first one now, as root on the server:
 
    ```
@@ -47,5 +47,18 @@ What only a person can do is below. Everything else is `ops/deploy/provision`. D
 **If a step stops.** Each script names what is missing or wrong and can be run again. A failed deployment puts the earlier image back; the first one has none, so both programs stay stopped. `docker compose -p communitycensus logs` shows the server's own words, which never hold a family's data.
 
 **The form.** On live version 1 comes as withdrawn, and nobody may collect on it: its names are made up. The committee's form is a later version. Load and publish it before gate G1, by the steps in `data/reference/forms/README.md`.
+
+**The places.** The first deployment brings the state, 31 districts and 240 taluks. The hoblis, villages and wards are a list of their own. The official one comes with the image once it is committed; load it before gate G1:
+
+   ```
+   docker exec -e OPERATOR_ID=<your name> communitycensus-worker-1 entry places load karnataka-1
+   ```
+
+Until then a test server takes the made-up list that the test builds of the app carry. Write it with `tools/synthetic/places`, copy the folder `data/reference/places` to the server, and load it from there. Live refuses it.
+
+   ```
+   docker run --rm --env-file /etc/communitycensus/server.env --env OPERATOR_ID=<your name> \
+     --volume <folder>:/places:ro <image> places load synthetic-1 --folder /places
+   ```
 
 **A later release.** Unpack the new package over `/opt/communitycensus` and run `provision` again, or `ops/deploy/deploy <image>` for an image that is already there. `/etc/communitycensus/deployments.log` keeps each change.

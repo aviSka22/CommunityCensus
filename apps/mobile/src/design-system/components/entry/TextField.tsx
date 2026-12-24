@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useContext, useEffect, useState, type Ref } from 'react';
 import {
   StyleSheet,
   TextInput,
@@ -9,7 +9,7 @@ import {
 
 import { useSay } from '@/i18n';
 
-import { Question, type QuestionProps } from '../../base/Question';
+import { MarksContext, Question, type QuestionProps } from '../../base/Question';
 import { useAppearance } from '../../theme/appearance';
 import { fontFamily, lineHeight, shape, size, space, type } from '../../tokens';
 
@@ -50,6 +50,9 @@ export function AnyField({
   const { color, theme, textScale } = useAppearance();
   const say = useSay();
   const [active, setActive] = useState(false);
+  const marks = useContext(MarksContext);
+  // A field that goes while it is written into does not say that it was left.
+  useEffect(() => () => marks?.onTyping(false), [marks]);
   const textSize = type.question.size * textScale.page;
   const line = textSize * lineHeight;
 
@@ -64,10 +67,12 @@ export function AnyField({
         onChangeText={onChange}
         onFocus={() => {
           setActive(true);
+          marks?.onTyping(true);
           onEnter?.();
         }}
         onBlur={() => {
           setActive(false);
+          marks?.onTyping(false);
           onLeave?.();
         }}
         keyboardType={keyboard}

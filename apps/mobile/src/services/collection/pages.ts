@@ -17,6 +17,9 @@ const STEP_OF = {
 export type Page = keyof typeof STEP_OF;
 export const PAGES = Object.keys(STEP_OF) as readonly Page[];
 export const isPage = (name: string): name is Page => Object.hasOwn(STEP_OF, name);
+/** Whether a page comes later in the form than another one. */
+export const isBehind = (page: Page, other: Page): boolean =>
+  PAGES.indexOf(page) > PAGES.indexOf(other);
 export const stepOfPage = (page: Page): Step => STEP_OF[page];
 /** "Step 3 of 5". `STEPS.length` is the five. */
 export const stepNumber = (page: Page): number => STEPS.indexOf(STEP_OF[page]) + 1;

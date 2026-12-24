@@ -1,0 +1,16 @@
+# The form with this NUMBER in the list opens where it was left, at the page PAGE.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'resume-${NUMBER}'
+    direction: DOWN
+    timeout: 60000
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'resume-${NUMBER}'
+- extendedWaitUntil:
+    visible:
+      id: 'step-${PAGE}'
+    timeout: 10000

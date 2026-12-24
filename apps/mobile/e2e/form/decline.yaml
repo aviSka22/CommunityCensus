@@ -1,4 +1,4 @@
-# The family does not agree. The member is told that nothing was stored, and nothing is.
+# The family does not agree. The member is told that nothing was stored.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -17,18 +17,4 @@ appId: ${APP_ID}
     id: 'choice-yes'
 - tapOn:
     id: 'next'
-- runFlow:
-    file: choose.yaml
-    env:
-      CODE: consent_count
-      OPTION: 'no'
-- tapOn:
-    id: 'next'
-- extendedWaitUntil:
-    visible:
-      id: 'nothing-stored'
-    timeout: 10000
-- runFlow:
-    file: holds.yaml
-    env:
-      COUNT: ${COUNT}
+- runFlow: refuse.yaml

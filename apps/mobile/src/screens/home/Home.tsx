@@ -72,7 +72,7 @@ export function HomeView(props: HomeViewProps) {
   const isNone = counted.state === 'ready' && all === 0;
   return (
     <ScreenStates
-      // What was not stored is said also where there is no family yet.
+      // What was noted is said also where there is no family yet.
       state={isNone && !isDeclined ? 'empty' : counted.state}
       empty={{ words: 'home.none' }}
       error={{ what: 'home.unread', keptSafe: 'home.unread_safe', onRetry: onReadAgain }}
@@ -106,7 +106,7 @@ export function HomeView(props: HomeViewProps) {
       testID="home"
     >
       {isDeclined ? (
-        <ShortNotice kind="information" words="home.nothing_stored" testID="nothing-stored" />
+        <ShortNotice kind="success" words="declined.noted" testID="nothing-stored" />
       ) : null}
       <AppText
         words={isNone ? 'home.none' : { key: 'home.on_this_phone', count: all }}

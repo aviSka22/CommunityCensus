@@ -270,6 +270,12 @@ class FormSettings(OperatorSettings):
     environment: Annotated[Environment, Declared("ENVIRONMENT", required=True)]
 
 
+class PlaceSettings(OperatorSettings):
+    """What the commands of the places read. Live takes no made-up place."""
+
+    environment: Annotated[Environment, Declared("ENVIRONMENT", required=True)]
+
+
 class StandinSettings(Declaring):
     """What reads the stand-in's messages. On live it is refused with its folder's name."""
 

@@ -64,7 +64,7 @@ Every screen, before its stage is TESTED:
 
 - A screen is a `ScreenStates`: it asks for the empty and error words and the offline flag, so that no state is forgotten. The slots are `top`, `action` and `tabs`; the content stands in one centred column. The strip that says there is no network is the first thing of what scrolls. Nothing stands outside its own parent, as a negative margin would let it: on a phone the probe counts its text as cut.
 - Text is `AppText` with `words`: a key, `{ key, values, count }`, or `{ text }` for what is the member's own or already formatted. What can be pressed is made with `AppPressable`, which asks for a spoken `name`. `useSpoken` joins several words into one name.
-- `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then.
+- `useAppearance().stacks` is true above the largest in-app size: put side-by-side pieces under each other then. Do not leave that to `flexWrap`: on a phone a row never wraps for its only child that both grows and shrinks, although in a browser it does.
 - `eslint/design-system.mjs` refuses literal text, colours and sizes, cut text, capitals, and React Native's own `Text`, `TextInput` and `Pressable`. A fixture in `eslint/fixtures` proves each rule.
 
 - Questions stand under each other in `Questions`, which keeps each with its own answers. `InSight` brings one to the top of the page: the next without an answer, or the first with a problem. It moves each time that `look` is a new object (S07).
@@ -77,11 +77,14 @@ Every screen, before its stage is TESTED:
 
 **To add a text:** the key goes in `en.json` and `kn.json`, sorted; a fixed term goes in `glossary.json` and is the key `glossary.<id>`. Record states and answer words are glossary terms. `tools/i18n/check` finds a key that is missing, empty or used in the code but not in the files, and a character that the fonts lack. A changed Kannada text awaits review again by itself; `tools/i18n/report` counts.
 
-**To write a screen:** a view that takes everything by its props, and beside it the component that joins it to its service. The view is what the matrix and the tests draw (S05).
+**To write a screen:** a view that takes everything by its props, and beside it the component that joins it to its service. The view is what the matrix and the tests draw (S05). What a screen reader says on the pages of the form, in which order and in which language, is in `src/screens/collection/spoken.test.tsx` (S12).
 
-**To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply and whether leaders use it. Nothing else changes.
+**To add a screen to the matrix:** its component, taking a fixture name, in `src/dev/capture/screens.tsx`, and its line in `e2e/screens/pages.ts` with the states that apply, whether leaders use it, and `everywhere` where its stage wants it on the small phone and on the tablet too (S13). Nothing else changes.
 
 - The route `capture?screen=&state=&fixture=&language=&theme=&textSize=` forces a state through `ForcedStateContext`. It, the gallery and the probe are in test builds only (`metro.config.js`).
 - The probe counts clipped texts, targets under 48, broken words, texts with no Kannada, and columns out of place. `tools/phone/screens <profiles> <application id> <folder>` opens every page on a running emulator and fails on any count but 0, and when the probe misses a planted fault (`planted` in `pages.ts` says what it has to count).
 - A form file in `data/reference/forms/` has its pages by itself: every step with everything asked, and all its lists, on the Form preview (S11). They are drawn at 320 wide too, in both languages.
-- The session's look uses the pictures of the profile `look`: Kannada, Light, at Normal and at 200 percent, to the end of the page.
+- For the look (design-system section 10) without the files of a job: the pictures of the profile `look` stand small in the log of the job `android-emulator (newest)`, and `node apps/mobile/e2e/look/run.ts read <log> <folder>` takes them out (S04).
+- The session's look uses the pictures of the profile `look`: Kannada, Light, at Normal and at 200 percent, to the end of the page. Where a page goes on below the display, the probe says how far (`below`), and the driver moves it up and keeps `<name>.2`, `<name>.3` and so on. The end of its report names each page whose end is in no picture: look at that one in another way (S04).
+- A page of the test builds speaks to its driver through `src/dev/to-driver.ts`, never with `console`: first `opened <number of the address>`, and after 5 seconds of silence everything once more, each line after the word `again`. A page that leaves itself and comes back takes the number with it (`numberAsked`, S12). `e2e/adb.ts` opens the pages for all drivers. It sends an address a second time only where the phone's own log has no `opened` for it and no crash of the app, and each driver ends with a list of what was sent twice or did not answer at once.
+- For a page that did not show the driver prints the end of the phone's log and the names of what stands on the screen. A `restless` line says how often the page's texts, controls and columns changed, and how many went.

@@ -5,7 +5,7 @@ import type { Words } from '@/i18n';
 
 import { Question, type QuestionProps } from '../../base/Question';
 import { useAppearance } from '../../theme/appearance';
-import { space } from '../../tokens';
+import { layout, space } from '../../tokens';
 import { NumberField } from './NumberField';
 
 /** Each part as typed; empty when it is not given. */
@@ -65,7 +65,14 @@ export function DateField({ value, onChange, onLeave, testID, ...question }: Dat
 }
 
 const styles = StyleSheet.create({
-  parts: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  // A second row stands as far below the first as one question below another. Nearer, its label
+  // would belong to the box above it.
+  parts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: space.sm,
+    rowGap: layout.questionGap,
+  },
   part: { flexGrow: 1 },
   threeInARow: { flexBasis: '30%' },
   twoInARow: { flexBasis: '45%' },

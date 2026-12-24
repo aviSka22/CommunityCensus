@@ -59,11 +59,15 @@ class HouseholdRow:
     land_band: str | None = None
     location: Point | None = None
     location_accuracy: int | None = None
+    location_reason: str | None = None
+    location_at: datetime | None = None
     collected_by: UUID
     device_id: UUID
     organisation_id: UUID | None = None
     collected_at: datetime | None = None
     received_at: datetime
+    consent_at: datetime | None = None
+    consent_notice_version: int | None = None
     consent_contact: bool | None = None
     respondent_person_id: UUID | None = None
     form_version: int | None = None

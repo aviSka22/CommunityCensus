@@ -1,0 +1,31 @@
+# On the notice: the family does not agree. Its village is confirmed, and the member is told that
+# nothing was kept. The village stands there where this form or an earlier household has one.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: choose.yaml
+    env:
+      CODE: consent_count
+      OPTION: 'no'
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'declined'
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible:
+        id: 'village'
+    file: levels.yaml
+    env:
+      DISTRICT: ${DISTRICT}
+      TALUK: ${TALUK}
+      TYPED: ${TYPED}
+      VILLAGE: ${VILLAGE}
+- tapOn:
+    id: 'confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'nothing-stored'
+    timeout: 10000

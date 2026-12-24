@@ -5,6 +5,7 @@ import type { Clock, Random } from '@/storage/ports';
 import { createChanging, type Changing } from './change';
 import { createErasing, type Erasing } from './draft-erase';
 import { createDrafts, type Drafts } from './drafts';
+import { createMatching, keyWhatWasHere, type Matching } from './household-keys';
 import { inFlightIn } from './in-flight';
 import { createRecords, type Records } from './records';
 import { createSaving, type Saving, type SavingParts } from './save';
@@ -21,7 +22,7 @@ export interface RecordStoreParts extends SavingParts {
   readonly random: Random;
 }
 
-export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records, Status {
+export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records, Matching, Status {
   /** Whose households these are. */
   readonly memberId: string;
   /** For the sender, and for nobody else. */
@@ -41,6 +42,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
   const status = await openStatus(tools, device.code);
   // The app may have been ended right after a family's draft was erased.
   await database.emptyLog();
+  await keyWhatWasHere(tools);
 
   return {
     memberId,
@@ -49,6 +51,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
     ...createSaving(tools, parts),
     ...createChanging(tools, inFlight, sha256),
     ...createRecords(database, sha256),
+    ...createMatching(tools),
     ...status,
     sending: createSending(tools, inFlight, sha256),
     subscribe(listener) {

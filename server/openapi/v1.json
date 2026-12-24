@@ -24,6 +24,65 @@
         "title": "BatchAnswer",
         "type": "object"
       },
+      "CountedAlready": {
+        "description": "There is such a household. Of the earliest, and nothing more than this.",
+        "properties": {
+          "checks_left": {
+            "description": "Questions that this member still has today",
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "counted": {
+            "const": true,
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "date": {
+            "description": "The day in India on which it was collected",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "taluk_id": {
+            "format": "uuid",
+            "title": "Taluk Id",
+            "type": "string"
+          },
+          "taluk_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taluk Name En"
+          },
+          "taluk_name_kn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when this server does not know the taluk",
+            "title": "Taluk Name Kn"
+          }
+        },
+        "required": [
+          "counted",
+          "taluk_id",
+          "taluk_name_kn",
+          "taluk_name_en",
+          "date",
+          "checks_left"
+        ],
+        "title": "CountedAlready",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "What went wrong.",
         "properties": {
@@ -31,6 +90,7 @@
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
               "bad_marker",
+              "bad_number",
               "code_exhausted",
               "code_expired",
               "code_used",
@@ -38,6 +98,8 @@
               "frozen",
               "internal_error",
               "invalid_request",
+              "limit_reached",
+              "list_mismatch",
               "member_switched_off",
               "method_not_allowed",
               "not_allowed",
@@ -173,11 +235,18 @@
         "type": "object"
       },
       "FormChanges": {
-        "description": "The versions that changed, in the order of their changes, each once.",
+        "description": "What changed, in the order of the changes, each once.",
         "properties": {
           "has_more": {
             "title": "Has More",
             "type": "boolean"
+          },
+          "location_rules": {
+            "items": {
+              "$ref": "#/components/schemas/LocationRule"
+            },
+            "title": "Location Rules",
+            "type": "array"
           },
           "marker": {
             "description": "Send it as `since` once this page is stored",
@@ -201,7 +270,8 @@
           "marker",
           "has_more",
           "test_group",
-          "versions"
+          "versions",
+          "location_rules"
         ],
         "title": "FormChanges",
         "type": "object"
@@ -274,10 +344,86 @@
         "title": "LiveAnswer",
         "type": "object"
       },
+      "LocationRule": {
+        "description": "Whether phones look for their location while a form is open, as it stands now.",
+        "properties": {
+          "area_id": {
+            "description": "A district, or the state: its rule is that of every district without one",
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "off",
+              "try",
+              "required"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "rule",
+          "change_seq"
+        ],
+        "title": "LocationRule",
+        "type": "object"
+      },
       "Mobile": {
         "description": "Ten digits, without the country code",
         "pattern": "^[0-9]{10}$",
         "type": "string"
+      },
+      "NotCounted": {
+        "description": "No household has this number, as far as this server knows.",
+        "properties": {
+          "checks_left": {
+            "description": "Questions that this member still has today",
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "counted": {
+            "const": false,
+            "title": "Counted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counted",
+          "checks_left"
+        ],
+        "title": "NotCounted",
+        "type": "object"
+      },
+      "NumberQuestion": {
+        "additionalProperties": false,
+        "description": "The number that a family gave, before the family is entered.",
+        "properties": {
+          "check_id": {
+            "description": "Made by the phone for this one question. Sent again with the same number, it is the same question and is not counted again",
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string"
+          },
+          "mobile": {
+            "description": "Ten digits, without the country code",
+            "pattern": "^[0-9]{10}$",
+            "title": "Mobile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_id",
+          "mobile"
+        ],
+        "title": "NumberQuestion",
+        "type": "object"
       },
       "OtpRequest": {
         "additionalProperties": false,
@@ -401,6 +547,207 @@
           "model"
         ],
         "title": "OtpVerification",
+        "type": "object"
+      },
+      "Place": {
+        "description": "A place as it is now. The four other IDs are what it lies in, and never change.",
+        "properties": {
+          "changed_in": {
+            "title": "Changed In",
+            "type": "integer"
+          },
+          "district_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District Id"
+          },
+          "hobli_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hobli Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "state",
+              "district",
+              "taluk",
+              "hobli",
+              "village",
+              "ward"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_kn": {
+            "title": "Name Kn",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nearest of them. None for the state",
+            "title": "Parent Id"
+          },
+          "status": {
+            "description": "A retired place is not offered any more. Its name stays, for earlier records",
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "taluk_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taluk Id"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "parent_id",
+          "district_id",
+          "taluk_id",
+          "hobli_id",
+          "name_kn",
+          "name_en",
+          "status",
+          "changed_in"
+        ],
+        "title": "Place",
+        "type": "object"
+      },
+      "PlaceAlias": {
+        "description": "Another name by which a place is found. It is never shown.",
+        "properties": {
+          "alias": {
+            "title": "Alias",
+            "type": "string"
+          },
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "changed_in": {
+            "title": "Changed In",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "area_id",
+          "alias",
+          "status",
+          "changed_in"
+        ],
+        "title": "PlaceAlias",
+        "type": "object"
+      },
+      "PlaceChanges": {
+        "description": "One page of what changed. A phone puts the pages aside and applies them all at once.",
+        "properties": {
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceAlias"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "areas": {
+            "description": "In the order of their changes, so a place can come before the one it lies in. One that changed between two pages comes twice: the later one counts",
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "list_id": {
+            "title": "List Id",
+            "type": "string"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `after` for the next page",
+            "title": "Next After"
+          },
+          "version": {
+            "description": "What the phone has once all pages are applied. The number on the last page counts: a load between two pages raises it",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "list_id",
+          "version",
+          "has_more",
+          "next_after",
+          "areas",
+          "aliases"
+        ],
+        "title": "PlaceChanges",
         "type": "object"
       },
       "ReadyAnswer": {
@@ -1030,9 +1377,203 @@
         ]
       }
     },
+    "/v1/households/already-counted": {
+      "post": {
+        "description": "Whether a family with this number is counted already: yes or no, a taluk and a date.",
+        "operationId": "already_counted",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CountedAlready"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotCounted"
+                    }
+                  ],
+                  "title": "Response Already Counted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The number does not have ten digits"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The ID was sent with another number"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The member has no question left today"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The database is out of reach"
+          }
+        },
+        "summary": "Already Counted",
+        "tags": [
+          "households"
+        ]
+      }
+    },
     "/v1/reference/forms": {
       "get": {
-        "description": "The form versions that changed after a marker, so that a phone asks for no more than that.",
+        "description": "The form versions and location rules that changed after a marker.",
         "operationId": "form_versions",
         "parameters": [
           {
@@ -1212,6 +1753,233 @@
           }
         },
         "summary": "Form Versions",
+        "tags": [
+          "reference"
+        ]
+      }
+    },
+    "/v1/reference/places": {
+      "get": {
+        "description": "The places and other names that changed, so that a phone asks for no more than that.",
+        "operationId": "changed_places",
+        "parameters": [
+          {
+            "description": "The list that the phone has",
+            "in": "query",
+            "name": "list_id",
+            "required": true,
+            "schema": {
+              "description": "The list that the phone has",
+              "title": "List Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version of it that the phone has",
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "description": "The version of it that the phone has",
+              "minimum": 0,
+              "title": "Since",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "`next_after` of the page before, on every page but the first",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_after` of the page before, on every page but the first",
+              "title": "After"
+            }
+          },
+          {
+            "description": "Of places and other names together",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of places and other names together",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceChanges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The phone is ahead of this server, or its place in the pages is not one that this server gave. It keeps its list"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This server has another list. The phone keeps its own"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The database is out of reach"
+          }
+        },
+        "summary": "Changed Places",
         "tags": [
           "reference"
         ]

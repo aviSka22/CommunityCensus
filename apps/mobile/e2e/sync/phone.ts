@@ -1,15 +1,23 @@
 /** The phone that the flows of the sending run on, and the app on it. */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import path from 'node:path';
 
-import { adb, followLog, openAddress, screenNow, selfCheckPage, shell, type Log } from '../adb.ts';
+import {
+  adb,
+  airplaneMode,
+  followLog,
+  openAddress,
+  phoneSaid,
+  screenNow,
+  shell,
+  type Log,
+  type Reader,
+} from '../adb.ts';
 import { closeApp, restartPhone } from '../form/phone.ts';
 import { middleOf, type Spot } from '../form/said.ts';
 
 import { readOnPhone, type OnPhone } from './holdings.ts';
 
-const AIRPLANE = path.join(import.meta.dirname, '../../../../tools/phone/airplane');
 const XCRUN = process.env['XCRUN'] ?? 'xcrun';
 /** Of a page that opens, with the app that may have to start for it. */
 const PATIENCE_MS = Number(process.env['SYNC_PATIENCE_MS'] ?? 90_000);
@@ -36,14 +44,13 @@ export function android(port: number): Phone {
       await restartPhone();
       reverse();
     },
-    network: (isOn) =>
-      void execFileSync(AIRPLANE, [isOn ? 'off' : 'on'], { stdio: 'inherit', timeout: 60_000 }),
+    network: (isOn) => airplaneMode(!isOn),
     picture: (file) => writeFileSync(file, adb(['exec-out', 'screencap', '-p'])),
   };
 }
 
 /** The simulator of this name. It shares this machine's own "localhost". */
-export function iPhone(device: string): Phone {
+export function iPhone(device: string, authority: string): Phone {
   const simctl = (verb: string, ...given: readonly string[]) =>
     execFileSync(XCRUN, ['simctl', verb, device, ...given], { timeout: 600_000 });
   return {
@@ -52,6 +59,9 @@ export function iPhone(device: string): Phone {
       simctl('shutdown');
       simctl('boot');
       simctl('bootstatus', '-b');
+      // `clearKeychain` resets the key store, and it seems with it the authorities that the
+      // simulator was given: it reached the server until it started anew, and then no more.
+      simctl('keychain', 'add-root-cert', authority);
       return Promise.resolve();
     },
     network: () => undefined,
@@ -78,21 +88,20 @@ export async function withApp<T>(appId: string, act: (app: App) => Promise<T>): 
 }
 
 function opened(appId: string, log: Log): App {
-  async function selfCheck<Said>(
-    query: string,
-    read: (words: readonly string[]) => Said | null,
-  ): Promise<Said> {
-    const link = `${appId}://${selfCheckPage(query)}`;
-    const said = await log.after(() => openAddress(link, appId), read, PATIENCE_MS);
-    if (said === null) throw new Error(`self-check did not show. The log says:\n${log.recent()}`);
+  async function selfCheck<Said>(query: string, reader: () => Reader<Said>): Promise<Said> {
+    const said = await log.open(`${appId}://self-check${query}`, appId, reader, PATIENCE_MS);
+    if (said === null) throw new Error(`self-check did not show. The log says:\n${phoneSaid()}`);
     return said;
   }
   return {
-    holdings: () => selfCheck('', readOnPhone()),
+    holdings: () => selfCheck('', readOnPhone),
 
     async enter() {
-      const entered = await selfCheck('do=enter-households&', ([mark, line, ...value]) =>
-        mark === 'check' && line === 'records-entered' ? value.join(' ') : null,
+      const entered = await selfCheck(
+        '?do=enter-households',
+        () =>
+          ([mark, line, ...value]) =>
+            mark === 'check' && line === 'records-entered' ? value.join(' ') : null,
       );
       if (entered !== '20 of 20') throw new Error(`only ${entered} households were entered`);
     },

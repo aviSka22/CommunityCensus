@@ -10,6 +10,7 @@ SCRIPT = Path(__file__).with_name("network-flows")
 
 # The played phone keeps its aeroplane mode and the moment of the change in files. What its app
 # shows follows the mode after `slow` seconds. `version` 24 obeys root only, as the real one does.
+# Nobody can read its screen while Maestro's helper runs.
 ADB = """#!/usr/bin/env bash
 cd "$PLAYED" || exit 1
 echo "$*" >>calls
@@ -21,7 +22,7 @@ case "$*" in
   *"su root am broadcast"*"state true"*) change on && echo "Broadcast completed: result=0" ;;
   *"su root am broadcast"*"state false"*) change off && echo "Broadcast completed: result=0" ;;
   *"uiautomator dump"*)
-    [[ -e deaf ]] && exit 1
+    [[ -e deaf || -e helper ]] && exit 1
     shown=$(cat mode)
     if (($(date +%s) - $(cat changed) < $(cat slow))); then
       if [[ "$shown" == on ]]; then shown=off; else shown=on; fi
@@ -32,6 +33,8 @@ case "$*" in
     else
       echo '<node text="Network: on: ok" resource-id="check-network"/>' >window
     fi ;;
+  *"pm list packages dev.mobile.maestro") printf 'package:%s\\r\\n' dev.mobile.maestro{,.test} ;;
+  *"am force-stop dev.mobile.maestro"*) rm -f helper ;;
   *"rm -f"*) rm -f window ;;
   *cat*) cat window ;;
 esac
@@ -43,7 +46,9 @@ def play(folder: Path, *, version: int, slow: int) -> subprocess.CompletedProces
     programs = folder / "programs"
     programs.mkdir()
     (programs / "adb").write_text(ADB, "utf-8")
-    (programs / "maestro").write_text('#!/bin/sh\necho "$*" >>"$PLAYED/flows"\n', "utf-8")
+    (programs / "maestro").write_text(
+        '#!/bin/sh\ntouch "$PLAYED/helper"\necho "$*" >>"$PLAYED/flows"\n', "utf-8"
+    )
     for program in programs.iterdir():
         program.chmod(0o755)
     for name, value in (("version", version), ("slow", slow), ("mode", "off"), ("changed", 0)):

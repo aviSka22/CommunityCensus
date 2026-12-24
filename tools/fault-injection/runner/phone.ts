@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 
 import type { Auth } from '@/services/auth/auth';
-import type { Answers, Draft, FinalAnswers, Receipt, Saved } from '@/services/record-store/types';
+import { finalLocation } from '@/services/location/service';
+import type {
+  Answers,
+  Draft,
+  FinalAnswers,
+  Receipt,
+  RecordContent,
+  Saved,
+  YesOrNo,
+} from '@/services/record-store/types';
 import type { AfterBatches } from '@/services/sync/engine';
 import type { Run } from '@/services/sync/sender';
 import { TestClock } from '@/services/sync/testing';
@@ -13,6 +22,7 @@ import { Killed, PhoneFolder } from '@/storage/node/phone';
 import { throughNetwork, type Exchange, type NetworkFault, type Passed } from '../transport-faults';
 
 import { APP, openApp, type App } from './app';
+import { enrolIn } from './enrol';
 import { filesOf, householdsIn, mustAgree, type Rows } from './files';
 import type { Household } from './households';
 import { register, type OnPhone } from './register';
@@ -87,6 +97,27 @@ interface Here {
 
 /** What the app is built with, where it is not as in every other test. */
 type OfItsOwn = Partial<Pick<TestPhone, 'build' | 'trusts' | 'checkIn'>>;
+
+/**
+ * What the form knows at Save of where a family was met. At home it is in turn that nobody looked,
+ * that nothing was found under Required, and a reading. Somewhere else nobody ever looks.
+ */
+function located(
+  atHome: YesOrNo,
+  turn: number,
+  at: string,
+): Pick<FinalAnswers, 'location' | 'flags'> {
+  if (atHome === 'no') return { location: { reason: 'met_elsewhere' }, flags: [] };
+  const found = { lat_ud: 12_971_601 + turn, lon_ud: 77_594_603 - turn, accuracy_m: turn, at };
+  switch (turn % 3) {
+    case 0:
+      return { location: { reason: 'rule_off' }, flags: [] };
+    case 1:
+      return { location: { reason: 'no_signal_indoors' }, flags: ['location_missing'] };
+    default:
+      return { location: found, flags: [] };
+  }
+}
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -321,10 +352,19 @@ export class TestPhone {
       }
       await store.putPlace(recordId, place);
       const consent = { at, notice_version: 1 };
-      const location = { reason: 'rule_off' } as const;
-      const final = { answers, persons: {}, consent, flags: [], location, atHome };
-      await this.saveDraft(recordId, final);
+      const where = located(atHome, this.saved.length, at);
+      await this.saveDraft(recordId, { answers, persons: {}, consent, ...where, atHome });
     }
+  }
+
+  /** A family of `tools/synthetic/`, through the pages of the form. Gives what the bytes say. */
+  async enrol(family: string): Promise<RecordContent> {
+    const { memberId, store } = this.app;
+    const said = await enrolIn(store, family);
+    const kept = await store.readRevision(said.record_id, 1);
+    assert.ok(kept);
+    this.#of(memberId).promised.set(said.record_id, new Map([[1, kept.hash]]));
+    return said;
   }
 
   /** What Save says is kept, this phone holds the app to. */
@@ -345,13 +385,16 @@ export class TestPhone {
   }
 
   saveChange({ recordId, ...said }: Draft, answers: Answers): Promise<Saved> {
+    const atHome = said.atHome ?? 'yes';
+    // As the first Save had it: nobody looks a second time (S15).
+    const where = finalLocation({ atHome, location: said.location });
+    assert.ok(where);
     return this.saveDraft(recordId, {
       answers: { ...said.answers, ...answers },
       persons: {},
       consent: { at: said.consentAt ?? '', notice_version: 1 },
-      location: { reason: 'rule_off' },
-      flags: [],
-      atHome: said.atHome ?? 'yes',
+      ...where,
+      atHome,
     });
   }
 

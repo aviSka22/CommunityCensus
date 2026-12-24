@@ -7,9 +7,10 @@ import {
   type HardProblem,
   type SoftProblem,
 } from '@/services/form-engine';
+import { placeOf } from '@/services/places/place';
 
 import { pageOf, PAGES, stepOfPage, type Page } from './pages';
-import type { CollectionState, Lookups, QuestionAt } from './types';
+import type { CollectionState, QuestionAt } from './types';
 
 /** The two answers of the visit that are to no question of the form, as `look` names them. */
 export const AT_HOME = 'at_home';
@@ -19,7 +20,10 @@ export const PLACE = 'place';
 export const isRefused = ({ definition, answers }: CollectionState): boolean =>
   definition !== null && answers[definition.consent.count_question] === 'no';
 
-const missing = (question: string, words: TextKey): HardProblem => ({
+export const missing = (
+  question: string,
+  words: TextKey = 'check.hard.mandatory_missing',
+): HardProblem => ({
   kind: 'hard',
   code: 'mandatory_missing',
   question,
@@ -28,18 +32,14 @@ const missing = (question: string, words: TextKey): HardProblem => ({
 });
 
 /** What keeps the member on a page, in the order of its questions. */
-export function problemsOn(
-  page: Page,
-  state: CollectionState,
-  { isOnThisPhone }: Lookups,
-): readonly HardProblem[] {
+export function problemsOn(page: Page, state: CollectionState): readonly HardProblem[] {
   const { definition, today, atHome, place } = state;
   if (page === 'meeting') {
-    return atHome === null ? [missing(AT_HOME, 'check.hard.mandatory_missing')] : [];
+    return atHome === null ? [missing(AT_HOME)] : [];
   }
-  if (page === 'place') return place === null ? [missing(PLACE, 'place.missing')] : [];
+  if (page === 'place') return placeOf(place) === null ? [missing(PLACE, 'place.missing')] : [];
   if (definition === null || (page === 'consent' && isRefused(state))) return [];
-  const { hard } = checkStep(definition, state, today, stepOfPage(page), isOnThisPhone);
+  const { hard } = checkStep(definition, state, today, stepOfPage(page));
   const isHere = ({ question }: HardProblem) =>
     definition.questions.some((one) => one.code === question && pageOf(one) === page);
   return hard.filter(isHere);
@@ -74,13 +74,13 @@ export function neighbours(
 }
 
 /** What may be right and is worth a second look: the part that was passed, and what is to be asked. */
-export function softIn(
-  state: CollectionState,
-  { isOnThisPhone }: Lookups,
-): { readonly passed: readonly SoftProblem[]; readonly toAsk: readonly SoftProblem[] } {
-  const { definition, today } = state;
+export function softIn(state: CollectionState): {
+  readonly passed: readonly SoftProblem[];
+  readonly toAsk: readonly SoftProblem[];
+} {
+  const { definition, today, mobileOnPhone } = state;
   if (definition === null) return { passed: [], toAsk: [] };
-  const { soft } = checkAll(definition, state, today, isOnThisPhone);
+  const { soft } = checkAll(definition, state, today, (mobile) => mobile === mobileOnPhone);
   const toAsk = notPassed(soft, state.passed);
   return { passed: soft.filter((problem) => !toAsk.includes(problem)), toAsk };
 }

@@ -1,0 +1,13 @@
+# The newest household on this phone was given on version FORM of the form.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: self-check
+- scrollUntilVisible:
+    element:
+      id: 'check-records-newest-form'
+      text: '.*: ${FORM}'
+    direction: DOWN
+    timeout: 60000

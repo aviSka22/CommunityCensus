@@ -1,0 +1,8 @@
+# The form that has opened is the one of NAME, and the question for the name is in sight at once.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'field-head_name'
+      text: ${NAME}
+    timeout: 10000

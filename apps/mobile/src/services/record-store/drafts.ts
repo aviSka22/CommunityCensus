@@ -1,10 +1,20 @@
 import type { Random } from '@/storage/ports';
 
 import { addDraft, atBeginningOf, draftIn, draftsIn, writeDraft } from './draft-rows';
+import { keyDraft } from './household-keys';
 import { move } from './moves';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
-import type { Answer, Draft, DraftContent, Place, Position, YesOrNo } from './types';
+import type {
+  Answer,
+  Draft,
+  DraftContent,
+  DraftLocation,
+  OnlineCheck,
+  Place,
+  Position,
+  YesOrNo,
+} from './types';
 
 /** The unfinished forms. Save closes one (`save.ts`), and `draft-erase.ts` has the other ways out. */
 export interface Drafts {
@@ -21,7 +31,15 @@ export interface Drafts {
     update: (content: DraftContent) => DraftContent,
     at?: Position,
   ): Promise<void>;
-  putPlace(draftId: string, place: Place): Promise<void>;
+  /** Null takes it away: another one is only half chosen. */
+  putPlace(draftId: string, place: Place | null): Promise<void>;
+  /**
+   * What the phone has found so far. Nobody has worked on the form with it, so the form is as old
+   * as before. A file that could not be changed yet has no place for it.
+   */
+  putLocation(draftId: string, location: DraftLocation | null): Promise<void>;
+  /** What the server said of the number. It is with this as with the location. */
+  putOnlineCheck(draftId: string, check: OnlineCheck): Promise<void>;
   /**
    * The page that the form goes to, at its beginning, and the two things that it notes and that are
    * no answers to its questions.
@@ -49,15 +67,23 @@ function standing(draft: Draft): Draft {
   return isThere ? draft : { ...draft, position: atBeginningOf(page) };
 }
 
+/** For what the phone writes in it by itself. */
+const asBefore = ({ updatedAt }: Draft): string => updatedAt;
+
 export function createDrafts({ member, now, write, tell }: StoreTools, random: Random): Drafts {
   const { database, structure } = member;
 
-  async function changeDraft(draftId: string, change: (draft: Draft) => Draft): Promise<void> {
+  async function changeDraft(
+    draftId: string,
+    change: (draft: Draft) => Draft,
+    changedAt: (draft: Draft) => string = now,
+  ): Promise<void> {
     await write(async (transaction) => {
       const draft = await draftIn(transaction, draftId);
       if (draft === null) throw new RecordStoreError('not_there');
-      const changed = { ...standing(change(draft)), updatedAt: now() };
+      const changed = { ...standing(change(draft)), updatedAt: changedAt(draft) };
       await writeDraft(transaction, structure, changed);
+      await keyDraft(transaction, structure, draft, changed);
     });
     tell('drafts');
   }
@@ -76,6 +102,8 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
         persons: [],
         atHome: null,
         place: null,
+        location: null,
+        onlineCheck: null,
         consentAt: null,
         createdAt: at,
         updatedAt: at,
@@ -107,6 +135,10 @@ export function createDrafts({ member, now, write, tell }: StoreTools, random: R
         position: at ?? draft.position,
       })),
     putPlace: (draftId, place) => changeDraft(draftId, (draft) => ({ ...draft, place })),
+    putLocation: (draftId, location) =>
+      changeDraft(draftId, (draft) => ({ ...draft, location }), asBefore),
+    putOnlineCheck: (draftId, onlineCheck) =>
+      changeDraft(draftId, (draft) => ({ ...draft, onlineCheck }), asBefore),
     putProgress: (draftId, { step, ...noted }) =>
       changeDraft(draftId, (draft) => ({
         ...draft,

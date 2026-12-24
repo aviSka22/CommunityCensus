@@ -1,20 +1,14 @@
-"""The form versions that a phone has not seen yet."""
+"""The form versions and location rules that a phone has not seen yet."""
 
+import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import Query, Request
-from pydantic import (
-    AwareDatetime,
-    BaseModel,
-    Field,
-    ValidationError,
-    ValidatorFunctionWrapHandler,
-    WrapValidator,
-)
+from pydantic import AwareDatetime, BaseModel, Field
 
-from app.core.errors import ApiError, ErrorResponse
-from app.core.routes import Db, declare, gated_router
+from app.core.errors import ErrorResponse
+from app.core.routes import OR_BAD_MARKER, Db, declare, gated_router
 from app.core.settings import KEYS
 from app.modules.forms.versions import changes_since
 
@@ -23,19 +17,10 @@ router = gated_router("/reference", "reference")
 _PAGE = KEYS["forms_page_size"]
 
 
-def _or_bad_marker(value: Any, as_number: ValidatorFunctionWrapHandler) -> int:  # noqa: ANN401
-    """The phone starts again from 0 on this code, whatever was wrong with the number."""
-    try:
-        marker: int = as_number(value)
-    except ValidationError:
-        raise ApiError("bad_marker") from None
-    return marker
-
-
 type Marker = Annotated[
     int,
     Field(ge=0),
-    WrapValidator(_or_bad_marker),
+    OR_BAD_MARKER,
     Query(description="The marker of the last answer that the phone has stored whole"),
 ]
 
@@ -55,8 +40,18 @@ class FormVersion(BaseModel):
     definition_text: str = Field(description="The file, byte for byte")
 
 
+class LocationRule(BaseModel):
+    """Whether phones look for their location while a form is open, as it stands now."""
+
+    area_id: uuid.UUID = Field(
+        description="A district, or the state: its rule is that of every district without one"
+    )
+    rule: Literal["off", "try", "required"]
+    change_seq: int
+
+
 class FormChanges(BaseModel):
-    """The versions that changed, in the order of their changes, each once."""
+    """What changed, in the order of the changes, each once."""
 
     marker: int = Field(description="Send it as `since` once this page is stored")
     has_more: bool
@@ -65,6 +60,7 @@ class FormChanges(BaseModel):
         "that learns that it does begins again from 0"
     )
     versions: list[FormVersion]
+    location_rules: list[LocationRule]
 
 
 def _whole_second(moment: datetime) -> datetime:
@@ -91,7 +87,7 @@ def form_versions(
     since: Marker = 0,
     limit: Annotated[int | None, Query(ge=_PAGE.least, le=_PAGE.most)] = None,
 ) -> FormChanges:
-    """The form versions that changed after a marker, so that a phone asks for no more than that."""
+    """The form versions and location rules that changed after a marker."""
     most = limit or request.app.state.config_table.integer(_PAGE.name)
     changes = changes_since(db, request.state.caller.member_id, since, most)
     return FormChanges(
@@ -108,5 +104,9 @@ def form_versions(
                 definition_text=version.definition_text,
             )
             for version in changes.versions
+        ],
+        location_rules=[
+            LocationRule(area_id=rule.area_id, rule=rule.rule, change_seq=rule.change_seq)
+            for rule in changes.location_rules
         ],
     )
