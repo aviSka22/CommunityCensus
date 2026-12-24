@@ -140,6 +140,7 @@ function answer(which) {
   phone.layer = 0;
   if (which === 'spoil') draft.rest += 1;
   else draft.answers[draft.question] = which;
+  if (fault === 'one more answer changes') draft.rest = which === 'other' ? 1 : 0;
   draft.written += 1;
 }
 

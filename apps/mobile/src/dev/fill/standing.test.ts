@@ -19,6 +19,8 @@ describe('a short hash', () => {
     const long = 'a'.repeat(3000);
     const changed = [0, 1, 1500, 2999].map((at) => `${long.slice(0, at)}b${long.slice(at + 1)}`);
     expect(new Set([long, ...changed, `${long}a`, '', 'ab', 'ba'].map(shortHash)).size).toBe(9);
+    // The first letter of four scripts of India. Their codes differ only in the upper half.
+    expect(new Set(['অ', 'અ', 'அ', 'ಅ'].map(shortHash)).size).toBe(4);
   });
 });
 

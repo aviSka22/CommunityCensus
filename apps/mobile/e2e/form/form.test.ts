@@ -773,6 +773,11 @@ describe('the driver, with a phone that is played', () => {
     ['discard', 'the other one is changed', /FAILED: unfinished: draft-1 .*; not draft-1 /],
     ['discard', 'the last one stays', /FAILED: 0 held, 0 verified, drafts: household; not 0/],
     ['kill-each-step', 'nothing is written in peace', /FAILED: consent_contact took no other/],
+    [
+      'kill-each-step',
+      'one more answer changes',
+      /FAILED: the form opened at "consent [^"]*", and not at "[^"]*"$/m,
+    ],
     ['kill-each-step', 'the form was not all there', /FAILED: the form opened at "consent /],
     ['kill-each-step', 'its question is out of sight', /FAILED: "field-consent_contact" was not/],
     ['kill-each-step', 'a kill takes an answer', /FAILED: the form opened at "place place - /],

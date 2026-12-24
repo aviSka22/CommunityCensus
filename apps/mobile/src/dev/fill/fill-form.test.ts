@@ -63,8 +63,8 @@ describe('the form that is filled for the flows', () => {
     expect(await again(4)).toBe('kept');
     expect(await again(5)).toBe('other');
     const { store } = await appOn(phone);
-    const [{ recordId, answers, persons } = { recordId: '', answers: {}, persons: [] }] =
-      await store.listDrafts();
+    const [draft] = await store.listDrafts();
+    const { recordId = '', answers = {}, persons = [], place = null } = draft ?? {};
     /** One answer of this draft is gone: of the household, or of the head. */
     const without = (code: string) =>
       store.updateDraft(recordId, () => ({
@@ -79,6 +79,11 @@ describe('the form that is filled for the flows', () => {
     }
     await store.updateDraft(recordId, () => ({ answers, persons }));
     expect(await again(4)).toBe('kept');
+    // The same family in another village of the list is another household.
+    const elsewhere = givenHousehold(19).place;
+    expect(elsewhere.village_id).not.toBe(place?.village_id);
+    await store.updateDraft(recordId, () => ({ answers, persons, place: elsewhere }));
+    expect(await again(4)).toBe('other');
   });
 
   it('takes a family of five, and saves what each of them answered', async () => {
@@ -121,15 +126,17 @@ describe('the form that is filled for the flows', () => {
 
   it('answers one question last, and the form opens there again', async () => {
     const five = family('family-of-five');
-    for (const [until, at, person] of [
-      ['household', 'head_name', undefined],
-      ['members', 'marital_status', 4],
-      ['review', 'ration_card', undefined],
-      ['review', 'education', 4],
+    // A line of Review leads to the page that asks, and the form opens at Review again.
+    for (const [until, at, person, shown] of [
+      ['household', 'head_name', undefined, 'household'],
+      ['members', 'marital_status', 4, 'members'],
+      ['review', 'ration_card', undefined, 'household'],
+      ['review', 'education', 4, 'members'],
     ] as const) {
       const phone = new PhoneFolder();
       const { store, flow, places } = await appWithVillages(phone);
       expect(await fillForm(flow, places, five, { until, at })).toBe('filled');
+      expect(flow.state()).toMatchObject({ page: shown, isChanging: until === 'review' });
       const [draft] = await store.listDrafts();
       const id = person === undefined ? null : (draft?.persons[person]?.id ?? 'nobody');
       expect(draft?.position).toEqual({ page: until, person: id, code: at });
