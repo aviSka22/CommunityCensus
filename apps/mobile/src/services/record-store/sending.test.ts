@@ -400,12 +400,20 @@ it('knows what a receipt is checked against, and the epoch that the phone goes b
   const { store, member, first } = await phoneWith(1);
   const change = await saveChange(member, first.recordId);
   const revisions = [first, change].map(({ rev, hash }) => ({ rev, hash }));
-  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ledgerEpoch: 1 });
+  expect(await store.sending.known(first.recordId)).toEqual({
+    revisions,
+    ledgerEpoch: 1,
+    floors: {},
+  });
   await member.database.write((transaction) =>
-    transaction.run("INSERT INTO phone_status (key, value) VALUES ('ledger_epoch', '3')"),
+    transaction.run(
+      `INSERT INTO phone_status (key, value)
+       VALUES ('ledger_epoch', '3'), ('epoch_floors', '{"2":700,"3":900}')`,
+    ),
   );
-  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ledgerEpoch: 3 });
-  expect(await store.sending.known('none')).toEqual({ revisions: [], ledgerEpoch: 3 });
+  const known = { ledgerEpoch: 3, floors: { '2': 700, '3': 900 } };
+  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ...known });
+  expect(await store.sending.known('none')).toEqual({ revisions: [], ...known });
 });
 
 it('tells after a request what waits now, and how a run ended', async () => {

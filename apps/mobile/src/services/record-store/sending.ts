@@ -1,17 +1,22 @@
+import type { Transaction } from '@/storage/database';
 import type { SendableFile } from '@/storage/lending';
 import type { Sha256 } from '@/storage/ports';
 
 import { anHourAfter, createAttempts, type Failure } from './attempts';
 import { hashOf } from './hash';
 import type { InFlight } from './in-flight';
+import { ledgerIn, type KnownLedger } from './known-ledger';
 import { applyMove } from './moves';
-import { readStatus, writeStatus } from './phone-status';
+import { writeStatus } from './phone-status';
 import type { StoreTools } from './tools';
 import type { Revision, RevisionHash, VerifiedReceipt } from './types';
 
 export type { Failure } from './attempts';
 
-/** A household on its way: its newest revision, in the very bytes of Save. */
+/**
+ * A household on its way: its newest revision, in the very bytes of Save. Of one that the server has
+ * lost, the revision that it had.
+ */
 export type Outgoing = Pick<Revision, 'recordId' | 'rev' | 'hash' | 'bytes'>;
 
 /** What a request may hold beside a number of households, and what it leaves out. */
@@ -64,10 +69,7 @@ export interface Sending {
   /** Whether a household is in a request, and when it is in none any more. */
   readonly inFlight: Pick<InFlight, 'has' | 'ids' | 'whenSettled'>;
   /** What a receipt for the household is checked against. */
-  known(recordId: string): Promise<{
-    readonly revisions: readonly RevisionHash[];
-    readonly ledgerEpoch: number;
-  }>;
+  known(recordId: string): Promise<KnownLedger & { readonly revisions: readonly RevisionHash[] }>;
   /** The one way out of Saved: the receipt and the new state together, or neither. */
   keep(receipt: VerifiedReceipt, taken: Taken): Promise<void>;
   /** The households stay Saved. Only the attempt is written down. */
@@ -106,14 +108,33 @@ const WAITS = `record.state = 'saved'
 const BEFORE_ITS_HOUR = `record.stuck = 1 AND EXISTS (SELECT 1 FROM sync_attempt
   WHERE sync_attempt.record_id = record.id AND next_attempt_at > ? AND next_attempt_at <= ?)`;
 
+/** The first structure that says which revision goes again of a household that the server has lost. */
+const WITH_RESEND = 7;
+/** Below it, one that is Saved and was received before is always one of those. */
+const goesAgain = (structure: number) => (structure < WITH_RESEND ? 'received_rev' : 'resend_rev');
+
 /** What waits, and how large each one is: SQLite knows that without reading the bytes. */
-const waiting = (where: string) => `SELECT record.id AS recordId, record.latest_rev AS rev,
-    length(revision.bytes) AS size
-  FROM record JOIN revision
-    ON revision.record_id = record.id AND revision.rev = record.latest_rev
+const waiting = (structure: number, where: string) => `SELECT record.id AS recordId,
+    revision.rev AS rev, length(revision.bytes) AS size
+  FROM record JOIN revision ON revision.record_id = record.id
+    AND revision.rev = coalesce(record.${goesAgain(structure)}, record.latest_rev)
   WHERE ${where} ORDER BY record.first_saved_at, record.rowid LIMIT ?`;
 const REVISION =
   'SELECT record_id AS recordId, rev, hash, bytes FROM revision WHERE record_id = ? AND rev = ?';
+
+/** A server that finds a household after all can answer with the very receipt that stands here. */
+async function standsHere(from: Transaction, receipt: VerifiedReceipt): Promise<boolean> {
+  const same = await from.all(
+    `SELECT 1 FROM receipt WHERE record_id = ? AND ledger_epoch = ? AND ledger_no = ?
+       AND rev = ? AND payload_hash = ?`,
+    receipt.record_id,
+    receipt.ledger_epoch,
+    receipt.ledger_no,
+    receipt.rev,
+    receipt.payload_hash,
+  );
+  return same.length > 0;
+}
 
 interface Waiting {
   readonly recordId: string;
@@ -139,7 +160,7 @@ export function createSending(
   inFlight: InFlight,
   sha256: Sha256,
 ): Sending {
-  const { database } = member;
+  const { database, structure } = member;
   const attempts = createAttempts({ member, now });
 
   const untilItsHour = () => [now(), anHourAfter(now())] as const;
@@ -155,7 +176,7 @@ export function createSending(
         // a household both on its way and open to be changed.
         return await write(async (transaction) => {
           const values = canCount ? [...untilItsHour(), asked] : [asked];
-          const rows = await transaction.all<Waiting>(waiting(where), ...values);
+          const rows = await transaction.all<Waiting>(waiting(structure, where), ...values);
           const outgoing: Outgoing[] = [];
           for (const { recordId, rev } of fitting(rows, most, limits)) {
             outgoing.push(...(await transaction.all<Outgoing>(REVISION, recordId, rev)));
@@ -178,10 +199,7 @@ export function createSending(
         'SELECT rev, hash FROM revision WHERE record_id = ? ORDER BY rev',
         recordId,
       );
-      return {
-        revisions,
-        ledgerEpoch: Number((await readStatus(database, 'ledger_epoch')) ?? 1),
-      };
+      return { revisions, ...(await ledgerIn(database)) };
     },
 
     keep: (receipt, { to, answer, holdReason }) =>
@@ -197,20 +215,23 @@ export function createSending(
         );
         if (record === undefined) throw new Error('A receipt for nothing that is here.');
         await applyMove(transaction, receipt.record_id, to, { kind: 'receipt_verified', receipt });
-        await transaction.run(
-          `INSERT INTO receipt (record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time,
-             key_id, signature, answer, stored_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          receipt.record_id,
-          receipt.rev,
-          receipt.payload_hash,
-          receipt.ledger_no,
-          receipt.ledger_epoch,
-          receipt.server_time,
-          receipt.key_id,
-          receipt.signature,
-          answer,
-          now(),
-        );
+        if (!(await standsHere(transaction, receipt))) {
+          await transaction.run(
+            `INSERT INTO receipt (record_id, rev, payload_hash, ledger_no, ledger_epoch,
+               server_time, key_id, signature, answer, stored_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            receipt.record_id,
+            receipt.rev,
+            receipt.payload_hash,
+            receipt.ledger_no,
+            receipt.ledger_epoch,
+            receipt.server_time,
+            receipt.key_id,
+            receipt.signature,
+            answer,
+            now(),
+          );
+        }
         await transaction.run(
           'UPDATE record SET received_rev = ?, hold_reason = ?, change_not_sent = ? WHERE id = ?',
           receipt.rev,
@@ -218,6 +239,12 @@ export function createSending(
           receipt.rev < record.latestRev ? 1 : 0,
           receipt.record_id,
         );
+        if (structure >= WITH_RESEND) {
+          await transaction.run(
+            'UPDATE record SET resend_rev = NULL WHERE id = ?',
+            receipt.record_id,
+          );
+        }
         await attempts.success(transaction, receipt.record_id, answer);
       }),
 
