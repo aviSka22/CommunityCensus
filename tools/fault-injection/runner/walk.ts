@@ -81,6 +81,8 @@ export class Walk {
   isFull = false;
   /** How often the app was ended by the system. */
   kills = 0;
+  /** Households that were stuck, each time that somebody looked. At the end none is any more. */
+  stuck = 0;
   #life = { isOver: false };
   /** Steps of the app on its storage until it is ended. */
   #left = Infinity;
@@ -181,6 +183,7 @@ export class Walk {
       states.received += found.states.received;
       states.held += found.states.held;
       states.stored += found.stored;
+      this.stuck += found.stuck;
     }
     return states;
   }
@@ -243,6 +246,8 @@ export const ACTS: Acts<typeof KINDS> = {
 async function allIsWell(walk: Walk): Promise<void> {
   const { phone, members } = walk;
   walk.endsAfter(Infinity);
+  // The app may have been ended after the last step.
+  await walk.take(() => Promise.resolve());
   walk.isFull = false;
   phone.network = () => null;
   for (const number of members.keys()) {

@@ -165,6 +165,7 @@ export class TestPhone {
     });
     this.#app = app;
     await app.local.check();
+    this.#mustStillRun(app);
     const { protection } = app.local.state();
     assert.equal(protection, isSetAside ? 'set_aside' : 'open', 'what the first gate says');
     if (isSetAside) await app.local.carryOn();
@@ -241,6 +242,11 @@ export class TestPhone {
     return this.#app;
   }
 
+  /** What was asked of an app ends with it. It does not go on with the one that comes after it. */
+  #mustStillRun(app: App): void {
+    if (app !== this.#app) throw new Killed();
+  }
+
   /** What the app has while it runs and somebody is signed in. */
   get app() {
     const { auth, local, ...others } = this.#running;
@@ -294,13 +300,14 @@ export class TestPhone {
 
   /** Until no run is under way, and none that something has started stands before one. */
   async quiet(): Promise<void> {
-    const { engine } = this.#running;
+    const app = this.#running;
     for (let turns = 0; turns < 10; turns += 1) {
       await turn();
-      if (!engine.status().isRunning) continue;
-      await engine.whenIdle();
+      if (!app.engine.status().isRunning) continue;
+      await app.engine.whenIdle();
       turns = 0;
     }
+    this.#mustStillRun(app);
   }
 
   /** Every answer through the draft and then Save, as the form does it. */
@@ -436,6 +443,7 @@ export class TestPhone {
       received: inState('received'),
       held: inState('held'),
     };
-    return { stored, states };
+    const stuck = files.flatMap((file) => file.records).filter((one) => one['stuck'] === 1).length;
+    return { stored, states, stuck };
   }
 }
