@@ -5,7 +5,7 @@ import { STEPS } from '@/storage/migrations/steps';
 import type { MemberHere } from '@/storage/device-index';
 
 import { MOST, readFile, reportOf, type FileSays, type ReadingFile } from './checkin-report';
-import { FACTS, FakeCheckins, newId, openToCheckIn } from './checkin-testing';
+import { FACTS, FakeCheckins, newId, openToCheckIn, said } from './checkin-testing';
 import type { PhoneEvent } from './events-out';
 
 type App = Awaited<ReturnType<typeof openToCheckIn>>;
@@ -133,6 +133,34 @@ describe('the lists of one report', () => {
     const report = reportFrom(first, second);
     expect(report.events).toEqual([...first.events, ...second.events]);
     expect(refusedFor(report)).toEqual([]);
+  });
+
+  it('tell once of a file that was set aside, however many files are open', async () => {
+    const [current, kept] = [await openToCheckIn(), await openToCheckIn()];
+    const beside = lost(1);
+    const first = await read(current, { beside });
+    const second = await read(kept, { fileNo: 2, before: [first], beside });
+    expect(reportFrom(first, second).events).toEqual(beside);
+  });
+
+  it('name each household that waits for a sign-in, whatever else was said of it, and none that goes again', async () => {
+    const app = await openToCheckIn();
+    const ids: string[] = [];
+    for (let time = 0; time < 3; time += 1) ids.push((await saveAny(app.store)).recordId);
+    await app.send({ isSessionOver: true });
+    const [doubted = '', goesAgain = '', waits = ''] = ids;
+    const words = [said(doubted, 'duplicate', 4001, 'same_family')];
+    await app.hear({ statuses: words, status_marker: { epoch: 1, ledger_no: 4001 } });
+    await set(app, "UPDATE record SET state = 'saved' WHERE id = ?", goesAgain);
+    // The server had lost this one before, and has signed for it anew.
+    await set(
+      app,
+      `INSERT INTO receipt SELECT record_id, rev, payload_hash, ledger_no, 2, server_time, key_id,
+         signature, answer, stored_at FROM receipt WHERE record_id = ?`,
+      waits,
+    );
+    const { held } = await read(app, { heldAfter: '0' });
+    expect(held.map(({ record_id: id }) => id)).toEqual([doubted, waits].sort());
   });
 
   it('name the households that wait for a sign-in in one order, whatever file each is in', async () => {
