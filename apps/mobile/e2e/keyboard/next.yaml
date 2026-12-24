@@ -1,6 +1,6 @@
-# The lowest edge of Next is what a keyboard would cover first. It takes a tap: the form then says
-# what is missing, at the first question that lacks its answer. That one stands above the field with
-# the keyboard.
+# The lowest edge of Next is what a keyboard would cover first. It takes a tap, and the form then
+# says what is wrong. Whether that stands whole in sight, the program that runs this looks itself:
+# for Maestro a line that is cut in half is all there.
 appId: ${APP_ID}
 ---
 - tapOn:

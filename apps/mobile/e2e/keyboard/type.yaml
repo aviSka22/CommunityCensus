@@ -1,0 +1,15 @@
+# Types TEXT into the question CODE of the page that stands there. The keyboard stays open.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'field-${CODE}'
+- inputText: ${TEXT}
+- assertNotVisible:
+    id: 'question-error'
