@@ -45,6 +45,18 @@ export const instructionFor = (signer: Signer, ledger_epoch: number, floor: numb
     instructionText,
   );
 
+/**
+ * The server comes back from a copy that holds its ledger up to here. What it took in after that it
+ * has not any more, and its instruction says so.
+ */
+export function restored(server: FakeServer, upTo: number): ResendInstruction {
+  for (const [recordId, { receipt }] of server.stored) {
+    if (receipt.ledger_no > upTo) server.stored.delete(recordId);
+  }
+  server.epoch += 1;
+  return instructionFor(server.current, server.epoch, upTo);
+}
+
 type Named = Pick<Receipt, 'record_id' | 'payload_hash'>;
 export const heldFor = (signer: Signer, server_time: string, records: readonly Named[]) =>
   signed<NonNullable<CheckinAnswer['held']>>(
