@@ -12,6 +12,9 @@ _STATUS = text("""
     SELECT (SELECT version_num FROM public.alembic_version) AS schema_revision,
            h.epoch AS ledger_epoch, h.last_no AS ledger_head,
            (SELECT max(at) FROM audit_checkpoint) AS last_checkpoint_at,
+           NOT EXISTS (
+               SELECT FROM config WHERE key = 'markers_paused' AND value = 'false'
+           ) AS markers_paused,
            least(
                current_setting('max_connections')::int
                    - current_setting('superuser_reserved_connections')::int

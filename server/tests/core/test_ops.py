@@ -12,9 +12,12 @@ import pytest
 from sqlalchemy import Engine, text
 from tools.synthetic.submissions import append_submissions
 
+from app.core.db import transaction
 from app.core.ops.cli import main
+from app.core.ops.runs import Run
 from app.core.ops.status import read_status
-from app.modules.sync.resend import REASONS, Raised
+from app.modules.sync.pause import WHAT_TO_DO, begin_pause
+from app.modules.sync.resend import LOSS_FOUND_LATE, REASONS, WHEN_FOUND_LATE, Raised
 from migrations.upgrade import known_revisions
 from tests.conftest import STARTING_ENVIRONMENT
 from tests.databases import CensusDatabase
@@ -62,6 +65,26 @@ def test_status_tells_numbers_and_names_the_operator(
     # Every value it told is a number, a time, a code or a yes: nothing of a stored row.
     assert all(isinstance(value, int | str | None) for value in told.values())
     assert not any(str(value) in payload.decode() for value in told.values() if len(str(value)) > 4)
+
+
+def test_status_says_what_to_do_about_a_pause(
+    database: CensusDatabase,
+    engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The numbers stay for a program to read, and the sentence is for a person."""
+
+    def said() -> tuple[bool, bool]:
+        assert run(monkeypatch, "status", DATABASE_URL_APP=database.app) == 0
+        output = capsys.readouterr()
+        return json.loads(output.out)["markers_paused"], f"{WHAT_TO_DO}\n" in output.err
+
+    assert said() == (False, False)
+    with transaction(engine) as db:
+        assert begin_pause(db, epoch=1, by="synthetic")
+    assert said() == (True, True)
+    assert LOSS_FOUND_LATE in WHAT_TO_DO
 
 
 def test_status_gives_the_last_run_of_each_kind(engine: Engine) -> None:
@@ -148,15 +171,35 @@ def test_a_refusal_after_a_restore_is_told_in_a_sentence(
 def test_the_raise_says_why_its_floor_is_lower(
     database: CensusDatabase, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def said(why_lower: str | None) -> dict[str, Any]:
-        raised = Raised(3, 80, datetime.now(UTC), "0123456789abcdef", "synthetic", why_lower)
+    """And as long as phones may still believe an old receipt, when it has to be 0."""
+
+    def said(floor: int, why_lower: str | None) -> tuple[dict[str, Any], bool]:
+        raised = Raised(3, floor, datetime.now(UTC), "0123456789abcdef", "synthetic", why_lower)
         monkeypatch.setattr("app.core.ops.cli.raise_epoch", lambda *_given, **_named: raised)
         words = ("sync", "raise-epoch", "--restore", str(uuid.uuid4()), "--reason", REASONS[0])
         assert run(monkeypatch, *words, DATABASE_URL_APP=database.app, **OFFSITE) == 0
-        return dict(json.loads(capsys.readouterr().out))
+        output = capsys.readouterr()
+        return json.loads(output.out), WHEN_FOUND_LATE in output.err
 
-    assert said(None) == {"ledger_epoch": 3, "floor": 80}
-    assert said("Synthetic") == {"ledger_epoch": 3, "floor": 80, "why_lower": "Synthetic"}
+    assert said(80, None) == ({"ledger_epoch": 3, "floor": 80}, True)
+    lower = {"ledger_epoch": 3, "floor": 80, "why_lower": "Synthetic"}
+    assert said(80, "Synthetic") == (lower, True)
+    assert said(0, "Synthetic") == (lower | {"floor": 0}, False)
+
+
+def test_the_record_of_a_restore_says_what_comes_next(
+    database: CensusDatabase, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Nobody has to remember the fourth reason."""
+    restore = Run("restore", "test", datetime.now(UTC))
+    monkeypatch.setattr("app.core.ops.cli.record_restore", lambda *_given: restore)
+    words = ("sync", "record-restore", "--manifest", "synthetic")
+    assert run(monkeypatch, *words, DATABASE_URL_APP=database.app, **OFFSITE) == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out)["run"] == str(restore.id)
+    assert f"Next: ops/sync/raise-epoch --restore {restore.id}. {WHEN_FOUND_LATE}\n" in output.err
+    assert LOSS_FOUND_LATE in REASONS
+    assert LOSS_FOUND_LATE in WHEN_FOUND_LATE
 
 
 def test_the_nightly_comparison_by_command(

@@ -6,8 +6,18 @@ records, so no phone is told any marker. ``raise-epoch`` ends it, because a new 
 phone send again what it still has.
 """
 
+import logging
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+_logger = logging.getLogger("app.sync")
+
+# For the person who reads of it in the log or in ``ops status``. S30 puts it into the alert.
+WHAT_TO_DO = (
+    "The server lost entries and went on. Stop the API and the worker, make a copy or restore one,"
+    " record it, and run ops/sync/raise-epoch with the reason loss_found_late."
+)
 
 # Many can find the same loss in one moment: whoever holds the row is changing it. And the loss may
 # be told while they look, by a new epoch, after which nothing would take the pause back.
@@ -31,7 +41,11 @@ _END = text("""
 
 def begin_pause(db: Session, *, epoch: int, by: str) -> bool:
     """Whether this call began it. The first one to find a loss also writes it into the audit."""
-    return db.execute(_BEGIN, {"epoch": epoch, "by": by}).one_or_none() is not None
+    if db.execute(_BEGIN, {"epoch": epoch, "by": by}).one_or_none() is None:
+        return False
+    fields = {"ledger_epoch": epoch, "found_by": by, "what_to_do": WHAT_TO_DO}
+    _logger.error("markers_paused", extra={"fields": fields})
+    return True
 
 
 def is_paused(db: Session) -> bool:

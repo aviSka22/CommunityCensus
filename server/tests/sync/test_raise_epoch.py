@@ -31,6 +31,7 @@ from app.modules.sync.markers import NoMarkerError
 from app.modules.sync.pause import begin_pause
 from app.modules.sync.receipts import ReceiptSigner, resend_text
 from app.modules.sync.resend import (
+    LOSS_FOUND_LATE,
     Raised,
     RefusedError,
     keep_pause_outside,
@@ -508,6 +509,33 @@ def test_one_proof_speaks_for_every_loss(sync_world: SyncWorld, copies: Copies) 
     shown_by_a_phone(sync_world, copies, between[-1])
     assert raised(copies, recorded(copies, copies.make())).floor == 0
     assert believed(sync_world, given) == []
+
+
+def test_a_loss_that_is_proved_after_the_raise(sync_world: SyncWorld, copies: Copies) -> None:
+    """Nobody knew of it, so the first floor was too high. One proof is enough to put that right."""
+    first, second = sync_world.senders[:2]
+    given = sends(first, 4)
+    sync_world.lose_after(2)
+    given += sends(second, 3)
+    assert raised(copies, recorded(copies, copies.make())).floor == 5
+    assert len(held(sync_world, given)) == 5
+    assert believed(sync_world, given) == given
+    shown_by_a_phone(sync_world, copies, given[2])
+    assert paused(copies.engine)
+    assert raised(copies, recorded(copies, copies.make())).floor == 0
+    assert believed(sync_world, given) == []
+
+
+def test_a_loss_that_only_a_person_knows_of(sync_world: SyncWorld, copies: Copies) -> None:
+    """No phone has shown it yet. The one who raises the epoch says it."""
+    first, second = sync_world.senders[:2]
+    given = sends(first, 4)
+    sync_world.lose_after(2)
+    given += sends(second, 3)
+    told = raised(copies, recorded(copies, copies.make()), LOSS_FOUND_LATE)
+    assert (told.floor, told.why_lower is None) == (0, False)
+    assert believed(sync_world, given) == []
+    assert sync_world.one("SELECT reason_code FROM resend_instruction") == (LOSS_FOUND_LATE,)
 
 
 def keep_outside(copies: Copies) -> None:

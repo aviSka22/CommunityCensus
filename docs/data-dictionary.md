@@ -767,7 +767,7 @@ Rights: SELECT, INSERT
 | `ledger_epoch` | integer | no | The epoch that began with it: 2 or more, each once only |
 | `floor` | bigint | no | Up to where earlier receipts are still true: the last entry that the restore left, or a lower one (sync-protocol section 5) |
 | `issued_at` | timestamp with time zone | no | |
-| `reason_code` | text | no | `restored_from_copy`, `restored_to_time` or `failover_lost_entries` |
+| `reason_code` | text | no | `restored_from_copy`, `restored_to_time`, `failover_lost_entries`, or `loss_found_late` when the server had lost entries without anybody noticing and went on |
 | `key_id` | text | no | As in `receipt_log`, like the next |
 | `signature` | text | no | Over the text `census-resend-v1` |
 

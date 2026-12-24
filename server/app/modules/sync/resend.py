@@ -42,8 +42,16 @@ from app.modules.sync.pause import end_pause, is_paused
 from app.modules.sync.receipts import ReceiptSigner, ResendInstruction, resend_text
 
 RESTORE = "restore"
-# Why the ledger lost entries.
-REASONS = ("restored_from_copy", "restored_to_time", "failover_lost_entries")
+# Why the ledger lost entries. The last one is for a server that had lost some without anybody
+# noticing, and went on: a person can know that before the server does.
+LOSS_FOUND_LATE = "loss_found_late"
+REASONS = ("restored_from_copy", "restored_to_time", "failover_lost_entries", LOSS_FOUND_LATE)
+# What the commands say of it, so that nobody has to remember it.
+WHEN_FOUND_LATE = (
+    f"The reason is {LOSS_FOUND_LATE}, whatever was restored, if the markers were paused before, or"
+    " if the server had lost entries without anybody noticing and took records since. Phones then"
+    " send again everything that they still have."
+)
 
 # Beside the instructions in the off-site store: the markers were paused in this epoch.
 _PAUSE = re.compile(r"paused-([1-9][0-9]*)\.json")
@@ -206,7 +214,7 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
     last_no = _last_entry_left(db, restore_id, outside.environment, epoch)
     ever = outside.all()
     removed = _removed_by_the_restore(db, outside.environment, ever.instructions)
-    had_lost = is_paused(db) or ever.knows_of_a_loss
+    had_lost = reason == LOSS_FOUND_LATE or is_paused(db) or ever.knows_of_a_loss
     floor, why_lower = _floor(last_no, removed, had_lost=had_lost)
     now = db.execute(text("SELECT clock_timestamp()")).scalar_one().astimezone(UTC)
     raised = outside.signer.resend(

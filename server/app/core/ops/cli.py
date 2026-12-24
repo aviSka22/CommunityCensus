@@ -22,9 +22,16 @@ from app.core.ops.restore import RestoreVerify
 from app.core.ops.runs import Run
 from app.core.ops.status import read_status
 from app.core.settings import ConfigTable
+from app.modules.sync.pause import WHAT_TO_DO
 from app.modules.sync.receipts import ReceiptSigner
 from app.modules.sync.reconcile import last_run, reconcile
-from app.modules.sync.resend import REASONS, RefusedError, raise_epoch, record_restore
+from app.modules.sync.resend import (
+    REASONS,
+    WHEN_FOUND_LATE,
+    RefusedError,
+    raise_epoch,
+    record_restore,
+)
 
 _FAILED = 1
 _REFUSED = 2
@@ -65,7 +72,9 @@ def _tell(run: Run) -> int:
 def _record_restore(asked: argparse.Namespace, settings: CommandSettings, engine: Engine) -> int:
     if settings.offsite_bucket is None:
         return _no_store()
-    return _tell(record_restore(engine, settings, asked.manifest))
+    run = record_restore(engine, settings, asked.manifest)
+    sys.stderr.write(f"Next: ops/sync/raise-epoch --restore {run.id}. {WHEN_FOUND_LATE}\n")
+    return _tell(run)
 
 
 def _raise_epoch(asked: argparse.Namespace, settings: CommandSettings, engine: Engine) -> int:
@@ -77,6 +86,11 @@ def _raise_epoch(asked: argparse.Namespace, settings: CommandSettings, engine: E
     if raised.why_lower is not None:
         told["why_lower"] = raised.why_lower
     sys.stdout.write(json.dumps(told) + "\n")
+    if raised.floor:
+        sys.stderr.write(
+            f"{WHEN_FOUND_LATE} It is not too late for that before the API starts: make a copy,"
+            " record it, and raise the epoch once more.\n"
+        )
     return 0
 
 
@@ -102,6 +116,8 @@ def _tell_last_run(engine: Engine) -> None:
 def _status(_asked: argparse.Namespace, settings: CommandSettings, engine: Engine) -> int:
     status = read_status(engine, pools=settings.db_pool_api + settings.db_pool_worker)
     sys.stdout.write(json.dumps(status, indent=1) + "\n")
+    if status["markers_paused"]:
+        sys.stderr.write(f"{WHAT_TO_DO}\n")
     return 0
 
 
@@ -152,7 +168,7 @@ def _options() -> argparse.ArgumentParser:
         "--restore", required=True, type=uuid.UUID, metavar="ID",
         help="the run that record-restore printed",
     )  # fmt: skip
-    epoch.add_argument("--reason", required=True, choices=REASONS)
+    epoch.add_argument("--reason", required=True, choices=REASONS, help=WHEN_FOUND_LATE)
     epoch.set_defaults(runs="sync_raise_epoch")
     reconciliation = areas.add_parser("reconcile").add_subparsers(dest="what", required=True)
     reconciliation.add_parser(

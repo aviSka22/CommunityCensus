@@ -5,8 +5,12 @@
 #   sudo ops/sync/raise-epoch --restore <run id> --reason <code>
 #
 # The API and the worker are stopped. The run is the one of ops/sync/record-restore, and the
-# reason one of restored_from_copy, restored_to_time and failover_lost_entries. It prints the new
-# epoch, and the floor: the last entry that the restore left, or a lower one, and then it says why.
-# From the environment: as for ops/compose/one-off.
+# reason one of restored_from_copy, restored_to_time, failover_lost_entries and loss_found_late.
+# The last one is given, whatever was restored, if the markers were paused before, or if the server
+# had lost entries without anybody noticing and took records since. Phones then send again
+# everything that they still have.
+#
+# It prints the new epoch, and the floor: the last entry that the restore left, or a lower one, and
+# then it says why. From the environment: as for ops/compose/one-off.
 set -euo pipefail
 exec "$(dirname "${BASH_SOURCE[0]}")/../compose/one-off" --while-stopped ops sync raise-epoch "$@"
