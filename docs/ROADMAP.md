@@ -87,7 +87,7 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | IMPLEMENTED | S07, S11 |
 | [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | IN PROGRESS | S12 |
 | [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | IMPLEMENTED | S10, S12, S13 |
-| [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | PLANNED | S13, S14 |
+| [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | IMPLEMENTED | S13, S14 |
 | [S16](stages/S16-full-sync-engine.md) | The full sync engine | PLANNED | S09, S12, S13 |
 | [S17](stages/S17-checkins-secured-trim-reconciliation.md) | Check-ins, the secured marker, trimming and nightly reconciliation | PLANNED | S03, S10, S13, S14, S15, S16 |
 | [S18](stages/S18-home-my-entries-settings-shell.md) | Home, My entries, sync details and the settings shell | PLANNED | S13, S16, S17 |
