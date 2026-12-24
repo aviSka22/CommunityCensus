@@ -472,7 +472,7 @@ describe('the driver, with a phone that is played', () => {
           FORM_STEP_KILLS: '3',
           FORM_PAUSE_MS: '0',
           // The played phone finds its network at the second look, and hears the second key.
-          FORM_CALL_LOOKS: '8',
+          FORM_CALL_LOOKS: fault === 'a call ends at once' ? '30' : '8',
           GITHUB_STEP_SUMMARY: summary,
         },
       },
@@ -650,7 +650,7 @@ describe('the driver, with a phone that is played', () => {
       inFlight[1],
       'emu gsm call 0123456789',
       'input keyevent KEYCODE_CALL',
-      'input keyevent KEYCODE_HEADSETHOOK',
+      'input keyevent KEYCODE_CALL',
       'input keyevent KEYCODE_HOME',
       'am kill org.example.app',
       'emu gsm cancel 0123456789',
@@ -662,6 +662,23 @@ describe('the driver, with a phone that is played', () => {
       expect.stringMatching(/^input tap /),
     ]);
     expect(started(told, 'answer-discard')).toEqual(['maestro answer-discard discard']);
+  }, 60_000);
+
+  it('is called again where a call was over before anybody saw it taken', () => {
+    const { status, told, summary, stderr } = run(['call-interrupt'], 'a call ends at once');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- call-interrupt \(\d+ s\): a call rang over the form and was answered/,
+    );
+    expect(status).toBe(0);
+    const line = told.filter((one) => /^emu|KEYCODE/.test(one));
+    // The first key of each call comes too early, and no key while nobody calls.
+    const taken = ['input keyevent KEYCODE_CALL', 'input keyevent KEYCODE_CALL'];
+    expect(line).toEqual([
+      ...['emu gsm call 0123456789', ...taken],
+      ...['emu gsm call 0123456789', ...taken],
+      ...['input keyevent KEYCODE_HOME', 'emu gsm cancel 0123456789'],
+    ]);
   }, 60_000);
 
   it('fills the storage while an answer is given, and finds the form as it was', () => {

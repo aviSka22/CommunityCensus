@@ -20,22 +20,31 @@ const telephony = () => `${shell('dumpsys telephony.registry')}`;
 const NO_CALL = 0;
 const RINGING = 1;
 const ANSWERED = 2;
-const isNow = (state: number) => () => {
-  const states = [...telephony().matchAll(/^ *mCallState=(\d)/gm)].map(([, one]) => Number(one));
-  return Math.max(...states) === state;
-};
+const stateNow = () =>
+  Math.max(...[...telephony().matchAll(/^ *mCallState=(\d)/gm)].map(([, one]) => Number(one)));
+const isNow = (state: number) => () => stateNow() === state;
 
-/** Android's service for calls hears of one a little after the radio. A key before that does nothing. */
+/**
+ * Android's service for calls hears of one a little after the radio, and a key before that does
+ * nothing, so the key comes again after so many looks. It is the one that never ends a call: that
+ * of a headset takes one, and hangs up when it comes again.
+ */
 const LOOKS_FOR_A_KEY = 6;
-/** The key that takes a call, and the one on the wire of a headset, which does the same. */
-const TAKES_IT = ['CALL', 'HEADSETHOOK'] as const;
+/** The emulator once ended a call a second after it was taken. Whoever calls then calls again. */
+const CALLS = 3;
 async function takeTheCall() {
   let look = 0;
+  let calls = 1;
   await until('the call is answered', () => {
-    if (isNow(ANSWERED)()) return true;
-    const key = TAKES_IT[(look / LOOKS_FOR_A_KEY) % TAKES_IT.length];
-    if (key !== undefined) input(`keyevent KEYCODE_${key}`);
+    const state = stateNow();
+    if (state === ANSWERED) return true;
+    const isTime = look % LOOKS_FOR_A_KEY === 0;
     look += 1;
+    if (state === RINGING && isTime) input('keyevent KEYCODE_CALL');
+    if (state === NO_CALL && isTime && calls < CALLS) {
+      onTheLine('call');
+      calls += 1;
+    }
     return false;
   }).catch((failure: unknown) => {
     const said = shell("dumpsys telecom | grep -iE 'call|ring|state' | head -40 || true");
