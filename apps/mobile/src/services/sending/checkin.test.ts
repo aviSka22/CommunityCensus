@@ -166,30 +166,37 @@ async function shared({ isWaiting = false } = {}) {
 }
 
 describe('checkin-contents: the report of a member', () => {
-  it('is one row at the server after twenty check-ins, and says what the file holds', async () => {
-    const { phone, server, app } = await ofAnna();
-    for (let time = 0; time < 20; time += 1) {
-      await app.save(1);
-      await app.triggers.syncNow();
-    }
-    expect(server.checkins).toHaveLength(20);
-    expect(census.kept.size).toBe(1);
-    const { report } = [...census.kept.values()][0] ?? {};
-    const receipts = await rowsFor(phone, 'receipt');
-    expect(report).toMatchObject({
-      ...FACTS,
-      ...{ schema_version: 7, byte_format: 1, form_version_in_use: 1, file_no: 1 },
-      counts: { ...(await app.records().countByState()), stuck: 0, change_not_sent: 0 },
-      highest_receipt: { epoch: 1, ledger_no: receipts.at(-1)?.ledger_no },
-      ...{ kept_files: [], events: [], held_listed: [], declined: [], trim_due: [] },
-    });
-    expect(report?.counts.received).toBe(20);
-    expect(report?.highest_receipt?.ledger_no).toBe(1020);
-    // Every one of them had a number of its own, under the one ID of these files.
-    const numbers = server.checkins.map(({ report: one }) => one.report_counter);
-    expect(numbers).toEqual(numbers.map((_, at) => (numbers[0] ?? 0) + at));
-    expect(new Set(server.checkins.map(({ report: one }) => one.file_id)).size).toBe(1);
-  });
+  let going: (Awaited<ReturnType<typeof ofAnna>> & { readonly theirs: FakeCheckins }) | undefined;
+  // Twenty check-ins in four parts. Each goes on where the one before it has ended.
+  it.each([5, 10, 15, 20])(
+    'is one row at the server after %i check-ins, and says what the file holds',
+    async (times) => {
+      going ??= { ...(await ofAnna()), theirs: census };
+      const { phone, server, app, theirs } = going;
+      while (server.checkins.length < times) {
+        await app.save(1);
+        await app.triggers.syncNow();
+      }
+      expect(server.checkins).toHaveLength(times);
+      expect(theirs.kept.size).toBe(1);
+      const { report } = [...theirs.kept.values()][0] ?? {};
+      const receipts = await rowsFor(phone, 'receipt');
+      expect(report).toMatchObject({
+        ...FACTS,
+        ...{ schema_version: 7, byte_format: 1, form_version_in_use: 1, file_no: 1 },
+        counts: { ...(await app.records().countByState()), stuck: 0, change_not_sent: 0 },
+        highest_receipt: { epoch: 1, ledger_no: receipts.at(-1)?.ledger_no },
+        ...{ kept_files: [], events: [], held_listed: [], declined: [], trim_due: [] },
+      });
+      expect(report?.counts.received).toBe(times);
+      expect(report?.highest_receipt?.ledger_no).toBe(1000 + times);
+      // Every one of them had a number of its own, under the one ID of these files.
+      const numbers = server.checkins.map(({ report: one }) => one.report_counter);
+      expect(numbers).toEqual(numbers.map((_, at) => (numbers[0] ?? 0) + at));
+      expect(new Set(server.checkins.map(({ report: one }) => one.file_id)).size).toBe(1);
+      expect(theirs.refused).toEqual([]);
+    },
+  );
 
   it('says of no family who they are, and of those that did not agree only how many', async () => {
     const { server, app } = await ofAnna();
@@ -571,6 +578,18 @@ describe('held-listing: households that wait for a sign-in', () => {
     expect(last(server).held_listed).toHaveLength(3);
   });
 
+  it('are named to nobody on the credential, where the session ends in the check-in itself', async () => {
+    const { phone, server, app } = await held(2);
+    server.checkins.length = 0;
+    // The server refuses the new session as it did the one before.
+    await app.signIn(ANNA);
+    expect(server.checkins.map(({ on, report }) => [on, report.held_listed.length])).toEqual([
+      [HERS, 2],
+      [HER_CREDENTIAL, 0],
+    ]);
+    expect((await statusOf(phone))['held_to_list']).toBe('0');
+  });
+
   it('are named, and the session is used, also where her file opens only after the sign-in', async () => {
     const { phone, server, clock, app } = await held(2);
     end(app);
@@ -687,6 +706,30 @@ describe('kept-file-report: a file that was set aside', () => {
     phone.disk.fault = () => undefined;
     expect(server.checkins).toHaveLength(4);
     expect(await rowsFor(phone, 'record')).toMatchObject([{ id, server_status: 'returned' }]);
+  });
+
+  it('takes no part of an answer for which it was not asked, and loses no word by that', async () => {
+    const { phone, server, clock, app, key, kept } = await withKept();
+    end(app);
+    phone.keys.set(KEY, key);
+    const next = await openSendingApp({ phone, server, clock, checkin });
+    expect(server.stored.size).toBe(7);
+    census.say(ANNA, kept[0] ?? '', 'returned', 'incomplete');
+    // Its key does not answer, so only the other file hears of that word.
+    const silent = () => void (phone.silent = new RegExp(`^${KEY}$`));
+    silent();
+    await next.triggers.syncNow();
+    // Now it answers again, but only when the report has gone without this file.
+    silent();
+    server.arriving = () => void (phone.silent = null);
+    await next.triggers.syncNow();
+    server.arriving = () => undefined;
+    await next.triggers.syncNow();
+    const file = await phone.disk.twin().parts().storage.open(keptName(ANNA, 1));
+    await file.run(`PRAGMA key = "x'${key}'"`);
+    const returned = await file.all("SELECT id FROM record WHERE server_status = 'returned'");
+    await file.close();
+    expect(returned).toEqual([{ id: kept[0] }]);
   });
 
   it('hears later of a restore, and the form is asked for anew only for the one in use', async () => {

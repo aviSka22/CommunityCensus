@@ -211,6 +211,18 @@ describe('what the server does not hold by its own word', () => {
     expect(await statesOn(member)).toMatchObject({ [young]: 'secured' });
     expect(await ask(due)).toEqual({ asked: [young], changed: ['records'] });
   });
+
+  it('is not what this very answer makes due, though its list names others', async () => {
+    const { member, server, store, ids, send, hear, checkIn: ask } = await openDue();
+    const { recordId: young } = await saveAny(store);
+    await send();
+    const secured = markerFor(server.current, ALL + 1);
+    await hear({ secured, server_time: serverTime(7 * DAY) }, server.keys);
+    // By the time of this answer the young one could go too. The server was not asked about it.
+    expect(await ask(14 * DAY)).toEqual({ asked: ids, changed: ['records'] });
+    expect(await statesOn(member)).toMatchObject({ [young]: 'secured' });
+    expect(await ask(14 * DAY)).toEqual({ asked: [young], changed: ['records'] });
+  });
 });
 
 describe('trim-timing: the time', () => {
@@ -245,6 +257,19 @@ describe('trim-timing: the time', () => {
     // Behind by many years, it holds back nothing either.
     await ask(7 * DAY);
     expect(await ask(LATER)).toEqual({ asked: ids, changed: ['records'] });
+  });
+
+  it('comes only for a household that is Secured, whatever time stands beside another', async () => {
+    const { member, one, other } = await openDue();
+    const due = async () =>
+      (await dueToTrim(member.database, 7, 500)).map(({ record_id: id }) => id);
+    expect(await due()).toEqual([one, other]);
+    for (const state of ['saved', 'received', 'held', 'trimmed']) {
+      await member.database.write(({ run }) =>
+        run('UPDATE record SET state = ? WHERE id = ?', state, one),
+      );
+      expect(await due()).toEqual([other]);
+    }
   });
 
   it('comes for the oldest first, and for no more than the server looks at', async () => {
