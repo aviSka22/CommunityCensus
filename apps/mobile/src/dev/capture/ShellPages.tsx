@@ -1,5 +1,4 @@
 import { AnnouncementsView } from '@/screens/announcements/Announcements';
-import { EntriesView } from '@/screens/entries/Entries';
 import { LanguageView } from '@/screens/settings/Language';
 import { SETTINGS_ROWS } from '@/screens/settings/rows';
 import { SettingsView } from '@/screens/settings/Settings';
@@ -9,10 +8,6 @@ import { useSettings } from '@/services/settings';
 import { nothing } from '../gallery/Example';
 
 import type { CapturedScreenProps } from './screens';
-
-export function EntriesPage() {
-  return <EntriesView offline={false} onAdd={nothing} />;
-}
 
 export function AnnouncementsPage() {
   return <AnnouncementsView offline={false} />;

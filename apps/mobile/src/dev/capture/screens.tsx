@@ -26,19 +26,14 @@ import {
   OtpPage,
   WelcomePage,
 } from './EntryPages';
+import { EntriesPage, RecordPage } from './EntriesPages';
 import { FormPreviewPage } from './FormPages';
 import { LocationStatusPage, WhyLocationPage } from './LocationPages';
 import { PlacePickerPage } from './PlacePages';
 import { HomePage, SyncDetailsPage, UpdatePage } from './HomePages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
-import {
-  AnnouncementsPage,
-  EntriesPage,
-  LanguagePage,
-  SettingsPage,
-  ThemeTextSizePage,
-} from './ShellPages';
+import { AnnouncementsPage, LanguagePage, SettingsPage, ThemeTextSizePage } from './ShellPages';
 
 /** What a page shows its content from: a name that only the screen itself understands. */
 export interface CapturedScreenProps {
@@ -85,6 +80,7 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   saved: SavedPage,
   'low-space': LowSpacePage,
   entries: EntriesPage,
+  record: RecordPage,
   announcements: AnnouncementsPage,
   settings: SettingsPage,
   language: LanguagePage,

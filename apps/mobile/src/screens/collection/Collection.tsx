@@ -1,4 +1,4 @@
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, type ComponentType } from 'react';
 
 import { WhyLocationView } from '@/screens/entry/WhyLocation';
@@ -44,12 +44,16 @@ export function CollectionScreen() {
   const { add, sheet, tooOld } = useAddHousehold(() => void flow.startNew());
   const { stage, page, saved } = form;
   const isOver = stage === 'closed' || stage === 'saved';
+  // My entries, or the page of a household: the form lies over it, and leads back to it.
+  const { over } = useLocalSearchParams<{ over?: string }>();
 
   // The phone's own back button and gesture do what Back does.
   usePreventRemove(!isOver, flow.back);
   useEffect(() => {
-    if (stage === 'closed') router.dismissTo('/');
-  }, [stage, router]);
+    if (stage !== 'closed') return;
+    if (over !== undefined && router.canGoBack()) router.back();
+    else router.dismissTo('/');
+  }, [stage, over, router]);
   useEffect(() => {
     if (!DRAWN.includes(stage)) return;
     const frame = requestAnimationFrame(() => flow.timing.drawn());
