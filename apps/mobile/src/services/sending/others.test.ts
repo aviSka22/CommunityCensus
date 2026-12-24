@@ -10,6 +10,7 @@ import {
   appOfAnna,
   appWith,
   cut,
+  MINUTE,
   on,
   openSendingApp,
   rowsFor,
@@ -160,6 +161,18 @@ describe('a phone that two members share', () => {
     expect(asked(server)).toEqual([[recordId]]);
   });
 
+  it('looks into it again where nothing got through, though the phone could not count either', async () => {
+    const { phone, server, clock, recordId } = await uncounted();
+    const connect = cut(server);
+    phone.disk.fault = cannotCount;
+    const app = await openSendingApp({ phone, server, clock });
+    expect(await countedOn(phone)).toEqual([0]);
+    connect();
+    server.requests.length = 0;
+    await app.triggers.syncNow();
+    expect(asked(server)).toEqual([[recordId]]);
+  });
+
   it('counts anew what is in a file, so that an empty one is not opened again', async () => {
     const { phone, server, clock, app } = await appWith(2);
     phone.disk.fault = cannotCount;
@@ -204,6 +217,17 @@ describe('a phone that two members share', () => {
     },
   );
 
+  it('never shows the second how many of the first wait', async () => {
+    const { server, app } = await appWith(2);
+    cut(server);
+    const shown: unknown[] = [];
+    app.engine.subscribe(() => {
+      if (app.store.records()?.memberId === BINA) shown.push(app.engine.status().waiting);
+    });
+    await app.signIn(BINA);
+    expect(new Set(shown)).toEqual(new Set([0]));
+  });
+
   it('tells the second nothing of a run that was only for the first', async () => {
     const { phone, server, clock, app, ids } = await appWith(2);
     const connect = cut(server);
@@ -245,6 +269,28 @@ describe('a phone that two members share', () => {
       last: { result: 'all_sent' },
     });
   });
+});
+
+it('tries a refused household again after its hour, whosever it is, and the one that is due first', async () => {
+  const { server, clock, app } = await appWith(1);
+  const connect = cut(server);
+  await app.signIn(BINA);
+  connect();
+  server.instead = () => ({ answer: 'try_later', reason: 'too_large' });
+  const from = clock.elapsed();
+  for (let time = 0; time < 5; time += 1) await app.triggers.syncNow();
+  await app.pass(30 * MINUTE);
+  await app.save(1);
+  for (let time = 0; time < 4; time += 1) await app.triggers.syncNow();
+  const came: unknown[] = [];
+  server.arriving = () => {
+    came.push([Math.round((clock.elapsed() - from) / MINUTE), server.requests.at(-1)?.on]);
+  };
+  await app.pass(65 * MINUTE);
+  expect(came).toEqual([
+    [60, CCU],
+    [90, `cca_${BINA}`],
+  ]);
 });
 
 describe('the first member, who signs in again while the phone sends hers for her', () => {
