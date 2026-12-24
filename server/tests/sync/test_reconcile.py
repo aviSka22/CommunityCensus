@@ -558,7 +558,7 @@ def test_a_receipt_that_was_signed_again_is_counted_once(sync_world: SyncWorld) 
     records = phone.records(3)
     phone.answers(*records)
     sync_world.raise_epoch(floor=2)
-    sync_world.raise_epoch(floor=3)
+    sync_world.raise_epoch(floor=2)
     third = phone.answers(records[2])[0]["receipt"]
     assert (third["ledger_epoch"], third["ledger_no"]) == (3, 3)
 
@@ -566,11 +566,15 @@ def test_a_receipt_that_was_signed_again_is_counted_once(sync_world: SyncWorld) 
     run = a_night(sync_world)
     assert run.result == "balanced"
     assert [run.totals[name] for name in ("submissions", "receipts", "entries")] == [3, 3, 3]
-    # In epoch 2 the server did not have the third entry, and there was no epoch 4.
-    for never in (2, 4):
-        report(phone, third | {"ledger_epoch": never}, received=3)
+    # There was no epoch 4, and for the second entry the receipt from before is good.
+    for never in ({"ledger_epoch": 4}, {"ledger_no": 2}):
+        report(phone, third | never, received=3)
         (found,) = a_night(sync_world).phone_differences
-        assert found["unknown_receipt"] == 3
+        assert found["unknown_receipt"] == (third | never)["ledger_no"]
+    # A restore since, of a copy from after the third receipt, leaves it as it is.
+    sync_world.raise_epoch(floor=3)
+    report(phone, third, received=3)
+    assert a_night(sync_world).result == "balanced"
 
 
 def test_a_receipt_that_nobody_signed_again_is_told(sync_world: SyncWorld) -> None:
@@ -591,7 +595,7 @@ def test_what_a_later_copy_brought_back_is_not_lost(sync_world: SyncWorld) -> No
     records = phone.records(3)
     third = phone.answers(*records)[2]["receipt"]
     sync_world.raise_epoch(floor=2)
-    sync_world.raise_epoch(floor=3)
+    sync_world.raise_epoch(floor=2)
     gone, brought_back = str(uuid.uuid4()), str(records[2].record_id)
     phone.check_in(
         events=[{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",

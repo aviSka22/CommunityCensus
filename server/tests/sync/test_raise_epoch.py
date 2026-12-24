@@ -1,7 +1,7 @@
 """After a restore: its record, the new epoch, and what the phones are told then (S17, PA-25).
 
-The restore is made up here, by taking away what came after the copy. ``tests/recovery`` restores a
-real copy.
+Most restores are made up here, by taking away what came after the copy. ``tests/recovery`` restores
+a real one.
 """
 
 import base64
@@ -12,10 +12,10 @@ import secrets
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
-from typing import Any
+from typing import Any, NamedTuple
 
 import psycopg
 import pytest
@@ -28,13 +28,16 @@ from app.core.ops.runs import Run, database_time, write_row
 from app.modules.ledger import append, verify_chain, verify_submissions
 from app.modules.sync import resend
 from app.modules.sync.pause import begin_pause
-from app.modules.sync.receipts import ReceiptSigner, ResendInstruction, resend_text
-from app.modules.sync.resend import RefusedError, raise_epoch, record_restore
+from app.modules.sync.receipts import ReceiptSigner, resend_text
+from app.modules.sync.resend import Raised, RefusedError, raise_epoch, record_restore
+from tests.databases import CensusDatabase, new_database, put_back
 from tests.sync.conftest import (
     FIRST_MARKERS,
     OPERATOR,
     Json,
+    Sender,
     SyncWorld,
+    believes,
     lose_after,
     without_guards,
 )  # fmt: skip
@@ -70,9 +73,7 @@ def recorded(copies: Copies, run: Run) -> uuid.UUID:
         ).id
 
 
-def raised(
-    copies: Copies, restore_id: uuid.UUID, reason: str = "restored_from_copy"
-) -> ResendInstruction:
+def raised(copies: Copies, restore_id: uuid.UUID, reason: str = "restored_from_copy") -> Raised:
     with acting_as(OPERATOR):
         return raise_epoch(
             copies.engine, copies.settings, copies.signer,
@@ -327,6 +328,112 @@ def test_a_server_that_had_nothing_yet(sync_world: SyncWorld, copies: Copies) ->
     assert sync_world.one("SELECT epoch, last_no FROM ledger_head") == (2, 1)
 
 
+class WholeCopy(NamedTuple):
+    """The database of that moment, and the record of the copy."""
+
+    database: CensusDatabase
+    run: Run
+
+
+@contextlib.contextmanager
+def whole_copy(world: SyncWorld, copies: Copies) -> Iterator[WholeCopy]:
+    nobody_connected(world)
+    with new_database(world.database) as database:
+        yield WholeCopy(database, copies.make())
+
+
+def restored(world: SyncWorld, copies: Copies, copy: WholeCopy) -> Raised:
+    """This one also brings back what an earlier restore has taken away."""
+    nobody_connected(world)
+    put_back(world.database, copy.database)
+    return raised(copies, recorded(copies, copy.run))
+
+
+def nobody_connected(world: SyncWorld) -> None:
+    world.engine.dispose()
+    world.app.state.engine.dispose()
+
+
+def sends(sender: Sender, count: int) -> list[Json]:
+    """New households. The receipts that the phone gets for them."""
+    return [answer["receipt"] for answer in sender.answers(*sender.records(count))]
+
+
+def believed(world: SyncWorld, receipts: list[Json]) -> list[Json]:
+    """Those which a phone still believes when it has heard of every restore."""
+    told = world.senders[0].check_in()["resend"]
+    return [receipt for receipt in receipts if believes(told, receipt)]
+
+
+def held(world: SyncWorld, receipts: list[Json]) -> list[Json]:
+    """Those whose household stands in the ledger under this number."""
+    there = set(world.rows("SELECT ledger_no, record_id, payload_hash FROM submission"))
+    return [
+        one
+        for one in receipts
+        if (one["ledger_no"], uuid.UUID(one["record_id"]), one["payload_hash"]) in there
+    ]
+
+
+def test_what_an_epoch_gave_that_the_later_copy_never_had(
+    sync_world: SyncWorld, copies: Copies
+) -> None:
+    """The later of two copies is restored after the earlier one. Under numbers that it has too, the
+    epoch between gave receipts for five other households."""
+    first, second = sync_world.senders[:2]
+    from_before = sends(first, 3)
+    with whole_copy(sync_world, copies) as earlier:
+        from_before += sends(first, 6)
+        with whole_copy(sync_world, copies) as later:
+            one = restored(sync_world, copies, earlier)
+            assert (one.floor, one.why_lower) == (3, None)
+            between = second.records(5)
+            given = [answer["receipt"] for answer in second.answers(*between)]
+            assert {receipt["ledger_epoch"] for receipt in given} == {2}
+            assert [receipt["ledger_no"] for receipt in given] == [5, 6, 7, 8, 9]
+            two = restored(sync_world, copies, later)
+    assert (two.ledger_epoch, two.floor, two.restored_up_to) == (3, 3, 9)
+    assert two.why_lower == (
+        "The restored ledger ends at 9. It is from before an epoch that began after 3, and has"
+        " nothing of what phones received in that epoch. So they send again everything above 3."
+    )
+    assert sync_world.one(
+        "SELECT detail FROM audit_event WHERE action = 'ledger.epoch_raised'"
+    ) == ({"ledger_epoch": 3, "floor": 3, "put_back": 1},)
+
+    # Its phone learns at once that they are lost, and sends them again.
+    assert held(sync_world, given) == believed(sync_world, given) == []
+    answers = second.answers(*between)
+    assert [answer["answer"] for answer in answers] == ["received"] * 5
+    # What the later copy has beyond the earlier one costs one more answer.
+    assert believed(sync_world, from_before) == from_before[:3]
+    assert held(sync_world, from_before) == from_before
+
+
+def test_the_lowest_floor_of_all_that_a_restore_removed(
+    sync_world: SyncWorld, copies: Copies
+) -> None:
+    """Four restores, one after the other. Of the copies one is from the epoch between, whose floor
+    is the higher one. Whatever a phone believes then is in the ledger."""
+    first, second, third = sync_world.senders[:3]
+    given = sends(first, 3)
+    with whole_copy(sync_world, copies) as oldest:
+        given += sends(first, 6)
+        with whole_copy(sync_world, copies) as newest:
+            raises = [restored(sync_world, copies, oldest)]
+            given += sends(second, 2)
+            with whole_copy(sync_world, copies) as between:
+                given += sends(second, 2)
+                for copy in (between, newest, between):
+                    raises.append(restored(sync_world, copies, copy))
+                    there = held(sync_world, given)
+                    assert all(receipt in there for receipt in believed(sync_world, given))
+                    given += sends(third, 2)
+    assert [(told.ledger_epoch, told.floor, told.restored_up_to) for told in raises] == [
+        (2, 3, 3), (3, 6, 6), (4, 3, 9), (5, 3, 6),
+    ]  # fmt: skip
+
+
 def test_a_reason_that_nobody_knows(sync_world: SyncWorld, copies: Copies) -> None:
     restore_id = a_restore(sync_world, copies)
     with pytest.raises(RefusedError, match="The reason is one of: restored_from_copy, "):
@@ -507,7 +614,9 @@ def test_an_instruction_of_an_earlier_key_stays(sync_world: SyncWorld, copies: C
     restore_id = a_restore(sync_world, copies)
     earlier = ReceiptSigner(SecretStr(base64.b64encode(secrets.token_bytes(32)).decode()))
     copies.store.objects[key_of(2)] = told_by(earlier, copies)
-    assert raised(copies, restore_id).ledger_epoch == 3
+    told = raised(copies, restore_id)
+    # Its floor counts like that of any other.
+    assert (told.ledger_epoch, told.floor) == (3, 1)
     assert sync_world.rows("SELECT ledger_epoch, key_id FROM resend_instruction ORDER BY 1") == [
         (2, earlier.key_id), (3, copies.signer.key_id),
     ]  # fmt: skip

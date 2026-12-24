@@ -169,13 +169,13 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
 
 
 def _given(row: Row[Any], said: Json) -> Json:
-    """The stored receipt. A restore that ended below the entry, and a later one above it, leave
-    only one that is signed again for the epoch of the later (sync-protocol, section 5)."""
+    """The stored receipt. After a floor below the entry it is one that is signed again, in the
+    epoch of the last such floor or in a later one (sync-protocol, section 5)."""
     given = {name: getattr(row, name) for name in (*_RECEIPT, "record_id", "server_time")}
     floors = {int(epoch): floor for epoch, floor in (row.floors or {}).items()}
     epoch = said["ledger_epoch"]
-    ended_below = any(one < epoch and floor < row.ledger_no for one, floor in floors.items())
-    if ended_below and floors.get(epoch, 0) >= row.ledger_no:
+    below = [one for one, floor in floors.items() if floor < row.ledger_no]
+    if below and epoch in floors and epoch >= max(below):
         signer = ReceiptSigner(SecretStr(os.environ["RECEIPT_SIGNING_KEY"]))
         entry = {name: value for name, value in given.items() if name not in _OF_THE_KEY}
         given = asdict(signer.receipt(**entry | {"ledger_epoch": epoch}))

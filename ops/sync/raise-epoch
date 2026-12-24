@@ -6,7 +6,7 @@
 #
 # The API and the worker are stopped. The run is the one of ops/sync/record-restore, and the
 # reason one of restored_from_copy, restored_to_time and failover_lost_entries. It prints the new
-# epoch, and the floor: the last entry that the restore left. From the environment: as for
-# ops/compose/one-off.
+# epoch, and the floor: the last entry that the restore left, or a lower one of an epoch that the
+# restore removed. Then it says why. From the environment: as for ops/compose/one-off.
 set -euo pipefail
 exec "$(dirname "${BASH_SOURCE[0]}")/../compose/one-off" --while-stopped ops sync raise-epoch "$@"

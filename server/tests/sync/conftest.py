@@ -291,6 +291,15 @@ class SyncWorld:
         without_guards(self.database, *statements, **given)
 
 
+def believes(told: list[Json], receipt: Json) -> bool:
+    """The rule of a phone that has heard these instructions (sync-protocol.md, section 5)."""
+    epoch = max([1, *(one["ledger_epoch"] for one in told)])
+    later = [one for one in told if one["ledger_epoch"] > receipt["ledger_epoch"]]
+    return receipt["ledger_epoch"] <= epoch and all(
+        receipt["ledger_no"] <= one["floor"] for one in later
+    )
+
+
 def without_guards(database: CensusDatabase, *statements: str, **given: object) -> None:
     """What no login of the server may do."""
     with psycopg.connect(database.admin) as admin:

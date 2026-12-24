@@ -170,7 +170,7 @@ def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: Sync
 
     assert problems(*first) == []
     sync_world.raise_epoch(floor=2)
-    sync_world.raise_epoch(floor=3)
+    sync_world.raise_epoch(floor=2)
     again = [answer["receipt"] for answer in phone.answers(*records)]
     assert [receipt["ledger_epoch"] for receipt in again] == [1, 1, 3]
     # One phone has heard of the restores, and another has not yet.
@@ -184,3 +184,6 @@ def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: Sync
         assert problems(*given) == [
             f"{records[number].record_id} has another receipt than the server gave"
         ]
+    # A restore since, of a copy from after the third receipt, leaves it as it is.
+    sync_world.raise_epoch(floor=3)
+    assert problems(*again) == []

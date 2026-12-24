@@ -765,7 +765,7 @@ Rights: SELECT, INSERT
 | --- | --- | --- | --- |
 | `id` | uuid | no | |
 | `ledger_epoch` | integer | no | The epoch that began with it: 2 or more, each once only |
-| `floor` | bigint | no | The last entry that the restore left |
+| `floor` | bigint | no | The last entry that the restore left, or the lowest floor of the epochs that the restore removed, whichever is lower (sync-protocol section 5) |
 | `issued_at` | timestamp with time zone | no | |
 | `reason_code` | text | no | `restored_from_copy`, `restored_to_time` or `failover_lost_entries` |
 | `key_id` | text | no | As in `receipt_log`, like the next |

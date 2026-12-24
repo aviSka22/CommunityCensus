@@ -73,7 +73,9 @@ def _raise_epoch(asked: argparse.Namespace, settings: CommandSettings, engine: E
         return _no_store()
     signer = ReceiptSigner(settings.receipt_signing_key)
     raised = raise_epoch(engine, settings, signer, restore_id=asked.restore, reason=asked.reason)
-    told = {"ledger_epoch": raised.ledger_epoch, "floor": raised.floor}
+    told: dict[str, object] = {"ledger_epoch": raised.ledger_epoch, "floor": raised.floor}
+    if raised.why_lower is not None:
+        told["why_lower"] = raised.why_lower
     sys.stdout.write(json.dumps(told) + "\n")
     return 0
 

@@ -79,8 +79,8 @@ _WHO_SENT = text("""
 # newest receipt of a phone, when it stood above a floor; not the counts of one that had not heard
 # of the new epoch when it reported; and not the households that it can no longer send, which it
 # has reported by their IDs. A later copy can bring some of these back, and then they are not lost.
-# Its receipts of such entries can have been signed again (``batch.py``): for an epoch that began
-# above the entry, after one that began below it.
+# Its receipts of such entries can have been signed again (``batch.py``), in any epoch since the
+# first one whose floor lies below the entry.
 _PHONES = text("""
     WITH told AS (
         SELECT device_id, file_no, highest_receipt_epoch AS epoch, highest_receipt_no AS ledger_no,
@@ -101,15 +101,10 @@ _PHONES = text("""
                EXISTS (
                    SELECT FROM receipt_log r
                    WHERE r.ledger_no = told.ledger_no AND r.device_id = told.device_id
-                       AND (r.ledger_epoch = told.epoch OR (
-                           EXISTS (
-                               SELECT FROM resend_instruction i
-                               WHERE i.ledger_epoch = told.epoch AND i.floor >= r.ledger_no
-                           ) AND EXISTS (
-                               SELECT FROM resend_instruction i
-                               WHERE i.ledger_epoch > r.ledger_epoch AND i.floor < r.ledger_no
-                           )
-                       ))
+                       AND (r.ledger_epoch = told.epoch OR (told.epoch <= :epoch AND EXISTS (
+                           SELECT FROM resend_instruction i
+                           WHERE i.ledger_epoch > r.ledger_epoch AND i.floor < r.ledger_no
+                       )))
                ) OR EXISTS (
                    SELECT FROM resend_instruction i
                    WHERE i.ledger_epoch > told.epoch AND i.floor < told.ledger_no

@@ -1,18 +1,22 @@
 """After a restore: write down what it left, and begin a new epoch of the ledger with it (S17).
 
 A restored ledger goes on from its old head, and gives numbers to new records that phones already
-hold a receipt for. A new epoch tells the two apart. Its signed instruction names the floor, the
-last entry that the restore left, and every phone sends again what it received above it.
+hold a receipt for. A new epoch tells the two apart. Its signed instruction names the floor, and
+every phone sends again what it received above it.
+
+The floor is the last entry that the restore left. A copy can be older than an epoch, and that epoch
+gave the numbers above its own floor to records that this ledger never had, whatever stands there
+now. So the floor is never higher than that of an epoch which the restore removed (PA-25).
 
 Both steps run while the API and the worker are stopped, and the raise is the first thing that is
 written to the restored ledger. The floor is never typed. It comes from the record of the restore,
-which ``record_restore`` made from the manifest of the copy.
+which ``record_restore`` made from the manifest of the copy, and from the off-site store.
 """
 
 import hashlib
 import json
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC
 from typing import Literal
 
@@ -74,6 +78,24 @@ _KEEP = text("""
 
 class RefusedError(Exception):
     """Nothing was changed. The text tells the person at the command why."""
+
+
+@dataclass(frozen=True, slots=True)
+class Raised(ResendInstruction):
+    """The instruction for the phones, and for the operator the last entry that the restore left."""
+
+    restored_up_to: int
+
+    @property
+    def why_lower(self) -> str | None:
+        """Why the floor lies below that entry, if it does."""
+        if self.floor == self.restored_up_to:
+            return None
+        return (
+            f"The restored ledger ends at {self.restored_up_to}. It is from before an epoch that"
+            f" began after {self.floor}, and has nothing of what phones received in that epoch. So"
+            f" they send again everything above {self.floor}."
+        )
 
 
 class _Kept(BaseModel):
@@ -139,8 +161,8 @@ def raise_epoch(
     restore_id: uuid.UUID,
     reason: str,
     store: OffsiteStore | None = None,
-) -> ResendInstruction:
-    """Begin the epoch after every one that was ever begun, with what this restore left as floor."""
+) -> Raised:
+    """Begin the epoch after every one that was ever begun."""
     if reason not in REASONS:
         raise RefusedError(f"The reason is one of: {', '.join(REASONS)}.")
     outside = _Outside(store or OffsiteStore(settings), settings.environment, signer)
@@ -154,18 +176,16 @@ def raise_epoch(
         ) from None
 
 
-def _raise(
-    db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str
-) -> ResendInstruction:
+def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str) -> Raised:
     db.execute(_WAIT_FOR_THE_STORE)
     share_audit_lock(db)
     epoch: int = db.execute(_LOCK_HEAD).scalar_one()
-    floor = _floor(db, restore_id, outside.environment, epoch)
+    last_no = _last_entry_left(db, restore_id, outside.environment, epoch)
     removed = _removed_by_the_restore(db, outside)
     now = db.execute(text("SELECT clock_timestamp()")).scalar_one().astimezone(UTC)
     raised = outside.signer.resend(
         ledger_epoch=1 + max([epoch, *(one.ledger_epoch for one in removed)]),
-        floor=floor,
+        floor=min([last_no, *(one.floor for one in removed)]),
         issued_at=now,
     )
     kept = _Kept(environment=outside.environment, reason_code=reason, **asdict(raised))
@@ -185,12 +205,16 @@ def _raise(
         db,
         "ledger.epoch_raised",
         reason_code=reason,
-        detail={"ledger_epoch": raised.ledger_epoch, "floor": floor, "put_back": len(removed)},
+        detail={
+            "ledger_epoch": raised.ledger_epoch,
+            "floor": raised.floor,
+            "put_back": len(removed),
+        },
     )
-    return raised
+    return Raised(**asdict(raised), restored_up_to=last_no)
 
 
-def _floor(db: Session, restore_id: uuid.UUID, environment: str, epoch: int) -> int:
+def _last_entry_left(db: Session, restore_id: uuid.UUID, environment: str, epoch: int) -> int:
     restore = db.execute(_RECORD, {"id": restore_id, "environment": environment}).one_or_none()
     if restore is None:
         raise RefusedError("There is no record of this restore. ops/sync/record-restore makes it.")

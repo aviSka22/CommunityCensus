@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ from tools.synthetic.submissions import append_submissions
 
 from app.core.ops.cli import main
 from app.core.ops.status import read_status
+from app.modules.sync.resend import REASONS, Raised
 from migrations.upgrade import known_revisions
 from tests.conftest import STARTING_ENVIRONMENT
 from tests.databases import CensusDatabase
@@ -141,6 +143,22 @@ def test_a_refusal_after_a_restore_is_told_in_a_sentence(
     assert why in capsys.readouterr().err
     assert run(monkeypatch, "sync", *words, **address) == 2
     assert "OFFSITE_BUCKET" in capsys.readouterr().err
+
+
+def test_the_raise_says_why_its_floor_is_lower(
+    database: CensusDatabase, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def said(restored_up_to: int) -> dict[str, Any]:
+        raised = Raised(3, 80, datetime.now(UTC), "0123456789abcdef", "synthetic", restored_up_to)
+        monkeypatch.setattr("app.core.ops.cli.raise_epoch", lambda *_given, **_named: raised)
+        words = ("sync", "raise-epoch", "--restore", str(uuid.uuid4()), "--reason", REASONS[0])
+        assert run(monkeypatch, *words, DATABASE_URL_APP=database.app, **OFFSITE) == 0
+        return dict(json.loads(capsys.readouterr().out))
+
+    assert said(80) == {"ledger_epoch": 3, "floor": 80}
+    lower = said(90)
+    assert lower.pop("why_lower").startswith("The restored ledger ends at 90. It is from before an")
+    assert lower == {"ledger_epoch": 3, "floor": 80}
 
 
 def test_the_nightly_comparison_by_command(
