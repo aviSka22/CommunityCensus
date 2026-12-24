@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IN PROGRESS.** Begun 2026-12-24. Open: its flows on an emulator (activity 14), and with them the criteria that wait for a phone: A11, A12. 19 of 21 [A] criteria pass; each result is under Progress notes.
 
 ## Goal and why it is needed
 
@@ -219,31 +219,81 @@ Tier 2 (emulator, nightly; simulator for the kill flows): kills during Save, req
 
 ## Progress notes
 
-- [ ] 1 `applyMove`
-- [ ] 2 Change of a saved record
-- [ ] 3 In-flight registry
-- [ ] 4 Run loop
-- [ ] 5 Answers
-- [ ] 6 Scheduler
-- [ ] 7 Stuck flag
-- [ ] 8 Timeout, batch size, gzip
-- [ ] 9 Other members and re-opened files on this phone
-- [ ] 10 Triggers
-- [ ] 11 Events and status
-- [ ] 12 Minimum version never stops sending
-- [ ] 13 Tier 1 additions and generator
+- [x] 1 `applyMove`
+- [x] 2 Change of a saved record
+- [x] 3 In-flight registry
+- [x] 4 Run loop
+- [x] 5 Answers
+- [x] 6 Scheduler
+- [x] 7 Stuck flag
+- [x] 8 Timeout, batch size, gzip
+- [x] 9 Other members and re-opened files on this phone
+- [x] 10 Triggers
+- [x] 11 Events and status
+- [x] 12 Minimum version never stops sending
+- [x] 13 Tier 1 additions and generator
 - [ ] 14 Tier 2 flows
-- [ ] 15 Failure-table list and check
-- [ ] 16 Fixtures
-- [ ] 17 Move-table check
-- [ ] 18 Documents
+- [x] 15 Failure-table list and check
+- [x] 16 Fixtures
+- [x] 17 Move-table check
+- [x] 18 Documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Results. A<n> counts the [A] criteria from the top. `run <name>` is a named test of `tools/fault-injection/run` (job `sync-faults`): the app's own sign-in, files, store and engine against the real server, on a clock that the test moves. The other commands run in `apps/mobile` with `npx jest`: SE is `src/services/sending`, SY is `src/services/sync`, RS is `src/services/record-store`; there the server is played too, and the receipts are signed and checked with real keys. On 681a06b GitHub ran 5,855 of 5,855 tests of the app, 1,679 of the server, 58 on the container stack and 77 of 77 of the fault harness. Numbers that differ from run to run (times, kills, the ends of the walks) are those of run 51558806083 on 3e036a5.
+
+- A1 | pass | 14 of 14 moves made, each with its evidence; the 36 other pairs of states, and a household that comes from nowhere, refused with every kind of evidence (331 tries), and nothing written; evidence about another household, about other bytes or from before the trim time refused too. No move rests on a time that nobody has signed (PA-61). `move-table` finds 0 differences; a missing, a spare and a changed move each make it fail | `RS/moves`; `tools/checks/move-table`; `tools/checks/test_move_table.py` | 681a06b | 51561472951 | 2026-12-24
+- A2 | pass | The reply is lost after the server stored it, the household is changed, and the next answer, `already_held`, ends it Received at revision 1 with `change_not_sent`; both revisions are on the phone; 3 more runs make 0 requests | `run edit-after-lost-receipt`; `SE/engine SY/sender` | 681a06b | 51561472951 | 2026-12-24
+- A3 | pass | 500 of 500 walks of 20 to 200 steps (38,000 steps, 2,284 ends of the app at any step of its storage, all switches of the server, cuts, a full phone, clock jumps, two members): 0 revisions lost, 0 households stored twice, 0 hash differences. At their end 5,185 were received and 2,026 held, 208 with a change that was not sent. In Jest 40 of 40 more walks with 60 acts each | `run random-faults-edits`; `SE/walk` | 681a06b | 51561472951 | 2026-12-24
+- A4 | pass | With the server stopped, runs came after 34.0, 128.5, 713.1, 4,117.0 and 3,634.5 seconds: each within its fifth of 30, 120, 600, 3,600 and 3,600. Sync now and another network each start one at once and begin again at 30 s | `run retry-schedule sync-now-and-network-change`; `SY/scheduler SE/waits` | 681a06b | 51561472951 | 2026-12-24
+- A5 | pass | Of 1,000 phones that lost the server in one moment for 30 minutes at most 8 (0.8 percent) came back in any one second | `run return-spread`; `SY/scheduler` | 681a06b | 51561472951 | 2026-12-24
+- A6 | pass | One household of 20 is refused 8 times (`hash_mismatch`), the 19 others are taken in the first run. Flagged after exactly 5 failures, not after 4; then asked for once an hour, 3 times in vain, and at no time between, whatever asks for a run; taken the fourth time, and the flag is gone. It never left the queue | `run stuck-after-five`; `SE/waits RS/sending` | 681a06b | 51561472951 | 2026-12-24
+- A7 | pass | Requests of 20, 10, 5, 2 and 1 with four timeouts, each stored by the server before the phone gave up, then 2, 5, 10 and 20 with four answers. A packed batch and the same one unpacked: 20 of 20 receipts byte for byte the same, whichever came first | `run timeout-halves-batch gzip-batch`; `SY/batching SE/waits src/network/client` | 681a06b | 51561472951 | 2026-12-24
+- A8 | pass | 500 of 500 at the server and none twice, over a link of 1,000 bytes a second that is cut every 30 seconds (8 requests were cut, 6 on their way there and 2 before the reply; 9 minutes of the phone's time). With the server stopped for 30 minutes 20 of 20 Saves, and all 20 at the server afterwards | `run drop-every-30s server-down-30-minutes`; `SE/waits` | 681a06b | 51561472951 | 2026-12-24
+- A9 | pass | An app that calls itself 0.0.1, build 0, sends 20 of 20. The engine reads no minimum version; the server knows of none before S29 | `run below-minimum-sends` | 681a06b | 51561472951 | 2026-12-24
+- A10 | pass | The second member's list holds 0 households of the first; the first one's 5 arrive held `no_live_sign_in` on her credential, after the second one's own; 0 of their IDs, names and numbers in events, status and the phone's log, and 0 of their names and numbers in the server's log | `run shared-phone`; `SE/others` | 681a06b | 51561472951 | 2026-12-24
+- A11 | open | During Save: `kill-during-save` passed on the emulator with 100 of 100 kills before this stage was joined (run 51208580240 on 82439f7), and runs again with every phone run. During a request and during the receipt write the flows are being written, and have not run. Without a phone, in a process of its own: 100 of 100 kills during the sending (27 before the request was with the server, 37 while it worked, 36 while the receipts were checked and written) and 100 of 100 spread over the 254 statements after the reply, 0 lost and 0 doubled; in Jest 100 of 100 for each of the three moments | `tools/phone/form-flows … kill-during-save`; `run kill-during-upload kill-during-receipt-write`; `SE/kills` | 681a06b | 51561472951 | 2026-12-24
+- A12 | open | The emulator's flows are being written. Without a phone: a clock set back a day, back three years or on by thirty days starts no run and delays none, and 10 of 10 arrive, five of them saved by the new time; with the date three years back and no connection the result is `certificate_date`, Home says "Check the date on this phone", and once it is right every household arrives; a full phone at any step of the receipt write leaves them Saved, and they go later; a file of a newer structure is neither opened for its member nor lent, and keeps every byte; a change of the structure that fails puts the copy back, and its households go. There is nothing that could count a failed pin before S26 | `run clock-jump`; `SE/waits SE/progress SE/walk SY/sender src/screens/screens src/storage src/services/local-store` | 681a06b | 51561472951 | 2026-12-24
+- A13 | pass | 15 of 15 rows, in the plan's own words, have a test that passed in the same run or a stage; the 28 tests that are named all passed, and the six rows of the sending each name tests of this stage or of S09. A row without either, a test that did not run and one that failed each make the check fail | `tools/checks/failure-table <reports>` (job `failure-table`); `tools/checks/test_failure_table.py` | 681a06b | 51561472951 | 2026-12-24
+- A14 | pass | `phase-1`: 9 requests, 23 households, 0 failures. `phase-2-sync`: 16 requests, 46 households, 0 failures; it holds packed batches of 1, 2, 5, 10 and 20, one of them again after a lost reply, on the session, and on the credential of a member whose sign-in is over, of one who was switched off and of one who shares the phone | `tools/fixtures/replay` (job `fixture-replay`) | 681a06b | 51561472951 | 2026-12-24
+- A15 | pass | 0 hits; a planted import of a screen, of React Native, and a second writer of `record.state` (also by an alias, in quotes, or in another file of that name) are refused. Three named adapter files of the engine may hear the phone, and nothing else | `npm run lint`; `eslint/boundaries.test.ts eslint/kept-records.test.ts` | 681a06b | 51561472951 | 2026-12-24
+- A16 | pass | The function that is registered under the task's name, called with no page mounted and 20 waiting: 1 run, 20 of 20 arrive; a second call during it starts none; where nothing waits 0 requests. On the app's own modules, with a server that is played, because the harness cannot load the phone's task manager. How often a real phone calls it is S21's | `SE/background SY/adapters/background` | 681a06b | 51561472951 | 2026-12-24
+- A17 | pass | The households are the first request in 20 of 20 runs, whatever started them, and the check-in follows where it is due (in 12 of the 20). Check-ins at exactly 5 of the 7 events, 0 requests at the seventh. What a check-in asks is S17's: here a port stands for it | `run household-first checkin-moments`; `SE/engine SY/moments` | 681a06b | 51561472951 | 2026-12-24
+- A18 | pass | 20 of 20 held each time, for an expired session (`no_live_sign_in`), a member switched off and a locked owner (`member_inactive`): one request on the session, the same batch at once on the credential; 0 pauses; 3 more households go on the credential without another question; after the next sign-in the session is used again | `run expired-sends-on-credential`; `SE/engine` | 681a06b | 51561472951 | 2026-12-24
+- A19 | pass | 10 sends at once two minutes before the token ends: 1 renewal, before all of them, and 10 of 10 on the new token. A receipt of a newer ledger: 1 check-in, 1 repeat, then 1 failed receipt and no third request | `run single-renewal epoch-ahead-once`; `SE/engine src/services/auth` | 681a06b | 51561472951 | 2026-12-24
+- A20 | pass | A set-aside file with 20 opens again: 25 of 25 at the server in 2 requests and no other of any kind, the 5 of the file in use first, none in a second run. With one household's bytes changed 24 arrive, that one is sent 0 times in 3 runs and goes on waiting in its file. A file that stays closed: the same checksum of each of its files, 0 sends, 5 of 5 of the file in use | `run kept-file-reopens kept-file-closed`; `SE/others` | 681a06b | 51561472951 | 2026-12-24
+- A21 | pass | Six busy runs, once for 1 household of 20 and once for all of them: each asked for once a run, 0 failures counted, 0 stuck; the next request came 90.0 to 90.6 seconds after the one before, never inside the 90 that the server asked for, whichever trigger came; then 20 of 20 | `run busy-is-the-server`; `SE/waits` | 681a06b | 51561472951 | 2026-12-24
+
+Every named test of S09 is unchanged and runs on the new engine. Before the join 163 different faults were planted, each alone, in the engine, one run, the waits, the sender and the files that are lent: 161 are caught, 28 of them only by another test than the first that was asked, or after a test was sharpened. One of the other two is what the code says today, and one changes nothing that can be seen.
+
+Engineering choices made here, each open to change:
+
+- **The waits belong to the phone** and not to a member: whoever signs in next goes on with them. The time that a busy server asks for is at most an hour, and its written end is rounded up to a second.
+- **Who goes last.** Households for which the server had no time (busy, or no answer in time) go after all others and after the other files in the next run, so twenty that are never taken hold back nobody.
+- **A batch** also ends at 4.4 million bytes, below the 6 MB that the server takes unpacked; one household always goes.
+- **Other members' files.** Each is looked into once after every start whatever its count says, and the count is written anew. Without that member's credential on the phone the file is not opened. They also go while nobody is signed in, and while the member's own file does not open. A file that has a copy of before a structure change beside it waits for its own member.
+- **A set-aside file with an open change** sends that household too, as it was saved: the form of the change stayed in the file, and nobody can end it there any more.
+- **A sign-in goes first.** The request ends, the file is closed, and only then is it opened for its member; the same member signing in again keeps the run, on the new session from the next batch on. A run that a sign-in cut off leaves the first wait behind, also where that sign-in comes to nothing.
+- **The word that a session is over** is kept for that member until their next sign-in. Home then says "Sign in again to send" for an expired session; the four other words have no text before S26.
+- **`certificate_date`** is said where no connection can be made and the phone's clock is more than a day behind the newest time heard from the server. A clock that is ahead cannot be told from a server that is away.
+- **The check-in** that a run could not get to stays due; one that failed waits for its next moment. While a household is answered busy every time, there is none.
+- **Time limits**: 30 s for a request, also where the phone does not heed that it is called off; 10 s for whatever sending needs from the key store, so that one which never answers holds up neither the sending nor a sign-in.
+- **A start in the background** gives no time for the measure of S09, sets no file aside, and asks for neither the form nor the lists; the next start that somebody sees looks again.
+- **Names.** `last_sync_at` and `last_sync_result` are `last_run_at` and `last_run_result` now; no other key of the phone changed. The text is `home.sync.check_date` ("Check the date on this phone"), as Home's other lines are named, where the activity says `sync.status.checkDate`.
+- **The app's entry** is `apps/mobile/index.ts`: the background task has to be known before any page is.
+- **A kept set of requests** is replayed with the state that no request tells of: a session that was over is ended on the server before its request is asked again.
+
+What looking for faults found in this stage's own code: a phone that is full asked a busy server again (the end of the wait was heard only after a write; found by the random walks, seeds 73, 108 and 210); a write of a token that never ended kept the next sign-in out; Home did not count again after a file that was set aside had been sent; a run that a sign-in cut off left no wait behind where that sign-in came to nothing. Each has its test.
+
+Seven tests of S09 went, because the rule that they told has changed; each has its row in `tests/skip-reasons.md` and one in its place. S09's Jest case that an expired session waits for a sign-in is replaced, as its failure table foretold (PA-34).
+
+For later stages: **S17** the check-in is `afterBatches({ memberId, moment, signal })` in `src/services/sending/index.ts`; the moves for its answers wait in `moves.ts`, with branded evidence that its checks must make; its tests go into `failure-table.yaml` in the place of its lines. **S18** `engine.status()`, `engine.subscribe`, `engine.whenSettled(id)` and then `openChangeDraft(id)`; `localStore.others.list()` for the line that only counts. **S26** words for `member_switched_off`, `frozen`, `phone_replaced`, `phone_lost`, and one more reason to pause. **S41** its handler calls `sending.onPush()` and `appOpen.passOver()`. **Native reader (OQ-16)** 3 new texts are unread.
+
 Session log (newest first):
 
+- 2026-12-24: built in a worktree by two agents one after the other, joined on it, and reviewed by an agent that wrote none of it (one finding of severity 2 and two of severity 3 so far, all repaired; the review goes on). Gate on 681a06b.
 - 2026-12-22: sign-off review (PA-51): busy answers never count against a record; certificate-date error named.
 - 2026-12-22: updated for PA-45, PA-47 (owner's decisions of 2026-12-22): sender for re-opened files; `frozen` now means a locked owner. One criterion appended.
 - 2026-12-21: updated for PA-33, PA-34 (owner's decisions of 2026-12-21): batches first, check-in moments, renewal, credential sending, quiet background.
