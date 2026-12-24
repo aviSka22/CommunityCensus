@@ -227,6 +227,18 @@ describe('with a village chosen', () => {
     await type(place.names.en.slice(0, 2));
     expect(screen.queryByText('Chosen before')).toBeNull();
   });
+
+  it('takes one that was chosen before also where the list below it does not hold it', async () => {
+    const { place, other } = await village();
+    before = [other.id];
+    await open({ first: (await places.get(place.hobli!.id))! });
+    await openRow('village');
+    await pick(`${other.names.en}, ${other.hobli?.names.en} hobli, Mysuru taluk`);
+    expect(rows().slice(2)).toEqual([
+      `Hobli, ${other.hobli?.names.en}`,
+      `Village or ward, ${other.names.en}`,
+    ]);
+  });
 });
 
 describe('the words under and in place of the list', () => {
