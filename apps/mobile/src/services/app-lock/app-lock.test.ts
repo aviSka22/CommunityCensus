@@ -1,4 +1,6 @@
 /** @jest-environment node */
+import { createHash } from 'node:crypto';
+
 import { ANNA, BELA, Phone, sentCode, signedIn } from '@/dev/phone';
 import { nodeRandom } from '@/storage/node';
 import { failing } from '@/storage/node/phone';
@@ -92,9 +94,11 @@ describe('the PIN of the app', () => {
     const { lock } = await startLock(world, undefined, { ...nodeRandom, bytes });
     await lock.setPin('4071');
     await lock.checkPin('4071');
+    // Of the salt and the PIN together, or the same PIN would look the same on every phone.
+    const salt = 'ab'.repeat(32);
     expect(held(world)).toEqual({
-      salt: 'ab'.repeat(32),
-      hash: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+      salt,
+      hash: createHash('sha256').update(`${salt}4071`).digest('hex'),
       length: 4,
       wrongTries: 0,
       triedAt: expect.any(Number) as number,
@@ -103,7 +107,8 @@ describe('the PIN of the app', () => {
     expect([...world.phone.keys.values()].join()).not.toContain('4071');
 
     const [one, other] = [(await withPin()).world, (await withPin()).world];
-    expect(held(one)).not.toEqual(held(other));
+    const salts = [one, other].map((phone) => (held(phone) as { salt: string }).salt);
+    expect(new Set(salts).size).toBe(2);
   });
 
   it('is not chosen anew by whoever holds the phone, but by who has entered the old one', async () => {
