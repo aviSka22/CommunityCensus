@@ -303,6 +303,9 @@ describe('what the next form begins with', () => {
     expect(await store.lastPlace()).toEqual(PLACE);
     await store.createDraft(1, 'place');
     expect(await store.lastPlace()).toEqual(PLACE);
+    // It was only opened, and the phone looked for its place. Nobody worked on it.
+    await store.putLocation(early, { rule: 'try', reading: null, state: 'none' });
+    expect(await store.lastPlace()).toEqual(PLACE);
     // It is worked on again.
     await store.putProgress(early, { step: 'household' });
     expect(await store.lastPlace()).toEqual(elsewhere);

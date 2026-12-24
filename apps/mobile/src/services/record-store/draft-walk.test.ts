@@ -214,7 +214,7 @@ type Name = keyof typeof ACTS;
 
 const OFTEN: readonly Name[] = ['act', 'act', 'act', 'act', 'answer', 'add', 'page'];
 const SELDOM: readonly Name[] = [
-  ...(['remove', 'place', 'locate', 'note'] as const),
+  ...(['remove', 'place', 'locate', 'check', 'note'] as const),
   ...(['again', 'save', 'decline', 'discard'] as const),
 ];
 const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin', 'leave'];

@@ -80,7 +80,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 **The location on the phone (S15).** `src/services/location/` has the rule of a place (`ruleFor`: its district's, else the state's, else Try), one attempt (`look`: a minute at most, `TRY_SECONDS`, which no route sends) and the one line to the phone itself (`platform.ts`; `eslint/boundaries.mjs` refuses another).
 
 - `locating.ts` of the flow says when: the family is met at home, its form is in front, and a district stands on the Place page or was gone on from. It follows the state of the form. So whatever ends the form, or puts another app over it, ends the looking too, and a new way out has nothing to call.
-- The draft holds the rule, the best reading and the state (`putLocation`). Behind the Place page the rule stays as it was, whatever the server sends.
+- The draft holds the rule, the best reading and the state (`putLocation`). That is no work on the household: a draft that was only opened stays as old as it was, and the remembered place too. Behind the Place page the rule stays as it was, whatever the server sends.
 - `finalLocation` alone turns that into what the record says: the reading, or `rule_off`, `no_reading` or `permission_refused`; `met_elsewhere` under every rule; and under Required the reason that the member chose, `no_signal_indoors`, `permission_refused` or `entered_later`, with the flag `location_missing`. The server compares none of it with the rule, so a change is proven on the phone.
 - The system asks once, behind the page Why we ask for location (stage `explaining`), and nobody where every rule is Off.
 - A change of a saved household keeps the location of its record (`savedLocation`) and never looks (S16).
