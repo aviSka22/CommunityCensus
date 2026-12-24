@@ -58,8 +58,11 @@ export function outside(command) {
     const isEnded = phone.address === null || fault === 'the app ends too early';
     return isEnded ? '' : '4711\n';
   }
-  if (isKey('CALL')) {
-    if (phone.call === 1 && fault !== 'nobody answers') phone.call = 2;
+  if (command.startsWith('dumpsys telecom')) return 'no call is known\n';
+  if (isKey('CALL') || isKey('HEADSETHOOK')) {
+    // The service for calls has not heard of it when the first key comes.
+    if (phone.isCallKnown && fault !== 'nobody answers') phone.call = 2;
+    phone.isCallKnown = phone.call === 1;
   } else if (isKey('HOME')) phone.isOutOfSight = true;
   else if (command.startsWith('am kill ')) endBehind();
   else if (command.startsWith('stat -f')) {

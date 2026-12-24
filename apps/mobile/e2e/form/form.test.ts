@@ -464,8 +464,8 @@ describe('the driver, with a phone that is played', () => {
           // Two before the answer is written, and one after it.
           FORM_STEP_KILLS: '3',
           FORM_PAUSE_MS: '0',
-          // The played phone finds its network at the second look.
-          FORM_CALL_LOOKS: '3',
+          // The played phone finds its network at the second look, and hears the second key.
+          FORM_CALL_LOOKS: '8',
           GITHUB_STEP_SUMMARY: summary,
         },
       },
@@ -630,10 +630,11 @@ describe('the driver, with a phone that is played', () => {
     const steps = told.filter(isStep);
     const call = steps.indexOf('emu gsm call 0123456789');
     // It is the call that ends the app, and nobody else, until the form is opened again.
-    expect(steps.slice(call - 1, call + 6)).toEqual([
+    expect(steps.slice(call - 1, call + 7)).toEqual([
       inFlight[1],
       'emu gsm call 0123456789',
       'input keyevent KEYCODE_CALL',
+      'input keyevent KEYCODE_HEADSETHOOK',
       'input keyevent KEYCODE_HOME',
       'am kill org.example.app',
       'emu gsm cancel 0123456789',
@@ -789,7 +790,11 @@ describe('the driver, with a phone that is played', () => {
     ['kill-each-step', 'half saved', /FAILED: 1 held after 0, 0 verified/],
     ['call-interrupt', 'the app ends too early', /FAILED: the app did not run when the call/],
     ['call-interrupt', 'no call comes', /FAILED: the phone rings: that did not come to be/],
-    ['call-interrupt', 'nobody answers', /FAILED: the call is answered: that did not/],
+    [
+      'call-interrupt',
+      'nobody answers',
+      /FAILED: Error: the call is answered: that did not .*\nno call is known/,
+    ],
     ['call-interrupt', 'Android keeps the app', /FAILED: the app is out of sight and ended: that/],
     [
       'call-interrupt',

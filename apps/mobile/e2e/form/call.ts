@@ -24,6 +24,24 @@ const isNow = (state: number) => () => {
   const states = [...telephony().matchAll(/^ *mCallState=(\d)/gm)].map(([, one]) => Number(one));
   return Math.max(...states) === state;
 };
+
+/** Android's service for calls hears of one a little after the radio. A key before that does nothing. */
+const LOOKS_FOR_A_KEY = 6;
+/** The key that takes a call, and the one on the wire of a headset, which does the same. */
+const TAKES_IT = ['CALL', 'HEADSETHOOK'] as const;
+async function takeTheCall() {
+  let look = 0;
+  await until('the call is answered', () => {
+    if (isNow(ANSWERED)()) return true;
+    const key = TAKES_IT[(look / LOOKS_FOR_A_KEY) % TAKES_IT.length];
+    if (key !== undefined) input(`keyevent KEYCODE_${key}`);
+    look += 1;
+    return false;
+  }).catch((failure: unknown) => {
+    const said = shell("dumpsys telecom | grep -iE 'call|ring|state' | head -40 || true");
+    throw new Error(`${String(failure)}\n${said}`, { cause: failure });
+  });
+}
 const canBeCalled = () => /^ *mServiceState=\{mVoiceRegState=0\b/m.test(telephony());
 
 const isRunning = (appId: string) => `${shell(`pidof ${appId} || true`)}`.trim() !== '';
@@ -51,8 +69,7 @@ export async function endedByACall(appId: string) {
     await until('the phone can be called', canBeCalled);
     onTheLine('call');
     await until('the phone rings', isNow(RINGING));
-    input('keyevent KEYCODE_CALL');
-    await until('the call is answered', isNow(ANSWERED));
+    await takeTheCall();
     input('keyevent KEYCODE_HOME');
     await until('the app is out of sight and ended', () => isEndedBehind(appId));
   } finally {
