@@ -2,21 +2,17 @@
  * The server is put back to an earlier day, and no household that a phone holds is lost (S17; Part 8
  * of the master plan, "The database is restored to an earlier point").
  *
- * One server and its phones go through seven restores of five nightly copies, and each test begins
- * where the one before it ended: after one that fails, the next ones say little.
- *
- * What the app makes of a marker and of a receipt from before a restore comes with the trim (package
- * 17-T). What stands here is what a phone hears, all of it signed, and what it sends again.
+ * One server and its phones go through seven restores of its nightly copies, and each test begins
+ * where the one before it ended: after one that fails, the next ones say little. The phones are the
+ * whole app without its screens, with its own check-in, its own marker and its own trim.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { components } from '@/network/generated/api-types';
 import type { Receipt } from '@/services/record-store/types';
-import { trustedKeys } from '@/services/sync/keys';
-import { createSender } from '@/services/sync/sender';
 import { PhoneFolder } from '@/storage/node/phone';
 
-import { checkIn, covered } from '../runner/check-in';
 import {
   inDatabase,
   inside,
@@ -33,9 +29,14 @@ import {
   type Copy,
   type Raised,
 } from '../runner/copies';
+import { floorsIn } from '../runner/files';
 import { seededHouseholds } from '../runner/households';
-import { answersIn, TestPhone } from '../runner/phone';
+import { TestPhone, type Counts } from '../runner/phone';
 import { register } from '../runner/register';
+
+type CheckinAnswer = components['schemas']['CheckinAnswer'];
+
+const DAY = 24 * 60 * 60 * 1000;
 
 let seed = 1700;
 /** A phone saves so many more, and the server has them all. */
@@ -57,15 +58,32 @@ async function restoredTo(copy: Copy): Promise<Raised> {
   return raised;
 }
 
-/** The phone hears of these epochs, the oldest first, and so many of its households go again. */
-async function hears(phone: TestPhone, epochs: readonly number[], count: number): Promise<void> {
-  const { began, again } = await checkIn(phone);
-  assert.deepEqual({ began, again }, { began: epochs, again: count });
+/** The epochs of which the server's own signed instructions have told whoever is at work here. */
+const epochsOn = async (phone: TestPhone, memberId?: string): Promise<readonly number[]> => {
+  const { status } = await phone.rows(memberId);
+  return Object.keys(floorsIn(status))
+    .map(Number)
+    .sort((one, two) => one - two);
+};
+
+/**
+ * One run: what waits goes first, then the phone checks in, and what the server says that it has
+ * lost goes once more. The phone hears of these epochs in it, and the server answers like this.
+ */
+async function hears(phone: TestPhone, epochs: readonly number[], expected: Counts): Promise<void> {
+  const before = await epochsOn(phone);
+  const { ending, answers } = await phone.sync();
+  const began = (await epochsOn(phone)).filter((epoch) => !before.includes(epoch));
+  assert.deepEqual(
+    { ending, answers, began },
+    { ending: 'all_sent', answers: expected, began: epochs },
+  );
 }
-/** Then it sends exactly those, and nothing of what it holds is missing on the server. */
+/** So many go again, and nothing of what the phone holds is missing on the server. */
 async function hearsAndSends(phone: TestPhone, epochs: readonly number[], count: number) {
-  await hears(phone, epochs, count);
-  await phone.sendsTheRest({ received: count });
+  await hears(phone, epochs, { received: count });
+  const all = phone.saved.length;
+  await phone.mustHold({ received: all, onServer: all });
 }
 
 const receiptsOf = async (phone: TestPhone) =>
@@ -73,6 +91,19 @@ const receiptsOf = async (phone: TestPhone) =>
 /** Those for what came after this copy, or after another one that ended there. */
 const receiptsAfter = async (phone: TestPhone, { highest_ledger_no: last }: Copy) =>
   (await receiptsOf(phone)).filter(({ ledger_no: number }) => number > last);
+/** How many households of the phone have come so far: in a copy, or without their details. */
+const count = async (phone: TestPhone, state: 'secured' | 'trimmed') =>
+  (await phone.records()).filter((one) => one.state === state).length;
+
+/** The answers to check-ins as the phone hears them from here on. */
+function answersChanged(phone: TestPhone, change: (answer: CheckinAnswer) => CheckinAnswer): void {
+  phone.onTheWayBack = (reply) => {
+    if (reply === '') return reply;
+    const answer = JSON.parse(reply) as Partial<CheckinAnswer>;
+    return answer.resend ? JSON.stringify(change(answer as CheckinAnswer)) : reply;
+  };
+}
+const unchanged = (phone: TestPhone) => void (phone.onTheWayBack = (reply) => reply);
 
 const markersEver = () => inDatabase('SELECT count(*) FROM secured_marker');
 
@@ -80,6 +111,8 @@ const markersEver = () => inDatabase('SELECT count(*) FROM secured_marker');
 let sent: TestPhone;
 let unanswered: TestPhone;
 let shared: TestPhone;
+/** Who collected on that phone, before somebody else signed in there. */
+let whoWasThere: string;
 let away: TestPhone;
 let between: TestPhone;
 let joined: readonly [TestPhone, TestPhone];
@@ -98,6 +131,7 @@ test('secured-by-the-copy', async () => {
   assert.equal((await unanswered.sync()).ending, 'failed');
   await unanswered.mustHold({ saved: 5, onServer: 5 });
   shared = await phoneWith(5);
+  whoWasThere = shared.app.memberId;
   away = await phoneWith(3);
   between = await phoneWith(1);
   assert.equal(reconcile().result, 'balanced');
@@ -106,15 +140,11 @@ test('secured-by-the-copy', async () => {
 
   // Nobody has a copy of what comes now.
   await sendMore(sent, 100);
+  assert.equal(await count(sent, 'secured'), 200);
   await sendMore(shared, 5);
   await sendMore(away, 2);
   joined = [await phoneWith(5), await phoneWith(5)];
   for (const phone of joined) await phone.save(seededHouseholds((seed += 1), 5));
-
-  const { answer } = await checkIn(sent);
-  const { secured_up_to: upTo, ledger_epoch: epoch } = answer.secured ?? {};
-  assert.deepEqual({ upTo, epoch }, { upTo: first.highest_ledger_no, epoch: 1 });
-  assert.equal(await covered(sent), 200);
 });
 
 /** After the first restore somebody opens the server, and nobody has begun a new epoch. */
@@ -132,33 +162,36 @@ test('floor-is-head', async () => {
 
 test('restore-and-resend', async () => {
   await hearsAndSends(sent, [2], 100);
-  await checkIn(sent);
+  // What the floor has left is in the copy as before.
+  assert.equal(await count(sent, 'secured'), 200);
+  await hears(sent, [], {});
   assert.equal(reconcile().result, 'balanced');
 });
 
 test('reply-lost-then-restore', async () => {
-  await hears(unanswered, [2], 0);
-  assert.deepEqual((await unanswered.sync()).answers, { already_held: 5 });
+  // It hears of the restore first: in that run the server takes none of its households.
+  await unanswered.serverFails({
+    ...{ name: 'item_try_later', count: 1 },
+    ...{ record_ids: unanswered.saved, reason: 'hash_mismatch' },
+  });
+  await unanswered.sync();
+  assert.deepEqual(await epochsOn(unanswered), [2]);
+  await unanswered.mustHold({ saved: 5, onServer: 5 });
+
+  await hears(unanswered, [], { already_held: 5 });
+  await unanswered.mustHold({ received: 5, onServer: 5 });
   // The server has them since before the restore, and gives the receipts that it gave then.
-  const said = answersIn(unanswered.exchanges.slice(-1)).flatMap(({ receipt }) => receipt ?? []);
-  assert.equal(said.length, 5);
-  assert.ok(said.every((one) => one.ledger_epoch === 1));
-  assert.ok(said.every((one) => one.ledger_no <= first.highest_ledger_no));
+  const receipts = await receiptsOf(unanswered);
+  assert.ok(receipts.every((one) => one.ledger_epoch === 1));
+  assert.ok(receipts.every((one) => one.ledger_no <= first.highest_ledger_no));
 });
 
 test('restore-shared-phone', async () => {
-  // Somebody else has signed in on this phone since, so all of it goes on the credential.
-  const { began, again } = await checkIn(shared, { way: 'credential' });
-  assert.deepEqual({ began, again }, { began: [2], again: 5 });
-  const { store, transport, memberId } = shared.app;
-  const sender = createSender({
-    recordsOf: () => store,
-    transport: { send: (whose, _way, items) => transport.send(whose, 'credential', items) },
-    keys: trustedKeys(shared.trusts),
-  });
-  const { ending, held } = (await sender.runOnce(memberId)) ?? {};
-  assert.deepEqual({ ending, held }, { ending: 'all_sent', held: 5 });
-  await shared.mustHold({ received: 5, held: 5, onServer: 10 });
+  // Somebody else signs in on this phone, and the one before never does again.
+  await shared.signInAs();
+  await hears(shared, [2], { held: 5 });
+  assert.deepEqual(await epochsOn(shared, whoWasThere), [2]);
+  await shared.mustHold({ received: 5, held: 5, onServer: 10 }, whoWasThere);
 });
 
 test('joined-after-copy', async (t) => {
@@ -169,14 +202,35 @@ test('joined-after-copy', async (t) => {
 test('the marker of the new epoch', async () => {
   second = nightlyCopy();
   assert.equal(await lookForMarker(), null);
-  const { answer } = await checkIn(unanswered);
-  const { secured_up_to: upTo, ledger_epoch: epoch } = answer.secured ?? {};
-  assert.deepEqual({ upTo, epoch }, { upTo: second.highest_ledger_no, epoch: 2 });
-  await checkIn(sent);
-  assert.equal(await covered(sent), 300);
+  // It covers the receipts of the first epoch that every floor since has left.
+  await hears(unanswered, [], {});
+  assert.equal(await count(unanswered, 'secured'), 5);
+  await hears(sent, [], {});
+  assert.equal(await count(sent, 'secured'), 300);
 });
 
-test('two-restores-offline', async () => {
+/** Of the household that somebody releases, twice: what the phone has heard, and what the server says. */
+const releaseOf = async (phone: TestPhone, recordId: string) => {
+  const { records } = await phone.rows();
+  const heard = records.find(({ id }) => id === recordId) ?? {};
+  const said = 'SELECT max(ledger_no) FROM household_release';
+  return {
+    heard: [heard['server_status'], heard['server_status_ledger_no'], heard['hold_reason']],
+    said: ['released', Number(inDatabase(said)), null],
+  };
+};
+
+test('two-restores-offline', async (t) => {
+  // Who collected on that phone before is back, and one of what was held for them enters the counts.
+  await shared.signInAs(whoWasThere);
+  const held =
+    (await shared.records()).find(({ hold_reason: reason }) => reason !== null)?.id ?? '';
+  assert.deepEqual(await register.release(held), { released: 1 });
+  await hears(shared, [], {});
+  const before = await releaseOf(shared, held);
+  assert.deepEqual(before.heard, before.said);
+  await shared.mustHold({ received: 6, held: 4, onServer: 10 });
+
   // Three households more, and a copy that has them. Their phone has no network from here on.
   await sendMore(between, 3);
   third = nightlyCopy();
@@ -187,8 +241,29 @@ test('two-restores-offline', async () => {
   assert.ok(above.every(({ ledger_no: number }) => number < second.highest_ledger_no));
   const raised = await restoredTo(second);
   assert.deepEqual(raised, { ledger_epoch: 3, floor: second.highest_ledger_no });
-  // Below the floor of the second, and lost all the same.
-  await hearsAndSends(away, [2, 3], 2);
+  nightlyCopy();
+  assert.equal(await lookForMarker(), null);
+
+  await t.test('somebody keeps the first instruction back', async () => {
+    // The marker of the third epoch covers their numbers, and they are lost all the same.
+    answersChanged(away, (answer) => ({ ...answer, resend: answer.resend.slice(1) }));
+    await hears(away, [], {});
+    unchanged(away);
+    assert.equal(await count(away, 'secured'), 3);
+  });
+  await t.test('both arrive, the older one first', async () => {
+    await hearsAndSends(away, [2, 3], 2);
+    assert.equal(await count(away, 'secured'), 3);
+  });
+  await t.test('what the server has said of a household comes once more', async () => {
+    // The restored server holds it again. Somebody releases it, and that entry has a lower number.
+    assert.deepEqual(await register.release(held), { released: 1 });
+    await hears(shared, [3], {});
+    const again = await releaseOf(shared, held);
+    assert.ok(Number(again.said[1]) < Number(before.said[1]));
+    assert.deepEqual(again.heard, again.said);
+    await shared.mustHold({ received: 6, held: 4, onServer: 10 });
+  });
 });
 
 test('same-copy-twice', async () => {
@@ -204,21 +279,21 @@ test('same-copy-twice', async () => {
 /** The third copy is newer than the second and of the same epoch. It is restored after all. */
 test('later-copy-after-earlier', async () => {
   const given = await receiptsAfter(between, second);
+  assert.equal(given.length, 3);
   // Not higher than the floor of the epochs that began between the two copies.
   const { why_lower: why = '', ...raised } = await restoredTo(third);
   assert.deepEqual(raised, { ledger_epoch: 5, floor: second.highest_ledger_no });
   assert.ok(why.startsWith(`The restored ledger ends at ${third.highest_ledger_no}.`), why);
   // All three stand above it, and the server has them again.
-  await hears(between, [3, 4, 5], 3);
-  await between.sendsTheRest({ already_held: 3 });
+  await hears(between, [3, 4, 5], { already_held: 3 });
   const unsigned = ({ signature: _, ...receipt }: Receipt) => receipt;
   assert.deepEqual(
     (await receiptsAfter(between, second)).map(unsigned),
     given.map(unsigned).map((receipt) => ({ ...receipt, ledger_epoch: 5 })),
   );
   // They are not sent a third time.
-  await hears(between, [], 0);
-  assert.deepEqual((await between.sync()).answers, {});
+  await hears(between, [], {});
+  await between.mustHold({ received: 6, onServer: 6 });
 });
 
 /** The third copy has other households under some of the numbers that they got in the fourth epoch. */
@@ -227,9 +302,40 @@ test('lost-between-two-copies', async () => {
   const alsoInTheCopy = numbers.filter((number) => number <= third.highest_ledger_no);
   assert.ok(alsoInTheCopy.length > 0 && alsoInTheCopy.length < 5, String(numbers));
   await hearsAndSends(sent, [5], 5);
-  await hearsAndSends(away, [5], 2);
-  await checkIn(sent);
+});
+
+/** The receipts that a phone had before the restore come once more, each signed by the server. */
+test('old-epoch-after-resend', async () => {
+  const old = new Map((await receiptsAfter(away, second)).map((one) => [one.record_id, one]));
+  assert.equal(old.size, 2);
+  away.onTheWayBack = (reply) => {
+    if (reply === '') return reply;
+    const said = JSON.parse(reply) as { items?: { record_id: string; receipt?: Receipt }[] };
+    const items = said.items?.map((one) => ({ ...one, receipt: old.get(one.record_id) }));
+    return items === undefined ? reply : JSON.stringify({ ...said, items });
+  };
+  await away.sync();
+  unchanged(away);
+  assert.deepEqual((await epochsOn(away)).at(-1), 5);
+  await away.mustHold({ received: 3, saved: 2, onServer: 5 });
+
+  await hears(away, [], { already_held: 2 });
+  await away.mustHold({ received: 5, onServer: 5 });
+  await hears(sent, [], {});
   assert.equal(reconcile().result, 'balanced');
+});
+
+/** The clock of the phone is a month ahead. It is asked for nothing: the server's time counts. */
+test('clock-forward-no-trim', async () => {
+  nightlyCopy();
+  assert.equal(await lookForMarker(), null);
+  await hears(sent, [], {});
+  assert.equal(await count(sent, 'secured'), 305);
+  const today = sent.clock.now().getTime();
+  sent.clock.set(today + 30 * DAY);
+  await hears(sent, [], {});
+  assert.deepEqual([await count(sent, 'secured'), await count(sent, 'trimmed')], [305, 0]);
+  sent.clock.set(today);
 });
 
 /** A restore that nobody notices. The server goes on, and gives the lost numbers once more. */
@@ -237,27 +343,35 @@ test('held-before-trim', async () => {
   fourth = nightlyCopy();
   await sendMore(sent, 2);
   fifth = nightlyCopy();
-  const [oldest, ...others] = await receiptsOf(sent);
-  const lost = others.slice(-2);
-  assert.ok(oldest && lost.length === 2);
-  assert.ok(lost.every(({ ledger_no: number }) => number > fourth.highest_ledger_no));
+  assert.equal(await lookForMarker(), null);
+  await hears(sent, [], {});
+  assert.equal(await count(sent, 'secured'), 307);
+  const lost = await receiptsAfter(sent, fourth);
+  assert.equal(lost.length, 2);
   restoreFrom(fourth);
   const markers = markersEver();
   await reopen();
   await sendMore(away, 3);
-  for (const newest of lost) {
-    const { answer, again } = await checkIn(sent, { due: [oldest, newest] });
-    const held = answer.held?.records.map(({ record_id: id }) => id);
-    assert.deepEqual({ held, again }, { held: [oldest.record_id], again: 1 });
-  }
+
+  // Eight days later the phone hears the time, and then asks for each household that is due.
+  await sent.serverFails({ name: 'server_time_offset_days', count: 2, days: 8 });
+  await hears(sent, [], {});
+  assert.equal(await count(sent, 'trimmed'), 0);
+  await hears(sent, [], { received: 2 });
+  assert.equal(await count(sent, 'trimmed'), 305);
+  await sent.mustHold({ received: 307, onServer: 307 });
+  const again = await receiptsAfter(sent, fourth);
+  const ids = (receipts: readonly Receipt[]) => receipts.map((one) => one.record_id).sort();
+  assert.deepEqual(ids(again), ids(lost));
+
   const written = "SELECT count(*) FROM audit_event WHERE action = 'ledger.behind_phone'";
   assert.equal(inDatabase(written), '1');
-  assert.deepEqual((await sent.sync()).answers, { received: 2 });
   // The copy of the next night is one of a server that has lost what phones rely on.
   nightlyCopy();
   await lookForMarker();
   assert.equal(markersEver(), markers);
-  assert.equal((await checkIn(sent)).answer.secured ?? null, null);
+  await hears(sent, [], {});
+  assert.equal(await count(sent, 'secured'), 0);
 });
 
 /**
@@ -271,30 +385,32 @@ test('a restore does not hide a loss', async () => {
   const { why_lower: why = '', ...raised } = await restoredTo(fifth);
   assert.deepEqual(raised, { ledger_epoch: 6, floor: 0 });
   assert.match(why, /^The server had lost entries that nobody told it of/);
-  // So each phone sends all that it holds, and what the server has it signs for again.
-  for (const [phone, answers] of [
-    [away, { already_held: 5, received: 3 }],
-    [sent, { already_held: 307 }],
-    [between, { already_held: 6 }],
-    [unanswered, { already_held: 5 }],
-    ...joined.map((phone) => [phone, { already_held: 10 }] as const),
-  ] as const) {
-    const { again } = await checkIn(phone);
-    assert.equal(again, (await phone.records()).length);
-    await phone.sendsTheRest(answers);
-  }
-  await checkIn(sent);
-  assert.equal(reconcile().result, 'balanced');
+
+  // So each phone sends all that it still holds, and what the server has it signs for again.
+  await hears(away, [6], { already_held: 5, received: 3 });
+  await hears(sent, [6], { already_held: 2 });
+  await hears(between, [6], { already_held: 6 });
+  await hears(unanswered, [3, 4, 5, 6], { already_held: 5 });
+  for (const phone of joined) await hears(phone, [3, 4, 5, 6], { already_held: 10 });
+  await hears(shared, [4, 5, 6], { already_held: 10 });
+
+  // Of the others only the summary is left. The phone names each of them once, and none is lost.
+  await hears(sent, [], {});
+  const named = `SELECT count(*) FROM phone_event e,
+    jsonb_array_elements_text(e.detail -> 'record_ids') WHERE e.kind = 'trimmed_above_floor'`;
+  assert.equal(inDatabase(named), '305');
+  const { result, totals } = reconcile();
+  assert.deepEqual([result, totals['phones_with_losses']], ['balanced', 0]);
 });
 
 test('nothing is lost after seven restores', async (t) => {
   // The tests of the other files go on with the server that was there before.
   t.after(undoRestores);
-  for (const phone of [sent, unanswered, shared, away, between, ...joined]) {
-    await phone.mustBeWhole();
+  for (const phone of [sent, unanswered, away, between, ...joined]) {
+    const all = phone.saved.length;
+    await phone.mustHold({ received: all, onServer: all });
   }
-  await checkIn(sent);
-  assert.equal(reconcile().result, 'balanced');
+  await shared.mustHold({ received: 6, held: 4, onServer: 10 });
   assert.deepEqual(await register.verify(), { broken_at: null, wrong: [] });
 });
 
@@ -303,29 +419,31 @@ test('nothing is lost after seven restores', async (t) => {
  * number is entered again, as at the first time, and they sign in.
  */
 async function joinsAgain(phone: TestPhone, { isElsewhereFirst = false } = {}): Promise<void> {
-  const { memberId, device, auth, member } = phone.app;
+  const { memberId, device, auth } = phone.app;
   const { mobile } = auth.state();
   assert.ok(mobile);
   assert.equal((await phone.sync()).ending, 'sign_in_needed');
-  const failures = 'SELECT record_id FROM sync_attempt WHERE consecutive_failures > 0';
-  assert.deepEqual(await member.database.all(failures), []);
+  const { attempts } = await phone.rows();
+  assert.ok(attempts.every((one) => one['consecutive_failures'] === 0));
 
   const [add, peek] = ['app.modules.people.add_member', 'app.modules.signin.sms.peek'] as const;
   const names = ['--name', 'Synthetika Udaharane', '--language', 'kn'];
   inside('worker', 'python', '-m', add, '--mobile', mobile, ...names);
   const readCode = () => inside('api', 'python', '-m', peek, '--mobile', mobile);
   if (isElsewhereFirst) {
-    await new TestPhone(new PhoneFolder()).signIn(mobile, readCode);
+    const another = new TestPhone(new PhoneFolder());
+    await another.start();
+    await another.signIn(mobile, readCode);
     // A number gets no second code within half a minute.
     inDatabase("UPDATE otp_code SET created_at = created_at - interval '1 hour'");
   }
-  await phone.close();
   await phone.signIn(mobile, readCode);
-  await phone.start();
   assert.deepEqual([phone.app.memberId, phone.app.device], [memberId, device]);
   const theirs = `SELECT count(*) FROM member WHERE '${memberId}' = ANY (former_ids || id)`;
   assert.equal(inDatabase(theirs), '1');
 
-  await hears(phone, [2], 5);
-  await phone.sendsTheRest({ received: 10 });
+  // The answer for the five that waited names a newer ledger than the phone knows. So it asks what
+  // that is, sends them once more, and with them the five that the restore has lost.
+  await hears(phone, [2], { received: 10, already_held: 5 });
+  await phone.mustHold({ received: 10, onServer: 10 });
 }

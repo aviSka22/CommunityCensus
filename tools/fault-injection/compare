@@ -12,6 +12,7 @@ It reads one question a line, as JSON, and writes one answer a line:
       and "active", after which the member may sign in again
   {"ask": "session_run_out", "member_id": ...}         what only time does: the token is over;
   {"ask": "session_over", "member_id": ...}            and here nothing renews it any more
+  {"ask": "release", "record_id": ...}                 a held household is let into the counts
   {"ask": "forms"}                                     two more versions of the form
   {"ask": "hold_ledger", "device_id": ...}             the server stops in the middle of a batch
   {"ask": "let_go"}                                    and can go on
@@ -36,7 +37,7 @@ from cryptography.exceptions import InvalidSignature
 from pydantic import SecretStr
 from sqlalchemy import Connection, Engine, Row, text
 
-from app.core.actor import Actor, acting_as
+from app.core.actor import Actor, acting_as, current_actor
 from app.core.db import make_engine, transaction
 from app.core.instants import as_utc_text
 from app.core.receipt_key import key_id_of, public_half, receipt_key
@@ -48,13 +49,14 @@ from app.modules.people.add_member import add_member
 from app.modules.signin.devices import Findings, Held, Phone, bind_device
 from app.modules.signin.sessions import SessionService, no_roles, start_session
 from app.modules.sync.receipts import ReceiptSigner, signed_text
+from app.modules.sync.release import release
 from tests.forms.samples import next_after
 
 type Json = dict[str, Any]
 
 _OF_THE_KEY = ("key_id", "signature")
 _RECEIPT = ("rev", "payload_hash", "ledger_no", "ledger_epoch", *_OF_THE_KEY)
-_SENT = {"received", "held"}
+_SENT = {"received", "held", "secured", "trimmed"}
 
 _CHANGES = {
     "switched_off": text("UPDATE member SET state = 'switched_off' WHERE id = :id"),
@@ -77,7 +79,7 @@ _STORED = text("""
     SELECT s.record_id, s.rev AS stored_rev, encode(sha256(s.payload), 'hex') AS bytes_hash,
         s.payload, CAST(m.former_ids || m.id AS text[]) AS member_ids, h.consent_at,
         h.consent_notice_version, h.consent_contact,
-        CAST(h.respondent_person_id AS text) AS respondent,
+        CAST(h.respondent_person_id AS text) AS respondent, h.hold_reason AS held_now,
         round(ST_Y(h.location) * 1000000) AS lat_ud, round(ST_X(h.location) * 1000000) AS lon_ud,
         h.location_accuracy, h.location_at, h.location_reason, h.flags,
         r.rev, r.payload_hash, r.ledger_no, r.ledger_epoch, r.server_time, r.key_id, r.signature,
@@ -183,11 +185,23 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
     if row is None:
         return [f"is {record['state']} and not on the server"] if is_sent else []
     found = _wrong_in_the_register(row)
-    if record["revisions"].get(str(row.stored_rev)) != row.bytes_hash:
+    # Of a household that the phone has let go only its receipt is left, which names the bytes.
+    if record["state"] == "trimmed":
+        on_phone = record["receipt"] and record["receipt"]["payload_hash"]
+    else:
+        on_phone = record["revisions"].get(str(row.stored_rev))
+    if on_phone != row.bytes_hash:
         found.append("has other bytes on the server")
     if not is_sent:
         return found
-    if (record["state"], record["hold_reason"]) != (row.answer, row.hold_reason):
+    said = "received" if record["hold_reason"] is None else "held"
+    # Secured and trimmed it is alike, whatever the server had said of it. And one that was released
+    # counts as received, as soon as the phone has heard of that.
+    is_as_said = record["state"] in {said, "secured", "trimmed"}
+    is_released = said == "received" and row.held_now is None
+    if not is_as_said or (
+        (said, record["hold_reason"]) != (row.answer, row.hold_reason) and not is_released
+    ):
         found.append(f"is {record['state']} and the server said {row.answer}")
     if record["receipt"] is None or record["receipt"] != _given(row, record["receipt"]):
         found.append("has another receipt than the server gave")
@@ -196,7 +210,8 @@ def _problems(record: Json, row: Row[Any] | None) -> list[str]:
 
 def _given(row: Row[Any], said: Json) -> Json:
     """The stored receipt. After a floor below the entry it is one that is signed again, in the
-    epoch of the last such floor or in a later one (sync-protocol, section 5)."""
+    epoch of the last such floor or in a later one (sync-protocol, section 5). That is so for a
+    phone that has heard of every epoch, and any other still has the stored one."""
     given = {name: getattr(row, name) for name in (*_RECEIPT, "record_id", "server_time")}
     floors = {int(epoch): floor for epoch, floor in (row.floors or {}).items()}
     epoch = said["ledger_epoch"]
@@ -315,6 +330,13 @@ def main() -> None:
                     with transaction(engine) as db:
                         db.execute(_CHANGES[change], {"id": asked["member_id"]})
                     answer = {}
+                case "release":
+                    with transaction(engine) as db:
+                        released = release(
+                            db, [uuid.UUID(asked["record_id"])], held_for=["no_live_sign_in"],
+                            reason_code="signed_in_again", actor=current_actor(),
+                        )  # fmt: skip
+                    answer = {"released": len(released)}
                 case "forms":
                     answer = add_forms(engine)
                 case "hold_ledger":

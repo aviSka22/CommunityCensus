@@ -15,10 +15,11 @@ from typing import Any
 import psycopg
 import pytest
 from pydantic import SecretStr
+from tools.synthetic.format1_records import Record
 
 from app.modules.sync.receipts import ReceiptSigner
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
-from tests.sync.conftest import SyncWorld
+from tests.sync.conftest import Sender, SyncWorld
 
 ROOT = Path(__file__).parents[3]
 FIRST = "record_id = (SELECT min(record_id::text)::uuid FROM submission)"
@@ -148,6 +149,68 @@ def test_a_member_may_have_had_the_id_that_is_in_the_bytes(sync_world: SyncWorld
     assert whole(sync_world)["problems"] == []
 
 
+def on_phone(record: Record, receipt: dict[str, Any], **changes: object) -> dict[str, Any]:
+    """A household as it stands on a phone."""
+    return {
+        "id": str(record.record_id), "state": "received", "hold_reason": None,
+        "revisions": {str(record.rev): record.payload_hash}, "receipt": receipt,
+    } | changes  # fmt: skip
+
+
+def problems_of(sender: Sender, *households: dict[str, Any]) -> list[str]:
+    """What is wrong with a phone that holds these."""
+    device_id = str(sender.phone.device_id)
+    asked = ask(sender.world, ask="compare", device_id=device_id, records=households)
+    return list(asked["problems"])
+
+
+def test_what_a_copy_has_secured_and_what_was_let_go(sync_world: SyncWorld) -> None:
+    """Secured it still has its bytes. Of a trimmed one only the receipt says which they were."""
+    sender = sync_world.senders[0]
+    (record,) = sender.records(1)
+    (answer,) = sender.answers(record, headers=sender.alone)
+    receipt, held = answer["receipt"], {"hold_reason": "no_live_sign_in"}
+    other = receipt | {"payload_hash": "ab" * 32}
+
+    def problems(receipt: dict[str, Any] | None, **changes: object) -> list[str]:
+        found = problems_of(sender, on_phone(record, receipt or {}, **held | changes))
+        return [one.removeprefix(f"{record.record_id} ") for one in found]
+
+    for state in ("held", "secured"):
+        assert problems(receipt, state=state) == []
+        assert problems(receipt, state=state, revisions={}) == ["has other bytes on the server"]
+    assert problems(receipt, state="trimmed", revisions={}) == []
+    assert problems(other, state="trimmed", revisions={}) == [
+        "has other bytes on the server", "has another receipt than the server gave",
+    ]  # fmt: skip
+    # The word of the server stays, whatever becomes of the bytes.
+    for state in ("secured", "trimmed", "received"):
+        assert f"is {state} and the server said held" in problems(
+            receipt, state=state, hold_reason=None
+        )
+
+
+def test_a_household_that_is_released_and_whose_phone_hears_of_it(sync_world: SyncWorld) -> None:
+    """Only then does it count as received there. The question of the harness releases it (S17)."""
+    sender = sync_world.senders[0]
+    (record,) = sender.records(1)
+    (answer,) = sender.answers(record, headers=sender.alone)
+    before = on_phone(record, answer["receipt"], state="held", hold_reason="no_live_sign_in")
+    after = on_phone(record, answer["receipt"])
+    too_early = [f"{record.record_id} is received and the server said held"]
+    assert (problems_of(sender, before), problems_of(sender, after)) == ([], too_early)
+    for released in (1, 0):
+        asked = ask(sync_world, ask="release", record_id=str(record.record_id))
+        assert asked == {"released": released}
+    assert (problems_of(sender, before), problems_of(sender, after)) == ([], [])
+
+
+def test_a_household_that_was_let_go_and_is_not_there(sync_world: SyncWorld) -> None:
+    sender = sync_world.senders[0]
+    lost = on_phone(sender.record(0), {}, state="trimmed", revisions={})
+    assert problems_of(sender, lost) == [f"{lost['id']} is trimmed and not on the server"]
+
+
 def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: SyncWorld) -> None:
     """After a later copy that followed an earlier one, and only for what was between them (S17)."""
     phone = sync_world.senders[0]
@@ -155,18 +218,8 @@ def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: Sync
     first = [answer["receipt"] for answer in phone.answers(*records)]
 
     def problems(*receipts: dict[str, Any]) -> list[str]:
-        """What is wrong with a phone that holds these."""
-        on_phone = [
-            {
-                "id": str(record.record_id), "state": "received", "hold_reason": None,
-                "revisions": {str(record.rev): record.payload_hash}, "receipt": receipt,
-            }
-            for record, receipt in zip(records, receipts, strict=True)
-        ]  # fmt: skip
-        device_id = str(phone.phone.device_id)
-        return list(
-            ask(sync_world, ask="compare", device_id=device_id, records=on_phone)["problems"]
-        )
+        pairs = zip(records, receipts, strict=True)
+        return problems_of(phone, *(on_phone(record, receipt) for record, receipt in pairs))
 
     assert problems(*first) == []
     sync_world.raise_epoch(floor=2)
@@ -187,6 +240,12 @@ def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: Sync
     # A restore since, of a copy from after the third receipt, leaves it as it is.
     sync_world.raise_epoch(floor=3)
     assert problems(*again) == []
+    # After a loss that nobody told none is good any more but one that is signed since.
+    sync_world.raise_epoch(floor=0)
+    assert problems(*again) == [f"{records[2].record_id} has another receipt than the server gave"]
+    anew = [answer["receipt"] for answer in phone.answers(*records)]
+    assert [receipt["ledger_epoch"] for receipt in anew] == [5, 5, 5]
+    assert problems(*anew) == []
 
 
 _READING = {
