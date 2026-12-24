@@ -59,6 +59,8 @@ jobs:
         run: tools/checks/test-guard
       - name: Stage results
         run: tools/checks/stage-results
+      - name: The phone's moves of a household are those of the protocol
+        run: tools/checks/move-table
       - name: Fixtures of both checks
         working-directory: server
         run: uv run --locked pytest -c pyproject.toml ../tools/checks
@@ -131,7 +133,12 @@ jobs:
       # The same script and the same pinned image as a development session.
       - name: Start PostgreSQL with PostGIS
         run: ../tools/dev/db-up >> "$GITHUB_ENV"
-      - run: uv run --locked pytest
+      - run: uv run --locked pytest --junitxml "$RUNNER_TEMP/server.xml"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-server
+          path: ${{ runner.temp }}/server.xml
+          retention-days: 1
       # The same tests as in the suite, but as long and with as many records as their criteria say:
       # ten minutes (S02), and five minutes and 10,000 records (S08).
       - name: The long runs
@@ -199,8 +206,9 @@ jobs:
         with:
           started: ${{ env.STARTED }}
 
-  # The app's own store and sender against the stack, while the network, the server or the phone
-  # fails (S09, tier 1). Kill tests say their seed, so that a failure can be made again.
+  # The app's own store and sync engine against the stack, while the network, the server or the phone
+  # fails (S09 and S16, tier 1). The kills and the walks say their seed, so that a failure can be
+  # made again.
   sync-faults:
     needs: repo-checks
     if: needs.repo-checks.outputs.code == 'true'
@@ -228,6 +236,13 @@ jobs:
       - run: uv sync --locked
         working-directory: server
       - run: tools/fault-injection/run
+        env:
+          REPORT: ${{ runner.temp }}/run.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-run
+          path: ${{ runner.temp }}/run.json
+          retention-days: 1
       - if: always()
         uses: ./.github/actions/minutes
         with:
@@ -324,7 +339,12 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npm test
+      - run: npm test -- --json --outputFile "$RUNNER_TEMP/app.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-app
+          path: ${{ runner.temp }}/app.json
+          retention-days: 1
       - name: No test route in a production bundle
         run: ../../tools/phone/production-bundle
       - name: Contrast of every pair of colours
@@ -336,6 +356,35 @@ jobs:
           name: contrast
           path: ${{ runner.temp }}/contrast.md
           retention-days: 14
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
+  # Whatever the plan says can go wrong has a test that passed in this very run, or a stage that
+  # will bring one (S16).
+  failure-table:
+    needs: [server, sync-faults, mobile]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: server/.python-version
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          cache-dependency-glob: server/uv.lock
+      - name: What the tests of this run said
+        run: |
+          for suite in server run app; do
+            gh run download "$GITHUB_RUN_ID" --name "results-$suite" --dir out/results
+          done
+      - run: tools/checks/failure-table out/results
       - if: always()
         uses: ./.github/actions/minutes
         with:

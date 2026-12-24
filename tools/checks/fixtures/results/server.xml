@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="1" tests="4" time="0.161" timestamp="2026-12-24T02:23:30.075373+00:00" hostname="anywhere">
+<testcase classname="tests.sync.test_sample" name="test_plain" time="0.000" />
+<testcase classname="tests.sync.test_sample" name="test_with_values[1]" time="0.001" />
+<testcase classname="tests.sync.test_sample" name="test_with_values[2]" time="0.001"><failure message="assert 2 == 1">value = 2
+
+    @pytest.mark.parametrize("value", [1, 2])
+    def test_with_values(value: int) -&gt; None:
+&gt;       assert value == 1
+E       assert 2 == 1
+
+tests/sync/test_sample.py:10: AssertionError</failure></testcase>
+<testcase classname="tests.sync.test_sample" name="test_left_out" time="0.000"><skipped type="pytest.skip" message="a reason">tests/sync/test_sample.py:13: a reason</skipped></testcase>
+</testsuite></testsuites>

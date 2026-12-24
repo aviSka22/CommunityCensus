@@ -241,4 +241,4 @@ Each night the server checks, per phone and in total, that receipts issued, subm
 
 Every row that is about the phone has a twin in Jest, on a clock that the test moves (S16): each module beside its code in `apps/mobile/src/services/sync/`, and the app as it is put together, with its files, sign-ins and background task, in `apps/mobile/src/services/sending/`.
 
-Tier 1: the engine and record store run headless against the real server with fault switches. Tier 2: an Android emulator in CI. Tier 3: real phones. See [test-strategy.md](test-strategy.md).
+Tier 1: the engine and record store run headless against the real server with fault switches: `tools/fault-injection/`, with the named tests in `suite/`, the random walks in `runner/walk.ts` and the list for the failure table in `failure-table.yaml` (S16). Tier 2: an Android emulator in CI. Tier 3: real phones. See [test-strategy.md](test-strategy.md).

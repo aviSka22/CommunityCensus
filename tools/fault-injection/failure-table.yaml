@@ -1,0 +1,97 @@
+# The failure table of the master plan, Part 8, with its rows in their order and their own words.
+# `tools/checks/failure-table` fails CI when a row has neither a test nor a stage beside it, or
+# when a test that is named here did not pass in this very run.
+#
+#   run      a test of tools/fault-injection/run: its name
+#   server   a test of the server: <file>::<name>
+#   app      tests in Jest: <file>::<the words that their names begin with>
+#   stages   what is not in those three: a flow on an emulator, or what a stage has still to build
+#
+# S17 completes the list. A stage that builds its tests writes them here in the place of its line.
+
+- case: App crashes during a form
+  app:
+    - 'src/services/record-store/store.test.ts::a draft keeps every answer as it was given'
+  stages:
+    S13: '`kill-each-step`, on an emulator'
+
+- case: App crashes during Save
+  app:
+    - 'src/services/record-store/kill.test.ts::leaves no half of a record'
+    - 'src/services/record-store/store.test.ts::a fault during Save'
+  stages:
+    S16: '`kill-during-save`, on an emulator'
+
+- case: Network drops or switches during upload
+  run: [network-drop-during-upload, drop-every-30s]
+
+- case: The same batch is sent twice
+  run: [same-batch-twice]
+  server:
+    - 'tests/sync/test_batch.py::test_a_repeated_batch_gets_the_very_same_receipts'
+
+- case: The server is down
+  run: [server-down, server-down-30-minutes, retry-schedule, return-spread]
+
+- case: The server commits but the reply is lost
+  run: [reply-lost-after-commit, edit-after-lost-receipt]
+  server:
+    - 'tests/sync/test_batch.py::test_a_lost_reply_costs_nothing'
+
+- case: The database is restored to an earlier point
+  stages:
+    S17: >-
+      `restore-and-resend`, `joined-after-copy`, `old-epoch-after-resend`,
+      `reply-lost-then-restore`, `two-restores-offline`, `floor-is-head`, `same-copy-twice`,
+      `held-before-trim`, `restore-shared-phone`
+
+- case: The phone restarts or the battery dies
+  run: [kill-during-upload, kill-during-receipt-write, random-faults-edits]
+  stages:
+    S16: '`kill-during-request` and `kill-during-receipt-write`, on an emulator'
+
+- case: The app is updated with records waiting
+  app:
+    - 'src/storage/migrations/runner.test.ts::changes the structure once every hash is verified'
+    - 'src/storage/migrations/runner.test.ts::puts the copy back when'
+    - 'src/storage/migrations/runner.test.ts::loses nothing wherever the app is killed'
+  stages:
+    S21: the upgrade test, from the build that was kept of Phase 1
+
+- case: The phone is full
+  app:
+    - 'src/services/collection/flow.test.ts::a phone in trouble warns below 50 MB'
+    - 'src/storage/database.test.ts::the one writer writes nothing when the phone is full'
+  stages:
+    S13: '`storage-full-mid-form`, on an emulator'
+    S16: '`storage-full-on-receipt`, on an emulator'
+
+- case: The phone’s clock is wrong
+  run: [clock-jump, random-faults-edits]
+  stages:
+    S16: '`clock-jump` on an emulator, where the certificate looks out of date'
+    S17: '`clock-forward-no-trim`'
+
+- case: The member signs out
+  run: [shared-phone]
+  stages:
+    S19: '`sign-out-waiting`'
+
+- case: The member is switched off with records waiting
+  run: [held-on-credential, expired-sends-on-credential]
+  server:
+    - 'tests/sync/test_who_sends.py::test_what_a_phone_may_still_send_and_why_it_is_held'
+  stages:
+    S27: a member's life in the system, and the list of what is held
+
+- case: The app is uninstalled or its data cleared
+  stages:
+    S19: 'no app can prevent it: what the screen says at the sign-out'
+    S50: the training, and the paper tally
+
+- case: The phone is lost, stolen or broken before sync
+  stages:
+    S19: 'no app can prevent it: the reminders'
+    S26: a phone that was reported lost and is found still sends
+    S27: the mark on a lost phone
+    S50: the training, and the paper tally
