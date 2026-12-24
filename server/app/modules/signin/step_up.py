@@ -25,9 +25,11 @@ SECRET_BYTES = 32
 
 # A session begins only with a one-time code, and renewing it changes nothing here. One that began
 # in a time still to come did so before the clock was set back, and nobody can say how long ago.
+# One that is over by now, because its request was a minute on the way, would put its old secret
+# in the place of the one that the next sign-in has brought.
 _PHONE = text("""
     SELECT d.step_up_secret IS NOT NULL AS has_one,
-           s.created_at <= now()
+           s.ended_at IS NULL AND s.created_at <= now()
                AND s.created_at >= now() - make_interval(mins => :minutes) AS has_just_signed_in
     FROM session s JOIN device d ON d.id = s.device_id
     WHERE s.id = :session_id

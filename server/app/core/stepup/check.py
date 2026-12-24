@@ -42,10 +42,14 @@ STEP_UP_PARAMETERS: list[dict[str, Any]] = [
 
 # A challenge from a time that is still to come was made before the clock was set back. How old
 # it is nobody can say.
+# The gate looked at the session before the body came, and that can take a minute. Whoever was
+# switched off or lost his phone meanwhile has a session that is over, and confirms nothing more.
 _FIND = text("""
     SELECT c.id, c.nonce, c.used_at IS NOT NULL AS is_used,
            c.created_at <= now() AND now() < c.expires_at AS is_fresh, d.step_up_secret
-    FROM step_up_challenge c JOIN device d ON d.id = c.device_id
+    FROM step_up_challenge c
+    JOIN device d ON d.id = c.device_id
+    JOIN session s ON s.id = :session_id AND s.ended_at IS NULL
     WHERE c.id = :id AND c.member_id = :member_id AND c.device_id = :device_id
 """)
 _USE = text("""
@@ -95,7 +99,11 @@ def _find(request: Request, challenge_id: str) -> Row[Any] | None:
     except ValueError:
         return None
     db: Session = request.state.db
-    whose = {"member_id": caller.member_id, "device_id": caller.device_id}
+    whose = {
+        "member_id": caller.member_id,
+        "device_id": caller.device_id,
+        "session_id": caller.session_id,
+    }
     return db.execute(_FIND, {"id": asked, **whose}).one_or_none()
 
 

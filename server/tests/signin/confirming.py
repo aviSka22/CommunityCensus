@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import secrets
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -32,12 +33,14 @@ class ConfirmingPhone:
         self,
         method: str,
         path: str,
-        body: bytes = b"",
+        body: bytes | Iterator[bytes] = b"",
         *,
         key: str | None = None,
         headers: dict[str, str] | None = None,
     ) -> httpx2.Response:
-        """These very bytes."""
+        """These very bytes. What an iterator does first has happened when the server has looked at
+        the caller and not yet at the body.
+        """
         answer = self.server.from_address(self.phone.address).request(
             method,
             path,

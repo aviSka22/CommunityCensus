@@ -2,6 +2,7 @@
 
 import base64
 import secrets
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -105,6 +106,27 @@ def test_a_clock_that_was_set_back_makes_no_sign_in_new(
     server.later(-3600)
     assert signed_in.register().json()["error"]["code"] == "step_up_reregister_refused"
     assert kept(server) == [None]
+
+
+def test_a_session_that_ended_before_its_body_came_registers_nothing(
+    server: Server, signed_in: ConfirmingPhone
+) -> None:
+    """Else a request that was slow would put the secret of the last sign-in in the place of the one
+    that the next sign-in has brought, and the phone could confirm nothing any more.
+    """
+    old, newest = signed_in.secret, secrets.token_bytes(32)
+    server.seen |= {base64.b64encode(old).decode(), old.hex(), newest.hex()}
+
+    def slow() -> Iterator[bytes]:
+        server.as_admin("UPDATE session SET ended_at = now(), end_reason = 'signed_in_again'")
+        server.as_admin(
+            "UPDATE device SET step_up_secret = %s, step_up_registered_at = now()", newest
+        )
+        yield b'{"secret":"' + base64.b64encode(old) + b'"}'
+
+    refused = signed_in.send("PUT", REGISTER, slow())
+    assert refused.json()["error"]["code"] == "step_up_reregister_refused"
+    assert kept(server) == [newest]
 
 
 WRONG_SECRETS: dict[str, tuple[object, str]] = {

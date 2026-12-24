@@ -338,6 +338,24 @@ def test_a_proof_is_worth_nothing_once_the_phone_is_out(
     assert (done(server), results(server)) == ([], [None])
 
 
+def test_a_proof_is_worth_nothing_once_the_session_is_over_before_its_body_came(
+    server: Server, phone: ConfirmingPhone
+) -> None:
+    """The caller is looked at before the body, which may be a minute on the way. Whoever is
+    switched off, or reported his phone lost, has a session that is over.
+    """
+    proof = phone.proof("POST", PATH, BODY)
+
+    def kept_back() -> Iterator[bytes]:
+        server.as_admin("UPDATE session SET ended_at = now(), end_reason = 'signed_out'")
+        yield BODY
+
+    refused = phone.send("POST", PATH, kept_back(), headers=proof)
+    assert said(refused) == (403, "step_up_invalid")
+    assert (done(server), results(server)) == ([], [None])
+    assert failures(server) == ["step_up_invalid"]
+
+
 def test_a_secret_that_was_replaced_proves_nothing(server: Server, phone: ConfirmingPhone) -> None:
     challenge, old = phone.challenge(), phone.secret
     phone.secret = bytes(reversed(old))
