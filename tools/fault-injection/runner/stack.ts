@@ -68,6 +68,23 @@ export async function failWith(switches: readonly Switch[]): Promise<void> {
   if (status !== 204) throw new Error(`The switches were answered with ${status}.`);
 }
 
+const ofEach = new Map<string, readonly Omit<Switch, 'device_code'>[]>();
+let asked: Promise<void> = Promise.resolve();
+/**
+ * The same for one of several phones at once, and only with counts that are never used up: each
+ * time all the switches of all phones are set anew.
+ */
+export function failFor(
+  deviceCode: string,
+  switches: readonly Omit<Switch, 'device_code'>[],
+): Promise<void> {
+  ofEach.set(deviceCode, switches);
+  const all = () =>
+    [...ofEach].flatMap(([device_code, those]) => those.map((one) => ({ ...one, device_code })));
+  asked = asked.then(() => failWith(all()));
+  return asked;
+}
+
 const compose = (...words: string[]) =>
   execFileSync('docker', ['compose', '--progress', 'quiet', ...words], { stdio: 'inherit' });
 
@@ -84,6 +101,12 @@ export async function bringBack(): Promise<void> {
   tellWhereItStands();
   throw new Error('The server did not come back within a minute.');
 }
+
+/** All that the server has written since it was made, also before it was taken away. */
+export const serverLog = (): string =>
+  execFileSync('docker', ['compose', 'logs', '--no-color', 'api'], {
+    ...{ encoding: 'utf8', maxBuffer: 1e9 },
+  });
 
 /** For the log of the run, which is all that is left when the stack is gone. */
 function tellWhereItStands(): void {

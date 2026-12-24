@@ -8,6 +8,7 @@ import test from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 
 import { seededHouseholds, type Household } from '../runner/households';
+import { inTurns } from '../runner/in-turns';
 import { TestPhone } from '../runner/phone';
 
 const KILLS = 100;
@@ -78,21 +79,6 @@ async function runApart({ folder }: TestPhone, kill?: Kill): Promise<Ended> {
   return { began, within, statements };
 }
 
-/** A few at once, each with its number. */
-async function inTurns<T>(count: number, work: (number: number) => Promise<T>): Promise<T[]> {
-  const done: T[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < count) {
-      const number = next;
-      next += 1;
-      done[number] = await work(number);
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
-  return done;
-}
-
 /** New phones, each with a full batch and its app closed. */
 async function phonesWith(households: readonly Household[]): Promise<TestPhone[]> {
   const phones: TestPhone[] = [];
@@ -125,7 +111,7 @@ async function killEach(
   phones: readonly TestPhone[],
   killOf: (number: number) => Kill,
 ): Promise<Killed[]> {
-  const ended = await inTurns(phones.length, async (number) => {
+  const ended = await inTurns(phones.length, AT_ONCE, async (number) => {
     const phone = phones[number] as TestPhone;
     const { within } = await runApart(phone, killOf(number));
     const left = phone.twin();
@@ -151,7 +137,9 @@ async function killEach(
 /** Runs that nobody kills: how long each part takes, and how many statements follow the reply. */
 async function undisturbed(households: readonly Household[]) {
   const phones = await phonesWith(households);
-  const runs = await inTurns(phones.length, (number) => runApart(phones[number] as TestPhone));
+  const runs = await inTurns(phones.length, AT_ONCE, (number) =>
+    runApart(phones[number] as TestPhone),
+  );
   for (const phone of phones) await mustHaveSentAll(phone);
   const length = (from: string, to: string) =>
     runs.reduce((sum, { began }) => sum + (began[to] ?? 0) - (began[from] ?? 0), 0) / runs.length;
