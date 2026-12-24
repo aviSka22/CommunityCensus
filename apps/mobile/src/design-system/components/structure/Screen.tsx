@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
@@ -7,7 +7,6 @@ import {
   type LayoutChangeEvent,
   type ScrollViewInstance,
   type ScrollViewProps,
-  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +14,8 @@ import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space } from '../../tokens';
 
-import { SightContext, type Sight } from './InSight';
+import { SightContext } from './InSight';
+import { useSight } from './sight';
 
 export interface ScreenProps {
   /** The practice banner, above everything else. */
@@ -62,14 +62,6 @@ function useStrip(isThere: boolean, scroll: RefObject<ScrollViewInstance | null>
   return { stripAt, onScroll, onLayout };
 }
 
-/**
- * Once the phone has drawn what is drawn here now. That may be a frame later than here, so it is
- * certain only in the second.
- */
-function onceDrawn(act: () => void) {
-  requestAnimationFrame(() => requestAnimationFrame(act));
-}
-
 /** The frame of every screen: safe areas, keyboard, the slots, and the centred column. */
 export function Screen({
   banner,
@@ -87,25 +79,7 @@ export function Screen({
   // the edge as well, and Next then stands right above it.
   const edge = { paddingBottom: insets.bottom };
   const line = { borderColor: color.border };
-  const scroll = useRef<ScrollViewInstance>(null);
-  const page = useRef<ViewInstance>(null);
-  const sight = useMemo<Sight>(
-    () => ({
-      bring(piece) {
-        // Android scrolls back to the field that has the keyboard when it draws a line that came
-        // above that field, such as what is wrong with an earlier question. The page moves after
-        // that, or the member would not see where Next leads.
-        onceDrawn(() => {
-          if (page.current === null) return;
-          piece.measureLayout(page.current, (_x, y) => {
-            // The gap above it is the one at the top of the page.
-            scroll.current?.scrollTo({ y: y - space.lg, animated: false });
-          });
-        });
-      },
-    }),
-    [],
-  );
+  const { scroll, page, sight } = useSight();
   const hasStrip = strip !== undefined;
   const { stripAt, onScroll, onLayout } = useStrip(hasStrip, scroll);
 

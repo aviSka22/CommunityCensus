@@ -202,9 +202,11 @@ function Page({
 
   function leave(question: Question, person: string | null) {
     onLeave?.(question, person);
+    const key = keyOf(question.code, person);
     const problem = checkField(question, given, today, person);
-    if (problem === null) return;
-    setTold((before) => new Set([...before, keyOf(question.code, person)]));
+    // Next may have told of it already, and then closed the keyboard: it speaks of the first alone.
+    if (problem === null || told.has(key)) return;
+    setTold((before) => new Set([...before, key]));
     speak(problem);
   }
 
