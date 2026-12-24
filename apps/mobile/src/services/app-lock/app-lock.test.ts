@@ -72,6 +72,7 @@ describe('the PIN of the app', () => {
     ['6 digits', '407193', ['admin']],
   ])('of %s is set, compared and changed', async (_what, pin, roles) => {
     const { lock } = (await withPin(pin, roles)).app;
+    expect(lock.pinLength()).toBe(pin.length);
     expect(lock.isOpen()).toBe(false);
     expect(await lock.look()).toEqual({ by: 'pin', length: pin.length, waitSeconds: 0 });
     expect(await lock.checkPin([...pin].reverse().join(''))).toBe('wrong');
@@ -136,12 +137,12 @@ describe('the PIN of the app', () => {
 
   it('is chosen at the first place that needs it, and counts for this member alone', async () => {
     const { world, app } = await withoutPin();
-    expect(await app.lock.look()).toEqual({ by: 'new_pin', length: 4 });
+    expect(await app.lock.look()).toEqual({ by: 'new_pin' });
     await expect(app.lock.checkPin('4071')).rejects.toThrow('no PIN');
     (await app.lock.setPin('4071'))();
     expect(app.lock.isOpen()).toBe(true);
     await signIn(world, app, BELA, 'bela');
-    expect(await app.lock.look()).toEqual({ by: 'new_pin', length: 4 });
+    expect(await app.lock.look()).toEqual({ by: 'new_pin' });
   });
 
   it('is asked for only where the phone has no screen lock', async () => {
@@ -310,10 +311,10 @@ describe('a sign-in with a code', () => {
     await expect(app.lock.setPin('1111')).rejects.toThrow('comes first');
     await signIn(world, app);
     expect(app.lock.isOpen()).toBe(false);
-    expect(await app.lock.look()).toEqual({ by: 'new_pin', length: 4 });
+    expect(await app.lock.look()).toEqual({ by: 'new_pin' });
     // Also when the app was ended in between.
     const { lock } = await startLock(world);
-    expect(await lock.look()).toEqual({ by: 'new_pin', length: 4 });
+    expect(await lock.look()).toEqual({ by: 'new_pin' });
     (await lock.setPin('1111'))();
     expect(lock.isOpen()).toBe(true);
     expect(held(world)).toMatchObject({ wrongTries: 0, isForgotten: false });
@@ -329,7 +330,7 @@ describe('a sign-in with a code', () => {
     expect(await app.lock.look()).toMatchObject({ by: 'pin' });
     await expect(app.lock.setPin('1111')).rejects.toThrow('comes first');
     await signIn(world, app);
-    expect(await app.lock.look()).toEqual({ by: 'new_pin', length: 4 });
+    expect(await app.lock.look()).toEqual({ by: 'new_pin' });
     await app.lock.setPin('1111');
     expect(await app.lock.checkPin('1111')).toBe('right');
   });
@@ -569,7 +570,7 @@ describe('an app that is installed again', () => {
     expect(auth.state().memberId).toBeNull();
     expect(held(world)).toEqual(stale);
     await signIn(world, { ...app, auth, lock });
-    expect(await lock.look()).toEqual({ by: 'new_pin', length: 4 });
+    expect(await lock.look()).toEqual({ by: 'new_pin' });
     await lock.setPin('1111');
     expect(held(world)).toMatchObject({ wrongTries: 0 });
     expect(await lock.checkPin('4071')).toBe('wrong');

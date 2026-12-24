@@ -9,12 +9,14 @@ import { UpdateGate, useUpdateGate } from '@/navigation/update-gate';
 import { EncryptionGateScreen } from '@/screens/entry/EncryptionGate';
 import { NewerRecordsScreen } from '@/screens/update/Update';
 import { readAppInfo } from '@/services/app-info';
+import { appLock } from '@/services/app-lock';
 import { appOpen } from '@/services/app-open';
 import { useAuth } from '@/services/auth';
 import { localStore, useLocalStore } from '@/services/local-store';
 import { ownEntries } from '@/services/own-entries';
 import { sending } from '@/services/sending';
 import { settings } from '@/services/settings';
+import { stepUp } from '@/services/step-up';
 import { startUpdates } from '@/services/update-status';
 
 if (readAppInfo().variant !== 'production') markMissingText();
@@ -78,7 +80,10 @@ function Ground({ children }: { children: ReactNode }) {
 export default function RootLayout() {
   useEffect(() => {
     // Before the gate looks, so that a file which opens finds all of them ready.
-    const stops = [settings.start(), ownEntries.start(), sending.start(), startUpdates()];
+    const stops = [
+      ...[settings.start(), ownEntries.start(), sending.start(), startUpdates()],
+      ...[appLock.start(), stepUp.start()],
+    ];
     void localStore.check();
     return () => stops.forEach((stop) => stop());
   }, []);

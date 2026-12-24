@@ -35,6 +35,13 @@ export const SETTINGS_ROWS: readonly SettingsRow[] = [
     href: '/settings/theme-text-size',
     isShown: () => true,
   },
+  {
+    id: 'app-lock',
+    words: 'lock.settings',
+    icon: 'lock',
+    href: '/settings/app-lock',
+    isShown: () => true,
+  },
   // The last one, in test builds only: production has no such page.
   {
     id: 'test-page',

@@ -5,6 +5,7 @@ import { AccessibilityInfo, Platform } from 'react-native';
 import { choose, renderIn, scalePhone } from '@/dev/render';
 import type { Words } from '@/i18n';
 
+import { AppText } from '../base/AppText';
 import { SECOND_TAP_MS } from '../base/second-tap';
 import { iconPaths } from '../icons/paths';
 import { ErrorState } from '../states/ErrorState';
@@ -15,7 +16,7 @@ import { SuccessState } from '../states/SuccessState';
 import { type } from '../tokens';
 
 import { MainButton, TextButton } from './actions/buttons';
-import { RiskyActionSheet } from './actions/RiskyActionSheet';
+import { RiskyActionSheet, type RiskyActionSheetProps } from './actions/RiskyActionSheet';
 import { ChoiceRows, TickRows, type Option } from './choices/ChoiceRow';
 import { ChosenField } from './choices/ChosenField';
 import { SearchPicker } from './choices/SearchPicker';
@@ -387,6 +388,38 @@ describe('actions', () => {
     await userEvent.press(screen.getByRole('radio', { name: 'Moved to another place' }));
     await userEvent.press(screen.getByTestId('risky-action-confirm'));
     expect(confirmed).toHaveBeenCalledWith('moved');
+  });
+
+  it('its last step stands where the reasons were, under what will change', async () => {
+    const sheet = (proof?: RiskyActionSheetProps<'moved'>['proof']) => (
+      <RiskyActionSheet
+        open
+        title="gallery.remove_question"
+        changes={['gallery.change_entries']}
+        reasons={[{ id: 'moved', words: 'gallery.reason_moved' }]}
+        confirm="gallery.remove"
+        onConfirm={nothing}
+        onClose={nothing}
+        proof={proof}
+      />
+    );
+    const reason = () => screen.queryByRole('radio', { name: 'Moved to another place' });
+    const drawn = await renderIn({}, sheet());
+    await userEvent.press(screen.getByRole('radio', { name: 'Moved to another place' }));
+
+    const again = <MainButton words="common.try_again" onPress={nothing} testID="again" />;
+    await drawn.rerender(sheet({ content: <AppText words="gallery.days" />, action: again }));
+    expect(screen.getByText('You can no longer add families.')).toBeOnTheScreen();
+    expect(screen.getByTestId('again')).toBeOnTheScreen();
+    expect([reason(), screen.queryByTestId('risky-action-confirm')]).toEqual([null, null]);
+    // It can also have no button of its own, as with the pad for the PIN.
+    await drawn.rerender(sheet({ content: <AppText words="gallery.days" /> }));
+    expect(screen.queryByTestId('risky-action-confirm')).toBeNull();
+
+    // Back at the reasons, the one that was chosen is still chosen.
+    await drawn.rerender(sheet());
+    expect(reason()).toBeChecked();
+    expect(screen.getByTestId('risky-action-confirm')).toBeEnabled();
   });
 });
 

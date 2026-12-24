@@ -8,6 +8,7 @@ import { BackHandler } from 'react-native';
 
 import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import type { Client } from '@/network/client';
+import { createAppLock, type AppLock } from '@/services/app-lock/app-lock';
 import type { Auth } from '@/services/auth/auth';
 import { tenDigits } from '@/services/auth/mobile';
 import type { Collection } from '@/services/collection';
@@ -21,16 +22,18 @@ import type { FakeLocation } from '@/services/location/testing';
 import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
+import { createStepUp, SignInFirst, type StepUp } from '@/services/step-up/step-up';
 import { phoneClock } from '@/services/sync/adapters/clock';
 import { createCheckin } from '@/services/sync/checkin';
 import { FACTS, FakeCheckins, newId } from '@/services/sync/checkin-testing';
+import { onContact } from '@/services/sync/contact';
 import { createEngine, type Engine } from '@/services/sync/engine';
 import type { TrustedKeys } from '@/services/sync/keys';
 import { FakeServer } from '@/services/sync/testing';
 import { createTransport } from '@/services/sync/transport';
-import { createTriggers, type Triggers } from '@/services/sync/triggers';
+import { createTriggers, type Front, type Triggers } from '@/services/sync/triggers';
 import { createDatabaseKeys } from '@/storage/key-manager';
-import { memoryKeys, nodeRandom } from '@/storage/node';
+import { memoryKeys, nodeRandom, nodeSha256 } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
 import type { MemberFileParts } from './self-check/search';
@@ -46,6 +49,8 @@ export interface Running {
   engine: Engine;
   sending: Triggers;
   ownEntries: OwnEntries;
+  lock: AppLock;
+  stepUp: StepUp;
   /** What looks into the members' files beside the store. */
   memberFiles: MemberFileParts;
 }
@@ -122,6 +127,26 @@ export const ownEntries = {
     return useFollowed(running.ownEntries);
   },
 };
+/**
+ * The lock of the app and what confirms with it. Every page behind the gates stands on them and
+ * every sign-in tells them, so they are played wherever this file is, and no test names them.
+ */
+const mockWhole = () => jest.requireActual<typeof import('./whole-app')>('./whole-app');
+jest.mock('@/services/app-lock', () => mockWhole().appLock);
+jest.mock('@/services/step-up', () => mockWhole().stepUp);
+export const appLock = {
+  get appLock() {
+    return running.lock;
+  },
+  useIsUnlocked: () => useSyncExternalStore(running.lock.subscribe, running.lock.isOpen),
+  useIsInFront: () => useSyncExternalStore(front.onChange, front.isInFront),
+};
+export const stepUp = {
+  SignInFirst,
+  get stepUp() {
+    return running.stepUp;
+  },
+};
 /** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
 export const phoneParts = {
   phoneParts: {},
@@ -147,11 +172,24 @@ export const connect = (isConnected: boolean) =>
     hearing.forEach((hear) => hear({ isConnected }));
   });
 
-const front = new Set<(isInFront: boolean) => void>();
+const following = new Set<(isInFront: boolean) => void>();
+let isBefore = true;
+const front: Front = {
+  isInFront: () => isBefore,
+  onChange(listener) {
+    following.add(listener);
+    return () => void following.delete(listener);
+  },
+};
+const become = (isInFront: boolean) =>
+  act(() => {
+    isBefore = isInFront;
+    following.forEach((listener) => listener(isInFront));
+  });
 /** Something else is before the app now. */
-export const leaveApp = () => act(() => front.forEach((listener) => listener(false)));
+export const leaveApp = () => become(false);
 /** The app was behind another one. */
-export const bringToFront = () => act(() => front.forEach((listener) => listener(true)));
+export const bringToFront = () => become(true);
 
 /** Android asks who wants its Back button, the last one who listens first. */
 const wantBack = new Set<() => boolean | null | undefined>();
@@ -194,7 +232,7 @@ export const listOfApp = (): string => (list ??= carriedList());
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
 export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   test = expect.getState().currentTestName;
-  hasNetwork = true;
+  [hasNetwork, isBefore] = [true, true];
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
   running.places = startPlaces(phone.disk, listOfApp());
@@ -233,15 +271,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
     }),
   });
   running.sending = createTriggers({
-    engine: running.engine,
-    open: running.store,
-    front: {
-      isInFront: () => true,
-      onChange(listener) {
-        front.add(listener);
-        return () => void front.delete(listener);
-      },
-    },
+    ...{ engine: running.engine, open: running.store, front },
     onNetwork(listener) {
       const hear: Hear = ({ isConnected }) => {
         if (isConnected) listener();
@@ -253,6 +283,20 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   running.ownEntries = createOwnEntries({
     ...{ server, open: running.store, places: running.places, clock: phoneClock },
     isOffline: () => Promise.resolve(!hasNetwork),
+  });
+  const shared = {
+    keys: phone.keyStore(),
+    ...{ auth: running.auth, random: nodeRandom, sha256: nodeSha256 },
+  };
+  running.lock = createAppLock({
+    ...shared,
+    ...{ phone: phone.ownLock, front, roles: () => phone.roles },
+    clock: { ...phoneClock, sinceBoot: () => Promise.resolve(performance.now() - phone.startedAt) },
+  });
+  running.stepUp = createStepUp({
+    ...shared,
+    ...{ server, lock: running.lock, clock: phoneClock },
+    onContact: (contact) => onContact(running.engine, contact),
   });
   running.memberFiles = {
     storage: phone.disk.parts().storage,

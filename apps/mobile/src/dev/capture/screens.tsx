@@ -29,6 +29,7 @@ import {
 import { EntriesPage, RecordPage } from './EntriesPages';
 import { FormPreviewPage } from './FormPages';
 import { LocationStatusPage, WhyLocationPage } from './LocationPages';
+import { AppLockPage, ConfirmPage, SetPinPage, UnlockPage } from './LockPages';
 import { PlacePickerPage } from './PlacePages';
 import { HomePage, SyncDetailsPage, UpdatePage } from './HomePages';
 import { PlantedFaults } from './PlantedFaults';
@@ -85,6 +86,10 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   settings: SettingsPage,
   language: LanguagePage,
   'theme-text-size': ThemeTextSizePage,
+  unlock: UnlockPage,
+  'set-pin': SetPinPage,
+  'app-lock': AppLockPage,
+  confirm: ConfirmPage,
   'form-preview': FormPreviewPage,
   sample: SampleScreen,
   planted: PlantedFaults,

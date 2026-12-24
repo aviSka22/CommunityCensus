@@ -41,7 +41,7 @@ export interface PhoneLock {
 export interface LockClock extends EngineClock {
   /**
    * Milliseconds since the phone was started, over every end of the app. Nobody can set them.
-   * Android does not count the time in which the phone sleeps, so a wait can last longer.
+   * The time in which the phone sleeps is not in them, so a wait can last longer.
    */
   sinceBoot(): Promise<number>;
 }
@@ -53,7 +53,7 @@ export type Standing =
   /** The app's PIN. While the wait runs, no try is taken. */
   | { readonly by: 'pin'; readonly length: number; readonly waitSeconds: number }
   /** There is no PIN yet, or the old one is forgotten: the member chooses one. */
-  | { readonly by: 'new_pin'; readonly length: number }
+  | { readonly by: 'new_pin' }
   /** After the last wrong try: only a sign-in with a code, and then a new PIN. */
   | { readonly by: 'code' };
 
@@ -84,6 +84,8 @@ export interface AppLock {
   /** Asks for the finger, the face or the screen lock. */
   askPhone(question: PhoneQuestion): Promise<PhoneAnswer>;
   checkPin(pin: string): Promise<PinAnswer>;
+  /** How many digits a new PIN of who is signed in has to have. */
+  readonly pinLength: () => number;
   /**
    * The first PIN, the one after a forgotten one, or another one while the places are open. Gives
    * what opens them for who has just chosen it, once they have read that it is set.
@@ -191,9 +193,7 @@ export function createAppLock(parts: AppLockParts): AppLock {
   async function standing(): Promise<Standing> {
     const memberId = who();
     const entry = await read(memberId);
-    if (entry === null || entry.isForgotten) {
-      return { by: 'new_pin', length: requiredPinLength(roles()) };
-    }
+    if (entry === null || entry.isForgotten) return { by: 'new_pin' };
     if (entry.wrongTries >= LAST_TRY) return { by: 'code' };
     return { by: 'pin', length: entry.length, waitSeconds: await waitOf(memberId, entry) };
   }
@@ -222,9 +222,10 @@ export function createAppLock(parts: AppLockParts): AppLock {
     return wait === 0 ? 'wrong' : { waitSeconds: wait };
   }
 
+  const pinLength = () => requiredPinLength(roles());
   async function choose(pin: string): Promise<() => void> {
     const memberId = who();
-    if (!/^\d+$/.test(pin) || pin.length !== requiredPinLength(roles())) {
+    if (!/^\d+$/.test(pin) || pin.length !== pinLength()) {
       throw new Error('That is no PIN.');
     }
     const entry = await read(memberId);
@@ -275,6 +276,7 @@ export function createAppLock(parts: AppLockParts): AppLock {
       return mine.answer;
     },
     checkPin: (pin) => inTurn(() => check(pin)),
+    pinLength,
     setPin: (pin) => inTurn(() => choose(pin)),
     forget() {
       forgetting = auth.state().memberId;

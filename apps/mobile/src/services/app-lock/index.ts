@@ -25,3 +25,7 @@ export const appLock = createAppLock({
 /** Whether the three places are open, followed. */
 export const useIsUnlocked = (): boolean =>
   useSyncExternalStore(appLock.subscribe, appLock.isOpen, appLock.isOpen);
+
+/** Whether the app is before somebody, followed. Behind another one it cannot ask for anything. */
+export const useIsInFront = (): boolean =>
+  useSyncExternalStore(front.onChange, front.isInFront, front.isInFront);

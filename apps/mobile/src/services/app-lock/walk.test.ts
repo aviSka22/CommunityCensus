@@ -226,7 +226,7 @@ async function walk(seed: number) {
         expect(unlocked.ago).toBeGreaterThanOrEqual(OPEN_MS);
       }
       if (lockOfPhone.hasLock) expect(await app.lock.look()).toEqual({ by: 'phone' });
-      else if (pin === null) expect(await app.lock.look()).toEqual({ by: 'new_pin', length: 4 });
+      else if (pin === null) expect(await app.lock.look()).toEqual({ by: 'new_pin' });
       else expect((await app.lock.look()).by).toBe(wrong >= LAST_TRY ? 'code' : 'pin');
     } catch (error) {
       throw new Error(`Walk ${seed}: ${story.join(', ')}\n${String(error)}`, { cause: error });

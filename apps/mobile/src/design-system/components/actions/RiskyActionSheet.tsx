@@ -22,8 +22,11 @@ export interface RiskyActionSheetProps<Reason extends string> {
   readonly onConfirm: (reason: Reason) => void;
   readonly onClose: () => void;
   readonly busy?: boolean;
-  /** "Confirm it is you", from S19. */
-  readonly proof?: ReactNode;
+  /**
+   * "Confirm that it is you", the last step (S19). While it is there it stands in place of the
+   * reasons and of the button. What will change stays in sight.
+   */
+  readonly proof?: { readonly content: ReactNode; readonly action?: ReactNode };
 }
 
 export function RiskyActionSheet<Reason extends string>({
@@ -53,15 +56,19 @@ export function RiskyActionSheet<Reason extends string>({
       onClose={close}
       testID="risky-action"
       action={
-        <WarningButton
-          words={confirm}
-          busy={busy}
-          testID="risky-action-confirm"
-          onPress={() => {
-            setAsked(true);
-            if (reason !== null) onConfirm(reason);
-          }}
-        />
+        proof === undefined ? (
+          <WarningButton
+            words={confirm}
+            busy={busy}
+            testID="risky-action-confirm"
+            onPress={() => {
+              setAsked(true);
+              if (reason !== null) onConfirm(reason);
+            }}
+          />
+        ) : (
+          proof.action
+        )
       }
     >
       <Card>
@@ -72,15 +79,18 @@ export function RiskyActionSheet<Reason extends string>({
           ))}
         </View>
       </Card>
-      <ChoiceRows
-        label="risky.reason"
-        required
-        options={reasons}
-        value={reason}
-        onChange={setReason}
-        error={asked && reason === null ? 'risky.reason_missing' : undefined}
-      />
-      {proof}
+      {proof === undefined ? (
+        <ChoiceRows
+          label="risky.reason"
+          required
+          options={reasons}
+          value={reason}
+          onChange={setReason}
+          error={asked && reason === null ? 'risky.reason_missing' : undefined}
+        />
+      ) : (
+        proof.content
+      )}
     </BottomSheet>
   );
 }

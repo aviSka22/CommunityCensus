@@ -1,5 +1,6 @@
 import { createClient, type Client } from '@/network/client';
 import { ServerError } from '@/network/errors';
+import { FakePhoneLock } from '@/services/app-lock/testing';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
@@ -45,6 +46,12 @@ export class Phone {
   readonly reference: { forms?: FakeForms; places?: FakePlaces } = {};
   /** What knows the member's own households. Without one there is no network for it. */
   entries: Pick<FakeOwnEntries, 'fetch'> | null = null;
+  /** Its screen lock. It has one, and opens at once, unless a test says otherwise. */
+  readonly ownLock = new FakePhoneLock();
+  /** What its member may do, by the names of the server. S25 brings them to the app. */
+  roles: readonly string[] = [];
+  /** When it was started, by `performance.now()`: an hour before the first test. */
+  startedAt = -60 * 60 * 1000;
   /** What asks for a proof that the phone was unlocked. Without it that finds no network. */
   confirming: Pick<FakeConfirming, 'fetch'> | null = null;
   /** What says where it is. The member was asked for it already, unless a test says otherwise. */
@@ -69,7 +76,8 @@ export class Phone {
     this.#late.splice(0).forEach((answer) => answer());
   }
 
-  #keyStore(): KeyStore {
+  /** As the app sees it that is started now. */
+  keyStore(): KeyStore {
     const store = this.disk.keyStore();
     const answering = <T>(name: string, ask: () => Promise<T>): Promise<T> => {
       if (this.silent?.test(name) === true) return Promise.reject(new Error('locked'));
@@ -128,7 +136,7 @@ export class Phone {
     };
     const auth = createAuth({
       server: this.server,
-      keys: this.#keyStore(),
+      keys: this.keyStore(),
       firstRun: createFirstRun(files),
       newId: () => `id-${++this.#ids}`,
       now: () => this.clock.now().getTime(),
@@ -148,7 +156,7 @@ export class Phone {
   startStore(auth: Auth) {
     return createLocalStore({
       ...this.disk.parts(),
-      keys: this.#keyStore(),
+      keys: this.keyStore(),
       clock: this.clock,
       random: nodeRandom,
       auth,
