@@ -156,8 +156,8 @@ test('busy-is-the-server', async (t) => {
       const { engine, triggers } = phone.app;
       const requests: number[] = [];
       const asked = () => batchesIn(phone.exchanges);
-      phone.network = () => {
-        requests.push(phone.clock.elapsed() / SECOND);
+      phone.network = ({ path }) => {
+        if (path === '/v1/sync/batch') requests.push(phone.clock.elapsed() / SECOND);
         return null;
       };
 

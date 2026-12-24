@@ -35,9 +35,8 @@ test('kept-file-reopens', async (t) => {
     await phone.start();
     await phone.sendsTheRest({ received: 25 });
     assert.deepEqual(askedFor(phone), [current, kept]);
-    assert.equal(phone.exchanges.length, 2);
     await phone.sync();
-    assert.equal(phone.exchanges.length, 2);
+    assert.deepEqual(askedFor(phone), [current, kept]);
   });
 
   await t.test('and one household in it is damaged', async () => {

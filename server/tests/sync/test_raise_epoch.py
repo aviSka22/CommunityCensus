@@ -320,7 +320,7 @@ def test_the_advice_of_that_refusal_loses_nothing(sync_world: SyncWorld, copies:
 
 
 def test_the_record_of_another_copy_is_refused_too(sync_world: SyncWorld, copies: Copies) -> None:
-    """With the lower floor, records that the server holds would be sent again and never marked."""
+    """With the lower floor every phone would send again what the server holds."""
     sender = sync_world.senders[0]
     sender.answers(*sender.records(3))
     earlier = copies.make()

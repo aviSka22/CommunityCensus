@@ -1,6 +1,7 @@
 /** A phone without a screen: the app's own sign-in, store and engine, on real files. */
 import assert from 'node:assert/strict';
 
+import type { components } from '@/network/generated/api-types';
 import type { Auth } from '@/services/auth/auth';
 import { finalLocation } from '@/services/location/service';
 import type {
@@ -68,6 +69,18 @@ export const batchesIn = (exchanges: readonly Exchange[]): readonly Batch[] =>
               : 'nothing';
       return { on, items, ids: items.map(({ record_id }) => record_id), status };
     });
+
+type Report = components['schemas']['CheckinReport'];
+/** What a phone has said of itself, whatever became of the answers. */
+export const reportsIn = (exchanges: readonly Exchange[]): readonly Report[] =>
+  exchanges
+    .filter(({ path }) => path === '/v1/sync/checkin')
+    .map(({ body }) => JSON.parse(body) as Report);
+/** How many receipts have failed since the time before, in each check-in that tells of any. */
+export const failedReceiptsIn = (exchanges: readonly Exchange[]): readonly number[] =>
+  reportsIn(exchanges)
+    .flatMap(({ events }) => events)
+    .flatMap(({ detail }) => ('count' in detail ? [detail.count] : []));
 
 /** How often the server gave each answer. */
 export function counted(answers: readonly Answered[]): Counts {

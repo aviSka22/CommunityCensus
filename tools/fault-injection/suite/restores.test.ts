@@ -221,6 +221,8 @@ const releaseOf = async (phone: TestPhone, recordId: string) => {
 };
 
 test('two-restores-offline', async (t) => {
+  // Three households more, which the third copy has too. Their phone hears nothing after that.
+  await sendMore(between, 3);
   // Who collected on that phone before is back, and one of what was held for them enters the counts.
   await shared.signInAs(whoWasThere);
   const held =
@@ -230,9 +232,6 @@ test('two-restores-offline', async (t) => {
   const before = await releaseOf(shared, held);
   assert.deepEqual(before.heard, before.said);
   await shared.mustHold({ received: 6, held: 4, onServer: 10 });
-
-  // Three households more, and a copy that has them. Their phone has no network from here on.
-  await sendMore(between, 3);
   third = nightlyCopy();
   await sendMore(sent, 5);
 
@@ -244,6 +243,15 @@ test('two-restores-offline', async (t) => {
   nightlyCopy();
   assert.equal(await lookForMarker(), null);
 
+  await t.test('what the server has said of a household comes once more', async () => {
+    // The restored server holds it again. Somebody releases it, and that entry has a lower number.
+    assert.deepEqual(await register.release(held), { released: 1 });
+    await hears(shared, [3], {});
+    const again = await releaseOf(shared, held);
+    assert.ok(Number(again.said[1]) < Number(before.said[1]));
+    assert.deepEqual(again.heard, again.said);
+    await shared.mustHold({ received: 6, held: 4, onServer: 10 });
+  });
   await t.test('somebody keeps the first instruction back', async () => {
     // The marker of the third epoch covers their numbers, and they are lost all the same.
     answersChanged(away, (answer) => ({ ...answer, resend: answer.resend.slice(1) }));
@@ -254,15 +262,6 @@ test('two-restores-offline', async (t) => {
   await t.test('both arrive, the older one first', async () => {
     await hearsAndSends(away, [2, 3], 2);
     assert.equal(await count(away, 'secured'), 3);
-  });
-  await t.test('what the server has said of a household comes once more', async () => {
-    // The restored server holds it again. Somebody releases it, and that entry has a lower number.
-    assert.deepEqual(await register.release(held), { released: 1 });
-    await hears(shared, [3], {});
-    const again = await releaseOf(shared, held);
-    assert.ok(Number(again.said[1]) < Number(before.said[1]));
-    assert.deepEqual(again.heard, again.said);
-    await shared.mustHold({ received: 6, held: 4, onServer: 10 });
   });
 });
 

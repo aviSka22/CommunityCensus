@@ -77,11 +77,17 @@ const ledgerOf = ({ status }: Rows): KnownLedger => ({
 /** A receipt as its row has it. */
 type Stored = Receipt & { readonly answer: string; readonly stored_at: string };
 
-/** The newest one of a household. What the server had lost meanwhile has older ones too. */
-const newestOf = (file: Rows, id: unknown): Stored | undefined =>
-  (about(file.receipts, id) as unknown as readonly Stored[])
-    .toSorted((one, two) => one.ledger_epoch - two.ledger_epoch || one.ledger_no - two.ledger_no)
-    .at(-1);
+/**
+ * The newest one of a household that the phone still believes, or else the newest of all. What the
+ * server had lost meanwhile has older ones too.
+ */
+function newestOf(file: Rows, id: unknown): Stored | undefined {
+  const all = (about(file.receipts, id) as unknown as readonly Stored[]).toSorted(
+    (one, two) => one.ledger_epoch - two.ledger_epoch || one.ledger_no - two.ledger_no,
+  );
+  const ledger = ledgerOf(file);
+  return all.findLast((one) => isInLedger(one, ledger)) ?? all.at(-1);
+}
 
 /** What goes once more keeps the receipt that it had, and that says nothing any more. */
 function receiptOf(file: Rows, id: unknown): Receipt | null {
@@ -119,8 +125,10 @@ export function mustAgree(file: Rows): void {
   for (const record of file.records) {
     const { id, state, latest_rev: latest, stuck, change_not_sent: isLeft } = record;
     const receipt = newestOf(file, id);
-    // Lost by a restore, or named as lost where this household was due: then it goes again.
+    // Lost by a restore, or named as lost where this household was due: then it goes again, unless
+    // only its summary is left.
     const isLost =
+      state !== 'trimmed' &&
       receipt !== undefined &&
       (!isInLedger(receipt, ledger) || (record['resend_rev'] ?? null) !== null);
     const [tried] = about(file.attempts, id);
