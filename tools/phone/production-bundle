@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Bundle the production variant and fail when a part of the test builds is in it: the gallery,
 # the capture route, the layout probe, the self-check screen, the Form preview, the synthetic
-# households or the public key of the receipt vectors, whose private half is no secret. The preview
-# variant, bundled the same way, must hold every one of them; otherwise this looks for the wrong
-# words.
+# households, the public key of the receipt vectors, whose private half is no secret, or the constant
+# that lets a phone believe a stand-in for the copy off the server's site. The preview variant,
+# bundled the same way, must hold every one of them; otherwise this looks for the wrong words.
 #
 #   tools/phone/production-bundle
 set -euo pipefail
@@ -12,9 +12,11 @@ out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 a_household="$(grep -om1 '"0[0-9]\{9\}"' ../../tools/synthetic/phase1-households-20.json | tr -d '"')"
 vectors_key="$(grep -om1 '"key_id": "[0-9a-f]\{16\}"' ../../data/reference/receipt/vectors.json | cut -d '"' -f 4)"
-readonly out a_household vectors_key
+# What the minifier makes of the constant where it is true.
+standin_counts='"ACCEPT_STANDIN_MARKER",{enumerable:!0,get:function(){return t}});var t=!0'
+readonly out a_household vectors_key standin_counts
 readonly test_only=(astray no-such-capture conjunct-card example- self-check toolchain-check enter-households
-  open-form-preview "$a_household" "$vectors_key")
+  open-form-preview "$a_household" "$vectors_key" "$standin_counts")
 export NODE_ENV=production EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
 
 for variant in production preview; do
