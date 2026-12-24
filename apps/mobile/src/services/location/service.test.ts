@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import type { DraftLocation, Reading, YesOrNo } from '@/services/record-store/types';
+import type { DraftLocation, LocationRule, Reading, YesOrNo } from '@/services/record-store/types';
 
 import { finalLocation, look, savedLocation, TRY_SECONDS, type Fix, type Found } from './service';
 import { FakeLocation, fixOf } from './testing';
@@ -75,7 +75,8 @@ describe('one attempt', () => {
         phone.give(fixOf(20.1));
         phone.give(fixOf(20));
       }
-      expect(told.at(-1)).toMatchObject({ state: 'found' });
+      const accuracy_m = isAtOnce ? 12 : 20;
+      expect(told.at(-1)).toMatchObject({ state: 'found', reading: { accuracy_m } });
       expect(phone.listeners).toBe(0);
       expect(jest.getTimerCount()).toBe(0);
     }
@@ -149,6 +150,42 @@ describe('when it is stopped', () => {
     stop();
     await wait(2 * TRY_SECONDS);
     expect(told).toEqual([{ state: 'trying', reading: reading(50, 4) }]);
+  });
+
+  it('counts no place that was still on its way: the next household may be open by then', async () => {
+    const phone = new FakeLocation();
+    const watch = phone.watch.bind(phone);
+    let arrive: (fix: Fix) => void = () => undefined;
+    phone.watch = (onFix) => {
+      arrive = onFix;
+      return watch(onFix);
+    };
+    const { told, stop } = begin(phone);
+    await wait(1);
+    arrive(fixOf(50));
+    stop();
+    arrive(fixOf(30));
+    arrive(fixOf(5));
+    expect(told).toEqual([{ state: 'trying', reading: reading(50, 4) }]);
+  });
+
+  it('says nothing of a phone that refuses or fails only then', async () => {
+    const refusing = new FakeLocation();
+    refusing.allows = false;
+    const { told, stop } = begin(refusing);
+    stop();
+    await wait(TRY_SECONDS);
+    expect(told).toEqual([]);
+
+    const failing = new FakeLocation();
+    let fail: (error: Error) => void = () => undefined;
+    failing.ready = () => new Promise((_ready, reject) => (fail = reject));
+    const another = begin(failing);
+    await wait(1);
+    another.stop();
+    fail(new Error('The phone has no location.'));
+    await wait(TRY_SECONDS);
+    expect(another.told).toEqual([]);
   });
 
   it('leaves nobody listening where the phone was still getting ready', async () => {
@@ -228,6 +265,8 @@ describe('what the record says', () => {
     ['rule_off', looked({ rule: 'off', ...found })],
     // A draft from before there was a location, of which the phone never looked.
     ['no_reading', null],
+    // Only a later app knows this rule. Nobody is kept from saving by it.
+    ['no_reading', looked({ rule: 'one of later' as LocationRule })],
   ] as const)('is %s without a flag', (reason, location) => {
     expect(finalLocation({ atHome: 'yes', location })).toEqual({ location: { reason }, flags: [] });
   });

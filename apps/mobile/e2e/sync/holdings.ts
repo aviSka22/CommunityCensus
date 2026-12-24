@@ -7,6 +7,8 @@ export interface OnPhone {
   /** They wait to be sent. */
   readonly saved: number;
   readonly received: number;
+  /** Received too, and a leader is to look at them. */
+  readonly held: number;
   /** `20 of 20`: how many of the bytes on the phone still have their hash. */
   readonly verified: string;
   /** The steps of the unfinished forms, or `none`. */
@@ -14,6 +16,8 @@ export interface OnPhone {
 }
 
 const LINE = 'records-';
+/** What one request holds, where nothing has made it smaller. */
+const BATCH = 20;
 
 /** Takes the lines of one reading. Gives what they say with the last of them, and null before. */
 export function readOnPhone() {
@@ -23,12 +27,15 @@ export function readOnPhone() {
     found.set(line.slice(LINE.length), value.join(' '));
     const drafts = found.get('drafts');
     const verified = found.get('verified');
-    const [all, saved, received] = ['all', 'saved', 'received'].map((id) => found.get(id));
+    const [all, saved, received, held] = ['all', 'saved', 'received', 'held'].map((id) =>
+      found.get(id),
+    );
     if (line !== `${LINE}drafts` || all === undefined || verified === undefined) return null;
     return {
       all: Number(all),
       saved: Number(saved),
       received: Number(received),
+      held: Number(held),
       verified,
       drafts: drafts ?? '',
     };
@@ -79,6 +86,10 @@ export type Fate =
   | 'unanswered'
   /** The phone had kept some of the receipts. */
   | 'partly';
+
+/** So many receipts of the last request with an answer were kept, or 0 where all of them were. */
+export const keptOfTheLast = (before: Both, after: Both): number =>
+  (after.phone.received - before.phone.received) % BATCH;
 
 /** Null where nothing waited any more, so that the kill came after the end of the sending. */
 export function fateOf(before: Both, after: Both): Fate | null {

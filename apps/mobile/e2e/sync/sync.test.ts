@@ -1,20 +1,7 @@
 /** @jest-environment node */
-import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { connect, createServer, type AddressInfo, type Server as Listener } from 'node:net';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type Server as Listener } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 
 import {
@@ -25,21 +12,9 @@ import {
   type Both,
   type OnPhone,
 } from './holdings';
+import { freePorts, listening, playedPhone, portOf } from './played';
 import { AT_ONCE, startRelay, type Relay } from './relay';
 import type { Held } from './server';
-
-const portOf = (listener: Listener) => (listener.address() as AddressInfo).port;
-async function listening(listener: Listener): Promise<Listener> {
-  await once(listener.listen(0, '127.0.0.1'), 'listening');
-  return listener;
-}
-/** Two ports that nothing listens on. */
-async function freePorts(): Promise<[number, number]> {
-  const [one, two] = [await listening(createServer()), await listening(createServer())];
-  const ports: [number, number] = [portOf(one), portOf(two)];
-  await Promise.all([one, two].map((listener) => once(listener.close(), 'close')));
-  return ports;
-}
 
 describe('the road between the phone and the server', () => {
   let relay: Relay;
@@ -122,6 +97,7 @@ describe('whether every household is accounted for', () => {
     all: 60,
     saved: 25,
     received: 35,
+    held: 0,
     verified: '60 of 60',
     drafts: 'none',
   };
@@ -184,55 +160,7 @@ describe('whether every household is accounted for', () => {
 });
 
 describe('the driver, with a phone and a server that are played', () => {
-  let folder = '';
-  let ports: [number, number];
-  beforeEach(async () => {
-    folder = mkdtempSync(path.join(tmpdir(), 'sync-'));
-    mkdirSync(path.join(folder, 'server'));
-    mkdirSync(path.join(folder, 'bin'));
-    // One of the driver's tools calls it by this name.
-    symlinkSync(path.join(__dirname, 'fake-adb.mjs'), path.join(folder, 'bin', 'adb'));
-    chmodSync(path.join(folder, 'bin', 'adb'), 0o755);
-    ports = await freePorts();
-  });
-  afterEach(() => rmSync(folder, { recursive: true }));
-
-  type Settings = Readonly<Record<string, string>>;
-  function start(tool: string, given: readonly string[], fault: string, more: Settings) {
-    const phone = path.join(folder, 'phone');
-    const summary = path.join(folder, 'summary');
-    const done = spawnSync(path.resolve(__dirname, '../../../../tools/phone', tool), given, {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        PATH: `${path.join(folder, 'bin')}:${process.env['PATH']}`,
-        MAESTRO: path.join(__dirname, 'fake-maestro.mjs'),
-        JOB_SERVER: path.join(__dirname, 'fake-server.mjs'),
-        XCRUN: path.join(__dirname, 'fake-xcrun.mjs'),
-        FAKE_PHONE: phone,
-        FAKE_FAULT: fault,
-        SYNC_RELAY_PORT: `${ports[0]}`,
-        JOB_SERVER_PORT: `${ports[1]}`,
-        SYNC_KILLS: '9',
-        KILL_SEED: '9',
-        // The played app answers in milliseconds.
-        SYNC_SLOW_MS: '5',
-        SYNC_ANSWER_HELD_MS: '1500',
-        SYNC_QUIET_MS: '100',
-        // On a busy machine it needs more than a second for the receipts of a batch.
-        SYNC_SENT_MS: '2500',
-        SYNC_PATIENCE_MS: '20000',
-        GITHUB_STEP_SUMMARY: summary,
-        ...more,
-      },
-    });
-    const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
-    return { ...done, told: read(`${phone}.told`).trim().split('\n'), summary: read(summary) };
-  }
-  function run(flows: readonly string[], fault = '', more: Settings = {}) {
-    const folders = ['server', 'out'].map((name) => path.join(folder, name));
-    return start('sync-flows', ['org.example.app', ...folders, ...flows], fault, more);
-  }
+  const { start, run, pathOf, relayPort } = playedPhone();
 
   it('goes through all of them, and tells what it found', () => {
     const { status, told, summary, stderr, stdout } = run([]);
@@ -256,8 +184,8 @@ describe('the driver, with a phone and a server that are played', () => {
     expect(told.at(-1)).toBe('cmd connectivity airplane-mode disable');
     // One fresh install for all of them, and its code stands in no file and no log.
     expect(told.filter((line) => line === 'maestro fresh')).toHaveLength(1);
-    const files = readdirSync(path.join(folder, 'out')).filter((name) => name.endsWith('.yaml'));
-    const kept = files.map((name) => readFileSync(path.join(folder, 'out', name), 'utf8'));
+    const files = readdirSync(pathOf('out')).filter((name) => name.endsWith('.yaml'));
+    const kept = files.map((name) => readFileSync(pathOf('out', name), 'utf8'));
     expect(`${kept.join('')}${stdout}`).not.toContain('000011');
   }, 120_000);
 
@@ -288,7 +216,7 @@ describe('the driver, with a phone and a server that are played', () => {
       const { status, summary, told } = run([name], fault, { SYNC_PATIENCE_MS: '2000' });
       expect(summary).toMatch(says);
       expect(status).toBe(1);
-      expect(existsSync(path.join(folder, 'out', `${name}.png`))).toBe(true);
+      expect(existsSync(pathOf('out', `${name}.png`))).toBe(true);
       expect(told.at(-1)).toBe('cmd connectivity airplane-mode disable');
     },
     120_000,
@@ -321,7 +249,7 @@ describe('the driver, with a phone and a server that are played', () => {
   }, 120_000);
 
   it('goes from end to end on an iPhone, which has no aeroplane mode', () => {
-    const iPhone = { FAKE_IPHONE: `${ports[0]}` };
+    const iPhone = { FAKE_IPHONE: `${relayPort()}` };
     const { status, summary, told, stderr } = run(['--iphone', 'iPhone 17'], '', iPhone);
     expect(stderr).toBe('');
     expect(summary).toMatch(/^- phase1-end-to-end: 20 of 20 .*\n$/);
@@ -331,7 +259,7 @@ describe('the driver, with a phone and a server that are played', () => {
       'simctl shutdown iPhone 17',
       'simctl boot iPhone 17',
       'simctl bootstatus iPhone 17 -b',
-      `simctl keychain iPhone 17 add-root-cert ${path.join(folder, 'server/authority.pem')}`,
+      `simctl keychain iPhone 17 add-root-cert ${pathOf('server/authority.pem')}`,
     ]);
     expect(run(['--iphone', 'iPhone 17', 'kill-during-upload'], '', iPhone).status).toBe(2);
     expect(run(['place']).status).toBe(2);
@@ -346,8 +274,8 @@ describe('the driver, with a phone and a server that are played', () => {
         release*) mkdir "$5"; cd "$5"; echo app >"$3.apk"; sha256sum "$3.apk" >SHA256SUMS ;;&
         "release whole") echo more >>"$3.apk" ;;
       esac`;
-    writeFileSync(path.join(folder, 'bin', 'gh'), github, { mode: 0o755 });
-    return start('kept-build', ['phase-1', path.join(folder, 'kept')], '', { NOT: not });
+    writeFileSync(pathOf('bin', 'gh'), github, { mode: 0o755 });
+    return start('kept-build', ['phase-1', pathOf('kept')], '', { NOT: not });
   }
 
   it('tries a kept build with a server that has the published keys', () => {
@@ -355,7 +283,7 @@ describe('the driver, with a phone and a server that are played', () => {
     expect(stderr).toBe('');
     expect(summary).toMatch(/^- phase1-end-to-end: 20 of 20 .*\n$/);
     expect(status).toBe(0);
-    expect(readFileSync(path.join(folder, 'kept/server/authority'), 'utf8')).toBe('kept');
+    expect(readFileSync(pathOf('kept/server/authority'), 'utf8')).toBe('kept');
     const [first, second] = told;
     expect([first, second]).toEqual([
       'uninstall org.example.communitycensus.preview',

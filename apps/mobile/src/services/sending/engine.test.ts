@@ -341,6 +341,27 @@ describe('a session that is over', () => {
     expect(app.engine.status()).toMatchObject({ paused: null, waiting: 0 });
   });
 
+  it('lets the request on the credential end too, as soon as somebody else signs in', async () => {
+    const { server, app } = await appWith(1);
+    server.refused.set(ANNA, [403, 'member_switched_off']);
+    const waits: AbortSignal[] = [];
+    server.arriving = (stops) => {
+      if (on(server).at(-1) !== `ccu_${ANNA}`) return;
+      waits.push(stops);
+      return new Promise(() => undefined);
+    };
+    const run = app.triggers.syncNow();
+    while (waits.length === 0) await new Promise((next) => setImmediate(next));
+    server.arriving = () => undefined;
+    await app.start.signIn(BINA);
+    expect(waits.map(({ aborted }) => aborted)).toEqual([true]);
+    await run;
+    await app.quiet();
+    // What she has left goes after his, once more on her credential.
+    expect(on(server).at(-1)).toBe(`ccu_${ANNA}`);
+    expect(server.stored.size).toBe(1);
+  });
+
   it('is asked again from the next batch on, where a sign-in comes during the run', async () => {
     const { phone, server, app } = await appWith(45);
     server.sessions.clear();
@@ -571,6 +592,25 @@ describe('a receipt of a newer ledger', () => {
     expect(attempts.every(({ consecutive_failures }) => consecutive_failures === 0)).toBe(true);
   });
 
+  it('is asked about no sooner than a busy server wants, where one answer says both', async () => {
+    const { log, afterBatches } = checkins();
+    const { server, app, ids } = await appWith(2, { afterBatches });
+    log.length = 0;
+    server.epoch = 2;
+    server.instead = ({ record_id }) =>
+      record_id === ids[1]
+        ? { answer: 'try_later', reason: 'busy', retry_after_seconds: 90 }
+        : null;
+    await app.triggers.inBackground(new AbortController().signal);
+    await app.pass(89 * SECOND);
+    expect([sizes(server), log]).toEqual([[2], []]);
+    expect(app.engine.status().paused).toBe('server_busy');
+    server.instead = () => null;
+    // The run before had failed too, so this is the second wait, which is longer.
+    await app.pass(31 * SECOND);
+    expect(log).toEqual(['newer_epoch']);
+  });
+
   it('counts at once where the ledger is an older one, and nobody is asked about it', async () => {
     const { log, afterBatches } = checkins();
     const { server, app } = await appWith(1, { afterBatches });
@@ -635,6 +675,23 @@ describe('a moment in the background', () => {
     server.arriving = () => undefined;
     await app.toFront();
     expect([...server.stored.keys()]).toEqual(ids);
+  });
+
+  it('that is over too soon is no word on the network', async () => {
+    const { server, app } = await appOfAnna();
+    server.refused.set(ANNA, [500, 'internal']);
+    await app.save(1);
+    expect(app.engine.status()).toMatchObject({ waiting: 1, paused: null });
+    server.refused.clear();
+    server.requests.length = 0;
+    server.arriving = () => new Promise(() => undefined);
+    const budget = new AbortController();
+    const run = app.triggers.inBackground(budget.signal);
+    while (server.requests.length === 0) await new Promise((next) => setImmediate(next));
+    budget.abort();
+    await run;
+    expect(app.engine.status().paused).toBeNull();
+    expect(kinds(app.events)).not.toContain('paused');
   });
 
   it('that is over before it begins asks for nothing', async () => {

@@ -8,6 +8,7 @@ import { tellDriver } from '../to-driver';
 import { enterHouseholds } from './enter-households';
 import { searchForMarker } from './search';
 import type { Line, Section } from './sections';
+import { markStructure } from './structure';
 
 const STATES = ['saved', 'received', 'held', 'secured', 'trimmed'] as const;
 
@@ -81,7 +82,7 @@ const declinedIn = async (store: Pick<RecordStore, 'declinedTally'>): Promise<st
 export const recordsSection: Section = {
   id: 'records',
   title: 'self_check.records',
-  actions: [enterHouseholds, searchForMarker],
+  actions: [enterHouseholds, searchForMarker, ...markStructure],
 
   async lines() {
     const store = localStore.records();

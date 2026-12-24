@@ -158,6 +158,18 @@ it('starts no second run, whichever trigger comes during one', async () => {
   expect(await anna.store.countByState()).toMatchObject({ saved: 0, received: 2 });
 });
 
+it('is not lost where the file of a member opens just as another run finds nobody', async () => {
+  const { anna, triggers, show, quiet, asked } = await appWithOne();
+  triggers.start();
+  show(null);
+  await quiet();
+  void triggers.syncNow();
+  show(anna.store);
+  await quiet();
+  expect(asked()).toBe(1);
+  expect(await anna.store.countByState()).toMatchObject({ saved: 0, received: 1 });
+});
+
 it('starts none where nobody is signed in, or the gate is closed', async () => {
   const { triggers, front, network, show, quiet, asked, engine } = await appWithOne();
   triggers.start();

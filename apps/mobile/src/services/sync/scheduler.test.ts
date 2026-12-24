@@ -83,6 +83,17 @@ describe('after a run that failed', () => {
     expect(runs).toEqual([3600]);
   });
 
+  it('a timer that has rung is over, and what comes after it is a wait of its own', async () => {
+    const { scheduler, runs, pass } = phone({ fails: false });
+    scheduler.failed(null);
+    await pass(30);
+    expect([runs, scheduler.nextAt()]).toEqual([[30], null]);
+    // The phone itself has ended the run that came of it.
+    scheduler.stopped();
+    await pass(30);
+    expect(runs).toEqual([30, 60]);
+  });
+
   it('a timer that rings too early is set again for the rest', () => {
     const asked: number[] = [];
     let elapsed = 0;

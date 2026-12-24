@@ -14,15 +14,23 @@ import {
   finalOf,
   foundIn,
   killedAtEachStep,
+  NOW,
   openStoreOn,
   PLACE,
   rowsIn,
+  saveChange,
   saveOne,
   syntheticHouseholds,
 } from './testing';
 import type { Answer, RecordContent } from './types';
 
 type Opened = Awaited<ReturnType<typeof openStoreOn>>;
+/** Every look at this clock is a second later, so nothing is as old as what was written after it. */
+function openWithTime(phone: PhoneFolder): Promise<Opened> {
+  let second = 0;
+  const now = () => new Date(NOW.getTime() + (second += 1) * 1000);
+  return openStoreOn(phone, ANNA, STEPS, { now });
+}
 const [first, second, third] = syntheticHouseholds(3, 13);
 if (first === undefined || second === undefined || third === undefined) {
   throw new Error('No households were made.');
@@ -73,7 +81,7 @@ describe('what households are compared by', () => {
     'says what the drafts and the records say after every act (walk %i)',
     async (seed) => {
       const pick = chance(seed);
-      const opened = await openStoreOn(new PhoneFolder());
+      const opened = await openWithTime(new PhoneFolder());
       const { store } = opened;
       const NAMES = [
         headOf(first),
@@ -245,6 +253,17 @@ describe('a phone that had households before it had a place for their keys', () 
     expect(rows).toHaveLength(3);
   });
 
+  it('has the number that a household was saved with last', async () => {
+    const { phone, recordId } = await phoneBefore();
+    const { member } = await openStoreOn(phone, ANNA, STEPS.slice(0, 5));
+    // This revision says nothing of a number any more.
+    await saveChange(member, recordId);
+    await member.database.close();
+    const rows = await rowsIn((await openStoreOn(phone)).member, 'household_key');
+    const row = rows.find((one) => one['record_id'] === recordId);
+    expect(row).toMatchObject({ mobile: null, head_name: headOf(first) });
+  });
+
   it('opens where they cannot be made, and makes them at the next start', async () => {
     const { phone } = await phoneBefore();
     phone.fault = failing(/INSERT INTO household_key/);
@@ -361,20 +380,23 @@ describe('another household of this phone', () => {
   });
 
   it('comes in the order of how likely it is, and only the first three', async () => {
-    const opened = await openStoreOn(new PhoneFolder());
+    const opened = await openWithTime(new PhoneFolder());
     const { store } = opened;
     const name = headOf(first);
     const elsewhere = { ...PLACE, village_id: '11111111-0000-5000-8000-000000000009' };
-    const far = await saying(opened, { name });
-    await store.putPlace(far.recordId, elsewhere);
-    const near = await saying(opened, { name });
-    const nearToo = await saying(opened, { name });
+    // The oldest one has the number, and the newest is in another village.
     const number = await saying(opened, { name, mobile: first.mobile });
     await store.putPlace(number.recordId, elsewhere);
+    const near = await saying(opened, { name });
+    const nearer = await saying(opened, { name });
+    const far = await saying(opened, { name });
+    await store.putPlace(far.recordId, elsewhere);
     const found = await store.phoneMatches(await saying(opened, { name, mobile: first.mobile }));
-    expect(found[0]).toMatchObject({ recordId: number.recordId, because: 'mobile' });
-    const rest = found.slice(1).map(({ recordId }) => recordId);
-    expect(rest.sort()).toEqual([near.recordId, nearToo.recordId].sort());
+    expect(found.map(({ recordId, because }) => [recordId, because])).toEqual([
+      [number.recordId, 'mobile'],
+      [nearer.recordId, 'name'],
+      [near.recordId, 'name'],
+    ]);
   });
 
   it('is never one of another member of this phone', async () => {

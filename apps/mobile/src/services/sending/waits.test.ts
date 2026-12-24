@@ -363,6 +363,20 @@ describe('a busy server', () => {
   });
 });
 
+it('a server that takes less in one request than the phone thinks gets half as many each time', async () => {
+  const { phone, server, app } = await appWith(20);
+  server.arriving = () => {
+    if ((sizes(server).at(-1) ?? 0) > 5) server.refused.set(ANNA, [413, 'too_large']);
+    else server.refused.clear();
+  };
+  await app.pass(HOUR);
+  // Each answer lets the phone try ten again. Of the last ten only five are left.
+  expect(sizes(server)).toEqual([20, 10, 5, 10, 5, 10, 5, 5]);
+  expect(await app.records().countByState()).toMatchObject({ saved: 0, received: 20 });
+  const attempts = await rowsFor(phone, 'sync_attempt');
+  expect(new Set(attempts.map((row) => row['consecutive_failures']))).toEqual(new Set([0]));
+});
+
 describe('a link that is too slow', () => {
   it('gets half as many each time, down to one, and four answers bring back the twenty', async () => {
     let most = 20;
