@@ -22,7 +22,7 @@ export interface MemberFileParts {
 const FIRST_FILE = 1;
 
 /** A connection of its own beside the one that the app writes with. */
-async function openBeside({ storage, keys }: MemberFileParts, memberId: string) {
+export async function openBeside({ storage, keys }: MemberFileParts, memberId: string) {
   const key = await keys.find(memberId, FIRST_FILE);
   if (key === null) throw new Error('There is no key.');
   const connection = await storage.open(currentName(memberId));

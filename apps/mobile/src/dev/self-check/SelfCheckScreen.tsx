@@ -53,20 +53,24 @@ export function SelfCheckScreen(props: Opening) {
             {found[section]?.map((line) => (
               <LineView key={line.id} section={section} line={line} />
             ))}
-            {actions.map((action) => (
-              <View key={action.id} style={styles.section}>
-                <SecondaryButton
-                  words={action.words}
-                  onPress={() => void run(section, action)}
-                  busy={running === action.id}
-                  disabled={running !== null}
-                  testID={`do-${action.id}`}
-                />
-                {reports[action.id]?.map((line) => (
-                  <LineView key={line.id} section={section} line={line} />
-                ))}
-              </View>
-            ))}
+            {actions
+              .filter(({ id, words }) => words !== null || reports[id] !== undefined)
+              .map((action) => (
+                <View key={action.id} style={styles.section}>
+                  {action.words === null ? null : (
+                    <SecondaryButton
+                      words={action.words}
+                      onPress={() => void run(section, action)}
+                      busy={running === action.id}
+                      disabled={running !== null}
+                      testID={`do-${action.id}`}
+                    />
+                  )}
+                  {reports[action.id]?.map((line) => (
+                    <LineView key={line.id} section={section} line={line} />
+                  ))}
+                </View>
+              ))}
           </View>
         ))}
       </ToolchainLines>
