@@ -71,7 +71,8 @@ type What = Step<typeof KINDS>;
 
 /** What all walks have come by. A walk that never meets a trouble proves nothing of it. */
 const met = {
-  ...{ held: 0, trimmed: 0, sentAgain: 0, notHeld: 0, changesNotSent: 0, lostAfterTrim: 0 },
+  ...{ held: 0, trimmed: 0, sentAgain: 0, notHeld: 0, lostAfterTrim: 0 },
+  ...{ changesNotSent: 0, changesOpen: 0 },
   ...{ end: 0, endedInTrim: 0, full: 0, behind: 0, losses: 0 },
   ...{ restores: 0, behindAnEarlierRestore: 0, twoAtOnce: 0, withheld: 0 },
 };
@@ -405,15 +406,14 @@ export async function begin() {
 
   /**
    * Nothing new comes in between any more, only the last trouble if it has not come yet. Then every
-   * household goes seven days after it is safe.
+   * household goes seven days after it is safe, and one of which a change is open once that is over.
    */
   async function quietly(): Promise<void> {
     behind = 0;
-    await take({ kind: 'closeChange' });
     const left = () =>
       [...before.values()].filter(({ state, notSent }) => state !== 'trimmed' && !notSent);
     // Once more for each that the server had lost unseen: the phone hears of it when it is due.
-    for (let round = 0; round < 3 && (round === 0 || left().length > 0); round += 1) {
+    for (let round = 0; round < 4 && (round === 0 || left().length > 0); round += 1) {
       await hear();
       await send();
       // The ledger goes on past every number that it has ever given, and the next copy with it.
@@ -421,11 +421,16 @@ export async function begin() {
       others(highest + 1 - headNow());
       copy();
       await hear();
-      const safe = left().filter(({ state }) => state === 'secured');
-      pass(7 * DAY);
+      const safe = left().filter(({ id, state }) => state === 'secured' && !changing.has(id));
+      pass(7 * DAY - HOUR);
+      await hear();
+      await hear();
+      pass(HOUR);
       // The phone hears the time, asks for what is due, and does the rest after a trouble.
       for (let times = 0; times < 3; times += 1) await hear();
       expect(safe.filter(({ id }) => before.get(id)?.state === 'secured')).toEqual([]);
+      met.changesOpen += changing.size;
+      await take({ kind: 'closeChange' });
     }
     expect(left()).toEqual([]);
     for (const { id, state, notSent } of before.values()) {
