@@ -13,6 +13,7 @@ What hung there was the installing of Maestro's own helper, which the phone neve
 helper is put on an Android phone before the first start (maestro_helper.py), and stays there.
 It would also go on running there, and as long as it does nothing else can read the screen: so it is
 stopped after every run.
+Before every run the app is also allowed to read the location: Maestro fails to do so on Android 7.
 A flow that has begun has one limit, and a second try in no case. The summary of a job counts what
 hung.
 
@@ -174,6 +175,8 @@ def main(out: str, *given: str) -> int:
     if not ON_MAC and not maestro_helper.put_there(Path(program), apps):
         say("MAESTRO'S HELPER IS NOT ON THE PHONE: no flow has run")
         return 1
+    if not ON_MAC:
+        maestro_helper.allow_location(apps)
     # An iPhone simulator has never hung there, and is left as it is.
     keep_helper = [] if ON_MAC else ["--no-reinstall-driver"]
     command = [program, "test", *keep_helper, "--debug-output", str(folder), *given]
