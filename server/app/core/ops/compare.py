@@ -39,8 +39,9 @@ def right_up_to(dump: Path, facts: Facts) -> int:
     run_program("pg_restore", "--file=/dev/null", str(dump))
     try:
         return compare(facts, _in_file(dump, "ledger_entry"), _in_file(dump, "submission"))
-    except ValueError:
-        # PostgreSQL could not take such a row back either, so this file is no copy.
+    except (KeyError, ValueError):
+        # PostgreSQL could not take such a row back either, or a column that it does not have. So
+        # this file is no copy.
         raise CodeError("unreadable_row") from None
 
 

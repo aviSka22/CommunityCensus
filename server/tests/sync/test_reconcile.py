@@ -664,6 +664,55 @@ def test_what_a_phone_named_and_the_server_loses_later(sync_world: SyncWorld) ->
     assert a_night(sync_world).result == "balanced"
 
 
+def names(phone: Sender, record_ids: list[str], **report: object) -> None:
+    """As after a restore: these it has let go of, and can no longer send."""
+    events = [{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",
+               "detail": {"record_ids": record_ids}}]  # fmt: skip
+    phone.check_in(events=events, **report)
+
+
+def test_what_every_phone_lost_is_named_the_same_night(
+    sync_world: SyncWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Of other things the first ones are enough. A loss that no run has named would be a difference
+    in all later nights."""
+    monkeypatch.setattr(module, "_MOST", 1)
+    gone = [str(uuid.uuid4()) for _ in range(3)]
+    for phone, record_id in zip(sync_world.senders, gone, strict=False):
+        names(phone, [record_id], counts=NO_RECORDS | {"trimmed": 1})
+    run = a_night(sync_world)
+    assert sorted(one["record_ids"][0] for one in run.lost_above_floor) == sorted(gone)
+    assert (run.totals["phones_with_losses"], run.result) == (3, "balanced")
+    a_night_passes(sync_world)
+    for phone in sync_world.senders[:3]:
+        phone.check_in(counts=NO_RECORDS | {"trimmed": 1})
+    assert a_night(sync_world).result == "balanced"
+
+
+def test_one_phone_fills_no_row(sync_world: SyncWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whoever makes up households cannot make the run fail."""
+    monkeypatch.setattr(module, "_MOST_OF_ONE_PHONE", 2)
+    made_up = [str(uuid.uuid4()) for _ in range(5)]
+    names(sync_world.senders[0], made_up)
+    names(sync_world.senders[0], made_up[:3])
+    (found,) = a_night(sync_world).lost_above_floor
+    assert found["record_ids"] == sorted(made_up)[:2]
+
+
+def test_a_run_that_was_dated_ahead_hides_nothing(sync_world: SyncWorld) -> None:
+    """The clock of the database was ten days ahead for one night."""
+    phone = sync_world.senders[0]
+    phone.answers(*phone.records(1))
+    assert a_night(sync_world).result == "balanced"
+    sync_world.without_guards(
+        "UPDATE reconciliation_run SET (started_at, finished_at) ="
+        " (started_at + interval '10 days', finished_at + interval '10 days')"
+    )
+    names(phone, [str(uuid.uuid4())], highest_receipt={"epoch": 1, "ledger_no": 9})
+    run = a_night(sync_world)
+    assert (run.totals["phone_files"], run.totals["phones_with_losses"]) == (1, 1)
+
+
 # The job and the command
 
 

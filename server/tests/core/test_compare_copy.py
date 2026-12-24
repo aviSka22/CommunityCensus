@@ -293,6 +293,8 @@ def test_a_file_that_cannot_be_read_is_no_copy(copy: Copy, file: Path, table: st
     # It ends in the middle of the rows, though the program calls that a success.
     assert refused(whole[: whole.index("\\.\n")]) == "file_ends_early"
     assert refused(whole.replace("\t", "", 1)) == "unreadable_row"
+    # The name of a column stands in the list of the file, which no checksum covers.
+    assert refused(whole.replace("_hash", "_hasi", 1)) == "unreadable_row"
     (file / "exit").write_text("1")
     assert refused(whole) == "pg_restore_failed"
 
