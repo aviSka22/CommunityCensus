@@ -18,7 +18,7 @@
 3. **Show** it to the committee: `tools/ops/forms sheet form-v0002.json` prints it as a table in both languages.
 4. **A native speaker** reads every new wording: `tools/i18n/export-review`, then `tools/i18n/mark-reviewed`. A wording that did not change keeps its mark.
 5. **The lawyer** reads a new notice (D3). Once his view is on file, the hash of the notice, as the sheet shows it, goes into `legal-review.json` under the notice's number.
-6. **The screens**: from S11 on, a passing screenshot-matrix run of the Form preview on this file (PA-52).
+6. **The screens**: from S11 on, a passing screenshot-matrix run of the Form preview on this file (PA-52). A push that changes nothing but this folder starts it (`phone.yml`).
 7. **Commit** the file and its marks together. They reach a server inside the image that is built from the commit.
 8. **Try it out**: `load form-v0002.json`, and `test-group <member ID> on` for each tester. Their phones get it the next time the app is opened.
 9. **Publish**: `publish 2 --starts-at 2027-01-20T06:00+05:30`, at least 48 hours ahead, so that phones without network have it by then.
