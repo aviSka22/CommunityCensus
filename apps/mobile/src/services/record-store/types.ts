@@ -137,7 +137,7 @@ export interface Draft extends DraftContent {
   /** The time of the first answer to the notice. */
   readonly consentAt: string | null;
   readonly createdAt: string;
-  /** When something was last written in it. `isOld` counts from here. */
+  /** When something was last given in it, and not found by the phone. `isOld` counts from here. */
   readonly updatedAt: string;
 }
 

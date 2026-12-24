@@ -82,6 +82,11 @@ describe('what the phone holds', () => {
     expect(none).toBeUndefined();
     // Read again it is the same, and one answer of one form changes the hash of that one alone.
     expect(await drafts()).toEqual([newest, oldest, none]);
+    // What the phone finds while a form is open comes when it comes.
+    await store.putLocation(first, { rule: 'try', reading: null, state: 'none' });
+    const answered = { mobile: '0912345678', counted: false, taluk: null, date: null };
+    await store.putOnlineCheck(first, { ...answered, day: '2027-03-08' });
+    expect(await drafts()).toEqual([newest, oldest, none]);
     await store.putAnswer(first, null, 'mobile', '0912345678');
     const [still, changed] = await drafts();
     expect(still).toBe(newest);

@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { currentName } from '@/storage/member-files';
+import { STEPS } from '@/storage/migrations/steps';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import type { RecordStore } from './store';
@@ -7,6 +8,7 @@ import {
   ANNA,
   fillIn,
   killedAtEachStep,
+  NOW,
   openStoreOn,
   PLACE,
   rowsIn,
@@ -151,6 +153,24 @@ it('keeps the location and the word of the server beside the answers, whichever 
   });
   await store.putLocation(draftId, null);
   expect((await store.getDraft(draftId))?.location).toBeNull();
+});
+
+it('is as old as what was given last in it, whatever the phone has found since', async () => {
+  const { phone, here } = await phoneWithForms();
+  const { draftId } = here;
+  const tomorrow = new Date(NOW.getTime() + 24 * 60 * 60 * 1000);
+  const { store } = await openStoreOn(phone, ANNA, STEPS, { now: () => tomorrow });
+  const before = await store.getDraft(draftId);
+  await store.putLocation(draftId, FOUND);
+  await store.putOnlineCheck(draftId, NOT_COUNTED);
+  const found = { ...before, location: FOUND, onlineCheck: NOT_COUNTED };
+  expect(await store.getDraft(draftId)).toEqual(found);
+  await store.putPlace(draftId, PLACE);
+  expect(await store.getDraft(draftId)).toEqual({
+    ...found,
+    place: PLACE,
+    updatedAt: '2027-03-09T05:46:03Z',
+  });
 });
 
 it('says nothing of the family in the error of a write that did not work', async () => {

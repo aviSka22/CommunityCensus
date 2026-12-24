@@ -837,7 +837,7 @@ One row per unfinished form. The app never removes one by itself. A row goes in 
 | `place` | text | yes | JSON: the four area IDs |
 | `consent_at` | text | yes | The time of the first answer to the notice |
 | `created_at` | text | no | When the form was begun |
-| `updated_at` | text | no | When something was last written in it. Seven days after this the draft is shown as old, and nothing else happens to it |
+| `updated_at` | text | no | When something was last given in it. What the phone finds by itself (`location`, `online_check`) does not change it. Seven days after this the draft is shown as old, and nothing else happens to it |
 | `position` | text | yes | JSON: `page`, `person` and `code`: where the form opens again. `code` is the question that was given something last, null at the beginning of the page; `person` is null for a question of the household. Empty in a draft that was last written before structure 4: it opens at the beginning of its `step` |
 | `location` | text | yes | JSON: what the phone has found of where the household is (S15). `rule` is that of its district when the place was confirmed; `reading` is the best one so far, or null; `state` is `trying`, `found`, `none` or `refused`; `why` is the reason that the member gave where the district wants a reading and there is none. Empty until the phone was to look, and for a family that is met somewhere else |
 | `online_check` | text | yes | JSON: what the server said of the mobile number (S15). `mobile` is the number that it was asked about; `counted` its answer; `taluk` (`id`, and `names` where the server knows them) and `date` stand with a yes, else null; `day` is the day in India on which it was asked |

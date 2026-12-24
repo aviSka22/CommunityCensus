@@ -61,9 +61,12 @@ const given = (
         ),
       };
 
-/** The draft after a write. It never stands at the question of somebody who has gone. */
+/**
+ * The draft after a write. It never stands at the question of somebody who has gone. Its time is
+ * now, but for what the phone has found by itself.
+ */
 function wrote({ world, at }: Now, draft: Draft, change: Partial<Draft>): void {
-  const next = { ...draft, ...change, updatedAt: at };
+  const next = { ...draft, updatedAt: at, ...change };
   const { page, person } = next.position;
   const isThere = person === null || next.persons.some(({ id }) => id === person);
   const position = isThere ? next.position : { page, person: null, code: null };
@@ -145,7 +148,7 @@ const ACTS = {
       null,
     ]);
     await now.store.putLocation(draft.recordId, location);
-    wrote(now, draft, { location });
+    wrote(now, draft, { location, updatedAt: draft.updatedAt });
   },
   async check(now: Now) {
     const draft = anyDraft(now);
@@ -153,7 +156,7 @@ const ACTS = {
     const taluk = { id: PLACE.taluk_id, names: null };
     const onlineCheck = now.pick([no, { ...no, counted: true, taluk, date: '2027-02-27' }]);
     await now.store.putOnlineCheck(draft.recordId, onlineCheck);
-    wrote(now, draft, { onlineCheck });
+    wrote(now, draft, { onlineCheck, updatedAt: draft.updatedAt });
   },
   async page(now: Now) {
     const draft = anyDraft(now);

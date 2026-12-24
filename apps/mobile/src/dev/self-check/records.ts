@@ -59,15 +59,19 @@ const locationIn = ({ location }: Newest): string =>
 
 /**
  * Each unfinished form, the newest first: its ID, and a hash that is another one as soon as
- * anything in it was written, be it only the time (S13).
+ * anything was given in it, be it only the time (S13). What the phone finds by itself is left out:
+ * it comes at any moment while a form is open (S15).
  */
 const draftLines = async (store: Pick<RecordStore, 'listDrafts'>): Promise<Line[]> =>
-  (await store.listDrafts()).map((draft, at) => ({
-    id: `draft-${at + 1}`,
-    words: 'self_check.draft',
-    value: `${draft.recordId} ${shortHash(JSON.stringify(draft))}`,
-    ok: null,
-  }));
+  (await store.listDrafts()).map((draft, at) => {
+    const given = JSON.stringify({ ...draft, location: null, onlineCheck: null });
+    return {
+      id: `draft-${at + 1}`,
+      words: 'self_check.draft',
+      value: `${draft.recordId} ${shortHash(given)}`,
+      ok: null,
+    };
+  });
 
 /** How many families of a village did not agree, by its ID. No screen of the app itself shows it. */
 const declinedIn = async (store: Pick<RecordStore, 'declinedTally'>): Promise<string> =>

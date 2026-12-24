@@ -257,6 +257,23 @@ describe('a form that comes back', () => {
     expect(later.phoneLocation.wanted).toEqual([]);
   });
 
+  it('is as old as it was where it was only looked into, whatever the phone finds', async () => {
+    const { flow, store, world, ...app } = await appAt('household');
+    await flow.close();
+    const [before] = await store.listDrafts();
+    world.now = new Date(world.now.getTime() + 8 * 24 * 60 * 60 * 1000);
+    await openNewest(flow);
+    await quiet();
+    await give({ flow, store, world, ...app }, 15);
+    await flow.close();
+    const [after] = await store.listDrafts();
+    expect(after).toEqual({ ...before, location: { ...before?.location, ...after?.location } });
+    expect(after?.location).toMatchObject({ reading: { accuracy_m: 15 }, state: 'found' });
+    await flow.start();
+    const { updatedAt: changedAt } = before!;
+    expect(flow.state().drafts).toMatchObject([{ changedAt, isOld: true }]);
+  });
+
   it('forgets what was found where the family is met somewhere else after all', async () => {
     const app = await appAt('household');
     await give(app, 40);
