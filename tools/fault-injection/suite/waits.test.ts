@@ -6,12 +6,14 @@ import type { Trigger } from '@/services/sync/events';
 import { createScheduler } from '@/services/sync/scheduler';
 import { TestClock } from '@/services/sync/testing';
 
+import type { Row } from '../runner/files';
 import { HOUSEHOLDS_20 } from '../runner/households';
 import { batchesIn, TestPhone } from '../runner/phone';
 import { bringBack, takeAway } from '../runner/stack';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
+const DAY = 24 * 60 * MINUTE;
 /** With its random part, no wait of the engine is longer. */
 const LONGEST_WAIT = 72 * MINUTE;
 
@@ -187,6 +189,41 @@ test('busy-is-the-server', async (t) => {
       assert.equal(waits.length, RUNS);
       assert.ok(Math.min(...waits) >= ASKS_FOR);
       await phone.mustHold({ received: 20, onServer: 20 });
+    });
+  }
+});
+
+/** While five wait for the next try and five more are saved by the new time. */
+test('clock-jump', async (t) => {
+  const cases = { 'a day back': -DAY, 'three years back': -1095 * DAY, 'thirty days on': 30 * DAY };
+  for (const [name, by] of Object.entries(cases)) {
+    await t.test(name, async () => {
+      const phone = await TestPhone.with(HOUSEHOLDS_20.slice(0, 5));
+      const runs = runsOf(phone);
+      phone.faults.push('cut-before-reply');
+      await phone.comesToFront();
+      phone.clock.set(phone.clock.now().getTime() + by);
+      const jumpedAt = Date.now();
+      // The wait is as long as without the jump: it goes by the time since the phone was started.
+      for (const second of Array.from({ length: 36 }, (_, before) => before + 1)) {
+        await phone.pass(SECOND);
+        assert.ok(runs.length === 1 || second >= 30, `a run came after ${second} seconds`);
+      }
+      assert.equal(runs.length, 2);
+      await phone.save(HOUSEHOLDS_20.slice(5, 10));
+      await phone.quiet();
+      await phone.mustHold({ received: 10, onServer: 10 });
+
+      // Each side has its own time: the bytes that of the phone, and the receipt the server's.
+      const { revisions, receipts } = await phone.rows();
+      const timeIn = (rows: readonly Row[], id: string, name: string) =>
+        Date.parse(String(rows.find((row) => row['record_id'] === id)?.[name]));
+      for (const id of phone.saved.slice(5)) {
+        const byPhone = timeIn(revisions, id, 'saved_at');
+        between(byPhone - jumpedAt - by, -MINUTE, MINUTE, 'the time of the phone');
+        const byServer = timeIn(receipts, id, 'server_time');
+        between(byServer - jumpedAt, -MINUTE, MINUTE, 'the time of the server');
+      }
     });
   }
 });

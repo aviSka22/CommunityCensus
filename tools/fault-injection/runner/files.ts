@@ -9,7 +9,7 @@ import { isUnreadable } from '@/storage/ports';
 
 import type { OnPhone } from './register';
 
-type Row = Readonly<Record<string, unknown>>;
+export type Row = Readonly<Record<string, unknown>>;
 /** Everything that sending may touch, as it stands in one file. */
 export interface Rows {
   readonly name: string;
