@@ -14,7 +14,7 @@ async function mayTrimOne(): Promise<Database> {
   for (const id of ['one', 'two']) await putRecord(database, id);
   await database.write(async ({ run }) => {
     await run("INSERT INTO receipt VALUES ('one', 1, 'h', 7, 1, 't', 'k', 's', 'received', 't')");
-    await run("UPDATE record SET state = 'secured', trim_at = ?", DUE);
+    await run("UPDATE record SET state = 'secured', received_rev = 1, trim_at = ?", DUE);
     await run("INSERT INTO phone_status VALUES ('server_time', ?)", DUE);
     await run("INSERT INTO trim_permit VALUES ('one')");
   });
@@ -61,6 +61,13 @@ describe('trim-guard: the bytes of a saved household', () => {
     ],
     ['the server was last heard before it', "UPDATE phone_status SET value = '2027-03-15T06:12'"],
     ['the server was never heard', "UPDATE phone_status SET key = 'last_contact_at'"],
+    ['the server has only an earlier revision', 'UPDATE record SET latest_rev = 2'],
+    ['a change of it was not sent', 'UPDATE record SET change_not_sent = 1'],
+    [
+      'a change of it is open',
+      `INSERT INTO draft (record_id, base_rev, form_version, step, answers, created_at, updated_at)
+       VALUES ('one', 1, 1, 'review', '{}', 't', 't')`,
+    ],
   ])('stay where %s', async (_what, change) => {
     const database = await mayTrimOne();
     await run(database, change);

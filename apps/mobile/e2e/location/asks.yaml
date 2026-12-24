@@ -1,13 +1,13 @@
 # From inside the app: FAMILY is met at its home under Try, so the app asks the phone where it is.
-# Nobody sets a place here, and it is all one whether the phone finds its own. Whoever starts this
-# flow sees in the phone's notes that it was asked. Ends on Home.
+# Nobody sets a place here. The phone finds its own, or the app gives up after a minute: either will
+# do. Whoever starts this flow sees in the phone's notes that it was asked. Ends on Home.
 appId: ${APP_ID}
 ---
 - runFlow:
     file: household.yaml
     env:
       FAMILY: ${FAMILY}
-      WORD: '(Looking|Found)'
+      WORD: '(Found|Not found)'
       COUNT: ${COUNT}
       LOCATION: '(reading|no_reading)'
       FLAGS: none

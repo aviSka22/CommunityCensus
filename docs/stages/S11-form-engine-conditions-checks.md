@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-23. 15 of 17 [A] criteria pass. Open: A12, A17, each with its reason under Progress notes.
+**IMPLEMENTED.** Built 2026-12-23. 17 of 17 [A] criteria pass. It is TESTED with the first run of `phone.yml` that is green with all its jobs.
 
 ## Goal and why it is needed
 
@@ -257,12 +257,12 @@ Results. A<n> counts the [A] criteria from the top, without the [F] one between 
 - A9 | pass | Absent; present and empty | `FE/final-answers` | 3bc3322 | none | 2026-12-23
 - A10 | pass | Held as Latin digits; unchanged while in focus | `DF` | 3bc3322 | none | 2026-12-23
 - A11 | pass | Version 1 and `form-all-types` | `FE/types-in-one-place FE/view` | 3bc3322 | none | 2026-12-23
-- A12 | open | Every row of the table passes in Jest (90 tests). On the oldest emulator, at 320 by 568, Next stands whole above the open keyboard on a question for text and on one for digits, and its tap shows the first problem while the keyboard is open. On the newest, whose keyboard is higher, Next stands whole above it too. In run 51500268232 (50aaa9d, Extra large) what is wrong stood whole in sight after the tap on both. On the newest the keyboard had closed by itself, because above it there are 143 dots for a line that needs 158. The flow took that for a fault; it measures the room now (c896510) and has to pass once (DEF-19) | `DF src/design-system/components/structure`; `tools/phone/keyboard-flow` | 50aaa9d | 51500268232 | 2026-12-24
+- A12 | pass | Every row of the table passes in Jest (90 tests). On the oldest emulator, at 320 by 568, Next stands whole above the open keyboard on a question for text and on one for digits, and its tap shows the first problem while the keyboard is open. On the newest, whose keyboard is higher, Next stands whole above it too. In run 51500268232 (50aaa9d, Extra large) what is wrong stood whole in sight after the tap on both. On the newest the keyboard had closed by itself, because above it there are 143 dots for a line that needs 158. The flow measures the room now (c896510) and passes on both: 143 dots on the newest, where the keyboard closes, and 216 on the oldest, where it stays open; what is wrong stands whole in sight each time (48fa68c) | `DF src/design-system/components/structure`; `tools/phone/keyboard-flow` | 48fa68c | 51570995313 | 2026-12-24
 - A13 | pass | Passes in Jest and on 268 pages in a browser. On emulators 1,448 of 1,448 pages, 55 of 55 on the tablet and 69 of 69 at 320 by 568, those of the Form preview among them, with every count 0. On db24a3e 1,668 of 1,668 pages, 69 of 69 and 85 of 85. The look at the newest emulator's pictures (Kannada, Light, at Normal and at 200 percent) found nothing wrong on the 7 pages of the form, in 42 pictures, each to its end and without a gap; all 117 rows of the 16 lists of version 1 are seen at both sizes | `src/screens src/dev/gallery src/dev/capture`; `tools/phone/screens` | db24a3e | 51417548927 | 2026-12-24
 - A14 | pass | 0.309 ms, the median of 100, on the CI runner | `FE/speed`, job `mobile` | a24d9e7 | 51365677309 | 2026-12-23
 - A15 | pass | 14 relations, 0 other presets | `FE/presets` | 3bc3322 | none | 2026-12-23
 - A16 | pass | 0 optional questions before a mandatory one, in both forms | `FE/view` | 3bc3322 | none | 2026-12-23
-- A17 | open | On a played phone and in a browser a changed form file runs the matrix, and the word that is too long fails it; the emulator is open | `e2e/screens` | 3bc3322 | none | 2026-12-23
+- A17 | pass | A change to a form file alone starts the phone jobs, and every form file in `data/reference/forms` has its pages in the matrix. On the newest emulator the matrix counts exactly the one broken word of the fixture form whose word is too long, and fails where that is not found; all 1,941 real pages have none | `e2e/screens`; `tools/phone/screens` | 48fa68c | 51570995313 | 2026-12-24
 
 139 faults were planted; 29 went unseen at first and led to new tests, and now all are caught.
 

@@ -3,6 +3,7 @@ import { rowsOf, saveAny } from '@/services/record-store/testing';
 import { STEPS } from '@/storage/migrations/steps';
 
 import { openToCheckIn, said } from './checkin-testing';
+import { instructionFor } from './trim-testing';
 
 /** Where the server's words end. */
 const upTo = (ledger_no: number, epoch = 1) => ({ status_marker: { epoch, ledger_no } });
@@ -140,6 +141,16 @@ describe('forward-only: what the server says goes on from what the phone has', (
     expect(await hear({ statuses: [said(first, 'withdrawn', 12)] })).toEqual([]);
     expect(await rowsOf(member)).toEqual(before);
   });
+});
+
+it('after a restore the phone asks on from its own place where that lies below the floor', async () => {
+  const { server, hear, status } = await withTwo();
+  await hear({ statuses: [], ...upTo(1200) });
+  // Between the two the server may have said something that the phone has not heard yet.
+  await hear({ resend: [instructionFor(server.current, 2, 1550)] }, server.keys);
+  expect((await status())['status_marker']).toBe('{"epoch":2,"ledger_no":1200}');
+  await hear({ resend: [instructionFor(server.current, 3, 1100)] }, server.keys);
+  expect((await status())['status_marker']).toBe('{"epoch":3,"ledger_no":1100}');
 });
 
 it('a word on a household that is in no file here changes nothing, and is passed over', async () => {

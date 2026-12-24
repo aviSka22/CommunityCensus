@@ -143,7 +143,7 @@ export async function fillForm(
       form.state().persons.forEach(({ id }, card) => give(people[card] ?? {}, id));
     },
   };
-  for (let page: Page | null = null; page !== form.state().page; ) {
+  for (let page: Page | null = null; page !== form.state().page;) {
     page = form.state().page;
     on[page]?.();
     if (page !== until) await form.next();

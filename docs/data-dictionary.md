@@ -1016,7 +1016,7 @@ One row per saved household. Its state changes only through `moves.ts`.
 | `change_not_sent` | integer | no | 1 when a change to it waits to be sent |
 | `hold_reason` | text | yes | The server's code for holding it. Empty again once it is released |
 | `server_status` | text | yes | The server's later word on it: `released`, `returned`, `duplicate`, `withdrawn`, `corrected` or `erased` (S17). One that the build does not know is kept, and asks nothing of anybody. Empty where nothing was said, or the last word was taken back |
-| `trim_at` | text | yes | From when its bytes may go, in the server's time and as the server writes it. It comes with `secured`, and is empty again where the household goes to the server once more (S17) |
+| `trim_at` | text | yes | From when its bytes may go, in the server's time and as the server writes it. It comes with `secured`, and is empty again where the household goes to the server once more. Of a household of which something stands on this phone alone it is when the server is asked for it next, a week on each time (S17) |
 | `server_status_reason` | text | yes | The server's code for why (S17) |
 | `server_status_ledger_no` | integer | yes | The ledger entry that this word comes from. Only a later one takes its place, also where the word was taken back (S17) |
 | `resend_rev` | integer | yes | The revision that the server has lost, until the server has it again: it goes, and not a newer one (S17) |
@@ -1182,7 +1182,7 @@ The villages and wards that the member has chosen, for the top of the list when 
 | Table | Refuses |
 | --- | --- |
 | `record` | Every delete; a change of `id` or `reference`; a row that replaces another |
-| `revision` | Every change, a row that replaces another, and every delete but one: that of a `secured` household for which there is a permit, once the server's clock, as last heard, has come to `trim_at` (S17) |
+| `revision` | Every change, a row that replaces another, and every delete but one: that of a `secured` household for which there is a permit, once the server's clock, as last heard, has come to `trim_at`, and only where the server has its newest revision and no change of it is open (S17) |
 | `receipt` | Every delete, every change, a row that replaces another |
 | `form_definition` | Every delete |
 | `form_state` | A second row; a `test_group` that is neither 0 nor 1 |

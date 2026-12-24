@@ -6,9 +6,10 @@ import type { Step } from './runner';
  *
  * And what the trim needs, the one step that ever takes bytes of a saved household away. The
  * database still refuses every other one: a revision goes only while the household has a permit, is
- * Secured, and the server's clock has come to its trim time. `services/sync/trim.ts` alone writes a
- * permit, and takes it back in the same transaction. Both times are the server's, written in one
- * form and length, so the later one is the greater text. The clock of the phone has no say.
+ * Secured, the server has its newest revision and no change of it is open, and the server's clock
+ * has come to its trim time. `services/sync/trim.ts` alone writes a permit, and takes it back in the
+ * same transaction. Both times are the server's, written in one form and length, so the later one
+ * is the greater text. The clock of the phone has no say.
  */
 export const checkin: Step = {
   to: 7,
@@ -32,6 +33,8 @@ export const checkin: Step = {
      WHEN NOT EXISTS (
        SELECT 1 FROM record JOIN trim_permit ON trim_permit.record_id = record.id
        WHERE record.id = OLD.record_id AND record.state = 'secured'
+         AND record.received_rev = record.latest_rev AND record.change_not_sent = 0
+         AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)
          AND record.trim_at <= (SELECT value FROM phone_status WHERE key = 'server_time')
      )
      BEGIN SELECT RAISE(ABORT, 'never deleted'); END`,
