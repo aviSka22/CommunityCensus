@@ -19,7 +19,7 @@ import { AT_ONCE } from './relay.ts';
 
 /** So many households are in the list of who is signed in, and none of them waits. */
 async function mustShow(run: Run, who: string, count: number): Promise<void> {
-  const { all, saved, received, held, verified }: OnPhone = await withApp(run.appId, (app) =>
+  const { all, saved, received, held, verified }: OnPhone = await withApp(run, (app) =>
     app.holdings(),
   );
   const isRight = all === count && saved === 0 && received + held === count;
@@ -34,7 +34,7 @@ export const sharedPhone: Check = async (run) => {
   const again = flow('../parts/sign-in-again');
   const first = run.member;
   await relay.shut();
-  await withApp(run.appId, async (app) => {
+  await withApp(run, async (app) => {
     await enterTwenty(run, app);
     await ready(run, app);
   });
@@ -52,7 +52,7 @@ export const sharedPhone: Check = async (run) => {
   }
   await mustShow(run, 'second', 0);
 
-  await withApp(run.appId, async (app) => app.home());
+  await withApp(run, async (app) => app.home());
   signInAs(run, first, again);
   await mustShow(run, 'first', TWENTY);
   return [

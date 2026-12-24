@@ -65,9 +65,18 @@ def test_the_form_has_a_job_of_its_own(tmp_path: Path) -> None:
     assert play(tmp_path, "", "form") == (0, [*built, "maestro", "sign-in", "form-flows"])
 
 
+def test_the_kills_have_a_job_of_their_own(tmp_path: Path) -> None:
+    built = ["ios-build", "location-use"]
+    assert play(tmp_path, "", "kills") == (0, [*built, "maestro", "sync-flows"])
+
+
 @pytest.mark.parametrize(
     ("part", "first_check"),
-    [("flows", r"maestro .* e2e/smoke\.yaml e2e/ios/gallery\.yaml"), ("form", "sign-in .*")],
+    [
+        ("flows", r"maestro .* e2e/smoke\.yaml e2e/ios/gallery\.yaml"),
+        ("form", "sign-in .*"),
+        ("kills", "sync-flows .* --iphone iPhone 17 kill-during-request kill-during-receipt-write"),
+    ],
 )
 def test_the_simulator_is_prepared_for_links_before_any_flow_checks_the_app(
     part: str, first_check: str, tmp_path: Path
@@ -93,6 +102,8 @@ def test_the_simulator_is_prepared_for_links_before_any_flow_checks_the_app(
         ("e2e/ios/first-link.yaml", "maestro", "form"),
         ("sign-in", "sign-in", "form"),
         ("form-flows", "form-flows", "form"),
+        ("e2e/ios/first-link.yaml", "maestro", "kills"),
+        ("sync-flows", "sync-flows", "kills"),
     ],
 )
 def test_the_job_ends_at_the_first_flow_that_fails(
