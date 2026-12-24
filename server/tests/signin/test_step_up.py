@@ -200,7 +200,13 @@ def test_the_path_is_proved_as_it_is_sent(server: Server, phone: ConfirmingPhone
     proof = phone.proof("POST", read, BODY)
     assert said(phone.send("POST", sent, BODY, headers=proof)) == (403, "step_up_invalid")
     assert phone.confirm("POST", sent, BODY).json() == {"place": "ಅ one"}
-    assert done(server) == ["ಅ one"]
+    # Up to the question mark. No route that asks for a proof reads what stands behind it.
+    asked = f"{PATH}?place=two"
+    refused = phone.send("POST", asked, BODY, headers=phone.proof("POST", asked, BODY))
+    assert said(refused) == (403, "step_up_invalid")
+    proof = phone.proof("POST", PATH, BODY)
+    assert phone.send("POST", asked, BODY, headers=proof).json() == {"place": "one"}
+    assert done(server) == ["ಅ one", "one"]
 
 
 # A slow machine adds its own seconds to the first. That the two minutes are exact is seen in the
