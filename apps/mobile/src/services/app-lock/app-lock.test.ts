@@ -368,6 +368,16 @@ describe('a sign-in with a code', () => {
     expect(await app.lock.look()).toEqual({ by: 'pin', length: 4, waitSeconds: 0 });
   });
 
+  it('of somebody else leaves them the PIN of their own', async () => {
+    const { world, app } = await withoutPin();
+    await signIn(world, app, BELA, 'bela');
+    await app.lock.setPin('2580');
+    await signIn(world, app);
+    app.lock.forget();
+    await signIn(world, app, BELA, 'bela');
+    expect(await app.lock.checkPin('2580')).toBe('right');
+  });
+
   it('is not held up by a lock that cannot be written', async () => {
     const { world, app } = await withPin();
     world.phone.disk.fault = failing(/^key[?!] pin\./, 10);
@@ -549,6 +559,18 @@ describe('the three places', () => {
     expect(app.lock.isOpen()).toBe(false);
   });
 
+  it('are closed for them at once, also for a page that hears of the sign-in before the lock', async () => {
+    const { world, app } = await opened();
+    app.stop();
+    const seen: unknown[] = [];
+    app.auth.subscribe(() => seen.push([app.auth.state().memberId, app.lock.isOpen()]));
+    app.lock.start();
+    await app.lock.askPhone(QUESTION);
+    await signIn(world, app, BELA, 'bela');
+    expect(seen).toContainEqual(['bela', false]);
+    expect(seen).not.toContainEqual(['bela', true]);
+  });
+
   it('stay open over a sign-in of the same member, and closed over a new start', async () => {
     const { world, app } = await opened();
     await signIn(world, app);
@@ -581,21 +603,25 @@ describe('the three places', () => {
 });
 
 describe('an app that is installed again', () => {
-  it('knows nothing of the PIN and the count that the key store kept', async () => {
-    const { world, app } = await withPin();
-    await tryWrong(world, app, 10);
-    const stale = held(world);
-    world.phone.disk.reinstall();
-    const { auth, lock } = await startLock(world);
-    // Nobody is signed in, so a code is asked for first (S05).
-    expect(auth.state().memberId).toBeNull();
-    expect(held(world)).toEqual(stale);
-    await signIn(world, { ...app, auth, lock });
-    expect(await lock.look()).toEqual({ by: 'new_pin' });
-    await lock.setPin('1111');
-    expect(held(world)).toMatchObject({ wrongTries: 0 });
-    expect(await lock.checkPin('4071')).toBe('wrong');
-  });
+  // After ten wrong tries a new PIN is asked for anyway, so the other two say more.
+  it.each([0, 6, 10])(
+    'knows nothing of a PIN that was kept, nor of its %i tries',
+    async (tries) => {
+      const { world, app } = await withPin();
+      await tryWrong(world, app, tries);
+      const stale = held(world);
+      world.phone.disk.reinstall();
+      const { auth, lock } = await startLock(world);
+      // Nobody is signed in, so a code is asked for first (S05).
+      expect(auth.state().memberId).toBeNull();
+      expect(held(world)).toEqual(stale);
+      await signIn(world, { ...app, auth, lock });
+      expect(await lock.look()).toEqual({ by: 'new_pin' });
+      await lock.setPin('1111');
+      expect(held(world)).toMatchObject({ wrongTries: 0 });
+      expect(await lock.checkPin('4071')).toBe('wrong');
+    },
+  );
 });
 
 it('nothing can be asked of a phone on which nobody is signed in', async () => {

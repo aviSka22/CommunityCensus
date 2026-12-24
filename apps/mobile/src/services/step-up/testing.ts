@@ -37,7 +37,7 @@ const refused = (status: number, code: string, more: object = {}): Said => [
 export class FakeConfirming {
   /** Whose each access token is. */
   readonly sessions = new Map<string, string>();
-  /** When each member signed in with a code, by `clock`. */
+  /** When each session began with a code, by its token and by `clock`. */
   readonly signedInAt = new Map<string, number>();
   readonly secrets = new Map<string, string>();
   readonly requests: Asked[] = [];
@@ -58,7 +58,7 @@ export class FakeConfirming {
 
   signIn(memberId: string, token: string): void {
     this.sessions.set(token, memberId);
-    this.signedInAt.set(memberId, this.#clock.elapsed());
+    this.signedInAt.set(token, this.#clock.elapsed());
   }
 
   /** The requests to one route, in their order. */
@@ -91,18 +91,18 @@ export class FakeConfirming {
     if (first !== undefined) {
       return first.what === what ? first.said : refused(409, 'repeat_key_reused');
     }
-    const said = this.#act(memberId, asked);
+    const said = this.#act(memberId, asked, token);
     // A refusal is taken back with all that it did, and leaves the key free.
     if (said[0] === 200) this.#first.set(key, { what, said });
     return said;
   }
 
-  #act(memberId: string, asked: Asked): Said {
+  #act(memberId: string, asked: Asked, token: string): Said {
     const now = this.#clock.elapsed();
     if (asked.route === 'PUT /v1/me/step-up-secret') {
       const { secret } = JSON.parse(asked.body) as { secret: string };
       if (Buffer.from(secret, 'base64').length !== 32) return refused(422, 'bad_secret');
-      const since = now - (this.signedInAt.get(memberId) ?? -Infinity);
+      const since = now - (this.signedInAt.get(token) ?? -Infinity);
       if (since > REGISTER_MS) return refused(409, 'step_up_reregister_refused');
       this.secrets.set(memberId, secret);
       return [200, { registered_at: '2027-03-08T06:12:49Z' }];

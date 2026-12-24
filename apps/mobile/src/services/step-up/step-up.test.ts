@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { renewed } from '@/dev/phone';
+import { ANNA, renewed, sentCode } from '@/dev/phone';
 import { NoAnswer } from '@/network/errors';
 import { failing } from '@/storage/node/phone';
 
@@ -130,6 +130,46 @@ describe('the secret of this phone', () => {
     world.phone.disk.fault = () => undefined;
     await expect(actionOf({ app }).needsUnlock()).rejects.toThrow(SignInFirst);
     expect(world.server.requests).toHaveLength(0);
+  });
+
+  it('goes with the new session, also when the app tells of something else before that', async () => {
+    const world = await ready();
+    const { app, server, clock, phone, held } = world;
+    await clock.pass(11 * MINUTE, settle);
+    // Somebody else holds the sign-in up for a while, and a new code is asked for meanwhile.
+    let goOn = (): void => undefined;
+    app.auth.onSignedIn(() => new Promise<void>((done) => (goOn = done)));
+    const signingIn = world.signIn(app);
+    await quiet();
+    phone.replies = [sentCode];
+    await app.auth.requestCode(ANNA);
+    await quiet();
+    goOn();
+    await signingIn;
+    expect(server.to('secret').map(({ headers }) => headers.get('Authorization'))).toEqual([
+      ...['Bearer cca_anna_1', 'Bearer cca_anna_2'],
+    ]);
+    expect(await held(app)).toMatchObject({ standing: 'registered' });
+  });
+
+  it('is looked for at no contact any more once the server has it', async () => {
+    const { app, phone } = await ready();
+    const steps: string[] = [];
+    phone.disk.fault = (step) => void steps.push(step);
+    for (let times = 0; times < 3; times += 1) await app.contact();
+    expect(steps.filter((step) => step.includes('step-up'))).toEqual([]);
+  });
+
+  it('of an earlier installation is not taken where the phone cannot keep a new one', async () => {
+    const { server, phone, open, signIn, app } = await ready();
+    app.stop();
+    phone.disk.reinstall();
+    const again = await open();
+    phone.disk.fault = failing(/^key! step-up\./, 13);
+    await signIn(again);
+    const before = server.requests.length;
+    await expect(actionOf({ app: again }).needsUnlock()).rejects.toThrow(SignInFirst);
+    expect(server.requests).toHaveLength(before);
   });
 
   it('of an app that was removed does not count when it is installed again', async () => {
