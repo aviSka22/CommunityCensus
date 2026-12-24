@@ -14,7 +14,8 @@ import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import { createPlacesFetch } from './places';
 
-const LIST = carriedList();
+/** Not called like the one that the app carries today, so that a question has to name what is held. */
+const LIST = carriedList("UPDATE place_meta SET list_id = 'some-list-7'");
 const COPY = 'places.db';
 
 /** Anna is signed in on a phone with the list of the app, and asks this server for its changes. */
@@ -156,6 +157,9 @@ describe('the list stays as it is', () => {
     server.reply = (page) => ({ ...page, has_more: true, next_after: null });
     expect(await fetchPlaces()).toBe('failed');
     expect(server.asked).toHaveLength(3);
+    server.reply = (page) => ({ ...page, has_more: true, next_after: 'the same again' });
+    expect(await fetchPlaces()).toBe('failed');
+    expect(server.asked).toHaveLength(5);
     expect(heldOn(phone).version).toBe(1);
   });
 });
