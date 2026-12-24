@@ -1,0 +1,102 @@
+{
+ "method": "POST",
+ "path": "/v1/sync/checkin",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "12991c3a-9668-47a2-adeb-7bd08e6b9e9d",
+  "idempotency-key": "d306d587-0000-4000-8000-000000000000",
+  "content-encoding": "gzip"
+ },
+ "asked_with": [
+  "session"
+ ],
+ "caller": {
+  "member_id": "647c9ee2-9339-4f81-8f28-428438adee0e",
+  "device_id": "42b4a1f4-64f9-450a-b9db-5a4d2a35607b"
+ },
+ "body": {
+  "app_version": "0.1.0",
+  "app_build": 1,
+  "platform": "android",
+  "os_version": "14",
+  "model": "Synthetic One",
+  "schema_version": 7,
+  "byte_format": 1,
+  "form_version_in_use": 1,
+  "cipher_version": "4.6.1",
+  "rooted": false,
+  "free_space_mb": 2048,
+  "phone_time": "2026-12-24T17:04:26Z",
+  "counts": {
+   "saved": 0,
+   "received": 3,
+   "held": 2,
+   "secured": 0,
+   "trimmed": 0,
+   "stuck": 0,
+   "change_not_sent": 0
+  },
+  "highest_receipt": {
+   "epoch": 1,
+   "ledger_no": 5
+  },
+  "declined": [],
+  "file_id": "258444b7-e60b-4fc8-9e13-cb7aec1202c0",
+  "file_no": 1,
+  "report_counter": 4,
+  "kept_files": [],
+  "events": [],
+  "held_listed": [
+   {
+    "record_id": "1d0d5448-495a-4c55-8c04-890592cf387b",
+    "payload_hash": "82bc42bf440bc0e95b85a5e3f139c668ed5c112fda8f7581ac8023d4df810bd3"
+   },
+   {
+    "record_id": "888adcc6-90bc-41be-aca8-3e3d4bd38215",
+    "payload_hash": "054c48ba17bb3da190991c61f2afd022123ceca93f45681978096588ebcf6b60"
+   }
+  ],
+  "trim_due": [],
+  "markers": {
+   "ledger_epoch": 1,
+   "secured_up_to": 0,
+   "status": {
+    "epoch": 1,
+    "ledger_no": 3
+   },
+   "forms": 2,
+   "places_version": null
+  }
+ },
+ "answer": {
+  "status": 200,
+  "body": {
+   "report_counter": 4,
+   "events_ack": [],
+   "server_time": "2026-12-24T17:04:29.856024Z",
+   "ledger_epoch": 1,
+   "resend": [],
+   "statuses": [],
+   "status_marker": {
+    "epoch": 1,
+    "ledger_no": 5
+   },
+   "statuses_more": false,
+   "min_collect_build": 0,
+   "min_collect_now": false,
+   "form_test_group": false,
+   "reference": {
+    "forms_marker": 2,
+    "places": {
+     "list_id": "synthetic-1",
+     "version": 1
+    }
+   },
+   "trim_cap": 500,
+   "trim_days": 7
+  }
+ }
+}

@@ -57,9 +57,10 @@ jobs:
       fail-fast: false # which of them fails says much about why
       matrix:
         # The oldest image and the newest, and on the newest the flows of the form, which take an
-        # hour alone. Those about unfinished forms end the app a hundred times, and those of the
-        # location wait for whole minutes, so each has a part of its own (S13, S15).
-        part: [oldest, newest, form, form-drafts, location]
+        # hour alone. Those about unfinished forms end the app a hundred times, those of the
+        # location wait for whole minutes, and those of the sending end the app two hundred times,
+        # so each has a part of its own (S13, S15, S16).
+        part: [oldest, newest, form, form-drafts, location, sending]
         include:
           - part: form-drafts
             flows: decline resume-or-new discard call-interrupt kill-each-step storage-full-mid-form
@@ -214,6 +215,26 @@ jobs:
             tools/phone/each
             'adb install -r out/android/preview-emulator.apk'
             'tools/phone/location-flows org.example.communitycensus.preview out/server out/android/location'
+      # The sign-in waits for the first start of the app and for the first answer of the server. The
+      # flows then begin with an app of their own.
+      - name: The flows of the sending, on the newest stable image
+        if: matrix.part == 'sending'
+        timeout-minutes: 85
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.NEWEST_ANDROID }}
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          profile: pixel_6 # as above
+          disk-size: 8G
+          emulator-options: ${{ env.NEWEST_EMULATOR }}
+          script: >-
+            tools/phone/each
+            'adb install -r out/android/preview-emulator.apk'
+            'adb reverse tcp:8443 tcp:8443'
+            'tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro'
+            'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync storage-full-on-receipt migration-failure clock-jump newer-schema kill-during-request kill-during-receipt-write shared-phone'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

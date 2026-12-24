@@ -3,7 +3,17 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { change, enter, fault, install, phone, send, told } from './fake-phone.mjs';
+import {
+  change,
+  enter,
+  fault,
+  install,
+  isClosed,
+  phone,
+  send,
+  signIn,
+  told,
+} from './fake-phone.mjs';
 
 const words = process.argv.slice(2);
 const given = Object.fromEntries(
@@ -32,11 +42,15 @@ const FLOWS = {
     return true;
   },
   // The code of the played server is the number that it was sent to, cut short.
-  'enter-code': ({ CODE }) => {
+  'enter-code': async ({ CODE }) => {
     const { asked } = phone();
-    change(() => ({ member: asked }));
-    return asked.endsWith(CODE);
+    if (!asked.endsWith(CODE)) return false;
+    signIn(asked);
+    await send();
+    return true;
   },
+  // By its address, from wherever the app stands (S18).
+  'sign-in-again': () => !isClosed(),
   households: () => {
     enter();
     return phone().offline || 'FAKE_IPHONE' in process.env;
@@ -48,6 +62,7 @@ const FLOWS = {
     return `${phone().saved.length}` === COUNT;
   },
   'change-saved': () => fault !== 'offers no change' && phone().saved.length > 0,
+  'back-home': () => true,
   counts: async (given) => (await holds(given)) && fault !== 'Home counts one too few',
   'sync-now': async () => {
     await send();

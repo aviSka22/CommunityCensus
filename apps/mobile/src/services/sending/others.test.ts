@@ -268,6 +268,53 @@ describe('a phone that two members share', () => {
     expect(next.engine.status()).toMatchObject({ waiting: 0, last: { result: 'all_sent' } });
   });
 
+  it.each([
+    ['the key store does not give her credential', `key\\? upload\\.${ANNA}`, false],
+    ['her file does not close as it should', `${currentName(ANNA)}: close`, true],
+  ])('ends its run as ever where %s, and sends what is left the next time', async (...trouble) => {
+    const [, step, isSent] = trouble;
+    const { phone, server, clock, annas, binas } = await bothWait(() => undefined);
+    phone.disk.fault = failing(new RegExp(`^${step}`));
+    const next = await openSendingApp({ phone, server, clock });
+    phone.disk.fault = () => undefined;
+    expect(asked(server)).toEqual(isSent ? [binas, annas] : [binas]);
+    expect(next.events.at(-1)).toMatchObject({ kind: 'run_finished', result: 'all_sent' });
+    expect(next.engine.status()).toMatchObject({ waiting: 0, isRunning: false });
+    await next.triggers.syncNow();
+    expect(asked(server)).toEqual([binas, annas]);
+    expect(await expectSafe(phone, server)).toEqual(['held', 'held']);
+  });
+
+  it('lets twenty of the first’s for which the server has no time hold back none of hers', async () => {
+    const { server, app, ids } = await appWith(21);
+    const connect = cut(server);
+    await app.signIn(BINA);
+    connect();
+    server.requests.length = 0;
+    const heavy = new Set(ids.slice(0, 20));
+    server.instead = ({ record_id }) =>
+      heavy.has(record_id) ? { answer: 'try_later', reason: 'busy' } : null;
+    await app.triggers.syncNow();
+    await app.pass(30 * SECOND);
+    expect(sizes(server)).toEqual([20, 1, 20]);
+    expect([...server.stored.keys()]).toEqual(ids.slice(20));
+  });
+
+  it('sends hers where she had signed in only halfway, as soon as somebody signs in', async () => {
+    const { phone, server, app, ids } = await appWith(2);
+    const connect = cut(server);
+    await app.signIn(BINA);
+    connect();
+    // Her file is open for her by then, and the phone cannot write down that she is here now.
+    phone.silent = /^member\.current/;
+    await expect(app.signIn(ANNA)).rejects.toThrow();
+    phone.silent = null;
+    server.requests.length = 0;
+    await app.signIn(BINA);
+    expect(asked(server)).toEqual([ids]);
+    expect(await expectSafe(phone, server)).toEqual(['held', 'held']);
+  });
+
   it('sends the second’s though the server refuses the credential of the first', async () => {
     const { phone, server, clock, annas, binas } = await bothWait((_phone, at) => {
       at.credentials.clear();
@@ -453,6 +500,16 @@ describe('files that were set aside', () => {
     expect(server.requests).toHaveLength(2);
     // What is empty is still kept.
     expect(Object.keys(phone.disk.look())).toContain(keptName(ANNA, 1));
+  });
+
+  it('let the run say that some are left, whichever file they are in', async () => {
+    const { phone, server, clock, key, current } = await phoneWithKept();
+    phone.keys.set(KEY, key);
+    server.instead = ({ record_id }) =>
+      record_id === current[0] ? { answer: 'try_later', reason: 'too_large' } : null;
+    const app = await openSendingApp({ phone, server, clock });
+    expect(app.engine.state().last).toMatchObject({ received: 24, stayed: 1, ending: 'some_left' });
+    expect(app.engine.status()).toMatchObject({ waiting: 1, last: { result: 'some_left' } });
   });
 
   it('never send a household whose bytes have changed, which goes on waiting in its file', async () => {

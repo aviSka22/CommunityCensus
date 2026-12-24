@@ -666,7 +666,7 @@ Rights: SELECT, INSERT
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `id` | uuid | no | The run, as in the object keys and the manifest |
-| `kind` | text | no | `nightly_copy`; `restore_verify`, of which a failed one stops the secured markers until one passes, of the same copy or of a newer one (S17); `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
+| `kind` | text | no | `nightly_copy`; `restore_verify`, of which a failed one stops the secured markers, and with them every trim, until one passes, of the same copy or of a newer one (S17); `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
 | `environment` | text | no | `development`, `test` or `live` |
 | `started_at` | timestamp with time zone | no | |
 | `finished_at` | timestamp with time zone | no | |
@@ -773,7 +773,7 @@ Rights: SELECT, INSERT
 
 ### `reconciliation_run`
 
-What the nightly comparison found (S17). Counts, numbers and IDs only. Each list names the first 1,000, and `totals` says how many there are. Added only.
+What the nightly comparison found (S17). Counts, numbers and IDs only. Each list names the first 1,000, but for `lost_above_floor`, and `totals` says how many there are. Added only.
 
 Rights: SELECT, INSERT
 
@@ -789,7 +789,7 @@ Rights: SELECT, INSERT
 | `device_differences` | jsonb | no | A record that is not the same in the three places: `ledger_no`, `device_id` where one is known, and `what`: `no_receipt`, `no_submission`, `other_receipt` or `wrong_submission` (it is not the one of its entry, or its bytes have changed) |
 | `phone_differences` | jsonb | no | A file of a phone that says more than the server knows: `device_id`, `file_no`; `receipted`, what the phone counts as received, held, secured and trimmed; `issued`, the receipts that it was given; `lost`, the households that it reported as lost by a restore; `unknown_receipt`, its newest receipt when the server has not given it |
 | `store_events` | jsonb | no | What phones reported since the last run: `device_id`, `kind`, `reason` for a file that did not open, `how_many` |
-| `lost_above_floor` | jsonb | no | The households that a restore lost and that a phone can no longer send, reported since the last run: `device_id`, `record_ids` |
+| `lost_above_floor` | jsonb | no | The households that a restore lost and that a phone can no longer send, reported since the last run: `device_id`, `record_ids`. Every phone, and at most 10,000 of one: what no run has named here is a difference in later nights |
 | `chain_ok` | boolean | yes | This and the next two are empty for a check that a failed run did not reach |
 | `submissions_ok` | boolean | yes | |
 | `checkpoints_ok` | boolean | yes | |

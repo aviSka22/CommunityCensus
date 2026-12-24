@@ -23,6 +23,7 @@ from app.core.files import FileStore
 from app.main import create_app
 from app.modules.people.add_member import add_member
 from app.modules.signin.sms.standin import Standin
+from app.modules.sync.routes import SignedReceipt
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
 from tests.databases import CensusDatabase, load_form
 
@@ -278,6 +279,36 @@ def test_a_session_that_was_over_is_over_in_the_replay(
 
     result = replay(folder)
     assert (result.requests, len(result.records), result.failures) == (5, 2, [])
+
+
+# A receipt that has lost all but its revision, which only a fault could make.
+ALMOST_NOTHING: dict[str, Any] = {"rev": 1}
+
+
+@pytest.mark.parametrize(
+    ("signed", "lost"),
+    [
+        (None, "items.0.receipt any more"),
+        (SignedReceipt.model_construct(**ALMOST_NOTHING), "items.0.receipt.record_id, "),
+    ],
+)
+def test_an_answer_without_what_it_had_fails_the_replay(
+    signed_in: tuple[App, str],
+    folder: Path,
+    database: CensusDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+    signed: SignedReceipt | None,
+    lost: str,
+) -> None:
+    """It says "received" as before, and an old app would go on sending the household for ever."""
+    load_form(database)
+    app, _code = signed_in
+    session = {"Authorization": f"Bearer {app.kept['access_token']}"}
+    app.post("sync/batch", {"items": households(app, 1, seed=12)}, **session)
+    assert replay(folder).failures == []
+    monkeypatch.setattr("app.modules.sync.routes._signed", lambda _receipt: signed)
+    (failure,) = replay(folder).failures
+    assert failure.startswith(f"0003.json: the answer has no {lost}")
 
 
 def change(file: Path, status: int) -> None:

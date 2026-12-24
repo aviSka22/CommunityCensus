@@ -59,17 +59,6 @@ async function declined(phone: TestPhone, count: number): Promise<string> {
   return place.village_id;
 }
 
-/** The file of who is at work here does not open any more, because its key is gone. */
-async function loseKey(phone: TestPhone): Promise<{ readonly findKey: () => void }> {
-  const name = `dbkey.${phone.app.memberId}`;
-  const { keys } = phone.folder;
-  const key = keys.get(name) ?? '';
-  await phone.close();
-  keys.delete(name);
-  await phone.start({ isSetAside: true });
-  return { findKey: () => keys.set(name, key) };
-}
-
 test('checkin-contents', async () => {
   const phones = await Promise.all(
     [3, 4, 5].map((count) => TestPhone.with(seededHouseholds(1700 + count, count))),
@@ -92,7 +81,7 @@ test('kept-file-report', async (t) => {
   const village = await declined(phone, 2);
   await phone.sync();
   await phone.save(seededHouseholds(1731, 7));
-  const { findKey } = await loseKey(phone);
+  const findKey = await phone.loseKey();
   await phone.save(seededHouseholds(1732, 1));
 
   await t.test('one request for both files, and one row for each', async () => {

@@ -44,7 +44,16 @@ case "$*" in
   "shell dumpsys ${NO_ANSWER:-nothing}"*) exit 1 ;;
   "shell dumpsys location")
     printf 'Location Providers:\r\n  last location=Location[gps 10.000000,70.000000 hAcc=1]\r\n'
-    printf 'Event Log:\r\n' && sed 's/.*/    &\r/' "$OTHERS" "$ASKED" ;;
+    # It works out the time of each note at each look, here 0 to 4 ms later than at the first one,
+    # and by as much as its clock was set since.
+    echo x >>"$ASKED.looks"; looks="$(wc -l <"$ASKED.looks")"
+    printf 'Event Log:\r\n' && awk -v later=$((looks * 3 % 5 + looks * ${CLOCK_SET:-0})) '{
+      split($2, at, /[:.]/)
+      ms = ((at[1] * 60 + at[2]) * 60 + at[3]) * 1000 + at[4] + later
+      $1 = $2 = ""
+      printf "    12-24 %02d:%02d:%02d.%03d:%s\r\n", ms / 3600000, ms / 60000 % 60, ms / 1000 % 60,
+        ms % 1000, substr($0, 2)
+    }' "$ASKED" ;;
   "shell pm list packages dev.mobile.maestro") printf 'package:%s\r\n' dev.mobile.maestro{,.test} ;;
   "shell pm list packages -U $APP") printf 'package:%s uid:%s\r\n' "$APP" "$NUMBER" ;;
   "shell dumpsys appops --package $APP --op "*)
@@ -61,7 +70,7 @@ HELPER = (
     f"adb: shell pm grant {APP} android.permission.ACCESS_COARSE_LOCATION",
     "adb: shell am force-stop dev.mobile.maestro",
 )
-# The phone notes it when the app looks for its place, and has room for the last three only.
+# The phone notes it when the app looks for its place, in the last moment of a second.
 MAESTRO = r"""
 echo "phone: $*" >>"$TOLD"
 [[ "$*" != *"/try.yaml" ]] || echo '2026-12-24 03:39:59.900' >"$ASKED.FINE_LOCATION"
@@ -77,8 +86,9 @@ use() {
 note() {
   [[ -n "$1" ]] || return 0
   echo x >>"$ASKED.count"
-  printf '12-24 03:40:%02d.012: %s\n' "$(wc -l <"$ASKED.count")" "$1" >>"$ASKED"
-  tail -3 "$ASKED" >"$ASKED.rest" && mv "$ASKED.rest" "$ASKED"
+  printf '12-24 03:40:%02d.998: %s\n' "$(wc -l <"$ASKED.count")" "$1" >>"$ASKED"
+  # It has room for so many, and the first ones go.
+  tail -n "$ROOM" "$ASKED" >"$ASKED.rest" && mv "$ASKED.rest" "$ASKED"
 }
 """
 JOB_SERVER = r"""
@@ -126,20 +136,19 @@ def run(
         program = folder / name
         program.write_text(f'#!/usr/bin/env bash\n{does}\n[[ "$*" != *{fails_at}* ]]\n')
         program.chmod(0o755)
-    notes = [f"12-24 03:39:{at:02}.500: {one}" for at, one in enumerate(OTHERS)]
-    (folder / "others").write_text("\n".join(notes) + "\n")
+    notes = [f"12-24 03:39:{at:02}.998: {one}" for at, one in enumerate(OTHERS)]
+    (folder / "asked").write_text("\n".join(notes) + "\n")
     server = folder / "server"
     server.mkdir()
     (server / "members").write_text("0100000001\n0100000002\n0100000003\n")
-    (folder / "asked").touch()
     done = subprocess.run(
         [FLOWS, APP, server, folder / "out"],
         env=os.environ
         | {"JOB_SERVER": str(folder / "job-server"), "MAESTRO": str(folder / "maestro")}
         | {"PATH": f"{folder}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(folder / "summary")}
-        | {name.upper(): str(folder / name) for name in ("told", "asked", "others", "rules")}
+        | {name.upper(): str(folder / name) for name in ("told", "asked", "rules")}
         | {"APP": APP, "NUMBER": f"{NUMBER}", "LOOKS": looks, "ASKS": asks}
-        | {"USES": uses}
+        | {"USES": uses, "ROOM": f"{len(OTHERS) + 2}"}
         | {"LOCATION_IDLE_SECONDS": "0"}
         | others,
         capture_output=True,
@@ -234,8 +243,8 @@ def test_a_request_that_must_not_be_there_ends_it(
     done = run(tmp_path, looks=f"location/asks {what.replace('-', '/')}", asks=asks, uses=uses)
     assert f"{what}: the app asked the phone where it is" in failure(done)
     # The log has the line itself, the first time as the one that had to be there.
-    line = f"12-24 03:40:02.012: {asks}" if asks else f"{uses} Access: [top-s] 2026-12-24 03:40:"
-    assert line in done.said.split("== By this the phone says")[1]
+    line = asks or f"{uses} Access: [top-s] 2026-12-24 03:40:"
+    assert done.said.count(line) == 2
 
 
 @pytest.mark.parametrize("sign", SIGNS)
@@ -278,8 +287,14 @@ def test_a_request_from_home_ends_it(tmp_path: Path) -> None:
     program.chmod(0o755)
     done = run(tmp_path, LOCATION_IDLE_SECONDS="300")
     assert "on Home: the app asked" in failure(done)
-    assert f"12-24 03:40:02.012: {OF_THIS_IMAGE}" in done.said
+    assert done.said.count(OF_THIS_IMAGE) == 2
     assert "location/try-nothing.yaml FAMILY=7 COUNT=6" not in done.told
+
+
+def test_a_clock_that_is_set_makes_no_old_note_new(tmp_path: Path) -> None:
+    """Every look has the same notes, each at another second."""
+    done = run(tmp_path, CLOCK_SET="2500")
+    assert done.code == 0, done.said
 
 
 def test_an_old_note_that_makes_room_is_no_request(tmp_path: Path) -> None:

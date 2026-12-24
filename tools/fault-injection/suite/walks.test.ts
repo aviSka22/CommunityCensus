@@ -48,14 +48,16 @@ test('random-faults-edits', async (t) => {
   /** What the walks have come by. A trouble that none has met is not proved to be harmless. */
   const met = {
     ...{ steps: 0, kills: 0, received: 0, held: 0, changesNotSent: 0, stuck: 0 },
-    ...{ onSession: 0, onCredential: 0, failedReceipts: 0 },
+    ...{ onSession: 0, onCredential: 0, failedReceipts: 0, savesCutOff: 0 },
   };
   await inTurns(SEEDS.length, AT_ONCE, async (number) => {
     const seed = SEEDS[number] ?? 0;
-    const { phone, members, kills, stuck } = await takeWalk(seed, lengthOf(seed), KINDS, ACTS);
+    const walk = await takeWalk(seed, lengthOf(seed), KINDS, ACTS);
+    const { phone, members, kills, stuck, cutOff } = walk;
     met.steps += lengthOf(seed);
     met.kills += kills;
     met.stuck += stuck;
+    met.savesCutOff += cutOff;
     for (const member of members) {
       const { records } = await phone.rows(member);
       met.changesNotSent += records.filter((one) => one['change_not_sent'] === 1).length;

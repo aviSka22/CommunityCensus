@@ -83,6 +83,8 @@ export class Walk {
   kills = 0;
   /** Households that were stuck, each time that somebody looked. At the end none is any more. */
   stuck = 0;
+  /** Saves that did not come to their end, by the time that somebody looked. */
+  cutOff = 0;
   #life = { isOver: false };
   /** Steps of the app on its storage until it is ended. */
   #left = Infinity;
@@ -184,6 +186,7 @@ export class Walk {
       states.held += found.states.held;
       states.stored += found.stored;
       this.stuck += found.stuck;
+      this.cutOff += found.cutOff;
     }
     return states;
   }
@@ -197,16 +200,15 @@ export const ACTS: Acts<typeof KINDS> = {
   async change({ of, isSaved }, { phone, refused }) {
     const id = pick(phone.saved, of);
     if (id === undefined) return;
-    const { store } = phone.app;
-    const draft = await store.openChangeDraft(id).catch(refused);
+    const draft = await phone.openChange(id).catch(refused);
     if (draft === null || !isSaved) return;
-    await phone.saveChange(draft, { head_name: `ಬದಲು ${draft.baseRev}` }).catch(refused);
+    await phone.saveForm(draft, { head_name: `ಬದಲು ${draft.baseRev}` }).catch(refused);
   },
   async 'discard change'({ of }, { phone }) {
     const { store } = phone.app;
     const open = (await store.listDrafts()).filter(({ baseRev }) => baseRev > 0);
     const draft = pick(open, of);
-    if (draft !== undefined) await store.discardChangeDraft(draft.recordId);
+    if (draft !== undefined) await phone.giveUpChange(draft.recordId);
   },
   async sync({ isWaitedFor }, { phone }) {
     void phone.app.triggers.syncNow();
@@ -242,6 +244,20 @@ export const ACTS: Acts<typeof KINDS> = {
   'sign in': ({ as }, walk) => walk.signIn(as),
 };
 
+/**
+ * What waits goes also while its member is not signed in (PA-34), but for a household whose change
+ * is open: only its own member can end that.
+ */
+async function othersHaveGone({ phone, members }: Walk): Promise<void> {
+  for (const member of members.filter((one) => one !== phone.app.memberId)) {
+    const { records, drafts } = await phone.rows(member);
+    const open = drafts.map((one) => one['record_id']);
+    const left = records.filter(({ id, state }) => state === 'saved' && !open.includes(id));
+    const ids = left.map(({ id }) => id);
+    assert.deepEqual(ids, [], `these of ${member} wait until that member signs in`);
+  }
+}
+
 /** Every trouble is over, and each member has the phone once more, so that all is sent. */
 async function allIsWell(walk: Walk): Promise<void> {
   const { phone, members } = walk;
@@ -250,15 +266,18 @@ async function allIsWell(walk: Walk): Promise<void> {
   await walk.take(() => Promise.resolve());
   walk.isFull = false;
   phone.network = () => null;
+  for (const code of phone.deviceCodes) await failFor(code, []);
   for (const number of members.keys()) {
     await walk.signIn(number);
-    await failFor(phone.app.device.code, []);
     const { store } = phone.app;
     for (const draft of await store.listDrafts()) {
-      if (draft.baseRev > 0) await phone.saveChange(draft, { head_name: 'ಕೊನೆಯ ಬದಲು' });
+      if (draft.baseRev > 0) await phone.saveForm(draft, { head_name: 'ಕೊನೆಯ ಬದಲು' });
+      // The place comes last: this form was filled in, and its member taps Save again.
+      else if (draft.place !== null) await phone.saveForm(draft);
     }
     await phone.quiet();
     await phone.pass(LONGEST_WAIT);
+    await othersHaveGone(walk);
   }
   const { saved, received, held, stored } = await walk.look();
   assert.deepEqual({ saved, stored }, { saved: 0, stored: received + held });

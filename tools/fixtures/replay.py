@@ -2,8 +2,8 @@
 
 The members and phones of a set are entered with the IDs that its requests name, and get new
 sessions and upload credentials, because no secret is kept. Then the requests go in their order.
-Each has to be answered as it was when it was kept, and the server has to hold every record
-unchanged.
+Each has to be answered as it was when it was kept, with everything in the answer that the app
+found there then, and the server has to hold every record unchanged.
 """
 
 import argparse
@@ -14,24 +14,31 @@ import re
 import sys
 import tempfile
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
+from app.core.actor import Actor, acting_as
+from app.core.areas.loader import load_base
 from app.core.config import load_settings
-from app.core.db import transaction
+from app.core.db import make_engine, transaction
 from app.core.files import LocalFileStore
 from app.core.logging.redaction import HIDDEN
+from app.core.place_files import BASE, IN_THIS_REPOSITORY, in_folder, read_places
 from app.core.tokens import UPLOAD, new_token, token_hash
 from app.main import create_app
+from app.modules.forms import location_rules
 from app.modules.signin.sessions import start_session
 from app.modules.signin.sms.standin import Standin
 from tests.conftest import STARTING_ENVIRONMENT
-from tests.databases import load_form, new_database, prepare
+from tests.databases import CensusDatabase, load_form, new_database, prepare
 from tools.synthetic.members import add_member, mobile_of
 
 SETS = Path(__file__).resolve().parents[2] / "server/tests/fixtures/requests"
@@ -46,6 +53,7 @@ _CREDENTIAL = text("""
     UPDATE device SET upload_credential_hash = :hash, credential_issued_at = now() WHERE id = :id
 """)
 _STATE = text("UPDATE member SET state = :state WHERE id = :id")
+_NAME = text("UPDATE member SET name = :name WHERE id = :id")
 _SESSION_OVER = text("""
     UPDATE session SET ended_at = now(), end_reason = 'signed_out'
     WHERE device_id = :id AND ended_at IS NULL
@@ -66,7 +74,9 @@ class Phone:
     member_id: uuid.UUID
     device_id: uuid.UUID
     mobile: str
+    name: str | None = None
     given: dict[str, str] = field(default_factory=dict)
+    is_signed_in: bool = True
 
 
 @dataclass(slots=True)
@@ -85,6 +95,7 @@ def replay(folder: Path) -> Result:
     with new_database() as database, tempfile.TemporaryDirectory() as kept:
         prepare(database)
         load_form(database)
+        _load_state(database)
         settings = load_settings(
             {
                 **STARTING_ENVIRONMENT,
@@ -96,6 +107,18 @@ def replay(folder: Path) -> Result:
         app = create_app(settings, file_store=LocalFileStore(Path(kept)))
         with TestClient(app, raise_server_exceptions=False) as client:
             return _Replay(app, client, _phones_of(asked)).all(asked)
+
+
+def _load_state(database: CensusDatabase) -> None:
+    """The districts and taluks, and the first location rule: a phone asks for the rules together
+    with the forms, and every server has these from its first start."""
+    engine = make_engine(database.app, pool_size=1)
+    try:
+        with acting_as(Actor("technical", label="synthetic.replay")), transaction(engine) as db:
+            load_base(db, read_places(in_folder(IN_THIS_REPOSITORY), BASE), live=False)
+            location_rules.load_base(db, now=datetime.now(UTC))
+    finally:
+        engine.dispose()
 
 
 def _phones_of(asked: dict[str, Request]) -> dict[str, Phone]:
@@ -116,6 +139,7 @@ def _phones_of(asked: dict[str, Request]) -> dict[str, Phone]:
             raise UnusableSetError(f"{device_id} stands for two phones or two members")
         if signs_in:
             known.mobile = request["body"]["mobile"]
+            known.name = who["name"]
     return said | _of_nobody(asked, said)
 
 
@@ -153,11 +177,14 @@ class _Replay:
         result = Result()
         for name, request in asked.items():
             result.requests += 1
-            now = self._ask(name, request)
-            before = _kind(request["answer"]["status"], request["answer"]["body"])
+            status, said = self._ask(name, request)
+            kept = request["answer"]["body"]
+            now, before = _kind(status, said), _kind(request["answer"]["status"], kept)
             if now != before:
                 result.failures.append(f"{name}: answered {now}, was {before}")
-            for item in _items(request["answer"]["body"]):
+            elif lost := list(_lost(kept, said)):
+                result.failures.append(f"{name}: the answer has no {', '.join(lost)} any more")
+            for item in _items(kept):
                 if item["answer"] in _HAS_RECEIPT:
                     result.records.add(item["record_id"])
                     result.failures += self._not_as_stored(name, item)
@@ -176,23 +203,24 @@ class _Replay:
                 mobile=phone.mobile,
                 install_id=uuid.UUID(phone.install_id),
             )
-            tokens = start_session(
-                db, self._app.state.sessions, phone.member_id, phone.device_id
-            ).tokens
+            db.execute(_NAME, {"id": phone.member_id, "name": phone.name})
+            self._sign_in(db, phone)
             credential = new_token(UPLOAD)
             db.execute(_CREDENTIAL, {"id": phone.device_id, "hash": token_hash(credential)})
-        phone.given = {
-            "access_token": tokens.access_token,
-            "refresh_token": tokens.refresh_token,
-            "upload_credential": credential,
-        }
+        phone.given["upload_credential"] = credential
 
-    def _ask(self, name: str, request: Request) -> object:
+    def _sign_in(self, db: Session, phone: Phone) -> None:
+        sessions = self._app.state.sessions
+        tokens = start_session(db, sessions, phone.member_id, phone.device_id).tokens
+        phone.given |= {"access_token": tokens.access_token, "refresh_token": tokens.refresh_token}
+        phone.is_signed_in = True
+
+    def _ask(self, name: str, request: Request) -> tuple[int, Any]:
         """The request with secrets of today in the places of those that were taken out."""
         phone = self._phones.get(name)
         headers, body = dict(request["headers"]), request["body"]
         if phone is not None:
-            self._bring_about(phone, request["answer"]["body"])
+            self._bring_about(phone, request)
             # What had run out then is no secret of today, which would not be refused.
             had_run_out = _refusal(request["answer"]["body"]) == "sign_in_required"
             given = dict.fromkeys(phone.given, HIDDEN) if had_run_out else phone.given
@@ -215,15 +243,20 @@ class _Replay:
         said = answer.json() if answer.content else None
         if phone is not None and isinstance(said, dict):
             phone.given |= {part: said[part] for part in phone.given if said.get(part)}
-        return _kind(answer.status_code, said)
+        return answer.status_code, said
 
-    def _bring_about(self, phone: Phone, answer: Any) -> None:  # noqa: ANN401
+    def _bring_about(self, phone: Phone, request: Request) -> None:
         """What nobody asks of the server by a request, and yet changed its answer."""
+        answer = request["answer"]["body"]
         state = "switched_off" if _was_switched_off(answer) else "active"
         with transaction(self._app.state.engine) as db:
             db.execute(_STATE, {"id": phone.member_id, "state": state})
             if _refusal(answer) == "session_expired":
                 db.execute(_SESSION_OVER, {"id": phone.device_id})
+                phone.is_signed_in = False
+            elif "session" in request["asked_with"] and not phone.is_signed_in:
+                # They had signed in again by then.
+                self._sign_in(db, phone)
 
     def _newest_code(self, mobile: str) -> str:
         code = _CODE.search(self._outbox.newest(mobile) or "")
@@ -250,6 +283,22 @@ def _kind(status: int, body: Any) -> object:  # noqa: ANN401
     if status >= 400:  # noqa: PLR2004
         return status, body["error"]["code"]
     return status, [{part: item.get(part) for part in _OF_AN_ITEM} for item in _items(body)]
+
+
+def _lost(before: Any, now: Any, at: str = "") -> Iterator[str]:  # noqa: ANN401
+    """What had a value in the answer then and has none now, wherever it stands. The phones of that
+    build go on reading it: without its receipt a household never counts as sent there."""
+    if isinstance(before, dict):
+        for name, value in before.items():
+            inner = now.get(name) if isinstance(now, dict) else None
+            if value is not None and inner is None:
+                yield f"{at}{name}"
+            else:
+                yield from _lost(value, inner, f"{at}{name}.")
+    elif isinstance(before, list):
+        for number, value in enumerate(before):
+            inner = now[number] if isinstance(now, list) and number < len(now) else None
+            yield from _lost(value, inner, f"{at}{number}.")
 
 
 def _refusal(body: Any) -> str | None:  # noqa: ANN401

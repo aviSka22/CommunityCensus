@@ -596,8 +596,9 @@ def test_what_a_check_in_costs_the_database(sync_world: SyncWorld) -> None:
     phone.check_in()
     assert cost(markers=quiet) == 7
     assert cost(phone.alone, markers=quiet) == 4
-    # Each matter that a phone brings costs one more, for one household as for twenty.
-    assert cost(markers=quiet, trim_due=due[:1]) == cost(markers=quiet, trim_due=due) == 8
+    # Each matter that a phone brings costs one more, for one household as for twenty, and what it
+    # may let go another one, for the restore checks.
+    assert cost(markers=quiet, trim_due=due[:1]) == cost(markers=quiet, trim_due=due) == 9
     kept = [{"file_no": number, "unsent": 1} for number in range(2, 22)]
     assert cost(markers=quiet, kept_files=kept[:1]) == cost(markers=quiet, kept_files=kept) == 8
 

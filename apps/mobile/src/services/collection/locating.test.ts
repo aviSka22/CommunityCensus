@@ -86,6 +86,9 @@ describe('the phone looks for where it is', () => {
     expect(app.flow.state().page).toBe('household');
     expect(looks(app)).toEqual({ attempts: 1, listeners: 1 });
     expect(app.flow.secondsLeft()).toBe(48);
+    // The phone is given another time, an hour before.
+    app.world.now = new Date(app.world.now.getTime() - 60 * 60 * 1000);
+    expect(app.flow.secondsLeft()).toBe(TRY_SECONDS);
   });
 
   it('at once where the place of the last household is offered', async () => {
@@ -255,6 +258,19 @@ describe('a form that comes back', () => {
     const later = await openedAgain(phone.twin(), { [STATE_ID]: 'required' });
     expect(shown(later)).toEqual({ rule: 'required', reading: reading(77), state: 'found' });
     expect(later.phoneLocation.wanted).toEqual([]);
+  });
+
+  it('looks also where it was left with half a place, under the rule that it had', async () => {
+    const phone = new PhoneFolder();
+    const rules = { [DISTRICT_HERE!.id]: 'required' } as const;
+    const app = await appAt('place', rules, phone);
+    app.flow.choosePlace(DISTRICT_HERE!);
+    await quiet();
+    expect(shown(app)).toEqual({ rule: 'required', reading: null, state: 'trying' });
+    const later = await openedAgain(phone.twin(), rules);
+    expect(later.flow.state()).toMatchObject({ page: 'place', place: null });
+    expect(shown(later)).toEqual({ rule: 'required', reading: null, state: 'trying' });
+    expect(looks(later)).toEqual({ attempts: 1, listeners: 1 });
   });
 
   it('is as old as it was where it was only looked into, whatever the phone finds', async () => {

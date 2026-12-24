@@ -296,7 +296,7 @@ export interface components {
              * @description Whether this member tries out versions before they are published
              */
             form_test_group?: boolean | null;
-            /** @description Whenever `trim_due` named a household. What is due and not in it, the server does not have: the phone sends it again */
+            /** @description Whenever `trim_due` named a household, but not while a restore check that failed is not put right: then the phone keeps all that it has. What is due and not in it, the server does not have: the phone sends it again */
             held?: components["schemas"]["SignedHeldList"] | null;
             /**
              * Ledger Epoch

@@ -23,6 +23,7 @@ import {
   recordRestore,
   refusalToRaise,
   reopen,
+  restoreCheck,
   restoreFrom,
   shut,
   undoRestores,
@@ -200,6 +201,8 @@ test('joined-after-copy', async (t) => {
 });
 
 test('the marker of the new epoch', async () => {
+  // Who collected on that phone before is back, and the copy has their sign-in.
+  await shared.signInAs(whoWasThere);
   second = nightlyCopy();
   assert.equal(await lookForMarker(), null);
   // It covers the receipts of the first epoch that every floor since has left.
@@ -223,8 +226,7 @@ const releaseOf = async (phone: TestPhone, recordId: string) => {
 test('two-restores-offline', async (t) => {
   // Three households more, which the third copy has too. Their phone hears nothing after that.
   await sendMore(between, 3);
-  // Who collected on that phone before is back, and one of what was held for them enters the counts.
-  await shared.signInAs(whoWasThere);
+  // One of the households that were held for them enters the counts.
   const held =
     (await shared.records()).find(({ hold_reason: reason }) => reason !== null)?.id ?? '';
   assert.deepEqual(await register.release(held), { released: 1 });
@@ -246,11 +248,8 @@ test('two-restores-offline', async (t) => {
   await t.test('what the server has said of a household comes once more', async () => {
     // The restored server holds it again. Somebody releases it, and that entry has a lower number.
     assert.deepEqual(await register.release(held), { released: 1 });
-    // The sign-in is lost too. On the credential alone the phone hears of the restore and no more.
+    // The phone hears of the restore and of the release in one answer.
     await hears(shared, [3], {});
-    assert.deepEqual((await releaseOf(shared, held)).heard, [null, null, null]);
-    await shared.signInAs(whoWasThere);
-    await hears(shared, [], {});
     const again = await releaseOf(shared, held);
     assert.ok(Number(again.said[1]) < Number(before.said[1]));
     assert.deepEqual(again.heard, again.said);
@@ -356,10 +355,14 @@ test('held-before-trim', async () => {
   await reopen();
   await sendMore(away, 3);
 
-  // Eight days later the phone hears the time, and then asks for each household that is due.
-  await sent.serverFails({ name: 'server_time_offset_days', count: 2, days: 8 });
+  // Eight days later the phone hears the time, and then asks for each household that is due. But
+  // nobody can open the copy, and until somebody can a phone keeps whatever it has.
+  await sent.serverFails({ name: 'server_time_offset_days', count: 3, days: 8 });
+  restoreCheck(fourth, 'decrypt');
   await hears(sent, [], {});
-  assert.equal(await count(sent, 'trimmed'), 0);
+  await hears(sent, [], {});
+  assert.deepEqual([await count(sent, 'secured'), await count(sent, 'trimmed')], [307, 0]);
+  restoreCheck(fourth);
   await hears(sent, [], { received: 2 });
   assert.equal(await count(sent, 'trimmed'), 305);
   await sent.mustHold({ received: 307, onServer: 307 });
@@ -413,9 +416,7 @@ test('nothing is lost after seven restores', async (t) => {
     const all = phone.saved.length;
     await phone.mustHold({ received: all, onServer: all });
   }
-  // Nor any word that the server has said of them, for whoever signs in.
-  await shared.signInAs(whoWasThere);
-  await hears(shared, [], {});
+  // Nor is the word that one of them counts.
   await shared.mustHold({ received: 6, held: 4, onServer: 10 });
   assert.deepEqual(await register.verify(), { broken_at: null, wrong: [] });
 });

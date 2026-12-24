@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
 import { isInLedger, type KnownLedger } from '@/services/record-store/known-ledger';
-import type { Receipt } from '@/services/record-store/types';
+import type { Draft, Receipt } from '@/services/record-store/types';
 import { nodeFiles, nodeStorage } from '@/storage/node';
 import type { PhoneFolder } from '@/storage/node/phone';
 import { isUnreadable } from '@/storage/ports';
@@ -111,6 +111,28 @@ export const householdsIn = (file: Rows): readonly OnPhone[] =>
       receipt: state === 'saved' ? null : receiptOf(file, id),
     };
   });
+
+/** What somebody has given in a form. */
+export type Given = Pick<
+  Draft,
+  'recordId' | 'baseRev' | 'answers' | 'persons' | 'atHome' | 'place' | 'consentAt'
+>;
+export const givenIn = (draft: Given): Given => {
+  const { recordId, baseRev, answers, persons, atHome, place, consentAt } = draft;
+  return { recordId, baseRev, answers, persons, atHome, place, consentAt };
+};
+
+/** Every form that is open in this file: of a new family, or of a household that is changed. */
+export const formsIn = ({ drafts }: Rows): readonly Given[] =>
+  drafts.map((row) =>
+    givenIn({
+      ...(JSON.parse(row['answers'] as string) as Pick<Draft, 'answers' | 'persons' | 'atHome'>),
+      recordId: row['record_id'] as string,
+      baseRev: row['base_rev'] as number,
+      place: JSON.parse((row['place'] as string | null) ?? 'null') as Draft['place'],
+      consentAt: row['consent_at'] as string | null,
+    }),
+  );
 
 /** A household that fails so often in a row is tried once an hour, and shown (S16). */
 const STUCK_AFTER = 5;

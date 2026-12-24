@@ -363,6 +363,31 @@ def test_no_phone_is_told_a_marker_after_a_failed_restore_check(sync_world: Sync
     assert sender.check_in()["secured"]["secured_up_to"] == 3
 
 
+def test_no_phone_lets_go_after_a_failed_restore_check(sync_world: SyncWorld) -> None:
+    """Perhaps nobody can open a copy. Then what a phone still has is the only other one, also of a
+    household that an earlier marker has secured and whose seven days are over."""
+    sender = sync_world.senders[0]
+    due = [answer["receipt"] for answer in sender.answers(*sender.records(3))]
+    copies = Copies(sync_world.engine, settings_of(sync_world.database))
+    copy = copies.make()
+    copies.publish()
+
+    def held(headers: dict[str, str] | None = None) -> int | None:
+        answer = sender.check_in(headers, trim_due=due)
+        return len(answer["held"]["records"]) if "held" in answer else None
+
+    assert held() == 3
+    restore_check(copies, copy, "decrypt")
+    assert (held(), held(sender.alone)) == (None, None)
+    # The server looks at each of them all the same, and sees when it has lost one.
+    assert not paused(copies.engine)
+    lose_after(sync_world.database, 2)
+    assert held() is None
+    assert paused(copies.engine)
+    restore_check(copies, copy)
+    assert (held(), held(sender.alone)) == (2, 2)
+
+
 @pytest.mark.parametrize(
     ("content", "code"),
     [(None, "manifest_missing"), (b"{", "manifest_unreadable"), (b"[]", "manifest_unreadable")],

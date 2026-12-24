@@ -4,7 +4,7 @@
  * answers what it holds. FAKE_FAULT says what is wrong with it.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -17,20 +17,27 @@ const stored = path.join(folder, 'stored');
 const running = path.join(folder, 'pid');
 const MEMBERS = ['0900000011', '0900000022', '0900000033'];
 
+/** What comes on a session is a list of IDs. On a credential they are named, and held. */
 function serve() {
+  const all = new Set();
   const held = new Set();
-  const keep = () => writeFileSync(stored, [...held].join('\n'));
+  /** In one move: whoever asks what is held is a process of its own. */
+  const keep = () => {
+    writeFileSync(`${stored}.new`, JSON.stringify({ all: [...all], held: [...held] }));
+    renameSync(`${stored}.new`, stored);
+  };
   keep();
   createServer((phone) => {
     phone.on('error', () => undefined);
     createInterface({ input: phone }).on('line', (line) => {
       const asked = JSON.parse(line);
-      if (Array.isArray(asked)) {
-        const taken = fault === 'forgets one' ? asked.slice(1) : asked;
-        taken.forEach((id) => held.add(id));
-        keep();
+      const ids = Array.isArray(asked) ? asked : (asked.ids ?? []);
+      for (const id of fault === 'forgets one' ? ids.slice(1) : ids) {
+        all.add(id);
+        if (!Array.isArray(asked)) held.add(id);
       }
-      phone.write(`${line}\n`);
+      if (ids.length > 0) keep();
+      phone.write(`${JSON.stringify(asked.ids ?? asked)}\n`);
     });
   }).listen(port, '127.0.0.1');
 }
@@ -43,12 +50,12 @@ const answers = () =>
   });
 
 function holds() {
-  const ids = readFileSync(stored, 'utf8').split('\n').filter(Boolean);
-  const isTwice = fault === 'stored twice' && ids.length > 0;
+  const { all, held } = JSON.parse(readFileSync(stored, 'utf8'));
+  const isTwice = fault === 'stored twice' && all.length > 0;
   return {
-    stored: ids.length,
-    held: fault === 'held for a leader' ? Math.min(1, ids.length) : 0,
-    problems: isTwice ? [`${ids[0]} stands 2 times in households`] : [],
+    stored: all.length,
+    held: fault === 'held for a leader' ? Math.min(1, all.length) : held.length,
+    problems: isTwice ? [`${all[0]} stands 2 times in households`] : [],
   };
 }
 
