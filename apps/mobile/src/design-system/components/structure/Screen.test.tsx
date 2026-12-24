@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type ViewProps,
 } from 'react-native';
 
 import { pageMoved, renderIn } from '@/dev/render';
@@ -245,7 +246,7 @@ describe('a question with something wrong, while the keyboard is open', () => {
     jest.spyOn(performance, 'now').mockImplementation(() => now);
     // Nothing is laid out in a test. Of the two, only the line has a style.
     measureLayout.mockImplementation(function (
-      this: View,
+      this: { readonly props: ViewProps },
       _page,
       tell: (x: number, y: number, width: number, height: number) => void,
     ) {

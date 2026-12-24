@@ -7,6 +7,8 @@ import {
   ScrollView,
   View,
   type LayoutRectangle,
+  type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 
 import { pageMoved, renderIn } from '@/dev/render';
@@ -210,10 +212,10 @@ describe('Next with something wrong', () => {
 
   it('scrolls there without a motion', async () => {
     const scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo');
-    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, tell) => {
+    jest.spyOn(View.prototype as ViewInstance, 'measureLayout').mockImplementation((_to, tell) => {
       tell(0, 640, 288, 90);
     });
-    jest.spyOn(ScrollView.prototype, 'measure').mockImplementation((tell) => {
+    jest.spyOn(ScrollView.prototype as ScrollViewInstance, 'measure').mockImplementation((tell) => {
       tell(0, 80, 320, 340, 0, 80);
     });
     await draw(VERSION_1, draftOf({}), 'household');
@@ -278,11 +280,11 @@ describe('Next while the keyboard is open', () => {
   beforeEach(async () => {
     left.mockClear();
     closed = jest.spyOn(Keyboard, 'dismiss');
-    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, tell) => {
+    jest.spyOn(View.prototype as ViewInstance, 'measureLayout').mockImplementation((_to, tell) => {
       tell(0, 100, 288, 24);
     });
     // Of a page above an open keyboard there is so much in sight on a small phone.
-    jest.spyOn(ScrollView.prototype, 'measure').mockImplementation((tell) => {
+    jest.spyOn(ScrollView.prototype as ScrollViewInstance, 'measure').mockImplementation((tell) => {
       const { x, y, width, height }: LayoutRectangle = { x: 0, y: 80, width: 320, height: 84 };
       tell(x, y, width, height, x, y);
     });
