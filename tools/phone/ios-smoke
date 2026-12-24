@@ -2,12 +2,15 @@
 # Build the preview variant for the iPhone simulator, install it, and run the smoke flow, the
 # gallery flow, the flows of signing in, the one of an app that is installed again, and Phase 1
 # from end to end. Or, with the word "form", sign a member in and take a family of five through the
-# form in both languages: on a slow Mac everything together takes longer than a job may.
+# form in both languages. Or, with the word "kills", end the app a hundred times while a request is
+# on its way and a hundred times while its receipts are written. On a slow Mac everything together
+# takes longer than a job may.
 # Needs a Mac with the Xcode version of ADR-0028, PostgreSQL and PostGIS from Homebrew, and no
 # Apple account.
 #
 #   tools/phone/ios-smoke 'iPhone 17' out/ios out/server
 #   tools/phone/ios-smoke 'iPhone 17' out/ios out/server form
+#   tools/phone/ios-smoke 'iPhone 17' out/ios out/server kills
 #
 # out/server holds the authority of the job's server and the key of its receipts
 # (tools/phone/job-server authority).
@@ -68,6 +71,11 @@ cd "$root/apps/mobile"
 if [[ "$part" == form ]]; then
   "$root/tools/phone/sign-in" "$app_id" "$server" "$out/maestro"
   "$root/tools/phone/form-flows" "$app_id" "$out/form" --iphone "$device" --held 0
+  exit
+fi
+if [[ "$part" == kills ]]; then
+  "$root/tools/phone/sync-flows" "$app_id" "$server" "$out/sync" --iphone "$device" \
+    kill-during-request kill-during-receipt-write
   exit
 fi
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \

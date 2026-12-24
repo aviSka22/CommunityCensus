@@ -348,13 +348,15 @@ jobs:
       # The second starts when the first has kept what it compiled, and does not compile it again.
       max-parallel: 1
       matrix:
-        part: [flows, form] # both on one Mac would be cut by the limit
+        # Together on one Mac they would be cut by the limit. The kills are two hundred, and one of
+        # them takes about ten seconds, as the app starts anew after each (S16).
+        part: [flows, form, kills]
     concurrency:
       group: phone-ios-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: false
     runs-on: macos-26
     # The first run that reached the flows had used 45 minutes by then.
-    timeout-minutes: 90
+    timeout-minutes: ${{ matrix.part == 'kills' && 140 || 90 }}
     env:
       # The exact version is not to be had for these Macs. Here the server is only the other side
       # of the flows; its own tests run on the exact one.
@@ -403,7 +405,7 @@ jobs:
       - name: The test authority of this run
         run: tools/phone/job-server authority out/server
       - name: Build, install and flows
-        timeout-minutes: 80
+        timeout-minutes: ${{ matrix.part == 'kills' && 130 || 80 }}
         env:
           PART: ${{ matrix.part }}
         run: tools/phone/ios-smoke 'iPhone 17' out/ios out/server "$PART"
