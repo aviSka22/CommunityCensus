@@ -259,6 +259,27 @@ def test_two_members_of_one_phone_are_answered_as_before(
     assert (result.requests, len(result.records), result.failures) == (6, 1, [])
 
 
+def test_a_session_that_was_over_is_over_in_the_replay(
+    signed_in: tuple[App, str], folder: Path, engine: Engine, database: CensusDatabase
+) -> None:
+    """No renewal helps there, so the phone sends the same at once on the credential."""
+    load_form(database)
+    app, _code = signed_in
+    session = {"Authorization": f"Bearer {app.kept['access_token']}"}
+    credential = {"X-Upload-Credential": app.kept["upload_credential"]}
+    before, after = ({"items": [one]} for one in households(app, 2, seed=11))
+    app.post("sync/batch", before, **session)
+    with transaction(engine) as db:
+        db.execute(text("UPDATE session SET ended_at = now(), end_reason = 'signed_out'"))
+    refused = app.post("sync/batch", after, **session)
+    assert refused["error"]["code"] == "session_expired"
+    held = app.post("sync/batch", after, **credential)
+    assert [item["reason"] for item in held["items"]] == ["no_live_sign_in"]
+
+    result = replay(folder)
+    assert (result.requests, len(result.records), result.failures) == (5, 2, [])
+
+
 def change(file: Path, status: int) -> None:
     kept = json.loads(file.read_text("utf-8"))
     kept["answer"]["status"] = status

@@ -32,6 +32,8 @@ import {
 /** So many walks, and so many acts in each of them. */
 const WALKS = 40;
 const ACTS = 60;
+/** So many acts are one test, and the next goes on from there. After each, all is looked at. */
+const IN_A_PART = 20;
 /** The app is ended at one of so many steps of its storage or key store. */
 const LONGEST = 100;
 
@@ -511,46 +513,63 @@ async function begin(seed: number) {
   };
 }
 
-it.each(upTo(WALKS - 1).map((at) => at + 1))(
-  'whatever comes, none is lost and none is called sent that is not (seed %i)',
-  async (seed) => {
-    const world = await begin(seed);
-    const done: string[] = [];
+type World = Awaited<ReturnType<typeof begin>>;
+
+describe.each(upTo(WALKS - 1).map((at) => at + 1))('whatever comes (seed %i)', (seed) => {
+  /** Undefined before the first act. Null once a part has failed, for the walk ends there. */
+  let world: World | null | undefined;
+  const done: string[] = [];
+
+  async function goOn(part: (here: World) => Promise<void>): Promise<void> {
+    const here = world === undefined ? await begin(seed) : world;
+    world = null;
+    if (here === null) throw new Error('A part before this one has failed.');
     try {
-      for (let at = 0; at < ACTS; at += 1) {
-        done.push(await world.act());
-        expect(world.wrong).toEqual([]);
-        if (at % 20 === 19) await world.look();
-      }
-      await world.allIsWell();
-      const { saved, records } = await world.look();
-      expect(world.wrong).toEqual([]);
-      expect({ saved, waiting: world.status().waiting }).toEqual({ saved: 0, waiting: 0 });
-      // Each household that is on the phone is at the server, once, and nothing else is.
-      expect(world.server.stored.size).toBe(records);
-      // Each member has heard the newest word on each of theirs, and no report was too much.
-      const newest = world.census.words.map(
-        ({ said }) => [said.record_id, said.ledger_no] as const,
-      );
-      expect([...world.heard].sort()).toEqual([...new Map(newest)].sort());
-      expect(world.census.refused).toEqual([]);
+      await part(here);
     } catch (error) {
       throw new Error(`After ${done.join(', ')}`, { cause: error });
     }
-    world.end();
-    const { stored, requests } = world.server;
-    const isHeld = [...stored.values()].map(({ holdReason }) => holdReason !== undefined);
-    met.held += isHeld.filter(Boolean).length;
-    met.received += isHeld.filter((is) => !is).length;
-    met.onCredential += requests.filter(({ on }) => on.startsWith('ccu_')).length;
-    met.wordsHeard += world.heard.size;
-    const { words } = world.census;
-    met.letGo += words.filter(({ said }) => said.status === 'released').length;
-    // The credential goes alone (security.md, section 4).
-    const all = [...requests, ...world.server.checkins];
-    expect(all.filter(({ on }) => on.includes(' and '))).toEqual([]);
-  },
-);
+    world = here;
+  }
+
+  it.each(upTo(ACTS / IN_A_PART - 1).map((part) => (part + 1) * IN_A_PART))(
+    'none is lost and none is called sent that is not, up to act %i',
+    (last) =>
+      goOn(async (here) => {
+        while (done.length < last) {
+          done.push(await here.act());
+          expect(here.wrong).toEqual([]);
+        }
+        await here.look();
+      }),
+  );
+
+  it('all are sent, each of them once, when all is well again', () =>
+    goOn(async (here) => {
+      await here.allIsWell();
+      const { saved, records } = await here.look();
+      expect(here.wrong).toEqual([]);
+      expect({ saved, waiting: here.status().waiting }).toEqual({ saved: 0, waiting: 0 });
+      const { census, heard, server } = here;
+      // Each household that is on the phone is at the server, once, and nothing else is.
+      expect(server.stored.size).toBe(records);
+      // Each member has heard the newest word on each of theirs, and no report was too much.
+      const newest = census.words.map(({ said }) => [said.record_id, said.ledger_no] as const);
+      expect([...heard].sort()).toEqual([...new Map(newest)].sort());
+      expect(census.refused).toEqual([]);
+      here.end();
+      const { stored, requests, checkins } = server;
+      const isHeld = [...stored.values()].map(({ holdReason }) => holdReason !== undefined);
+      met.held += isHeld.filter(Boolean).length;
+      met.received += isHeld.filter((is) => !is).length;
+      met.onCredential += requests.filter(({ on }) => on.startsWith('ccu_')).length;
+      met.wordsHeard += heard.size;
+      met.letGo += census.words.filter(({ said }) => said.status === 'released').length;
+      // The credential goes alone (security.md, section 4).
+      const all = [...requests, ...checkins];
+      expect(all.filter(({ on }) => on.includes(' and '))).toEqual([]);
+    }));
+});
 
 it('the walks have met every trouble that they are there for', () => {
   for (const [what, times] of Object.entries(met)) expect([what, times > 0]).toEqual([what, true]);

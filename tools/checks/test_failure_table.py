@@ -1,8 +1,8 @@
 """The check of the failure table, on the list as it is and on lists and reports with a fault."""
 
 import json
+from html import escape
 from pathlib import Path
-from xml.sax.saxutils import quoteattr
 
 import pytest
 
@@ -148,8 +148,8 @@ def write_reports(folder: Path, passes: dict[tuple[str, str], bool]) -> None:
     ]
     (folder / "run.json").write_text(json.dumps(run), "utf-8")
     tests = [
-        f"<testcase classname={quoteattr(file.removesuffix('.py').replace('/', '.'))}"
-        f" name={quoteattr(name)}>{'' if passed else '<failure/>'}</testcase>"
+        f'<testcase classname="{escape(file.removesuffix(".py").replace("/", "."))}"'
+        f' name="{escape(name)}">{"" if passed else "<failure/>"}</testcase>'
         for (suite, test), passed in passes.items()
         if suite == "server"
         for file, name in [test.split("::")]

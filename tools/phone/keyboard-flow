@@ -2,14 +2,21 @@
 # On a running emulator with a test build on it, at 320 by 568 points: the main button of a form
 # stands whole above the open keyboard, the one for text and the one for digits, and leads to what
 # is wrong, which then stands whole in sight. For another question the keyboard closes. In the
-# question that the member is typing in it stays open (S11, PA-52).
+# question that the member is typing in it stays open if the line that says what is wrong has room
+# above it, and closes if not (S11, PA-52). One phone's keyboard is higher than another's, so the
+# room is measured.
+#
+# The app keeps the language and the text size that it was last set to. In both jobs that is what
+# tools/phone/screens ends with: Kannada, Extra large.
 #
 #   tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard
-set -Eeuo pipefail
+set -euo pipefail
 app_id="$1"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-readonly app_id out root
+density=320
+gap=$((8 * density / 160)) # `space.sm`, which the app keeps free above that line and under it
+readonly app_id out root density gap
 
 # flow <the flow> <its picture>
 flow() {
@@ -30,21 +37,33 @@ keyboard_is_open() {
     return 1
   fi
 }
-# next_leads_to <question> <after this flow> <whether the keyboard is open then>
+# next_leads_to <question> <where the member is typing: here, in that question, or elsewhere>
 next_leads_to() {
+  local page line needs stays=false
   flow "$2" "$2-open"
+  page="$("$root/tools/phone/page-in-sight")"
   # An emulator can type with the keyboard of its own machine. The tap would then prove nothing.
   keyboard_is_open true
   flow next "$2-next"
-  "$root/tools/phone/problem-in-sight" "$1"
-  keyboard_is_open "$3"
+  line="$("$root/tools/phone/problem-in-sight" "$1")"
+  needs=$((gap + line + gap))
+  if [[ "$2" == here ]] && ((needs <= page)); then stays=true; fi
+  echo "keyboard-flow: typed $2, $page dots of the page above the keyboard, $needs needed for" \
+    "what is wrong, so now it has to be open: $stays" >&2
+  keyboard_is_open "$stays"
+}
+# An ERR trap would also run inside of $(...), and write into what is read there.
+finish() {
+  local result=$?
+  ((result == 0)) || "$root/tools/phone/explain-failure" "$app_id" || true
+  adb shell wm size reset
+  adb shell wm density reset
 }
 
-trap '"$root/tools/phone/explain-failure" "$app_id"' ERR
-trap 'adb shell wm size reset; adb shell wm density reset' EXIT
+trap finish EXIT
 # The profile "small" of apps/mobile/e2e/screens/cells.ts.
 adb shell wm size 640x1136
-adb shell wm density 320
-next_leads_to sub_community elsewhere false
-next_leads_to mobile here true
+adb shell wm density "$density"
+next_leads_to sub_community elsewhere
+next_leads_to mobile here
 echo "the main button stands whole above the keyboard, and what is wrong stands whole in sight" >&2

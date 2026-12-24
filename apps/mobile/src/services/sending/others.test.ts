@@ -382,9 +382,9 @@ describe('the first member, who signs in again while the phone sends hers for he
   });
 
   /** One sign-in for each step of the sending, in parts that take turns with the steps. */
-  const PARTS = Array.from({ length: 16 }, (_, part) => part);
+  const PARTS = Array.from({ length: 32 }, (_, part) => part);
   it.each(PARTS)(
-    'finds each of them in her file, sent once, at whichever step she comes (%i of 16)',
+    'finds each of them in her file, sent once, at whichever step she comes (%i of 32)',
     async (part) => {
       const prepared = await shared();
       for (let at = part; ; at += PARTS.length) {

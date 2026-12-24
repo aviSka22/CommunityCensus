@@ -1,0 +1,46 @@
+{
+ "method": "POST",
+ "path": "/v1/sync/batch",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "c4237730-7ea2-4a3b-870f-f2cac6696153",
+  "idempotency-key": "8e156f11-0000-4000-8000-000000000000",
+  "content-encoding": "gzip"
+ },
+ "asked_with": [
+  "session"
+ ],
+ "caller": null,
+ "body": {
+  "items": [
+   {
+    "record_id": "7832e0ad-f61f-4657-a89c-35d696d45977",
+    "rev": 1,
+    "payload_hash": "24e21d9280ec0d32b7bc5a1521ded3e0ac307897e26d8c5524b992865183bd81",
+    "payload": "eyJhbnN3ZXJzIjp7ImNvbnNlbnRfY29udGFjdCI6Im5vIiwiY29uc2VudF9jb3VudCI6InllcyIsImhlYWRfbmFtZSI6IuCyn+Cyvy4g4LKu4LK54LOH4LK2IiwiaG91c2Vfb3duZXJzaGlwIjoib3duIiwiaG91c2VfdHlwZSI6bnVsbCwiaW5jb21lX2JhbmQiOiJ1cHRvXzUwMDAwIiwibGFuZCI6ImFib3ZlXzEwX2FjcmVzIiwibW9iaWxlIjoiMDM2MjA1MDg3NiIsInJhdGlvbl9jYXJkIjoiYW50eW9kYXlhIiwic3ViX2NvbW11bml0eSI6InNjMTIifSwiYXBwIjp7ImJ1aWxkIjoxLCJ2ZXJzaW9uIjoiMC4xLjAifSwiYXRfaG9tZSI6Im5vIiwiY29uc2VudCI6eyJhdCI6IjIwMjYtMTItMjRUMDk6NDY6NDJaIiwibm90aWNlX3ZlcnNpb24iOjF9LCJkZXZpY2VfaWQiOiI2OGJlZGFjYi1hN2Y1LTQzYjgtYjMxOS0xNzQ4ZDNiMjgyOTMiLCJmbGFncyI6W10sImZvcm1fdmVyc2lvbiI6MSwiZm9ybWF0IjoxLCJsb2NhdGlvbiI6eyJyZWFzb24iOiJtZXRfZWxzZXdoZXJlIn0sIm1lbWJlcl9pZCI6ImFmZWViZDllLWI3ZjctNDZkYy05ZmM5LWM5M2U0NzFiNzYwNiIsInBlcnNvbnMiOltdLCJwbGFjZSI6eyJkaXN0cmljdF9pZCI6IjUzYzI1ZTU5LWY1ZjItNDk1Ni1hNGYwLWRhMGEzY2JmYmI0MyIsImhvYmxpX2lkIjoiOTE1OWU2ZTUtNTFlNS00Mzc4LWJhOGEtNTIxNmUwOWQzMDFmIiwidGFsdWtfaWQiOiJhNDFhMjM2MS0wY2MzLTRiMzktYTc2OS03NjQ2NmY5MGNmMTUiLCJ2aWxsYWdlX2lkIjoiYjEwYjIyZDUtMDc4Zi00ZTFhLTkyMjAtNWVmYTI4ZWFiZGQ3In0sInJlY29yZF9pZCI6Ijc4MzJlMGFkLWY2MWYtNDY1Ny1hODljLTM1ZDY5NmQ0NTk3NyIsInJlZmVyZW5jZSI6IllDOTMtMDAzOSIsInJldiI6MSwic2F2ZWRfYXQiOiIyMDI2LTEyLTI0VDA5OjQ2OjQyWiJ9"
+   },
+   {
+    "record_id": "1d0596a0-5b05-4d0d-a19a-77d609556672",
+    "rev": 1,
+    "payload_hash": "b42df01ccc62a5d8932a99cb075a9fa217168891d6b182d1fe6689f3444315b5",
+    "payload": "eyJhbnN3ZXJzIjp7ImNvbnNlbnRfY29udGFjdCI6InllcyIsImNvbnNlbnRfY291bnQiOiJ5ZXMiLCJoZWFkX25hbWUiOiLgspXgs4YuIOCyruCyguCynOCzgeCys+CyviIsImhvdXNlX293bmVyc2hpcCI6Im93biIsImhvdXNlX3R5cGUiOiJwdWNjYSIsImluY29tZV9iYW5kIjoidXB0b181MDAwMDAiLCJsYW5kIjoidXB0b18xX2FjcmUiLCJtb2JpbGUiOiIwNzM2MDY0NDAzIiwicmF0aW9uX2NhcmQiOiJhbnR5b2RheWEiLCJzdWJfY29tbXVuaXR5Ijoic2MxMCJ9LCJhcHAiOnsiYnVpbGQiOjEsInZlcnNpb24iOiIwLjEuMCJ9LCJhdF9ob21lIjoibm8iLCJjb25zZW50Ijp7ImF0IjoiMjAyNi0xMi0yNFQwOTo0Njo0MloiLCJub3RpY2VfdmVyc2lvbiI6MX0sImRldmljZV9pZCI6IjY4YmVkYWNiLWE3ZjUtNDNiOC1iMzE5LTE3NDhkM2IyODI5MyIsImZsYWdzIjpbXSwiZm9ybV92ZXJzaW9uIjoxLCJmb3JtYXQiOjEsImxvY2F0aW9uIjp7InJlYXNvbiI6Im1ldF9lbHNld2hlcmUifSwibWVtYmVyX2lkIjoiYWZlZWJkOWUtYjdmNy00NmRjLTlmYzktYzkzZTQ3MWI3NjA2IiwicGVyc29ucyI6W10sInBsYWNlIjp7ImRpc3RyaWN0X2lkIjoiNTNjMjVlNTktZjVmMi00OTU2LWE0ZjAtZGEwYTNjYmZiYjQzIiwiaG9ibGlfaWQiOiI5MTU5ZTZlNS01MWU1LTQzNzgtYmE4YS01MjE2ZTA5ZDMwMWYiLCJ0YWx1a19pZCI6ImE0MWEyMzYxLTBjYzMtNGIzOS1hNzY5LTc2NDY2ZjkwY2YxNSIsInZpbGxhZ2VfaWQiOiJiMTBiMjJkNS0wNzhmLTRlMWEtOTIyMC01ZWZhMjhlYWJkZDcifSwicmVjb3JkX2lkIjoiMWQwNTk2YTAtNWIwNS00ZDBkLWExOWEtNzdkNjA5NTU2NjcyIiwicmVmZXJlbmNlIjoiWUM5My0wMDQwIiwicmV2IjoxLCJzYXZlZF9hdCI6IjIwMjYtMTItMjRUMDk6NDY6NDJaIn0="
+   }
+  ]
+ },
+ "answer": {
+  "status": 401,
+  "body": {
+   "error": {
+    "code": "session_expired",
+    "message": {
+     "kn": "ಮಾಹಿತಿ ಕಳುಹಿಸಲು ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+     "en": "Sign in again to send."
+    },
+    "request_id": "ca5141d82c414bbda65e000c74bf3ced"
+   }
+  }
+ }
+}

@@ -6,7 +6,10 @@ import sys
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
-from xml.etree import ElementTree as ET
+
+# Python's own reader of XML is enough: it reads one file, which pytest wrote in this very run, and
+# whoever could change that could change this program too. It also never opens what an entity names.
+from xml.etree import ElementTree as ET  # nosemgrep: use-defused-xml
 
 import yaml
 
@@ -39,7 +42,8 @@ def _of_run(report: Path) -> Results:
 
 def _of_server(report: Path) -> Results:
     """What pytest wrote. The values that one test ran with are parts of it."""
-    root = ET.parse(report).getroot()  # noqa: S314 - pytest wrote it in this run
+    # Why that is enough stands at the import.
+    root = ET.parse(report).getroot()  # noqa: S314 # nosemgrep: use-defused-xml-parse
     return [
         (
             f"{test.attrib['classname'].replace('.', '/')}.py::{test.attrib['name'].split('[')[0]}",

@@ -4,7 +4,7 @@
     tools/phone/problem-in-sight <the question's code>
 
 Fails unless the first line on the page that says what is wrong stands at this question, and whole
-in sight.
+in sight. Prints how high that line is, in dots.
 """
 
 import sys
@@ -12,15 +12,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.phone.screen_parts import Part, on_the_phone
+from tools.phone.screen_parts import page_on_the_phone
 
 PROBLEM = "question-error"
 FIELD = "field-"
 
 
 def main(question: str) -> None:
-    pages = (part for part in on_the_phone().all() if part.given.get("scrollable") == "true")
-    page = next(pages, Part())
+    page = page_on_the_phone()
     parts = list(page.all())
     line = next((part for part in parts if part.name == PROBLEM), None)
     if line is None:
@@ -33,7 +32,8 @@ def main(question: str) -> None:
     is_whole = page.box.top < line.box.top < line.box.bottom < page.box.bottom
     if not is_whole:
         sys.exit(f"problem-in-sight: {where}, so it is not whole in sight at {question}")
-    print(f"problem-in-sight: {where}, so it stands whole in sight at {question}")
+    print(f"problem-in-sight: {where}, so it stands whole in sight at {question}", file=sys.stderr)
+    print(line.box.bottom - line.box.top)
 
 
 if __name__ == "__main__":
