@@ -113,10 +113,13 @@ it('brings the location rule of a district in one opening, and the others keep t
   const server = new FakeForms();
   const phone = await phoneOf(ANNA_ID, ANNA, server);
   const inMysuru = givenHousehold(0);
+  let entered = 0;
   /** The rule that a new household of this village stands under when Save is tapped. */
   async function savedIn(villageId: string) {
     const { collection, places } = running;
-    const household = { ...inMysuru, place: { ...inMysuru.place, village_id: villageId } };
+    const { place, ...family } = givenHousehold(entered);
+    entered += 1;
+    const household = { ...family, place: { ...place, village_id: villageId } };
     await act(() => fillForm(collection, places, household));
     const rule = collection.state().location?.rule;
     await act(() => collection.save());

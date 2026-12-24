@@ -220,12 +220,15 @@ describe('a household through the screens', () => {
       expect(['APP_ID', ...Object.keys(env ?? {})]).toEqual(expect.arrayContaining(asked));
       expect(Object.values(env ?? {})).not.toContain('');
     }
-    // Every flow of the folder is used by one of these, or by the driver through one of them.
-    const used = new Set(
-      all.flatMap(({ file }) => [file, ...(texts(file).match(/\S+\.yaml/g) ?? [])]),
-    );
+    // Every flow of the folder is one of these, or is run by one that is.
+    const used = new Set(all.map(({ file }) => file));
+    for (const file of used) {
+      for (const run of texts(file).match(/\S+\.yaml/g) ?? []) {
+        if (!run.startsWith('..')) used.add(run);
+      }
+    }
     expect(readdirSync(__dirname).filter((file) => file.endsWith('.yaml'))).toEqual(
-      [...used].filter((file) => !file.startsWith('..')).sort(),
+      [...used].sort(),
     );
   });
 
@@ -469,7 +472,7 @@ describe('the driver, with a phone that is played', () => {
           FORM_STEP_KILLS: '3',
           FORM_PAUSE_MS: '0',
           // The played phone finds its network at the second look, and hears the second key.
-          FORM_CALL_LOOKS: '8',
+          FORM_CALL_LOOKS: fault === 'a call ends at once' ? '30' : '8',
           GITHUB_STEP_SUMMARY: summary,
         },
       },
@@ -647,7 +650,7 @@ describe('the driver, with a phone that is played', () => {
       inFlight[1],
       'emu gsm call 0123456789',
       'input keyevent KEYCODE_CALL',
-      'input keyevent KEYCODE_HEADSETHOOK',
+      'input keyevent KEYCODE_CALL',
       'input keyevent KEYCODE_HOME',
       'am kill org.example.app',
       'emu gsm cancel 0123456789',
@@ -659,6 +662,23 @@ describe('the driver, with a phone that is played', () => {
       expect.stringMatching(/^input tap /),
     ]);
     expect(started(told, 'answer-discard')).toEqual(['maestro answer-discard discard']);
+  }, 60_000);
+
+  it('is called again where a call was over before anybody saw it taken', () => {
+    const { status, told, summary, stderr } = run(['call-interrupt'], 'a call ends at once');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- call-interrupt \(\d+ s\): a call rang over the form and was answered/,
+    );
+    expect(status).toBe(0);
+    const line = told.filter((one) => /^emu|KEYCODE/.test(one));
+    // The first key of each call comes too early, and no key while nobody calls.
+    const taken = ['input keyevent KEYCODE_CALL', 'input keyevent KEYCODE_CALL'];
+    expect(line).toEqual([
+      ...['emu gsm call 0123456789', ...taken],
+      ...['emu gsm call 0123456789', ...taken],
+      ...['input keyevent KEYCODE_HOME', 'emu gsm cancel 0123456789'],
+    ]);
   }, 60_000);
 
   it('fills the storage while an answer is given, and finds the form as it was', () => {
@@ -714,7 +734,8 @@ describe('the driver, with a phone that is played', () => {
     ]);
     expect(status).toBe(0);
     // On this machine the script beside Maestro takes every phone for an Android one.
-    const helper = /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$/;
+    const helper =
+      /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$|^pm grant \S+ \S+_LOCATION$/;
     expect(told.filter((line) => !helper.test(line))).toEqual([]);
     expect(started(told, 'offline')).toEqual([]);
     expect(started(told, 'holds')).toEqual(['maestro holds 23']);

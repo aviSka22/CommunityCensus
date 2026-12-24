@@ -59,9 +59,12 @@ export function outside(command) {
     return isEnded ? '' : '4711\n';
   }
   if (command.startsWith('dumpsys telecom')) return 'no call is known\n';
-  if (isKey('CALL') || isKey('HEADSETHOOK')) {
+  if (isKey('CALL')) {
     // The service for calls has not heard of it when the first key comes.
-    if (phone.isCallKnown && fault !== 'nobody answers') phone.call = 2;
+    if (phone.isCallKnown && fault !== 'nobody answers') {
+      phone.call = fault === 'a call ends at once' && !phone.hasLostACall ? 0 : 2;
+      phone.hasLostACall = true;
+    }
     phone.isCallKnown = phone.call === 1;
   } else if (isKey('HOME')) phone.isOutOfSight = true;
   else if (command.startsWith('am kill ')) endBehind();

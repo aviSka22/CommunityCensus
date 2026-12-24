@@ -20,15 +20,19 @@ CALL = re.compile(
 )
 
 # The number of the app on this phone, and what the phone notes when Google's part of it asks for an
-# app: as Android 17 writes it (LocationEventLog.java and WorkSource.java in its source).
+# app: the emulator of Android 17 in the words of GitHub's run 51570995313.
 NUMBER = 10237
-GOOGLE = "10190/com.google.android.gms[fused_location_provider]/2F4A19C0"
-NOTE = "gps provider +registration {who} -> Request[@+1s0ms HIGH_ACCURACY, WorkSource{{{app}}}]"
-OF_THE_APP = NOTE.format(who=GOOGLE, app=f"{NUMBER} {APP}")
+GOOGLE = "10215/com.google.android.gms[fused_location_provider]/C6936F02"
+NOTE = (
+    "{by} provider +registration {who} -> Request[@+1s0ms HIGH_ACCURACY, minUpdateInterval=0, "
+    "hiddenFromAppOps, WorkSource{{{of}}}]"
+)
+OF_THIS_IMAGE = NOTE.format(by="gps", who=GOOGLE, of="10215 com.google.android.gms chains=")
 # Everything else that such a phone says, as far as it could be taken for a request of the app.
 OTHERS = [
-    NOTE.format(who=GOOGLE, app="10190 com.google.android.gms"),
-    NOTE.format(who="1000/com.android.location.fused[Overlay]/C77F", app="110237 com.other"),
+    NOTE.format(by="passive", who=GOOGLE, of="10215 com.google.android.gms"),
+    NOTE.format(by="network", who="10153/com.google.android.as/09D66B58", of="110237 com.other"),
+    f"gps provider -registration {GOOGLE}",
     f"gps provider -registration {NUMBER}/{APP}/2F4A19C0",
     f"fused provider delivered location[1] to {NUMBER}/{APP}/2F4A19C0",
     "gps provider added mock provider override",
@@ -37,30 +41,41 @@ ADB = r"""
 echo "adb: $*" >>"$TOLD"
 # A phone ends its lines like this.
 case "$*" in
+  "shell dumpsys ${NO_ANSWER:-nothing}"*) exit 1 ;;
   "shell dumpsys location")
-    [[ "${NO_ANSWER:-}" != yes ]] || exit 1
     printf 'Location Providers:\r\n  last location=Location[gps 10.000000,70.000000 hAcc=1]\r\n'
     printf 'Event Log:\r\n' && sed 's/.*/    &\r/' "$OTHERS" "$ASKED" ;;
   "shell pm list packages dev.mobile.maestro") printf 'package:%s\r\n' dev.mobile.maestro{,.test} ;;
   "shell pm list packages -U $APP") printf 'package:%s uid:%s\r\n' "$APP" "$NUMBER" ;;
-  "shell dumpsys appops --package $APP --op FINE_LOCATION")
-    printf '  FINE_LOCATION (allow):\r\n    Access: [top-s] 2026-12-24 03:40:46.012 (-8s)\r\n' ;;
+  "shell dumpsys appops --package $APP --op "*)
+    # How long ago it was is another time at each look.
+    printf '  %s (allow):\r\n    null=[\r\n' "${*: -1}"
+    sed "s/.*/      Access: [top-s] & (-$RANDOM ms)\r/" "$ASKED.${*: -1}" 2>/dev/null || true ;;
 esac
 """
-# Around every run of Maestro (tools/phone/maestro): the phone has its helper, and it is stopped.
+# Around every run of Maestro (tools/phone/maestro): the phone has its helper, which is stopped in
+# the end, and the app may read the location. What a flow says of that itself counts more.
 HELPER = (
     "adb: shell pm list packages dev.mobile.maestro",
+    f"adb: shell pm grant {APP} android.permission.ACCESS_FINE_LOCATION",
+    f"adb: shell pm grant {APP} android.permission.ACCESS_COARSE_LOCATION",
     "adb: shell am force-stop dev.mobile.maestro",
 )
 # The phone notes it when the app looks for its place, and has room for the last three only.
 MAESTRO = r"""
 echo "phone: $*" >>"$TOLD"
+[[ "$*" != *"/try.yaml" ]] || echo '2026-12-24 03:39:59.900' >"$ASKED.FINE_LOCATION"
 for flow in $LOOKS; do
-  [[ "$*" != *"/$flow.yaml" ]] || note "$ASKS"
+  [[ "$*" != *"/$flow.yaml" ]] || { note "$ASKS"; use; }
 done
 """
 WRITES_DOWN = r"""
+use() {
+  local one
+  for one in $USES; do echo "2026-12-24 03:40:$(date +%S.%N | cut -c1-6)" >"$ASKED.$one"; done
+}
 note() {
+  [[ -n "$1" ]] || return 0
   echo x >>"$ASKED.count"
   printf '12-24 03:40:%02d.012: %s\n' "$(wc -l <"$ASKED.count")" "$1" >>"$ASKED"
   tail -3 "$ASKED" >"$ASKED.rest" && mv "$ASKED.rest" "$ASKED"
@@ -99,11 +114,13 @@ def run(
     folder: Path,
     *,
     looks: str = "location/asks",
-    asks: str = OF_THE_APP,
+    asks: str = OF_THIS_IMAGE,
+    uses: str = "FINE_LOCATION",
     fails_at: str = "nowhere",
     **others: str,
 ) -> Done:
-    """In the flows `looks` somebody asks this phone where it is, and it notes that as `asks`."""
+    """The app asks where it is in the flows `looks`. One service of the phone notes that as `asks`,
+    the other by the time at which each of the permissions `uses` was used."""
     maestro = WRITES_DOWN + MAESTRO
     for name, does in (("adb", ADB), ("maestro", maestro), ("job-server", JOB_SERVER)):
         program = folder / name
@@ -122,6 +139,7 @@ def run(
         | {"PATH": f"{folder}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(folder / "summary")}
         | {name.upper(): str(folder / name) for name in ("told", "asked", "others", "rules")}
         | {"APP": APP, "NUMBER": f"{NUMBER}", "LOOKS": looks, "ASKS": asks}
+        | {"USES": uses}
         | {"LOCATION_IDLE_SECONDS": "0"}
         | others,
         capture_output=True,
@@ -136,9 +154,9 @@ def test_every_flow_of_the_stage_runs_in_the_order_of_the_rules(tmp_path: Path) 
     assert done.code == 0, done.said
     server = tmp_path / "server"
     apply = f"server: forms location-rules apply {server}/location-rules.json"
-    dumped = "adb: shell dumpsys location"
+    dumped = "adb: shell dumpsys "
     # What is looked up between two flows is told of below.
-    assert [line for line in done.told if line != dumped] == [
+    assert [line for line in done.told if not line.startswith(dumped)] == [
         "server: start",
         "adb: reverse tcp:8443 tcp:8443",
         "adb: shell cmd location set-location-enabled true",
@@ -193,45 +211,61 @@ def failure(done: Done) -> str:
     return failed
 
 
+# Each of them alone says that the app asked: (what the location service notes, permissions used).
+SIGNS = [
+    (OF_THIS_IMAGE, ""),
+    # Another phone names the app behind Google's part, or its number alone.
+    (NOTE.format(by="fused", who=GOOGLE, of=f"{NUMBER} {APP}"), ""),
+    (NOTE.format(by="network", who=GOOGLE, of=NUMBER), ""),
+    (NOTE.format(by="network", who=GOOGLE, of=f"10215 com.google.android.gms, {NUMBER} {APP}"), ""),
+    # Without Google's part between them.
+    (NOTE.format(by="network", who=f"{NUMBER}/{APP}/2F4A19C0", of=f"{NUMBER} {APP}"), ""),
+    ("", "FINE_LOCATION"),
+    ("", "MONITOR_LOCATION"),
+]
+
+
 @pytest.mark.parametrize("what", ["location-elsewhere", "location-off"])
-def test_a_request_that_must_not_be_there_ends_it(tmp_path: Path, what: str) -> None:
-    done = run(tmp_path, looks=f"location/asks {what.replace('-', '/')}")
+@pytest.mark.parametrize("sign", SIGNS)
+def test_a_request_that_must_not_be_there_ends_it(
+    tmp_path: Path, what: str, sign: tuple[str, str]
+) -> None:
+    asks, uses = sign
+    done = run(tmp_path, looks=f"location/asks {what.replace('-', '/')}", asks=asks, uses=uses)
     assert f"{what}: the app asked the phone where it is" in failure(done)
-    # The log has the line itself: which part of the phone asked for the app, and when.
-    assert f"12-24 03:40:02.012: {OF_THE_APP}" in done.said
+    # The log has the line itself, the first time as the one that had to be there.
+    line = f"12-24 03:40:02.012: {asks}" if asks else f"{uses} Access: [top-s] 2026-12-24 03:40:"
+    assert line in done.said.split("== By this the phone says")[1]
 
 
-@pytest.mark.parametrize(
-    "asks",
-    [
-        # A name is there only where somebody gave it. The number always is.
-        NOTE.format(who=GOOGLE, app=NUMBER),
-        NOTE.format(who=GOOGLE, app=f"10190 com.google.android.gms, {NUMBER} {APP}"),
-        # Without Google's part of the phone between them.
-        f"network provider +registration {NUMBER}/{APP}/2F4A19C0 -> Request[@+1s0ms BALANCED]",
-    ],
-)
-def test_a_request_for_the_app_is_seen_however_it_is_noted(tmp_path: Path, asks: str) -> None:
-    done = run(tmp_path, asks=asks)
+@pytest.mark.parametrize("sign", SIGNS)
+def test_a_request_for_the_app_is_seen_by_either_service(
+    tmp_path: Path, sign: tuple[str, str]
+) -> None:
+    done = run(tmp_path, asks=sign[0], uses=sign[1])
     assert done.code == 0, done.said
 
 
 @pytest.mark.parametrize("asks", ["", *OTHERS])
 def test_it_ends_where_the_phone_does_not_say_that_the_app_asked(tmp_path: Path, asks: str) -> None:
     """Nothing would say then that it does not ask. The job's log tells what the phone did note."""
-    done = run(tmp_path, asks=asks, looks="location/asks" if asks else "")
+    done = run(tmp_path, asks=asks, uses="")
     assert "a form: the phone does not say that the app asked where it is" in failure(done)
     _, notes, told = re.split(r"\n== What the phone notes .*\n|\n== When it told .*\n", done.said)
     noted = [line.strip() for line in notes.splitlines()]
     for other in OTHERS:
         assert any(other in line for line in noted) == ("delivered" not in other)
-    assert told.splitlines()[0].strip() == "Access: [top-s] 2026-12-24 03:40:46.012 (-8s)"
+    fine, *others = told.splitlines()[:4]
+    assert fine.startswith("FINE_LOCATION Access: [top-s] 2026-12-24 03:39:59.900 (-")
+    kinds = ("COARSE_LOCATION", "MONITOR_LOCATION", "MONITOR_HIGH_POWER_LOCATION")
+    assert others == [f"{one} never" for one in kinds]
     # Where the phone is stands in no log.
     assert "10.000000" not in done.said
 
 
-def test_a_phone_that_does_not_answer_ends_it(tmp_path: Path) -> None:
-    done = run(tmp_path, NO_ANSWER="yes")
+@pytest.mark.parametrize("silent", ["location", "appops"])
+def test_a_phone_that_does_not_answer_ends_it(tmp_path: Path, silent: str) -> None:
+    done = run(tmp_path, NO_ANSWER=silent)
     assert done.code != 0
     assert "location/asks.yaml FAMILY=13 COUNT=5" not in done.told
     assert done.told[-1] == "server: stop"
@@ -244,7 +278,7 @@ def test_a_request_from_home_ends_it(tmp_path: Path) -> None:
     program.chmod(0o755)
     done = run(tmp_path, LOCATION_IDLE_SECONDS="300")
     assert "on Home: the app asked" in failure(done)
-    assert f"12-24 03:40:02.012: {OF_THE_APP}" in done.said
+    assert f"12-24 03:40:02.012: {OF_THIS_IMAGE}" in done.said
     assert "location/try-nothing.yaml FAMILY=7 COUNT=6" not in done.told
 
 
