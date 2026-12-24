@@ -272,6 +272,19 @@ describe('the Save of a change', () => {
     expect(await store.countWaiting()).toBe(1);
   });
 
+  it('gives the second of two taps what the first has saved', async () => {
+    const { store, member, saved } = await phoneWithOne();
+    const { recordId } = saved;
+    const final = finalOfDraft(await store.openChangeDraft(recordId));
+    const [first, second] = await Promise.all([
+      store.save(recordId, final),
+      store.save(recordId, final),
+    ]);
+    expect(first).toMatchObject({ recordId, rev: 2 });
+    expect(second).toEqual(first);
+    expect(await rowsIn(member, 'revision')).toHaveLength(2);
+  });
+
   it('is what is sent, under the number that the household had', async () => {
     const { store, member, saved } = await phoneWithOne();
     await store.openChangeDraft(saved.recordId);
