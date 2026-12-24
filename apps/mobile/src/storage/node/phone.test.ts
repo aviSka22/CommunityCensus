@@ -41,6 +41,31 @@ describe('the folder of a phone in the tests', () => {
     end();
   });
 
+  it('is out of reach for the app that was ended, also once the next one has started', async () => {
+    const { PhoneFolder, Killed, mustBeOpen, end } = newTestFile();
+    const phone = new PhoneFolder();
+    const { members } = await phone.start();
+    const { database } = mustBeOpen(await members.open('0912345678'));
+    const [{ files }, keys] = [phone.parts(), phone.keyStore()];
+    expect(() => phone.kill()).toThrow(Killed);
+    await phone.start();
+
+    const before = phone.look();
+    const heard: string[] = [];
+    phone.fault = (step) => void heard.push(step);
+    const write = () =>
+      database.write((all) => all.run("INSERT INTO phone_status VALUES ('a', 'b')"));
+    await expect(write()).rejects.toThrow(Killed);
+    expect(await members.open('0987654321')).toBe('no_answer');
+    await expect(keys.set('dbkey.a', 'b')).rejects.toThrow(Killed);
+    expect(() => files.create('mark')).toThrow(Killed);
+    // Only its files are closed, as the system does it.
+    await database.close();
+    expect(phone.look()).toEqual(before);
+    expect(heard).toEqual([]);
+    end();
+  });
+
   it('stays where the process was given it, as a process that a test kills was', () => {
     const folder = mkdtempSync(join(tmpdir(), 'phone-'));
     const { PhoneFolder, Killed, end } = newTestFile();

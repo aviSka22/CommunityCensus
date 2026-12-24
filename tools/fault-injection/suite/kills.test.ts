@@ -8,6 +8,7 @@ import test from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 
 import { seededHouseholds, type Household } from '../runner/households';
+import { inTurns } from '../runner/in-turns';
 import { TestPhone } from '../runner/phone';
 
 const KILLS = 100;
@@ -50,11 +51,13 @@ const RUN = join(import.meta.dirname, '../runner/killed-run.ts');
 async function runApart({ folder }: TestPhone, kill?: Kill): Promise<Ended> {
   const given = [folder.folder, JSON.stringify(Object.fromEntries(folder.keys))];
   if (kill !== undefined && 'before' in kill) given.push(String(kill.before));
-  const child = spawn(process.execPath, [...process.execArgv, RUN, ...given], {
+  // It is an app and no test: what goes wrong in it stands in the log and in its exit code.
+  const flags = process.execArgv.filter((flag) => !flag.startsWith('--test'));
+  const child = spawn(process.execPath, [...flags, RUN, ...given], {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const ended = new Promise<string | null>((resolve) =>
-    child.once('close', (_code, signal) => resolve(signal)),
+  const ended = new Promise<{ code: number | null; signal: string | null }>((resolve) =>
+    child.once('close', (code, signal) => resolve({ code, signal })),
   );
   const began: Record<string, number> = {};
   let within: Part | null = null;
@@ -68,24 +71,12 @@ async function runApart({ folder }: TestPhone, kill?: Kill): Promise<Ended> {
       void wait(kill.after).then(() => child.kill('SIGKILL'));
     }
   });
-  const isKilled = (await ended) === 'SIGKILL';
-  assert.ok(isKilled || began['done'] !== undefined, 'The app ended by itself before its time.');
+  const { code, signal } = await ended;
+  // A machine that is short of memory ends one too, and that is no kill of this test.
+  const isKilled = kill !== undefined && signal === 'SIGKILL';
+  const how = `code ${code}, signal ${signal}, after ${Object.keys(began).join(', ') || 'nothing'}`;
+  assert.ok(isKilled || began['done'] !== undefined, `The app ended before its time: ${how}.`);
   return { began, within, statements };
-}
-
-/** A few at once, each with its number. */
-async function inTurns<T>(count: number, work: (number: number) => Promise<T>): Promise<T[]> {
-  const done: T[] = [];
-  let next = 0;
-  const worker = async () => {
-    while (next < count) {
-      const number = next;
-      next += 1;
-      done[number] = await work(number);
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
-  return done;
 }
 
 /** New phones, each with a full batch and its app closed. */
@@ -120,7 +111,7 @@ async function killEach(
   phones: readonly TestPhone[],
   killOf: (number: number) => Kill,
 ): Promise<Killed[]> {
-  const ended = await inTurns(phones.length, async (number) => {
+  const ended = await inTurns(phones.length, AT_ONCE, async (number) => {
     const phone = phones[number] as TestPhone;
     const { within } = await runApart(phone, killOf(number));
     const left = phone.twin();
@@ -146,7 +137,9 @@ async function killEach(
 /** Runs that nobody kills: how long each part takes, and how many statements follow the reply. */
 async function undisturbed(households: readonly Household[]) {
   const phones = await phonesWith(households);
-  const runs = await inTurns(phones.length, (number) => runApart(phones[number] as TestPhone));
+  const runs = await inTurns(phones.length, AT_ONCE, (number) =>
+    runApart(phones[number] as TestPhone),
+  );
   for (const phone of phones) await mustHaveSentAll(phone);
   const length = (from: string, to: string) =>
     runs.reduce((sum, { began }) => sum + (began[to] ?? 0) - (began[from] ?? 0), 0) / runs.length;

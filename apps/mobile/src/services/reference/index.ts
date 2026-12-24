@@ -1,7 +1,8 @@
 import { server } from '@/services/auth';
 import { localStore } from '@/services/local-store';
 import { places } from '@/services/places/app-places';
-import { sender } from '@/services/sending';
+import { engine } from '@/services/sending';
+import { front } from '@/services/sync/adapters/front';
 
 import { createFormsFetch, type Fetched } from './forms';
 import { startOnOpen } from './on-open';
@@ -23,5 +24,11 @@ const FETCHES = [fetchForms, fetchPlaces];
 /** The app's one start of these questions. It takes its parts when it is called, not before. */
 export const reference = {
   /** From here on the server is asked by itself. Gives what ends that. */
-  start: () => startOnOpen({ records: () => localStore.records(), sender, fetches: FETCHES }),
+  start: () =>
+    startOnOpen({
+      records: () => localStore.records(),
+      engine,
+      isInFront: front.isInFront,
+      fetches: FETCHES,
+    }),
 };

@@ -24,7 +24,7 @@ export interface SyncStatusProps {
 export function SyncStatus(props: SyncStatusProps) {
   const { waiting, progress, offline, onSync, onSignInAgain } = props;
   if (progress.isSending) return <Line status="onThisPhone" words="glossary.sending_now" />;
-  if (waiting === 0) return <Line status="sent" words="home.sync.all_sent" />;
+  // Said also where all are sent: until then the server holds them for a new sign-in (PA-34).
   if (progress.stopped === 'sign_in_needed') {
     return (
       <Banner
@@ -35,12 +35,14 @@ export function SyncStatus(props: SyncStatusProps) {
       />
     );
   }
+  if (waiting === 0) return <Line status="sent" words="home.sync.all_sent" />;
   // With no network the strip says why, and there is nothing to try.
-  if (progress.stopped === 'failed' && !offline) {
+  if (progress.stopped !== null && !offline) {
+    const isDate = progress.stopped === 'certificate_date';
     return (
       <Banner
         kind="error"
-        words="home.sync.failed"
+        words={isDate ? 'home.sync.check_date' : 'home.sync.failed'}
         detail="home.sync.failed_safe"
         action={{ words: 'common.try_again', onPress: onSync }}
         testID="sync-status"
@@ -50,10 +52,21 @@ export function SyncStatus(props: SyncStatusProps) {
   return <Line status="onThisPhone" words={{ key: 'home.sync.not_sent', count: waiting }} />;
 }
 
-function Line({ status, words }: { status: Status; words: Words }) {
+/** Households that the server has refused again and again. They wait, and go on being tried. */
+export const Attention = ({ count }: { readonly count: number }) => (
+  <Line status="needsAttention" words={{ key: 'home.attention', count }} testID="home-attention" />
+);
+
+interface LineProps {
+  readonly status: Status;
+  readonly words: Words;
+  readonly testID?: string;
+}
+
+function Line({ status, words, testID = 'sync-status' }: LineProps) {
   const { icon, tone } = STATUS[status];
   return (
-    <View style={styles.line} testID="sync-status">
+    <View style={styles.line} testID={testID}>
       <Icon name={icon} tone={tone} />
       <AppText words={words} live="polite" />
     </View>

@@ -18,10 +18,11 @@ import type { FakeLocation } from '@/services/location/testing';
 import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
+import { phoneClock } from '@/services/sync/adapters/clock';
+import { createEngine, type Engine } from '@/services/sync/engine';
 import type { TrustedKeys } from '@/services/sync/keys';
-import { createSender, type Sender } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
-import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
+import { createTriggers, type Triggers } from '@/services/sync/triggers';
 import { createDatabaseKeys } from '@/storage/key-manager';
 import { memoryKeys, nodeRandom } from '@/storage/node';
 
@@ -36,7 +37,7 @@ export interface Running {
   collection: Collection;
   places: HeldPlaces;
   location: FakeLocation;
-  sender: Sender;
+  engine: Engine;
   sending: Triggers;
   /** What looks into the members' files beside the store. */
   memberFiles: MemberFileParts;
@@ -84,11 +85,16 @@ export const sending = {
   get sending() {
     return running.sending;
   },
-  get sender() {
-    return running.sender;
+  get engine() {
+    return running.engine;
   },
-  lastRun: () => running.sender.state().last,
-  useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
+  lastRun: () => running.engine.state().last,
+  useSending() {
+    const { subscribe, status } = running.engine;
+    const { memberId } = useFollowed(running.auth);
+    const { sessionOver } = useFollowed({ subscribe, state: status });
+    return progressOf(useFollowed(running.engine), memberId, sessionOver);
+  },
 };
 /** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
 export const phoneParts = {
@@ -115,9 +121,11 @@ export const connect = (isConnected: boolean) =>
     hearing.forEach((hear) => hear({ isConnected }));
   });
 
-const front = new Set<() => void>();
+const front = new Set<(isInFront: boolean) => void>();
+/** Something else is before the app now. */
+export const leaveApp = () => act(() => front.forEach((listener) => listener(false)));
 /** The app was behind another one. */
-export const bringToFront = () => act(() => front.forEach((listener) => listener()));
+export const bringToFront = () => act(() => front.forEach((listener) => listener(true)));
 
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
@@ -164,17 +172,30 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   });
   running.store.subscribe(running.collection.followMember);
   running.server = server;
-  running.sender = createSender({
-    recordsOf: recordsIn(running.store),
+  running.engine = createEngine({
+    open: running.store,
     transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
     keys,
+    clock: phoneClock,
+    chance: Math.random,
+    serverTime: running.auth.serverTime,
   });
   running.sending = createTriggers({
-    sender: running.sender,
+    engine: running.engine,
     open: running.store,
-    onFront(listener) {
-      front.add(listener);
-      return () => void front.delete(listener);
+    front: {
+      isInFront: () => true,
+      onChange(listener) {
+        front.add(listener);
+        return () => void front.delete(listener);
+      },
+    },
+    onNetwork(listener) {
+      const hear: Hear = ({ isConnected }) => {
+        if (isConnected) listener();
+      };
+      hearing.add(hear);
+      return () => void hearing.delete(hear);
     },
   });
   running.memberFiles = {

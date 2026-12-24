@@ -5,9 +5,13 @@ runner/register.ts starts it once, with the settings of the server that is teste
 for as long as the tests run. The flows on emulators do the same (`tools/phone/job-server ask`).
 It reads one question a line, as JSON, and writes one answer a line:
 
-  {"ask": "phone"}                                     a new member, signed in on a phone
-  {"ask": "switched_off", "member_id": ...}            what a leader does from S22
-  {"ask": "session_run_out", "member_id": ...}         what only time does
+  {"ask": "phone"}                                     a new member, signed in on a new phone
+  {"ask": "phone", "install_id": ...}                  or on this one, whoever was there before;
+      with "member_id" and "mobile" it is a member who is known, and who signs in again
+  {"ask": "switched_off", "member_id": ...}            what a leader does from S22; so are "frozen"
+      and "active", after which the member may sign in again
+  {"ask": "session_run_out", "member_id": ...}         what only time does: the token is over;
+  {"ask": "session_over", "member_id": ...}            and here nothing renews it any more
   {"ask": "forms"}                                     two more versions of the form
   {"ask": "hold_ledger", "device_id": ...}             the server stops in the middle of a batch
   {"ask": "let_go"}                                    and can go on
@@ -52,7 +56,13 @@ _SENT = {"received", "held"}
 
 _CHANGES = {
     "switched_off": text("UPDATE member SET state = 'switched_off' WHERE id = :id"),
+    "frozen": text("UPDATE member SET frozen = true WHERE id = :id"),
+    "active": text("UPDATE member SET state = 'active', frozen = false WHERE id = :id"),
     "session_run_out": text("UPDATE session SET access_expires_at = now() WHERE member_id = :id"),
+    "session_over": text("""
+        UPDATE session SET ended_at = now(), end_reason = 'signed_out'
+        WHERE member_id = :id AND ended_at IS NULL
+    """),
 }
 _NEWEST_FORM = text("SELECT definition_text FROM form_version ORDER BY version_no DESC LIMIT 1")
 # As the server does it for every record that it stores.
@@ -88,23 +98,32 @@ _HOUSEHOLD = text("""
 _ONCE_IN = ("receipts", "households", "entries")
 
 
-def new_phone(engine: Engine, sessions: SessionService) -> Json:
+def sign_in(engine: Engine, sessions: SessionService, asked: Json) -> Json:
     """What a phone keeps after a sign-in. No code by SMS is needed, so no limit on codes counts."""
-    mobile = f"0{secrets.randbelow(10**9):09}"
-    member_id = add_member(engine, mobile, "Synthetika Udaharane", "kn")
-    phone = Phone(uuid.uuid4(), "android", "14", "Synthetic One", "0.1.0", False)
+    is_known = "member_id" in asked
+    mobile = asked["mobile"] if is_known else f"0{secrets.randbelow(10**9):09}"
+    member_id = (
+        uuid.UUID(asked["member_id"])
+        if is_known
+        else add_member(engine, mobile, "Synthetika Udaharane", "kn")
+    )
+    install_id = uuid.UUID(asked["install_id"]) if "install_id" in asked else uuid.uuid4()
+    # Whoever was signed in here before has the upload credential of that time.
+    phone = Phone(install_id, "android", "14", "Synthetic One", "0.1.0", is_known)
     with transaction(engine) as db:
         device = bind_device(db, member_id, phone, Held(None, None, None), Findings())
         tokens = start_session(db, sessions, member_id, device.id).tokens
     return {
-        "install_id": str(phone.install_id),
+        "install_id": str(install_id),
         "member_id": str(member_id),
         "device_id": str(device.id),
         "device_code": device.code,
         "mobile": mobile,
         "access_token": tokens.access_token,
+        "access_expires_in": tokens.access_expires_in,
         "refresh_token": tokens.refresh_token,
         "upload_credential": device.upload_credential,
+        "server_time": as_utc_text(datetime.now(UTC)),
     }
 
 
@@ -272,8 +291,8 @@ def main() -> None:
             asked = json.loads(line)
             match asked["ask"]:
                 case "phone":
-                    answer = new_phone(engine, sessions)
-                case ("switched_off" | "session_run_out") as change:
+                    answer = sign_in(engine, sessions, asked)
+                case change if change in _CHANGES:
                     with transaction(engine) as db:
                         db.execute(_CHANGES[change], {"id": asked["member_id"]})
                     answer = {}

@@ -3,14 +3,18 @@
 #
 #   tools/fixtures/record server/tests/fixtures/requests/phase-1
 #
-# The app's own sign-in, store and sender go through all of it on this machine, without a screen
-# (tools/fault-injection/runner/phase-1.ts), against a server of their own with the recorder on.
+# The app goes through all of it on this machine, without a screen, against a server of its own with
+# the recorder on: tools/fault-injection/runner/ has a program with the name of each set.
 # A set that is kept is never made again: it is what the phones of that build go on sending.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 kept="${1:?usage: tools/fixtures/record <folder of the new set>}"
+program="tools/fault-injection/runner/$(basename "$kept").ts"
 if [[ -e "$kept" ]]; then
   echo "record: $kept is there already" >&2
+  exit 1
+elif [[ ! -f "$program" ]]; then
+  echo "record: there is no $program" >&2
   exit 1
 fi
 
@@ -27,9 +31,10 @@ set -a
 # shellcheck source=/dev/null
 . "$server/settings"
 set +a
-export CENSUS_SETTINGS="$server" CENSUS_ADDRESS=127.0.0.1:8443 CENSUS_NAME=localhost
+export CENSUS_SETTINGS="$server" CENSUS_ADDRESS="127.0.0.1:${JOB_SERVER_PORT:-8443}"
+export CENSUS_NAME=localhost
 TMPDIR="$server" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
-  --import ./apps/mobile/src/storage/node/typescript.mjs tools/fault-injection/runner/phase-1.ts \
+  --import ./apps/mobile/src/storage/node/typescript.mjs "$program" \
   "$(head -n 1 "$server/members")" tools/phone/job-server code "$server" 1
 
 cp -r "$server/requests" "$kept"

@@ -20,9 +20,12 @@ export class ServerError extends Error {
   }
 }
 
-/** No answer that can be read. Whether the server did what was asked is not known. */
+/**
+ * No answer that can be read. Whether the server did what was asked is not known. `stopped`: the
+ * phone itself ended the request before its time.
+ */
 export class NoAnswer extends Error {
-  readonly reason: 'out_of_reach' | 'too_slow' | 'unreadable';
+  readonly reason: 'out_of_reach' | 'too_slow' | 'unreadable' | 'stopped';
 
   constructor(reason: NoAnswer['reason']) {
     super(`No answer: ${reason}`);

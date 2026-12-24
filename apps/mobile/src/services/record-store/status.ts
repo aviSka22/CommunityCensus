@@ -14,9 +14,12 @@ export interface Status {
   stopOnlineChecks(day: string): Promise<void>;
 }
 
-/** Of an open draft that was worked on after the last Save. The rows of `record` are in its order. */
+/**
+ * Of an open draft that was worked on after the last Save. The rows of `record` are in its order. The
+ * change of a saved household says where that family lives, and not where the member is now.
+ */
 const PLACE_OF_NEWER_DRAFT = `SELECT place FROM draft
-  WHERE place IS NOT NULL AND updated_at > coalesce(
+  WHERE place IS NOT NULL AND base_rev = 0 AND updated_at > coalesce(
     (SELECT first_saved_at FROM record ORDER BY rowid DESC LIMIT 1), '')
   ORDER BY updated_at DESC, rowid DESC LIMIT 1`;
 

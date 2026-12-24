@@ -1,0 +1,488 @@
+/** @jest-environment node */
+import { Phone, refusal, renewed, sentCode, signedIn } from '@/dev/phone';
+import { NoAnswer } from '@/network/errors';
+import { RecordStoreError, type RecordStore } from '@/services/record-store/store';
+import {
+  ANNA,
+  BINA,
+  chance,
+  finalOf,
+  openStoreOn,
+  rowsOf,
+  saveAny,
+} from '@/services/record-store/testing';
+import type { Saved } from '@/services/record-store/types';
+import type { AfterBatches } from '@/services/sync/engine';
+import { FakeServer, TestClock, type AnswerSent } from '@/services/sync/testing';
+import type { SentRecord, Transport } from '@/services/sync/transport';
+import { failing } from '@/storage/node/phone';
+import { watch } from '@/storage/testing';
+
+import { HOUR, MINUTE, NUMBERS, openSendingApp, SECOND, type SendingApp } from './testing';
+
+/** So many walks, and so many acts in each of them. */
+const WALKS = 40;
+const ACTS = 60;
+/** The app is ended at one of so many steps of its storage or key store. */
+const LONGEST = 100;
+
+const DAY = 24 * HOUR;
+const FULL = 13;
+const BUSY_SECONDS = 90;
+const MEMBERS = [ANNA, BINA] as const;
+type Member = (typeof MEMBERS)[number];
+
+const upTo = (most: number) => [...Array(most + 1).keys()];
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+/** How the server and the way to it are, until something else comes. All of them end by itself. */
+const WAYS = [
+  ...['good', 'good', 'good', 'cut', 'deaf', 'slow', 'slowly taken', 'half an answer'],
+  ...['a page of the hotel', 'broken', 'busy', 'busy for some', 'too large', 'spoilt on the way'],
+  ...['receipts of a stranger', 'receipts for something else', 'a newer ledger'],
+] as const;
+/** What the server may say of a session beside that it has run out. */
+const WORDS = ['member_switched_off', 'frozen', 'phone_replaced', 'phone_lost'] as const;
+
+/** What all walks have come by. A walk that never meets a trouble proves nothing of it. */
+const met = {
+  ...{ kills: 0, changesNotSent: 0, stuck: 0, held: 0, received: 0, onCredential: 0 },
+  ...{ checkins: 0, newerLedgers: 0, busyAnswers: 0, stoppedRequests: 0 },
+};
+
+/**
+ * A phone that Anna and Bina share, its server, and a hand of its own that notes what each Save has
+ * confirmed. Nothing here waits for a run, so whatever comes can fall into any moment of one.
+ */
+async function begin(seed: number) {
+  const pick = chance(seed);
+  const [phone, server, clock] = [new Phone(), new FakeServer(), new TestClock()];
+  /** Each revision that was saved, by member, household and number, and its hash. */
+  const saved = new Map<string, string>();
+  /** The households of which a change is open. None of them may go. */
+  let changing = new Set<string>();
+  const ownerOf = new Map<string, string>();
+  /** What the server itself has signed. */
+  const signatures = new Set<unknown>();
+  /** Those whose sign-in is over for good, until they sign in again. */
+  const expired = new Set<string>();
+  /** What must never be, and was. */
+  const wrong: string[] = [];
+
+  let app: SendingApp;
+  let way: (typeof WAYS)[number] = 'good';
+  /** The same for the request that is on its way: it meets one trouble at most. */
+  let now: (typeof WAYS)[number] = 'good';
+  let isFull = false;
+  let tokens = 0;
+  let given = signedIn(ANNA);
+  /** Whose each refresh token is. */
+  const refreshes = new Map<unknown, string>();
+
+  let isDead = false;
+  let die = (): void => undefined;
+  /** Storage steps until the app is ended. */
+  let stepsLeft = Infinity;
+
+  const wait = async (most: number) => {
+    for (let left = pick(upTo(most)); left > 0; left -= 1) await turn();
+  };
+  /** One in four has a trouble where only some do, in the order in which they were first sent. */
+  const isUnlucky = ({ record_id }: { record_id: string }) =>
+    [...ownerOf.keys()].indexOf(record_id) % 4 === 1;
+
+  server.arriving = async () => {
+    await wait(8);
+    if (now === 'cut') throw new TypeError();
+  };
+  server.leaving = async () => {
+    await wait(8);
+    if (now === 'deaf') throw new TypeError();
+  };
+  server.instead = (item) => {
+    if (now === 'busy' || (now === 'busy for some' && isUnlucky(item))) {
+      return { answer: 'try_later', reason: 'busy', retry_after_seconds: BUSY_SECONDS };
+    }
+    if (!isUnlucky(item)) return null;
+    if (now === 'too large') return { answer: 'try_later', reason: 'too_large' };
+    return now === 'spoilt on the way' ? { answer: 'try_later', reason: 'hash_mismatch' } : null;
+  };
+  server.receipt = (receipt) => ({
+    ...receipt,
+    ...(now === 'receipts for something else' && { payload_hash: 'f'.repeat(64) }),
+    ...(now === 'a newer ledger' && { ledger_epoch: 2 }),
+  });
+  server.answer = (answer: AnswerSent) => {
+    signatures.add(answer.receipt?.signature);
+    return now === 'receipts of a stranger' && answer.receipt !== undefined && isUnlucky(answer)
+      ? { ...answer, receipt: { ...answer.receipt, signature: `${'A'.repeat(86)}==` } }
+      : answer;
+  };
+  const { reply } = server;
+  server.reply = (items) => {
+    if (now === 'a page of the hotel') return '<html>Welcome</html>';
+    if (now === 'broken')
+      return { error: { code: 'internal', message: { kn: 'ಇಲ್ಲ.', en: 'No.' } } };
+    return reply(now === 'half an answer' ? items.slice(1) : items);
+  };
+
+  phone.otherwise = (route) => {
+    if (route.endsWith('/otp/request')) return sentCode;
+    if (route.endsWith('/otp/verify')) return given;
+    const member = refreshes.get(phone.sent.at(-1)?.body['refresh_token']) ?? '';
+    if (now === 'cut') return new NoAnswer('out_of_reach');
+    if (expired.has(member)) return refusal(401, 'session_expired');
+    const next = renewed((tokens += 1));
+    server.sessions.set(next.access_token, member);
+    refreshes.set(next.refresh_token, member);
+    return next;
+  };
+
+  /** What stands between the engine and the server, and beside it, for one life of the app. */
+  function aLife() {
+    let isAsking = false;
+    let isCheckingIn = false;
+    /** By the time that goes by. The server has told this app that it wants to be left alone. */
+    let leftAloneUntil = 0;
+
+    function looked(memberId: string, items: readonly SentRecord[]): void {
+      if (isAsking || isCheckingIn) wrong.push('two requests at once');
+      if (clock.elapsed() < leftAloneUntil) wrong.push('a busy server was asked');
+      const ids = items.map(({ record_id }) => record_id);
+      if (new Set(ids).size !== ids.length || ids.length > 20) wrong.push('a wrong batch');
+      if (ids.some((id) => changing.has(id))) wrong.push('a household went while it was changed');
+      for (const { record_id, payload } of items) {
+        const text = Buffer.from(payload, 'base64').toString();
+        ownerOf.set(record_id, (JSON.parse(text) as { member_id: string }).member_id);
+        if (ownerOf.get(record_id) !== memberId) wrong.push('sent for somebody else');
+      }
+    }
+    const through =
+      (send: Transport['send']): Transport['send'] =>
+      async (memberId, on, items, signal) => {
+        looked(memberId, items);
+        [isAsking, now] = [true, way];
+        server.status = now === 'broken' ? 500 : 200;
+        try {
+          if (now === 'slow') throw new NoAnswer('too_slow');
+          const said = await send(memberId, on, items, signal);
+          if (now === 'slowly taken') throw new NoAnswer('too_slow');
+          if (JSON.stringify(said).includes('"busy"')) {
+            met.busyAnswers += 1;
+            leftAloneUntil = clock.elapsed() + BUSY_SECONDS * SECOND;
+          }
+          return said;
+        } catch (error) {
+          if (error instanceof NoAnswer && error.reason === 'stopped') met.stoppedRequests += 1;
+          throw error;
+        } finally {
+          isAsking = false;
+        }
+      };
+    const afterBatches: AfterBatches = async ({ moment }) => {
+      if (isAsking || isCheckingIn) wrong.push('two requests at once');
+      met.checkins += 1;
+      if (moment === 'newer_epoch') met.newerLedgers += 1;
+      isCheckingIn = true;
+      await wait(5);
+      isCheckingIn = false;
+      if (way !== 'good') throw new TypeError();
+    };
+    return { through, afterBatches };
+  }
+
+  function hear(step: string): void {
+    stepsLeft -= 1;
+    if (stepsLeft <= 0 && !isDead) {
+      isDead = true;
+      met.kills += 1;
+      die();
+      phone.disk.kill();
+    }
+    if (isFull)
+      failing(/^member-.*(INSERT INTO (receipt|sync_attempt|revision)|UPDATE record)/, FULL)(step);
+  }
+
+  /** What the phone holds now, as the next start would find it, against all that was noted. */
+  async function look(): Promise<{ readonly saved: number; readonly records: number }> {
+    const found = { saved: 0, records: 0 };
+    changing = new Set();
+    for (const memberId of MEMBERS) {
+      const { store, member } = await openStoreOn(phone.disk.twin(), memberId);
+      expect((await store.verifyAllHashes()).wrong).toEqual([]);
+      const { records, revisions, receipts, attempts } = await rowsOf(member);
+      const drafts = await member.database.all<{ id: string }>('SELECT record_id AS id FROM draft');
+      drafts.forEach(({ id }) => changing.add(id));
+      await member.database.close();
+      const hashes = new Map(
+        revisions.map(({ record_id, rev, hash }) => [`${memberId} ${record_id} ${rev}`, hash]),
+      );
+      for (const [name, hash] of saved) {
+        if (name.startsWith(memberId)) expect([name, hashes.get(name)]).toEqual([name, hash]);
+      }
+      for (const { id, state, latest_rev, change_not_sent, stuck } of records) {
+        const [receipt, ...more] = receipts.filter(({ record_id }) => record_id === id);
+        const { consecutive_failures: failures = 0 } =
+          attempts.find(({ record_id }) => record_id === id) ?? {};
+        const isWaiting = state === 'saved';
+        // Never called sent without a receipt, and with one the server has these very bytes.
+        expect([id, more, isWaiting]).toEqual([id, [], receipt === undefined]);
+        expect([id, stuck]).toEqual([id, isWaiting && Number(failures) >= 5 ? 1 : 0]);
+        found.records += 1;
+        if (isWaiting) found.saved += 1;
+        if (receipt === undefined) continue;
+        const { rev, payload_hash: hash, ledger_epoch: ledger, signature } = receipt;
+        expect([id, ledger, signatures.has(signature)]).toEqual([id, 1, true]);
+        const sent = revisions.find((one) => one.record_id === id && one.rev === rev);
+        expect([sent?.hash, hashes.get(`${memberId} ${id} ${rev}`)]).toEqual([hash, hash]);
+        const atServer = server.stored.get(String(id));
+        expect(atServer).toMatchObject({ rev, receipt: { payload_hash: hash } });
+        expect(atServer?.bytes.equals(Buffer.from(sent?.bytes as Uint8Array))).toBe(true);
+        expect([id, change_not_sent]).toEqual([id, Number(latest_rev) > Number(rev) ? 1 : 0]);
+      }
+      met.changesNotSent += records.filter(({ change_not_sent }) => change_not_sent === 1).length;
+      met.stuck += records.filter(({ stuck }) => stuck === 1).length;
+    }
+    return found;
+  }
+
+  /** Until an app is there that nothing has ended. */
+  async function start(): Promise<void> {
+    for (;;) {
+      isDead = false;
+      const { seen } = watch(phone.disk, hear);
+      try {
+        app = await openSendingApp({
+          ...{ phone, server, clock, ...aLife() },
+          chance: () => pick(upTo(10)) / 10,
+        });
+      } catch (error) {
+        if (!isDead) throw error;
+        // It was ended before anything stood on the screen. The next one starts.
+        phone.disk.fault = () => undefined;
+        clock.forget();
+        continue;
+      }
+      app.engine.subscribe((event) => {
+        if (seen.most > 1) wrong.push('two in one file');
+        const ids = [
+          ...app.engine.status().inFlight,
+          ...(event?.kind === 'record_changed' ? event.recordIds : []),
+        ];
+        const here = app.auth.state().memberId;
+        if (ids.some((id) => ownerOf.has(id) && ownerOf.get(id) !== here)) {
+          wrong.push('told of another');
+        }
+      });
+      if (!isDead) return;
+      end();
+    }
+  }
+  function end(): void {
+    stepsLeft = Infinity;
+    phone.disk.fault = () => undefined;
+    try {
+      app.end();
+    } catch {
+      // It is over. What was on its way finds nobody.
+    }
+  }
+
+  const records = (): RecordStore | null => app.store.records();
+  /** Refused, as it may be. Anything else is a fault. */
+  const refused = (error: unknown): null => {
+    const may = ['sending', 'not_saved', 'already_open', ...(isFull ? ['storage_full'] : [])];
+    if (error instanceof RecordStoreError && may.includes(error.trouble)) return null;
+    throw error;
+  };
+  const note = (memberId: string, { recordId, rev, hash }: Saved) =>
+    void saved.set(`${memberId} ${recordId} ${rev}`, hash);
+  const householdsOf = (memberId: string) => [
+    ...new Set(
+      [...saved.keys()]
+        .filter((name) => name.startsWith(memberId))
+        .map((name) => name.split(' ')[1] ?? ''),
+    ),
+  ];
+  async function endChange(store: RecordStore, id: string, isKept: boolean): Promise<void> {
+    changing.delete(id);
+    if (!isKept) return store.discardChangeDraft(id);
+    const change = await store
+      .save(id, finalOf({ head_name: `ಬದಲು ${saved.size}` }))
+      .catch(refused);
+    if (change === null) changing.add(id);
+    else note(store.memberId, change);
+  }
+  const signIn = async (member: Member) => {
+    phone.silent = null;
+    isFull = false;
+    expired.delete(member);
+    server.refused.delete(member);
+    tokens += 1;
+    given = signedIn(member, { device_id: member, access_token: `cca_${member}_${tokens}` });
+    server.sessions.set(given.access_token, member);
+    server.credentials.set(given.upload_credential, member);
+    refreshes.set(given.refresh_token, member);
+    await app.auth.requestCode(NUMBERS[member] ?? '');
+    await app.auth.verifyCode('123456');
+  };
+
+  const acts: Readonly<Record<string, () => Promise<unknown>>> = {
+    async save() {
+      const store = records();
+      if (store === null) return;
+      const one = await saveAny(store).catch(refused);
+      if (one !== null) note(store.memberId, one);
+    },
+    async change() {
+      const store = records();
+      if (store === null) return;
+      const id = pick([undefined, ...householdsOf(store.memberId)]);
+      if (id === undefined) return;
+      if ((await store.openChangeDraft(id).catch(refused)) === null) return;
+      changing.add(id);
+      await wait(20);
+      // The app may have been ended meanwhile. Whoever was changing this then does no more.
+      if (isDead || store !== records()) return;
+      if (pick([true, true, false])) await endChange(store, id, pick([true, true, false]));
+    },
+    async endChange() {
+      const store = records();
+      if (store === null) return;
+      const open = householdsOf(store.memberId).filter((id) => changing.has(id));
+      if (open.length > 0) await endChange(store, pick(open), pick([true, false]));
+    },
+    signIn: () => signIn(pick(MEMBERS)),
+    async wayChanges() {
+      way = pick(WAYS);
+    },
+    async sessionEnds() {
+      const member = pick(MEMBERS);
+      if (pick([true, false])) return void server.refused.set(member, [403, pick(WORDS)]);
+      expired.add(member);
+      for (const [token, one] of server.sessions) if (one === member) server.sessions.delete(token);
+    },
+    timePasses: () =>
+      clock.pass(pick([SECOND, 30 * SECOND, 2 * MINUTE, 11 * MINUTE, HOUR, DAY]), () => wait(30)),
+    async clockIsSet() {
+      clock.set(clock.now().getTime() + pick([-3 * 365 * DAY, -DAY, -HOUR, HOUR, 30 * DAY]));
+    },
+    async leave() {
+      app.start.leave();
+    },
+    async front() {
+      app.start.front();
+    },
+    async network() {
+      app.start.network();
+    },
+    async syncNow() {
+      void app.triggers.syncNow();
+    },
+    async push() {
+      void app.triggers.onPush();
+    },
+    async background() {
+      const budget = new AbortController();
+      void app.triggers.inBackground(budget.signal);
+      await wait(40);
+      if (pick([true, false])) budget.abort();
+    },
+    async storageIsFull() {
+      isFull = pick([true, false]);
+    },
+    async keyStoreIsSilent() {
+      const other = MEMBERS.find((member) => member !== app.auth.state().memberId);
+      phone.silent = pick([null, new RegExp(`^(dbkey|upload)\\.${other}`)]);
+    },
+    async restart() {
+      end();
+      await start();
+    },
+    async kill() {
+      stepsLeft = pick(upTo(LONGEST)) + 1;
+    },
+  };
+  const MORE_OFTEN = [
+    ...['save', 'save', 'save', 'change', 'change', 'endChange'],
+    ...['signIn', 'syncNow', 'wayChanges', 'kill'],
+  ];
+  const all = [...Object.keys(acts), ...MORE_OFTEN];
+
+  /** One act, and what stands on the phone where it ended the app. */
+  async function act(): Promise<string> {
+    const what = pick(all);
+    const died = new Promise<void>((resolve) => (die = resolve));
+    const done = (acts[what]?.() ?? Promise.resolve()).catch((error: unknown) => {
+      if (!isDead) throw error;
+    });
+    await Promise.race([done, died]);
+    await wait(20);
+    if (!isDead) return what;
+    end();
+    await look();
+    phone.silent = null;
+    await start();
+    return `${what}, and the app was ended`;
+  }
+
+  /** Every trouble is over, and both have the app before them again. */
+  async function allIsWell(): Promise<void> {
+    stepsLeft = Infinity;
+    [way, isFull, phone.silent] = ['good', false, null];
+    if (isDead) {
+      // The last act was over already when it was ended.
+      end();
+      await start();
+    }
+    await app.toFront();
+    for (const member of [...MEMBERS, ANNA] as const) {
+      await signIn(member);
+      await app.quiet();
+      const store = records();
+      if (store === null) throw new Error(`The gate says ${app.store.state().protection}.`);
+      const drafts = householdsOf(member).filter((id) => changing.has(id));
+      for (const id of drafts) await endChange(store, id, true);
+      await app.quiet();
+      await app.pass(70 * MINUTE);
+    }
+  }
+
+  await start();
+  return { ...{ act, look, allIsWell, wrong, server, end }, status: () => app.engine.status() };
+}
+
+it.each(upTo(WALKS - 1).map((at) => at + 1))(
+  'whatever comes, none is lost and none is called sent that is not (seed %i)',
+  async (seed) => {
+    const world = await begin(seed);
+    const done: string[] = [];
+    try {
+      for (let at = 0; at < ACTS; at += 1) {
+        done.push(await world.act());
+        expect(world.wrong).toEqual([]);
+        if (at % 20 === 19) await world.look();
+      }
+      await world.allIsWell();
+      const { saved, records } = await world.look();
+      expect(world.wrong).toEqual([]);
+      expect({ saved, waiting: world.status().waiting }).toEqual({ saved: 0, waiting: 0 });
+      // Each household that is on the phone is at the server, once, and nothing else is.
+      expect(world.server.stored.size).toBe(records);
+    } catch (error) {
+      throw new Error(`After ${done.join(', ')}`, { cause: error });
+    }
+    world.end();
+    const { stored, requests } = world.server;
+    const isHeld = [...stored.values()].map(({ holdReason }) => holdReason !== undefined);
+    met.held += isHeld.filter(Boolean).length;
+    met.received += isHeld.filter((is) => !is).length;
+    met.onCredential += requests.filter(({ on }) => on.startsWith('ccu_')).length;
+    // The credential goes alone (security.md, section 4).
+    expect(requests.filter(({ on }) => on.includes(' and '))).toEqual([]);
+  },
+);
+
+it('the walks have met every trouble that they are there for', () => {
+  for (const [what, times] of Object.entries(met)) expect([what, times > 0]).toEqual([what, true]);
+});

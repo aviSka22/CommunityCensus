@@ -177,12 +177,13 @@ const at = (question: string, person: string | null = null) => ({ look: { at: qu
 const PROGRESS: Readonly<Record<string, Progress>> = {
   sending: { isSending: true, stopped: null },
   failed: { isSending: false, stopped: 'failed' },
+  'check-date': { isSending: false, stopped: 'certificate_date' },
   'sign-in': { isSending: false, stopped: 'sign_in_needed' },
 };
 
 /**
- * `none`, `one` and `many` are counts; `declined` is Home after a family that did not agree. The
- * others, `sent` too, are how the sending goes.
+ * `none`, `one` and `many` are counts, and `attention` is one more; `declined` is Home after a
+ * family that did not agree. The others, `sent` too, are how the sending goes.
  */
 export function HomePage({ fixture }: CapturedScreenProps) {
   const all = { none: 0, declined: 0, one: 1 }[fixture] ?? 1204;
@@ -190,7 +191,12 @@ export function HomePage({ fixture }: CapturedScreenProps) {
   const offline = useContext(ForcedStateContext) === 'offline';
   return (
     <HomeView
-      counted={{ state: 'ready', all, waiting: fixture === 'sent' ? 0 : all }}
+      counted={{
+        state: 'ready',
+        all,
+        waiting: fixture === 'sent' ? 0 : all,
+        stuck: fixture === 'attention' ? 2 : 0,
+      }}
       progress={PROGRESS[fixture] ?? { isSending: false, stopped: null }}
       isDeclined={fixture === 'declined'}
       offline={offline}

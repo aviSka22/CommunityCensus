@@ -1,4 +1,5 @@
 import { File, Paths } from 'expo-file-system';
+import { AppState } from 'react-native';
 
 import { readAppInfo } from '@/services/app-info';
 
@@ -13,6 +14,8 @@ const file = () => new File(Paths.cache, 'app-open.json');
 const isTestBuild = readAppInfo().variant !== 'production';
 
 export const appOpen = createAppOpen({
-  sinceStart: () => (isTestBuild ? sinceProcessStart() : null),
+  // A phone can start the app in the background. Home then stands there before nobody.
+  sinceStart: () =>
+    isTestBuild && AppState.currentState !== 'background' ? sinceProcessStart() : null,
   kept: { read: () => file().textSync(), write: (text) => file().writeSync(text) },
 });

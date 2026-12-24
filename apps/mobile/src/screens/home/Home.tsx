@@ -17,7 +17,7 @@ import { useCounted, type Counted } from '@/services/entries';
 import { useOffline } from '@/services/network-state';
 import { sending, useSending, type Progress } from '@/services/sending';
 
-import { SyncStatus } from './SyncStatus';
+import { Attention, SyncStatus } from './SyncStatus';
 
 export function HomeScreen() {
   const router = useRouter();
@@ -62,11 +62,13 @@ export interface HomeViewProps {
   readonly onSignInAgain: () => void;
 }
 
-/** Two buttons and two lines. S18 gives Home its profile row, its counts and the tabs. */
+const NOTHING = { all: 0, waiting: 0, stuck: 0 };
+
+/** Two buttons and up to three lines. S18 gives Home its profile row, its counts and the tabs. */
 export function HomeView(props: HomeViewProps) {
   const { counted, progress, isDeclined, offline } = props;
   const { onAdd, onReadAgain, onSync, onSignInAgain } = props;
-  const { all, waiting } = counted.state === 'ready' ? counted : { all: 0, waiting: 0 };
+  const { all, waiting, stuck } = counted.state === 'ready' ? counted : NOTHING;
   const isNone = counted.state === 'ready' && all === 0;
   return (
     <ScreenStates
@@ -120,6 +122,7 @@ export function HomeView(props: HomeViewProps) {
           onSignInAgain={onSignInAgain}
         />
       )}
+      {stuck === 0 ? null : <Attention count={stuck} />}
     </ScreenStates>
   );
 }

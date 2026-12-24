@@ -1,12 +1,22 @@
 /** @jest-environment node */
 import { currentName, type OpenMember } from '@/storage/member-files';
 import { STEPS } from '@/storage/migrations/steps';
+import { nodeSha256 } from '@/storage/node';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
+import type { Clock } from '@/storage/ports';
 
 import { MoveRefused } from './moves';
 import type { Outgoing, Taken } from './sending';
-import { RecordStoreError, type Changed, type RecordStore } from './store';
-import { ANNA, openStoreOn, rowsOf, saveChange, saveOne, syntheticHouseholds } from './testing';
+import { openToBeSent, RecordStoreError, type Changed, type RecordStore } from './store';
+import {
+  ANNA,
+  NOW,
+  openStoreOn,
+  rowsOf,
+  saveChange,
+  saveOne,
+  syntheticHouseholds,
+} from './testing';
 import type { VerifiedReceipt } from './types';
 
 const households = syntheticHouseholds(4);
@@ -26,8 +36,13 @@ const receiptFor = ({ recordId, rev, hash }: Outgoing, ledgerNo = 1042) =>
 const RECEIVED: Taken = { to: 'received', answer: 'received', holdReason: null };
 const HELD: Taken = { to: 'held', answer: 'held', holdReason: 'member_inactive' };
 
-async function phoneWith(count: number, phone = new PhoneFolder(), steps = STEPS) {
-  const opened = await openStoreOn(phone, ANNA, steps);
+async function phoneWith(
+  count: number,
+  phone = new PhoneFolder(),
+  steps = STEPS,
+  clock: Clock = { now: () => NOW },
+) {
+  const opened = await openStoreOn(phone, ANNA, steps, clock);
   const saved: Outgoing[] = [];
   for (const one of households.slice(0, count)) {
     const { recordId, rev, hash, bytes } = await saveOne(opened.store, one);
@@ -68,6 +83,51 @@ describe('what waits to be sent', () => {
     expect(await store.countByState()).toEqual({
       ...{ saved: 1, received: 1, held: 1, secured: 1, trimmed: 0 },
     });
+  });
+});
+
+describe('a request', () => {
+  const ids = (outgoing: readonly Outgoing[]) => outgoing.map(({ recordId }) => recordId);
+
+  it('leaves out what this run has tried, and goes on with the next in their order', async () => {
+    const { store, saved } = await phoneWith(4);
+    const [first, second, third, fourth] = ids(saved) as [string, string, string, string];
+    const { pick } = store.sending;
+    expect(ids(await pick(2, { except: new Set([first]) }))).toEqual([second, third]);
+    expect(ids(await pick(2, { except: new Set([first, second, third]) }))).toEqual([fourth]);
+    expect(await pick(2, { except: new Set(ids(saved)) })).toEqual([]);
+    // What was tried in another file says nothing here.
+    expect(ids(await pick(20, { except: new Set(['none']) }))).toEqual(ids(saved));
+  });
+
+  it('holds no more bytes than it may, and always one household', async () => {
+    const { store, saved } = await phoneWith(4);
+    const sizes = saved.map(({ bytes }) => bytes.length);
+    const [first, second, third, fourth] = sizes as [number, number, number, number];
+    const { pick } = store.sending;
+    const most = async (bytes: number) => (await pick(20, { bytes })).length;
+    expect(await most(first + second + third + fourth)).toBe(4);
+    expect(await most(first + second + third + fourth - 1)).toBe(3);
+    expect(await most(first + second)).toBe(2);
+    expect(await most(first + second - 1)).toBe(1);
+    expect(await most(1)).toBe(1);
+    expect(ids(await pick(3, { bytes: 1, except: new Set(ids(saved).slice(0, 2)) }))).toEqual([
+      saved[2]?.recordId,
+    ]);
+  });
+
+  it('takes no household whose stored bytes are not the ones that Save wrote', async () => {
+    const { store, member, saved } = await phoneWith(2);
+    const damaged = saved[1]?.recordId ?? '';
+    await member.database.write(async (transaction) => {
+      await transaction.run('DROP TRIGGER revision_never_updated');
+      await transaction.run(
+        "UPDATE revision SET bytes = CAST(bytes || x'20' AS BLOB) WHERE record_id = ?",
+        damaged,
+      );
+    });
+    const picked = await store.sending.pick(20);
+    expect(await Promise.all(picked.map(store.sending.isWhole))).toEqual([true, false]);
   });
 });
 
@@ -232,6 +292,105 @@ describe('an attempt that failed', () => {
   });
 });
 
+describe('a household that is refused each time', () => {
+  const HOUR = 60 * 60 * 1000;
+  const refused = { code: 'too_large', countsAgainstIt: true };
+  const without = { code: 'out_of_reach', countsAgainstIt: false };
+
+  /** Two households, and a clock that the test moves. */
+  async function phoneWithClock() {
+    let at = NOW.getTime();
+    const clock = { now: () => new Date(at) };
+    const phone = await phoneWith(2, new PhoneFolder(), STEPS, clock);
+    const [first, second] = phone.saved.map(({ recordId }) => recordId) as [string, string];
+    const { sending } = phone.store;
+    return {
+      ...phone,
+      ...{ first, second, clock },
+      pass: (ms: number) => (at += ms),
+      fail: async (times: number, failure = refused) => {
+        for (let time = 0; time < times; time += 1) await sending.noteFailure([first], failure);
+      },
+      waits: async () => (await sending.pick(20)).map(({ recordId }) => recordId),
+      flags: async () =>
+        (await rowsOf(phone.member)).records.map(({ stuck }) => stuck as unknown as number),
+    };
+  }
+
+  it('is stuck after its fifth failure in a row, and then waits for an hour each time', async () => {
+    const { store, first, second, pass, fail, waits, flags } = await phoneWithClock();
+    await fail(4);
+    expect([await flags(), await waits()]).toEqual([
+      [0, 0],
+      [first, second],
+    ]);
+    expect(await store.sending.nextDue()).toBeNull();
+    await fail(1);
+    expect([await flags(), await waits()]).toEqual([[1, 0], [second]]);
+    expect(await store.sending.nextDue()).toBe('2027-03-08T06:46:03Z');
+    for (let hour = 1; hour <= 3; hour += 1) {
+      pass(HOUR - 1000);
+      expect(await waits()).toEqual([second]);
+      pass(1000);
+      // It has kept its place in the queue: the oldest goes first.
+      expect(await waits()).toEqual([first, second]);
+      await fail(1);
+      expect(await waits()).toEqual([second]);
+    }
+    expect(await store.countWaiting()).toBe(2);
+  });
+
+  it('is stuck no more once the server has it, and counts from the beginning', async () => {
+    const { store, member, saved, first, pass, fail, flags } = await phoneWithClock();
+    await fail(5);
+    pass(HOUR);
+    await store.sending.keep(receiptFor(saved[0] as Outgoing), RECEIVED);
+    expect(await flags()).toEqual([0, 0]);
+    const { attempts } = await rowsOf(member);
+    expect(attempts).toMatchObject([
+      { record_id: first, attempts: 6, consecutive_failures: 0, next_attempt_at: null },
+    ]);
+    expect(await store.sending.nextDue()).toBeNull();
+  });
+
+  it('is never stuck for what was not its own fault', async () => {
+    const { first, second, fail, waits, flags } = await phoneWithClock();
+    await fail(20, without);
+    expect([await flags(), await waits()]).toEqual([
+      [0, 0],
+      [first, second],
+    ]);
+    // Nor is its hour put off by a request that reached nobody.
+    await fail(5);
+    await fail(1, without);
+    expect(await waits()).toEqual([second]);
+  });
+
+  it('names its hour in a file that was set aside also where a change of it is open', async () => {
+    const { store, member, clock, first, second, pass, fail } = await phoneWithClock();
+    await store.openChangeDraft(first);
+    await fail(5);
+    expect(await store.sending.nextDue()).toBeNull();
+    const kept = openToBeSent({ member, isKept: true, clock, sha256: nodeSha256 });
+    const waits = async () => (await kept.pick(20)).map(({ recordId }) => recordId);
+    expect(await kept.nextDue()).toBe('2027-03-08T06:46:03Z');
+    expect(await waits()).toEqual([second]);
+    pass(HOUR);
+    expect(await waits()).toEqual([first, second]);
+  });
+
+  it('waits an hour at the most, also where the clock of the phone goes back', async () => {
+    const { store, first, second, pass, fail, waits } = await phoneWithClock();
+    const YEARS = 3 * 365 * 24 * HOUR;
+    pass(YEARS);
+    await fail(5);
+    expect(await waits()).toEqual([second]);
+    pass(-YEARS);
+    expect(await waits()).toEqual([first, second]);
+    expect(await store.sending.nextDue()).toBeNull();
+  });
+});
+
 it('sends from a file of the first structure too, and writes no attempts there', async () => {
   const { store, member, saved } = await phoneWith(2, new PhoneFolder(), STEPS.slice(0, 1));
   expect(member.structure).toBe(1);
@@ -242,7 +401,13 @@ it('sends from a file of the first structure too, and writes no attempts there',
   await store.sending.noteRun('some_left');
   const { records, status } = await rowsOf(member);
   expect(records.map(({ state }) => state)).toEqual(['received', 'saved']);
-  expect(status).toMatchObject({ failed_receipts: '2', last_sync_result: 'some_left' });
+  expect(status).toMatchObject({ failed_receipts: '2', last_run_result: 'some_left' });
+  // Nothing there says how often it failed, so it is never held back.
+  for (let time = 0; time < 6; time += 1) {
+    await store.sending.noteFailure([second.recordId], failure);
+  }
+  expect(await store.sending.pick(20)).toEqual([second]);
+  expect(await store.sending.nextDue()).toBeNull();
 });
 
 it('knows what a receipt is checked against, and the epoch that the phone goes by', async () => {
@@ -270,8 +435,25 @@ it('tells after a request what waits now, and how a run ended', async () => {
   for (const ending of ['some_left', 'all_sent'] as const) {
     await store.sending.noteRun(ending);
     expect((await rowsOf(member)).status).toMatchObject({
-      last_sync_at: '2027-03-08T05:46:03Z',
-      last_sync_result: ending,
+      last_run_at: '2027-03-08T05:46:03Z',
+      last_run_result: ending,
     });
   }
+});
+
+it('keeps the notes of the engine from one start of the app to the next, and gives no others', async () => {
+  const { store, phone } = await phoneWith(1);
+  const { sending } = store;
+  expect(await sending.notes()).toEqual({});
+  await sending.note({ batch_size: '10', wait_step: '2', sync_paused: 'server_busy' });
+  await sending.note({ sync_paused: null, sending_on_credential: 'session_expired' });
+  await sending.noteRun('failed');
+  const noted = {
+    ...{ batch_size: '10', wait_step: '2', sending_on_credential: 'session_expired' },
+    ...{ last_run_at: '2027-03-08T05:46:03Z', last_run_result: 'failed' },
+  };
+  expect(await sending.notes()).toEqual(noted);
+  expect(() => phone.kill()).toThrow(Killed);
+  const { store: again } = await openStoreOn(phone);
+  expect(await again.sending.notes()).toEqual(noted);
 });

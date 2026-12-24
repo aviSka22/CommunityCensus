@@ -8,6 +8,7 @@ import { createClient } from '@/network/client';
 import { firstRun, phoneKeys } from '@/storage/expo';
 
 import { readAppInfo } from '../app-info';
+import { gzip } from '../sync/batching';
 
 import { createAuth, type Auth, type AuthState } from './auth';
 
@@ -29,10 +30,12 @@ export const server = createClient({
     installId: () => auth.installId(),
     accessToken: (memberId) => auth.accessToken(memberId),
     renew: (refused) => auth.renew(refused),
+    renewIfDue: (memberId) => auth.renewIfDue(memberId),
   },
   newKey: () => Crypto.randomUUID(),
   // Looked up at each request: the development tools put their own in its place.
   fetch: (...request) => globalThis.fetch(...request),
+  gzip,
 });
 
 export const auth: Auth = createAuth({

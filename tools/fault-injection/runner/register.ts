@@ -10,15 +10,20 @@ const ROOT = join(import.meta.dirname, '../../..');
 
 /** What a phone keeps after a sign-in. */
 export interface PhoneEntry {
-  readonly install_id: string;
   readonly member_id: string;
   readonly device_id: string;
   readonly device_code: string;
   readonly mobile: string;
   readonly access_token: string;
+  readonly access_expires_in: number;
   readonly refresh_token: string;
-  readonly upload_credential: string;
+  /** Null for a member who was signed in on this phone before: it has theirs. */
+  readonly upload_credential: string | null;
+  readonly server_time: string;
 }
+
+/** What happens to a member: by a leader, by somebody else's sign-in, or only by time. */
+export type Change = 'switched_off' | 'frozen' | 'active' | 'session_run_out' | 'session_over';
 
 /** A record as it stands on the phone. */
 export interface OnPhone {
@@ -86,11 +91,10 @@ async function ask<T>(question: Readonly<Record<string, unknown>>): Promise<T> {
 }
 
 export const register = {
-  /** A new member, signed in on a phone of their own. */
-  newPhone: () => ask<PhoneEntry>({ ask: 'phone' }),
-  /** What a leader does from S22, and what only time does. */
-  change: (memberId: string, to: 'switched_off' | 'session_run_out') =>
-    ask<object>({ ask: to, member_id: memberId }),
+  /** Signs a member in on this phone: a new one, or one who is known and signs in again. */
+  signIn: (installId: string, known?: { readonly member_id: string; readonly mobile: string }) =>
+    ask<PhoneEntry>({ ask: 'phone', install_id: installId, ...known }),
+  change: (memberId: string, to: Change) => ask<object>({ ask: to, member_id: memberId }),
   /** Two more versions of the form, both of which have started. The second is withdrawn again. */
   addForms: () => ask<{ in_use: number; withdrawn: number }>({ ask: 'forms' }),
   /**

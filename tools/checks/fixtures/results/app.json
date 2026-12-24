@@ -1,0 +1,41 @@
+{
+ "numFailedTests": 1,
+ "numPassedTests": 2,
+ "numPendingTests": 1,
+ "numTotalTests": 4,
+ "success": false,
+ "testResults": [
+  {
+   "assertionResults": [
+    {
+     "ancestorTitles": [
+      "a group"
+     ],
+     "fullName": "a group is one",
+     "status": "passed",
+     "title": "is one"
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "a value of 1",
+     "status": "passed",
+     "title": "a value of 1"
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "a value of 2",
+     "status": "failed",
+     "title": "a value of 2"
+    },
+    {
+     "ancestorTitles": [],
+     "fullName": "left out",
+     "status": "pending",
+     "title": "left out"
+    }
+   ],
+   "name": "/anywhere/apps/mobile/src/storage/sample.test.ts",
+   "status": "failed"
+  }
+ ]
+}

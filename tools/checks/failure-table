@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Fail when a row of the plan's failure table (master plan, Part 8) has neither a test nor a stage
+# beside it in tools/fault-injection/failure-table.yaml, or when a test named there did not pass.
+#
+#   tools/checks/failure-table <folder>
+#
+# The folder has the reports of one run: run.json (REPORT=<file> tools/fault-injection/run),
+# server.xml (pytest --junitxml <file>) and app.json (npm test -- --json --outputFile <file>).
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PYTHONPATH="$root" exec uv run --project "$root/server" --locked python -m tools.checks.failure_table "$@"

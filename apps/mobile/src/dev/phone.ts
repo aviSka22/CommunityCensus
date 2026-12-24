@@ -5,11 +5,12 @@ import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
 import { FakeLocation } from '@/services/location/testing';
 import type { FakePlaces } from '@/services/places/testing';
+import { gzip } from '@/services/sync/batching';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
 import { nodeFiles, nodeRandom } from '@/storage/node';
 import { PhoneFolder } from '@/storage/node/phone';
-import type { KeyStore } from '@/storage/ports';
+import type { Clock, KeyStore } from '@/storage/ports';
 
 export type Sent = { route: string; repeatKey?: string; body: Record<string, unknown> };
 export type Reply = object | Error;
@@ -19,12 +20,20 @@ export const refusal = (status: number, code: string) =>
 
 /** A phone: its key store and its files outlive the app, and an app can be installed again. */
 export class Phone {
-  readonly disk = new PhoneFolder();
-  readonly keys = this.disk.keys;
+  readonly disk: PhoneFolder;
+  readonly keys: Map<string, string>;
   /** The entries that the key store answers with an error, whatever is asked. */
   silent: RegExp | null = null;
+  /** The entries for which it does not answer at all, until `answerAtLast`. */
+  hanging: RegExp | null = null;
+  readonly #late: (() => void)[] = [];
+  /** Whether anybody has the app before them. The phone can start it in the background too. */
+  isSeen = true;
+  clock: Clock = { now: () => new Date() };
   readonly sent: Sent[] = [];
   replies: Reply[] = [];
+  /** What is answered once the replies are at an end. Without it that is a fault of the test. */
+  otherwise: ((route: string) => Reply) | null = null;
   /** What the households go to. Without one they find no network. */
   census: Pick<FakeServer, 'fetch'> | null = null;
   /** What knows the form, and what the places. Without one there is no network for it. */
@@ -35,14 +44,34 @@ export class Phone {
   server = {} as Client;
   #ids = 0;
 
+  constructor(disk = new PhoneFolder()) {
+    this.disk = disk;
+    this.keys = disk.keys;
+  }
+
+  /** Another phone, whose files and key store hold the same. */
+  twin(): Phone {
+    return new Phone(this.disk.twin());
+  }
+
+  /** What was asked meanwhile is answered now, in the order in which it was asked. */
+  answerAtLast(): void {
+    this.hanging = null;
+    this.#late.splice(0).forEach((answer) => answer());
+  }
+
   #keyStore(): KeyStore {
-    const answering = <T>(name: string, value: () => T) =>
-      this.silent?.test(name) === true
-        ? Promise.reject(new Error('locked'))
-        : Promise.resolve(value());
+    const store = this.disk.keyStore();
+    const answering = <T>(name: string, ask: () => Promise<T>): Promise<T> => {
+      if (this.silent?.test(name) === true) return Promise.reject(new Error('locked'));
+      if (this.hanging?.test(name) !== true) return ask();
+      return new Promise((answer, fail) => {
+        this.#late.push(() => void ask().then(answer, fail));
+      });
+    };
     return {
-      get: (name) => answering(name, () => this.keys.get(name) ?? null),
-      set: (name, value) => answering(name, () => void this.keys.set(name, value)),
+      get: (name) => answering(name, () => store.get(name)),
+      set: (name, value) => answering(name, () => store.set(name, value)),
     };
   }
 
@@ -57,7 +86,9 @@ export class Phone {
         installId: () => auth.installId(),
         accessToken: (memberId) => auth.accessToken(memberId),
         renew: (refused) => auth.renew(refused),
+        renewIfDue: (memberId) => auth.renewIfDue(memberId),
       },
+      gzip,
       fetch: ((...request: Parameters<FakeServer['fetch']>) => {
         const list = /\/v1\/reference\/(\w+)/.exec(String(request[0]))?.[1];
         const asked = list === undefined ? this.census : this.reference[list as 'forms' | 'places'];
@@ -71,7 +102,7 @@ export class Phone {
         }
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };
         this.sent.push({ route, repeatKey, body: { ...body } });
-        const reply = this.replies.shift();
+        const reply = this.replies.shift() ?? this.otherwise?.(route);
         if (reply === undefined) throw new Error(`No reply to ${route}`);
         return reply instanceof Error ? Promise.reject(reply) : (Promise.resolve(reply) as never);
       },
@@ -81,7 +112,7 @@ export class Phone {
       keys: this.#keyStore(),
       firstRun: createFirstRun(files),
       newId: () => `id-${++this.#ids}`,
-      now: () => Date.now(),
+      now: () => this.clock.now().getTime(),
       language: () => 'kn',
       phone: { platform: 'ios', osVersion: '18', model: 'Synthetic One' },
     });
@@ -99,10 +130,11 @@ export class Phone {
     return createLocalStore({
       ...this.disk.parts(),
       keys: this.#keyStore(),
-      clock: { now: () => new Date() },
+      clock: this.clock,
       random: nodeRandom,
       auth,
       app: { build: 1, version: '0.1.0' },
+      isSeen: () => this.isSeen,
     });
   }
 }

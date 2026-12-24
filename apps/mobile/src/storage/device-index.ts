@@ -33,6 +33,8 @@ export interface MemberHere {
 
 export interface DeviceIndex {
   of(memberId: string): MemberHere;
+  /** Every member who has a file on this phone, by ID. */
+  all(): ReadonlyMap<string, MemberHere>;
   /** On the storage when it returns. */
   change(memberId: string, change: (now: MemberHere) => MemberHere): Promise<void>;
   close(): Promise<void>;
@@ -94,6 +96,7 @@ export async function openDeviceIndex(storage: Storage, files: FileSystem): Prom
 
   return {
     of: (memberId) => members.get(memberId) ?? NOTHING,
+    all: () => new Map(members),
     async change(memberId, change) {
       const here = await database.write(async (transaction) => {
         const before = members.get(memberId) ?? NOTHING;

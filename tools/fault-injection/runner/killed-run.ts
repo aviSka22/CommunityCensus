@@ -33,5 +33,6 @@ phone.passed = (what) => {
   if (what === 'answered') phone.folder.fault = beforeStatement;
 };
 say('opened');
-assert.equal((await phone.sync()).ending, 'all_sent');
+const run = await phone.sync();
+assert.equal(run.ending, 'all_sent', JSON.stringify(run));
 say(`done ${statements}`);
