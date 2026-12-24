@@ -152,6 +152,8 @@ export interface CollectionState {
   readonly lastSubCommunity: string | null;
   /** The page was opened from Review, and leads back to it. */
   readonly isChanging: boolean;
+  /** The household is saved, and this is a change of it (S16). What was said to the notice stands. */
+  readonly isOfSaved: boolean;
   readonly trouble: Trouble | null;
   /** The last family did not agree, and nothing about it is stored. */
   readonly isDeclined: boolean;

@@ -99,7 +99,7 @@ export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
       desk.form = { records, draftId, baseRev, definition, headId };
       desk.consentAt = draft.consentAt;
       const { location, onlineCheck } = draft;
-      const visit = { atHome, ...where, location, onlineCheck };
+      const visit = { atHome, ...where, location, onlineCheck, isOfSaved: baseRev > 0 };
       desk.show({ answers, persons, presets }, { definition, ...visit, lastSubCommunity });
       desk.act(null, withHeadOnce(headId, desk.today()));
       const { page, look } = opensAt(draft, definition);

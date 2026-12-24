@@ -154,6 +154,7 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
     passed: [],
     lastSubCommunity: null,
     isChanging: false,
+    isOfSaved: false,
     trouble: TROUBLE[fixture] ?? null,
     isDeclined: false,
     saved: null,
