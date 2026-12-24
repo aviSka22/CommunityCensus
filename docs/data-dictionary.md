@@ -735,7 +735,7 @@ Rights: SELECT, INSERT
 | `member_id` | uuid | no | `member` |
 | `device_id` | uuid | no | `device` |
 | `received_at` | timestamp with time zone | no | |
-| `kind` | text | no | `store_event`: a file did not open. `failed_receipts`: receipts that the phone refused. `trimmed_above_floor`: households that a restore lost and that the phone can no longer send |
+| `kind` | text | no | `store_event`: a file did not open. `failed_receipts`: receipts that the phone refused. `trimmed_above_floor`: households that the phone can no longer send and that a restore may have lost. Which of them the server still holds, the nightly comparison sees |
 | `detail` | jsonb | no | In the same order: `reason` (`key_absent` or `file_unreadable`) with `file_no`; `count`; `record_ids` |
 
 ### `secured_marker`
@@ -794,21 +794,6 @@ Rights: SELECT, INSERT
 | `submissions_ok` | boolean | yes | |
 | `checkpoints_ok` | boolean | yes | |
 | `chain_first_bad` | bigint | yes | The first entry that does not fit the one before it |
-
-### `already_counted_check`
-
-Each time a member asked whether a mobile number is on a household already (S15). The day's limit is counted from these rows, and a repeat is known by its ID. Added only, and pruned.
-
-Rights: SELECT, INSERT
-
-| Column | Type | Empty allowed | Meaning |
-| --- | --- | --- | --- |
-| `id` | uuid | no | Made by the phone for this one question |
-| `member_id` | uuid | no | `member` |
-| `device_id` | uuid | no | `device` |
-| `checked_at` | timestamp with time zone | no | |
-| `number_hash` | text | no | Keyed hash of the number, as `mobile_key` in `otp_code`. Never the number |
-| `counted` | boolean | no | What was answered |
 
 ## What the database itself refuses
 
@@ -1016,7 +1001,7 @@ One row per saved household. Its state changes only through `moves.ts`.
 | `change_not_sent` | integer | no | 1 when a change to it waits to be sent |
 | `hold_reason` | text | yes | The server's code for holding it. Empty again once it is released |
 | `server_status` | text | yes | The server's later word on it: `released`, `returned`, `duplicate`, `withdrawn`, `corrected` or `erased` (S17). One that the build does not know is kept, and asks nothing of anybody. Empty where nothing was said, or the last word was taken back |
-| `trim_at` | text | yes | From when its bytes may go, in the server's time and as the server writes it. It comes with `secured`, and is empty again where the household goes to the server once more (S17) |
+| `trim_at` | text | yes | From when its bytes may go, in the server's time and as the server writes it. It comes with `secured`, and is empty again where the household goes to the server once more. Of a household of which something stands on this phone alone it is when the server is asked for it next, a week on each time (S17) |
 | `server_status_reason` | text | yes | The server's code for why (S17) |
 | `server_status_ledger_no` | integer | yes | The ledger entry that this word comes from. Only a later one takes its place, also where the word was taken back (S17) |
 | `resend_rev` | integer | yes | The revision that the server has lost, until the server has it again: it goes, and not a newer one (S17) |
@@ -1079,7 +1064,7 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `secured_up_to`, `secured_epoch` | Up to which ledger entry, and of which epoch, a verified copy stands off the server's site (S17) |
 | `epoch_floors` | The epochs that verified resend instructions have begun, each with its floor, as JSON: `{"2": 700}`. A receipt of an older epoch counts only where it is at or below the floor of every epoch since (S17, PA-25) |
 | `status_marker` | Up to where in the ledger the later word on the member's households is known, as JSON: `epoch`, `ledger_no` (S17) |
-| `trimmed_above_floor` | The IDs of households that a restore has lost and whose bytes were gone from the phone, as JSON, until they are in an event for the server (S17) |
+| `trimmed_above_floor` | The IDs of trimmed households whose receipts the phone does not believe any more after a restore, at every restore anew, as JSON, until they are in an event for the server (S17) |
 | `min_collect_build`, `min_collect_now` | The lowest build with which a new household may be begun, and whether that holds at once: `true` or `false` (S17, S18) |
 | `held_to_list` | After which household ID the next check-in names those that the server holds because nobody was signed in, 200 at most each time. A sign-in sets it to `0`, which is before all of them. Empty once all were named (S17, PA-51) |
 | `app_left_at`, `last_checkin_at` | When the app last left the front of the phone, and when it last checked in: they say whether a check-in is due (S16, S17) |
@@ -1184,7 +1169,7 @@ The villages and wards that the member has chosen, for the top of the list when 
 | Table | Refuses |
 | --- | --- |
 | `record` | Every delete; a change of `id` or `reference`; a row that replaces another |
-| `revision` | Every change, a row that replaces another, and every delete but one: that of a `secured` household for which there is a permit, once the server's clock, as last heard, has come to `trim_at` (S17) |
+| `revision` | Every change, a row that replaces another, and every delete but one: that of a `secured` household for which there is a permit, once the server's clock, as last heard, has come to `trim_at`, and only where the server has its newest revision and no change of it is open (S17) |
 | `receipt` | Every delete, every change, a row that replaces another |
 | `form_definition` | Every delete |
 | `form_state` | A second row; a `test_group` that is neither 0 nor 1 |

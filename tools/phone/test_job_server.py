@@ -16,7 +16,7 @@ ANSWERED = '{"event": "request", "route": "/v1/signin/otp/request", "status": 20
 def is_good(folder: Path, days: int) -> bool:
     """To a phone that trusts the authority, and whose clock is so many days from the right one."""
     then = int(time.time()) + days * 24 * 60 * 60
-    trusted = ["-CAfile", folder / "authority.pem", "-verify_hostname", "localhost"]
+    trusted = ["-CAfile", str(folder / "authority.pem"), "-verify_hostname", "localhost"]
     done = subprocess.run(
         ["openssl", "verify", "-attime", str(then), *trusted, folder / "certificate.pem"],
         check=False,

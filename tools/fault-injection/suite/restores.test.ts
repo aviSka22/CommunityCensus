@@ -246,7 +246,11 @@ test('two-restores-offline', async (t) => {
   await t.test('what the server has said of a household comes once more', async () => {
     // The restored server holds it again. Somebody releases it, and that entry has a lower number.
     assert.deepEqual(await register.release(held), { released: 1 });
+    // The sign-in is lost too. On the credential alone the phone hears of the restore and no more.
     await hears(shared, [3], {});
+    assert.deepEqual((await releaseOf(shared, held)).heard, [null, null, null]);
+    await shared.signInAs(whoWasThere);
+    await hears(shared, [], {});
     const again = await releaseOf(shared, held);
     assert.ok(Number(again.said[1]) < Number(before.said[1]));
     assert.deepEqual(again.heard, again.said);
@@ -409,6 +413,9 @@ test('nothing is lost after seven restores', async (t) => {
     const all = phone.saved.length;
     await phone.mustHold({ received: all, onServer: all });
   }
+  // Nor any word that the server has said of them, for whoever signs in.
+  await shared.signInAs(whoWasThere);
+  await hears(shared, [], {});
   await shared.mustHold({ received: 6, held: 4, onServer: 10 });
   assert.deepEqual(await register.verify(), { broken_at: null, wrong: [] });
 });

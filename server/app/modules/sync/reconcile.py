@@ -37,6 +37,8 @@ _LONGEST_CHECK_IN = timedelta(minutes=5)
 _BEFORE_ALL = datetime(2000, 1, 1, tzinfo=UTC)
 # So many of a kind are named. Whoever looks needs the first ones, and how many there are.
 _MOST = 1000
+# No phone has let go of so many households. One that says so fills no row with them.
+_MOST_OF_ONE_PHONE = 10_000
 
 _LEDGER = text("SELECT clock_timestamp(), epoch, last_no FROM ledger_head WHERE id = 1")
 _EARLIER_RUNS = text("""
@@ -45,7 +47,9 @@ _EARLIER_RUNS = text("""
            ), 0) AS records_right_up_to,
            max(started_at) FILTER (WHERE phone_differences = '[]') AS phones_right_at,
            max(started_at) AS events_told_at
-    FROM reconciliation_run WHERE result <> 'failed'
+    -- Nor one that the database dated ahead when its clock was wrong: until that day it would hide
+    -- every report and every event.
+    FROM reconciliation_run WHERE result <> 'failed' AND started_at <= clock_timestamp()
 """)
 _TOTALS = text("""
     SELECT (SELECT count(*) FROM submission) AS submissions,
@@ -89,24 +93,32 @@ _PHONES = text("""
                (SELECT coalesce(sum(how_many::bigint), 0)::bigint
                 FROM jsonb_each_text(counts) AS c (state, how_many)
                 WHERE state IN ('received', 'held', 'secured', 'trimmed')) AS receipted,
+               (SELECT count(*) FROM receipt_log r
+                WHERE r.device_id = device_report.device_id) AS issued,
                (markers_in ->> 'ledger_epoch')::int < :epoch AS before_the_restore
         FROM device_report WHERE received_at >= :since
+    ), more AS (
+        -- After some restores every phone names all that it has let go of. So the names are read
+        -- for these phones alone, and once for all files of one.
+        SELECT DISTINCT device_id FROM told WHERE receipted > issued
     ), named AS (
         -- By this run, and by those before it.
         SELECT device_id, gone.id
-        FROM phone_event, jsonb_array_elements_text(detail -> 'record_ids') AS gone (id)
+        FROM more JOIN phone_event USING (device_id),
+            jsonb_array_elements_text(detail -> 'record_ids') AS gone (id)
         WHERE received_at >= :events_since AND kind = 'trimmed_above_floor'
         UNION
-        SELECT CAST(phone ->> 'device_id' AS uuid), gone.id
-        FROM reconciliation_run, jsonb_array_elements(lost_above_floor) AS phone,
+        SELECT device_id, gone.id
+        FROM reconciliation_run, jsonb_array_elements(lost_above_floor) AS phone
+            JOIN more ON device_id = CAST(phone ->> 'device_id' AS uuid),
             jsonb_array_elements_text(phone -> 'record_ids') AS gone (id)
+    ), gone AS (
+        SELECT device_id, count(*) AS lost FROM named
+        WHERE NOT EXISTS (SELECT FROM receipt_log r WHERE r.record_id = CAST(named.id AS uuid))
+        GROUP BY device_id
     ), known AS (
-        SELECT device_id, file_no, ledger_no, receipted, before_the_restore,
-               (SELECT count(*) FROM receipt_log r WHERE r.device_id = told.device_id) AS issued,
-               (SELECT count(*) FROM named
-                WHERE named.device_id = told.device_id AND NOT EXISTS (
-                    SELECT FROM receipt_log r WHERE r.record_id = CAST(named.id AS uuid)
-                )) AS lost,
+        SELECT device_id, file_no, ledger_no, receipted, issued, before_the_restore,
+               coalesce(lost, 0) AS lost,
                EXISTS (
                    SELECT FROM receipt_log r
                    WHERE r.ledger_no = told.ledger_no AND r.device_id = told.device_id
@@ -118,7 +130,7 @@ _PHONES = text("""
                    SELECT FROM resend_instruction i
                    WHERE i.ledger_epoch > told.epoch AND i.floor < told.ledger_no
                ) AS receipt_is_known
-        FROM told
+        FROM told LEFT JOIN gone USING (device_id)
     )
     SELECT device_id, file_no, receipted, issued, lost,
            CASE WHEN NOT receipt_is_known THEN ledger_no END AS unknown_receipt,
@@ -137,13 +149,20 @@ _STORE_EVENTS = text("""
     GROUP BY device_id, kind, detail ->> 'reason'
     ORDER BY device_id, kind, reason LIMIT :most
 """)
+# Every phone, however many there are: what no run has named is a difference in all later nights.
 _LOST_ABOVE_FLOOR = text("""
-    SELECT device_id, array_agg(DISTINCT gone.id ORDER BY gone.id) AS record_ids,
-           count(*) OVER () AS in_all
-    FROM phone_event, jsonb_array_elements_text(detail -> 'record_ids') AS gone (id)
-    WHERE received_at >= :since AND kind = 'trimmed_above_floor'
-        AND NOT EXISTS (SELECT FROM receipt_log r WHERE r.record_id = CAST(gone.id AS uuid))
-    GROUP BY device_id ORDER BY device_id LIMIT :most
+    SELECT device_id, array_agg(id ORDER BY id) AS record_ids, count(*) OVER () AS in_all
+    FROM (
+        SELECT device_id, id, row_number() OVER (PARTITION BY device_id ORDER BY id) AS place
+        FROM (
+            SELECT DISTINCT device_id, gone.id
+            FROM phone_event, jsonb_array_elements_text(detail -> 'record_ids') AS gone (id)
+            WHERE received_at >= :since AND kind = 'trimmed_above_floor' AND NOT EXISTS (
+                SELECT FROM receipt_log r WHERE r.record_id = CAST(gone.id AS uuid)
+            )
+        ) AS named
+    ) AS named
+    WHERE place <= :most GROUP BY device_id ORDER BY device_id
 """)
 _KEEP = text("""
     INSERT INTO reconciliation_run
@@ -233,7 +252,9 @@ def _compare(db: Session, run: ReconciliationRun) -> None:
         since=_look_back(earlier.phones_right_at), events_since=since, epoch=run.ledger_epoch,
     )  # fmt: skip
     run.store_events = _find(db, run, "store_events", _STORE_EVENTS, since=since)
-    run.lost_above_floor = _find(db, run, "phones_with_losses", _LOST_ABOVE_FLOOR, since=since)
+    run.lost_above_floor = _find(
+        db, run, "phones_with_losses", _LOST_ABOVE_FLOOR, since=since, most=_MOST_OF_ONE_PHONE
+    )
 
     right = run.submissions_ok and run.checkpoints_ok and run.chain_ok
     differs = run.device_differences or run.phone_differences
@@ -248,7 +269,7 @@ def _find(
     db: Session, run: ReconciliationRun, name: str, statement: TextClause, **given: object
 ) -> list[Item]:
     """The first ones, and in the totals how many there are."""
-    rows = db.execute(statement, given | {"most": _MOST}).mappings().all()
+    rows = db.execute(statement, {"most": _MOST} | given).mappings().all()
     run.totals[name] = rows[0]["in_all"] if rows else 0
     return [_item(row) for row in rows]
 

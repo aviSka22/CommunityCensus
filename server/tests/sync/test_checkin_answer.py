@@ -308,6 +308,21 @@ def test_an_older_receipt_that_no_restore_took_back_proves_a_loss(sync_world: Sy
     assert behind(sync_world) == (False, [entry])
 
 
+@pytest.mark.parametrize("shown", ["at the floor", "since the restore"])
+def test_a_loss_after_a_restore_that_was_told(sync_world: SyncWorld, shown: str) -> None:
+    """The last entry that a floor has left counts like those above it, which came in this epoch."""
+    phone = sync_world.senders[0]
+    at_the_floor = receipts(phone, 2)[1]
+    sync_world.raise_epoch(floor=2)
+    (since,) = receipts(phone, 1)
+    sync_world.lose_after(1)
+    lost = at_the_floor if shown == "at the floor" else since
+    phone.check_in(trim_due=[lost])
+    said = {name: lost[name] for name in ("ledger_no", "ledger_epoch")}
+    assert tuple(said.values()) == ((3, 2) if lost is since else (2, 1))
+    assert behind(sync_world) == (True, [("system", "household", lost["record_id"], said)])
+
+
 def test_a_receipt_of_an_epoch_that_the_server_has_forgotten(sync_world: SyncWorld) -> None:
     """The copy is from before the last raise, and after its restore nobody has raised the epoch."""
     phone = sync_world.senders[0]

@@ -14,7 +14,8 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
 import psycopg
@@ -28,7 +29,7 @@ from app.core.ops.runs import Run, database_time, write_row
 from app.modules.ledger import append, verify_chain, verify_submissions
 from app.modules.sync import resend
 from app.modules.sync.markers import NoMarkerError
-from app.modules.sync.pause import begin_pause
+from app.modules.sync.pause import begin_pause, is_paused
 from app.modules.sync.receipts import ReceiptSigner, resend_text
 from app.modules.sync.resend import (
     LOSS_FOUND_LATE,
@@ -543,6 +544,56 @@ def test_one_proof_speaks_for_every_loss(sync_world: SyncWorld, copies: Copies) 
     shown_by_a_phone(sync_world, copies, between[-1])
     assert raised(copies, restored_as_it_is(sync_world, copies)).floor == 0
     assert believed(sync_world, given) == []
+
+
+@pytest.mark.parametrize(
+    ("floors", "paused_in", "counts"),
+    [
+        ({}, {1}, True),
+        # Only a floor of 0 tells the phones of a loss that nobody can place.
+        ({2: 0}, {1}, False),
+        ({2: 5}, {1}, True),
+        ({2: 0, 3: 7}, {1}, False),
+        # A pause in the very epoch that such a floor began is a new loss.
+        ({2: 0}, {2}, True),
+        ({2: 0, 3: 7}, {2}, True),
+        ({2: 0, 3: 0}, {1, 2}, False),
+    ],
+)
+def test_until_when_a_pause_in_the_store_counts(
+    copies: Copies, floors: dict[int, int], paused_in: set[int], counts: bool
+) -> None:
+    for epoch, floor in floors.items():
+        signed = copies.signer.resend(ledger_epoch=epoch, floor=floor, issued_at=datetime.now(UTC))
+        kept = resend._Kept(environment="test", reason_code="restored_from_copy", **asdict(signed))
+        copies.store.objects[key_of(epoch)] = kept.model_dump_json().encode()
+    for epoch in paused_in:
+        copies.store.objects[f"resend/test/paused-{epoch}.json"] = b"{}"
+    assert resend._Outside(copies.store, "test", copies.signer).all().knows_of_a_loss is counts
+
+
+def test_a_pause_that_nobody_can_read_counts(sync_world: SyncWorld) -> None:
+    sync_world.without_guards("DELETE FROM config WHERE key = 'markers_paused'")
+    with transaction(sync_world.engine) as db:
+        assert is_paused(db)
+
+
+def test_why_nothing_is_restored_a_second_time(sync_world: SyncWorld, copies: Copies) -> None:
+    """The shortest life in which that loses a household: one copy, its restore without a raise, one
+    household since, and its phone is gone. What the refusal asks for keeps it."""
+    phone = sync_world.senders[0]
+    sends(phone, 1)
+    with whole_copy(sync_world, copies) as copy:
+        nobody_connected(sync_world)
+        put_back(sync_world.database, copy.database)
+        (since,) = sends(phone, 1)
+        said = refused(sync_world, copies, recorded(copies, copy.run))
+        assert "do not restore again: they would be lost" in said
+        assert raised(copies, recorded(copies, copies.make())).floor == 0
+        assert held(sync_world, [since]) == [since]
+        # And this is what it forbids. No copy has the household either.
+        restored(sync_world, copies, copy)
+        assert held(sync_world, [since]) == []
 
 
 def test_a_loss_that_is_proved_after_the_raise(sync_world: SyncWorld, copies: Copies) -> None:

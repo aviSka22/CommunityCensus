@@ -56,27 +56,38 @@ describe('change-not-sent-kept: a household of which something stands on this ph
       'is being changed',
       ({ member, one }) => member.database.write(({ run }) => run(OPENS_A_CHANGE, one)),
     ],
-  ])('%s, and keeps every byte, whenever that began', async (_what, changeIt) => {
-    // Before the server is asked: then it is not asked about this one.
-    const before = await openDue();
-    await changeIt(before);
-    const bytes = await bytesOn(before.member);
-    expect(await before.checkIn(LATER)).toEqual({ asked: [before.other], changed: ['records'] });
-    // And while the request is on its way: the server says that it holds it, and it stays.
-    const meanwhile = await openDue();
-    const { asked } = await meanwhile.checkIn(LATER, { meanwhile: () => changeIt(meanwhile) });
-    expect(asked).toEqual([meanwhile.one, meanwhile.other]);
+  ])(
+    '%s, and keeps every byte though the server has it, whenever that began',
+    async (_what, changeIt) => {
+      // Before the server is asked. It is asked about this one too, because it may have lost it.
+      const before = await openDue();
+      await changeIt(before);
+      const bytes = await bytesOn(before.member);
+      const both = [before.one, before.other];
+      expect(await before.checkIn(LATER)).toEqual({ asked: both, changed: ['records'] });
+      // And while the request is on its way.
+      const meanwhile = await openDue();
+      const { asked } = await meanwhile.checkIn(LATER, { meanwhile: () => changeIt(meanwhile) });
+      expect(asked).toEqual([meanwhile.one, meanwhile.other]);
 
-    for (const { member, one, other } of [before, meanwhile]) {
-      expect(await statesOn(member)).toEqual({ [one]: 'secured', [other]: 'trimmed' });
-      expect((await bytesOn(member)).every((row) => row.record_id === one)).toBe(true);
-    }
-    expect(await bytesOn(before.member)).toEqual(
-      bytes.filter((row) => row.record_id === before.one),
-    );
-  });
+      for (const { member, one, other, checkIn: ask } of [before, meanwhile]) {
+        expect(await statesOn(member)).toEqual({ [one]: 'secured', [other]: 'trimmed' });
+        // From here on the server is asked once a week, and whatever it says, nothing of it goes.
+        expect(await ask(LATER + 7 * DAY - MINUTE)).toEqual({ asked: [], changed: [] });
+        expect(await ask(LATER + 7 * DAY)).toEqual({ asked: [], changed: [] });
+        expect(await ask(LATER + 7 * DAY)).toEqual({ asked: [one], changed: [] });
+        expect(await ask(LATER + 7 * DAY)).toEqual({ asked: [], changed: [] });
+        expect(await statesOn(member)).toEqual({ [one]: 'secured', [other]: 'trimmed' });
+        expect((await bytesOn(member)).every((row) => row.record_id === one)).toBe(true);
+      }
+      expect(await bytesOn(before.member)).toEqual(
+        bytes.filter((row) => row.record_id === before.one),
+      );
+    },
+  );
 
-  it('is the one whose reply was lost before it was changed, and it is never asked about', async () => {
+  /** Its first answer was lost, and it was changed before the next one came. */
+  async function openChangeNotSent() {
     const opened = await openToCheckIn();
     const { store, member, server } = opened;
     const { recordId } = await saveAny(store);
@@ -88,14 +99,59 @@ describe('change-not-sent-kept: a household of which something stands on this ph
     await saveChange(member, recordId);
     await opened.send();
     await opened.hear({ secured: markerFor(server.current, ALL) }, server.keys);
-    const [record] = (await rowsOf(member)).records;
-    expect(record).toMatchObject({ state: 'secured', change_not_sent: 1, received_rev: 1 });
+    const record = async () => (await rowsOf(member)).records[0];
+    expect(await record()).toMatchObject({ state: 'secured', change_not_sent: 1, received_rev: 1 });
     const bytes = await bytesOn(member);
     expect(bytes.map(({ rev }) => rev)).toEqual([1, 2]);
-    for (const after of [7 * DAY, 60 * DAY, 400 * DAY]) {
-      expect(await checkIn(opened, after)).toEqual({ asked: [], changed: [] });
+    await checkIn(opened, 7 * DAY);
+    return { ...opened, recordId, bytes, record };
+  }
+
+  it('is the one whose reply was lost before it was changed: it never goes on the yes of a list', async () => {
+    const opened = await openChangeNotSent();
+    const { member, server, recordId, bytes, record } = opened;
+    const [received = '', newest = ''] = bytes.map(({ hash }) => hash);
+    // The one that the server has, and then a list that would name both of them.
+    for (const [week, hashes] of [[received], [received, newest], [newest, received]].entries()) {
+      const says = hashes.map((payload_hash) => ({ record_id: recordId, payload_hash }));
+      const spoil = (answer: CheckinAnswer) => ({
+        ...answer,
+        held: heldFor(server.current, answer.server_time, says),
+      });
+      const after = LATER + week * 7 * DAY;
+      if (week > 0) expect(await checkIn(opened, after)).toEqual({ asked: [], changed: [] });
+      expect(await checkIn(opened, after, { spoil })).toEqual({ asked: [recordId], changed: [] });
+      expect(await record()).toMatchObject({ state: 'secured', trimmed_at: null });
+      expect(await bytesOn(member)).toEqual(bytes);
     }
+  });
+
+  it('goes again where the server has lost it, and this time with the change', async () => {
+    const opened = await openChangeNotSent();
+    const { member, server, recordId, bytes, record } = opened;
+    server.stored.delete(recordId);
+    // Others have come since, so it gets another number than before.
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1010 });
+    expect(await checkIn(opened, LATER)).toEqual({ asked: [recordId], changed: ['saved'] });
+    expect(await record()).toMatchObject({ state: 'saved', trim_at: null, resend_rev: null });
     expect(await bytesOn(member)).toEqual(bytes);
+
+    await opened.send();
+    const atServer = server.stored.get(recordId);
+    expect([atServer?.rev, atServer?.bytes.toString('hex').toUpperCase()]).toEqual([
+      2,
+      bytes[1]?.bytes,
+    ]);
+    // Nothing of it stands here alone any more, so it goes in its time like any other.
+    const all = { received_rev: 2, latest_rev: 2, change_not_sent: 0 };
+    expect(await record()).toMatchObject({ ...all, state: 'received' });
+    const secured = { secured: markerFor(server.current, ALL + 1) };
+    await opened.hear({ ...secured, server_time: serverTime(LATER) }, server.keys);
+    await checkIn(opened, LATER + 7 * DAY);
+    expect(await checkIn(opened, LATER + 7 * DAY)).toEqual({
+      ...{ asked: [recordId], changed: ['records'] },
+    });
+    expect(await bytesOn(member)).toEqual([]);
   });
 });
 
@@ -186,7 +242,7 @@ describe('what the server does not hold by its own word', () => {
     expect(await bytesOn(member)).toEqual(bytes);
     const { records, receipts } = await rowsOf(member);
     for (const record of records) {
-      expect(record).toMatchObject({ state: 'saved', resend_rev: 1, trim_at: null });
+      expect(record).toMatchObject({ state: 'saved', resend_rev: null, trim_at: null });
     }
     expect(await store.countWaiting()).toBe(2);
     // The server has them after all. It says so with the very receipts that stand here.
@@ -210,6 +266,18 @@ describe('what the server does not hold by its own word', () => {
     expect(await ask(due)).toEqual({ asked: [], changed: [] });
     expect(await statesOn(member)).toMatchObject({ [young]: 'secured' });
     expect(await ask(due)).toEqual({ asked: [young], changed: ['records'] });
+  });
+
+  it('is not what this very answer makes due, though its list names others', async () => {
+    const { member, server, store, ids, send, hear, checkIn: ask } = await openDue();
+    const { recordId: young } = await saveAny(store);
+    await send();
+    const secured = markerFor(server.current, ALL + 1);
+    await hear({ secured, server_time: serverTime(7 * DAY) }, server.keys);
+    // By the time of this answer the young one could go too. The server was not asked about it.
+    expect(await ask(14 * DAY)).toEqual({ asked: ids, changed: ['records'] });
+    expect(await statesOn(member)).toMatchObject({ [young]: 'secured' });
+    expect(await ask(14 * DAY)).toEqual({ asked: [young], changed: ['records'] });
   });
 });
 
@@ -245,6 +313,19 @@ describe('trim-timing: the time', () => {
     // Behind by many years, it holds back nothing either.
     await ask(7 * DAY);
     expect(await ask(LATER)).toEqual({ asked: ids, changed: ['records'] });
+  });
+
+  it('comes only for a household that is Secured, whatever time stands beside another', async () => {
+    const { member, one, other } = await openDue();
+    const due = async () =>
+      (await dueToTrim(member.database, 7, 500)).map(({ record_id: id }) => id);
+    expect(await due()).toEqual([one, other]);
+    for (const state of ['saved', 'received', 'held', 'trimmed']) {
+      await member.database.write(({ run }) =>
+        run('UPDATE record SET state = ? WHERE id = ?', state, one),
+      );
+      expect(await due()).toEqual([other]);
+    }
   });
 
   it('comes for the oldest first, and for no more than the server looks at', async () => {
