@@ -17,6 +17,12 @@ const UPDATE = String.raw`\bUPDATE\s+(OR\s+\w+\s+)?`;
 /** Rows go only from a table that is called by its plain name, so that everybody sees which. */
 const from = (names) => String.raw`/\bDELETE\s+FROM\s+(${names})\b/i`;
 const PLACES = 'place_word|place_alias|place_staging|alias_staging';
+const DROP = String.raw`\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b`;
+/** What the newest change of the phone's file has added. Nobody has saved any of it. */
+const NEWEST = [
+  ...['revision_only_trimmed', 'trim_permit', 'phone_event_out', 'trimmed_at', 'resend_rev'],
+  ...['server_status_reason', 'server_status_ledger_no'],
+].join('|');
 
 const ONE_FILE_EACH = [
   {
@@ -79,6 +85,12 @@ const ONE_FILE_EACH = [
     refused: [String.raw`/\bDROP\s+TRIGGER\s+revision_never_deleted\b/i`],
     message: KEPT,
   },
+  {
+    // A test build takes the newest change of the file back, and its next start makes it (S17).
+    files: ['src/dev/self-check/way-back.ts'],
+    refused: [String.raw`/${DROP}\s+(${NEWEST})\b/i`],
+    message: KEPT,
+  },
 ];
 
 const REMOVED = `draft|${PLACES}|household_key|location_rule|phone_event_out|revision|trim_permit`;
@@ -91,7 +103,7 @@ const REFUSED = [
   String.raw`/\bREPLACE\s+INTO\b(?!\s+(${PLACES})\b)/i`,
   // Any other form of it, such as UPDATE OR REPLACE.
   String.raw`/\bOR\s+REPLACE\b(?!\s+INTO\b)/i`,
-  String.raw`/\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b(?!\s+revision_never_deleted\b)/i`,
+  String.raw`/${DROP}(?!\s+(revision_never_deleted|${NEWEST})\b)/i`,
 ];
 
 const refusing = ({ refused, message }) =>

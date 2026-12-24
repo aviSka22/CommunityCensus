@@ -76,6 +76,13 @@ describe('SQL that would remove or change what was saved', () => {
     expect(refusedAt('src/storage/migrations/0008-next.ts').saved).toEqual(saved);
   });
 
+  it('is refused where a test build takes the newest change back, but for what that change added', () => {
+    const itsGuard = lineWith('DROP TRIGGER revision_only_trimmed');
+    const file = 'src/dev/self-check/way-back.ts';
+    expect(refusedAt(file).saved).toEqual(without(saved, [itsGuard]));
+    expect(refusedAt('src/dev/self-check/structure.ts').saved).toEqual(saved);
+  });
+
   it.each([
     ...['drafts.ts', 'household-keys.ts', 'moves.ts'].map(
       (file) => `services/record-store/${file}`,
