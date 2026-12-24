@@ -78,7 +78,9 @@ _WHO_SENT = text("""
 # A restore takes entries and their receipts with it. So what it took is no difference: not the
 # newest receipt of a phone, when it stood above a floor; not the counts of one that had not heard
 # of the new epoch when it reported; and not the households that it can no longer send, which it
-# has reported by their IDs.
+# has reported by their IDs. A later copy can bring some of these back, and then they are not lost.
+# Its receipts of such entries can have been signed again (``batch.py``): for an epoch that began
+# above the entry, after one that began below it.
 _PHONES = text("""
     WITH told AS (
         SELECT device_id, file_no, highest_receipt_epoch AS epoch, highest_receipt_no AS ledger_no,
@@ -90,13 +92,24 @@ _PHONES = text("""
     ), known AS (
         SELECT device_id, file_no, ledger_no, receipted, before_the_restore,
                (SELECT count(*) FROM receipt_log r WHERE r.device_id = told.device_id) AS issued,
-               (SELECT count(DISTINCT record_id)
-                FROM phone_event e, jsonb_array_elements(e.detail -> 'record_ids') AS record_id
-                WHERE e.device_id = told.device_id AND e.kind = 'trimmed_above_floor') AS lost,
+               (SELECT count(DISTINCT gone.id)
+                FROM phone_event e, jsonb_array_elements_text(e.detail -> 'record_ids') AS gone (id)
+                WHERE e.device_id = told.device_id AND e.kind = 'trimmed_above_floor'
+                    AND NOT EXISTS (
+                        SELECT FROM receipt_log r WHERE r.record_id = CAST(gone.id AS uuid)
+                    )) AS lost,
                EXISTS (
                    SELECT FROM receipt_log r
-                   WHERE r.ledger_no = told.ledger_no AND r.ledger_epoch = told.epoch
-                       AND r.device_id = told.device_id
+                   WHERE r.ledger_no = told.ledger_no AND r.device_id = told.device_id
+                       AND (r.ledger_epoch = told.epoch OR (
+                           EXISTS (
+                               SELECT FROM resend_instruction i
+                               WHERE i.ledger_epoch = told.epoch AND i.floor >= r.ledger_no
+                           ) AND EXISTS (
+                               SELECT FROM resend_instruction i
+                               WHERE i.ledger_epoch > r.ledger_epoch AND i.floor < r.ledger_no
+                           )
+                       ))
                ) OR EXISTS (
                    SELECT FROM resend_instruction i
                    WHERE i.ledger_epoch > told.epoch AND i.floor < told.ledger_no
@@ -121,10 +134,11 @@ _STORE_EVENTS = text("""
     ORDER BY device_id, kind, reason LIMIT :most
 """)
 _LOST_ABOVE_FLOOR = text("""
-    SELECT device_id, array_agg(DISTINCT record_id ORDER BY record_id) AS record_ids,
+    SELECT device_id, array_agg(DISTINCT gone.id ORDER BY gone.id) AS record_ids,
            count(*) OVER () AS in_all
-    FROM phone_event, jsonb_array_elements_text(detail -> 'record_ids') AS lost (record_id)
+    FROM phone_event, jsonb_array_elements_text(detail -> 'record_ids') AS gone (id)
     WHERE received_at >= :since AND kind = 'trimmed_above_floor'
+        AND NOT EXISTS (SELECT FROM receipt_log r WHERE r.record_id = CAST(gone.id AS uuid))
     GROUP BY device_id ORDER BY device_id LIMIT :most
 """)
 _KEEP = text("""

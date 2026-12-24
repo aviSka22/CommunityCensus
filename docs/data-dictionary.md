@@ -48,7 +48,7 @@ The database refuses a row whose bytes do not match `payload_hash`, unless `eras
 
 ### `receipt_log`
 
-The one signed receipt of each submission, as it was sent and is sent again (S08). Added only.
+The one signed receipt of each submission, as it was sent and is sent again (S08; the one exception is in sync-protocol section 5). Added only.
 
 Rights: SELECT, INSERT
 

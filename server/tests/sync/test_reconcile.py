@@ -552,6 +552,68 @@ def test_what_a_restore_left_has_to_be_there(sync_world: SyncWorld) -> None:
     assert found["unknown_receipt"] == of_another["ledger_no"] == 2
 
 
+def test_a_receipt_that_was_signed_again_is_counted_once(sync_world: SyncWorld) -> None:
+    """A copy that ended at entry 2 was restored, and then one that has the third as well."""
+    phone = sync_world.senders[0]
+    records = phone.records(3)
+    phone.answers(*records)
+    sync_world.raise_epoch(floor=2)
+    sync_world.raise_epoch(floor=3)
+    third = phone.answers(records[2])[0]["receipt"]
+    assert (third["ledger_epoch"], third["ledger_no"]) == (3, 3)
+
+    report(phone, third, received=3)
+    run = a_night(sync_world)
+    assert run.result == "balanced"
+    assert [run.totals[name] for name in ("submissions", "receipts", "entries")] == [3, 3, 3]
+    # In epoch 2 the server did not have the third entry, and there was no epoch 4.
+    for never in (2, 4):
+        report(phone, third | {"ledger_epoch": never}, received=3)
+        (found,) = a_night(sync_world).phone_differences
+        assert found["unknown_receipt"] == 3
+
+
+def test_a_receipt_that_nobody_signed_again_is_told(sync_world: SyncWorld) -> None:
+    """Both restores left the entry where it was, so its phone has the receipt of epoch 1."""
+    phone = sync_world.senders[0]
+    third = phone.answers(*phone.records(3))[2]["receipt"]
+    sync_world.raise_epoch(floor=3)
+    sync_world.raise_epoch(floor=3)
+    report(phone, third | {"ledger_epoch": 3}, received=3)
+    (found,) = a_night(sync_world).phone_differences
+    assert found["unknown_receipt"] == 3
+
+
+def test_what_a_later_copy_brought_back_is_not_lost(sync_world: SyncWorld) -> None:
+    """The phone had let go of two households above the floor of the first of two restores. The
+    second one has brought back the older of them."""
+    phone = sync_world.senders[0]
+    records = phone.records(3)
+    third = phone.answers(*records)[2]["receipt"]
+    sync_world.raise_epoch(floor=2)
+    sync_world.raise_epoch(floor=3)
+    gone, brought_back = str(uuid.uuid4()), str(records[2].record_id)
+    phone.check_in(
+        events=[{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",
+                 "detail": {"record_ids": [brought_back, gone]}}],
+    )  # fmt: skip
+
+    def says(**counts: int) -> None:
+        phone.check_in(
+            markers=FIRST_MARKERS | {"ledger_epoch": 3}, counts=NO_RECORDS | counts,
+            highest_receipt={"epoch": 1, "ledger_no": third["ledger_no"]},
+        )  # fmt: skip
+
+    says(received=2, trimmed=2)
+    run = a_night(sync_world)
+    assert run.lost_above_floor == [{"device_id": str(phone.phone.device_id), "record_ids": [gone]}]
+    assert run.result == "balanced"
+    # Counted twice, it would hide that the phone has one receipt more than the server gave.
+    says(received=3, trimmed=2)
+    (found,) = a_night(sync_world).phone_differences
+    assert (found["receipted"], found["issued"], found["lost"]) == (5, 3, 1)
+
+
 # The job and the command
 
 
