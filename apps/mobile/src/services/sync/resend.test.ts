@@ -102,6 +102,47 @@ describe('restore-and-resend', () => {
     expect(await lost()).toEqual([ids[1]]);
   });
 
+  it('takes everything back where the floor is 0: nobody knows which entries the server has lost', async () => {
+    const opened = await openSecured({ count: 2 });
+    const { ids: gone, checkIn: ask, store, member, server, send, hear, status } = opened;
+    await ask(7 * DAY);
+    await ask(7 * DAY + MINUTE);
+    const kept: string[] = [];
+    for (const isSessionOver of [false, true]) {
+      kept.push((await saveAny(store)).recordId);
+      await send({ isSessionOver });
+    }
+    await hear({
+      statuses: [...gone, ...kept].map((id, at) => said(id, 'corrected', 1500 + at)),
+      status_marker: { epoch: 1, ledger_no: 1600 },
+    });
+    const bytes = await bytesOn(member);
+    expect(Object.values(await statesOn(member))).toEqual([
+      ...['trimmed', 'trimmed', 'received', 'held'],
+    ]);
+
+    // Its ledger is there, and may have others under every number. So its marker is good for nothing
+    // that this phone was told before.
+    server.stored.clear();
+    server.epoch = 2;
+    const resend = [instructionFor(server.current, 2, 0)];
+    const all = { resend, secured: markerFor(server.current, ALL, { ledger_epoch: 2 }) };
+    expect(await hear(all, server.keys)).toEqual(['records', 'saved']);
+    expect(Object.values(await statesOn(member))).toEqual([
+      ...['trimmed', 'trimmed', 'saved', 'saved'],
+    ]);
+    expect(await status()).toMatchObject({
+      ...{ trimmed_above_floor: JSON.stringify(gone), epoch_floors: '{"2":0}' },
+      status_marker: '{"epoch":2,"ledger_no":0}',
+    });
+    const { records } = await rowsOf(member);
+    expect(records.map((record) => record['server_status'])).toEqual(Array(4).fill(null));
+    await send();
+    expect([...server.stored.keys()]).toEqual(kept);
+    expect(Object.values(await statesOn(member)).slice(2)).toEqual(['received', 'received']);
+    expect(await bytesOn(member)).toEqual(bytes);
+  });
+
   it('sends the revision that the server had, and never the change that was made since', async () => {
     const { store, member, server, send, hear } = await openToCheckIn();
     const { recordId } = await saveAny(store);
