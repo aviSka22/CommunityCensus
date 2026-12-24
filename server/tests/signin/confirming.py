@@ -4,12 +4,15 @@ import base64
 import hashlib
 import hmac
 import secrets
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
 import httpx2
+import psycopg
+import pytest
 
 from tests.signin.conftest import Phone, Server
 
@@ -89,6 +92,20 @@ class ConfirmingPhone:
     ) -> httpx2.Response:
         """The whole way: a challenge, the proof, the request."""
         return self.send(method, path, body, key=key, headers=self.proof(method, path, body))
+
+
+def wait_for_a_lock(server: Server, waiting: int) -> None:
+    """Until so many requests stand behind a row that another one holds."""
+    with psycopg.connect(server.database.admin, autocommit=True) as admin:
+        for _ in range(500):
+            row = admin.execute(
+                "SELECT count(*) FROM pg_stat_activity"
+                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
+            ).fetchone()
+            if row == (waiting,):
+                return
+            time.sleep(0.02)
+    pytest.fail("nobody came to wait")
 
 
 def confirming_phone(server: Server, mobile: str, phone: Phone | None = None) -> ConfirmingPhone:

@@ -5,8 +5,8 @@ What the guarded routes here do is one row of ``job``, which the tests count.
 
 import base64
 import gzip
+import hmac
 import threading
-import time
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +24,7 @@ from app.core.errors import ApiError
 from app.core.routes import Db, declare, gated_router
 from app.core.stepup import StepUp
 from tests.db.test_refusals import refusal
-from tests.signin.confirming import PROBE, ConfirmingPhone, confirming_phone
+from tests.signin.confirming import PROBE, ConfirmingPhone, confirming_phone, wait_for_a_lock
 from tests.signin.conftest import Server, router
 
 NOTHING = "A fixture of the tests."
@@ -112,6 +112,16 @@ def failures(server: Server) -> list[str]:
     return [reason for _, _, reason in server.audited("stepup.failed")]
 
 
+def named(server: Server) -> list[str | None]:
+    """The challenge that the trail names for each failure."""
+    rows = server.rows(
+        "SELECT subject_type, subject_id FROM audit_event"
+        " WHERE action = 'stepup.failed' ORDER BY id"
+    )
+    assert {kind for kind, subject in rows if subject} <= {"step_up_challenge"}
+    return [None if subject is None else str(subject) for _, subject in rows]
+
+
 def test_a_good_proof_works_once(server: Server, phone: ConfirmingPhone) -> None:
     proof = phone.proof("POST", PATH, BODY)
     assert phone.send("POST", PATH, BODY, headers=proof).json() == {"place": "one"}
@@ -124,6 +134,7 @@ def test_a_good_proof_works_once(server: Server, phone: ConfirmingPhone) -> None
     assert done(server) == ["one"]
     assert results(server) == ["accepted"]
     assert failures(server) == ["step_up_replayed"] * 2
+    assert named(server) == [proof["X-Step-Up-Challenge"]] * 2
 
 
 # The proof is made for POST, PATH and BODY.
@@ -167,6 +178,14 @@ def test_a_proof_fits_one_request_only(
         assert len(done(server)) == 1
 
 
+def test_a_proof_covers_a_long_body_to_its_end(server: Server, phone: ConfirmingPhone) -> None:
+    body = b'{"kind":"' + b"a" * 5000 + b'"}'
+    other = body.replace(b'a"}', b'b"}')
+    proof = phone.proof("POST", PATH, body)
+    assert said(phone.send("POST", PATH, other, headers=proof)) == (403, "step_up_invalid")
+    assert phone.confirm("POST", PATH, body).status_code == 200
+
+
 def test_a_proof_answers_one_challenge_only(server: Server, phone: ConfirmingPhone) -> None:
     first = phone.proof("POST", PATH, BODY)
     other = phone.challenge()["challenge_id"]
@@ -203,6 +222,8 @@ def test_a_challenge_lives_two_minutes(
     assert said(answer) == ((200, None) if code is None else (403, code))
     assert done(server) == (["one"] if code is None else [])
     assert results(server) == ["accepted" if code is None else "expired"]
+    [(age,)] = server.rows("SELECT extract(epoch FROM used_at - created_at) FROM step_up_challenge")
+    assert seconds <= age < seconds + 60
     if code is not None:
         # It does not come to life again when the clock is.
         server.later(60 - seconds)
@@ -249,12 +270,20 @@ def test_what_is_refused_before_the_proof_is_looked_at_uses_nothing_up(
     assert (done(server), results(server), failures(server)) == ([], [None], [])
 
 
+def _with_another_end(proof: str) -> str:
+    return proof[:-4] + ("AAA=" if proof[-4:] != "AAA=" else "AAE=")
+
+
 WRONG_VALUES: dict[str, Callable[[dict[str, str]], dict[str, Any]]] = {
     "no ID": lambda _: {"X-Step-Up-Challenge": "synthetic"},
     "an ID that nobody was given": lambda _: {"X-Step-Up-Challenge": str(uuid.uuid4())},
     "a short proof": lambda _: {"X-Step-Up-Proof": "AAAA"},
     "without its padding": lambda sent: {"X-Step-Up-Proof": sent["X-Step-Up-Proof"][:-1]},
     "with more padding": lambda sent: {"X-Step-Up-Proof": sent["X-Step-Up-Proof"] + "="},
+    "another end": lambda sent: {"X-Step-Up-Proof": _with_another_end(sent["X-Step-Up-Proof"])},
+    "capitals and small letters": lambda sent: {
+        "X-Step-Up-Proof": sent["X-Step-Up-Proof"].swapcase()
+    },
     "beyond ASCII": lambda _: {"X-Step-Up-Proof": b"\xe0\xb2\x85" * 14 + b"=="},
     "the words of the challenge": lambda sent: {"X-Step-Up-Proof": sent["X-Step-Up-Challenge"]},
 }
@@ -272,6 +301,23 @@ def test_a_value_of_another_form_is_refused(
     assert (done(server), failures(server)) == ([], ["step_up_invalid"])
 
 
+def test_the_time_of_a_refusal_does_not_tell_how_much_of_a_proof_was_right(
+    server: Server, phone: ConfirmingPhone, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    compared: list[tuple[bytes, bytes]] = []
+
+    def compare_digest(given: bytes, expected: bytes) -> bool:
+        compared.append((given, expected))
+        return given == expected
+
+    proof = phone.proof("POST", PATH, BODY)
+    monkeypatch.setattr(hmac, "compare_digest", compare_digest)
+    assert phone.send("POST", PATH, BODY, headers=proof).status_code == 200
+    # The whole of both, by the one function that takes as long for every pair.
+    whole = proof["X-Step-Up-Proof"].encode()
+    assert compared == [(whole, whole)]
+
+
 def test_a_challenge_is_for_one_member_on_one_phone(server: Server, phone: ConfirmingPhone) -> None:
     server.member(ANOTHER)
     another = confirming_phone(server, ANOTHER)
@@ -282,8 +328,7 @@ def test_a_challenge_is_for_one_member_on_one_phone(server: Server, phone: Confi
         assert said(another.send("POST", PATH, BODY, headers=proof)) == (403, "step_up_invalid")
     # He cannot use up what is not his, and the trail names no challenge of somebody else.
     assert results(server) == [None]
-    rows = server.rows("SELECT subject_id FROM audit_event WHERE action = 'stepup.failed'")
-    assert rows == [(None,), (None,)]
+    assert named(server) == [None, None]
 
     # Not even on the phone that was asked: this challenge was given to another member on it.
     given = phone.challenge()
@@ -365,20 +410,6 @@ def test_a_secret_that_was_replaced_proves_nothing(server: Server, phone: Confir
     assert phone.confirm("POST", PATH, BODY).status_code == 200
 
 
-def _wait_for_a_lock(server: Server, waiting: int) -> None:
-    """Until so many requests stand behind a row that another one holds."""
-    with psycopg.connect(server.database.admin, autocommit=True) as admin:
-        for _ in range(500):
-            row = admin.execute(
-                "SELECT count(*) FROM pg_stat_activity"
-                " WHERE datname = current_database() AND wait_event_type = 'Lock'"
-            ).fetchone()
-            if row == (waiting,):
-                return
-            time.sleep(0.02)
-    pytest.fail("nobody came to wait")
-
-
 def test_of_two_uses_at_the_same_time_one_works(server: Server, phone: ConfirmingPhone) -> None:
     path = "/v1/test/stop/slow"
     proof = phone.proof("POST", path, BODY)
@@ -386,12 +417,13 @@ def test_of_two_uses_at_the_same_time_one_works(server: Server, phone: Confirmin
         first = threads.submit(phone.send, "POST", path, BODY, headers=proof)
         assert running.wait(10)
         second = threads.submit(phone.send, "POST", path, BODY, headers=proof)
-        _wait_for_a_lock(server, 1)
+        wait_for_a_lock(server, 1)
         go_on.set()
         assert said(first.result()) == (200, None)
         assert said(second.result()) == (403, "step_up_replayed")
     assert (done(server), results(server)) == (["slow"], ["accepted"])
     assert failures(server) == ["step_up_replayed"]
+    assert named(server) == [proof["X-Step-Up-Challenge"]]
 
 
 def test_of_eight_uses_all_at_once_one_works(server: Server, phone: ConfirmingPhone) -> None:
@@ -416,7 +448,7 @@ def test_the_same_request_twice_at_once_has_one_effect_and_one_answer(
         asked = [threads.submit(phone.send, "POST", path, BODY, key=KEY, headers=proof)]
         assert running.wait(10)
         asked.append(threads.submit(phone.send, "POST", path, BODY, key=KEY, headers=proof))
-        _wait_for_a_lock(server, 1)
+        wait_for_a_lock(server, 1)
         go_on.set()
         answers = [one.result() for one in asked]
     assert [said(answer) for answer in answers] == [(200, None)] * 2
@@ -550,6 +582,36 @@ def test_a_secret_a_nonce_and_a_proof_stand_nowhere_else(
     assert places(base64.b64decode(challenge["nonce"])) == {"step_up_challenge"}
     # The stored first answer of the route that gave it, which is pruned after 30 days.
     assert places(challenge["nonce"]) == {"idempotency_key"}
+
+
+def test_the_database_takes_no_challenge_that_cannot_be_right(
+    server: Server, phone: ConfirmingPhone
+) -> None:
+    kept = phone.phone.kept
+    right = {
+        "member_id": f"'{kept['member_id']}'",
+        "device_id": f"'{kept['device_id']}'",
+        "nonce": "sha256('synthetic')",
+        "expires_at": "now() + interval '1 second'",
+    }
+    unknown, check = "23503", "23514"
+    attempts: dict[str, tuple[dict[str, str], str | None]] = {
+        "a good one": ({}, None),
+        "of a member who does not exist": ({"member_id": "gen_random_uuid()"}, unknown),
+        "of a phone that does not exist": ({"device_id": "gen_random_uuid()"}, unknown),
+        "31 bytes": ({"nonce": "substr(sha256('synthetic'), 2)"}, check),
+        "over before it began": ({"expires_at": "now()"}, check),
+    }
+    with psycopg.connect(server.database.app, autocommit=True) as app_login:
+        told = {
+            name: refusal(
+                app_login,
+                f"INSERT INTO step_up_challenge (id, {', '.join(right)})"
+                f" VALUES (gen_random_uuid(), {', '.join((right | wrong).values())})",
+            )
+            for name, (wrong, _) in attempts.items()
+        }
+    assert told == {name: code for name, (_, code) in attempts.items()}
 
 
 def test_the_database_keeps_a_used_challenge_as_it_is(

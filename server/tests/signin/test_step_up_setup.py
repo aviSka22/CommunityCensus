@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+import psycopg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -23,6 +24,7 @@ from tests.signin.confirming import (
     REGISTER,
     ConfirmingPhone,
     confirming_phone,
+    wait_for_a_lock,
 )
 from tests.signin.conftest import Server
 
@@ -98,6 +100,34 @@ def test_a_token_alone_registers_nothing(
     signed_in.phone.sign_in(MOBILE)
     assert signed_in.register().status_code == 200
     assert kept(server) == [signed_in.secret]
+
+
+def test_the_times_are_those_of_the_settings(server: Server, signed_in: ConfirmingPhone) -> None:
+    server.set("step_up_reregister_minutes", 5)
+    server.set("step_up_challenge_seconds", 30)
+    server.later(4 * 60)
+    assert signed_in.register().status_code == 200
+    proof = signed_in.proof("POST", PROBE, b"{}")
+    server.later(31)
+    late = signed_in.send("POST", PROBE, b"{}", headers=proof)
+    assert late.json()["error"]["code"] == "step_up_expired"
+    server.later(60)
+    assert signed_in.register().json()["error"]["code"] == "step_up_reregister_refused"
+
+
+def test_of_two_first_secrets_at_once_the_second_replaces_the_first(
+    server: Server, signed_in: ConfirmingPhone
+) -> None:
+    with psycopg.connect(server.database.admin) as admin, ThreadPoolExecutor(2) as threads:
+        admin.execute("SELECT FROM device FOR NO KEY UPDATE")
+        asked = [threads.submit(signed_in.register) for _ in range(2)]
+        wait_for_a_lock(server, 2)
+        admin.commit()
+        assert [one.result().status_code for one in asked] == [200, 200]
+    assert server.audited("stepup.registered", "stepup.replaced") == [
+        ("stepup.registered", "ok", None),
+        ("stepup.replaced", "ok", None),
+    ]
 
 
 def test_a_clock_that_was_set_back_makes_no_sign_in_new(
@@ -220,8 +250,8 @@ def test_a_phone_gets_twenty_challenges_in_an_hour(server: Server) -> None:
     for _ in range(10):
         phone.challenge()
     server.later(600)
-    for _ in range(10):
-        phone.challenge()
+    for _ in range(10):  # One that was answered counts like the others.
+        assert phone.confirm("POST", PROBE, b"{}").status_code == 200
     until_the_first_is_an_hour_old = (
         "SELECT ceil(extract(epoch FROM min(created_at) + interval '1 hour' - now()))"
         " FROM step_up_challenge"
@@ -235,6 +265,16 @@ def test_a_phone_gets_twenty_challenges_in_an_hour(server: Server) -> None:
     another.challenge()
     server.later(3001)
     phone.challenge()
+
+
+def test_a_new_phone_has_a_limit_of_its_own(server: Server) -> None:
+    server.set("step_up_challenges_per_hour", 1)
+    server.member(MOBILE)
+    phone = confirming_phone(server, MOBILE)
+    phone.challenge()
+    assert phone.send("POST", CHALLENGE).status_code == 429
+    server.later(31)  # Or no second code is sent.
+    confirming_phone(server, MOBILE).challenge()
 
 
 def test_the_limit_is_exact_when_a_phone_asks_all_at_once(
