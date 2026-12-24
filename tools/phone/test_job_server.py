@@ -1,8 +1,9 @@
-"""What a job's log says of the server after a flow has failed."""
+"""The certificate of a job's server, and what its log says after a flow has failed."""
 
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,37 @@ import pytest
 HERE = Path(__file__).parent
 TITLE = "== What the server said last: it writes a line for each question when it has answered it"
 ANSWERED = '{"event": "request", "route": "/v1/signin/otp/request", "status": 202, "ms": 801.6}'
+
+
+def is_good(folder: Path, days: int) -> bool:
+    """To a phone that trusts the authority, and whose clock is so many days from the right one."""
+    then = int(time.time()) + days * 24 * 60 * 60
+    trusted = ["-CAfile", folder / "authority.pem", "-verify_hostname", "localhost"]
+    done = subprocess.run(
+        ["openssl", "verify", "-attime", str(then), *trusted, folder / "certificate.pem"],
+        check=False,
+        capture_output=True,
+    )
+    return done.returncode == 0
+
+
+@pytest.mark.parametrize("which", [[], ["kept"]])
+def test_only_a_date_that_is_years_off_makes_the_certificate_look_wrong(
+    which: list[str], tmp_path: Path
+) -> None:
+    """The jumps of the flow `clock-jump`: a day back, thirty on, and three years back (S16)."""
+    subprocess.run([HERE / "job-server", "authority", tmp_path, *which], check=True)
+    assert [is_good(tmp_path, days) for days in (-1, 0, 30)] == [True, True, True]
+    assert [is_good(tmp_path, days) for days in (-3 * 365, 3 * 365)] == [False, False]
+    # What signs for the authority is gone: nobody makes a second one that the app would trust.
+    assert sorted(file.name for file in tmp_path.iterdir()) == [
+        "authority.pem",
+        "certificate.pem",
+        "keys",
+        "openssl.cnf",
+        "receipt-public.json",
+        "receipt.key",
+    ]
 
 
 def said(folder: Path) -> list[str]:
