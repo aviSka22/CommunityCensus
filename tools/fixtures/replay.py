@@ -39,7 +39,6 @@ SETS = Path(__file__).resolve().parents[2] / "server/tests/fixtures/requests"
 type Request = dict[str, Any]
 
 _VERIFY = "/v1/signin/otp/verify"
-_SIGN_IN_REQUIRED = 401
 _CODE = re.compile(r"\b[0-9]{6}\b")
 _OF_AN_ITEM = ("record_id", "answer", "reason", "original_answer", "hold_reason")
 _HAS_RECEIPT = {"received", "held", "already_held"}
@@ -47,6 +46,10 @@ _CREDENTIAL = text("""
     UPDATE device SET upload_credential_hash = :hash, credential_issued_at = now() WHERE id = :id
 """)
 _STATE = text("UPDATE member SET state = :state WHERE id = :id")
+_SESSION_OVER = text("""
+    UPDATE session SET ended_at = now(), end_reason = 'signed_out'
+    WHERE device_id = :id AND ended_at IS NULL
+""")
 _STORED = text("SELECT payload, payload_hash FROM submission WHERE record_id = :id")
 _COUNT = text("SELECT count(*) FROM submission")
 
@@ -189,9 +192,9 @@ class _Replay:
         phone = self._phones.get(name)
         headers, body = dict(request["headers"]), request["body"]
         if phone is not None:
-            self._switch(phone, on=not _was_switched_off(request["answer"]["body"]))
+            self._bring_about(phone, request["answer"]["body"])
             # What had run out then is no secret of today, which would not be refused.
-            had_run_out = request["answer"]["status"] == _SIGN_IN_REQUIRED
+            had_run_out = _refusal(request["answer"]["body"]) == "sign_in_required"
             given = dict.fromkeys(phone.given, HIDDEN) if had_run_out else phone.given
             if "session" in request["asked_with"]:
                 headers["authorization"] = f"Bearer {given['access_token']}"
@@ -214,11 +217,13 @@ class _Replay:
             phone.given |= {part: said[part] for part in phone.given if said.get(part)}
         return _kind(answer.status_code, said)
 
-    def _switch(self, phone: Phone, *, on: bool) -> None:
+    def _bring_about(self, phone: Phone, answer: Any) -> None:  # noqa: ANN401
         """What nobody asks of the server by a request, and yet changed its answer."""
-        state = "active" if on else "switched_off"
+        state = "switched_off" if _was_switched_off(answer) else "active"
         with transaction(self._app.state.engine) as db:
             db.execute(_STATE, {"id": phone.member_id, "state": state})
+            if _refusal(answer) == "session_expired":
+                db.execute(_SESSION_OVER, {"id": phone.device_id})
 
     def _newest_code(self, mobile: str) -> str:
         code = _CODE.search(self._outbox.newest(mobile) or "")
@@ -247,10 +252,12 @@ def _kind(status: int, body: Any) -> object:  # noqa: ANN401
     return status, [{part: item.get(part) for part in _OF_AN_ITEM} for item in _items(body)]
 
 
+def _refusal(body: Any) -> str | None:  # noqa: ANN401
+    return str(body["error"]["code"]) if isinstance(body, dict) and "error" in body else None
+
+
 def _was_switched_off(body: Any) -> bool:  # noqa: ANN401
-    if isinstance(body, dict) and "error" in body:
-        return bool(body["error"]["code"] == "member_switched_off")
-    return any(
+    return _refusal(body) == "member_switched_off" or any(
         item["answer"] == "held" and item["reason"] == "member_inactive" for item in _items(body)
     )
 

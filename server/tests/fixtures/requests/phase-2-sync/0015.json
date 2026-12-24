@@ -1,0 +1,40 @@
+{
+ "method": "POST",
+ "path": "/v1/sync/batch",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "c4237730-7ea2-4a3b-870f-f2cac6696153",
+  "idempotency-key": "63e216ea-0000-4000-8000-000000000000",
+  "content-encoding": "gzip"
+ },
+ "asked_with": [
+  "session"
+ ],
+ "caller": null,
+ "body": {
+  "items": [
+   {
+    "record_id": "4437fea6-11bf-4d35-94bc-46b51b78cdea",
+    "rev": 1,
+    "payload_hash": "4d14c584647d3c2b8cf51087ecaf01566b94a4a89c849b275c36516f99138bd4",
+    "payload": "eyJhbnN3ZXJzIjp7ImNvbnNlbnRfY29udGFjdCI6Im5vIiwiY29uc2VudF9jb3VudCI6InllcyIsImhlYWRfbmFtZSI6IuCyjuCyuOCzjS4g4LKu4LK54LOH4LK2IiwiaG91c2Vfb3duZXJzaGlwIjoib3duIiwiaG91c2VfdHlwZSI6InNlbWlfcHVjY2EiLCJpbmNvbWVfYmFuZCI6InVwdG9fNTAwMDAiLCJsYW5kIjpudWxsLCJtb2JpbGUiOiIwOTE2NjIxNjk2IiwicmF0aW9uX2NhcmQiOiJhbnR5b2RheWEiLCJzdWJfY29tbXVuaXR5Ijoic2MwOCJ9LCJhcHAiOnsiYnVpbGQiOjEsInZlcnNpb24iOiIwLjEuMCJ9LCJhdF9ob21lIjoibm8iLCJjb25zZW50Ijp7ImF0IjoiMjAyNi0xMi0yNFQwOTo0Njo0MloiLCJub3RpY2VfdmVyc2lvbiI6MX0sImRldmljZV9pZCI6ImM1ZmI5YWRhLWQ0MjAtNDhiNC1hMmQ5LWRkNmJiZjIyMWNiMSIsImZsYWdzIjpbXSwiZm9ybV92ZXJzaW9uIjoxLCJmb3JtYXQiOjEsImxvY2F0aW9uIjp7InJlYXNvbiI6Im1ldF9lbHNld2hlcmUifSwibWVtYmVyX2lkIjoiMjJmZTg0ZDItNDIxNC00MDA2LWFmNDAtM2U5Y2U0N2Y1M2VlIiwicGVyc29ucyI6W10sInBsYWNlIjp7ImRpc3RyaWN0X2lkIjoiNTNjMjVlNTktZjVmMi00OTU2LWE0ZjAtZGEwYTNjYmZiYjQzIiwiaG9ibGlfaWQiOiI5MTU5ZTZlNS01MWU1LTQzNzgtYmE4YS01MjE2ZTA5ZDMwMWYiLCJ0YWx1a19pZCI6ImE0MWEyMzYxLTBjYzMtNGIzOS1hNzY5LTc2NDY2ZjkwY2YxNSIsInZpbGxhZ2VfaWQiOiJjM2YwZGM0Ni0xNjc2LTRmNmYtYjFhYS04ZGU1NzAwNzU1ZjAifSwicmVjb3JkX2lkIjoiNDQzN2ZlYTYtMTFiZi00ZDM1LTk0YmMtNDZiNTFiNzhjZGVhIiwicmVmZXJlbmNlIjoiMllYVy0wMDAzIiwicmV2IjoxLCJzYXZlZF9hdCI6IjIwMjYtMTItMjRUMDk6NDY6NDJaIn0="
+   }
+  ]
+ },
+ "answer": {
+  "status": 403,
+  "body": {
+   "error": {
+    "code": "member_switched_off",
+    "message": {
+     "kn": "ನಿಮ್ಮ ಪ್ರವೇಶವನ್ನು ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ನಾಯಕರೊಂದಿಗೆ ಮಾತನಾಡಿ.",
+     "en": "Your access is paused. Please talk to your leader."
+    },
+    "request_id": "4aca070165d948c19eb08fc8580894e9"
+   }
+  }
+ }
+}
