@@ -1,16 +1,13 @@
 /** @jest-environment node */
 import type { Cursor } from '@/services/record-store/entries';
-import type { RecordStore } from '@/services/record-store/store';
-import { ANNA, chance, finalOf, openStoreOn, PLACE } from '@/services/record-store/testing';
-import type { OpenMember } from '@/storage/member-files';
+import { ANNA, chance, openStoreOn } from '@/services/record-store/testing';
 import { STEPS } from '@/storage/migrations/steps';
 import { PhoneFolder } from '@/storage/node/phone';
-import type { Value } from '@/storage/ports';
 
 import { CHIPS, type Chip } from './member-word';
 import { createEntriesRead, PAGE, type EntriesRead } from './read';
+import { become, begin, putMixed, save } from './testing';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const NONE = { keptWaiting: () => 0, othersWaiting: () => 0 };
 const START = Date.parse('2027-03-01T04:00:00Z');
 
@@ -21,35 +18,6 @@ async function openedPhone() {
   const { member, store } = await openStoreOn(phone, ANNA, STEPS, { now: () => time.now });
   const later = (ms: number) => (time.now = new Date(time.now.getTime() + ms));
   return { phone, time, later, member, store, read: createEntriesRead(store, NONE) };
-}
-
-async function begin(store: RecordStore, name?: string): Promise<string> {
-  const { recordId } = await store.createDraft(1, 'meeting');
-  await store.putProgress(recordId, { atHome: 'yes' });
-  await store.putPlace(recordId, PLACE);
-  if (name !== undefined) await store.putAnswer(recordId, null, 'head_name', name);
-  return recordId;
-}
-async function save(store: RecordStore, name = 'Anjali'): Promise<string> {
-  const draftId = await begin(store, name);
-  await store.save(draftId, finalOf({ head_name: name }));
-  return draftId;
-}
-
-/** What S16 and S17 write down of a household. The moves that lead there are theirs to prove. */
-async function become(
-  { database }: OpenMember,
-  recordId: string,
-  columns: Readonly<Record<string, Value>>,
-): Promise<void> {
-  const set = Object.keys(columns).map((name) => `${name} = ?`);
-  await database.write((transaction) =>
-    transaction.run(
-      `UPDATE record SET ${set.join(', ')} WHERE id = ?`,
-      ...Object.values(columns),
-      recordId,
-    ),
-  );
 }
 
 /** Every page to the end of the list, one after the other. */
@@ -67,27 +35,7 @@ async function pagesOf(read: EntriesRead, chip: Chip | null) {
 /** The fixture `entries-mixed` of stage S18. */
 async function mixed() {
   const app = await openedPhone();
-  const { store, member, later } = app;
-  const ids: Record<string, string> = {};
-  ids['draft, 8 days old'] = await begin(store, 'Old');
-  later(8 * DAY_MS);
-  const kinds: readonly (readonly [string, Readonly<Record<string, Value>>])[] = [
-    ...[1, 2, 3].map((one) => [`saved ${one}`, {}] as const),
-    ...[1, 2, 3, 4].map((one) => [`received ${one}`, { state: 'received' }] as const),
-    ['held', { state: 'held', hold_reason: 'no_live_sign_in' }],
-    ['secured, held before', { state: 'secured', hold_reason: 'not_bound_phone' }],
-    ['stuck', { stuck: 1 }],
-    ['change not sent', { state: 'received', change_not_sent: 1 }],
-    ...[1, 2].map((one) => [`trimmed ${one}`, { state: 'trimmed' }] as const),
-  ];
-  for (const [name, columns] of kinds) {
-    later(60_000);
-    const id = await save(store, name);
-    ids[name] = id;
-    if (Object.keys(columns).length > 0) await become(member, id, columns);
-  }
-  later(60_000);
-  ids['draft'] = await begin(store);
+  const ids = await putMixed(app);
   const names = new Map(Object.entries(ids).map(([name, id]) => [id, name]));
   return { ...app, ids, nameOf: (id: string) => names.get(id) };
 }

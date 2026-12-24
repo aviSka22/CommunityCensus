@@ -58,7 +58,8 @@ export async function readRecord(
   const flags = flagsOf(row);
   const isErased = flags.server_status === 'erased';
   // Nothing of a family that was erased is shown, also while its bytes still wait to be trimmed.
-  const content = isErased ? null : await records.readContent(id);
+  const isSummary = isErased || row.state === 'trimmed';
+  const content = isSummary ? null : await records.readContent(id);
   const place = await places.get(row.villageId).catch(() => null);
 
   function said(): OpenedRecord['said'] {

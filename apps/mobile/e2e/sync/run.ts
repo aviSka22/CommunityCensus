@@ -1,5 +1,6 @@
 /**
- * The flows of the sending (S09, tier 2) on a running phone, against the server of the job:
+ * The flows of the sending (S09, tier 2), and what Home counts of it (S18), on a running phone
+ * against the server of the job:
  *
  *   node e2e/sync/run.ts <application id> <server folder> <folder> [--iphone <name>] [flow ...]
  *
@@ -21,6 +22,7 @@ import { tap, tapAndKill } from '../form/phone.ts';
 import type { Spot } from '../form/said.ts';
 
 import { fateOf, mustAccountFor, mustAllBeSent, type Both, type Fate } from './holdings.ts';
+import { changeTheNewest, counts, save } from './home-count.ts';
 import { android, headStart, iPhone, syncNow, withApp, type App, type Phone } from './phone.ts';
 import { startRelayThread } from './relay-thread.ts';
 import { AT_ONCE, type Relay } from './relay.ts';
@@ -50,6 +52,8 @@ const PATIENCE_MS = setting('SYNC_PATIENCE_MS', 60_000);
 
 /** What the self-check screen enters at a time, and what one request holds. */
 const TWENTY = 20;
+/** What a member saves by hand to see Home count it. */
+const THREE = 3;
 /** So many wait at least before a kill, so that the sending does not end by itself before it. */
 const FEWEST_WAITING = TWENTY * 2;
 const STOCK = TWENTY * 5;
@@ -261,11 +265,39 @@ const networkLost: Check = (run) =>
     ].join(' ');
   });
 
+/** Home says the same as the database of the phone at four points: 4 of 4 (S18). */
+const homeCount: Check = async (run) => {
+  await loseNetwork(run);
+  run.maestro([...save(THREE), counts(THREE, 0)]);
+  run.entered = THREE;
+  run.phone.end(run.appId);
+  run.maestro([holds(THREE, 0), counts(THREE, 0)]);
+  run.maestro([changeTheNewest, counts(THREE, 0)]);
+  await run.relay.open(AT_ONCE);
+  run.phone.network(true);
+  run.maestro([flow('sync-now')]);
+  const sent = async () => (await run.server.holds()).stored - run.before;
+  await until('all three are on the server', async () => (await sent()) >= THREE);
+  await run.relay.quiet(SENT_MS);
+  run.maestro([counts(0, THREE)]);
+  const { held, problems } = await run.server.holds();
+  if ((await sent()) !== THREE || held > 0 || problems.length > 0) {
+    throw new Error(`the server: ${await sent()} stored, ${held} held; ${problems.join('; ')}`);
+  }
+  return [
+    `what Home counts is what the database holds after ${THREE} saves without a network, a restart,`,
+    `a change and a sync: 4 of 4; the server holds each of the ${THREE} once`,
+  ].join(' ');
+};
+
 const CHECKS: Readonly<Record<string, Check>> = {
   'phase1-end-to-end': endToEnd,
   'kill-during-upload': killDuringUpload,
   'network-lost-during-upload': networkLost,
+  'home-count': homeCount,
 };
+/** They count from nothing. */
+const ON_A_NEW_PHONE = ['phase1-end-to-end', 'home-count'];
 /** The others go over adb. */
 const ON_IPHONE = ['phase1-end-to-end'];
 
@@ -321,7 +353,7 @@ async function main(): Promise<number> {
       const began = Date.now();
       const took = () => `${Math.round((Date.now() - began) / 1000)} s`;
       try {
-        if (!isInOrder || name === 'phase1-end-to-end') await signIn(run);
+        if (!isInOrder || ON_A_NEW_PHONE.includes(name)) await signIn(run);
         isInOrder = false;
         report(`- ${name}: ${await CHECKS[name]?.(run)} (${took()})`);
         isInOrder = true;

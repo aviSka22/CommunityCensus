@@ -5,22 +5,29 @@
 export const MARKS = ['add_household', 'step', 'save'] as const;
 export type Mark = (typeof MARKS)[number];
 
-export interface Timing {
+export interface Timing<Name extends string = Mark> {
   /** At the tap. */
-  begin(mark: Mark): void;
+  begin(mark: Name): void;
   /** What was begun is on the screen now. */
   drawn(): void;
   /** What was begun led nowhere. */
   forget(): void;
-  taken(): Readonly<Record<Mark, readonly number[]>>;
+  taken(): Readonly<Record<Name, readonly number[]>>;
 }
 
 /** Enough for a median, and no more. */
 const KEPT = 100;
 
-export function createTiming(now: () => number): Timing {
-  const taken: Record<Mark, number[]> = { add_household: [], step: [], save: [] };
-  let begun: { readonly mark: Mark; readonly at: number } | null = null;
+/** Of other things than these three, by the names that they are given. */
+export function timingOf<Name extends string>(
+  names: readonly Name[],
+  now: () => number,
+): Timing<Name> {
+  const taken = Object.fromEntries(names.map((name) => [name, []])) as unknown as Record<
+    Name,
+    number[]
+  >;
+  let begun: { readonly mark: Name; readonly at: number } | null = null;
   return {
     begin(mark) {
       begun = { mark, at: now() };
@@ -37,6 +44,7 @@ export function createTiming(now: () => number): Timing {
     taken: () => taken,
   };
 }
+export const createTiming = (now: () => number): Timing => timingOf(MARKS, now);
 
 export function median(taken: readonly number[]): number | null {
   const sorted = [...taken].sort((a, b) => a - b);

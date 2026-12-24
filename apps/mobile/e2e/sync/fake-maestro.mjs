@@ -3,13 +3,23 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { change, enter, install, phone, send, told } from './fake-phone.mjs';
+import { change, enter, fault, install, phone, send, told } from './fake-phone.mjs';
 
 const words = process.argv.slice(2);
 const given = Object.fromEntries(
   words.flatMap((word, at) => (words[at - 1] === '--env' ? [word.split('=')] : [])),
 );
 const steps = JSON.parse(readFileSync(words.at(-1), 'utf8').split('\n---\n')[1]);
+
+const holds = async ({ ALL, WAITING, RECEIVED }) => {
+  await send();
+  const { saved, received } = phone();
+  return (
+    `${saved.length}` === WAITING &&
+    `${received.length}` === RECEIVED &&
+    `${saved.length + received.length}` === ALL
+  );
+};
 
 /** Whether the flow finds what it looks for. */
 const FLOWS = {
@@ -31,15 +41,14 @@ const FLOWS = {
     enter();
     return phone().offline || 'FAKE_IPHONE' in process.env;
   },
-  holds: async ({ ALL, WAITING, RECEIVED }) => {
-    await send();
-    const { saved, received } = phone();
-    return (
-      `${saved.length}` === WAITING &&
-      `${received.length}` === RECEIVED &&
-      `${saved.length + received.length}` === ALL
-    );
+  holds,
+  filled: () => true,
+  save: ({ COUNT }) => {
+    enter(1);
+    return `${phone().saved.length}` === COUNT;
   },
+  'change-saved': () => fault !== 'offers no change' && phone().saved.length > 0,
+  counts: async (given) => (await holds(given)) && fault !== 'Home counts one too few',
   'sync-now': async () => {
     await send();
     return !phone().offline;

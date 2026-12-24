@@ -53,10 +53,10 @@ Each has a stated purpose, works in both languages, both themes and every text s
 | --- | --- |
 | Structure | The app's mark with its name (a placeholder until D17; it does not grow with the text), screen scaffold (safe areas, keyboard, sticky main action, slots for the offline strip and the practice banner), top bar, tab bar, step header, card, list row, bottom sheet, dialog |
 | Actions | Main button, secondary button, text button, warning button, risky-action sheet (reason, what will change, step-up proof) |
-| Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
+| Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks, the four state chips of My entries (icon, word and number; a second tap shows all again) |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time |
-| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (records one above the other, differences marked) |
+| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary (a household in a list; it opens as a whole), stacked record comparison (records one above the other, differences marked) |
 | People | Photo or initials |
 | Map | District and taluk shapes, legend with patterns |
 

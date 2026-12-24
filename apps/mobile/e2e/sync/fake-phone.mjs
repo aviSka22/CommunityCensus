@@ -32,12 +32,12 @@ export function change(how) {
 
 /** With its key store cleared, in which an iPhone also has the authorities that it was given. */
 export const install = () => change(() => ({ ...FRESH, isCleared: true }));
-export const enter = () =>
+export const enter = (many = BATCH) =>
   change(({ made, saved, starts, member }) => ({
-    made: made + BATCH,
+    made: made + many,
     saved: [
       ...saved,
-      ...Array.from({ length: BATCH }, (_, at) => `${member}-${starts}-${made + at}`),
+      ...Array.from({ length: many }, (_, at) => `${member}-${starts}-${made + at}`),
     ],
   }));
 

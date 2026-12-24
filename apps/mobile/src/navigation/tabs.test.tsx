@@ -181,8 +181,13 @@ describe('a page that later stages fill', () => {
   });
 });
 
-it('a household that is over leads Home, also from My entries', async () => {
+it('a household that is over leads back to the tab that it was begun from', async () => {
   const app = await open('/entries');
+  await press('add-household');
+  await act(() => router.back());
+  expect(app.getPathname()).toBe('/entries');
+  await act(() => router.back());
+  expect(app.getPathname()).toBe('/');
   await press('add-household');
   await act(() => router.back());
   expect(app.getPathname()).toBe('/');

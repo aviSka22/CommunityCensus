@@ -24,6 +24,7 @@ interface World {
   readonly open: readonly number[];
   readonly taken: Readonly<Record<Mark, readonly number[]>>;
   readonly preview: readonly number[];
+  readonly pages: Readonly<Record<'entries' | 'record', readonly number[]>>;
   readonly byState: Readonly<Record<SavedRecord['state'], number>>;
   readonly looked: number;
   readonly wrong: number;
@@ -53,6 +54,7 @@ const ONE: World = {
   taken: { add_household: [310], step: [90, 70], save: [60, 40, 50] },
   // The middle one counts, not a slow one.
   preview: [30, 10, 9000, 20],
+  pages: { entries: [420, 380], record: [150] },
   byState: { saved: 1, received: 13, held: 2, secured: 3, trimmed: 4 },
   looked: 24,
   wrong: 0,
@@ -77,6 +79,7 @@ const ANOTHER: World = {
   open: [],
   taken: { add_household: [], step: [120], save: [80, 90] },
   preview: [],
+  pages: { entries: [], record: [640] },
   byState: { saved: 5, received: 6, held: 7, secured: 8, trimmed: 9 },
   looked: 35,
   wrong: 1,
@@ -107,6 +110,10 @@ jest.mock('@/services/app-info', () => ({
 }));
 jest.mock('@/dev/form-preview/step-timing', () => ({
   stepTiming: { taken: () => ({ step: mockWorld.preview }) },
+}));
+jest.mock('@/services/entries/page-timing', () => ({
+  TIMED_PAGES: ['entries', 'record'],
+  pageTiming: { taken: () => mockWorld.pages },
 }));
 jest.mock('@/services/app-open', () => ({ appOpen: { taken: () => mockWorld.open } }));
 jest.mock('@/services/auth', () => ({
@@ -250,6 +257,8 @@ describe('the self-check screen', () => {
       'timings-add_household': '310 ms (1)',
       'timings-step': '80 ms (2)',
       'timings-save': '50 ms (3)',
+      'timings-entries': '400 ms (2)',
+      'timings-record': '150 ms (1)',
       'timings-preview_step': '25 ms (4)',
       'records-all': '23',
       'records-saved': '1',
@@ -372,8 +381,8 @@ describe('the self-check screen', () => {
       expect(headings).toEqual(TITLES.map((key) => translate(cell.language, `self_check.${key}`)));
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
-        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-search', 'do-send'],
-        'do-search-places',
+        ...['open-gallery', 'do-measure-form', 'do-measure-pages', 'do-enter-households'],
+        ...['do-fill-phone', 'do-search', 'do-send', 'do-search-places'],
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);

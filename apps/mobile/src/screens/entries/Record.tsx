@@ -25,6 +25,7 @@ import {
   type BegunChange,
   type OpenedRecord,
 } from '@/services/entries/my-entries';
+import { pageTiming } from '@/services/entries/page-timing';
 import { useOffline } from '@/services/network-state';
 import { placeLine } from '@/services/places/place';
 import { useSyncStatus } from '@/services/sending';
@@ -47,6 +48,12 @@ export function RecordScreen() {
   const flow = useFlow();
   const isInFront = useIsFocused();
   const { readAgain, ...record } = useRecord(id, isInFront);
+  const read = record.state === 'ready' ? record.read : null;
+  useEffect(() => {
+    if (read === null) return;
+    const frame = requestAnimationFrame(() => pageTiming.drawn());
+    return () => cancelAnimationFrame(frame);
+  }, [read]);
   const [doing, setDoing] = useState<Doing>(null);
   const [trouble, setTrouble] = useState<RecordTrouble | null>(null);
   // Whoever has gone elsewhere, while a request was waited for, is not led into a form.

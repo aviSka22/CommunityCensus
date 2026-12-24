@@ -1,6 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 
 import { TabBar, type Tab } from '@/design-system/components/structure/TabBar';
+import { pageTiming } from '@/services/entries/page-timing';
 
 export type TabId = 'home' | 'entries' | 'news';
 
@@ -35,7 +36,9 @@ export function AppTabs({ selected }: { readonly selected: TabId }) {
       selected={selected}
       onSelect={(chosen) => {
         const tab = TABS.find(({ id }) => id === chosen);
-        if (tab !== undefined) router.navigate(tab.href);
+        if (tab === undefined) return;
+        if (tab.id === 'entries') pageTiming.begin('entries');
+        router.navigate(tab.href);
       }}
     />
   );

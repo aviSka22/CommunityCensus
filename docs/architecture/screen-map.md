@@ -63,7 +63,7 @@ Home names the member and no family. Its line on the sending reads sending now, 
 | Review (every answer in groups, each line opening its question and leading back) | All | Who is answering | W | S12 |
 | Saved (thank you, own count, reference) | All | Review | W | S12 |
 | Possible duplicate | All | Household questions; Review | W | S15 |
-| Resume draft (every unfinished household, the newest first, with Resume and Discard; main button Start new) | All | Add household with a draft open; My entries | W | S13 |
+| Resume draft (every unfinished household, the newest first, with Resume and Discard; main button Start new. The change of a saved one is resumed here, and given up on its own page) | All | Add household with a draft open | W | S13 |
 | + Little space left (a bottom sheet with one button, Continue; it never stops a form) | All | Add household, from Home or Saved | W | S07 |
 
 The pages up to Saved are one route, with Resume draft and the page for the village of a family that declined, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts five steps: the meeting place and the notice are the first, the added questions stand in the third, and who is answering in the fourth.
@@ -72,10 +72,10 @@ The pages up to Saved are one route, with Resume draft and the page for the vill
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| List, with four fixed state chips | All | Tab | W | S18 |
-| Record view (asks for an unlock first, PA-36) | All | List | W: a record still on the phone shows in full; a trimmed record shows the summary the phone keeps | S18 |
+| List, with four fixed state chips (a draft opens the form, a saved household its page. At the end, under a heading of their own, stand those that only the server has: reference, village, date and status, with the time at which it was asked; no page opens for them) | All | Tab; Home's line for what needs attention, narrowed to it | W; those that only the server has: L, and N until they were fetched | S18 |
+| Record view (asks for an unlock first, PA-36. Change, while the server has not the household, opens Review over it and leads back; while a change is open, Go on and Give up stand there) | All | List | W: a record still on the phone shows in full; a trimmed record shows the summary the phone keeps | S18 |
 | Correction request | All | Record view | N | S38 |
-| Held or returned record (a held one reads "Sent, with your leader", PA-34) | All | List; Home needs-attention line for a returned one | W | S18; reasons in S38 |
+| Held or returned record: the same page, which says why and what to do (a held one reads "Sent, with your leader", PA-34) | All | List; Home needs-attention line for a returned one | W | S18; reasons in S38 |
 
 ## Announcements
 

@@ -1,4 +1,5 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 
 import { AppText } from '@/design-system/base/AppText';
 import { MainButton } from '@/design-system/components/actions/buttons';
@@ -14,6 +15,7 @@ import { useAddHousehold, type TooOld } from '@/screens/collection/LowSpace';
 import { useFlow } from '@/services/collection';
 import { CHIPS, type Chip, type Read } from '@/services/entries';
 import { useEntryList, type EntryLine, type EntryList } from '@/services/entries/my-entries';
+import { pageTiming } from '@/services/entries/page-timing';
 import { useOffline } from '@/services/network-state';
 import { ownEntries, useOwnEntries, type OwnEntriesState } from '@/services/own-entries';
 import { useSyncStatus } from '@/services/sending';
@@ -32,6 +34,12 @@ export function EntriesScreen() {
   const { chip: asked } = useLocalSearchParams<{ chip?: string }>();
   const chip = CHIPS.find((one) => one === asked) ?? null;
   const { readAgain, more, ...list } = useEntryList(chip, isInFront);
+  const read = list.state === 'ready' ? list.read : null;
+  useEffect(() => {
+    if (read === null) return;
+    const frame = requestAnimationFrame(() => pageTiming.drawn());
+    return () => cancelAnimationFrame(frame);
+  }, [read]);
   /** The form lies over this page, and leads back to it. */
   const openForm = () => router.push({ pathname: '/household', params: { over: 'entries' } });
   const { add, sheet, tooOld } = useAddHousehold(() => {
@@ -51,7 +59,10 @@ export function EntriesScreen() {
         onOpen={({ id, kind, isChange }) => {
           // What is saved is opened on its page, which asks for an unlock (PA-36). So is a change
           // of it: there it can be gone on with, or given up.
-          if (kind === 'saved' || isChange) return router.push(`/record/${id}`);
+          if (kind === 'saved' || isChange) {
+            pageTiming.begin('record');
+            return router.push(`/record/${id}`);
+          }
           void flow.resume(id);
           openForm();
         }}

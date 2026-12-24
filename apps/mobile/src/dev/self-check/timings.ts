@@ -2,10 +2,12 @@ import { stepTiming } from '@/dev/form-preview/step-timing';
 import { appOpen } from '@/services/app-open';
 import { MARKS, median, type Mark } from '@/services/collection';
 import { appForm } from '@/services/collection/app-form';
+import { pageTiming, TIMED_PAGES } from '@/services/entries/page-timing';
 
 import { tellDriver } from '../to-driver';
 
 import { measureForm } from './measure-form';
+import { measurePages } from './measure-pages';
 import type { Section } from './sections';
 
 /** Of each, the newest that count. */
@@ -21,11 +23,11 @@ const timeOf = (taken: readonly number[]): string => {
 export const timingForLog = (taken: Readonly<Record<Mark, readonly number[]>>) =>
   MARKS.map((mark) => `timing ${mark} ${taken[mark].length} ${median(taken[mark]) ?? '-'}`);
 
-/** How long five things take on this phone, and in brackets how often each was timed. */
+/** How long seven things take on this phone, and in brackets how often each was timed. */
 export const timingsSection: Section = {
   id: 'timings',
   title: 'self_check.timings',
-  actions: [measureForm],
+  actions: [measureForm, measurePages],
 
   lines() {
     const taken = appForm.timing.taken();
@@ -36,6 +38,12 @@ export const timingsSection: Section = {
         id: mark,
         words: `self_check.time_${mark}` as const,
         value: timeOf(taken[mark]),
+        ok: null,
+      })),
+      ...TIMED_PAGES.map((page) => ({
+        id: page,
+        words: `self_check.time_${page}` as const,
+        value: timeOf(pageTiming.taken()[page]),
         ok: null,
       })),
       {

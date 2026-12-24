@@ -172,7 +172,7 @@ describe('Home and Sync details', () => {
     await settle();
     // Nothing is in the new file yet, and yet this is no phone without a family.
     expect(own()).toHaveTextContent(`${THANKS} 2 families.`);
-    expect(waits()).toHaveTextContent('2 families not yet sent');
+    expect(waits()).toHaveTextContent(/^2 families not yet sent/);
     await save(1);
     await settle();
     expect(server.stored.size).toBe(1);

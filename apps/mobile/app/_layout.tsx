@@ -80,7 +80,7 @@ export default function RootLayout() {
     // Before the gate looks, so that a file which opens finds all of them ready.
     const stops = [settings.start(), ownEntries.start(), sending.start(), startUpdates()];
     void localStore.check();
-    return stop;
+    return () => stops.forEach((stop) => stop());
   }, []);
   return (
     <AppearanceProvider>

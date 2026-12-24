@@ -237,7 +237,7 @@ describe('the driver, with a phone and a server that are played', () => {
   it('goes through all of them, and tells what it found', () => {
     const { status, told, summary, stderr, stdout } = run([]);
     expect(stderr).toBe('');
-    const [endToEnd = '', kills = '', lost = '', ...rest] = summary.split('\n');
+    const [endToEnd = '', kills = '', lost = '', home = '', ...rest] = summary.split('\n');
     expect(endToEnd).toMatch(
       /^- phase1-end-to-end: 20 of 20 households saved without a network, .* \(\d+ s\)$/,
     );
@@ -245,6 +245,9 @@ describe('the driver, with a phone and a server that are played', () => {
       /^- kill-during-upload: 9 kills .* \(seed 9\): .* 0 lost, 0 doubled, and all sent at the end/,
     );
     expect(lost).toMatch(/^- network-lost-during-upload: 20 households stored by the server while/);
+    expect(home).toMatch(
+      /^- home-count: what Home counts .* 4 of 4; the server holds each of the 3/,
+    );
     expect(rest).toEqual(['']);
     expect(status).toBe(0);
     // The app is ended, then the phone goes off, and after it the road is made anew.
@@ -254,8 +257,9 @@ describe('the driver, with a phone and a server that are played', () => {
     expect(told.slice(restart)).toContain('maestro holds 20 20 0');
     expect(told).toContain('maestro holds 20 0 20');
     expect(told.at(-1)).toBe('cmd connectivity airplane-mode disable');
-    // One fresh install for all of them, and its code stands in no file and no log.
-    expect(told.filter((line) => line === 'maestro fresh')).toHaveLength(1);
+    // One fresh install for the first three, and one for what Home counts from nothing. No code
+    // stands in a file or a log.
+    expect(told.filter((line) => line === 'maestro fresh')).toHaveLength(2);
     const files = readdirSync(path.join(folder, 'out')).filter((name) => name.endsWith('.yaml'));
     const kept = files.map((name) => readFileSync(path.join(folder, 'out', name), 'utf8'));
     expect(`${kept.join('')}${stdout}`).not.toContain('000011');
@@ -282,6 +286,9 @@ describe('the driver, with a phone and a server that are played', () => {
     ['kill-during-upload', 'leaves some behind', /FAILED: \d+ of \d+ still wait, and \d+ are on/],
     ['network-lost-during-upload', 'believes without an answer', /FAILED: 20 counted as sent wi/],
     ['network-lost-during-upload', 'the button is dead', /FAILED: not within 2 s: the server has/],
+    ['home-count', 'Home counts one too few', /FAILED: filled, save, .*counts failed/],
+    ['home-count', 'offers no change', /FAILED: change-saved, counts failed/],
+    ['home-count', 'the button is dead', /FAILED: not within 2 s: all three are on the server/],
   ])(
     '%s fails with: %s',
     (name, fault, says) => {
