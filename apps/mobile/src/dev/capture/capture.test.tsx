@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { act, screen } from '@testing-library/react-native';
 
+import { withLineEnds } from '@/design-system/base/line-ends';
 import { translate, type Language, type Words } from '@/i18n';
 
 import { nameOf } from '../../../e2e/screens/cells';
@@ -78,7 +79,8 @@ describe('the page list', () => {
       const capture: Capture = { screen: name, state, fixture, ...CELL };
       await renderIn({ language: 'en', theme: 'dark' }, <CaptureScreen capture={capture} />);
       await act(() => jest.advanceTimersByTimeAsync(1000));
-      expect(screen.getByTestId('probe-page')).toHaveTextContent(captureName(capture, 1));
+      const drawn = withLineEnds(captureName(capture, 1));
+      expect(screen.getByTestId('probe-page')).toHaveTextContent(drawn);
       expect(screen.getByTestId('probe-missing')).toHaveTextContent('0');
       expect(translate.missing.size).toBe(0);
       expect(mockKeys.size).toBeGreaterThan(0);

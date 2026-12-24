@@ -23,6 +23,7 @@ import {
 } from '@/services/form-engine/testing';
 import type { Answer } from '@/services/record-store/types';
 
+import { withLineEnds } from '../base/line-ends';
 import { SECOND_TAP_MS } from '../base/second-tap';
 import { MemberCard } from '../components/records/MemberCard';
 import { space } from '../tokens';
@@ -128,7 +129,7 @@ const errors = () => screen.queryAllByTestId('question-error').map(({ children }
 
 /** What is said beside one question: in the smallest piece that holds both its field and its label. */
 function besideOf(definition: FormDefinition, code: string, language: Language = 'en') {
-  const label = question(definition, code).label[language];
+  const label = withLineEnds(question(definition, code).label[language]);
   let piece = screen.getAllByTestId(`field-${code}`)[0];
   while (piece !== undefined && within(piece).queryAllByText(label).length === 0) {
     piece = piece.parent ?? undefined;

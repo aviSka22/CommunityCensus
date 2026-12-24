@@ -60,6 +60,26 @@ describe('the line of counts', () => {
     ]);
   });
 
+  it('takes a name for whole that ends a line at its hyphen, and for broken where it ends anywhere else', async () => {
+    await renderIn(
+      {},
+      <LayoutProbe page="names" tell={log}>
+        <AppText words={{ text: 'ಮಲ್ಲಿಗೆಕಟ್ಟೆ-ಮಲ್ಲಿಗೆಪುರ' }} testID="name" />
+      </LayoutProbe>,
+    );
+    const drawn = String(screen.getByTestId('name').children[0]);
+    const half = drawn.indexOf('ಮಲ್ಲಿಗೆಪುರ');
+    const broken: string[] = [];
+    // The second is what a phone made of it that knew of no line end at a hyphen.
+    for (const end of [half, half + 1]) {
+      const text = lines(drawn.slice(0, end), drawn.slice(end));
+      await fireEvent(screen.getByTestId('name'), 'textLayout', text);
+      await act(() => jest.advanceTimersByTime(1000));
+      broken.push(String(log.mock.calls.at(-1)));
+    }
+    expect(broken).toEqual(['probe names 0 0 0 0 0', 'probe names 0 0 1 0 0']);
+  });
+
   it('has its place from the start, so that it takes nothing from a page that was measured', async () => {
     await renderIn(
       { language: 'en' },

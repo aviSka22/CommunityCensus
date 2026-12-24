@@ -13,6 +13,7 @@ import { translate, useLanguage, type Language, type Words } from '@/i18n';
 import { useAppearance } from '../theme/appearance';
 import { fontFamily, lineHeight, type, type TextRole, type TextTone } from '../tokens';
 
+import { withLineEnds } from './line-ends';
 import { MeasureContext } from './measure';
 
 export interface AppTextProps {
@@ -54,6 +55,7 @@ export function AppText({
   const chosen = useLanguage();
   const language = fixed ?? chosen;
   const shown = translate(language, words);
+  const drawn = withLineEnds(shown);
   const element = useRef<TextInstance>(null);
   const id = useId();
   const measure = useContext(MeasureContext);
@@ -73,6 +75,8 @@ export function AppText({
       ref={element}
       allowFontScaling={false}
       accessibilityRole={header ? 'header' : undefined}
+      // What is drawn can hold a space more, which nobody should hear as a pause.
+      accessibilityLabel={drawn === shown ? undefined : shown}
       // Of a text that is not the app's own the language is known only where it is given.
       accessibilityLanguage={typeof words === 'object' && 'text' in words ? fixed : language}
       accessibilityLiveRegion={live}
@@ -82,7 +86,7 @@ export function AppText({
           ? undefined
           : (event: TextLayoutEvent) => {
               if (element.current !== null)
-                measure.text(id, element.current, shown, drawnSize, event);
+                measure.text(id, element.current, drawn, drawnSize, event);
             }
       }
       style={[
@@ -96,7 +100,7 @@ export function AppText({
         },
       ]}
     >
-      {shown}
+      {drawn}
     </Text>
   );
 }

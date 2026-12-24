@@ -6,6 +6,7 @@ import type { FormDefinition } from '@/services/form-engine';
 import { ALL_TYPES, question, VERSION_1 } from '@/services/form-engine/testing';
 import type { Answer } from '@/services/record-store/types';
 
+import { withLineEnds } from '../base/line-ends';
 import { SECOND_TAP_MS } from '../base/second-tap';
 import { NEXT_BOX_MS } from '../components/entry/DateField';
 
@@ -56,7 +57,7 @@ describe('the label', () => {
     'of %s (%s) stands above, and "required" is said in words: %s',
     async (code, _, isRequired) => {
       await draw(ALL_TYPES, code);
-      expect(screen.getAllByText(label(code))[0]).toBeOnTheScreen();
+      expect(screen.getAllByText(withLineEnds(label(code)))[0]).toBeOnTheScreen();
       expect(screen.queryAllByText('required')).toHaveLength(isRequired ? 1 : 0);
     },
   );
