@@ -58,7 +58,10 @@ async function sayingTheSame({ store }: Opened) {
       ...keysOf(answers['head_name'], answers['mobile']),
     });
   }
-  for (const { recordId, place, createdAt, answers, persons } of await store.listDrafts()) {
+  for (const draft of await store.listDrafts()) {
+    const { recordId, baseRev, place, createdAt, answers, persons } = draft;
+    // While a saved household is changed it stands under what its record says (S16).
+    if (baseRev > 0) continue;
     const head = persons.find((person) => person.answers['relation'] === 'head');
     const keys = keysOf(head?.answers['name'] ?? answers['head_name'], answers['mobile']);
     if (keys.mobile === null && keys.head_key === null) continue;
@@ -92,6 +95,9 @@ describe('what households are compared by', () => {
         null,
       ];
       const MOBILES = [first.mobile, second.mobile, '01234567', '', null];
+      const KEPT = { trouble: 'has_saved_revision' };
+      const isChange = async (id: string) =>
+        (await store.listRecords()).some((one) => one.id === id);
       const ACTS = {
         begin: async () => void (await store.createDraft(1, 'meeting')),
         name: (id: string) => store.putAnswer(id, null, 'head_name', pick(NAMES)),
@@ -113,20 +119,40 @@ describe('what households are compared by', () => {
           const said = { head_name: headOf(third), mobile: pick([first.mobile, null]) };
           await store.save(id, finalOf(said, Object.fromEntries(persons)));
         },
-        discard: (id: string) => store.discardDraft(id),
-        decline: (id: string) => store.decline(id, PLACE.village_id),
+        /** One that was saved is opened again (S16), and has one way out of its own beside Save. */
+        async change() {
+          const open = (await store.listDrafts()).map(({ recordId }) => recordId);
+          const saved = (await store.listRecords()).filter(({ id }) => !open.includes(id));
+          if (saved.length > 0) await store.openChangeDraft(pick(saved).id);
+        },
+        async discard(id: string) {
+          if (!(await isChange(id))) return store.discardDraft(id);
+          await expect(store.discardDraft(id)).rejects.toMatchObject(KEPT);
+          return store.discardChangeDraft(id);
+        },
+        async decline(id: string) {
+          const declined = store.decline(id, PLACE.village_id);
+          await ((await isChange(id)) ? expect(declined).rejects.toMatchObject(KEPT) : declined);
+        },
         empty: async (id: string) => void (await store.eraseEmptyDraft(id)),
       };
       const done = new Set<string>();
-      for (let step = 0; step < 150; step += 1) {
+      for (let step = 0; step < 400; step += 1) {
         const drafts = await store.listDrafts();
         const act =
           drafts.length === 0 ? 'begin' : pick(Object.keys(ACTS) as (keyof typeof ACTS)[]);
-        await ACTS[act](drafts.length === 0 ? '' : pick(drafts).recordId);
-        done.add(act);
+        const on = drafts.length === 0 ? null : pick(drafts);
+        await ACTS[act](on?.recordId ?? '');
+        done.add((on?.baseRev ?? 0) > 0 ? `${act} in a change` : act);
         await isInStep(opened);
       }
-      expect(done.size).toBe(Object.keys(ACTS).length);
+      const ofChanges = ['name', 'mobile', 'place', 'save', 'discard', 'decline'];
+      expect([...done]).toEqual(
+        expect.arrayContaining([
+          ...Object.keys(ACTS),
+          ...ofChanges.map((act) => `${act} in a change`),
+        ]),
+      );
     },
   );
 

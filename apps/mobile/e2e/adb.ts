@@ -1,7 +1,10 @@
 /** The running emulator, for the drivers of the flows. */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
+import { setTimeout as pause } from 'node:timers/promises';
 
 const ADB = process.env['ADB'] ?? 'adb';
 
@@ -51,15 +54,42 @@ const endOf = (log: readonly string[]) => log.slice(-60).join('\n');
 const namesNow = () => [...screenNow().matchAll(/resource-id="([^"]+)"/g)].map(([, name]) => name);
 /** For a page that did not show: the end of that log, and what stands there instead. */
 export const phoneSaid = () => `${endOf(phoneLog())}\nOn the screen: ${namesNow().join(' ')}`;
-/** Whether the app ended by itself, through an error or a signal. */
-const hasDied = (appId: string, log: readonly string[]) =>
-  log.some((line) => line.includes(`Process: ${appId},`) || line.includes(`Process ${appId} (`));
 
-const wordsOf = (line: string) =>
-  line
-    .replace(/^.*\/ReactNativeJS\( *\d+\): /, '')
-    .trim()
-    .split(' ');
+/** A phone on which a driver opens pages of the app by their addresses, and hears what they say. */
+export interface Speaking {
+  /** The program that follows its log, in words for a message. */
+  readonly program: string;
+  /** Whether it says something of its own when it has begun. What was said before is lost to it. */
+  readonly greets: boolean;
+  /** Starts it. It tells what the app writes from now on. */
+  follow(): ChildProcess & { readonly stdout: Readable };
+  /** The phone's own log of its pages, with the phone's times. */
+  own(): readonly string[];
+  /** What the app says in a line of either, without what the phone has put before it. */
+  wordsIn(line: string): string;
+  open(address: string, appId: string): void;
+  /** Whether the app ended by itself, through an error or a signal. */
+  hasDied(appId: string, own: readonly string[]): boolean;
+  /** For a page that did not show: the end of that log, and more where the phone can tell it. */
+  said(): string;
+}
+
+export const emulator: Speaking = {
+  program: 'adb logcat',
+  greets: false,
+  follow() {
+    adb(['logcat', '-c']);
+    return spawn(ADB, ['logcat', '-v', 'raw', '-s', 'ReactNativeJS:V'], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+  },
+  own: phoneLog,
+  wordsIn: (line) => line.replace(/^.*\/ReactNativeJS\( *\d+\): /, ''),
+  open: openAddress,
+  hasDied: (appId, own) =>
+    own.some((line) => line.includes(`Process: ${appId},`) || line.includes(`Process ${appId} (`)),
+  said: phoneSaid,
+};
 
 /** Takes the lines of one page, each as its words, and gives null until it has all that it needs. */
 export type Reader<T> = (words: readonly string[]) => T | null;
@@ -88,17 +118,29 @@ export function losses(): string {
 }
 
 export type Log = ReturnType<typeof followLog>;
+/** After so long the driver goes on without it. What a page says is said again after a while. */
+const LONGEST_GREETING_MS = 5_000;
+
+const numbered = (address: string, number: string) =>
+  `${address}${address.includes('?') ? '&' : '?'}n=${number}`;
 
 /** Follows what the app writes to the phone's log, from now on. */
-export function followLog() {
-  adb(['logcat', '-c']);
-  const log = spawn(ADB, ['logcat', '-v', 'raw', '-s', 'ReactNativeJS:V'], {
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+export function followLog(phone: Speaking = emulator) {
+  const log = phone.follow();
   let heard: (line: string) => void = () => undefined;
-  createInterface({ input: log.stdout }).on('line', (line) => heard(line));
+  const lines = createInterface({ input: log.stdout }).on('line', (line) => heard(line));
+  const hasBegun = phone.greets
+    ? Promise.race([once(lines, 'line'), once(lines, 'close'), pause(LONGEST_GREETING_MS)])
+    : Promise.resolve();
   return {
-    stop: () => log.kill(),
+    stop() {
+      log.kill();
+      // On a Mac what it has started may live on for a while, and with it this end of its output.
+      log.stdout.destroy();
+    },
+    /** Opens a page by its address, for something other than what it says. */
+    openOnly: (address: string, appId: string) =>
+      phone.open(numbered(address, `${(links += 1)}`), appId),
     /**
      * Opens a page by its address, and gives the first that a reader can make of what the page says.
      * Null when that does not come in time.
@@ -118,16 +160,17 @@ export function followLog() {
     ): Promise<T | null> {
       // Else every page would be read from the phone's own log, after half of its time.
       if ((log.exitCode ?? log.signalCode) !== null) {
-        throw new Error('adb logcat has ended by itself');
+        throw new Error(`${phone.program} has ended by itself`);
       }
+      await hasBegun;
       const last = Date.now() + patience;
       const number = `${(links += 1)}`;
-      const link = `${address}${address.includes('?') ? '&' : '?'}n=${number}`;
+      const link = numbered(address, number);
       let read: Reader<T> | null = null;
       let hasOpened = false;
       const answer = new Promise<Answer<T>>((tell) => {
         heard = (line) => {
-          const all = wordsOf(line);
+          const all = phone.wordsIn(line).trim().split(' ');
           const isAgain = all[0] === 'again';
           const words = isAgain ? all.slice(1) : all;
           const [mark, page] = words;
@@ -149,16 +192,16 @@ export function followLog() {
       };
       try {
         lost.opened += 1;
-        openAddress(link, appId);
+        phone.open(link, appId);
         const first = await until(last - patience / 2);
         if (first !== null && !first.isAgain) return first.said;
-        const own = phoneLog();
+        const own = phone.own();
         if (first === null) own.forEach((line) => heard(line));
-        const isLost = first === null && !hasOpened && !hasDied(appId, own);
+        const isLost = first === null && !hasOpened && !phone.hasDied(appId, own);
         (isLost ? lost.twice : lost.late).push(link);
         const what = isLost ? 'is sent again' : 'did not answer at once';
         process.stderr.write(`${link} ${what}. The phone's log says:\n${endOf(own)}\n`);
-        if (isLost) openAddress(link, appId);
+        if (isLost) phone.open(link, appId);
         return (first ?? (await until(last)))?.said ?? null;
       } finally {
         heard = () => undefined;

@@ -262,6 +262,7 @@ describe('the driver, with a phone and a server that are played', () => {
     expect(summary).toMatch(/^- phase1-end-to-end: 20 of 20 .*\n$/);
     expect(status).toBe(0);
     expect(told.filter((line) => line.startsWith('simctl'))).toEqual([
+      `simctl keychain iPhone 17 add-root-cert ${pathOf('server/authority.pem')}`,
       'simctl terminate iPhone 17 org.example.app',
       'simctl shutdown iPhone 17',
       'simctl boot iPhone 17',

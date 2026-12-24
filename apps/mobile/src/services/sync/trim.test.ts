@@ -20,6 +20,7 @@ import {
   DAY,
   heldFor,
   HOUR,
+  instructionFor,
   markerFor,
   MINUTE,
   openSecured,
@@ -152,6 +153,30 @@ describe('change-not-sent-kept: a household of which something stands on this ph
       ...{ asked: [recordId], changed: ['records'] },
     });
     expect(await bytesOn(member)).toEqual([]);
+
+    // Two restores take it from the server. Both times the phone names it, though the entry of the
+    // revision before is one that it still believes.
+    for (const [at, floor] of [1009, 1008].entries()) {
+      const resend = [instructionFor(server.current, at + 2, floor)];
+      await opened.hear({ resend }, server.keys);
+      const { status } = await rowsOf(member);
+      expect(JSON.parse(status['trimmed_above_floor'] ?? '')).toEqual([recordId]);
+      const isTold = "UPDATE phone_status SET value = '' WHERE key = 'trimmed_above_floor'";
+      await member.database.write(({ run }) => run(isTold));
+    }
+  });
+
+  it('goes again after a restore too, though the entry of the revision before is still believed', async () => {
+    const opened = await openChangeNotSent();
+    const { server, recordId, record } = opened;
+    server.stored.delete(recordId);
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1010 });
+    await checkIn(opened, LATER);
+    await opened.send();
+    expect(await record()).toMatchObject({ state: 'received', received_rev: 2 });
+    // The copy ends between the entry that was lost and the new one. The change is in neither.
+    await opened.hear({ resend: [instructionFor(server.current, 2, 1009)] }, server.keys);
+    expect(await record()).toMatchObject({ state: 'saved', resend_rev: 2 });
   });
 });
 
@@ -251,6 +276,17 @@ describe('what the server does not hold by its own word', () => {
     for (const record of (await rowsOf(member)).records) {
       expect(record).toMatchObject({ state: 'received', resend_rev: null, received_rev: 1 });
     }
+  });
+
+  it('is not one that this very answer has made due, beside others that were asked about', async () => {
+    const { member, one, other, checkIn: ask } = await openDue();
+    await member.database.write(({ run }) =>
+      run('UPDATE record SET trim_at = ? WHERE id = ?', serverTime(LATER), one),
+    );
+    // The list leaves it out, because nobody has asked. That says nothing of it.
+    expect(await ask(LATER)).toEqual({ asked: [other], changed: ['records'] });
+    expect(await statesOn(member)).toEqual({ [one]: 'secured', [other]: 'trimmed' });
+    expect(await ask(LATER)).toEqual({ asked: [one], changed: ['records'] });
   });
 
   it('is only what this request has asked about', async () => {

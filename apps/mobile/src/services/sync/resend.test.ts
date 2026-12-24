@@ -189,6 +189,14 @@ describe('restore-and-resend', () => {
     expect(await store.getDraft(open)).not.toBeNull();
   });
 
+  it('goes on from the last word that it has heard, where that stood below the floor', async () => {
+    const { server, hear, status } = await openSent(1);
+    await hear({ statuses: [], status_marker: { epoch: 1, ledger_no: 1200 } });
+    await hear({ resend: [instructionFor(server.current, 2, 1550)] });
+    // What the server said between the two is still to come.
+    expect((await status())['status_marker']).toBe('{"epoch":2,"ledger_no":1200}');
+  });
+
   it('forgets the later words above the floor, which come again under lower numbers', async () => {
     const { ids, server, hear, member, status } = await openSent(3);
     const [one = '', other = '', third = ''] = ids;
@@ -282,7 +290,7 @@ describe('an instruction that does not count', () => {
     const before = await rowsOf(member);
     const good = instructionFor(server.current, 2, 1002);
     const next = instructionFor(server.current, 3, 1001);
-    const resend = [spoil(good, sent), next] as CheckinAnswer['resend'];
+    const resend = [spoil(good, sent), good, next] as CheckinAnswer['resend'];
     // A marker of an epoch that the phone does not know of secures nothing.
     expect(await hear({ resend, ...secured(sent, ALL, 3) })).toEqual([]);
     const { status, ...rows } = await rowsOf(member);

@@ -45,18 +45,24 @@ describe('the flows of S16, with a phone and a server that are played', () => {
       '',
     ]);
     expect(status).toBe(0);
-    // The road is made anew each time that adb has become root, or is so no more.
-    const changes = told.flatMap((line, at) => (/^(un)?root$/.test(line) ? [at] : []));
-    expect(changes.map((at) => told[at])).toEqual(['root', 'unroot', 'root', 'unroot']);
-    for (const at of changes) {
-      expect(told.slice(at + 1, at + 3)).toEqual(['wait-for-device', 'reverse tcp:8443']);
-    }
     // After the last jump the clock goes by the network again.
     const clock = told.filter((line) => line.startsWith('settings put global auto_time'));
     expect(clock.at(-1)).toBe('settings put global auto_time 1');
     // Two fresh installs: at first, and for the phone that two members share.
     expect(told.filter((line) => line === 'maestro fresh')).toHaveLength(2);
   }, 240_000);
+
+  it('goes on with the next one where the phone went away in the middle of one', () => {
+    const { status, summary, stdout } = run(
+      ['newer-schema', 'migration-failure'],
+      'the phone goes away',
+      QUICK,
+    );
+    expect(summary).toMatch(/^- newer-schema: FAILED: Command failed: adb shell su root /);
+    expect(summary).toMatch(/\n- migration-failure: with the member's file marked 6 to 5 /);
+    expect(stdout).toContain('the phone could not be asked: ');
+    expect(status).toBe(1);
+  }, 120_000);
 
   it.each<[string, string, RegExp]>([
     [
@@ -70,7 +76,7 @@ describe('the flows of S16, with a phone and a server that are played', () => {
     ['kill-during-receipt-write', 'dies early', /FAILED: only 0 of 27 kills fell while the rec/],
     ['kill-during-receipt-write', 'a byte changes', /FAILED: kill 3 of seed 9: 99 of 100 have t/],
     ['kill-during-receipt-write', 'forgets one', /FAILED: .*received on the phone, \d+ on the s/],
-    ['clock-jump', 'nobody may be root', /FAILED: adb cannot be root on this phone/],
+    ['clock-jump', 'nobody may be root', /FAILED: a day back: Command failed: adb shell su root /],
     ['clock-jump', 'the clock stays', /FAILED: a day back: the phone's clock is -?0\.0 days off, /],
     ['clock-jump', 'any date will do', /FAILED: three years back: with such a date the run was: a/],
     ['clock-jump', 'blames the network', /FAILED: three years back: with such a date the run wa/],

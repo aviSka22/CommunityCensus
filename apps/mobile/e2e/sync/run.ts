@@ -37,8 +37,9 @@ import {
 } from './check.ts';
 import { clockJump } from './clock.ts';
 import { changeTheNewest, counts, save } from './home-count.ts';
+import { iPhone } from './iphone.ts';
 import { killDuringReceiptWrite, killDuringRequest, killDuringUpload } from './kills.ts';
-import { android, iPhone, withApp } from './phone.ts';
+import { android, withApp } from './phone.ts';
 import { startRelayThread } from './relay-thread.ts';
 import { AT_ONCE } from './relay.ts';
 import { askServer } from './server.ts';
@@ -88,7 +89,7 @@ const endToEnd: Check = async (run) => {
 };
 
 const networkLost: Check = (run) =>
-  withApp(run.appId, async (app) => {
+  withApp(run, async (app) => {
     await run.relay.shut();
     const waiting = await enterTwenty(run, app);
     const spot = await ready(run, app);
@@ -155,8 +156,8 @@ const CHECKS: Readonly<Record<string, Check>> = {
   'migration-failure': migrationFailure,
   'shared-phone': sharedPhone,
 };
-/** The others go over adb. */
-const ON_IPHONE = ['phase1-end-to-end'];
+/** The others need what only adb can do. */
+const ON_IPHONE = ['phase1-end-to-end', 'kill-during-request', 'kill-during-receipt-write'];
 /** They begin as on a new phone, whatever went before. */
 const ON_A_NEW_PHONE = ['phase1-end-to-end', 'home-count', 'shared-phone'];
 /** What it leaves is no beginning for another one: the server holds households for a leader. */
@@ -175,7 +176,7 @@ async function main(): Promise<number> {
   });
   const [appId = '', serverFolder = '', folder = '', ...named] = positionals;
   const known = values.iphone === undefined ? Object.keys(CHECKS) : ON_IPHONE;
-  const usual = values.iphone === undefined ? Object.keys(USUAL) : ON_IPHONE;
+  const usual = Object.keys(USUAL).filter((name) => known.includes(name));
   const names = named.length === 0 ? usual : named;
   if (folder === '' || !names.every((name) => known.includes(name))) {
     const usage = '<application id> <server folder> <folder> [--iphone <name>]';
@@ -223,8 +224,9 @@ async function main(): Promise<number> {
       } catch (error) {
         right = false;
         report(`- ${name}: FAILED: ${messageOf(error)} (${took()})`);
-        phone.picture(path.join(folder, `${name}.png`));
+        // Whatever it was, the next one begins with a phone that answers (`signIn`).
         try {
+          phone.picture(path.join(folder, `${name}.png`));
           phone.explain(appId, serverFolder);
         } catch (error) {
           console.log(`the phone could not be asked: ${messageOf(error)}`);
@@ -232,6 +234,7 @@ async function main(): Promise<number> {
       }
     }
   } finally {
+    phone.comeBack();
     phone.network(true);
     server.stop();
     await relay.stop();

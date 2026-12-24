@@ -3,14 +3,25 @@
  * while a request is on its way and while its receipts are written (S16).
  */
 import { createHash, randomInt } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
 
 import { tapAndKill } from '../form/phone.ts';
 import type { Spot } from '../form/said.ts';
 
-import { enterUntil, look, messageOf, ready, sendTheRest, setting, TWENTY } from './check.ts';
-import type { Check, Run } from './check.ts';
+import {
+  enterUntil,
+  look,
+  messageOf,
+  ready,
+  sendTheRest,
+  setting,
+  TWENTY,
+  until,
+  type Check,
+  type Run,
+} from './check.ts';
 import { fateOf, keptOfTheLast, type Both, type Fate } from './holdings.ts';
-import { headStart, withApp, type App } from './phone.ts';
+import { headStart, withApp, type App, type Phone } from './phone.ts';
 import type { Slowness } from './relay.ts';
 
 const KILLS = setting('SYNC_KILLS', 100);
@@ -35,12 +46,56 @@ interface Aimed {
   readonly where: string;
   /** While the app sends. */
   readonly road: Slowness;
-  /** How long after Sync now the next one falls. `part` is by chance, from 0 to 1. */
+  /** How long the next one waits. `part` is by chance, from 0 to 1. */
   readonly wait: (part: number) => number;
   /** Whether this one fell where the flow wants it. The others are not counted. */
   readonly isHit: (fell: Fell, before: Both, after: Both) => boolean;
   /** So many times as many kills as are wanted there may be, with those that are not counted. */
   readonly most: number;
+}
+
+/** Lets the app send over this road, and ends it after the wait. Tells whether it asked at all. */
+type SendAndKill = (road: Slowness, wait: number) => Promise<boolean>;
+
+/** Android: Sync now is tapped, and from there the wait counts. */
+function byTap(run: Run, app: App): SendAndKill {
+  const { relay, appId } = run;
+  const later = headStart(appId);
+  let spot: Spot | null = null;
+  return async (road, wait) => {
+    spot = await ready(run, app, spot);
+    const passed = await relay.passed();
+    await relay.open(road);
+    tapAndKill(appId, spot, Math.round(wait + later));
+    await relay.shut();
+    const hasAsked = (await relay.passed()) > passed;
+    // Where the tap led to nothing, the button may stand elsewhere.
+    if (!hasAsked) spot = null;
+    return hasAsked;
+  };
+}
+
+/** The simulator: nothing can tap there in time. The wait counts from the first bytes of the app. */
+function bySignal({ relay }: Run, app: App, numberOf: () => number): SendAndKill {
+  return async (road, wait) => {
+    const passed = await relay.passed();
+    const number = numberOf();
+    await relay.open(road);
+    app.beginToSend();
+    await until('the app has asked the server', async () => (await relay.passed()) > passed);
+    await pause(wait);
+    process.kill(number, 'SIGKILL');
+    await relay.shut();
+    return true;
+  };
+}
+
+/** For how long after that the first request is on its way, and about when its answer is there. */
+function timesOf({ process: numberOf }: Phone, { up, down }: Slowness) {
+  if (numberOf === null) return { window: WINDOW_MS, answer: WINDOW_MS / 2 };
+  // For the encryption the first bytes go to and fro once, and the request does after that.
+  const both = (up + down) * 2;
+  return { window: both, answer: both };
 }
 
 /** From 0 to 1. It hangs on the seed and on the number of the kill alone. */
@@ -49,29 +104,22 @@ const chance = (seed: number, kill: number) =>
 
 /** Until a hundred fell where they should. Every one of them is looked at, wherever it fell. */
 async function kill(run: Run, app: App, { where, road, wait, isHit, most }: Aimed) {
-  const { relay, appId } = run;
+  const { relay, phone } = run;
   const seed = setting('KILL_SEED', randomInt(1_000_000));
-  const later = headStart(appId);
+  const sendAndKill = phone.process === null ? byTap(run, app) : bySignal(run, app, phone.process);
   const fell: Record<Fell, number> = { unchanged: 0, unanswered: 0, partly: 0, unsent: 0, over: 0 };
-  let [hits, spot]: [number, Spot | null] = [0, null];
+  let hits = 0;
   let both = await look(run, app);
   for (let number = 0; hits < KILLS; number += 1) {
     if (number === KILLS * most) throw new Error(`only ${hits} of ${number} kills fell ${where}`);
     try {
       await relay.shut();
       if (both.phone.saved < FEWEST_WAITING) both = await enterUntil(STOCK, run, app);
-      spot = await ready(run, app, spot);
-      const passed = await relay.passed();
-      await relay.open(road);
-      tapAndKill(appId, spot, Math.round(wait(chance(seed, number)) + later));
-      await relay.shut();
+      const hasAsked = await sendAndKill(road, wait(chance(seed, number)));
       const after = await look(run, app);
-      const isSending = (await relay.passed()) > passed;
-      const how = isSending ? (fateOf(both, after) ?? 'over') : 'unsent';
+      const how = hasAsked ? (fateOf(both, after) ?? 'over') : 'unsent';
       fell[how] += 1;
       if (isHit(how, both, after)) hits += 1;
-      // Where the tap led to nothing, the button may stand elsewhere.
-      if (!isSending) spot = null;
       both = after;
     } catch (error) {
       throw new Error(`kill ${number + 1} of seed ${seed}: ${messageOf(error)}`);
@@ -88,7 +136,7 @@ const inTheEnd = (entered: number, others: number) =>
   ].join(' ');
 
 export const killDuringUpload: Check = (run) =>
-  withApp(run.appId, async (app) => {
+  withApp(run, async (app) => {
     const { seed, fell, others } = await kill(run, app, {
       where: 'while the app was sending',
       road: { up: SLOW_MS, down: SLOW_MS * 2 },
@@ -110,11 +158,13 @@ export const killDuringUpload: Check = (run) =>
 
 /** The answer comes so late that most of the window is the time of one request. */
 export const killDuringRequest: Check = (run) =>
-  withApp(run.appId, async (app) => {
+  withApp(run, async (app) => {
+    const road = { up: SLOW_MS, down: SLOW_MS * 3 };
+    const { window } = timesOf(run.phone, road);
     const { seed, fell, others } = await kill(run, app, {
       where: 'while a request was on its way',
-      road: { up: SLOW_MS, down: SLOW_MS * 3 },
-      wait: (part) => part * WINDOW_MS,
+      road,
+      wait: (part) => part * window,
       isHit: (how) => how === 'unchanged' || how === 'unanswered',
       most: 3,
     });
@@ -143,12 +193,13 @@ const STEP_MS = setting('SYNC_KILL_STEP_MS', 100);
  * that was early.
  */
 export const killDuringReceiptWrite: Check = (run) =>
-  withApp(run.appId, async (app) => {
-    let aim = WINDOW_MS / 2;
+  withApp(run, async (app) => {
+    const road = { up: SLOW_MS, down: SLOW_MS };
+    let aim = timesOf(run.phone, road).answer;
     const kept = new Set<number>();
     const { seed, others } = await kill(run, app, {
       where: 'while the receipts of a request were written',
-      road: { up: SLOW_MS, down: SLOW_MS },
+      road,
       wait: (part) => Math.max(0, aim + (part - 0.5) * SPREAD_MS),
       isHit(how, before, after) {
         const written = after.phone.received - before.phone.received;

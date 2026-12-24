@@ -64,9 +64,11 @@ export const signInNext = (run: Run, before: Flow) =>
 
 /** The app as on a new phone, and a member who signs in. */
 export async function signIn(run: Run): Promise<void> {
+  run.phone.comeBack();
   run.phone.network(true);
   await run.relay.open(AT_ONCE);
   signInNext(run, flow('fresh'));
+  run.phone.trustTheServer();
   run.entered = 0;
   run.before = await run.server.holds();
 }
@@ -95,7 +97,12 @@ export async function look(run: Run, app: App): Promise<Both> {
   return both;
 }
 
+/**
+ * They stay on the phone until the road is open. It is cut and not only shut: over a connection that
+ * the app still has they would go at once, whatever the date of the phone is by then.
+ */
 export async function enterTwenty(run: Run, app: App): Promise<Both> {
+  await run.relay.cut();
   await app.enter();
   run.entered += TWENTY;
   return look(run, app);
@@ -115,14 +122,21 @@ export async function ready({ relay }: Run, app: App, known: Spot | null = null)
   return spot;
 }
 
+/** With the road shut. Gives what lets the app send: nothing here can tap on an iPhone. */
+async function toSend(run: Run, app: App): Promise<() => void> {
+  if (run.phone.process !== null) return () => app.beginToSend();
+  const spot = await ready(run, app);
+  return () => void tap(spot);
+}
+
 /** Sync now, in peace. Whatever it leaves behind is a fault. */
 export async function sendTheRest(run: Run, app: App): Promise<Both> {
   const { relay } = run;
   await relay.shut();
-  const spot = await ready(run, app);
+  const send = await toSend(run, app);
   const passed = await relay.passed();
   await relay.open(AT_ONCE);
-  tap(spot);
+  send();
   await askedTheServer(run, passed);
   // A slow phone rests between two batches. What it has left behind in the end is told below.
   const last = Date.now() + PATIENCE_MS;
