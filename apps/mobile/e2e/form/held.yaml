@@ -1,0 +1,17 @@
+# The self-check screen counts COUNT households, every hash is right, and no form is unfinished.
+appId: ${APP_ID}
+---
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'check-records-all'
+      text: '.*: ${COUNT}'
+- scrollUntilVisible:
+    element:
+      id: 'check-records-verified'
+      text: '.*: ${COUNT} of ${COUNT}'
+- scrollUntilVisible:
+    element:
+      id: 'check-records-drafts'
+      text: '.*: none'
+- stopApp

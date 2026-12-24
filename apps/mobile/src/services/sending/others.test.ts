@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import type { Phone } from '@/dev/phone';
-import { ANNA, BINA, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
+import { ANNA, BINA, saveAny, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
 import type { AfterBatches } from '@/services/sync/engine';
 import { FakeServer } from '@/services/sync/testing';
 import { currentName, keptName } from '@/storage/member-files';
@@ -11,9 +11,11 @@ import {
   appOfAnna,
   appWith,
   cut,
+  MINUTE,
   on,
   openSendingApp,
   rowsFor,
+  SECOND,
   sizes,
   type SendingApp,
 } from './testing';
@@ -172,6 +174,18 @@ describe('a phone that two members share', () => {
     expect(asked(server)).toEqual([[recordId]]);
   });
 
+  it('looks into it again where nothing got through, though the phone could not count either', async () => {
+    const { phone, server, clock, recordId } = await uncounted();
+    const connect = cut(server);
+    phone.disk.fault = cannotCount;
+    const app = await openSendingApp({ phone, server, clock });
+    expect(await countedOn(phone)).toEqual([0]);
+    connect();
+    server.requests.length = 0;
+    await app.triggers.syncNow();
+    expect(asked(server)).toEqual([[recordId]]);
+  });
+
   it('counts anew what is in a file, so that an empty one is not opened again', async () => {
     const { phone, server, clock, app } = await appWith(2);
     phone.disk.fault = cannotCount;
@@ -216,6 +230,17 @@ describe('a phone that two members share', () => {
     },
   );
 
+  it('never shows the second how many of the first wait', async () => {
+    const { server, app } = await appWith(2);
+    cut(server);
+    const shown: unknown[] = [];
+    app.engine.subscribe(() => {
+      if (app.store.records()?.memberId === BINA) shown.push(app.engine.status().waiting);
+    });
+    await app.signIn(BINA);
+    expect(new Set(shown)).toEqual(new Set([0]));
+  });
+
   it('tells the second nothing of a run that was only for the first', async () => {
     const { phone, server, clock, app, ids } = await appWith(2);
     const connect = cut(server);
@@ -257,6 +282,28 @@ describe('a phone that two members share', () => {
       last: { result: 'all_sent' },
     });
   });
+});
+
+it('tries a refused household again after its hour, whosever it is, and the one that is due first', async () => {
+  const { server, clock, app } = await appWith(1);
+  const connect = cut(server);
+  await app.signIn(BINA);
+  connect();
+  server.instead = () => ({ answer: 'try_later', reason: 'too_large' });
+  const from = clock.elapsed();
+  for (let time = 0; time < 5; time += 1) await app.triggers.syncNow();
+  await app.pass(30 * MINUTE);
+  await app.save(1);
+  for (let time = 0; time < 4; time += 1) await app.triggers.syncNow();
+  const came: unknown[] = [];
+  server.arriving = () => {
+    came.push([Math.round((clock.elapsed() - from) / MINUTE), server.requests.at(-1)?.on]);
+  };
+  await app.pass(65 * MINUTE);
+  expect(came).toEqual([
+    [60, CCU],
+    [90, `cca_${BINA}`],
+  ]);
 });
 
 describe('the first member, who signs in again while the phone sends hers for her', () => {
@@ -305,6 +352,33 @@ describe('the first member, who signs in again while the phone sends hers for he
     // The run was Bina's, and what it did for him stays true.
     expect(await run).toMatchObject({ memberId: BINA, received: 1 });
     expect(app.engine.status()).toMatchObject({ waiting: 0, isRunning: false });
+  });
+
+  it('holds up nothing that the second saved meanwhile, where her sign-in then comes to nothing', async () => {
+    const parts = { ...(await shared()), server: serverOfBoth() };
+    const { phone, server } = parts;
+    const connect = cut(server);
+    const app = await openSendingApp(parts);
+    connect();
+    let isAsked = false;
+    server.arriving = () => {
+      isAsked = server.requests.at(-1)?.on === CCU;
+      return isAsked ? new Promise(() => undefined) : undefined;
+    };
+    const run = app.triggers.syncNow();
+    while (!isAsked) await turn();
+    const saved = await saveAny(app.records());
+    // The run ends for her, and then the phone cannot write down that she is the one here now.
+    phone.silent = /^member\.current/;
+    await expect(app.signIn(ANNA)).rejects.toThrow();
+    phone.silent = null;
+    await run;
+    await app.quiet();
+    expect(app.records().memberId).toBe(BINA);
+    server.arriving = () => undefined;
+    await app.pass(30 * SECOND);
+    expect(server.stored.get(saved.recordId)).toBeDefined();
+    expect(app.engine.status()).toMatchObject({ waiting: 0, nextRunAt: null });
   });
 
   /** One sign-in for each step of the sending, in parts that take turns with the steps. */
@@ -411,6 +485,25 @@ describe('files that were set aside', () => {
     expect(app.engine.status().waiting).toBe(20);
     end(app);
     expect(inFolder(keptName(ANNA, 1))).toEqual(before);
+  });
+
+  it('send a household too of which a change is open: nobody can end that change any more', async () => {
+    const { phone, server, clock, app, ids } = await appWith(2);
+    await app.records().openChangeDraft(ids[0] ?? '');
+    end(app);
+    const key = phone.keys.get(KEY) ?? '';
+    phone.keys.delete(KEY);
+    end(await openSendingApp({ phone, server, clock }));
+    phone.keys.set(KEY, key);
+    server.requests.length = 0;
+    const next = await openSendingApp({ phone, server, clock });
+    await next.store.carryOn();
+    await next.quiet();
+    // The form of the change stayed in the file that was set aside, and is in no list.
+    expect(await next.records().listDrafts()).toEqual([]);
+    expect(asked(server)).toEqual([ids]);
+    expect(server.stored.get(ids[0] ?? '')).toMatchObject({ rev: 1 });
+    expect(next.engine.status()).toMatchObject({ waiting: 0, last: { result: 'all_sent' } });
   });
 
   it('go on the credential of their member where the session is over', async () => {

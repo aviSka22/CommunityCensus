@@ -56,6 +56,10 @@ describe('the database itself refuses', () => {
     ['a version of the form to be removed', 'DELETE FROM form_definition'],
     ['a second row of what was fetched', 'INSERT INTO form_state VALUES (2, 0, 0)'],
     ['a test group that is neither yes nor no', 'UPDATE form_state SET test_group = 2'],
+    [
+      'a household that is neither unfinished nor saved',
+      "INSERT INTO household_key (record_id, kind, saved_at) VALUES ('r', 'other', 't')",
+    ],
     // The answers of a draft change, and nothing else about it does.
     [
       'a draft to be replaced',

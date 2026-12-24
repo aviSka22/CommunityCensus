@@ -9,8 +9,10 @@
 #   tools/phone/job-server start out/server       a new database, three members, the API over TLS
 #   tools/phone/job-server code out/server 2      the newest code of the second member
 #   tools/phone/job-server forms out/server …     tools/ops/forms on its database
+#   tools/phone/job-server places out/server …    tools/load-places/load on its database
 #   tools/phone/job-server ask out/server         answers what the server holds, one question a line
 #                                                 (tools/fault-injection/compare says which)
+#   tools/phone/job-server said out/server        after a failure: the end of the server's own log
 #   tools/phone/job-server stop out/server
 #
 # The app is built with API_BASE_URL=https://localhost:8443 and
@@ -20,7 +22,7 @@
 # phone and the server, and the road takes the port that the app knows.
 # Everything else in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
-command="${1:?usage: tools/phone/job-server authority|start|code|forms|ask|stop <folder>}"
+command="${1:?usage: tools/phone/job-server authority|start|code|forms|places|ask|said|stop <folder>}"
 folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly command folder root port="${JOB_SERVER_PORT:-8443}"
@@ -125,6 +127,18 @@ answer_questions() {
     exec uv run --locked --quiet --project "$root/server" python compare
 }
 
+# Also after it was stopped. Its lines hold routes, codes, IDs and times, and no word of a request.
+# Six digits that stand alone are left out all the same, as they are everywhere in a job's log.
+said() {
+  echo "== What the server said last: it writes a line for each question when it has answered it"
+  if [[ -s "$folder/api.log" ]]; then
+    tail -n 40 "$folder/api.log" | cut -c1-400 |
+      sed -E 's/(^|[^0-9])[0-9]{6}([^0-9]|$)/\1(six digits)\2/g'
+  else
+    echo "nothing: it has not run"
+  fi
+}
+
 stop() {
   [[ -f "$folder/api.pid" ]] || return 0
   kill "$(<"$folder/api.pid")" 2>/dev/null || true
@@ -140,7 +154,9 @@ case "$command" in
   start) stop; start ;;
   code) code_of "${3:-}" ;;
   forms) with_settings "$root/tools/ops/forms" "${@:3}" ;;
+  places) with_settings "$root/tools/load-places/load" "${@:3}" ;;
   ask) answer_questions ;;
+  said) said ;;
   stop) stop ;;
   *) fail "unknown command $command" ;;
 esac

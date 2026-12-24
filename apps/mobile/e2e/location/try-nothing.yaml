@@ -1,0 +1,18 @@
+# location-try, where the phone does not know where it is: it looks for a minute and gives up. FAMILY
+# is saved without a question, and nothing in its bytes marks it.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- runFlow:
+    file: household.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: Not found
+      COUNT: ${COUNT}
+      LOCATION: no_reading
+      FLAGS: none

@@ -1,3 +1,4 @@
+import { forgetHead, forgetNumber } from '@/services/record-store/household-keys';
 import { applyMove } from '@/services/record-store/moves';
 import type { Receipt, VerifiedHeld } from '@/services/record-store/types';
 import type { Transaction } from '@/storage/database';
@@ -53,8 +54,7 @@ async function forgetErased(
     ...values,
   );
   for (const { id } of erased) {
-    const keys = 'UPDATE household_key SET head_name = NULL, head_key = NULL WHERE record_id = ?';
-    await transaction.run(keys, id);
+    await forgetHead(transaction, id);
     await transaction.run('UPDATE record SET head_name = NULL WHERE id = ?', id);
   }
   return erased.length > 0;
@@ -73,7 +73,7 @@ async function letGo(
 ): Promise<void> {
   await transaction.run('INSERT INTO trim_permit (record_id) VALUES (?)', recordId);
   await transaction.run('DELETE FROM revision WHERE record_id = ?', recordId);
-  await transaction.run('UPDATE household_key SET mobile = NULL WHERE record_id = ?', recordId);
+  await forgetNumber(transaction, recordId);
   await forgetErased(transaction, 'id = ?', recordId);
   await applyMove(transaction, recordId, 'trimmed', { kind: 'held_verified', held });
   await transaction.run('UPDATE record SET trimmed_at = ? WHERE id = ?', now, recordId);

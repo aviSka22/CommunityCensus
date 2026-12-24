@@ -3,6 +3,8 @@ import { ServerError } from '@/network/errors';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
+import { FakeLocation } from '@/services/location/testing';
+import type { FakePlaces } from '@/services/places/testing';
 import { gzip } from '@/services/sync/batching';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
@@ -34,8 +36,13 @@ export class Phone {
   otherwise: ((route: string) => Reply) | null = null;
   /** What the households go to. Without one they find no network. */
   census: Pick<FakeServer, 'fetch'> | null = null;
-  /** What knows the form and the lists. Without one there is no network for them. */
-  reference: FakeForms | null = null;
+  /**
+   * What knows the form, and what the places. Without one there is no network for it. The app asks
+   * them for something new when the census has said that there is some (`checkinsOf`).
+   */
+  readonly reference: { forms?: FakeForms; places?: FakePlaces } = {};
+  /** What says where it is. The member was asked for it already, unless a test says otherwise. */
+  readonly location = new FakeLocation();
   /** Of the app that was started last. */
   server = {} as Client;
   #ids = 0;
@@ -86,8 +93,8 @@ export class Phone {
       },
       gzip,
       fetch: ((...request: Parameters<FakeServer['fetch']>) => {
-        const isReference = String(request[0]).includes('/v1/reference/');
-        const asked = isReference ? this.reference : this.census;
+        const list = /\/v1\/reference\/(\w+)/.exec(String(request[0]))?.[1];
+        const asked = list === undefined ? this.census : this.reference[list as 'forms' | 'places'];
         return asked?.fetch(...request) ?? Promise.reject(new TypeError());
       }) as typeof fetch,
     });

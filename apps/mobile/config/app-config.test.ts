@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -39,7 +40,11 @@ interface ResolvedConfig extends Record<string, unknown> {
         manifest: {
           manifest: {
             'uses-permission': { $: Record<string, string> }[];
-            application: { $: Record<string, string>; activity: { $: Record<string, string> }[] }[];
+            application: {
+              $: Record<string, string>;
+              activity: { $: Record<string, string> }[];
+              service?: { $: Record<string, string> }[];
+            }[];
           };
         };
       };
@@ -87,6 +92,15 @@ function gradle(config: ResolvedConfig): Record<string, string | undefined> {
   const properties = config._internal.modResults.android.gradleProperties;
   return Object.fromEntries(
     properties.filter((item) => item.type === 'property').map((item) => [item.key, item.value]),
+  );
+}
+
+/** What expo-location declares, whichever version of it is installed. */
+function servicesOfTheLibrary(): string[] {
+  const library = path.join(APP_ROOT, 'node_modules/expo-location/android');
+  const manifest = readFileSync(path.join(library, 'src/main/AndroidManifest.xml'), 'utf8');
+  return [...manifest.matchAll(/<service\s+android:name="(\.[\w.]+)"/g)].map(
+    ([, name]) => `expo.modules.location${name}`,
   );
 }
 
@@ -144,12 +158,11 @@ describe('the three variants', () => {
     expect(findUpdateSettings(resolved[variant])).toEqual([]);
   });
 
-  it.each(VARIANTS)('%s: asks for no background location, sound or contact writing', (variant) => {
+  it.each(VARIANTS)('%s: asks for no sound or contact writing', (variant) => {
     const { android, ios } = resolved[variant]._internal.modResults;
     const asked = android.manifest.manifest['uses-permission']
       .filter((permission) => permission.$['tools:node'] !== 'remove')
       .map((permission) => permission.$['android:name']);
-    expect(asked).not.toContain('android.permission.ACCESS_BACKGROUND_LOCATION');
     expect(asked).not.toContain('android.permission.RECORD_AUDIO');
     expect(asked).not.toContain('android.permission.WRITE_CONTACTS');
     const purposeTexts = Object.keys(ios.infoPlist).filter((key) => /^NS.*Usage/.test(key));
@@ -159,6 +172,29 @@ describe('the three variants', () => {
       'NSFaceIDUsageDescription',
       'NSLocationWhenInUseUsageDescription',
       'NSPhotoLibraryUsageDescription',
+    ]);
+  });
+
+  it.each(VARIANTS)('%s: reads the location only while the app is in front (S15)', (variant) => {
+    const { android, ios } = resolved[variant]._internal.modResults;
+    // What the libraries add to these is checked on what was built: tools/checks/location-use.
+    const { application, 'uses-permission': all } = android.manifest.manifest;
+    const named = all.map(({ $ }) => [$['android:name'], $['tools:node'] ?? 'asked']);
+    const about = named.filter(([name]) => name?.includes('LOCATION'));
+    expect(Object.fromEntries(about)).toEqual({
+      'android.permission.ACCESS_COARSE_LOCATION': 'asked',
+      'android.permission.ACCESS_FINE_LOCATION': 'asked',
+      'android.permission.ACCESS_BACKGROUND_LOCATION': 'remove',
+    });
+    const services = application.flatMap(({ service = [] }) => service).map(({ $ }) => $);
+    const types = services.map((service) => service['android:foregroundServiceType'] ?? '');
+    expect(types.filter((type) => type.includes('location'))).toEqual([]);
+    // The library brings two that would go on reading it behind another app.
+    const gone = services.filter((service) => service['tools:node'] === 'remove');
+    expect(gone.map((service) => service['android:name'])).toEqual(servicesOfTheLibrary());
+    expect(ios.infoPlist['UIBackgroundModes'] ?? []).not.toContain('location');
+    expect(Object.keys(ios.infoPlist).filter((key) => key.startsWith('NSLocation'))).toEqual([
+      'NSLocationWhenInUseUsageDescription',
     ]);
   });
 

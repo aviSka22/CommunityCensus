@@ -1,0 +1,21 @@
+# Next at Household leads to Members. Where a flow before this one has saved a household with the
+# same number, the app asks first whether it is the same family, and here it is another one.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'step-members|possible-duplicate'
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: 'possible-duplicate'
+    commands:
+      - tapOn:
+          id: 'another-family'
+- extendedWaitUntil:
+    visible:
+      id: 'step-members'
+    timeout: 10000

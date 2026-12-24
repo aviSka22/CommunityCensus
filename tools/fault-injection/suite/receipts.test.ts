@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
-import { rowsOf } from '@/services/record-store/testing';
 import type { FailedCheck } from '@/services/sync/receipt-check';
 
 import { HOUSEHOLDS_20 } from '../runner/households';
@@ -20,7 +19,7 @@ async function isNotBelieved(name: Switch['name'], check: FailedCheck): Promise<
     { ending: 'some_left', received: 0, failedChecks: 20, answers: { received: 20 } },
   );
   await phone.mustHold({ saved: 20, onServer: 20 });
-  const { attempts, status } = await rowsOf(phone.app.member);
+  const { attempts, status } = await phone.rows();
   assert.deepEqual(new Set(attempts.map((one) => one['last_answer'])), new Set([check]));
   assert.equal(status['failed_receipts'], '20');
   await phone.sendsTheRest({ already_held: 20 });

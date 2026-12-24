@@ -30,6 +30,8 @@ function asForced(forced: ShownState): Shown {
 
 export interface ScreenStatesProps extends Omit<ScreenProps, 'strip'> {
   readonly state: ScreenState;
+  /** How many rows the shape has that stands while the screen loads. */
+  readonly loadingRows?: number;
   /** Where there is nothing to show yet. Left out only where that cannot be. */
   readonly empty?: EmptyStateProps;
   /** Left out only where the screen loads nothing, and a refused act is said beside its field. */
@@ -44,6 +46,7 @@ export interface ScreenStatesProps extends Omit<ScreenProps, 'strip'> {
 /** The frame of a screen that says what it shows in each state, so that none is forgotten. */
 export function ScreenStates({
   state: ownState,
+  loadingRows,
   empty,
   error,
   offline: isOffline,
@@ -57,7 +60,7 @@ export function ScreenStates({
     forced === null ? { state: ownState, offline: isOffline, tooOld: isTooOld } : asForced(forced);
 
   function content(): ReactNode {
-    if (state === 'loading') return <LoadingState />;
+    if (state === 'loading') return <LoadingState rows={loadingRows} />;
     if (state === 'error' && error !== undefined) return <ErrorState {...error} />;
     if (state === 'empty' && empty !== undefined) return <EmptyState {...empty} />;
     return children;

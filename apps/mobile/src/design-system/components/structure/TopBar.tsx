@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Words } from '@/i18n';
 
 import { AppPressable } from '../../base/AppPressable';
-import { AppText } from '../../base/AppText';
+import { AppText, BarContext } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
 import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
 import { space } from '../../tokens';
@@ -32,7 +32,9 @@ export function TopBar({ title, onBack, trailing }: TopBarProps) {
               </View>
             </AppPressable>
           )}
-          <View style={styles.trailing}>{trailing}</View>
+          <BarContext value={true}>
+            <View style={styles.trailing}>{trailing}</View>
+          </BarContext>
         </View>
       )}
       <View style={styles.title}>

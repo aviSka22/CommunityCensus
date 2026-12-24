@@ -1,5 +1,13 @@
 /** @jest-environment node */
-import { rowsIn, rowsOf, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
+import {
+  foundIn,
+  PLACE,
+  rowsIn,
+  rowsOf,
+  saveOne,
+  syntheticHouseholds,
+} from '@/services/record-store/testing';
+import { comparisonKey } from '@/services/text/comparison-key';
 import type { Transaction } from '@/storage/database';
 import { failing } from '@/storage/node/phone';
 
@@ -10,7 +18,6 @@ import {
   bytesOn,
   checkIn,
   DAY,
-  foundIn,
   heldFor,
   markerFor,
   MINUTE,
@@ -19,23 +26,20 @@ import {
 } from './trim-testing';
 
 const LATER = 7 * DAY + MINUTE;
-const KEYS = `INSERT INTO household_key
-  (record_id, kind, mobile, head_key, village_id, head_name, saved_at)
-  VALUES (?, 'record', ?, ?, ?, ?, 't')`;
 
-/** Families of the generator, sent and secured, with what "Already recorded?" keeps of each. */
+/**
+ * Families of the generator, sent and secured. Each name stands in no other one, and the key that
+ * it is compared by is written otherwise.
+ */
 async function openFamilies(count = 3) {
   const opened = await openToCheckIn();
-  const { member, store, server } = opened;
+  const { store, server } = opened;
   const families = [];
   for (const [at, household] of syntheticHouseholds(count, 17).entries()) {
-    const names = household.members.map(({ name_kn: name }, person) => `${name} <${at}-${person}>`);
+    const names = household.members.map(({ name_kn: name }, person) => `${name} N${at}-${person}.`);
     const members = household.members.map((one, person) => ({ ...one, name_kn: names[person]! }));
     const { recordId: id } = await saveOne(store, { ...household, members });
     const [head = '', ...others] = names;
-    await member.database.write(({ run }) =>
-      run(KEYS, id, household.mobile, `key of <${at}-0>`, 'v', head),
-    );
     families.push({ id, head, others, mobile: household.mobile });
   }
   await opened.send();
@@ -67,13 +71,29 @@ describe('what stays of a household that was trimmed', () => {
       })),
     );
     expect(records.map((record) => record['head_name'])).toEqual(families.map(({ head }) => head));
-    // The same family is recognised by its village and the name of its head.
     expect(await rowsIn(member, 'household_key')).toEqual(
       keys.map((key) => ({ ...key, mobile: null })),
     );
     const gone = families.flatMap(({ others, mobile }) => [...others, mobile]);
     expect(gone.length).toBeGreaterThan(6);
     expect(foundIn(phone, gone)).toEqual([]);
+  });
+
+  it('is enough to see that a family is counted already, by the name of its head', async () => {
+    const opened = await openFamilies();
+    const { store, families, ids } = opened;
+    const [{ head, mobile }] = families as [(typeof families)[0]];
+    const alike = (answers: Readonly<Record<string, string>>) =>
+      store.phoneMatches({ recordId: 'the form that is open', answers, persons: [], place: PLACE });
+    const [first] = ids;
+    expect(await alike({ mobile })).toMatchObject([{ recordId: first, because: 'mobile', mobile }]);
+    await checkIn(opened, 7 * DAY);
+    await checkIn(opened, LATER);
+    expect(await alike({ head_name: head, mobile })).toMatchObject([
+      { recordId: first, because: 'name', headName: head, mobile: null, reference: 'K7FM-0001' },
+    ]);
+    // The number is gone from this phone. Whether it is counted, the server still says.
+    expect(await alike({ mobile })).toEqual([]);
   });
 
   it('can still be read and counted, and never changed: the server has it', async () => {
@@ -98,6 +118,9 @@ describe('what stays of a household that was trimmed', () => {
     const opened = await openFamilies();
     const { member, phone, families, ids } = opened;
     const [gone, ...others] = families as [(typeof families)[0], (typeof families)[0]];
+    const words = [gone.head, comparisonKey(gone.head)];
+    expect(new Set(words).size).toBe(2);
+    expect(foundIn(phone, words)).toEqual(words);
     await checkIn(opened, 7 * DAY);
     const spoil = (answer: CheckinAnswer) => ({ ...answer, ...erased([gone.id]) });
     if (after > LATER) await checkIn(opened, LATER);
@@ -109,7 +132,7 @@ describe('what stays of a household that was trimmed', () => {
     const keys = await rowsIn(member, 'household_key');
     expect(keys.map((key) => key['head_name'])).toEqual(names);
     expect(keys.map((key) => key['head_key'] === null)).toEqual([true, false, false]);
-    expect(foundIn(phone, [gone.head, 'key of <0-0>'])).toEqual([]);
+    expect(foundIn(phone, words)).toEqual([]);
     // It is still a household with a reference and a receipt.
     const { records, receipts } = await rowsOf(member);
     expect(records[0]).toMatchObject({ server_status: 'erased', received_rev: 1 });

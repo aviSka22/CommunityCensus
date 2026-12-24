@@ -1,0 +1,23 @@
+level,area_id,parent_id,name_en,name_kn
+district,9d181f70-b171-54cd-9703-d4e1ef98b160,,Sample district 1,ಮಾದರಿ ಜಿಲ್ಲೆ 1
+district,6c3ec6b6-3e70-5b86-9308-50fe393885dc,,Sample district 2,ಮಾದರಿ ಜಿಲ್ಲೆ 2
+taluk,aab134f4-e045-5eb8-b5c1-e7b0efa10de9,9d181f70-b171-54cd-9703-d4e1ef98b160,Sample taluk 1,ಮಾದರಿ ತಾಲ್ಲೂಕು 1
+taluk,f3e685aa-0e61-5e6a-92bf-ade57c28d7b6,9d181f70-b171-54cd-9703-d4e1ef98b160,Sample taluk 2,ಮಾದರಿ ತಾಲ್ಲೂಕು 2
+taluk,66b54c26-a0c1-5785-a119-bb214ba1a471,6c3ec6b6-3e70-5b86-9308-50fe393885dc,Sample taluk 3,ಮಾದರಿ ತಾಲ್ಲೂಕು 3
+taluk,83ffbaac-1717-523f-907f-3cd2d2892fa1,6c3ec6b6-3e70-5b86-9308-50fe393885dc,Sample taluk 4,ಮಾದರಿ ತಾಲ್ಲೂಕು 4
+hobli,73a203bf-4099-5710-bcdd-ad1e9b03863a,aab134f4-e045-5eb8-b5c1-e7b0efa10de9,Sample hobli 1,ಮಾದರಿ ಹೋಬಳಿ 1
+hobli,8519f1e9-06fa-573f-84ba-7a47f38cd217,f3e685aa-0e61-5e6a-92bf-ade57c28d7b6,Sample hobli 2,ಮಾದರಿ ಹೋಬಳಿ 2
+hobli,1bdec15a-b5d6-5e14-ae6f-10843f191488,66b54c26-a0c1-5785-a119-bb214ba1a471,Sample hobli 3,ಮಾದರಿ ಹೋಬಳಿ 3
+hobli,139f0a74-1c54-51d3-b4ea-021e0ecf155b,83ffbaac-1717-523f-907f-3cd2d2892fa1,Sample hobli 4,ಮಾದರಿ ಹೋಬಳಿ 4
+village,33d4a091-b1ad-5dd1-9047-7458ea6b9536,73a203bf-4099-5710-bcdd-ad1e9b03863a,Sample village 1,ಮಾದರಿ ಗ್ರಾಮ 1
+village,1db58762-4d02-5cd1-ae01-3a12e3ecddea,73a203bf-4099-5710-bcdd-ad1e9b03863a,Sample village 2,ಮಾದರಿ ಗ್ರಾಮ 2
+village,2ec552bd-9b24-5d69-988d-ca8b1d4fb0e6,73a203bf-4099-5710-bcdd-ad1e9b03863a,Sample village 3,ಮಾದರಿ ಗ್ರಾಮ 3
+village,34f58347-034a-5a82-9f9b-1b3f68b7a878,8519f1e9-06fa-573f-84ba-7a47f38cd217,Sample village 4,ಮಾದರಿ ಗ್ರಾಮ 4
+village,b505dbad-cc1b-5287-9ec2-88d28c886a93,8519f1e9-06fa-573f-84ba-7a47f38cd217,Sample village 5,ಮಾದರಿ ಗ್ರಾಮ 5
+village,f8fdc168-fe6f-5106-88ae-0967a4f97f07,8519f1e9-06fa-573f-84ba-7a47f38cd217,Sample village 6,ಮಾದರಿ ಗ್ರಾಮ 6
+village,5295132b-6975-56fb-911c-0cb0ae73d447,1bdec15a-b5d6-5e14-ae6f-10843f191488,Sample village 7,ಮಾದರಿ ಗ್ರಾಮ 7
+village,ac522218-8d10-54a3-81cc-0b9467a0cf9e,1bdec15a-b5d6-5e14-ae6f-10843f191488,Sample village 8,ಮಾದರಿ ಗ್ರಾಮ 8
+village,130f7d69-e4b9-5be0-8fd0-3e42ca7bd7be,1bdec15a-b5d6-5e14-ae6f-10843f191488,Sample village 9,ಮಾದರಿ ಗ್ರಾಮ 9
+village,f2c07157-c662-5fcc-acdb-6aa923d0cb63,139f0a74-1c54-51d3-b4ea-021e0ecf155b,Sample village 10,ಮಾದರಿ ಗ್ರಾಮ 10
+village,d18bcb5c-81b7-5dfe-b59f-27759e1f1ed9,139f0a74-1c54-51d3-b4ea-021e0ecf155b,Sample village 11,ಮಾದರಿ ಗ್ರಾಮ 11
+village,ae715ab8-ea3d-5748-919f-2d9040192501,139f0a74-1c54-51d3-b4ea-021e0ecf155b,Sample village 12,ಮಾದರಿ ಗ್ರಾಮ 12

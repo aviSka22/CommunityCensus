@@ -13,6 +13,7 @@ import {
   fillPage,
   fillUpTo,
   lastSaved,
+  openNewest,
   problemsOf,
   quiet,
   type App,
@@ -47,7 +48,7 @@ describe('a change from Review', () => {
     await quiet();
     // The phone dies here: the answer is there, and the form opens at Review again.
     const later = await appOn(phone.twin());
-    await later.flow.start();
+    await openNewest(later.flow);
     expect(later.flow.state()).toMatchObject({ page: 'review', isChanging: false });
     expect(later.flow.state().persons[3]?.answers['study_class']).toBe('class_10');
 
@@ -242,7 +243,7 @@ describe('a hard check', () => {
       answers: { ...answers, head_name: 'Sample' },
       persons: persons.slice(1),
     }));
-    await flow.start();
+    await openNewest(flow);
     await flow.save();
     const first = idAt(app, 0);
     expect(flow.state()).toMatchObject({ stage: 'form', page: 'members', openCard: first });
@@ -294,13 +295,13 @@ describe('a soft check', () => {
     await fillUpTo(app, 'members');
     flow.setPeople(16);
     flow.state().persons.forEach(({ id }, at) => answerFor(flow, id, ODD.people[at] ?? {}));
-    const found = softIn(flow.state(), flow.lookups);
+    const found = softIn(flow.state());
     expect([found.passed, found.toAsk.map(({ code }) => code)]).toEqual([[], ALL]);
     await flow.next(found.toAsk);
     await fillUpTo(app, 'respondent');
     flow.answer('respondent', idAt(app, 1));
     await flow.next();
-    expect(softIn(flow.state(), flow.lookups)).toEqual({ passed: found.toAsk, toAsk: [] });
+    expect(softIn(flow.state())).toEqual({ passed: found.toAsk, toAsk: [] });
     await flow.save();
     expect(flow.state().stage).toBe('saved');
     expect((await lastSaved(store)).flags).toEqual(ALL);
@@ -324,16 +325,6 @@ describe('a soft check', () => {
     await flow.save();
     expect(flow.state().stage).toBe('saved');
     expect((await lastSaved(store)).flags).toEqual(['family_over_15', 'same_name_twice']);
-  });
-
-  it('of a mobile number that another household of this phone has goes with its question', async () => {
-    const app = await atReview();
-    const { flow, store, world } = app;
-    world.mobiles.add(String(FAMILY.household['mobile']));
-    await flow.save();
-    expect(softCodes(app)).toEqual(['mobile_on_phone']);
-    await flow.save(flow.state().soft);
-    expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
   });
 });
 
@@ -382,7 +373,7 @@ it('a draft of Phase 1, which knows no persons, is finished in this form', async
 
   const app = await appOn(phone);
   const { flow, store } = app;
-  await flow.start();
+  await openNewest(flow);
   expect(flow.state()).toMatchObject({ page: 'review', answers: household });
   const [head] = flow.state().persons;
   expect(head?.answers).toEqual({
@@ -392,7 +383,7 @@ it('a draft of Phase 1, which knows no persons, is finished in this form', async
   });
   // It is the same person the next time, and the name stands once.
   await flow.close();
-  await flow.start();
+  await openNewest(flow);
   expect(flow.state().persons).toEqual([head]);
   expect((await store.listDrafts())[0]?.answers).not.toHaveProperty('head_name');
 

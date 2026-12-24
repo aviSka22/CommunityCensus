@@ -1,6 +1,6 @@
 import { ChoiceRows, TickRows, type Option } from '@/design-system/components/choices/ChoiceRow';
 import { ChoiceSheet } from '@/design-system/components/choices/ChoiceSheet';
-import { SearchPicker } from '@/design-system/components/choices/SearchPicker';
+import { SearchPicker, type PickerOption } from '@/design-system/components/choices/SearchPicker';
 import { ShortChips } from '@/design-system/components/choices/ShortChips';
 import { SwitchRow } from '@/design-system/components/choices/SwitchRow';
 import { useSay } from '@/i18n';
@@ -94,9 +94,10 @@ export function ChoicesPage() {
   );
 }
 
-const AREAS: readonly Option<string>[] = Array.from({ length: 24 }, (_, at) => ({
+const AREAS: readonly PickerOption<string>[] = Array.from({ length: 24 }, (_, at) => ({
   id: `area-${at + 1}`,
   words: { key: 'gallery.area', values: { number: String(at + 1) } },
+  detail: 'gallery.place',
 }));
 
 /** Opens by a press, or at once for the pictures. */
@@ -113,6 +114,7 @@ export function PickerPage({ startOpen = false }: { startOpen?: boolean }) {
             onSearch={(text) => keep({ chosen, typed: text })}
             found={AREAS.filter(({ words }) => say(words).includes(typed.trim()))}
             recent={AREAS.slice(2, 4)}
+            below="gallery.short"
             startOpen={startOpen}
             testID="picker"
           />

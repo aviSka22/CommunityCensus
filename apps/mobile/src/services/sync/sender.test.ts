@@ -428,8 +428,18 @@ describe('how long a busy server is to be left alone', () => {
     expect((await attempts()).map(([, inARow]) => inARow)).toEqual([0, 0, 0]);
   });
 
+  it('is the longest of the times that it names, and a 429 means the same', async () => {
+    const { server, sending } = await phoneWith(3);
+    server.instead = (_item, at) => ({
+      ...{ answer: 'try_later', reason: 'busy', retry_after_seconds: 90 - at * 30 },
+    });
+    expect(await sending(3)).toMatchObject({ cutOff: 'busy', busySeconds: 90 });
+    server.refused.set(ANNA, [429, 'try_later', 40]);
+    expect(await sending(3)).toMatchObject({ cutOff: 'busy', busySeconds: 40 });
+  });
+
   it('is heard also where the phone is full, and can write nothing of it down', async () => {
-    const { phone, server, sending, ids, states } = await phoneWith(2);
+    const { phone, store, server, sending, ids, states } = await phoneWith(2);
     phone.fault = failing(/INSERT INTO sync_attempt/, 13);
     server.instead = () => ({ answer: 'try_later', reason: 'busy', retry_after_seconds: 90 });
     const busy = { cutOff: 'busy', busySeconds: 90 };
@@ -437,6 +447,8 @@ describe('how long a busy server is to be left alone', () => {
     server.refused.set(ANNA, [503, 'try_later', 90]);
     expect(await sending(2)).toMatchObject({ ending: 'failed', ...busy });
     expect(await states()).toEqual(['saved', 'saved']);
+    // Else no change of them could be opened before the next start of the app.
+    expect(store.sending.inFlight.ids()).toEqual([]);
   });
 });
 

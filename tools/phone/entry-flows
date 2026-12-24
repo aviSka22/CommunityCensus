@@ -26,7 +26,7 @@ flows() {
   "$root/tools/phone/maestro" "$debug" "${given[@]}" "$piece/run.yaml"
 }
 
-flows "MOBILE=$(mobile 1)" \
+flows "MOBILE=$(mobile 1)" parts/server-answers.yaml \
   entry/first-run.yaml entry/language-switch.yaml entry/not-invited.yaml parts/ask-for-code.yaml
 right="$(code 1)"
 flows "CODE=$right MOBILE=$(mobile 2)" \

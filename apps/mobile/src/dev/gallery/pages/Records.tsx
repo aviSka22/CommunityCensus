@@ -80,13 +80,13 @@ export function RecordsPage() {
               id: 'head',
               question: 'glossary.family_head',
               answers: [{ text: nameOf(first, language) }, { text: nameOf(second, language) }],
-              same: false,
+              differs: [0, 1],
             },
             {
               id: 'place',
               question: 'glossary.village',
               answers: ['gallery.place', 'gallery.place'],
-              same: true,
+              differs: [],
             },
           ]}
         />

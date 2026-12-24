@@ -1,0 +1,39 @@
+# rule-change: one check-in, and the phone then holds the rules RULES of the location: it asked for
+# them by itself, because the answer said that there are new ones. The page says what is held when
+# it is opened, so it is opened again until all of it is in the file. Ends in the app again.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- runFlow: ../parts/check-in.yaml
+- repeat:
+    times: 10
+    while:
+      notVisible:
+        id: 'check-forms-location-rules'
+        text: '.*: ${RULES}'
+    commands:
+      - runFlow:
+          file: ../parts/open.yaml
+          env:
+            PAGE: gallery
+      - runFlow:
+          file: ../parts/open.yaml
+          env:
+            PAGE: self-check
+      - scrollUntilVisible:
+          element:
+            id: 'check-forms-location-rules'
+- assertVisible:
+    id: 'check-forms-location-rules'
+    text: '.*: ${RULES}'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 30000

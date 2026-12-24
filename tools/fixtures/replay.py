@@ -7,6 +7,7 @@ unchanged.
 """
 
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -56,7 +57,7 @@ class UnusableSetError(Exception):
 
 @dataclass(slots=True)
 class Phone:
-    """One installation of the app with its member, and what the server gave it last."""
+    """An installation of the app for one of its members, and what the server gave them last."""
 
     install_id: str
     member_id: uuid.UUID
@@ -95,34 +96,54 @@ def replay(folder: Path) -> Result:
 
 
 def _phones_of(asked: dict[str, Request]) -> dict[str, Phone]:
-    """By installation. The caller says whose it is, or the answer to its sign-in."""
-    phones: dict[str, Phone] = {}
-    for request in asked.values():
+    """Whose phone sent each request. The caller says it, or the answer to a sign-in."""
+    phones: dict[uuid.UUID, Phone] = {}
+    said: dict[str, Phone] = {}
+    for name, request in asked.items():
         signs_in = request["path"] == _VERIFY and request["answer"]["status"] == 200  # noqa: PLR2004
         who = request["answer"]["body"] if signs_in else request["caller"]
         if who is None:
             continue
-        install_id = request["headers"]["x-install-id"]
         member_id, device_id = uuid.UUID(who["member_id"]), uuid.UUID(who["device_id"])
-        known = phones.setdefault(
-            install_id, Phone(install_id, member_id, device_id, mobile_of(member_id))
+        install_id = request["headers"]["x-install-id"]
+        known = said[name] = phones.setdefault(
+            device_id, Phone(install_id, member_id, device_id, mobile_of(member_id))
         )
-        if (known.member_id, known.device_id) != (member_id, device_id):
-            raise UnusableSetError(f"{install_id} stands for two phones or two members")
+        if (known.install_id, known.member_id) != (install_id, member_id):
+            raise UnusableSetError(f"{device_id} stands for two phones or two members")
         if signs_in:
             known.mobile = request["body"]["mobile"]
-    return phones
+    return said | _of_nobody(asked, said)
+
+
+def _of_nobody(asked: dict[str, Request], said: dict[str, Phone]) -> dict[str, Phone]:
+    """What the server turned away, or was asked before a sign-in, is of whoever is signed in there
+    by then. Several members of one installation take turns: the last one before it, or the first.
+    """
+    here: dict[str, Phone] = {}
+    for phone in said.values():
+        here.setdefault(phone.install_id, phone)
+    found = {}
+    for name, request in asked.items():
+        install_id = request["headers"]["x-install-id"]
+        if name in said:
+            # On the credential go the households of whoever was there before, too.
+            if request["asked_with"] != ["credential"]:
+                here[install_id] = said[name]
+        elif install_id in here:
+            found[name] = here[install_id]
+    return found
 
 
 class _Replay:
     def __init__(self, app: FastAPI, client: TestClient, phones: dict[str, Phone]) -> None:
         self._app = app
         self._client = client
-        self._phones = phones
+        self._phones = phones  # by the name of the request
         self._outbox = Standin(
             app.state.settings.otp_standin_outbox_dir, app.state.settings.identifier_hash_key
         )
-        for phone in phones.values():
+        for phone in {phone.device_id: phone for phone in phones.values()}.values():
             self._enter(phone)
 
     def all(self, asked: dict[str, Request]) -> Result:
@@ -165,7 +186,7 @@ class _Replay:
 
     def _ask(self, name: str, request: Request) -> object:
         """The request with secrets of today in the places of those that were taken out."""
-        phone = self._phones.get(request["headers"]["x-install-id"])
+        phone = self._phones.get(name)
         headers, body = dict(request["headers"]), request["body"]
         if phone is not None:
             self._switch(phone, on=not _was_switched_off(request["answer"]["body"]))
@@ -183,9 +204,11 @@ class _Replay:
                 }
         elif request["asked_with"]:
             raise UnusableSetError(f"{name}: no request says whose phone this is")
-        answer = self._client.request(
-            request["method"], request["path"], headers=headers, json=body
-        )
+        sent: dict[str, Any] = {"json": body}
+        if headers.get("content-encoding") == "gzip":
+            headers["content-type"] = "application/json"
+            sent = {"content": gzip.compress(json.dumps(body).encode())}
+        answer = self._client.request(request["method"], request["path"], headers=headers, **sent)
         said = answer.json() if answer.content else None
         if phone is not None and isinstance(said, dict):
             phone.given |= {part: said[part] for part in phone.given if said.get(part)}

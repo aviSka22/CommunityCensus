@@ -3,6 +3,9 @@ import { appOpen } from '@/services/app-open';
 import { MARKS, median, type Mark } from '@/services/collection';
 import { appForm } from '@/services/collection/app-form';
 
+import { tellDriver } from '../to-driver';
+
+import { measureForm } from './measure-form';
 import type { Section } from './sections';
 
 /** Of each, the newest that count. */
@@ -22,11 +25,11 @@ export const timingForLog = (taken: Readonly<Record<Mark, readonly number[]>>) =
 export const timingsSection: Section = {
   id: 'timings',
   title: 'self_check.timings',
+  actions: [measureForm],
 
   lines() {
     const taken = appForm.timing.taken();
-    // eslint-disable-next-line no-console
-    for (const line of timingForLog(taken)) console.info(line);
+    timingForLog(taken).forEach(tellDriver);
     return Promise.resolve([
       { id: 'open', words: 'self_check.time_open', value: timeOf(appOpen.taken()), ok: null },
       ...MARKS.map((mark) => ({

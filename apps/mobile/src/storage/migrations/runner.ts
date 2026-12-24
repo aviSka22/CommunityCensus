@@ -7,7 +7,14 @@ import {
   type Storage,
 } from '../ports';
 import { verifyHashes } from '../verify-hashes';
-import { closeUntouched, copyOf, finishClosing, finishPutBack, putBack } from '../whole-file';
+import {
+  closeUntouched,
+  copyOf,
+  finishClosing,
+  finishPutBack,
+  lacksRoomForChange,
+  putBack,
+} from '../whole-file';
 
 /**
  * Tables and columns are added, and none is changed or removed, so that the app before can still read
@@ -32,8 +39,6 @@ export interface OpenFile {
   /** Below the newest step when a change of the structure did not work. The file is as before. */
   readonly structure: number;
 }
-
-const SPARE_BYTES = 10 * 1024 * 1024;
 
 const PART = '.part';
 
@@ -93,7 +98,7 @@ export async function openFile(
 
   /** False when the phone has no room for it, or it is not the same. */
   async function copyWhole(copy: string): Promise<boolean> {
-    if (files.freeBytes() < 2 * files.size(name) + SPARE_BYTES) return false;
+    if (lacksRoomForChange(files, name)) return false;
     try {
       await files.copy(name, copy + PART);
       if (files.checksum(copy + PART) !== files.checksum(name)) return false;

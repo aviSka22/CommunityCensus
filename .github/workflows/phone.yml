@@ -10,11 +10,16 @@ on:
       - "data/reference/forms/**" # their texts are drawn by the app
       - "data/reference/receipt/**" # the self-check screen checks receipts by them
       - "data/reference/test-only-keys/**" # a build that is kept trusts them
-      - "tools/synthetic/phase1-households-20.json" # the flows of the form fill it in
+      - "data/reference/places/**" # the app carries them
+      - "tools/load-places/**"
+      - "tools/synthetic/phase1-households-20.json" # the flows of the form fill them in
+      - "tools/synthetic/family-of-*.json"
+      - "server/tests/forms/fixtures/form-v0002.json" # the new version that a phone hears of
       - "tools/phone/**"
       - "tools/dev/**"
       - "server/app/modules/signin/**" # the flows sign in on a real server
       - "server/app/modules/sync/**" # and send to it
+      - "server/app/modules/quality/**" # and are told of a family that is counted already
       - "tools/fault-injection/compare" # which is asked what it holds
       - ".github/workflows/phone.yml"
       - "docs/test-records/stage-close.md"
@@ -44,19 +49,28 @@ jobs:
   # A push does not end a phone job that runs: one takes most of an hour. The newest push waits
   # for it, and takes the place of an earlier one that waits.
   #
-  # Each image has a machine of its own, which makes its own keys and builds its own app: a key
+  # Each part has a machine of its own, which makes its own keys and builds its own app: a key
   # must not leave the machine, because whoever reads the repository may read what a job keeps. An
   # emulator step has its own limit, so that the log and the pictures are kept when it hangs.
   android-emulator:
     strategy:
-      fail-fast: false # which of the two fails says much about why
+      fail-fast: false # which of them fails says much about why
       matrix:
-        image: [oldest, newest]
+        # The oldest image and the newest, and on the newest the flows of the form, which take an
+        # hour alone. Those about unfinished forms end the app a hundred times, and those of the
+        # location wait for whole minutes, so each has a part of its own (S13, S15).
+        part: [oldest, newest, form, form-drafts, location]
+        include:
+          - part: form-drafts
+            flows: decline resume-or-new discard call-interrupt kill-each-step storage-full-mid-form
     concurrency:
-      group: phone-android-${{ matrix.image }}-${{ github.ref }}
+      group: phone-android-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      # What is looked at once for each image: both builds, and the pictures.
+      IS_IMAGE: ${{ matrix.part == 'oldest' || matrix.part == 'newest' }}
     steps:
       - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,12 +111,20 @@ jobs:
           TEST_AUTHORITY: ${{ github.workspace }}/out/server/authority.pem
         run: tools/phone/android-build preview out/android
       - name: Build the development variant
+        if: env.IS_IMAGE == 'true'
         run: tools/phone/android-build development out/android
       - name: Nothing goes into a backup or a transfer
+        if: env.IS_IMAGE == 'true'
         run: |
           tools/checks/backup-exclusion out/android/preview-emulator.apk
           tools/checks/backup-exclusion out/android/development-emulator.apk
+      - name: The location is read only while the app is in front
+        if: env.IS_IMAGE == 'true'
+        run: |
+          tools/checks/location-use out/android/preview-emulator.apk
+          tools/checks/location-use out/android/development-emulator.apk
       - name: Download size on ARM phones
+        if: env.IS_IMAGE == 'true'
         run: tools/phone/android-size out/android/preview.aab | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Let the emulator use the machine's own processor
         run: |
@@ -110,7 +132,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Android 7 (API 24), 2 GB of memory, 320 by 568
-        if: matrix.image == 'oldest'
+        if: matrix.part == 'oldest'
         timeout-minutes: 80
         env:
           GH_TOKEN: ${{ github.token }} # the kept build stands with its tag
@@ -121,15 +143,23 @@ jobs:
           target: google_apis
           ram-size: 2048M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          pre-emulator-launch-script: tools/phone/small-display set
+          # A smoke that passes leaves a member signed in, whom the form needs. After one that
+          # failed a member is signed in here, so that the form still tells what it can.
           script: >-
             tools/phone/each
-            'tools/phone/android-smoke out/android out/server'
+            'tools/phone/small-display check'
+            'tools/phone/android-smoke out/android out/server || {
+            adb reverse tcp:8443 tcp:8443;
+            tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro;
+            exit 1; }'
+            'tools/phone/form-flows org.example.communitycensus.preview out/android/form enrol-five-small'
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync'
             'tools/phone/screens small org.example.communitycensus.preview out/screens'
             'tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard'
             'tools/phone/kept-build phase-1 out/kept'
       - name: The newest stable image
-        if: matrix.image == 'newest'
+        if: matrix.part == 'newest'
         timeout-minutes: 95
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -146,31 +176,76 @@ jobs:
           script: >-
             tools/phone/each
             'tools/phone/android-smoke out/android out/server'
-            'tools/phone/form-flows org.example.communitycensus.preview out/android/form'
             'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync phase1-end-to-end'
+            'timeout --verbose 15m tools/phone/restore-copy out/server 20'
             'tools/phone/screens phone,tablet,look org.example.communitycensus.preview out/screens'
+            'tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard'
+      - name: The flows of the form, on the newest stable image
+        if: startsWith(matrix.part, 'form')
+        timeout-minutes: 95
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.NEWEST_ANDROID }}
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          profile: pixel_6 # as above
+          disk-size: 8G
+          emulator-options: ${{ env.NEWEST_EMULATOR }}
+          script: >-
+            tools/phone/each
+            'adb install -r out/android/preview-emulator.apk'
+            'adb reverse tcp:8443 tcp:8443'
+            'tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro'
+            'tools/phone/form-flows org.example.communitycensus.preview out/android/form ${{ matrix.flows }}'
+      - name: The flows of the location, on the newest stable image
+        if: matrix.part == 'location'
+        timeout-minutes: 60
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ env.NEWEST_ANDROID }}
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          profile: pixel_6 # as above
+          disk-size: 8G
+          emulator-options: ${{ env.NEWEST_EMULATOR }}
+          script: >-
+            tools/phone/each
+            'adb install -r out/android/preview-emulator.apk'
+            'tools/phone/location-flows org.example.communitycensus.preview out/server out/android/location'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-${{ matrix.image }}
+          name: android-${{ matrix.part }}
           # Only these: the folder beside them holds the key that signed the app.
           path: |
             out/android/*-emulator.apk
             out/android/maestro
             out/android/files/maestro
             out/android/form
+            out/android/location
             out/android/sync
             out/kept/sync
           # Maestro keeps its pictures and its log in a folder named .maestro.
           include-hidden-files: true
           retention-days: 14
+      # A session in the cloud can read this log, but its network may refuse the files of a job.
+      - name: The pictures that the session looks at, small, in the log
+        if: always() && hashFiles('out/screens/look/*.png', 'out/screens/keyboard/*.png') != ''
+        run: |
+          for folder in out/screens/look out/screens/keyboard; do
+            if [[ -d "$folder" ]]; then
+              node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/mobile/e2e/look/run.ts write "$folder"
+            fi
+          done
       - name: Which texts each picture shows, for the native reader's sheet
-        if: always()
+        if: always() && env.IS_IMAGE == 'true'
         run: tools/phone/screen-keys out/screens/keys.json
-      - if: always()
+      - if: always() && env.IS_IMAGE == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screens-${{ matrix.image }}
+          name: screens-${{ matrix.part }}
           path: out/screens
           retention-days: 14
       - if: always()
@@ -247,8 +322,14 @@ jobs:
           started: ${{ env.STARTED }}
 
   ios-simulator:
+    strategy:
+      fail-fast: false
+      # The second starts when the first has kept what it compiled, and does not compile it again.
+      max-parallel: 1
+      matrix:
+        part: [flows, form] # both on one Mac would be cut by the limit
     concurrency:
-      group: phone-ios-${{ github.ref }}
+      group: phone-ios-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: false
     runs-on: macos-26
     # The first run that reached the flows had used 45 minutes by then.
@@ -284,6 +365,17 @@ jobs:
           cache-dependency-glob: "**/uv.lock"
       - run: npm ci --no-audit --no-fund
         working-directory: apps/mobile
+      # What the compiler made of the libraries, and nothing of the app: no build, no setting, no
+      # key: a pull request from anybody's copy of this repository can read what is kept here.
+      # Without it the build only takes longer. After `npm ci`, which empties the second folder.
+      - run: echo "XCODE=$(xcodebuild -version | tr -s '\n ' '-')" >> "$GITHUB_ENV"
+      - id: compiled
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ccache
+            apps/mobile/node_modules/expo-modules-jsi/apple/Products
+          key: ios-compiled-${{ env.XCODE }}-${{ hashFiles('tools/dev/tools.lock', 'tools/phone/ios-build', 'apps/mobile/package-lock.json', 'apps/mobile/app.config.ts', 'apps/mobile/modules/**', 'apps/mobile/plugins/**', 'apps/mobile/patches/**') }}
       # This machine runs no containers. The job's server holds synthetic data and is thrown away.
       - name: A database for the job's server
         run: brew install --quiet postgresql@18 postgis
@@ -291,16 +383,27 @@ jobs:
         run: tools/phone/job-server authority out/server
       - name: Build, install and flows
         timeout-minutes: 80
-        run: tools/phone/ios-smoke 'iPhone 17' out/ios out/server
+        env:
+          PART: ${{ matrix.part }}
+        run: tools/phone/ios-smoke 'iPhone 17' out/ios out/server "$PART"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ios
+          name: ios-${{ matrix.part }}
           path: |
             out/ios/maestro
             out/ios/sync
+            out/ios/form
           include-hidden-files: true
           retention-days: 14
+      # Also when a flow failed: the app was built whole by then, or it is not there.
+      - if: always() && steps.compiled.outputs.cache-hit != 'true' && hashFiles('out/ios/preview.app/Info.plist') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/ccache
+            apps/mobile/node_modules/expo-modules-jsi/apple/Products
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
       - if: always()
         uses: ./.github/actions/minutes
         with:

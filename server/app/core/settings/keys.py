@@ -73,6 +73,13 @@ _KEYS = (
     # The form: S10. Live refuses to start, and to publish, with a lead under 48 hours.
     Key("form_start_lead_hours", default=48, least=0, most=1440),
     Key("forms_page_size", default=5, least=1, most=10),
+    # The places: S14. The list is named by its loader, and by nobody by hand.
+    Key("places_list_id", default="base", least=1, most=40),
+    Key("places_page_size", default=500, least=1, most=1000),
+    # A family counted twice, and its location: S15. With a limit of 0 nobody can ask anything new.
+    # A question of the last seven days is still answered again.
+    Key("already_counted_daily_limit", default=40, least=0, most=1000),
+    Key("location_try_seconds", default=60, least=1, most=600),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

@@ -1,0 +1,11 @@
+# The same where the answers stand in a list: the field names its question, and no answer.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- assertVisible:
+    id: 'field-${CODE}'
+    text: ${LABEL}

@@ -173,9 +173,13 @@ def test_the_command(database: CensusDatabase) -> None:
 def test_the_audit_trail_can_name_every_key(engine: Engine) -> None:
     with acting_as(OPERATOR):
         for name, key in KEYS.items():
-            if isinstance(key.default, int) and not isinstance(key.default, bool):
+            changed: int | str
+            if isinstance(key.default, str):
+                changed = f"{key.default}-1"
+            else:
+                assert not isinstance(key.default, bool)
                 changed = key.default + (1 if key.default < key.most else -1)
-                assert change(engine, name, changed) == key.default
+            assert change(engine, name, changed) == key.default
     with transaction(engine) as db:
         rows = db.execute(text("SELECT detail->>'key' FROM audit_event ORDER BY id")).scalars()
         assert list(rows) == list(KEYS)

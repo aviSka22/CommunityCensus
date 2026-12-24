@@ -23,6 +23,7 @@ from tests.sync.conftest import Json, Sender, SyncWorld
 
 ROOT = Path(__file__).parents[3]
 FAULTS = "/v1/test/faults"
+SOMEBODYS = "0b0f7c1e-6c1e-4a53-9d0b-6f1f3c1f7a10"
 # What S08's route stores of a record. A switch may change none of it.
 RECEIPT = """
     SELECT record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time, key_id, signature
@@ -186,6 +187,43 @@ def test_a_busy_server_stores_nothing_and_says_when_to_come_back(world: SyncWorl
     assert (world.counts(), world.audited()) == (before, [])
 
 
+@pytest.mark.parametrize(
+    ("reason", "wait"),
+    [("busy", 30), ("hash_mismatch", None), ("sign_in", None), ("too_large", None)],
+)
+def test_single_records_can_be_refused_while_the_others_are_taken(
+    world: SyncWorld, reason: str, wait: int | None
+) -> None:
+    sender = world.senders[0]
+    records = sender.records(20)
+    refused = [str(records[number].record_id) for number in (4, 11)]
+    switch(world, {"name": "item_try_later", "count": 1, "record_ids": refused, "reason": reason})
+    answers = sender.answers(*records)
+    said = {answer["record_id"]: answer for answer in answers if answer["answer"] != "received"}
+    later: Json = {"answer": "try_later", "reason": reason}
+    if wait is not None:
+        later["retry_after_seconds"] = wait
+    assert said == {record_id: {"record_id": record_id, **later} for record_id in refused}
+    assert world.counts()["submission"] == 18
+    again = [answer["answer"] for answer in sender.answers(*records)]
+    assert (again.count("already_held"), again[4], again[11]) == (18, "received", "received")
+
+
+def test_a_request_without_the_refused_record_is_not_counted(world: SyncWorld) -> None:
+    sender = world.senders[0]
+    refused, other = sender.records(2)
+    ids = [str(refused.record_id)]
+    switch(world, {"name": "item_try_later", "count": 2, "record_ids": ids, "reason": "too_large"})
+
+    def said(*records: Record) -> list[str]:
+        return [answer["answer"] for answer in sender.answers(*records)]
+
+    assert said(refused) == ["try_later"]
+    assert said(other) == ["received"]
+    assert said(other, refused) == ["already_held", "try_later"]
+    assert said(refused) == ["received"]
+
+
 def test_a_reply_that_is_lost_leaves_every_record_stored(world: SyncWorld) -> None:
     sender = world.senders[0]
     records = sender.records(20)
@@ -231,6 +269,11 @@ def test_an_answer_can_wait(world: SyncWorld) -> None:
         {"name": "busy", "count": 1, "after_answers": 7},
         {"name": "cut_after_answers", "count": 1},
         {"name": "delay", "count": 1},
+        {"name": "item_try_later", "count": 1, "reason": "busy"},
+        {"name": "item_try_later", "count": 1, "record_ids": [], "reason": "busy"},
+        {"name": "item_try_later", "count": 1, "record_ids": [SOMEBODYS]},
+        {"name": "item_try_later", "count": 1, "record_ids": [SOMEBODYS], "reason": "not_yet"},
+        {"name": "busy", "count": 1, "reason": "busy"},
     ],
 )
 def test_a_switch_that_says_nothing_is_refused(

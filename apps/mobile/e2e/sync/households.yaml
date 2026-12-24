@@ -8,8 +8,10 @@ appId: ${APP_ID}
     # What it says stands under the button.
     centerElement: true
     timeout: 60000
-- tapOn:
-    id: 'do-enter-households'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'do-enter-households'
 - extendedWaitUntil:
     visible:
       id: 'check-records-entered'

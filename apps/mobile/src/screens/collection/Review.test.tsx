@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react-native';
-import { StyleSheet, type ViewStyle } from 'react-native';
+import type { ComponentProps, ReactElement } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import * as row from '@/design-system/components/records/ReviewRow';
@@ -15,7 +16,7 @@ import {
   problems,
   write,
 } from '@/dev/form-on-phone';
-import { matrix } from '@/dev/render';
+import { matrix, pageMoved } from '@/dev/render';
 import { familyOf, lastSaved, type Family } from '@/services/collection/testing';
 
 jest.mock('expo-router', () => ({
@@ -43,6 +44,7 @@ const lines = () =>
       String(props['accessibilityLabel']),
     ]);
 const line = (code: string) => screen.getByTestId(`review-${code}`);
+type LineProps = ComponentProps<typeof row.ReviewRow>;
 const step = () => screen.getByTestId(/^step-(?!progress|help)/).props['testID'] as string;
 
 const FIVE = familyOf(5);
@@ -127,6 +129,30 @@ describe('Review', () => {
     const { answers, persons } = await lastSaved(store);
     expect(answers).toMatchObject({ land: 'none', consent_contact: 'yes' });
     expect(persons[4]?.answers['work']).toBe('retired');
+  });
+
+  it.each([
+    ['of the family', 'mobile', 'field-mobile'],
+    ['about a person', '3-own_mobile', 'field-own_mobile'],
+  ])('opens again at the line %s that was being changed', async (_whose, code, typed) => {
+    const { phone } = await openForm({ at: 'review' });
+    const looked = View.prototype.measureLayout as jest.Mock;
+    looked.mockClear();
+    await screen.unmount();
+    // Where nothing was being changed it opens at its beginning.
+    await openForm({ at: 'review', phone });
+    await pageMoved();
+    expect(looked).not.toHaveBeenCalled();
+    await press(`review-${code}`);
+    await write(typed, '0111111111');
+    // The app ends here, and the household is taken from the list.
+    await screen.unmount();
+    looked.mockClear();
+    await openForm({ at: 'review', phone });
+    await pageMoved();
+    const pieces = looked.mock.contexts as { props: { children: ReactElement<LineProps> } }[];
+    expect(pieces.map(({ props }) => props.children.props.testID)).toEqual([`review-${code}`]);
+    expect(line(code)).toHaveAccessibleName(/, 0111111111, /);
   });
 
   it('asks what a change has brought up before it leads back', async () => {

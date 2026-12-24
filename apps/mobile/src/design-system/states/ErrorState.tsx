@@ -13,6 +13,8 @@ export interface ErrorStateProps {
   /** What was kept safe. It is always said. */
   readonly keptSafe?: Words;
   readonly onRetry: () => void;
+  /** The words of the button, where nothing is tried again and it leads on instead. */
+  readonly leadsOn?: Words;
   /** It is being tried again. */
   readonly busy?: boolean;
 }
@@ -21,6 +23,7 @@ export function ErrorState({
   what,
   keptSafe = 'state.kept_safe',
   onRetry,
+  leadsOn,
   busy = false,
 }: ErrorStateProps) {
   return (
@@ -30,8 +33,8 @@ export function ErrorState({
       <AppText words={keptSafe} align="center" />
       <View style={styles.action}>
         <MainButton
-          words="common.try_again"
-          icon="retry"
+          words={leadsOn ?? 'common.try_again'}
+          icon={leadsOn === undefined ? 'retry' : undefined}
           busy={busy}
           onPress={onRetry}
           testID="retry"

@@ -1,4 +1,4 @@
-"""What a phone gets when it asks for the versions of the form that it has not seen."""
+"""What a phone gets when it asks for the form versions and location rules that it has not seen."""
 
 import hashlib
 import random
@@ -6,11 +6,13 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from itertools import cycle
 from typing import Any
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Connection, event
 from tools.load.seed_phones import seed_phones
 
 from app.core.actor import acting_as
@@ -21,8 +23,11 @@ from app.modules.forms.publish import set_test_group
 from tests.conftest import ErrorBodyCheck
 from tests.forms.conftest import NOW, OPERATOR, Forms
 from tests.forms.samples import VERSION_1, VERSION_2, next_after
+from tests.forms.test_location_rules import IN_SHIVAMOGGA, IN_UDUPI, SHIVAMOGGA, STATE, UDUPI
+from tests.forms.test_location_rules import rules as location_rules
 
 PATH = "/v1/reference/forms"
+RULES = ("off", "try", "required")
 
 type Json = dict[str, Any]
 
@@ -39,6 +44,7 @@ class Phone:
     in_group: bool = False
     texts: dict[int, str] = field(default_factory=dict)
     states: dict[int, tuple[str, str | None]] = field(default_factory=dict)
+    rules: dict[str, str] = field(default_factory=dict)
 
     def ask(self, **query: object) -> httpx2.Response:
         headers = {"Authorization": f"Bearer {self.token}"}
@@ -48,9 +54,11 @@ class Phone:
         answer = self.ask(**query)
         assert answer.status_code == 200, answer.text
         page: Json = answer.json()
-        assert set(page) == {"marker", "has_more", "test_group", "versions"}
-        numbers = [version["change_seq"] for version in page["versions"]]
-        assert numbers == sorted(numbers)
+        assert set(page) == {"marker", "has_more", "test_group", "versions", "location_rules"}
+        for part in ("versions", "location_rules"):
+            numbers = [change["change_seq"] for change in page[part]]
+            assert numbers == sorted(set(numbers))
+            assert not numbers or numbers[-1] <= page["marker"]
         return page
 
     def numbers(self, **query: object) -> list[int]:
@@ -74,6 +82,7 @@ class Phone:
                 assert hashlib.sha256(content.encode()).hexdigest() == version["definition_hash"]
                 self.texts[number] = content
                 self.states[number] = version["status"], version["starts_at"]
+            self.rules |= {rule["area_id"]: rule["rule"] for rule in page["location_rules"]}
             self.marker, more = page["marker"], page["has_more"]
 
 
@@ -115,19 +124,21 @@ def test_the_first_version_comes_byte_for_byte(phone: Phone, forms: Forms) -> No
         "change_seq": version["change_seq"],
         "definition_text": VERSION_1.decode(),
     }
-    assert {**answer.json(), "versions": []} == {
+    nothing = {
         "marker": version["change_seq"], "has_more": False, "test_group": False, "versions": [],
+        "location_rules": [],
     }  # fmt: skip
+    assert {**answer.json(), "versions": []} == nothing
     # Three bytes for a Kannada letter, not the six of an escape.
     assert "ಕುಟುಂಬ" in answer.text
     # The next time there is nothing new.
-    assert phone.page(since=version["change_seq"]) == {
-        "marker": version["change_seq"], "has_more": False, "test_group": False, "versions": [],
-    }  # fmt: skip
+    assert phone.page(since=version["change_seq"]) == nothing
 
 
 def test_before_any_form_is_loaded_there_is_nothing(phone: Phone) -> None:
-    nothing = {"marker": 0, "has_more": False, "test_group": False, "versions": []}
+    nothing = {
+        "marker": 0, "has_more": False, "test_group": False, "versions": [], "location_rules": [],
+    }  # fmt: skip
     assert phone.page() == nothing
     assert phone.ask(since=1).status_code == 400
 
@@ -227,6 +238,95 @@ def test_seven_versions_come_in_pages(phone: Phone, forms: Forms) -> None:
     assert [version["status"] for version in rest["versions"]][-1] == "published"
 
 
+def test_a_changed_rule_comes_once_and_the_others_do_not(phone: Phone, forms: Forms) -> None:
+    forms.load_places()
+    forms.load_base()
+    forms.first_location_rule()
+    page = phone.page()
+    (rule,) = page["location_rules"]
+    assert rule == {"area_id": str(STATE.id), "rule": "try", "change_seq": page["marker"]}
+    assert len(page["versions"]) == 1
+
+    # The marker of a rule is a marker like any other.
+    forms.apply_rules(location_rules("try", IN_SHIVAMOGGA))
+    page = phone.page(since=page["marker"])
+    (rule,) = page["location_rules"]
+    assert (rule["area_id"], rule["rule"]) == (str(SHIVAMOGGA.id), "required")
+    assert (page["versions"], page["marker"]) == ([], rule["change_seq"])
+    assert phone.page(since=page["marker"])["location_rules"] == []
+    assert phone.ask(since=page["marker"] + 1).status_code == 400
+
+    # What was replaced is told to nobody, however long a phone was away.
+    forms.apply_rules(location_rules("off", {**IN_SHIVAMOGGA, "rule": "try"}))
+    told = {rule["area_id"]: rule["rule"] for rule in phone.page()["location_rules"]}
+    assert told == {str(STATE.id): "off", str(SHIVAMOGGA.id): "try"}
+
+
+@pytest.mark.parametrize("limit", range(1, 6))
+def test_no_page_passes_a_rule_that_it_does_not_carry(
+    phone: Phone, forms: Forms, limit: int
+) -> None:
+    """Numbers 1 to 9: two rules, a version, a rule, two versions, a version that is only tried
+    out, a rule and a version."""
+    forms.load_places()
+    forms.apply_rules(location_rules("try", IN_SHIVAMOGGA))
+    first, second, third, tried_out, last = versions(5)
+    forms.load_base(first)
+    forms.apply_rules(location_rules("off", IN_SHIVAMOGGA))
+    for file in (second, third, tried_out):
+        forms.load(file, as_withdrawn=file is not tried_out)
+    forms.apply_rules(location_rules("off", IN_SHIVAMOGGA, IN_UDUPI))
+    forms.load(last, as_withdrawn=True)
+
+    active = {2: SHIVAMOGGA, 4: STATE, 8: UDUPI}
+    versions_seen: list[int] = []
+    rules_seen: list[int] = []
+    since, more = 0, True
+    while more:
+        page = phone.page(since=since, limit=limit)
+        numbers = [version["change_seq"] for version in page["versions"]]
+        rules = {rule["change_seq"]: rule["area_id"] for rule in page["location_rules"]}
+        marker, more = page["marker"], page["has_more"]
+        # Each rule up to the marker is in the page, and none after it.
+        assert rules == {
+            number: str(area.id) for number, area in active.items() if since < number <= marker
+        }
+        assert len(numbers) == limit or not more
+        since, versions_seen = marker, versions_seen + numbers
+        rules_seen += list(rules)
+    assert (versions_seen, rules_seen, since) == ([3, 5, 6, 9], [2, 4, 8], 9)
+
+
+def test_what_changes_while_a_phone_is_answered_reaches_it(phone: Phone, forms: Forms) -> None:
+    """Each statement sees a moment of its own. After every one of them a version is loaded here,
+    and then the rule is changed: a phone that got the rule alone would pass the version for ever.
+    """
+    forms.load_places()
+    forms.load_base()
+    files = versions(9)
+    next(files)
+    rules = cycle((location_rules("off"), location_rules("try")))
+    changed: list[str] = []
+
+    def change_it(_: Connection, __: object, statement: str, *___: object) -> None:
+        if "form_version" in statement or "location_rule" in statement:
+            forms.load(next(files), as_withdrawn=True)
+            forms.apply_rules(next(rules))
+            changed.append(statement)
+
+    app: Any = phone.client.app
+    event.listen(app.state.engine, "after_cursor_execute", change_it)
+    try:
+        phone.catch_up(10)
+    finally:
+        event.remove(app.state.engine, "after_cursor_execute", change_it)
+    assert changed
+    phone.catch_up(10)
+    assert set(phone.texts) == set(range(1, len(changed) + 2))
+    assert phone.rules == {str(STATE.id): forms.one("SELECT rule FROM location_rule"
+                                                    " WHERE status = 'active'")}  # fmt: skip
+
+
 @pytest.mark.parametrize(
     "since", ["-1", "x", "", "1.5", "0x1", "2", "9223372036854775808", "9" * 5000, "0;1"]
 )
@@ -277,7 +377,9 @@ def test_only_a_member_who_is_signed_in_is_answered(
 def test_the_same_question_has_the_same_answer_and_writes_nothing(
     phone: Phone, forms: Forms
 ) -> None:
+    forms.load_places()
     forms.load_base()
+    forms.first_location_rule()
     forms.load(VERSION_2)
     before = forms.audit()
     first, second = phone.ask(), phone.ask()
@@ -296,19 +398,20 @@ def test_a_database_that_is_away_is_told_as_such(
 
 
 @pytest.mark.parametrize("seed", range(4))
-def test_whatever_happens_every_phone_ends_with_the_forms_as_they_are(
+def test_whatever_happens_every_phone_ends_with_the_forms_and_rules_as_they_are(
     phones: list[Phone], forms: Forms, seed: int
 ) -> None:
-    """Versions are loaded, published and withdrawn, one member joins and leaves the test group
-    and one never does, and the phones ask now and then. No phone ever lacks the text of a version
-    that it may use.
+    """Versions are loaded, published and withdrawn, the location rules change, one member joins
+    and leaves the test group and one never does, and the phones ask now and then. No phone ever
+    lacks the text of a version that it may use, or a rule.
     """
     chance = random.Random(seed)  # noqa: S311 - the same walk every time
     comes_and_goes, _never_there = phones
+    forms.load_places()
     forms.load_base()
     file, states = VERSION_1, {1: "published"}
-    for _ in range(60):
-        match chance.choice(("load", "publish", "withdraw", "group", "ask", "ask")):
+    for _ in range(80):
+        match chance.choice(("load", "publish", "withdraw", "group", "rules", "ask", "ask")):
             case "load":
                 file = next_after(file)
                 states[len(states) + 1] = "testing"
@@ -325,10 +428,20 @@ def test_whatever_happens_every_phone_ends_with_the_forms_as_they_are(
                     states[number] = "withdrawn"
             case "group":
                 comes_and_goes.in_test_group(on=chance.random() < 0.6)
+            case "rules":
+                own = [
+                    {**place, "rule": chance.choice(RULES)}
+                    for place in (IN_SHIVAMOGGA, IN_UDUPI)
+                    if chance.random() < 0.6
+                ]
+                forms.apply_rules(location_rules(chance.choice(RULES), *own))
             case "ask":
                 chance.choice(phones).catch_up(chance.randint(1, 10))
+    active = forms.rows("SELECT area_id, rule FROM location_rule WHERE status = 'active'")
+    assert len(active) == 3
     for one in phones:
         one.catch_up(5)
+        assert one.rules == {str(row.area_id): row.rule for row in active}
         seen = {number: state for number, (state, _) in one.states.items()}
         may_see = {
             number: state for number, state in states.items() if one.in_group or state != "testing"

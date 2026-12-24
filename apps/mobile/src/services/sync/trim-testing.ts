@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { ed25519 } from '@noble/curves/ed25519.js';
 
 import { saveAny } from '@/services/record-store/testing';
@@ -85,12 +82,6 @@ export async function statesOn({ database }: OpenMember): Promise<Record<string,
     'SELECT id, state FROM record ORDER BY rowid',
   );
   return Object.fromEntries(rows.map(({ id, state }) => [id, state]));
-}
-
-/** Which of these stand anywhere in the bytes of the phone's files: databases, logs and all else. */
-export function foundIn(phone: PhoneFolder, words: readonly string[]): string[] {
-  const files = readdirSync(phone.folder).map((name) => readFileSync(join(phone.folder, name)));
-  return words.filter((word) => files.some((bytes) => bytes.includes(Buffer.from(word, 'utf8'))));
 }
 
 type Opened = Awaited<ReturnType<typeof openToCheckIn>>;

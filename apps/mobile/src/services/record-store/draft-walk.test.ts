@@ -5,9 +5,9 @@ import { Killed, PhoneFolder } from '@/storage/node/phone';
 import { StorageError } from '@/storage/ports';
 
 import type { RecordStore } from './store';
-import { ANNA, chance, finalOf, NOW, openStoreOn, PLACE } from './testing';
+import { ANNA, chance, finalOf, foundIn, NOW, openStoreOn, PLACE } from './testing';
 import { RecordStoreError } from './trouble';
-import type { Answer, Draft, YesOrNo } from './types';
+import type { Answer, Draft, DraftLocation, YesOrNo } from './types';
 
 const PHONES = 20;
 const SEQUENCES = 50;
@@ -23,7 +23,7 @@ interface World {
   readonly drafts: Map<string, Draft>;
   readonly declined: Map<string, number>;
   readonly saved: string[];
-  /** Declined or given up. */
+  /** Declined, given up, or left with nothing in it. */
   readonly gone: string[];
 }
 interface Now {
@@ -61,9 +61,12 @@ const given = (
         ),
       };
 
-/** The draft after a write. It never stands at the question of somebody who has gone. */
+/**
+ * The draft after a write. It never stands at the question of somebody who has gone. Its time is
+ * now, but for what the phone has found by itself.
+ */
 function wrote({ world, at }: Now, draft: Draft, change: Partial<Draft>): void {
-  const next = { ...draft, ...change, updatedAt: at };
+  const next = { ...draft, updatedAt: at, ...change };
   const { page, person } = next.position;
   const isThere = person === null || next.persons.some(({ id }) => id === person);
   const position = isThere ? next.position : { page, person: null, code: null };
@@ -97,6 +100,8 @@ const ACTS = {
       persons: [],
       atHome: null,
       place: null,
+      location: null,
+      onlineCheck: null,
       consentAt: null,
       createdAt: at,
       updatedAt: at,
@@ -134,6 +139,25 @@ const ACTS = {
     wrote(now, draft, { persons: draft.persons.filter(({ id }) => id !== person) });
   },
   place: choosePlace,
+  async locate(now: Now) {
+    const draft = anyDraft(now);
+    const reading = { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 34, at: now.at };
+    const location = now.pick<DraftLocation | null>([
+      { rule: 'try', reading, state: 'trying' },
+      { rule: 'required', reading: null, state: 'refused', why: 'entered_later' },
+      null,
+    ]);
+    await now.store.putLocation(draft.recordId, location);
+    wrote(now, draft, { location, updatedAt: draft.updatedAt });
+  },
+  async check(now: Now) {
+    const draft = anyDraft(now);
+    const no = { mobile: '0123456789', counted: false, taluk: null, date: null, day: '2027-03-08' };
+    const taluk = { id: PLACE.taluk_id, names: null };
+    const onlineCheck = now.pick([no, { ...no, counted: true, taluk, date: '2027-02-27' }]);
+    await now.store.putOnlineCheck(draft.recordId, onlineCheck);
+    wrote(now, draft, { onlineCheck, updatedAt: draft.updatedAt });
+  },
   async page(now: Now) {
     const draft = anyDraft(now);
     const step = now.pick(PAGES);
@@ -170,6 +194,16 @@ const ACTS = {
     world.drafts.delete(recordId);
     world.gone.push(recordId);
   },
+  /** The form is left. It goes only where nothing at all was given in it. */
+  async leave(now: Now) {
+    const { recordId, answers, persons, atHome, place, consentAt } = anyDraft(now);
+    const given = [...Object.keys(answers), ...persons, atHome, place, consentAt];
+    const isEmpty = given.every((one) => one === null);
+    expect(await now.store.eraseEmptyDraft(recordId)).toBe(isEmpty);
+    if (!isEmpty) return;
+    now.world.drafts.delete(recordId);
+    now.world.gone.push(recordId);
+  },
   /** Of a family that has gone, or of one that is saved. Nothing changes, and nobody is counted. */
   async again({ store, world, pick }: Now) {
     const id = pick([...world.gone, ...world.saved, 'none']);
@@ -179,8 +213,11 @@ const ACTS = {
 type Name = keyof typeof ACTS;
 
 const OFTEN: readonly Name[] = ['act', 'act', 'act', 'act', 'answer', 'add', 'page'];
-const SELDOM: readonly Name[] = ['remove', 'place', 'note', 'again', 'save', 'decline', 'discard'];
-const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin'];
+const SELDOM: readonly Name[] = [
+  ...(['remove', 'place', 'locate', 'check', 'note'] as const),
+  ...(['again', 'save', 'decline', 'discard'] as const),
+];
+const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin', 'leave'];
 
 /** What an act may end with: the app was ended, there was no room, or it is refused. */
 function isExpected(name: Name, error: unknown): boolean {
@@ -209,6 +246,7 @@ async function walk(seed: number): Promise<void> {
   let app = await open();
 
   for (let sequence = 0; sequence < SEQUENCES; sequence += 1) {
+    const goneBefore = world.gone.length;
     let left = upTo(LONGEST);
     let untilFull = Infinity;
     let commits = 0;
@@ -269,6 +307,8 @@ async function walk(seed: number): Promise<void> {
     );
     const records = await store.listRecords();
     expect(records.map(({ id }) => id).sort()).toEqual([...world.saved].sort());
+    // The ID stands beside all that a family said, so where it is no more, nothing of it is.
+    expect(foundIn(phone, world.gone.slice(goneBefore))).toEqual([]);
     counted.sequences += 1;
   }
 }

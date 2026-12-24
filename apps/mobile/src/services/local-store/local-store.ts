@@ -4,6 +4,8 @@ import {
   openDefinitions,
   type HeldDefinitions,
 } from '@/services/form-engine/definitions/store';
+import { NO_RECENT_PLACES, openRecentPlaces } from '@/services/places/recent';
+import type { RecentPlaces } from '@/services/places/types';
 import {
   openRecordStore,
   openToBeSent,
@@ -85,6 +87,8 @@ export interface LocalStore {
   readonly beside: Pick<DeviceIndex, 'of' | 'change'>;
   /** The versions of the form in the same file. Where none is open, the form of the app. */
   readonly forms: () => HeldDefinitions;
+  /** The villages that they have chosen before, from the same file. Where none is open, none. */
+  readonly recentPlaces: () => RecentPlaces;
 }
 
 /** One member's file, open or not. */
@@ -94,6 +98,7 @@ interface Attempt {
   readonly member: OpenedMember;
   readonly records: RecordStore | null;
   readonly forms: HeldDefinitions;
+  readonly recentPlaces: RecentPlaces;
 }
 
 /** Every household that the server holds is after this one. */
@@ -101,7 +106,7 @@ const FROM_THE_FIRST = '0';
 
 const isOpen = (member: OpenedMember): member is OpenMember => typeof member !== 'string';
 /** Nothing of the file can be used. */
-const closed = { records: null, forms: APP_FORM_ONLY };
+const closed = { records: null, forms: APP_FORM_ONLY, recentPlaces: NO_RECENT_PLACES };
 
 /** The order in which a phone is opened: the cipher, who is signed in, and then their own file. */
 export function createLocalStore(parts: LocalStoreParts): LocalStore {
@@ -149,7 +154,8 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
       const own = { member, memberId, device, app, clock, random, sha256 };
       const records = await openRecordStore(own);
       const forms = await openDefinitions({ member, clock, sha256 });
-      return { memberId, device, member, records, forms };
+      const recentPlaces = openRecentPlaces(member, clock);
+      return { memberId, device, member, records, forms, recentPlaces };
     } catch {
       return { memberId, device, member, ...closed };
     }
@@ -285,7 +291,7 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         }
         return list;
       },
-      async open({ memberId, fileNo }) {
+      async open({ memberId, fileNo, isKept }) {
         if (phone === null) return null;
         // Without their credential nothing could go from the file of another, so it is not opened.
         const isOwn = memberId === current?.memberId;
@@ -293,7 +299,8 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         const member = await phone.members.openToSend(memberId, fileNo);
         if (member === null) return null;
         const { takenBack, close: giveBack } = member;
-        return { ...openToBeSent({ member, clock, sha256 }), takenBack, close: giveBack };
+        const households = openToBeSent({ member, isKept, clock, sha256 });
+        return { ...households, takenBack, close: giveBack };
       },
     },
 
@@ -303,5 +310,6 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         phone?.index.change(memberId, change) ?? Promise.reject(new Error('No phone is open.')),
     },
     forms: () => current?.forms ?? APP_FORM_ONLY,
+    recentPlaces: () => current?.recentPlaces ?? NO_RECENT_PLACES,
   };
 }

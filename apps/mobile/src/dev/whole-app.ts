@@ -12,8 +12,12 @@ import { tenDigits } from '@/services/auth/mobile';
 import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
+import { createOnlineCheck } from '@/services/duplicates/online-check';
 import { pageOf } from '@/services/form-engine/definitions/testing';
 import type { LocalStore } from '@/services/local-store/local-store';
+import type { FakeLocation } from '@/services/location/testing';
+import type { HeldPlaces } from '@/services/places/store';
+import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
 import { phoneClock } from '@/services/sync/adapters/clock';
 import { createCheckin } from '@/services/sync/checkin';
@@ -23,9 +27,11 @@ import type { TrustedKeys } from '@/services/sync/keys';
 import { FakeServer } from '@/services/sync/testing';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, type Triggers } from '@/services/sync/triggers';
-import { nodeRandom } from '@/storage/node';
+import { createDatabaseKeys } from '@/storage/key-manager';
+import { memoryKeys, nodeRandom } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
+import type { MemberFileParts } from './self-check/search';
 
 /** What the app that is open now is made of. */
 export interface Running {
@@ -33,8 +39,12 @@ export interface Running {
   server: Client;
   store: LocalStore;
   collection: Collection;
+  places: HeldPlaces;
+  location: FakeLocation;
   engine: Engine;
   sending: Triggers;
+  /** What looks into the members' files beside the store. */
+  memberFiles: MemberFileParts;
 }
 export const running = {} as Running;
 
@@ -69,6 +79,12 @@ export const appForm = {
     return running.collection;
   },
 };
+/** In place of `services/places/app-places`. */
+export const appPlaces = {
+  get places() {
+    return running.places;
+  },
+};
 export const sending = {
   get sending() {
     return running.sending;
@@ -82,6 +98,13 @@ export const sending = {
     const { memberId } = useFollowed(running.auth);
     const { sessionOver } = useFollowed({ subscribe, state: status });
     return progressOf(useFollowed(running.engine), memberId, sessionOver);
+  },
+};
+/** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
+export const phoneParts = {
+  phoneParts: {},
+  get memberFileParts() {
+    return running.memberFiles;
   },
 };
 type Hear = (state: { readonly isConnected: boolean }) => void;
@@ -115,12 +138,16 @@ let step: Promise<unknown> = Promise.resolve();
  * A test that ran over its time goes on beside the next one, which has another app on the screen.
  * It stops at its next step, and the next test waits for the one that it was in.
  */
-function take<Done>(act: () => Promise<Done>): Promise<Done> {
+export function take<Done>(act: () => Promise<Done>): Promise<Done> {
   if (expect.getState().currentTestName !== test) throw new Error('This test is over.');
   const taken = act();
   step = taken.catch(() => undefined);
   return taken;
 }
+
+let list: string | undefined;
+/** The file of places in the app of every phone: a small one, made once for a test file. */
+export const listOfApp = (): string => (list ??= carriedList());
 
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
 export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
@@ -128,17 +155,26 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   hasNetwork = true;
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
+  running.places = startPlaces(phone.disk, listOfApp());
+  running.location = phone.location.startAnew();
+  const { server } = phone;
+  const clock = { now: () => new Date() };
   running.collection = createCollection({
     records: () => running.store.records(),
     forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
-    clock: { now: () => new Date() },
+    clock,
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
-    lookups: {},
+    places: running.places,
+    recentPlaces: () => running.store.recentPlaces(),
+    location: running.location,
+    askOnline: createOnlineCheck({
+      ...{ server, isOffline: () => Promise.resolve(!hasNetwork) },
+      ...{ open: running.store, clock, random: nodeRandom },
+    }),
   });
   running.store.subscribe(running.collection.followMember);
-  const { server } = phone;
   running.server = server;
   const transport = createTransport({ server, credentialOf: running.auth.uploadCredential });
   // The app's own. It is loaded here, where the test has said what stands in for the store.
@@ -171,6 +207,10 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
       return () => void hearing.delete(hear);
     },
   });
+  running.memberFiles = {
+    storage: phone.disk.parts().storage,
+    keys: createDatabaseKeys(memoryKeys(phone.keys), nodeRandom),
+  };
   return running;
 }
 
@@ -201,20 +241,34 @@ export async function openApp(phone: Phone, initialUrl = '/', keys?: TrustedKeys
 }
 
 /**
- * From here on the phone finds a server for its households, which says at each check-in what the
- * servers of the reference data have for this member that the phone does not (S17).
+ * What a server says at a check-in: beside all that it keeps of it, what the servers of the form and
+ * of the places have for this member that the phone does not (S17). Without one it has nothing new.
  */
+export function checkinsOf({ reference }: Phone): FakeCheckins {
+  const checkins = new FakeCheckins();
+  checkins.more = ({ memberId, isOnSession, report: { markers } }) => {
+    if (!isOnSession) return {};
+    const { forms, places } = reference;
+    const page = forms && pageOf(forms, memberId, markers.forms);
+    return {
+      form_test_group: page?.test_group ?? false,
+      reference: {
+        forms_marker: page?.marker ?? markers.forms,
+        places: {
+          list_id: places?.listId ?? 'synthetic-1',
+          version: places?.version ?? markers.places_version ?? 1,
+        },
+      },
+    };
+  };
+  return checkins;
+}
+
+/** From here on the phone finds a server for its households, and to check in with. */
 export function censusFor(phone: Phone, member: string): FakeServer {
   const census = new FakeServer();
   census.sessions.set(`cca_${member}`, member);
-  const checkins = new FakeCheckins();
-  checkins.more = ({ memberId, report: { markers } }) => {
-    if (phone.reference === null) return {};
-    const { marker, test_group } = pageOf(phone.reference, memberId, markers.forms);
-    const places = { list_id: 'synthetic-1', version: 1 };
-    return { form_test_group: test_group, reference: { forms_marker: marker, places } };
-  };
-  census.checkIn = checkins.answer;
+  census.checkIn = checkinsOf(phone).answer;
   phone.census = census;
   return census;
 }

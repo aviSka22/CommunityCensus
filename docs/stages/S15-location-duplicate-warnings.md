@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IMPLEMENTED.** Built 2026-12-24. 9 of 14 [A] criteria pass. Open: A1, A4, A6, A13, A14, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -229,25 +229,97 @@ Fixtures: `phone-with-200-households` (synthetic, fixed seed, with planted same-
 
 ## Progress notes
 
-- [ ] 1 Server migration
-- [ ] 2 Rule file and commands
-- [ ] 3 Forms route answer
-- [ ] 4 Projector mapping
-- [ ] 5 "Already counted" route
-- [ ] 6 Phone migration and backfill
-- [ ] 7 Rule on the phone
-- [ ] 8 Location service
-- [ ] 9 Why we ask for location
-- [ ] 10 Location line, status screen, reason sheet
-- [ ] 11 Duplicate lookup
-- [ ] 12 Online check helper
-- [ ] 13 Possible duplicate screen
-- [ ] 14 Tests, flows, wording, documents
+- [x] 1 Server migration
+- [x] 2 Rule file and commands
+- [x] 3 Forms route answer
+- [x] 4 Projector mapping
+- [x] 5 "Already counted" route
+- [x] 6 Phone migration and backfill
+- [x] 7 Rule on the phone
+- [x] 8 Location service
+- [x] 9 Why we ask for location
+- [x] 10 Location line, status screen, reason sheet
+- [x] 11 Duplicate lookup
+- [x] 12 Online check helper
+- [x] 13 Possible duplicate screen
+- [x] 14 Tests, flows, wording, documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Results. A<n> counts the [A] criteria from the top, without the two [F] ones and the [X] one between A13 and A14. Server tests run in `server` with `uv run pytest`; the others in `apps/mobile` with `npx jest`: LO is `src/services/location`, CO is `src/services/collection`, DU is `src/services/duplicates`, RS is `src/services/record-store`, SC is `src/screens/collection`, NAV is `src/navigation`. The commit is the one on which the whole gate was run after joining.
+
+- A1 | open | The three flows, the five others of the Tests table and the change of a rule stand in `e2e/location` and `e2e/duplicates`. In Jest the same steps, read from the tool itself, go through the whole app: 10 of 10 households saved, each with what the table says in its bytes, and the same bytes at the server. The run on an emulator is open | `tools/phone/location-flows`; `e2e/location` | 50aaa9d | 51500268198 | 2026-12-24
+- A2 | pass | 3 of 3 reasons in the bytes, each with `location_missing`, none chosen in advance; Try without a reading carries no flag | `CO/located SC/LocationStatus` | 50aaa9d | 51500268198 | 2026-12-24
+- A3 | pass | 0 listeners in the same moment, with the clock standing still, in each of 7 ways: saved, closed, left by Back, behind another app, another member, a No, met somewhere else after all; 0 after the 60th second and at 20 metres. The smallest accuracy of the minute is in the draft and in the bytes | `LO/service CO/locating CO/located` | 50aaa9d | 51500268198 | 2026-12-24
+- A4 | open | In the generated projects of the three variants: fine and coarse location alone, the background permission and the library's two services taken out; one text for "when in use" in the plist, no "always" key and no background mode. On Home 0 requests in five minutes before a household and after one, with a clock that is moved. Open: the emulator's `dumpsys location` over five minutes, and the same reading of the built apps (`tools/checks/location-use`, a step of CI on both systems, tried here on made-up ones) | `config/app-config NAV/location LO/platform`; `tools/checks/test_location_use.py` | 50aaa9d | 51500268198 | 2026-12-24
+- A5 | pass | Asked once, only after the page, also where the app ends while the question stands or is refused again; 3 of 3 households saved after a refusal, with `permission_refused`. The flow `location-refused` on an emulator is open | `CO/explaining NAV/location LO/platform e2e/location` | 50aaa9d | 51500268198 | 2026-12-24
+- A6 | open | Server: `apply` gives one row, one number and one audit entry to the district that changed and to no other, the same file again changes nothing, and a phone hears of exactly that rule at its next question. Phone: after one opening the changed district wants a reading and the other one still tries; the bytes of both say so. With the real server and an emulator (`rule-change`) it is open | `tests/forms/test_location_rules.py tests/forms/test_routes.py`; `CO/locating src/services/reference e2e/location` | 50aaa9d | 51500268198 | 2026-12-24
+- A7 | pass | With the application's login every DELETE, TRUNCATE and change of a fixed column of both tables is refused by the database; the retention login takes rows of `already_counted_check` that are over 7 days old and no others, and nothing of `location_rule` | `tests/db/test_refusals.py tests/db/test_retention.py tests/forms/test_location_rule_table.py` | 50aaa9d | 51500268198 | 2026-12-24
+- A8 | pass | Both stand on the page, found by the number and by the name (composed, decomposed, with ZWNJ, with spaces around it); on a phone with 200 households everyone who is alike and nobody else; 0 matches of a household with its own change; 1.0 ms at most of 50 lookups over 2,000 households. That time is of Node on this machine: on the CI emulator, which the Tests table names, nothing measures it yet. The time of a step on the self-check screen has the lookup in it, so S21's soak with 2,000 households shows it on a phone | `RS/household-keys CO/duplicates SC/PossibleDuplicate NAV/household` | 50aaa9d | 51500268198 | 2026-12-24
+- A9 | pass | Exactly the six fields; the 41st question of an Indian day is `limit_reached` (429), of eight at once with one left exactly one is answered; a repeat is answered and not counted; one audit entry for every call that asks a question. After each of 36 tests the log, the audit trail, the kept answers and the replies are searched for each number and its hash: 0 found | `tests/quality` | 50aaa9d | 51500268198 | 2026-12-24
+- A10 | pass | Next waits 3.0 seconds on a server that says nothing, and then goes on without a word; without a network it asks nothing and waits for nothing; Save waits for no answer | `DU/online-check CO/duplicates NAV/household` | 50aaa9d | 51500268198 | 2026-12-24
+- A11 | pass | 746 readings (point, accuracy, time) and 4,217 reasons, and the flags of all, are in the register as in the bytes: 4,963 of 4,963 | `tools/fault-injection/run`; `tests/sync/test_projector.py tests/sync/test_batch.py tests/sync/test_whole_register.py` | 50aaa9d | 51500268198 | 2026-12-24
+- A12 | pass | `POST /v1/households/already-counted` is `member` in the registry and stands in the snapshot; good input, bad input and a repeat pass; the answer of the forms route has `location_rules` there | `tools/openapi/write-snapshot --check`; `tests/quality tests/forms/test_routes.py` | 50aaa9d | 51500268198 | 2026-12-24
+- A13 | open | In Jest every text there, every control named and at least 48 by 48 in 16 cells for each page of the app, 2,034 of 2,034 on the joined tree, and 256 of them are of this stage's pages. In a browser 21 pages in four ways (Kannada Light at 360 by 740; at 320 by 568 Kannada Light at 200 percent, Kannada Dark, English Dark Extra large): 0 words broken, 0 texts cut, 0 targets too small. The emulator's pictures are open | `src/screens/screens` | 50aaa9d | 51500268198 | 2026-12-24
+- A14 | open | Server: 2,408 households of the harness with `met_elsewhere` stand in the register with that reason, no point and no flag. Phone: 0 requests, `met_elsewhere` in the bytes, no question at Save and no flag, under Required and with the phone's location on. The flow `location-elsewhere` on an emulator is open | `tools/fault-injection/run`; `CO/located e2e/location` | 50aaa9d | 51500268198 | 2026-12-24
+
+The size of `household_key` with 2,000 records: 593,920 bytes with its indexes, about 300 bytes a household.
+
+What the session saw, in a browser like S04's and not on a phone, in Kannada, Light, on 360 points to the end of each page and on 320 by 568. The five points are in this order: right screen; nothing overlapping or hidden; every glyph drawn; main button visible; wording as this stage says.
+
+| Screen | Normal | 200 percent |
+| --- | --- | --- |
+| Why we ask for location | pass, pass, pass, pass, pass | the same |
+| The line under the title and Location status (looking, found, not found, not allowed, off, met somewhere else) | pass, pass, pass, pass, pass | the same, but on 320 by 568 the button of the sheet is below the edge, and the sheet scrolls to it |
+| Location status as the question before Save | pass, pass, pass, pass, pass | the same as the line above: the reasons are in sight, the third in part, and what stands under them comes by scrolling |
+| Possible duplicate (one, three with a yes of the server, the server's yes alone, looking, no network, could not look) | pass, pass, pass, pass, pass, after a repair: the picture of a phone that could not look was one of another page. The new one was seen in Jest only | the same; the two buttons leave about 160 points of the smallest phone for the page, which scrolls |
+
+31 faults were planted in the location, 41 in the duplicate warnings, 3 in what was repaired after them, 7 in the rules of a server that was put back and 5 in the age of a form. Four went unseen at first and got tests. One changes nothing in a built app (the library's own switch for the background: the list of blocked permissions takes the same permission out), and all others are noticed.
+
+Engineering choices made here, each open to change:
+
+- **One attempt** ends at 20 metres, after a minute, at Save, when the form is left and when the app goes to the back; one that was cut off by another app begins anew when the app comes back, unless the household has a reading. What may be 100 km off, or comes without its accuracy, is no reading. A worse one never takes the place of a better one, also not after Try again.
+- **Nothing looks before a district is chosen**, so under Off the phone is never asked. While a remembered village stands on the Place page its rule counts at once. The rule is fixed when the member goes on from the Place page, and changes only there.
+- **A family that is met somewhere else** has no location in its draft at all; the line says Off, as it does under the rule Off.
+- **The line** stands under the title by itself, from the Place page on. Before that nothing is known of it.
+- **The sheet before Save** asks under Required alone. One tap on a reason saves. Try again stands there too and starts another minute; a reading that comes closes the sheet and the member taps Save again. A reading always wins over a reason, and the reason stays if the save fails.
+- **Why we ask for location** speaks the language of the app; "Kannada first" is read as the rule for writing the words. It has one button. The phone's own Back leads Home, and the page comes again next time. It stands before the first form and before the list of unfinished ones.
+- **After Open phone settings** the app coming to the front begins a new attempt by itself.
+- **An unfinished form is as old as what was last given in it.** What the phone finds by itself, the location and the word of the server, is written into the draft without a new time. So a form that was only looked into still says "Started over a week ago", and its place does not come into the next household. A location that cannot be written is no trouble of the member's; the form has it, and Save takes it from there.
+- **Rules on the phone.** Structure 6 sets the marker of the forms to 0 once, so that the rules arrive that were set before the app knew them. A district without a row of its own goes by the state's row, else Try. A page adds and replaces rows. When the phone has to begin again from marker 0 (the server's backup was put back, or the member came into the test group), the rows that no page has named go with the last page, in its transaction; until then they hold, also where the pages stop and go on another day.
+- **A family that may be counted already** is asked about on a page, not in S11's sheet: "Not the same family, continue" passes `mobile_on_phone`, and what was passed is not asked about again while the form is open. After a restart it is asked again. A name alone, or a yes of the server alone, puts no flag into the record.
+- **What counts as alike**: another household of this member on this phone with the same mobile number or the same head's name (as S11 compares names); the number before the name, then the same village, then the newest; three at most. A draft of a change is never held against its own household.
+- **Save looks at the phone's households** only where Next has not: in a form that was opened again behind the household questions, or whose number or name was changed and left by Back. Otherwise it waits for nothing between the tap and the writing, as S12 promises to a member whose household is being saved while somebody signs in. A sign-in during such a look leaves the household unfinished, with every answer.
+- **The matching** stands in `src/services/record-store/household-keys.ts`, because the row is written in the store's own transactions. On a phone whose file has an older structure nothing matches, and nothing else changes.
+- **The question to the server** is asked when the mobile field is left, or at Next, once for a number on one day; a number that failed is asked again only when the field is left again. A lost answer and a server in trouble are asked again with the same `check_id`, so that they are not counted twice. Nothing is asked for the change of a saved household, where the phone has no network, or after the day's limit. Save asks nothing new.
+- **Next** waits three seconds at most, with its button busy; Back works meanwhile, and typing goes on.
+- **The same family** opens S13's dialog. Then the list offers the draft that was found, else Home comes. For a saved household that is being changed it is not offered.
+- **If the phone cannot look at its households**, the page says so once and Continue goes on, without a flag.
+- **The flows on a phone** have a machine of their own in CI (`location`), because the form's take an hour and three of these wait for whole minutes.
+- **The library for the location brings two services for the background**, which the app takes out of its manifest; `tools/checks/location-use` reads the built app and fails if a permission or a mode for the background is in it.
+
+The hash of an unfinished form on the self-check screen, which S13's flows compare, leaves out the location and the word of the server for the same reason: they come at any moment while a form is open.
+
+Repaired in S12 on the way: on a full phone an answer that waited behind a Next led the draft back to the page before.
+- **On the server.**
+  - **`load-base`** brings version 1 of the form and the state's first rule, Try, in one transaction. It is refused with `places_missing` while the state is not loaded, so a deployment and a development database load the places first. A server from before S15 gets the first rule at its next deployment.
+  - **The rule file** is changed in place and not numbered. `location-rules check` needs no database. A district that leaves the file gets the state's rule as a row of its own and follows the state from then on, because a phone hears of rules and never that one is gone.
+  - **`GET /v1/reference/forms`**: `limit` counts versions; the rules between them come along. Versions and rules come from one statement, and a page ends before the first version that it leaves out, so the marker never passes a change that was not sent.
+  - **The question** is a natural repeat (D4). A stored "no" stays no; a "yes" says what is so now, and "no" when the family was taken out meanwhile. An ID that comes with another number or from another member is 409 `repeat_key_reused`. A body of another shape is 422 and has no audit entry, as on every route. Of two calls at one moment only one can be the day's last: the questions of one member wait for each other, and no arriving household waits for them. With a limit of 0 nobody is told of a number.
+  - **The names of the taluk** are empty where the server does not know the taluk of the record; an unknown place is stored like any other.
+  - **`location_try_seconds`** (60) is a row of `config` that no route sends; the app has the number itself.
+  - **Other modules** ask the register through `app/modules/sync/register.py`, and the places through `app.core.areas`.
+  - **The harness** gives its families every kind of location in turn, and `compare` names the column in which the register differs from the bytes.
+
+For the [X] line (FV): on the local production-like stack, over TLS, with 100,000 households, 40 questions took 22 ms in the middle, 48 ms for 95 in 100 and 56 ms at most. In the tests every one of 20 answers over 100,000 households is under a second (`tests/quality -k full_register`). The hosted test environment is open.
+
+69 faults were planted in the server's part (9 in the revision and the projector, 13 in the rules, 8 in the route of the forms, 33 in the question, 6 in the comparison). One went unseen, the number of questions left after the limit was lowered in the middle of a day; its test (85839e7) notices it. The independent review of the server's part found nothing of severity 1 or 2. Repaired: a phone clock in the last hours of the year 9999 broke every question about its number; a migration waited without limit for a table in use and now gives up after 3 seconds; a district without a rule any more kept its old one on a phone that began again. It sent 106 hostile records, all kept byte for byte, and planted 142 faults: the tests noticed 141, the last is harmless. The one of the phone's part found nothing of severity 1 or 2 either. It added a random walk over the location, the page that asks, the answers of the server, a full phone, sign-ins and discards, after which no household is ever fewer; and the first start with structure 6 ended at each of its steps. Of severity 3, and repaired: an unfinished form that was only looked into became new again, and its village was offered to the next household.
+
+For later stages: **S16** a change begins with `savedLocation` of the household in its draft and `onlineCheck: null`, never looks for the location, and its Save has to write `household_key` as Save does. **S17** its trim clears `household_key.mobile` and keeps the name; the rules move into the check-in with the forms. **S18** a match can open its record. **S19** Possible duplicate is on its list. **S20** gives practice an `askOnline` that answers null and a phone that says nothing of where it is. **S21** C30 and the flows of `e2e/location`. **S37** the comparison of records takes any number of them, with marks in each. **S40** reads `location_reason` and `location_missing`.
+
 Session log (newest first):
 
+- 2026-12-24: built in worktrees by three agents, joined on a trial branch; each part was reviewed by an agent that wrote none of it. Gate on 50aaa9d.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): no location reading for a family met somewhere else; reason `met_elsewhere`. One criterion appended.

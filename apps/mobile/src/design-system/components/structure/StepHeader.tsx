@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Words } from '@/i18n';
@@ -11,9 +12,11 @@ export interface StepHeaderProps {
   readonly of: number;
   readonly title: Words;
   readonly onHelp?: () => void;
+  /** Under the title: what goes on while the member writes, such as the location line. */
+  readonly status?: ReactNode;
 }
 
-export function StepHeader({ step, of, title, onHelp }: StepHeaderProps) {
+export function StepHeader({ step, of, title, onHelp, status }: StepHeaderProps) {
   return (
     <View style={styles.header}>
       <View style={styles.row}>
@@ -27,6 +30,7 @@ export function StepHeader({ step, of, title, onHelp }: StepHeaderProps) {
         )}
       </View>
       <AppText words={title} role="title" header />
+      {status}
     </View>
   );
 }

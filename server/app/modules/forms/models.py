@@ -33,7 +33,8 @@ def _code(given: str) -> str:
 
 
 def _words(given: str) -> str:
-    if not given.strip():
+    # A phone also takes U+FEFF for an empty place, and Python does not.
+    if not given.replace("\ufeff", "").strip():
         raise PydanticCustomError("label_missing", "empty")
     return given
 

@@ -20,7 +20,7 @@ registerHooks({
       (one) => /\.\w+$/.test(wanted.href + one) && existsSync(fileURLToPath(wanted.href + one)),
     );
     const found = next(ending === undefined ? name : wanted.href + ending, context);
-    // The app's bundler takes a JSON file as it is. Node has to be told what it is.
+    // The app's own bundler knows a list by its name. Node wants to be told.
     return found.url.endsWith('.json') ? { ...found, importAttributes: { type: 'json' } } : found;
   },
 });

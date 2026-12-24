@@ -64,11 +64,15 @@ PLAIN: dict[str, object] = {
     "land_band": None,
     "location": None,
     "location_accuracy": None,
+    "location_reason": "rule_off",
+    "location_at": None,
     "collected_by": str(MEMBER),
     "device_id": str(DEVICE),
     "organisation_id": None,
     "collected_at": "2027-03-08T05:46:03+00:00",
     "received_at": "2027-03-08T06:00:00.120000+00:00",
+    "consent_at": "2027-03-08T05:40:12+00:00",
+    "consent_notice_version": 1,
     "consent_contact": False,
     "respondent_person_id": None,
     "form_version": 1,
@@ -138,12 +142,16 @@ HOUSEHOLDS: dict[str, dict[str, object]] = {
     "reading": {
         "location": {"type": "Point", "coordinates": [75.5683, 13.93211]},
         "location_accuracy": 12,
+        "location_reason": None,
+        "location_at": "2027-03-08T05:41:10+00:00",
     },
     "negative-reading": {
         "location": {"type": "Point", "coordinates": [-75.5683, -0.000001]},
         "location_accuracy": 0,
+        "location_reason": None,
+        "location_at": "2027-03-08T05:41:10+00:00",
     },
-    "met-elsewhere": {"at_home": False},
+    "met-elsewhere": {"location_reason": "met_elsewhere", "at_home": False},
     "later-revision": {"collected_at": "2027-12-31T23:59:59+00:00"},
     "long-reference": {"reference": "Z29T-10000"},
     "form-version": {**LITTLE, "form_version": 12, "added_answers": {"q014": "2027-01-31"}},
@@ -254,6 +262,14 @@ def test_only_yes_is_consent(answer: Json) -> None:
     assert refusal(changed("plain", "answers", "consent_count", to=answer)) == (
         "answers.consent_count"
     )
+
+
+def test_the_consent_record_is_the_one_in_the_bytes() -> None:
+    """Every vector has the first notice, and a 1 that stood there by habit would look the same."""
+    consent: Json = {"at": "2027-02-28T23:59:59Z", "notice_version": 4}
+    household = rows_of(changed("plain", "consent", to=consent)).household
+    assert household.consent_at == datetime(2027, 2, 28, 23, 59, 59, tzinfo=UTC)
+    assert household.consent_notice_version == 4
 
 
 def test_every_core_code_has_its_column() -> None:

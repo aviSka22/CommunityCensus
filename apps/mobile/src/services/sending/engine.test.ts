@@ -191,6 +191,25 @@ describe('one run', () => {
     await run;
   });
 
+  it('says so also where its member has signed in again since, and works on the same file', async () => {
+    const { server, app, ids } = await appWith(1);
+    const [recordId = ''] = ids;
+    let answer = (): void => undefined;
+    server.arriving = () => new Promise((resolve) => (answer = resolve));
+    const run = app.triggers.syncNow();
+    while (server.requests.length === 0) await new Promise((next) => setImmediate(next));
+    const before = app.records();
+    await app.start.signIn(ANNA);
+    expect(app.records()).not.toBe(before);
+    const change = () => app.records().openChangeDraft(recordId);
+    await expect(change()).rejects.toMatchObject({ trouble: 'sending' });
+    const settled = app.engine.whenSettled(recordId);
+    answer();
+    await settled;
+    await expect(change()).rejects.toMatchObject({ trouble: 'not_saved' });
+    await run;
+  });
+
   it('writes nothing where nothing waits, however often it comes', async () => {
     const { phone, server, app } = await appOfAnna();
     await app.save(1);
@@ -552,6 +571,18 @@ describe('a receipt of a newer ledger', () => {
     expect(attempts.every(({ consecutive_failures }) => consecutive_failures === 0)).toBe(true);
   });
 
+  it('counts at once where the ledger is an older one, and nobody is asked about it', async () => {
+    const { log, afterBatches } = checkins();
+    const { server, app } = await appWith(1, { afterBatches });
+    log.length = 0;
+    server.epoch = 0;
+    expect(await app.triggers.inBackground(new AbortController().signal)).toMatchObject({
+      failedChecks: 1,
+    });
+    expect(log).toEqual([]);
+    expect(sizes(server)).toEqual([1]);
+  });
+
   it('counts at once where nobody can be asked, as before the check-in exists', async () => {
     const { server, app } = await appWith(1);
     server.epoch = 2;
@@ -590,6 +621,8 @@ describe('a moment in the background', () => {
       new Promise((_ends, fail) => stops.addEventListener('abort', () => fail(new Error('gone'))));
     const before = await rowsFor(phone, 'sync_attempt');
     const { last, nextRunAt } = app.engine.status();
+    const lastRun = app.engine.state().last;
+    await app.pass(SECOND);
     const budget = new AbortController();
     const run = app.triggers.inBackground(budget.signal);
     while (server.requests.length === 0) await new Promise((next) => setImmediate(next));
@@ -598,9 +631,16 @@ describe('a moment in the background', () => {
     expect(await rowsFor(phone, 'sync_attempt')).toEqual(before);
     // It says nothing of the server, so the waits and the last result stay as they were.
     expect(app.engine.status()).toMatchObject({ last, nextRunAt, isRunning: false });
+    expect(app.engine.state().last).toBe(lastRun);
     server.arriving = () => undefined;
     await app.toFront();
     expect([...server.stored.keys()]).toEqual(ids);
+  });
+
+  it('that is over before it begins asks for nothing', async () => {
+    const { server, app } = await appWith(1);
+    expect(await app.triggers.inBackground(AbortSignal.abort())).toMatchObject({ received: 0 });
+    expect(server.requests).toEqual([]);
   });
 
   it('in which somebody opens the app asks for their check-in too', async () => {

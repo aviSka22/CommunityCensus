@@ -1,0 +1,24 @@
+# Who is answering, by the name: one of the rows. More than seven grown-ups would stand in a list.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'choice-.*'
+      text: '${NAME}.*'
+    direction: DOWN
+    timeout: 60000
+# As in ../parts/tap.yaml.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'choice-.*'
+            text: '${NAME}.*'
+          direction: DOWN
+          timeout: 60000
+          centerElement: true
+- tapOn:
+    id: 'choice-.*'
+    text: '${NAME}.*'

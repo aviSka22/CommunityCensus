@@ -1,8 +1,17 @@
 import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { AccessibilityInfo, ScrollView, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  DeviceEventEmitter,
+  Keyboard,
+  ScrollView,
+  View,
+  type LayoutRectangle,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 
-import { renderIn } from '@/dev/render';
+import { pageMoved, renderIn } from '@/dev/render';
 import { translate, type Language } from '@/i18n';
 import {
   finalAnswers,
@@ -23,7 +32,9 @@ import {
 } from '@/services/form-engine/testing';
 import type { Answer } from '@/services/record-store/types';
 
+import { withLineEnds } from '../base/line-ends';
 import { SECOND_TAP_MS } from '../base/second-tap';
+import { NEXT_BOX_MS } from '../components/entry/DateField';
 import { MemberCard } from '../components/records/MemberCard';
 import { space } from '../tokens';
 
@@ -128,7 +139,7 @@ const errors = () => screen.queryAllByTestId('question-error').map(({ children }
 
 /** What is said beside one question: in the smallest piece that holds both its field and its label. */
 function besideOf(definition: FormDefinition, code: string, language: Language = 'en') {
-  const label = question(definition, code).label[language];
+  const label = withLineEnds(question(definition, code).label[language]);
   let piece = screen.getAllByTestId(`field-${code}`)[0];
   while (piece !== undefined && within(piece).queryAllByText(label).length === 0) {
     piece = piece.parent ?? undefined;
@@ -201,11 +212,15 @@ describe('Next with something wrong', () => {
 
   it('scrolls there without a motion', async () => {
     const scrolled = jest.spyOn(ScrollView.prototype, 'scrollTo');
-    jest.spyOn(View.prototype, 'measureLayout').mockImplementation((_to, tell) => {
-      (tell as (x: number, y: number) => void)(0, 640);
+    jest.spyOn(View.prototype as ViewInstance, 'measureLayout').mockImplementation((_to, tell) => {
+      tell(0, 640, 288, 90);
+    });
+    jest.spyOn(ScrollView.prototype as ScrollViewInstance, 'measure').mockImplementation((tell) => {
+      tell(0, 80, 320, 340, 0, 80);
     });
     await draw(VERSION_1, draftOf({}), 'household');
     await press('next');
+    await pageMoved();
     // The gap above it is the one at the top of the page.
     expect(scrolled.mock.calls).toEqual([[{ y: 640 - space.lg, animated: false }]]);
   });
@@ -238,6 +253,82 @@ describe('Next with something wrong', () => {
     await press('next');
     expect(show.mock.calls).toEqual([['p2']]);
     expect(mockLooks).toEqual(['p2 name']);
+  });
+});
+
+describe('Next while the keyboard is open', () => {
+  const FIRST = 'Sub-community, This answer is needed.';
+  const TEN_DIGITS = 'A mobile number has ten digits.';
+  const keyboard = (is: 'keyboardDidShow' | 'keyboardDidHide') =>
+    act(() => {
+      DeviceEventEmitter.emit(is, { endCoordinates: { screenY: 300, height: 268 } });
+    });
+  /** The keyboard takes the focus from its field when the app closes it. */
+  let closed: jest.SpyInstance;
+  const left = jest.fn();
+
+  /** Types into a field, as a member does who then presses Next. */
+  async function typeAndNext(start: Given, testID: string, text: string, step: 'household') {
+    const drawn = await draw(ALL_TYPES, start, step, { onLeave: left });
+    await fireEvent(screen.getByTestId(testID), 'focus');
+    await fireEvent.changeText(screen.getByTestId(testID), text);
+    await press('next');
+    await pageMoved();
+    if (closed.mock.calls.length > 0) await fireEvent(screen.getByTestId(testID), 'blur');
+    return drawn;
+  }
+  beforeEach(async () => {
+    left.mockClear();
+    closed = jest.spyOn(Keyboard, 'dismiss');
+    jest.spyOn(View.prototype as ViewInstance, 'measureLayout').mockImplementation((_to, tell) => {
+      tell(0, 100, 288, 24);
+    });
+    // Of a page above an open keyboard there is so much in sight on a small phone.
+    jest.spyOn(ScrollView.prototype as ScrollViewInstance, 'measure').mockImplementation((tell) => {
+      const { x, y, width, height }: LayoutRectangle = { x: 0, y: 80, width: 320, height: 84 };
+      tell(x, y, width, height, x, y);
+    });
+    await keyboard('keyboardDidShow');
+  });
+  afterEach(() => keyboard('keyboardDidHide'));
+
+  it('closes it where the first problem is at another question, and speaks of that alone', async () => {
+    const { next, draft } = await typeAndNext(draftOf({}), 'field-mobile', '01234', 'household');
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(mockLooks).toEqual(['sub_community']);
+    // The field was left through that: what was typed is written, and its problem is shown.
+    expect(left.mock.calls).toEqual([[question(ALL_TYPES, 'mobile'), null]]);
+    expect(draft().answers['mobile']).toBe('01234');
+    expect(besideOf(ALL_TYPES, 'mobile')).toEqual([TEN_DIGITS]);
+    expect(spoken.mock.calls).toEqual([[FIRST, { queue: true }]]);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('leaves it open where the problem is at the field itself', async () => {
+    const start = draftOf({ sub_community: 'sc01', head_name: 'Uma' });
+    const { draft } = await typeAndNext(start, 'field-mobile', '01234', 'household');
+    expect(mockLooks).toEqual(['mobile']);
+    expect(closed).not.toHaveBeenCalled();
+    expect(besideOf(ALL_TYPES, 'mobile')).toEqual([TEN_DIGITS]);
+    expect(spoken.mock.calls).toEqual([[`Mobile number, ${TEN_DIGITS}`, { queue: true }]]);
+    // It was said, and is not said once more when the member goes on without a change.
+    await fireEvent(screen.getByTestId('field-mobile'), 'blur');
+    expect(spoken).toHaveBeenCalledTimes(1);
+    expect(draft().answers['mobile']).toBe('01234');
+    // Another wrong number is another problem.
+    await fireEvent.changeText(screen.getByTestId('field-mobile'), '012345');
+    await fireEvent(screen.getByTestId('field-mobile'), 'blur');
+    expect(spoken).toHaveBeenCalledTimes(2);
+  });
+
+  it('speaks of the first problem alone also where a date is left, which tells it later', async () => {
+    const start = draftOf({ head_name: 'Uma', mobile: '0123456789' });
+    await typeAndNext(start, 'day', '31', 'household');
+    expect(closed).toHaveBeenCalledTimes(1);
+    await act(() => new Promise<void>((later) => setTimeout(later, NEXT_BOX_MS)));
+    expect(left.mock.calls).toEqual([[question(ALL_TYPES, 'q005'), null]]);
+    expect(besideOf(ALL_TYPES, 'q005')).toHaveLength(1);
+    expect(spoken.mock.calls).toEqual([[FIRST, { queue: true }]]);
   });
 });
 
@@ -274,6 +365,15 @@ describe('a check of the form', () => {
     await fireEvent(screen.getByTestId('field-mobile'), 'blur');
     await fireEvent(screen.getByTestId('field-head_name'), 'blur');
     expect(errors()).toEqual([]);
+  });
+
+  it('an answer that is taken away is taken out of the draft', async () => {
+    const start = answered(FAMILY, null, 'q005', '1980-3-5');
+    const { draft } = await draw(ALL_TYPES, start, 'household');
+    for (const part of ['day', 'month', 'year']) {
+      await fireEvent.changeText(screen.getByTestId(part), '');
+    }
+    expect(draft().answers['q005']).toBeNull();
   });
 
   it('takes a number in Kannada digits', async () => {

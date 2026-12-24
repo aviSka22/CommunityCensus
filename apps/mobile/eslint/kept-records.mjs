@@ -11,39 +11,66 @@ const STATE = 'The state of a household is written by applyMove alone, with the 
 const EVENT = 'What the phone has to tell the server goes only by applyEventsAck in events-out.ts.';
 const PERMIT = 'Only trim.ts permits that the bytes of a household go, and takes the permit back.';
 
+/** A table as SQL may write it: also with the name of its file before it, and in quotes. */
+const table = (names) => String.raw`(main\s*\.\s*)?["\[]?(${names})\b["\]]?`;
+const UPDATE = String.raw`\bUPDATE\s+(OR\s+\w+\s+)?`;
+/** Rows go only from a table that is called by its plain name, so that everybody sees which. */
+const from = (names) => String.raw`/\bDELETE\s+FROM\s+(${names})\b/i`;
+const PLACES = 'place_word|place_alias|place_staging|alias_staging';
+
 const ONE_FILE_EACH = [
   {
     // Inside Save, by a decline, by a discard, or when nothing was given in it (S13).
     files: ['src/services/record-store/draft-rows.ts'],
-    refused: [String.raw`/\bDELETE\s+FROM\s+draft\b/i`],
+    refused: [from('draft')],
     message: DRAFT,
+  },
+  {
+    // The list of places holds no record: it is a file of its own, and the server has all of it
+    // (S14). What the search reads and what is put aside may go. A place itself never does, there
+    // either, because a record may hold it.
+    files: ['src/services/places/update.ts'],
+    refused: [from(PLACES), String.raw`/\bREPLACE\s+INTO\s+(${PLACES})\b/i`],
+    message: KEPT,
+  },
+  {
+    // What households are compared by only repeats what they say (S15).
+    files: ['src/services/record-store/household-keys.ts'],
+    refused: [from('household_key')],
+    message: KEPT,
+  },
+  {
+    // Whether a district wants the location is the server's to say (S15).
+    files: ['src/services/form-engine/definitions/store.ts'],
+    refused: [from('location_rule')],
+    message: KEPT,
   },
   {
     // It asks for the evidence of every move (S16). The tests of the storage put a household there
     // without a store above it.
     files: ['src/services/record-store/moves.ts', 'src/storage/testing.ts'],
     refused: [
-      String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+record\b/i`,
+      String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+${table('record')}/i`,
       // What is set stands behind SET or behind a comma. Or its name comes from somewhere else.
-      String.raw`/\bUPDATE\s+(OR\s+\w+\s+)?record\s+SET\s*(\(|([^;]*,\s*)?(state\s*=|$))/i`,
+      String.raw`/${UPDATE}${table('record')}(\s+(AS\s+)?\w+)?\s+SET\s*(\(|([^;]*,\s*)?(["\[]?state["\]]?\s*=|$))/i`,
     ],
     message: STATE,
   },
   {
     // Eight days after the server said that it has the event. No household is in one (S17).
     files: ['src/services/sync/events-out.ts'],
-    refused: [String.raw`/\bDELETE\s+FROM\s+phone_event_out\b/i`],
+    refused: [from('phone_event_out')],
     message: EVENT,
   },
   {
     // The one guarded trim (S17).
     files: ['src/services/sync/trim.ts'],
-    refused: [String.raw`/\bDELETE\s+FROM\s+revision\b/i`],
+    refused: [from('revision')],
     message: KEPT,
   },
   {
     files: ['src/services/sync/trim.ts'],
-    refused: [String.raw`/\b(INTO|UPDATE(\s+OR\s+\w+)?|DELETE\s+FROM)\s+trim_permit\b/i`],
+    refused: [String.raw`/(\bINTO\s+|${UPDATE}|\bDELETE\s+FROM\s+)${table('trim_permit')}/i`],
     message: PERMIT,
   },
   {
@@ -54,13 +81,16 @@ const ONE_FILE_EACH = [
   },
 ];
 
+const REMOVED = `draft|${PLACES}|household_key|location_rule|phone_event_out|revision|trim_permit`;
 /** Beside the statements above, these are refused in every file. */
 const REFUSED = [
-  String.raw`/\bDELETE\s+FROM\b(?!\s+(draft|phone_event_out|revision|trim_permit)\b)/i`,
-  String.raw`/\bUPDATE\s+(OR\s+\w+\s+)?(revision|receipt)\b/i`,
+  String.raw`/\bDELETE\s+FROM\b(?!\s+(${REMOVED})\b)/i`,
+  `/${UPDATE}${table('revision|receipt')}/i`,
   // The name of the table comes from somewhere else, so nobody can see which one it is.
   String.raw`/(?<!BEFORE\s)\bUPDATE\s+(OR\s+\w+\s+)?$/i`,
-  String.raw`/\b(OR\s+REPLACE|REPLACE\s+INTO)\b/i`,
+  String.raw`/\bREPLACE\s+INTO\b(?!\s+(${PLACES})\b)/i`,
+  // Any other form of it, such as UPDATE OR REPLACE.
+  String.raw`/\bOR\s+REPLACE\b(?!\s+INTO\b)/i`,
   String.raw`/\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b(?!\s+revision_never_deleted\b)/i`,
 ];
 

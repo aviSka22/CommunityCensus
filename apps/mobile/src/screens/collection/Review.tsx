@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/design-system/base/AppText';
 import { Banner } from '@/design-system/components/feedback/Banner';
 import { ReviewRow } from '@/design-system/components/records/ReviewRow';
+import { InSight } from '@/design-system/components/structure/InSight';
 import { Questions } from '@/design-system/components/structure/Questions';
 import { SoftCheckSheet } from '@/design-system/form/SoftCheckSheet';
 import { space } from '@/design-system/tokens';
@@ -17,11 +18,11 @@ import {
   type Page,
 } from '@/services/collection';
 import { buildView, type Question, type SoftProblem } from '@/services/form-engine';
+import { placeLine, placeOf } from '@/services/places/place';
 
 import { nameWords, useFamilyWords } from './family-words';
 import { FormPage } from './FormPage';
 import { metWords } from './Meeting';
-import { placeLine } from './Place';
 import type { StepProps } from './StepPage';
 
 interface GroupProps {
@@ -38,13 +39,16 @@ const Group = ({ title, children }: GroupProps) => (
 
 /** What the lines say, and nothing else of the form. */
 type LinesProps = Pick<StepProps, 'flow'> &
-  Pick<CollectionState, 'definition' | 'answers' | 'persons' | 'atHome' | 'place' | 'today'>;
+  Pick<
+    CollectionState,
+    'definition' | 'answers' | 'persons' | 'atHome' | 'place' | 'today' | 'look'
+  >;
 
 /**
  * A line for every answer: 125 of them for a family of 16. They are drawn again only when what they
  * say has changed, and not at each step of Save.
  */
-const Lines = memo(function Lines({ flow, ...form }: LinesProps) {
+const Lines = memo(function Lines({ flow, look, ...form }: LinesProps) {
   const { definition, persons, place, today } = form;
   const language = useLanguage();
   const words = useFamilyWords(form);
@@ -54,15 +58,25 @@ const Lines = memo(function Lines({ flow, ...form }: LinesProps) {
   function rows(questions: readonly Question[], person: number | null = null) {
     const asked = person === null ? form : persons[person - 1];
     const id = person === null ? null : (persons[person - 1]?.id ?? null);
-    return questions.map((question) => (
-      <ReviewRow
-        key={question.code}
-        question={{ text: question.label[language] }}
-        answer={words.answer(question, asked?.answers[question.code]) ?? 'glossary.not_answered'}
-        onChange={() => flow.change(pageOf(question), question.code, id)}
-        testID={`review-${person === null ? '' : `${person}-`}${question.code}`}
-      />
-    ));
+    return questions.map((question) => {
+      const { code } = question;
+      const line = (
+        <ReviewRow
+          key={code}
+          question={{ text: question.label[language] }}
+          answer={words.answer(question, asked?.answers[code]) ?? 'glossary.not_answered'}
+          onChange={() => flow.change(pageOf(question), code, id)}
+          testID={`review-${person === null ? '' : `${person}-`}${code}`}
+        />
+      );
+      // The one that was being changed when the app ended.
+      if (look?.at !== code || look.person !== id) return line;
+      return (
+        <InSight key={code} look={look}>
+          {line}
+        </InSight>
+      );
+    });
   }
   const askedOn = (page: Page) =>
     (view?.steps ?? [])
@@ -80,7 +94,11 @@ const Lines = memo(function Lines({ flow, ...form }: LinesProps) {
         />
         <ReviewRow
           question="review.lives"
-          answer={place === null ? 'glossary.not_answered' : { text: placeLine(place, language) }}
+          answer={
+            place === null || placeOf(place) === null
+              ? 'glossary.not_answered'
+              : { text: placeLine(place, language) }
+          }
           onChange={() => flow.change('place', PLACE)}
           testID="review-place"
         />
@@ -100,9 +118,9 @@ const Lines = memo(function Lines({ flow, ...form }: LinesProps) {
 /** Everything that was answered, before it is saved. A line leads to its question and back. */
 export function ReviewView(props: StepProps) {
   const { form, flow } = props;
-  const { definition, answers, persons, atHome, place, today, soft } = form;
-  const said = { definition, answers, persons, atHome, place, today };
-  const { passed } = softIn(form, flow.lookups);
+  const { definition, answers, persons, atHome, place, today, look, soft } = form;
+  const said = { definition, answers, persons, atHome, place, today, look };
+  const { passed } = softIn(form);
   /** The questions of Save that the member has closed, to look at the answers. */
   const [closed, setClosed] = useState<readonly SoftProblem[] | null>(null);
   const isSaving = form.stage === 'saving';

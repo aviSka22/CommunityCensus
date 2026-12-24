@@ -7,12 +7,15 @@ import { GALLERY, type GalleryPageId } from '../gallery/pages';
 import {
   AddedPage,
   ConsentPage,
+  DeclinedPage,
+  DraftsPage,
   HomePage,
   HouseholdPage,
   LowSpacePage,
   MeetingPage,
   MembersPage,
   PlacePage,
+  PossibleDuplicatePage,
   RespondentPage,
   ReviewPage,
   SavedPage,
@@ -25,6 +28,8 @@ import {
   WelcomePage,
 } from './EntryPages';
 import { FormPreviewPage } from './FormPages';
+import { LocationStatusPage, WhyLocationPage } from './LocationPages';
+import { PlacePickerPage } from './PlacePages';
 import { PlantedFaults } from './PlantedFaults';
 import { SampleScreen } from './SampleScreen';
 
@@ -54,10 +59,16 @@ export const SCREENS: Readonly<Record<string, ComponentType<CapturedScreenProps>
   otp: OtpPage,
   'not-invited': NotInvitedPage,
   home: HomePage,
+  'why-location': WhyLocationPage,
   meeting: MeetingPage,
   consent: ConsentPage,
+  declined: DeclinedPage,
+  drafts: DraftsPage,
   place: PlacePage,
+  'place-picker': PlacePickerPage,
+  'location-status': LocationStatusPage,
   household: HouseholdPage,
+  'possible-duplicate': PossibleDuplicatePage,
   added: AddedPage,
   members: MembersPage,
   respondent: RespondentPage,

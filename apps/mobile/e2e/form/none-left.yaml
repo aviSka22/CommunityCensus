@@ -1,0 +1,26 @@
+# The last household of the list was discarded, and a new form has opened by itself. Nothing is
+# answered in it, so it is no household when it is left, and Add household opens a new one at once.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000

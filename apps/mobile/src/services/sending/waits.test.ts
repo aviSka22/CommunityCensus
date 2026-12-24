@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { refusal } from '@/dev/phone';
 import { NoAnswer } from '@/network/errors';
 import { ANNA, BINA } from '@/services/record-store/testing';
 import type { FakeServer } from '@/services/sync/testing';
@@ -52,6 +53,21 @@ describe('while the server is down', () => {
       expect(times).toEqual([0, 30, 150]);
     },
   );
+
+  it('the first wait comes again also where the server holds what has got through', async () => {
+    const { phone, server, clock, app } = await appWith(1);
+    timesAt(server, clock.elapsed);
+    await app.pass(800 * SECOND);
+    timesAt(server, clock.elapsed, isUp);
+    server.sessions.clear();
+    phone.replies = [refusal(401, 'session_expired')];
+    await app.save(1);
+    expect(await app.records().countByState()).toMatchObject({ saved: 0, held: 2 });
+    const times = timesAt(server, clock.elapsed);
+    await app.save(1);
+    await app.pass(160 * SECOND);
+    expect(times).toEqual([0, 30, 150]);
+  });
 
   it('the first wait comes again once a household has got through', async () => {
     const { server, clock, app } = await appWith(1);
@@ -157,6 +173,15 @@ it('a phone whose date is three years behind says so, and sends all once it is r
   expect(await app.records().countByState()).toMatchObject({ saved: 0, received: 2 });
 });
 
+it('a link that is too slow is not said to be the fault of the date', async () => {
+  const { clock, app } = await appWith(1, {
+    through: () => () => Promise.reject(new NoAnswer('too_slow')),
+  });
+  clock.set(clock.now().getTime() - 3 * 365 * 24 * HOUR);
+  expect(await app.triggers.syncNow()).toMatchObject({ ending: 'failed', received: 0 });
+  expect(app.engine.status().paused).toBe('no_network');
+});
+
 describe('a connection that is cut at every other request', () => {
   it.each([
     ['before the server has any of them', 'arriving'],
@@ -221,6 +246,30 @@ describe('a household that the server refuses again and again', () => {
     expect(await row()).toMatchObject({ consecutive_failures: 0, next_attempt_at: null });
     await app.pass(3 * HOUR);
     expect(asked()).toBe(9);
+  });
+});
+
+describe('a household that is stuck as somebody sets the clock of the phone', () => {
+  it.each([
+    ['a day ahead', 24 * HOUR],
+    ['a day back', -24 * HOUR],
+    ['a year ahead', 365 * 24 * HOUR],
+    ['a year back', -365 * 24 * HOUR],
+  ])('%s is tried at the next run, and from there once an hour again', async (_how, jump) => {
+    const { server, clock, app } = await appWith(1);
+    server.instead = () => ({ answer: 'try_later', reason: 'too_large' });
+    for (let time = 0; time < 5; time += 1) await app.triggers.syncNow();
+    expect(await app.records().countStuck()).toBe(1);
+    clock.set(clock.now().getTime() + jump);
+    const times = timesAt(server, clock.elapsed, isUp);
+    await app.pass(120 * MINUTE);
+    // The phone cannot tell when its hour is over, and rather asks once too often than never.
+    expect(times).toEqual([30, 3630]);
+    server.instead = () => null;
+    await app.pass(MINUTE);
+    expect(times).toEqual([30, 3630, 7230]);
+    expect(app.engine.status()).toMatchObject({ waiting: 0, last: { result: 'all_sent' } });
+    expect(await app.records().countStuck()).toBe(0);
   });
 });
 

@@ -54,6 +54,8 @@ export interface FormStepProps extends Pick<
   readonly page: string;
   readonly title: Words;
   readonly onHelp?: () => void;
+  /** Stands under the title on every page. */
+  readonly status?: ReactNode;
   readonly step: Step;
   /** Which questions of the step stand on this page; all of them where it is left out. */
   readonly asks?: (question: Question) => boolean;
@@ -97,6 +99,7 @@ function Page({
   page,
   title,
   onHelp,
+  status,
   step,
   asks = always,
   definition,
@@ -199,9 +202,11 @@ function Page({
 
   function leave(question: Question, person: string | null) {
     onLeave?.(question, person);
+    const key = keyOf(question.code, person);
     const problem = checkField(question, given, today, person);
-    if (problem === null) return;
-    setTold((before) => new Set([...before, keyOf(question.code, person)]));
+    // Next may have told of it already, and then closed the keyboard: it speaks of the first alone.
+    if (problem === null || told.has(key)) return;
+    setTold((before) => new Set([...before, key]));
     speak(problem);
   }
 
@@ -256,7 +261,13 @@ function Page({
       }
       testID={`step-${page}`}
     >
-      <StepHeader step={STEPS.indexOf(step) + 1} of={STEPS.length} title={title} onHelp={onHelp} />
+      <StepHeader
+        step={STEPS.indexOf(step) + 1}
+        of={STEPS.length}
+        title={title}
+        onHelp={onHelp}
+        status={status}
+      />
       {children?.({ members, field, problems: hard.filter(({ person }) => person !== null) })}
       <Questions>{questions.map((question) => field(question, null))}</Questions>
       <SoftCheckSheet

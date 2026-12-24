@@ -1,6 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
+import { tellDriver } from '../to-driver';
+
 import { SECTIONS, type Action, type Line } from './sections';
 
 /** By the ID of a section, or of an action. */
@@ -15,8 +17,7 @@ async function answerOf(section: string, ask: () => Promise<readonly Line[]>) {
     // What an error says could hold anything, so it is not repeated.
     lines = [{ id: 'unread', words: 'self_check.unread', value: 'error', ok: false }];
   }
-  // eslint-disable-next-line no-console
-  for (const { id, value } of lines) console.info(`check ${section}-${id} ${value}`);
+  for (const { id, value } of lines) tellDriver(`check ${section}-${id} ${value}`);
   return lines;
 }
 

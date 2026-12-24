@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# On a running emulator with a test build on it: at 320 by 568 points the main button of a form
-# stands whole above the open keyboard, on a question for text and on one for digits (S11, PA-52).
+# On a running emulator with a test build on it, at 320 by 568 points: the main button of a form
+# stands whole above the open keyboard, the one for text and the one for digits, and leads to what
+# is wrong, which then stands whole in sight. For another question the keyboard closes. In the
+# question that the member is typing in it stays open (S11, PA-52).
 #
 #   tools/phone/keyboard-flow org.example.communitycensus.preview out/screens/keyboard
 set -Eeuo pipefail
@@ -8,20 +10,34 @@ app_id="$1"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id out root
-cd "$out" # the pictures of the flows are written where Maestro is started
 
+# flow <the flow> <its picture>
 flow() {
-  "$root/tools/phone/maestro" "$out/maestro" \
-    --env "APP_ID=$app_id" --env "CODE=$2" --env "TEXT=$3" "$root/apps/mobile/e2e/keyboard/$1.yaml"
+  local result=0
+  "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
+    "$root/apps/mobile/e2e/keyboard/$1.yaml" || result=$?
+  # Also of a flow that failed. Maestro's own pictures go to a folder of its own, which the job
+  # does not print.
+  adb exec-out screencap -p >"$out/keyboard-$2.png"
+  return "$result"
 }
-# An emulator can type with the keyboard of its own machine. The tap would then prove nothing.
-must_be_open() {
+# keyboard_is_open <true or false>
+keyboard_is_open() {
   local input
   input="$(adb shell dumpsys input_method)"
-  if [[ "$input" != *mInputShown=true* ]]; then
-    echo "no keyboard is open on the question $1" >&2
+  if [[ "$input" != *"mInputShown=$1"* ]]; then
+    echo "keyboard-flow: of its keyboard the phone does not say mInputShown=$1" >&2
     return 1
   fi
+}
+# next_leads_to <question> <after this flow> <whether the keyboard is open then>
+next_leads_to() {
+  flow "$2" "$2-open"
+  # An emulator can type with the keyboard of its own machine. The tap would then prove nothing.
+  keyboard_is_open true
+  flow next "$2-next"
+  "$root/tools/phone/problem-in-sight" "$1"
+  keyboard_is_open "$3"
 }
 
 trap '"$root/tools/phone/explain-failure" "$app_id"' ERR
@@ -29,11 +45,6 @@ trap 'adb shell wm size reset; adb shell wm density reset' EXIT
 # The profile "small" of apps/mobile/e2e/screens/cells.ts.
 adb shell wm size 640x1136
 adb shell wm density 320
-for question in "head_name Sample" "mobile 01234"; do
-  read -r code text <<<"$question"
-  flow open "$code" "$text"
-  must_be_open "$code"
-  flow next "$code" "$text"
-  must_be_open "$code"
-done
-echo "the main button stands whole above the keyboard, for text and for digits" >&2
+next_leads_to sub_community elsewhere false
+next_leads_to mobile here true
+echo "the main button stands whole above the keyboard, and what is wrong stands whole in sight" >&2

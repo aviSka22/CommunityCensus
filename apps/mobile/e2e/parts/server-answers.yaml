@@ -1,0 +1,15 @@
+# A preparation, which checks nothing about the app: the app asks the job's server until it answers,
+# so that no flow meets the first question of a new simulator. On GitHub's Mac that one took nine
+# seconds once, and once more than the thirty that the app waits, although the server was up. This
+# fails when nothing came back to four questions, and the screen says how many were asked.
+appId: ${APP_ID}
+---
+- stopApp
+- runFlow:
+    file: open.yaml
+    env:
+      PAGE: 'server'
+- extendedWaitUntil:
+    visible:
+      id: 'server-answered'
+    timeout: 120000

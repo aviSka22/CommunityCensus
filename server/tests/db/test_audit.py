@@ -70,6 +70,8 @@ def test_nobody_named_is_an_error_and_not_the_system(engine: Engine) -> None:
         ("config.changed", {"key": "Two words"}),
         ("access.refused", {"route": "https://example.org/v1"}),
         ("access.refused", {"route": "/v1/members/0912345678x?name=1"}),
+        ("places.list_loaded", {"list_id": "Synthetika"}),
+        ("places.list_loaded", {"list_id": "synthetic-0912"}),
     ],
 )
 def test_only_declared_details_of_the_declared_kind(

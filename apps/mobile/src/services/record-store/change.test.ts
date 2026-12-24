@@ -1,7 +1,9 @@
 /** @jest-environment node */
+import { finalLocation } from '@/services/location/service';
 import type { OpenMember } from '@/storage/member-files';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 
+import { draftLocationOf } from './change';
 import { MoveRefused } from './moves';
 import type { Outgoing } from './sending';
 import type { Changed, RecordStore } from './store';
@@ -10,6 +12,7 @@ import {
   fillIn,
   finalOf,
   killedAtEachStep,
+  NOW,
   openStoreOn,
   PLACE,
   rowsIn,
@@ -82,6 +85,8 @@ describe('a saved household that is opened to be changed', () => {
       persons: said(bytes).persons,
       atHome: 'no',
       place: PLACE,
+      location: { rule: 'off', reading: null, state: 'none' },
+      onlineCheck: null,
       consentAt: '2027-03-08T05:40:12Z',
       createdAt: '2027-03-08T05:46:03Z',
       updatedAt: '2027-03-08T05:46:03Z',
@@ -267,6 +272,19 @@ describe('the Save of a change', () => {
     expect(await store.countWaiting()).toBe(1);
   });
 
+  it('gives the second of two taps what the first has saved', async () => {
+    const { store, member, saved } = await phoneWithOne();
+    const { recordId } = saved;
+    const final = finalOfDraft(await store.openChangeDraft(recordId));
+    const [first, second] = await Promise.all([
+      store.save(recordId, final),
+      store.save(recordId, final),
+    ]);
+    expect(first).toMatchObject({ recordId, rev: 2 });
+    expect(second).toEqual(first);
+    expect(await rowsIn(member, 'revision')).toHaveLength(2);
+  });
+
   it('is what is sent, under the number that the household had', async () => {
     const { store, member, saved } = await phoneWithOne();
     await store.openChangeDraft(saved.recordId);
@@ -372,6 +390,27 @@ describe('the Save of a change', () => {
     const before = await holds(member);
     await expect(store.save(saved.recordId, finalOfDraft(draft))).rejects.toThrow();
     expect(await holds(member)).toEqual(before);
+  });
+});
+
+describe('where a household is', () => {
+  const reading = { lat_ud: 12_300_001, lon_ud: 76_600_002, accuracy_m: 9, at: NOW.toISOString() };
+  it.each<[string, Pick<RecordContent, 'location' | 'flags'>]>([
+    ['a reading', { location: reading, flags: [] }],
+    ['met somewhere else', { location: { reason: 'met_elsewhere' }, flags: [] }],
+    ['not looked for there', { location: { reason: 'rule_off' }, flags: [] }],
+    ['none was found', { location: { reason: 'no_reading' }, flags: [] }],
+    ['refused, where it is only tried', { location: { reason: 'permission_refused' }, flags: [] }],
+    ...(['no_signal_indoors', 'permission_refused', 'entered_later'] as const).map(
+      (reason): [string, Pick<RecordContent, 'location' | 'flags'>] => [
+        `asked for, ${reason}`,
+        { location: { reason }, flags: ['location_missing'] },
+      ],
+    ),
+  ])('is said again by the Save of its change: %s', (_what, said) => {
+    const isElsewhere = 'reason' in said.location && said.location.reason === 'met_elsewhere';
+    const again = { atHome: isElsewhere ? ('no' as const) : ('yes' as const) };
+    expect(finalLocation({ ...again, location: draftLocationOf(said) })).toEqual(said);
   });
 });
 

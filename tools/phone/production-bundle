@@ -18,6 +18,7 @@ readonly out a_household vectors_key standin_counts
 readonly test_only=(astray no-such-capture conjunct-card example- self-check toolchain-check enter-households
   open-form-preview "$a_household" "$vectors_key" "$standin_counts")
 export NODE_ENV=production EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
+../../tools/load-places/build-bundle
 
 for variant in production preview; do
   APP_VARIANT="$variant" node_modules/.bin/expo export --platform android --no-bytecode \

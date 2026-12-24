@@ -1,0 +1,154 @@
+{
+  "at_home": "yes",
+  "place": {
+    "district_id": "53c25e59-f5f2-4956-a4f0-da0a3cbfbb43",
+    "taluk_id": "a41a2361-0cc3-4b39-a769-76466f90cf15",
+    "hobli_id": "9159e6e5-51e5-4378-ba8a-5216e09d301f",
+    "village_id": "747eda1c-2563-46a4-b59a-1c75f6b24cc6"
+  },
+  "answers": {
+    "consent_count": "yes",
+    "consent_contact": "yes",
+    "sub_community": "sc11",
+    "head_name": "ಕೆ. ಶ್ರೀನಿವಾಸ",
+    "mobile": "0715329361",
+    "ration_card": "bpl",
+    "income_band": null,
+    "house_ownership": "rented",
+    "house_type": "semi_pucca",
+    "land": null
+  },
+  "people": [
+    {
+      "gender": "male",
+      "birth": {
+        "age": 58
+      },
+      "marital_status": "married",
+      "education": "primary",
+      "work": "farm_labour"
+    },
+    {
+      "name": "ಕೆ. ಲಕ್ಷ್ಮಿ",
+      "relation": "spouse",
+      "gender": "female",
+      "birth": {
+        "age": 52
+      },
+      "marital_status": "married",
+      "education": "iti_or_diploma",
+      "work": "student"
+    },
+    {
+      "name": "ಕೆ. ಅರುಣ",
+      "relation": "son",
+      "gender": "male",
+      "birth": {
+        "age": 34
+      },
+      "marital_status": "married",
+      "education": "degree",
+      "work": "other",
+      "own_mobile": "0547548312"
+    },
+    {
+      "name": "ಕೆ. ಅನಿತಾ",
+      "relation": "daughter_in_law",
+      "gender": "female",
+      "birth": {
+        "age": 29
+      },
+      "marital_status": "married",
+      "education": "primary",
+      "work": "student"
+    },
+    {
+      "name": "ಕೆ. ಮಹೇಶ",
+      "relation": "grandson",
+      "gender": "male",
+      "birth": {
+        "age": 7
+      },
+      "education": "below_primary",
+      "studying": "yes",
+      "study_class": "class_02"
+    },
+    {
+      "name": "ಕೆ. ಉಷಾ",
+      "relation": "granddaughter",
+      "gender": "female",
+      "birth": {
+        "age": 4
+      },
+      "studying": "yes",
+      "study_class": "nursery"
+    },
+    {
+      "name": "ಕೆ. ರಮೇಶ",
+      "relation": "son",
+      "gender": "male",
+      "birth": {
+        "age": 31
+      },
+      "marital_status": "married",
+      "education": "below_primary",
+      "work": "government_job",
+      "own_mobile": "0568823173"
+    },
+    {
+      "name": "ಕೆ. ರೇಖಾ",
+      "relation": "daughter_in_law",
+      "gender": "female",
+      "birth": {
+        "age": 26
+      },
+      "marital_status": "married",
+      "education": "below_primary",
+      "work": "no_work"
+    },
+    {
+      "name": "ಕೆ. ಸಾವಿತ್ರಿ",
+      "relation": "granddaughter",
+      "gender": "female",
+      "birth": {
+        "age": 1
+      }
+    },
+    {
+      "name": "ಕೆ. ಗೀತಾ",
+      "relation": "mother",
+      "gender": "female",
+      "birth": {
+        "birth_date": "1946-04-02"
+      },
+      "marital_status": "widowed",
+      "education": "iti_or_diploma",
+      "work": "no_work"
+    },
+    {
+      "name": "ಕೆ. ಸುರೇಶ",
+      "relation": "brother",
+      "gender": "male",
+      "birth": {
+        "age": 49
+      },
+      "marital_status": "divorced",
+      "education": "sslc",
+      "work": "no_work"
+    },
+    {
+      "name": "ಕೆ. ನಾಗರತ್ನ",
+      "relation": "sister",
+      "gender": "female",
+      "birth": {
+        "age": 45
+      },
+      "lives_where": "outside_karnataka",
+      "marital_status": "divorced",
+      "education": "iti_or_diploma",
+      "work": "daily_wage",
+      "own_mobile": "0647015392"
+    }
+  ],
+  "respondent": 3
+}

@@ -1,0 +1,15 @@
+# An answer that the form has chosen stands there like any other, chosen.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'choice-${OPTION}'
+      childOf:
+        id: 'field-${CODE}'
+    direction: DOWN
+    timeout: 60000
+- assertVisible:
+    id: 'choice-${OPTION}'
+    childOf:
+      id: 'field-${CODE}'
+    selected: true

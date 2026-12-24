@@ -1,0 +1,19 @@
+# The place of a family, from the lists that its rows open. The village is found by its name, and
+# the hobli that it lies in comes with it.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: pick.yaml
+    env:
+      FIELD: place-district
+      OPTION: ${DISTRICT}
+- runFlow:
+    file: pick.yaml
+    env:
+      FIELD: place-taluk
+      OPTION: ${TALUK}
+- runFlow:
+    file: find.yaml
+    env:
+      TYPED: ${TYPED}
+      VILLAGE: ${VILLAGE}

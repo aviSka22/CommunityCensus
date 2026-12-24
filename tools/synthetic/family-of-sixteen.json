@@ -1,0 +1,196 @@
+{
+  "at_home": "yes",
+  "place": {
+    "district_id": "53c25e59-f5f2-4956-a4f0-da0a3cbfbb43",
+    "taluk_id": "a41a2361-0cc3-4b39-a769-76466f90cf15",
+    "hobli_id": "9159e6e5-51e5-4378-ba8a-5216e09d301f",
+    "village_id": "747eda1c-2563-46a4-b59a-1c75f6b24cc6"
+  },
+  "answers": {
+    "consent_count": "yes",
+    "consent_contact": "yes",
+    "sub_community": "sc20",
+    "head_name": "ಬಿ. ಅರುಣ",
+    "mobile": "0968188293",
+    "ration_card": "antyodaya",
+    "income_band": "upto_100000",
+    "house_ownership": "rented",
+    "house_type": "pucca",
+    "land": "upto_1_acre"
+  },
+  "people": [
+    {
+      "gender": "male",
+      "birth": {
+        "age": 17
+      },
+      "education": "sslc",
+      "studying": "yes",
+      "study_class": "class_12",
+      "work": "student"
+    },
+    {
+      "name": "ಬಿ. ಪಾರ್ವತಿ",
+      "relation": "mother",
+      "gender": "female",
+      "birth": {
+        "age": 42
+      },
+      "marital_status": "widowed",
+      "education": "above_degree",
+      "work": "farm_labour",
+      "own_mobile": "0884841282"
+    },
+    {
+      "name": "ಬಿ. ಕುಮಾರ",
+      "relation": "brother",
+      "gender": "male",
+      "birth": {
+        "age": 14
+      },
+      "education": "middle",
+      "studying": "yes",
+      "study_class": "class_09"
+    },
+    {
+      "name": "ಬಿ. ರೇಖಾ",
+      "relation": "sister",
+      "gender": "female",
+      "birth": {
+        "age": 12
+      },
+      "education": "primary",
+      "studying": "yes",
+      "study_class": "class_07"
+    },
+    {
+      "name": "ಬಿ. ತಿಮ್ಮಪ್ಪ",
+      "relation": "brother",
+      "gender": "male",
+      "birth": {
+        "age": 10
+      },
+      "education": "below_primary",
+      "studying": "yes",
+      "study_class": "class_05"
+    },
+    {
+      "name": "ಬಿ. ಭಾಗ್ಯಮ್ಮ",
+      "relation": "sister",
+      "gender": "female",
+      "birth": {
+        "age": 7
+      },
+      "education": "below_primary",
+      "studying": "yes",
+      "study_class": "class_02"
+    },
+    {
+      "name": "ಬಿ. ಮಂಜುನಾಥ",
+      "relation": "other_relative",
+      "gender": "male",
+      "birth": {
+        "age": 47
+      },
+      "marital_status": "married",
+      "education": "sslc",
+      "work": "home"
+    },
+    {
+      "name": "ಬಿ. ಕಮಲ",
+      "relation": "other_relative",
+      "gender": "female",
+      "birth": {
+        "age": 43
+      },
+      "marital_status": "married",
+      "education": "above_degree",
+      "work": "daily_wage"
+    },
+    {
+      "name": "ಬಿ. ರಾಘವೇಂದ್ರ",
+      "relation": "other_relative",
+      "gender": "male",
+      "birth": {
+        "age": 20
+      },
+      "marital_status": "divorced",
+      "education": "puc",
+      "studying": "no",
+      "work": "looking_for_work"
+    },
+    {
+      "name": "ಬಿ. ರೇಖಾ",
+      "relation": "other_relative",
+      "gender": "female",
+      "birth": {
+        "age": 16
+      },
+      "education": "middle",
+      "studying": "yes",
+      "study_class": "class_11",
+      "work": "student"
+    },
+    {
+      "name": "ಬಿ. ಹನುಮಂತಪ್ಪ",
+      "relation": "other_relative",
+      "gender": "male",
+      "birth": {
+        "age": 9
+      },
+      "education": "below_primary",
+      "studying": "yes",
+      "study_class": "class_04"
+    },
+    {
+      "name": "ಬಿ. ಸುಧಾ",
+      "relation": "other_relative",
+      "gender": "female",
+      "birth": {
+        "age": 5
+      },
+      "studying": "yes",
+      "study_class": "nursery"
+    },
+    {
+      "name": "ಬಿ. ಸರೋಜಮ್ಮ",
+      "relation": "other_relative",
+      "gender": "female",
+      "birth": {
+        "birth_date": "1949-11-20"
+      },
+      "marital_status": "widowed",
+      "education": "sslc",
+      "work": "student"
+    },
+    {
+      "name": "ಬಿ. ಪ್ರಕಾಶ",
+      "relation": "other_relative",
+      "gender": "male",
+      "birth": {
+        "age": 2
+      }
+    },
+    {
+      "name": "ಬಿ. ರವಿ",
+      "relation": "not_related",
+      "gender": "male",
+      "birth": {
+        "age": 25
+      },
+      "marital_status": "married",
+      "education": "sslc",
+      "studying": "no",
+      "work": "looking_for_work"
+    },
+    {
+      "name": "ಬಿ. ಗೌರಮ್ಮ",
+      "relation": "other_relative",
+      "gender": "female",
+      "birth": {
+        "age": 0
+      }
+    }
+  ],
+  "respondent": 2
+}

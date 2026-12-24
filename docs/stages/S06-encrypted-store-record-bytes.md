@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 16 of 21 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A8, A9, A14, A16 and A18, which need a build, the emulator or the simulator, and with them the last part of activity 1. Nothing of this stage has run inside a phone's own system yet. The three [F] checks are FV-S06-01 to FV-S06-03.
+**TESTED** 2026-12-23. All 21 [A] criteria pass, on the emulators and the iPhone simulator too; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The three [F] checks are FV-S06-01 to FV-S06-03. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 
@@ -264,7 +264,7 @@ One screen, named in the screen map "Encryption not available", reached only fro
 
 ## Progress notes
 
-- [ ] 1 Platform facts proven and recorded (read in the libraries' source and tried on their own cipher code; the lines of the toolchain check wait for the emulator and the simulator)
+- [x] 1 Platform facts proven and recorded (the cipher, the writer and the backup line stand on both emulators and the simulator; a locked screen comes with the first background sending, S16 and S21)
 - [x] 2 Ports and adapters
 - [x] 3 Key and file manager
 - [x] 4 Failure rules
@@ -275,10 +275,10 @@ One screen, named in the screen map "Encryption not available", reached only fro
 - [x] 9 Device index
 - [x] 10 The gate and its screen
 - [x] 11 Tests, rules file, documents
-- [ ] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded
-- [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
-- [ ] documentation updates done; ROADMAP and PROGRESS updated
+- [x] tests written and run; actual results recorded below
+- [x] each [A] criterion checked and its result recorded
+- [x] [F] and [X] criteria entered in FIELD-VERIFICATION
+- [x] documentation updates done; ROADMAP and PROGRESS updated
 
 Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone: 1,047 tests of the app, 452 of the server and `tools/`; 0 failed, 0 skipped. `open` waits for CI. "The phone" in these tests is a folder of real SQLite files on this computer; Node's SQLite has no cipher, so a stand-in refuses a wrong key.
 
@@ -289,8 +289,8 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A5 | pass | 1 record, 1 revision, the same answer twice | `npx jest src/services/record-store/store -t "two taps"` | e40d65a | none | 2026-12-22
 - A6 | pass | 10,000 different references, 0001 to 10000 with no gap | `npx jest src/services/record-store/ten-thousand` | e40d65a | none | 2026-12-22
 - A7 | pass | `storage_full`; the draft is unchanged, whichever step meets the full phone | `npx jest src/services/record-store/store -t "phone is full"` | e40d65a | none | 2026-12-22
-- A8 | open | Not run on an emulator. The check of the copied files refuses a file without a key, and accepts one made with the library's own cipher code built on Linux | `tools/phone/member-files`; `uv run pytest ../tools/checks/test_locked_files.py` | e40d65a | none | 2026-12-22
-- A9 | open | No such build made. In Jest, over the app's real routes, a phone without a cipher shows message one at every link and collects nothing | `e2e/android/no-cipher.yaml`; `npx jest src/navigation src/services/local-store` | e40d65a | none | 2026-12-22
+- A8 | pass | 3 members' databases pulled from each of the two images: none opens without its key | `tools/phone/member-files` | 82439f7 | run 51208580240, `android-emulator` | 2026-12-23
+- A9 | pass | The gate shows at every link, and Add household is never reached | `tools/phone/no-cipher` | 82439f7 | run 51208580240, `no-cipher` | 2026-12-23
 - A10 | pass | 3 tries, then message two; the folder is the same before and after | `npx jest src/storage/member-files -t "silent key store"` | e40d65a | none | 2026-12-22
 - A11 | pass | 2 of 2: same checksum, the event in the index, message three once; with the key back the file opens and every hash verifies | `npx jest src/storage/member-files src/services/local-store src/navigation` | e40d65a | none | 2026-12-22
 - A12 | pass | File and key the same byte for byte; the second member's store lists 0. Its look on the emulator goes with A8 | `npx jest src/storage/member-files src/services/record-store/store -t "second member"` | e40d65a | none | 2026-12-22
@@ -299,7 +299,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A15 | pass | Both, on every call of the adapter | `npx jest src/storage/expo/adapters` | e40d65a | none | 2026-12-22
 - A16 | pass | A member was signed in; removed and installed again, the app showed Welcome and not Home | `e2e/ios/reinstalled.yaml` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
 - A17 | pass | The lint rule refuses it, and a fixture proves the rule | `npm run lint`; `npx jest eslint/boundaries` | e40d65a | none | 2026-12-22
-- A18 | open | In Jest: the six pictures of the gate in 16 cells each: every text a key, every control named, every target 48 or more. The screenshots wait for the emulator | `npx jest src/screens src/dev/capture`; `tools/phone/screens phone` | e40d65a | none | 2026-12-22
+- A18 | pass | The six pictures of the gate in 16 cells each: 96 of 96 shown, 0 wrong; names, keys and targets in Jest; it stands without a network | `tools/phone/screens phone`; `npx jest src/screens src/dev/capture` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A19 | pass | 2 of 2: same checksum, its key entry unchanged, a fresh file with a key of its own, a household saved in it with a reference above `ref_reserved_to`, other members unaffected | `npx jest src/storage/member-files src/services/local-store src/services/record-store/store` | e40d65a | none | 2026-12-22
 - A20 | pass | After a stop between the reservation and Save: no repeat, no gap. A new file: no repeat, one gap of 7 (4 to 10) | `npx jest src/services/record-store/store -t "the reference"` | e40d65a | none | 2026-12-22
 - A21 | pass | 0 set aside in 3 starts for each error, the folder the same; after a stop at any step of the renames, every side file has its kept name and 0 old logs are beside the fresh file | `npx jest src/storage/member-files` | e40d65a | none | 2026-12-22

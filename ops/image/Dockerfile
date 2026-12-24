@@ -52,10 +52,13 @@ COPY server/app app
 COPY server/migrations migrations
 # The published keys with which the server does not start on live. It looks for them here.
 COPY data/reference/receipt/test-public-keys.json /srv/data/reference/receipt/
-# The versions of the form, and which of their words a native speaker and the lawyer have read.
+# The versions of the form, which of their words a native speaker and the lawyer have read, and
+# where phones look for their location.
 COPY data/reference/forms/form-v*.json data/reference/forms/legal-review.json \
-    /srv/data/reference/forms/
+    data/reference/forms/location-rules.json /srv/data/reference/forms/
 COPY apps/mobile/src/i18n/review.json /srv/apps/mobile/src/i18n/
+# The places. The official lists only: Dockerfile.dockerignore keeps a made-up one out.
+COPY data/reference/places/ /srv/data/reference/places/
 RUN /usr/sbin/ldconfig && python -m compileall -q app migrations \
     && pg_dump --version && pg_restore --version && age --version
 # The one folder that the server writes to: where the nightly copy is made. A volume goes here.

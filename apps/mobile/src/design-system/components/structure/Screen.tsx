@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   ScrollView,
@@ -7,7 +7,6 @@ import {
   type LayoutChangeEvent,
   type ScrollViewInstance,
   type ScrollViewProps,
-  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +14,8 @@ import { AdaptiveColumn } from '../../layout/AdaptiveColumn';
 import { useAppearance } from '../../theme/appearance';
 import { shape, space } from '../../tokens';
 
-import { SightContext, type Sight } from './InSight';
+import { SightContext } from './InSight';
+import { useSight } from './sight';
 
 export interface ScreenProps {
   /** The practice banner, above everything else. */
@@ -75,22 +75,11 @@ export function Screen({
 }: ScreenProps) {
   const { color } = useAppearance();
   const insets = useSafeAreaInsets();
-  const below = { paddingBottom: insets.bottom };
+  // Under everything, and under what makes way for the keyboard: that covers the phone's own line at
+  // the edge as well, and Next then stands right above it.
+  const edge = { paddingBottom: insets.bottom };
   const line = { borderColor: color.border };
-  const scroll = useRef<ScrollViewInstance>(null);
-  const page = useRef<ViewInstance>(null);
-  const sight = useMemo<Sight>(
-    () => ({
-      bring(piece) {
-        if (page.current === null) return;
-        piece.measureLayout(page.current, (_x, y) => {
-          // The gap above it is the one at the top of the page.
-          scroll.current?.scrollTo({ y: y - space.lg, animated: false });
-        });
-      },
-    }),
-    [],
-  );
+  const { scroll, page, sight } = useSight();
   const hasStrip = strip !== undefined;
   const { stripAt, onScroll, onLayout } = useStrip(hasStrip, scroll);
 
@@ -139,7 +128,7 @@ export function Screen({
           <View style={styles.fill}>{children}</View>
         )}
         {action === undefined ? null : (
-          <View style={[styles.action, line, tabs === undefined && below]}>
+          <View style={[styles.action, line]}>
             <AdaptiveColumn>
               <View style={styles.actionInside}>{action}</View>
             </AdaptiveColumn>
@@ -147,8 +136,9 @@ export function Screen({
         )}
       </KeyboardAvoidingView>
       {tabs === undefined ? null : (
-        <View style={[styles.tabs, line, below, { backgroundColor: color.surface }]}>{tabs}</View>
+        <View style={[styles.tabs, line, edge, { backgroundColor: color.surface }]}>{tabs}</View>
       )}
+      {tabs !== undefined || action === undefined ? null : <View style={edge} />}
     </View>
   );
 }

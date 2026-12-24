@@ -98,6 +98,7 @@ BY_ITSELF: list[tuple[str, Change]] = [
     ("label_missing", lambda form: question(form, "q001")["label"].pop("en")),
     ("label_missing", lambda form: option(form, "q002", "light").pop("kn")),
     ("label_missing", lambda form: option(form, "sub_community", "sc02").update(en=" ")),
+    ("label_missing", lambda form: option(form, "sub_community", "sc02").update(en="\ufeff ")),
     ("no_kannada_letter", lambda form: question(form, "q001")["label"].update(kn="Electricity?")),
     ("options_missing", make("q002", options=None)),
     ("options_missing", make("q002", options=[])),
@@ -166,6 +167,20 @@ def test_each_fault_is_refused_under_its_own_name(rule: str, change: Change) -> 
 def test_a_retired_option_is_never_used_again() -> None:
     again = next_after(VERSION_2, lambda form: option(form, "house_type", "kutcha").pop("retired"))
     assert broken_rules(again, TWO) == ["retired_option_used_again"]
+
+
+@pytest.mark.parametrize(
+    ("rule", "change"),
+    [
+        ("question_removed", lambda form: drop(form, "q003")),
+        ("scope_changed", make("q002", scope="member")),
+        ("type_changed", make("q003", type="number")),
+        ("option_removed", lambda form: question(form, "q002")["options"].pop()),
+    ],
+)
+def test_an_added_question_is_kept_like_a_core_question(rule: str, change: Change) -> None:
+    """Answers were collected under its code too, and mean what it asked then."""
+    assert broken_rules(next_after(VERSION_2, change), TWO) == [rule]
 
 
 def test_a_consent_question_is_a_yes_or_no_of_the_first_step() -> None:

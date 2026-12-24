@@ -15,8 +15,8 @@ import { register } from './register';
 const [, , mobile = '', command = '', ...words] = process.argv;
 
 const phone = new TestPhone(new PhoneFolder());
-await phone.signIn(mobile, () => execFileSync(command, words, { encoding: 'utf8' }).trim());
 await phone.start();
+await phone.signIn(mobile, () => execFileSync(command, words, { encoding: 'utf8' }).trim());
 const { memberId } = phone.app;
 
 await phone.save(HOUSEHOLDS_20);

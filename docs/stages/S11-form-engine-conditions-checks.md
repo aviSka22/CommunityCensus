@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IMPLEMENTED.** Built 2026-12-23. 15 of 17 [A] criteria pass. Open: A12, A17, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -119,6 +119,7 @@ No release screen is added. The screens that use these components are built in S
 | Hard | `date_in_future` | A date is after today |
 | Hard | `mobile_not_ten_digits` | A mobile number, after digit conversion, is not exactly ten digits |
 | Hard | `no_head` | No member is marked as head, on Next of the members step and at Save |
+| Hard | `not_a_number`, `not_a_date` | What was typed is no number, or no date that exists; the record store would refuse it |
 | Soft | `family_over_15` | More than 15 members |
 | Soft | `head_under_18` | The head's age is under 18 |
 | Soft | `same_name_twice` | Two members have the same comparison key |
@@ -228,22 +229,60 @@ Fixtures come from `tools/synthetic/` with fixed seeds, and from the four form f
 
 ## Progress notes
 
-- [ ] 1 Text utilities and shared vectors
-- [ ] 2 The "understood" test and `usableVersion`
-- [ ] 3 Age
-- [ ] 4 The view
-- [ ] 5 Checks
-- [ ] 6 The final answer set
-- [ ] 7 Form components
-- [ ] 8 Form preview
-- [ ] 9 Wording
-- [ ] 10 Tests, timings and documents
+- [x] 1 Text utilities and shared vectors
+- [x] 2 The "understood" test and `usableVersion`
+- [x] 3 Age
+- [x] 4 The view
+- [x] 5 Checks
+- [x] 6 The final answer set
+- [x] 7 Form components
+- [x] 8 Form preview
+- [x] 9 Wording
+- [x] 10 Tests, timings and documents
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Results. A<n> counts the [A] criteria from the top, without the [F] one between A14 and A15. The commands run in `apps/mobile` with `npx jest`; FE is `src/services/form-engine`, DF is `src/design-system/form`. The commit is the one on which the whole gate was run after joining.
+
+- A1 | pass | 38 of 38 vectors on both sides | `src/services/text`; `server/tests/core/test_comparison_key.py` | 3bc3322 | none | 2026-12-23
+- A2 | pass | 5 of 5 in both languages | `DF/FormStep FE/checks` | 3bc3322 | none | 2026-12-23
+- A3 | pass | 4 of 4 | `DF/FormStep FE/final-answers` | 3bc3322 | none | 2026-12-23
+- A4 | pass | 40 of 40 | `FE/view` | 3bc3322 | none | 2026-12-23
+- A5 | pass | Both forms; 0 errors with a retired option | `FE/view` | 3bc3322 | none | 2026-12-23
+- A6 | pass | Never blocks, never in the answers | `FE/checks FE/final-answers` | 3bc3322 | none | 2026-12-23
+- A7 | pass | Begun before: not blocked; begun after: blocked | `FE/checks` | 3bc3322 | none | 2026-12-23
+- A8 | pass | 0 forms blocked | `FE/understand` | 3bc3322 | none | 2026-12-23
+- A9 | pass | Absent; present and empty | `FE/final-answers` | 3bc3322 | none | 2026-12-23
+- A10 | pass | Held as Latin digits; unchanged while in focus | `DF` | 3bc3322 | none | 2026-12-23
+- A11 | pass | Version 1 and `form-all-types` | `FE/types-in-one-place FE/view` | 3bc3322 | none | 2026-12-23
+- A12 | open | Every row of the table passes in Jest (90 tests). On the oldest emulator, at 320 by 568, Next stands whole above the open keyboard on a question for text and on one for digits, and its tap shows the first problem while the keyboard is open. On the newest, whose keyboard is higher, Next stands whole above it too, but after its tap only the name of the question is in sight and not what is wrong with it (DEF-19, being repaired) | `DF src/design-system/components/structure`; `tools/phone/keyboard-flow` | db24a3e | 51417548927 | 2026-12-23
+- A13 | pass | Passes in Jest and on 268 pages in a browser. On emulators 1,448 of 1,448 pages, 55 of 55 on the tablet and 69 of 69 at 320 by 568, those of the Form preview among them, with every count 0. On db24a3e 1,668 of 1,668 pages, 69 of 69 and 85 of 85. The look at the newest emulator's pictures (Kannada, Light, at Normal and at 200 percent) found nothing wrong on the 7 pages of the form, in 42 pictures, each to its end and without a gap; all 117 rows of the 16 lists of version 1 are seen at both sizes | `src/screens src/dev/gallery src/dev/capture`; `tools/phone/screens` | db24a3e | 51417548927 | 2026-12-24
+- A14 | pass | 0.309 ms, the median of 100, on the CI runner | `FE/speed`, job `mobile` | a24d9e7 | 51365677309 | 2026-12-23
+- A15 | pass | 14 relations, 0 other presets | `FE/presets` | 3bc3322 | none | 2026-12-23
+- A16 | pass | 0 optional questions before a mandatory one, in both forms | `FE/view` | 3bc3322 | none | 2026-12-23
+- A17 | open | On a played phone and in a browser a changed form file runs the matrix, and the word that is too long fails it; the emulator is open | `e2e/screens` | 3bc3322 | none | 2026-12-23
+
+139 faults were planted; 29 went unseen at first and led to new tests, and now all are caught.
+
+Engineering choices made here, each open to change:
+
+- The comparison key ends with NFC, and callers use `comparisonKey(normaliseForSave(name))`. A new rule needs a line in the shared vectors.
+- A hidden question counts as not answered in conditions, and its answer stays in the draft. `has_not` holds also where nothing was answered.
+- A date of birth counts before a stated age. While the date is incomplete, impossible or in the future the stated age serves the age rules; with neither, the questions that depend on age are hidden. Whoever was born on 29 February completes a year on 1 March.
+- A respondent who is no longer in the list is asked for again. "No head" stands at the first person's relation. Two heads are not checked, because Part 7 names no such check.
+- What was typed and is no number or no date is kept as typed and blocks Next (`not_a_number`, `not_a_date`); the record store would refuse it.
+- A passed soft problem comes back only when the answers behind it change.
+- `usableVersion`: a version that is tried out is used at once by who holds it, a withdrawn one never; if none has started, the oldest one that is understood. Any key that the build does not know makes a version not understood.
+- After an answer of one tap the page moves to the next open question of the same person or of the household, never after typing, ticking or a change. Only the first problem is spoken.
+- A row to tick ignores a tap within 400 ms of an answer elsewhere; that tap is the second of a double tap.
+- The time of a step of the Form preview is a line of its own on the self-check screen; S07's line is the real form.
+
+For later stages: **S12** the list in `types-in-one-place.test.ts` names S07's files and follows when they go. **S13** a draft keeps the answers to hidden questions and half-typed values, and ends on its own version, taken by its number. **Native reader (OQ-16)** 25 new texts are unread; "₹5,00,000 ಕ್ಕಿಂತ ಹೆಚ್ಚು" has a space before its suffix, and ಕುಟುಂಬದೊಂದಿಗೆ breaks in a card at 320 wide and 200 percent.
+
 Session log (newest first):
 
+- 2026-12-23: built in a worktree, joined with S10 and S12 on a trial branch, and reviewed by an agent that wrote none of it. Gate on 3bc3322.
 - 2026-12-22: sign-off review (PA-52): keyboard check on the small emulator; form files run the matrix. Criterion 12 rewritten in place; one appended.
 - 2026-12-21, planning session, no code: updated for PA-39 (owner's decisions of 2026-12-21): three presets proposed by the engine; optional questions last; sub-community rows. Two criteria appended.

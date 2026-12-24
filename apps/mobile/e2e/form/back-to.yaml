@@ -1,0 +1,19 @@
+# The page has moved on to the next open question. This one stands above it, answered already.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-${CODE}'
+    direction: UP
+    timeout: 60000
+# As ../parts/tap.yaml says, an iPhone tells it whole also where it has gone under the upper bar.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: 'field-${CODE}'
+          direction: UP
+          timeout: 60000
+          centerElement: true

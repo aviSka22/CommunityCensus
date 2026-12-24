@@ -9,7 +9,8 @@ import type { AppInfo } from '@/services/app-info';
 import type { Mark } from '@/services/collection/timing';
 import { formText } from '@/services/form-engine/definitions/testing';
 import type { StoredVersion } from '@/services/form-engine/understand';
-import type { SavedRecord } from '@/services/record-store/types';
+import type { HeldPlaces } from '@/services/places/store';
+import type { LocationRule, RecordContent, SavedRecord } from '@/services/record-store/types';
 import type { Run } from '@/services/sending';
 
 import { SelfCheckScreen } from './SelfCheckScreen';
@@ -27,8 +28,12 @@ interface World {
   readonly looked: number;
   readonly wrong: number;
   readonly drafts: readonly string[];
+  readonly declined: readonly { readonly villageId: string; readonly count: number }[];
+  readonly newest: Pick<RecordContent, 'form_version' | 'location' | 'flags'>;
   readonly run: Omit<Run, 'memberId'>;
   readonly forms: readonly StoredVersion[];
+  readonly rules: readonly LocationRule[];
+  readonly places: Awaited<ReturnType<HeldPlaces['about']>>;
 }
 
 const startsAt = '2026-12-01T00:00:00Z';
@@ -52,8 +57,19 @@ const ONE: World = {
   looked: 24,
   wrong: 0,
   drafts: ['review'],
+  declined: [
+    { villageId: 'v1', count: 3 },
+    { villageId: 'v2', count: 1 },
+  ],
+  newest: {
+    form_version: 1,
+    location: { reason: 'met_elsewhere' },
+    flags: ['head_under_18', 'same_name_twice'],
+  },
   run: { ending: 'all_sent', received: 11, held: 5, failedChecks: 0, stayed: 0 },
   forms: [formOf(1, 'published', formText(1))],
+  rules: ['try'],
+  places: { listId: 'synthetic-1', version: 1, count: 30_294 },
 };
 const ANOTHER: World = {
   info: { variant: 'development', version: '0.2.0', buildNumber: '8', apiBaseUrl },
@@ -65,8 +81,16 @@ const ANOTHER: World = {
   looked: 35,
   wrong: 1,
   drafts: [],
+  declined: [],
+  newest: {
+    form_version: 3,
+    location: { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 5, at: startsAt },
+    flags: [],
+  },
   run: { ending: 'some_left', received: 1, held: 0, failedChecks: 3, stayed: 0 },
   forms: [formOf(1, 'published', formText(1)), formOf(3, 'testing', newerFormat)],
+  rules: ['off', 'required'],
+  places: { listId: 'karnataka-1', version: 12, count: 31_007 },
 };
 
 let mockWorld = ONE;
@@ -96,7 +120,10 @@ jest.mock('@/services/collection/app-form', () => ({
 }));
 jest.mock('@/services/local-store', () => ({
   localStore: {
-    forms: () => ({ versions: () => mockWorld.forms }),
+    forms: () => ({
+      versions: () => mockWorld.forms,
+      locationRules: () => new Map(mockWorld.rules.map((rule, at) => [`place ${at}`, rule])),
+    }),
     records: () => ({
       memberId: 'anna',
       verifyAllHashes: () =>
@@ -106,9 +133,25 @@ jest.mock('@/services/local-store', () => ({
         }),
       countByState: () => Promise.resolve(mockWorld.byState),
       listDrafts: () =>
-        Promise.resolve([{ step: 'place' }, ...mockWorld.drafts.map((step) => ({ step }))]),
+        Promise.resolve(
+          ['place', ...mockWorld.drafts].map((step, at) => ({
+            recordId: `${mockWorld.info.variant}-${at}`,
+            step,
+          })),
+        ),
+      declinedTally: () => Promise.resolve(mockWorld.declined),
+      listRecords: () => Promise.resolve([{ id: 'newest', latestRev: 2 }, { id: 'older' }]),
+      readRevision: (id: string, rev: number) =>
+        Promise.resolve(
+          id === 'newest' && rev === 2
+            ? { bytes: new TextEncoder().encode(JSON.stringify(mockWorld.newest)) }
+            : null,
+        ),
     }),
   },
+}));
+jest.mock('@/services/places/app-places', () => ({
+  places: { about: () => Promise.resolve(mockWorld.places) },
 }));
 jest.mock('@/services/sending', () => ({
   sending: { syncNow: () => Promise.resolve({ memberId: 'anna', ...mockWorld.run }) },
@@ -139,8 +182,12 @@ interface Host {
 const hosts = (is: (props: Host['props']) => boolean) =>
   screen.container.queryAll(({ props }: Host) => is(props)) as unknown as Host[];
 
+const TITLES = [
+  ...(['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const),
+  'places',
+] as const;
 /** By its test ID, what each line of the sections says after its label. */
-const SECTIONS = /^check-(build|timings|records|sending|receipts|forms)-/;
+const SECTIONS = /^check-(build|timings|records|sending|receipts|forms|places)-/;
 const said = () =>
   Object.fromEntries(
     hosts(({ testID }) => SECTIONS.test(String(testID))).map(({ props }) => {
@@ -212,6 +259,12 @@ describe('the self-check screen', () => {
       'records-trimmed': '4',
       'records-verified': '24 of 24',
       'records-drafts': 'place, review',
+      'records-draft-1': expect.stringMatching(/^preview-0 [0-9a-f]{16}$/) as string,
+      'records-draft-2': expect.stringMatching(/^preview-1 [0-9a-f]{16}$/) as string,
+      'records-declined': 'v1 3, v2 1',
+      'records-newest-form': '1',
+      'records-newest-flags': 'head_under_18, same_name_twice',
+      'records-newest-location': 'met_elsewhere',
       'sending-received': '11',
       'sending-held': '5',
       'sending-failed-checks': '0',
@@ -220,6 +273,10 @@ describe('the self-check screen', () => {
       'receipts-verify': expect.stringMatching(/^\d+(\.\d)? ms \(100\)$/) as string,
       'forms-held': '1 published',
       'forms-not-understood': 'none',
+      'forms-location-rules': 'try 1',
+      'places-list': 'synthetic-1',
+      'places-version': '1',
+      'places-count': '30294',
     });
     expect(verdicts('ok')).toEqual([
       ...['build-receipt-keys', 'records-verified', 'sending-failed-checks', 'sending-ending'],
@@ -312,14 +369,11 @@ describe('the self-check screen', () => {
       const headings = screen
         .getAllByRole('header')
         .map(({ props }) => props['children'] as string);
-      expect(headings).toEqual(
-        (['title', 'build', 'timings', 'records', 'sending', 'receipts', 'forms'] as const).map(
-          (key) => translate(cell.language, `self_check.${key}`),
-        ),
-      );
+      expect(headings).toEqual(TITLES.map((key) => translate(cell.language, `self_check.${key}`)));
       const controls = hosts((props) => typeof props['onClick'] === 'function');
       expect(controls.map(({ props }) => props['testID'])).toEqual([
-        ...['open-gallery', 'do-enter-households', 'do-send'],
+        ...['open-gallery', 'do-measure-form', 'do-enter-households', 'do-search', 'do-send'],
+        'do-search-places',
       ]);
       for (const { props } of controls) {
         expect(props['accessibilityLabel']).toMatch(/\S/);
