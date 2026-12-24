@@ -76,54 +76,76 @@ number_of_app() {
 #   Access: [top-s] 2026-12-24 11:15:05.413 (-14s656ms)
 readonly permissions="FINE_LOCATION COARSE_LOCATION MONITOR_LOCATION MONITOR_HIGH_POWER_LOCATION"
 used() { adb shell dumpsys appops --package "$app_id" --op "$1" | tr -d '\r'; }
-notes() {
-  local located used one
-  located="$(adb shell dumpsys location | tr -d '\r')" || return 1
-  grep -F ' provider +registration ' <<<"$located" |
-    grep -E ": gps provider |[ {]${app_number}[ /,}]" || true
-  for one in $permissions; do
-    used="$(used "$one")" || return 1
-    # Without how long ago that was, which is another time at each look.
-    sed -nE "s/^ *((Access|Reject): \[[^]]*\] ?[0-9-]+ [0-9:.]+).*/$one \1/p
-      s/^ *Running .*/$one Running/p" <<<"$used"
-  done
+# All notes of the one service in their order, but for the places that it hands on, which stand in a
+# list of their own; and what the other one has of this app. Of that the time is written down when it
+# happens. How long ago it was, is another time at each look.
+all_notes() {
+  adb shell dumpsys location | tr -d '\r' | grep -E '^ *[0-9]+-[0-9]+ [0-9:.]+: ' |
+    grep -vE '(received|delivered) '
 }
-asked() { notes | LC_ALL=C sort -u; }
-# What came to that list since. An old line can be gone by now, which says nothing.
-asked_since() {
-  local now
-  now="$(asked)" || return 1
-  LC_ALL=C comm -13 <(echo "$1") <(echo "$now")
+all_uses() {
+  local text one
+  for one in $permissions; do
+    text="$(used "$one")" || return 1
+    sed -nE "s/^ *((Access|Reject): \[[^]]*\] ?[0-9-]+ [0-9:.]+).*/$one \1/p
+      s/^ *Running .*/$one Running/p" <<<"$text"
+  done | LC_ALL=C sort
+}
+# new_notes BEFORE NOW: those behind the last one that stood there before. The service works out the
+# time of each note anew at each look, some milliseconds off, or by as much as the clock was set. So
+# the order alone says which are old: the first ones go when there is no more room, and what remains
+# of the old list is the beginning of the new one.
+new_notes() {
+  awk '
+    { text = $0; sub(/^ *[0-9]+-[0-9]+ [0-9:.]+: /, "", text) }
+    FNR == NR { old[++count] = text; next }
+    { line[FNR] = $0; now[FNR] = text; last = FNR }
+    END {
+      for (gone = 0; gone < count; gone++) {
+        for (at = 1; gone + at <= count && at <= last && old[gone + at] == now[at]; at++);
+        if (gone + at > count) break
+      }
+      for (at = count - gone + 1; at <= last; at++) print line[at]
+    }' <(echo "$1") <(echo "$2")
+}
+# Does this, and puts into `asked` what the phone has noted meanwhile of this app asking for a place.
+watch() {
+  local notes uses now_notes now_uses
+  notes="$(all_notes)"
+  uses="$(all_uses)"
+  "$@"
+  now_notes="$(all_notes)"
+  now_uses="$(all_uses)"
+  asked="$(
+    new_notes "$notes" "$now_notes" | grep -F ' provider +registration ' |
+      grep -E ": gps provider |[ {]${app_number}[ /,}]" || true
+    LC_ALL=C comm -13 <(echo "$uses") <(echo "$now_uses")
+  )"
 }
 # not_asked_during location-off flow location/off.yaml …
 not_asked_during() {
-  local what="$1" before new
+  local what="$1" asked
   shift
-  before="$(asked)"
-  "$@"
-  new="$(asked_since "$before")"
-  [[ -z "$new" ]] || { echo "$new" >&2; fail "$what: the app asked the phone where it is"; }
+  watch "$@"
+  [[ -z "$asked" ]] || { echo "$asked" >&2; fail "$what: the app asked the phone where it is"; }
 }
 # One that has to be seen. Without it, those that must not be there would prove nothing.
 asked_during() {
-  local what="$1" before new
+  local what="$1" asked
   shift
-  before="$(asked)"
-  "$@"
-  new="$(asked_since "$before")"
-  [[ -n "$new" ]] || {
+  watch "$@"
+  [[ -n "$asked" ]] || {
     tell_notes
     fail "$what: the phone does not say that the app asked where it is"
   }
-  printf '== By this the phone says that the app asked where it is\n%s\n' "$new" >&2
+  printf '== By this the phone says that the app asked where it is\n%s\n' "$asked" >&2
 }
 # For the log of a job: the end of those notes, whoever it was about, and all that is noted of this
 # app. That is times, names of programs and what they asked for, and never where the phone is.
 tell_notes() {
   local one
   echo "== What the phone notes of its location. This app is $app_number"
-  adb shell dumpsys location | tr -d '\r' | grep -E '^ *[0-9]{2}-[0-9]{2} [0-9:.]+: ' |
-    grep -vE '(received|delivered) location' | tail -60 | cut -c1-300 || echo "nothing"
+  all_notes | tail -60 | cut -c1-300 || echo "nothing"
   echo "== When it told this app a place, and when the app listened for one"
   for one in $permissions; do
     used "$one" | grep -E 'Access|Reject|Running' | sed "s/^ */$one /" || echo "$one never"
