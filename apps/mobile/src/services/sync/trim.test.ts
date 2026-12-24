@@ -247,6 +247,22 @@ describe('time', () => {
     expect(await ask(LATER)).toEqual({ asked: ids, changed: ['records'] });
   });
 
+  it('comes for the oldest first, and for no more than the server looks at', async () => {
+    const { member, ids, checkIn: ask } = await openSecured({ count: 5 });
+    // As if each had been secured in another night, and not in the order of the Saves.
+    const nights = [4, 1, 3, 2, 5];
+    for (const [at, id] of ids.entries()) {
+      const night = `2027-03-0${nights[at]}T02:00:00.000000Z`;
+      await member.database.run('UPDATE record SET trim_at = ? WHERE id = ?', night, id);
+    }
+    await ask(MINUTE);
+    const oldest = [1, 3, 2, 0, 4].map((at) => ids[at]);
+    for (const most of [1, 3, 5, 500]) {
+      const named = await dueToTrim(member.database, 7, most);
+      expect(named.map((receipt) => receipt.record_id)).toEqual(oldest.slice(0, most));
+    }
+  });
+
   it('is nothing without a marker: 60 days later every household is there in full', async () => {
     const opened = await openToCheckIn();
     const { store, member, server } = opened;
