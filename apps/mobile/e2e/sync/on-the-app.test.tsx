@@ -51,6 +51,8 @@ it('Home counts what the database holds, after three saves, a restart, a change 
     return records.map(({ latestRev }) => latestRev);
   };
 
+  // As in the job: no road leads to the server, also in the moment before the phone knows it.
+  phone.census = null;
   played.airplane(true);
   await run(...save(3), counts(3, 0));
   await played.stop();
@@ -58,6 +60,7 @@ it('Home counts what the database holds, after three saves, a restart, a change 
   await run(changeTheNewest, counts(3, 0));
   expect(await revisions()).toEqual([2, 1, 1]);
   expect(census.stored.size).toBe(0);
+  phone.census = census;
   await connect(true);
   await run({ file: 'sync-now.yaml' }, counts(0, 3));
   expect(await revisions()).toEqual([2, 1, 1]);

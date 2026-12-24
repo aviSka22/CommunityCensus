@@ -226,28 +226,26 @@ describe('a household that waits on this phone', () => {
     expect((await content(id, 1))?.answers['mobile']).not.toBe('0123456789');
   });
 
-  it('is sent as it was saved where a change of it was given up', async () => {
+  it('is held back by a change, and sent as it was saved once that is given up', async () => {
     const { phone, server } = await phoneAndServer();
     app = await openApp(phone, '/', server.keys);
     const { id } = await saveOne(0);
-    await act(() => router.navigate('/entries'));
-    await settle();
-    await press('entry-1');
-    await settle();
-    await press('change');
-    await settle();
-    await press('review-mobile');
-    await act(() => running.collection.answer('mobile', '0123456789'));
-    await press('next');
-    await act(() => running.collection.close());
-    await settle();
-    // The page offers to go on with it, and My entries has it among the drafts.
-    expect(path()).toBe(`/record/${id}`);
-    expect(screen.getByTestId('go-on')).toBeEnabled();
+    await act(async () => {
+      await records().openChangeDraft(id);
+      await records().putAnswer(id, null, 'mobile', '0123456789');
+    });
     phone.census = server;
     await connect(true);
     await settle();
     expect(server.stored.size).toBe(0);
+    // It stands among the drafts, and leads to the page where it can be gone on with.
+    await act(() => router.navigate('/entries'));
+    await settle();
+    expect(chips().slice(0, 2)).toEqual(['Draft, 1', 'On this phone, 0']);
+    await press('entry-1');
+    await settle();
+    expect(path()).toBe(`/record/${id}`);
+    expect(screen.getByTestId('go-on')).toBeEnabled();
 
     await press('give-up');
     expect(screen.getByTestId('give-up-question')).toHaveTextContent(

@@ -47,6 +47,8 @@ function constantsIn(variant: string): string | undefined {
 describe('the production variant', () => {
   it('has no gallery route and no capture route', () => {
     expect(filesIn('production', 'app')).toEqual([
+      'app/(app)/(locked)/_layout.tsx',
+      'app/(app)/(locked)/record/[id].tsx',
       'app/(app)/(tabs)/_layout.tsx',
       'app/(app)/(tabs)/announcements.tsx',
       'app/(app)/(tabs)/entries.tsx',

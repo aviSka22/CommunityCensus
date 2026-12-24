@@ -20,12 +20,12 @@ afterEach(() => jest.restoreAllMocks());
 
 const none = () => undefined;
 const names = (en: string) => ({ en, kn: `${en} (kn)` });
-const PLACE = {
-  ...{ id: 'v1', kind: 'village', names: names('Sample village') },
+const PLACE: PlaceRow = {
+  ...{ id: 'v1', level: 'village', names: names('Sample village'), isRetired: false },
   hobli: { id: 'h1', names: names('Sample hobli') },
   taluk: { id: 't1', names: names('Sample taluk') },
   district: { id: 'd1', names: names('Sample district') },
-} as unknown as PlaceRow;
+};
 const FLAGS = { held: false, stuck: false, change_not_sent: false, server_status: null };
 const HOUSEHOLD: OpenedRecord = {
   ...{ id: 'r1', reference: 'K7FM-0001', headName: 'Synthetika Rao', place: PLACE },
