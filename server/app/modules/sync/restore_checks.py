@@ -1,4 +1,4 @@
-"""What a restore check says of the copies, and so of the secured markers (S17).
+"""What a restore check says of the copies, and so of the secured markers and the trim (S17).
 
 No night can prove that the key of its holders opens a copy. Only a restore check does
 (``app/core/ops/restore.py``). Every copy is made like the one before it, so what a check finds
@@ -36,6 +36,7 @@ _IN_DOUBT = text("""
 
 
 def copies_are_in_doubt(db: Session) -> bool:
-    """Whether a check failed that nothing has put right. Then no marker is made or told."""
+    """Whether a check failed that nothing has put right. Then no marker is made or told, and no
+    held list is signed, so that no phone lets anything go."""
     in_doubt: bool = db.execute(_IN_DOUBT).scalar_one()
     return in_doubt

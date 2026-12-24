@@ -77,6 +77,17 @@ export async function lookForMarker(): Promise<string | null> {
   throw new Error('The worker did not look for a marker.');
 }
 
+/** What a restore check of this copy leaves: that it passed, or the step at which it failed. */
+export const restoreCheck = ({ manifest }: Copy, failedAt?: string) =>
+  void inDatabase(
+    `INSERT INTO backup_run
+       (id, kind, environment, started_at, finished_at, result, manifest_key, detail)
+     SELECT gen_random_uuid(), 'restore_verify', environment, now(), now(),
+       '${failedAt === undefined ? 'verified' : 'failed'}', '${manifest}',
+       '${failedAt === undefined ? '{}' : `{"step": "${failedAt}", "code": "synthetic"}`}'
+     FROM backup_run LIMIT 1`,
+  );
+
 /** `../restore` in the server's own image, which has the programs and reaches the store. */
 function inOwnImage(...words: string[]): void {
   const image = told('docker', [

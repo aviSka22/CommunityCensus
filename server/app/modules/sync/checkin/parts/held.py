@@ -11,6 +11,7 @@ from app.modules.sync.checkin.part import CheckIn, Part
 from app.modules.sync.checkin.report import ShownReceipt
 from app.modules.sync.pause import begin_pause
 from app.modules.sync.receipts import HeldRecord, Receipt
+from app.modules.sync.restore_checks import copies_are_in_doubt
 
 _STORED = text("""
     SELECT record_id, rev, payload_hash FROM submission WHERE record_id = ANY(:record_ids)
@@ -35,8 +36,9 @@ class SignedHeldList(BaseModel):
 class Held(BaseModel):
     held: SignedHeldList | None = Field(
         default=None,
-        description="Whenever `trim_due` named a household. What is due and not in it, the server "
-        "does not have: the phone sends it again",
+        description="Whenever `trim_due` named a household, but not while a restore check that "
+        "failed is not put right: then the phone keeps all that it has. What is due and not in it, "
+        "the server does not have: the phone sends it again",
     )
 
 
@@ -54,6 +56,10 @@ def _settle(check_in: CheckIn) -> Held:
             lost.append(one)
     if lost:
         _pause_markers(check_in, lost)
+    if copies_are_in_doubt(check_in.db):
+        # Perhaps nobody can open a copy. Then this ledger is the only one, and what a phone still
+        # has is all that there is besides (PA-67). It asks again at its next check-in.
+        return Held()
     signed = check_in.signer.held(server_time=check_in.ledger.now, records=held)
     return Held(
         held=SignedHeldList(

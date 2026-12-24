@@ -23,6 +23,7 @@ import {
   recordRestore,
   refusalToRaise,
   reopen,
+  restoreCheck,
   restoreFrom,
   shut,
   undoRestores,
@@ -354,10 +355,14 @@ test('held-before-trim', async () => {
   await reopen();
   await sendMore(away, 3);
 
-  // Eight days later the phone hears the time, and then asks for each household that is due.
-  await sent.serverFails({ name: 'server_time_offset_days', count: 2, days: 8 });
+  // Eight days later the phone hears the time, and then asks for each household that is due. But
+  // nobody can open the copy, and until somebody can a phone keeps whatever it has.
+  await sent.serverFails({ name: 'server_time_offset_days', count: 3, days: 8 });
+  restoreCheck(fourth, 'decrypt');
   await hears(sent, [], {});
-  assert.equal(await count(sent, 'trimmed'), 0);
+  await hears(sent, [], {});
+  assert.deepEqual([await count(sent, 'secured'), await count(sent, 'trimmed')], [307, 0]);
+  restoreCheck(fourth);
   await hears(sent, [], { received: 2 });
   assert.equal(await count(sent, 'trimmed'), 305);
   await sent.mustHold({ received: 307, onServer: 307 });
