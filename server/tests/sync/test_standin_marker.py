@@ -10,6 +10,7 @@ from sqlalchemy import Engine, text
 from tools.synthetic.submissions import append_submissions
 
 from app.core.db import transaction
+from app.core.ops.runs import Run, RunFailedError, database_time, write_row
 from app.modules.sync import standin_marker
 from app.modules.sync.pause import begin_pause
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
@@ -72,6 +73,15 @@ def test_the_rules_of_a_real_marker_hold(tool: Tool, engine: Engine) -> None:
         assert begin_pause(db, epoch=1, by="synthetic")
     assert tool(9) == (2, "The markers are paused: the server lost entries.\n")
     assert markers(engine) == [(1, 8, "standin")]
+
+
+def test_a_failed_restore_check_stops_it(tool: Tool, engine: Engine) -> None:
+    """No phone would be told of the marker, so the command does not say that they may let go."""
+    check = Run("restore_verify", "test", database_time(engine))
+    check.failed_at = RunFailedError("decrypt", "age_failed")
+    write_row(engine, check)
+    assert tool(5) == (2, "A restore check failed, so no phone is told a marker.\n")
+    assert markers(engine) == []
 
 
 @pytest.mark.parametrize(

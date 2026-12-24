@@ -23,6 +23,7 @@ from app.core.ops.backup import FORMAT_VERSION
 from app.core.ops.offsite import OffsiteStore
 from app.modules.sync.pause import begin_pause
 from app.modules.sync.receipts import ReceiptSigner, SecuredMarker
+from app.modules.sync.restore_checks import copies_are_in_doubt
 
 _logger = logging.getLogger("app.sync")
 
@@ -59,10 +60,7 @@ _STATE = text("""
                    (SELECT entry_hash FROM ledger_entry WHERE ledger_no = marker.secured_up_to),
                    'none'
                ) THEN marker.secured_up_to
-           END AS lost_no,
-           (SELECT result FROM backup_run
-            WHERE kind = 'restore_verify' AND environment = :environment
-            ORDER BY finished_at DESC LIMIT 1) AS last_restore_check
+           END AS lost_no
     FROM ledger_head h
         LEFT JOIN copy ON copy.ledger_epoch = h.epoch AND copy.highest_ledger_no > 0
         LEFT JOIN marker ON true
@@ -118,10 +116,9 @@ def publish_newest(
         return
     if state.marked_up_to is not None and state.marked_up_to > state.highest_ledger_no:
         raise NoMarkerError("copy_older_than_marker")
-    # What no night can prove is that the key of its holders opens a copy. Every copy is encrypted
-    # alike, so when the last restore check failed, whichever copy it took, none gives a marker.
-    if state.last_restore_check == "failed":
-        raise NoMarkerError("restore_check_failed")
+    with transaction(engine) as db:
+        if copies_are_in_doubt(db):
+            raise NoMarkerError("restore_check_failed")
     _refuse_unproven(state, store or OffsiteStore(settings), settings.environment)
     with transaction(engine) as db:
         add_marker(

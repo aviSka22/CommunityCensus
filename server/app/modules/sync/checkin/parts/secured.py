@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.core.instants import as_utc_text
 from app.modules.sync.checkin.part import CheckIn, Part
+from app.modules.sync.restore_checks import copies_are_in_doubt
 
 # Of the ledger's own epoch, whatever the phone's is: by the resend instructions in the same answer
 # the phone comes to that epoch, and begins there without a marker. None during a pause: then the
@@ -43,7 +44,7 @@ def _settle(check_in: CheckIn) -> Secured:
         _NEWEST,
         {"epoch": epoch, "known": known.secured_up_to if known.ledger_epoch == epoch else -1},
     ).one_or_none()
-    if marker is None:
+    if marker is None or copies_are_in_doubt(check_in.db):
         return Secured()
     return Secured(
         secured=SignedMarker(

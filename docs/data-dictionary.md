@@ -666,7 +666,7 @@ Rights: SELECT, INSERT
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
 | `id` | uuid | no | The run, as in the object keys and the manifest |
-| `kind` | text | no | `nightly_copy`; `restore_verify`, of which a failed last one stops the secured markers (S17); `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
+| `kind` | text | no | `nightly_copy`; `restore_verify`, of which a failed one stops the secured markers until one passes, of the same copy or of a newer one (S17); `restore`, which says where the ledger of a restored database ends, for `ops/sync/raise-epoch` (S17). S44 adds more |
 | `environment` | text | no | `development`, `test` or `live` |
 | `started_at` | timestamp with time zone | no | |
 | `finished_at` | timestamp with time zone | no | |

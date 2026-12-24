@@ -257,28 +257,110 @@ def test_a_copy_older_than_the_marker(copies: Copies) -> None:
     assert not paused(copies.engine)
 
 
+def restore_check(
+    copies: Copies, copy: Run, failed_at: str | None = None, *, environment: str = "test"
+) -> None:
+    """The row that a check of this copy leaves. ``failed_at``: the step that failed."""
+    done = Run("restore_verify", environment, database_time(copies.engine))
+    done.manifest_key = copy.manifest_key
+    if failed_at is not None:
+        done.failed_at = RunFailedError(failed_at, "synthetic")
+    write_row(copies.engine, done)
+
+
 def test_a_copy_that_could_not_be_restored(copies: Copies) -> None:
     """All copies are encrypted alike, so what one check found is true of the next ones too."""
     copy = copies.make(up_to=8)
-
-    def check(environment: str = "test", *, fails: bool) -> None:
-        done = Run("restore_verify", environment, database_time(copies.engine))
-        done.manifest_key = copy.manifest_key
-        if fails:
-            done.failed_at = RunFailedError("decrypt", "age_failed")
-        write_row(copies.engine, done)
-
-    check(fails=False)
+    restore_check(copies, copy)
     copies.publish()
-    check(fails=True)
+    restore_check(copies, copy, "decrypt")
     copies.make()
     assert refused(copies) == "restore_check_failed"
-    check("live", fails=False)
+    restore_check(copies, copy, environment="live")
     assert refused(copies) == "restore_check_failed"
     # Somebody tried again, with the right key this time.
-    check(fails=False)
+    restore_check(copies, copy)
     copies.publish()
     assert markers(copies.engine) == [(1, 8, "standin"), (1, 10, "standin")]
+
+
+def test_an_older_copy_puts_no_failed_check_right(copies: Copies) -> None:
+    """The fault came between the two. Only a newer copy that passes shows that it is gone."""
+    older = copies.make(up_to=8)
+    restore_check(copies, copies.make(), "decrypt")
+    restore_check(copies, older)
+    assert refused(copies) == "restore_check_failed"
+    more(copies, 2)
+    newer = copies.make()
+    assert refused(copies) == "restore_check_failed"
+    restore_check(copies, newer)
+    # And it counts for later copies, whatever becomes of an older one.
+    more(copies, 1, start=12)
+    copies.make()
+    copies.publish()
+    assert markers(copies.engine) == [(1, 13, "standin")]
+
+
+def test_a_check_that_passed_before_puts_nothing_right(copies: Copies) -> None:
+    """Of two checks the first says nothing of what the second one found."""
+    copies.make(up_to=8)
+    newer = copies.make()
+    restore_check(copies, newer)
+    restore_check(copies, newer, "decrypt")
+    assert refused(copies) == "restore_check_failed"
+
+
+@pytest.mark.parametrize("failed_at", ["prepare", "target", "manifest"])
+def test_a_check_that_found_no_copy_says_nothing(copies: Copies, failed_at: str) -> None:
+    """Somebody mistyped the key. Of a copy that is known each failure counts."""
+    mistyped = Run("nightly_copy", "test", database_time(copies.engine))
+    mistyped.manifest_key = "nightly/test/2026-02-01/none/manifest.json"
+    copy = copies.make()
+    restore_check(copies, mistyped, failed_at)
+    copies.publish()
+    assert markers(copies.engine) == [(1, 10, "standin")]
+    more(copies, 1)
+    copies.make()
+    restore_check(copies, copy, failed_at)
+    assert refused(copies) == "restore_check_failed"
+
+
+@pytest.mark.parametrize("failed_at", ["fetch", "decrypt", "restore", "chain"])
+def test_a_failed_check_of_a_copy_that_the_ledger_does_not_know(
+    copies: Copies, failed_at: str
+) -> None:
+    """After a restore the rows of the copies since then are gone, and their files are not."""
+    unknown = Run("nightly_copy", "test", database_time(copies.engine))
+    unknown.manifest_key = "nightly/test/2026-02-01/unknown/manifest.json"
+    known = copies.make()
+    restore_check(copies, unknown, failed_at)
+    # It can be older than the other one, and nobody here knows.
+    restore_check(copies, known)
+    assert refused(copies) == "restore_check_failed"
+    restore_check(copies, unknown)
+    copies.publish()
+    restore_check(copies, unknown, failed_at)
+    more(copies, 2)
+    newer = copies.make()
+    assert refused(copies) == "restore_check_failed"
+    restore_check(copies, newer)
+    copies.publish()
+    assert markers(copies.engine) == [(1, 10, "standin"), (1, 12, "standin")]
+
+
+def test_no_phone_is_told_a_marker_after_a_failed_restore_check(sync_world: SyncWorld) -> None:
+    """The copies of the nights before were made alike, and their markers are out already."""
+    sender = sync_world.senders[0]
+    sender.answers(*sender.records(3))
+    copies = Copies(sync_world.engine, settings_of(sync_world.database))
+    copy = copies.make()
+    copies.publish()
+    assert sender.check_in()["secured"]["secured_up_to"] == 3
+    restore_check(copies, copy, "decrypt")
+    assert "secured" not in sender.check_in()
+    assert "secured" not in sender.check_in(sender.alone)
+    restore_check(copies, copy)
+    assert sender.check_in()["secured"]["secured_up_to"] == 3
 
 
 @pytest.mark.parametrize(

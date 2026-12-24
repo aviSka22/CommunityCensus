@@ -16,6 +16,7 @@ from app.core.config import ConfigurationError, StandinMarkerSettings, load
 from app.core.db import make_engine, transaction
 from app.modules.sync.markers import add_marker
 from app.modules.sync.receipts import ReceiptSigner
+from app.modules.sync.restore_checks import copies_are_in_doubt
 
 _REFUSED = 2
 
@@ -38,6 +39,8 @@ def publish_standin(engine: Engine, signer: ReceiptSigner, up_to: int) -> None:
             raise RefusedMarkerError(f"The ledger ends at {ledger.last_no}.")
         if up_to < ledger.marked_up_to:
             raise RefusedMarkerError(f"There is a marker up to {ledger.marked_up_to} already.")
+        if copies_are_in_doubt(db):
+            raise RefusedMarkerError("A restore check failed, so no phone is told a marker.")
         marker = add_marker(
             db, signer, epoch=ledger.epoch, up_to=up_to, source="standin", backup_run_id=None
         )
