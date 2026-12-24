@@ -4,11 +4,15 @@ import {
   openDefinitions,
   type HeldDefinitions,
 } from '@/services/form-engine/definitions/store';
+import { NO_RECENT_PLACES, openRecentPlaces } from '@/services/places/recent';
+import type { RecentPlaces } from '@/services/places/types';
 import {
   openRecordStore,
+  openToBeSent,
   type RecordStore,
   type RecordStoreParts,
 } from '@/services/record-store/store';
+import type { OtherFile, OtherFiles } from '@/services/sync/other-members';
 import { NoCipher, readCipherVersion } from '@/storage/database';
 import { openDeviceIndex, type DeviceIndex } from '@/storage/device-index';
 import { createDatabaseKeys } from '@/storage/key-manager';
@@ -47,22 +51,42 @@ export interface LocalStoreParts extends RunnerParts, Pick<RecordStoreParts, 'ap
   readonly keys: KeyStore;
   readonly clock: Clock;
   readonly random: Random;
-  readonly auth: Pick<Auth, 'state' | 'open' | 'subscribe' | 'onSignedIn'>;
+  readonly auth: Pick<Auth, 'state' | 'open' | 'subscribe' | 'onSignedIn' | 'uploadCredential'>;
+  /**
+   * Whether somebody has the app before them. A phone can also start it in the background, and then
+   * nobody can be asked for anything, and no file is set aside.
+   */
+  readonly isSeen: () => boolean;
 }
 
 export interface LocalStore {
   readonly state: () => LocalStoreState;
   readonly subscribe: (listener: () => void) => () => void;
+  /** The first gate has looked at this phone, whatever it found. Before that nothing is known. */
+  readonly hasLooked: () => boolean;
   /** The first gate, at every start and at Try again. */
   check(): Promise<void>;
+  /**
+   * Somebody has the app before them now. A gate that did not open while nobody was there is looked
+   * at again: with somebody there, more can be done about it.
+   */
+  seen(): Promise<void>;
   /** The member has read that a file was kept, and is not told of it again. */
   carryOn(): Promise<void>;
   /** The households of who is signed in. Null at a closed gate, and where nobody is. */
   readonly records: () => RecordStore | null;
   /** How many of theirs wait in files that were set aside, as last counted (PA-47). */
   readonly keptWaiting: () => number;
+  /**
+   * The files of this phone in which nobody is at work: those of the other members, and those that
+   * were set aside. Only the engine asks for them, and only to send. A file of the member that does
+   * not open holds back nobody else's (PA-47); what they have set aside then waits with it.
+   */
+  readonly others: OtherFiles;
   /** The versions of the form in the same file. Where none is open, the form of the app. */
   readonly forms: () => HeldDefinitions;
+  /** The villages that they have chosen before, from the same file. Where none is open, none. */
+  readonly recentPlaces: () => RecentPlaces;
 }
 
 /** One member's file, open or not. */
@@ -72,15 +96,16 @@ interface Attempt {
   readonly member: OpenedMember;
   readonly records: RecordStore | null;
   readonly forms: HeldDefinitions;
+  readonly recentPlaces: RecentPlaces;
 }
 
 const isOpen = (member: OpenedMember): member is OpenMember => typeof member !== 'string';
 /** Nothing of the file can be used. */
-const closed = { records: null, forms: APP_FORM_ONLY };
+const closed = { records: null, forms: APP_FORM_ONLY, recentPlaces: NO_RECENT_PLACES };
 
 /** The order in which a phone is opened: the cipher, who is signed in, and then their own file. */
 export function createLocalStore(parts: LocalStoreParts): LocalStore {
-  const { storage, files, auth, keys, clock, random, sha256, app } = parts;
+  const { storage, files, auth, keys, clock, random, sha256, app, isSeen } = parts;
   const listeners = new Set<() => void>();
   let state: LocalStoreState = { protection: 'checking', isBusy: false };
   let phone: { readonly index: DeviceIndex; readonly members: MemberFiles } | null = null;
@@ -88,6 +113,8 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
   /** Of who is signing in. It becomes the current one with them, and not before. */
   let next: Attempt | null = null;
   let checking: Promise<void> | null = null;
+  /** Whether anybody was there when the gate was last looked at. */
+  let wasSeen = true;
 
   function become(change: Partial<LocalStoreState>): void {
     state = { ...state, ...change };
@@ -109,17 +136,21 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     memberId: string,
     device: ThisDevice,
     earlier: OpenedMember | undefined,
+    isAnyoneThere: boolean,
   ): Promise<Attempt> {
     const { members } = await openPhone();
     // Never the same file twice: each file has one writer.
     const member =
-      earlier !== undefined && isOpen(earlier) ? earlier : await members.open(memberId);
+      earlier !== undefined && isOpen(earlier)
+        ? earlier
+        : await members.open(memberId, isAnyoneThere);
     if (!isOpen(member)) return { memberId, device, member, ...closed };
     try {
       const own = { member, memberId, device, app, clock, random, sha256 };
       const records = await openRecordStore(own);
       const forms = await openDefinitions({ member, clock, sha256 });
-      return { memberId, device, member, records, forms };
+      const recentPlaces = openRecentPlaces(member, clock);
+      return { memberId, device, member, records, forms, recentPlaces };
     } catch {
       return { memberId, device, member, ...closed };
     }
@@ -133,13 +164,14 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
   }
 
   async function look(): Promise<Protection> {
+    wasSeen = isSeen();
     try {
       await openPhone();
       if (auth.state().stage !== 'open') await auth.open();
       const { stage, memberId, device } = auth.state();
       if (stage !== 'open') return 'no_answer';
       if (memberId === null || device === null) return 'open';
-      current = await attempt(memberId, device, current?.member);
+      current = await attempt(memberId, device, current?.member, wasSeen);
       return protectionOf(current);
     } catch (error) {
       return error instanceof NoCipher ? 'no_cipher' : 'no_answer';
@@ -151,15 +183,27 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     one.member.database.close().catch(() => undefined);
   };
 
+  /** What the server said of the session before says nothing of the new one (PA-34). */
+  async function askSessionAgain(records: RecordStore | null): Promise<void> {
+    try {
+      const notes = await records?.sending.notes();
+      if (notes?.sending_on_credential === undefined) return;
+      await records?.sending.note({ sending_on_credential: null });
+    } catch {
+      // Then the credential goes on, and the server holds what comes on it. Nothing is lost.
+    }
+  }
+
   // The sign-in waits for this. A file that does not open is no reason to refuse it: the gate says
   // so, and tries again.
   auth.onSignedIn(async ({ memberId, deviceId, deviceCode }) => {
     const device = { id: deviceId, code: deviceCode };
     const earlier = [next, current].find((one) => one?.memberId === memberId)?.member;
     const dropped = next;
-    next = await attempt(memberId, device, earlier).catch((): Attempt => {
+    next = await attempt(memberId, device, earlier, true).catch((): Attempt => {
       return { memberId, device, member: 'no_answer', ...closed };
     });
+    await askSessionAgain(next.records);
     if (dropped?.member !== current?.member) close(dropped, next);
   });
 
@@ -172,20 +216,26 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     become({ protection: protectionOf(current) });
   });
 
+  function check(): Promise<void> {
+    checking ??= (async () => {
+      become({ isBusy: true });
+      become({ protection: await look(), isBusy: false });
+      checking = null;
+    })();
+    return checking;
+  }
+
   return {
     state: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    check,
 
-    check() {
-      checking ??= (async () => {
-        become({ isBusy: true });
-        become({ protection: await look(), isBusy: false });
-        checking = null;
-      })();
-      return checking;
+    async seen() {
+      await checking;
+      if (state.protection === 'no_answer' && !wasSeen) await check();
     },
 
     async carryOn() {
@@ -203,6 +253,7 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
       become({ protection: 'open' });
     },
 
+    hasLooked: () => state.protection !== 'checking',
     records: () => (state.protection === 'open' ? (current?.records ?? null) : null),
 
     keptWaiting() {
@@ -210,6 +261,35 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
       const { files: known } = phone.index.of(current.memberId);
       return known.reduce((sum, { kept, waiting }) => sum + (kept === null ? 0 : waiting), 0);
     },
+
+    others: {
+      list() {
+        if (phone === null || state.protection === 'checking') return [];
+        const list: OtherFile[] = [];
+        for (const [memberId, { files: known }] of phone.index.all()) {
+          const isOwn = memberId === current?.memberId || memberId === auth.state().memberId;
+          if (isOwn && state.protection !== 'open') continue;
+          for (const { fileNo, kept, waiting } of known) {
+            const isAtWork = isOwn && kept === null;
+            if (isAtWork || kept?.opensAgain === false) continue;
+            list.push({ memberId, fileNo, isKept: kept !== null, waiting });
+          }
+        }
+        return list;
+      },
+      async open({ memberId, fileNo, isKept }) {
+        if (phone === null) return null;
+        // Without their credential nothing could go from the file of another, so it is not opened.
+        const isOwn = memberId === current?.memberId;
+        if (!isOwn && (await auth.uploadCredential(memberId)) === null) return null;
+        const member = await phone.members.openToSend(memberId, fileNo);
+        if (member === null) return null;
+        const { takenBack, close: giveBack } = member;
+        const sending = openToBeSent({ member, isKept, clock, sha256 });
+        return { sending, takenBack, close: giveBack };
+      },
+    },
     forms: () => current?.forms ?? APP_FORM_ONLY,
+    recentPlaces: () => current?.recentPlaces ?? NO_RECENT_PLACES,
   };
 }

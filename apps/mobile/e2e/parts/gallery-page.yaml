@@ -5,8 +5,10 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element:
       id: 'open-${PAGE}'
-- tapOn:
-    id: 'open-${PAGE}'
+- runFlow:
+    file: tap.yaml
+    env:
+      ID: 'open-${PAGE}'
 - extendedWaitUntil:
     visible:
       id: 'probe-page'

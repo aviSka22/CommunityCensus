@@ -1,0 +1,12 @@
+# The Form preview, on a step with nothing answered.
+appId: ${APP_ID}
+---
+- stopApp
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: form-preview?form=form-all-types&step=household
+- extendedWaitUntil:
+    visible:
+      id: 'step-household'
+    timeout: 60000

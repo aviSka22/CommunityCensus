@@ -69,26 +69,26 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
 | [S01](stages/S01-repo-toolchain-ci.md) | Repository, toolchain and CI baseline | IMPLEMENTED | - |
-| [S02](stages/S02-server-data-foundations.md) | Server data foundations: database, ledger, route registry, worker | IMPLEMENTED | S01 |
+| [S02](stages/S02-server-data-foundations.md) | Server data foundations: database, ledger, route registry, worker | TESTED | S01 |
 | [S03](stages/S03-deployable-package-backup-scripts.md) | Deployable package, production-like stack, backup and restore scripts | IMPLEMENTED | S02 |
 | [S04](stages/S04-design-system-gallery.md) | Design system, language mechanics and the component gallery | IMPLEMENTED | S01 |
-| [S05](stages/S05-welcome-otp-sessions.md) | Welcome, language, OTP sign-in and sessions | IMPLEMENTED | S02, S04 |
-| [S06](stages/S06-encrypted-store-record-bytes.md) | Encrypted store, per-member database and record bytes | IMPLEMENTED | S04, S05 |
-| [S07](stages/S07-core-form-save.md) | The fixed core form and Save | IMPLEMENTED | S06 |
-| [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | IMPLEMENTED | S02, S05, S06 |
+| [S05](stages/S05-welcome-otp-sessions.md) | Welcome, language, OTP sign-in and sessions | TESTED | S02, S04 |
+| [S06](stages/S06-encrypted-store-record-bytes.md) | Encrypted store, per-member database and record bytes | TESTED | S04, S05 |
+| [S07](stages/S07-core-form-save.md) | The fixed core form and Save | TESTED | S06 |
+| [S08](stages/S08-sync-route-receipts-projector.md) | Server sync route, signed receipts and the register projector | TESTED | S02, S05, S06 |
 | [S09](stages/S09-sender-fault-harness-phase1.md) | Phone sender, fault harness and Phase 1 acceptance | IN PROGRESS | S03, S07, S08 |
 
 ## Phase 2. Complete collection, offline hardened (master plan Stage 2)
 
 | Stage | Title | Status | Depends on |
 | --- | --- | --- | --- |
-| [S10](stages/S10-versioned-form-definitions.md) | Versioned form definitions | PLANNED | S08, S09 |
-| [S11](stages/S11-form-engine-conditions-checks.md) | Form engine: conditions, checks and form behaviour | PLANNED | S04, S10 |
-| [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | PLANNED | S07, S11 |
-| [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | PLANNED | S12 |
-| [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | PLANNED | S10, S12, S13 |
-| [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | PLANNED | S13, S14 |
-| [S16](stages/S16-full-sync-engine.md) | The full sync engine | PLANNED | S09, S12, S13 |
+| [S10](stages/S10-versioned-form-definitions.md) | Versioned form definitions | IMPLEMENTED | S08, S09 |
+| [S11](stages/S11-form-engine-conditions-checks.md) | Form engine: conditions, checks and form behaviour | IMPLEMENTED | S04, S10 |
+| [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | IMPLEMENTED | S07, S11 |
+| [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | IMPLEMENTED | S12 |
+| [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | IMPLEMENTED | S10, S12, S13 |
+| [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | IMPLEMENTED | S13, S14 |
+| [S16](stages/S16-full-sync-engine.md) | The full sync engine | IN PROGRESS | S09, S12, S13 |
 | [S17](stages/S17-checkins-secured-trim-reconciliation.md) | Check-ins, the secured marker, trimming and nightly reconciliation | PLANNED | S03, S10, S13, S14, S15, S16 |
 | [S18](stages/S18-home-my-entries-settings-shell.md) | Home, My entries, sync details and the settings shell | PLANNED | S13, S16, S17 |
 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | App lock, step-up proof, guarded sign-out and nudges | PLANNED | S18 |

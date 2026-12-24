@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# On a running emulator that has a test build of the app: what the app does with the location under
+# each rule, and what it says of a family that is counted already (S15). In this order:
+#
+#   location-refused     asked once, refused, and three households saved
+#   location-try         a reading where the phone knows its place, and none where it does not
+#   five idle minutes    on Home, in which the app asks the phone for nothing
+#   rule-change          one district wants the location now; no new app
+#   location-required    Save asks there why there is none, and nowhere else
+#   location-elsewhere   nothing is read where a family is met away from its home
+#   location-off         nothing is read at all
+#   duplicate-on-phone   the same family twice on one phone
+#   already-counted      the same family on the phone of another member
+#
+#   tools/phone/location-flows org.example.communitycensus.preview out/server out/android/location
+#
+# The app was built to trust the authority of out/server (tools/phone/job-server). It begins as
+# after a first install, because a phone is asked for its location only once. JOB_SERVER names another
+# program for the server and LOCATION_IDLE_SECONDS another time, for the test of this one.
+set -Eeuo pipefail # with -E, what fails in flow() is explained as well
+app_id="$1"
+server="$(cd "$2" && pwd)"
+debug="$(mkdir -p "$3" && cd "$3" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly app_id server debug root
+readonly job_server="${JOB_SERVER:-$root/tools/phone/job-server}"
+readonly idle="${LOCATION_IDLE_SECONDS:-300}"
+
+say() { echo "$*" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2; }
+fail() { say "- FAILED: $*"; return 1; }
+trap '"$root/tools/phone/explain-failure" "$app_id" "$server"' ERR
+trap 'location_switch true || true; "$job_server" stop "$server"' EXIT
+
+# flow location/off.yaml NAME=value …
+flow() {
+  local file="$1" given=(--env "APP_ID=$app_id") one
+  shift
+  for one in "$@"; do given+=(--env "$one"); done
+  "$root/tools/phone/maestro" "$debug" "${given[@]}" "$root/apps/mobile/e2e/$file"
+}
+# The member of this number signs in, from the page that asks for a mobile number.
+sign_in() {
+  flow parts/ask-for-code.yaml "MOBILE=$(sed -n "$1p" "$server/members")"
+  flow parts/enter-code.yaml "CODE=$("$job_server" code "$server" "$1")"
+}
+
+# rules try required: that of the state, and that of Mysuru, where the synthetic households live.
+rules() {
+  local file="$server/location-rules.json" own=""
+  if [[ -n "${2:-}" ]]; then
+    own="{\"area_id\": \"53c25e59-f5f2-4956-a4f0-da0a3cbfbb43\", \"name_en\": \"Mysuru\", \"rule\": \"$2\"}"
+  fi
+  echo "{\"format\": 1, \"state\": \"$1\", \"districts\": [$own]}" >"$file"
+  "$job_server" forms "$server" location-rules apply "$file"
+}
+
+# The switch of the whole phone, true or false. While it is off no app gets a place from it.
+location_switch() { adb shell cmd location set-location-enabled "$1"; }
+# Who asked the phone where it is, and when, as far as it is this app: a line for each.
+asked() { adb shell dumpsys location | tr -d '\r' | grep -F "$app_id" | sort -u || true; }
+# not_asked_during location-off flow location/off.yaml …
+not_asked_during() {
+  local what="$1" before
+  shift
+  before="$(asked)"
+  "$@"
+  diff <(echo "$before") <(asked) >&2 || fail "$what: the app asked the phone where it is"
+}
+
+"$job_server" start "$server"
+# The emulator's own "localhost" becomes this machine's.
+adb reverse tcp:8443 tcp:8443
+location_switch true
+
+flow parts/server-answers.yaml
+flow sync/fresh.yaml
+sign_in 1
+flow location/refused.yaml
+say "- location-refused: asked once, after the app had said why; 3 of 3 saved, permission_refused"
+
+before="$(asked)"
+flow location/try.yaml FAMILY=5 COUNT=4
+# Else the lines of the phone say nothing about this app, and the checks below would prove nothing.
+[[ "$(asked)" != "$before" ]] || fail "the phone does not say that the app asked where it is"
+not_asked_during "on Home" sleep "$idle"
+say "- location: $idle idle seconds on Home without a request"
+location_switch false
+flow location/try-nothing.yaml FAMILY=7 COUNT=5
+say "- location-try: a reading in the bytes; after a minute without one no_reading, and no flag"
+
+rules try required
+flow location/rule-change.yaml "RULES=required 1, try 1"
+flow location/required.yaml FAMILY=8 COUNT=6
+flow location/other-district.yaml FAMILY=9 COUNT=7
+say "- location-required: the reason asked, none chosen before, saved with location_missing"
+say "- rule-change: one opening of the app brought it; another district still tries"
+
+location_switch true
+not_asked_during location-elsewhere flow location/elsewhere.yaml FAMILY=3 COUNT=8
+say "- location-elsewhere: 0 requests under required, met_elsewhere, no question and no flag"
+rules off
+flow location/rule-change.yaml "RULES=off 2"
+not_asked_during location-off flow location/off.yaml FAMILY=10 COUNT=9
+say "- location-off: 0 requests, rule_off"
+
+flow duplicates/on-phone.yaml FAMILY=0 HELD=9 COUNT=10 LOCATION=rule_off
+say "- duplicate-on-phone: both shown; discarded once, saved once with mobile_on_phone"
+flow duplicates/sent.yaml
+flow parts/sign-in-again.yaml
+sign_in 2
+flow duplicates/already-counted.yaml FAMILY=0
+say "- already-counted: another member is told of a taluk and a day, and of no household"

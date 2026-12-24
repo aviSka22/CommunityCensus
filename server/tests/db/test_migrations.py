@@ -5,6 +5,7 @@ import shutil
 import sys
 import uuid
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psycopg
@@ -133,6 +134,42 @@ def test_records_stored_under_the_first_revision_survive_every_later_one() -> No
         assert len(before) == 200
         assert facts(engine) == before
         engine.dispose()
+
+
+_WAITS = "SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted AND relation = %s::regclass)"
+
+
+def test_no_phone_waits_long_behind_a_migration_that_waits() -> None:
+    """The nightly copy reads a table for minutes, and a migration that changes it has to wait.
+
+    Everybody who writes to the table stands behind the migration then. A record that a phone sends
+    waits for five seconds and is turned away (``sync_lock_wait_ms``).
+    """
+    with new_database() as database, ThreadPoolExecutor(1) as release:
+        prepare(database, "0010")
+        with (
+            psycopg.connect(database.admin) as copy,
+            psycopg.connect(database.app, autocommit=True) as phone,
+        ):
+            copy.execute("LOCK TABLE household IN ACCESS SHARE MODE")
+            migration = release.submit(upgrade, database.release, "0011")
+            while phone.execute(_WAITS, ["household"]).fetchone() == (False,):
+                assert not migration.done()
+            phone.execute("SET lock_timeout = '5s'")
+            with phone.transaction():
+                phone.execute("LOCK TABLE household IN ROW EXCLUSIVE MODE")
+            with pytest.raises(NotPreparedError, match=r"in use.*nightly copy.*again later"):
+                migration.result(timeout=30)
+        assert revision_of(database) == "0010"
+        # The copy is made.
+        upgrade(database.release, "0011")
+        assert revision_of(database) == "0011"
+
+
+def revision_of(database: CensusDatabase) -> str:
+    with psycopg.connect(database.admin) as admin:
+        ((revision,),) = admin.execute("SELECT version_num FROM alembic_version").fetchall()
+        return str(revision)
 
 
 # The file of the newest revision, which nothing else is built on.

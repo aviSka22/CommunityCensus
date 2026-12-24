@@ -20,6 +20,8 @@ export interface Display {
 
 export interface Profile {
   readonly display: Display;
+  /** Also takes pictures of what a page has below the display. */
+  readonly toTheEnd?: true;
   readonly shots: (pages: readonly Page[]) => readonly Shot[];
 }
 
@@ -34,15 +36,15 @@ const KANNADA_LARGEST = {
   phoneScale: 1,
 } as const;
 
-/** What every screen is made of, and the form, whose words come from its own file. */
-const isInEveryPlace = ({ screen }: Page) =>
-  screen.startsWith('gallery-') || screen === 'form-preview';
+/** What every screen is made of, the form, whose words come from its own file, and what is marked. */
+const isInEveryPlace = ({ screen, everywhere }: Page) =>
+  everywhere === true || screen.startsWith('gallery-') || screen === 'form-preview';
 const planted = (pages: readonly Page[]): Shot[] =>
   pages
     .filter((page) => page.planted)
-    .map((page) => ({ page, state: 'ready', ...KANNADA_LARGEST }));
+    .map((page) => ({ page, state: page.states[0], ...KANNADA_LARGEST }));
 
-/** Every page in 16 cells, and its other states in one (design-system.md section 10). */
+/** Every page in 16 cells, and in its other states in one (design-system.md section 10). */
 function matrix(pages: readonly Page[]): Shot[] {
   const real = pages.filter((page) => !page.planted);
   const cells = LANGUAGES.flatMap((language) =>
@@ -53,24 +55,22 @@ function matrix(pages: readonly Page[]): Shot[] {
   );
   return [
     ...planted(pages),
-    ...real.flatMap((page) => cells.map((cell) => ({ page, state: 'ready' as const, ...cell }))),
+    ...real.flatMap((page) => cells.map((cell) => ({ page, state: page.states[0], ...cell }))),
     ...real.flatMap((page) =>
-      page.states
-        .filter((state) => state !== 'ready')
-        .map((state) => ({ page, state, ...KANNADA_LARGEST })),
+      page.states.slice(1).map((state) => ({ page, state, ...KANNADA_LARGEST })),
     ),
   ];
 }
 
-/** The gallery and the form in both languages, and what leaders use in Kannada; Extra large. */
+/** What is in every place in both languages, and what leaders use in Kannada; Extra large. */
 function edges(pages: readonly Page[]): Shot[] {
   const real = pages.filter((page) => !page.planted);
-  const ready = (page: Page, language: Shot['language']) =>
-    ({ page, state: 'ready', ...KANNADA_LARGEST, language }) as const;
+  const shown = (page: Page, language: Shot['language']) =>
+    ({ page, state: page.states[0], ...KANNADA_LARGEST, language }) as const;
   return [
     ...planted(pages),
-    ...real.filter((page) => isInEveryPlace(page) || page.leaders).map((page) => ready(page, 'kn')),
-    ...real.filter(isInEveryPlace).map((page) => ready(page, 'en')),
+    ...real.filter((page) => isInEveryPlace(page) || page.leaders).map((page) => shown(page, 'kn')),
+    ...real.filter(isInEveryPlace).map((page) => shown(page, 'en')),
   ];
 }
 
@@ -89,8 +89,8 @@ function look(pages: readonly Page[]): Shot[] {
   return pages
     .filter((page) => !page.planted)
     .flatMap((page) => [
-      { page, state: 'ready', ...KANNADA_LARGEST, textSize: 'normal' } as const,
-      { page, state: 'ready', ...KANNADA_LARGEST, phoneScale: 2 } as const,
+      { page, state: page.states[0], ...KANNADA_LARGEST, textSize: 'normal' } as const,
+      { page, state: page.states[0], ...KANNADA_LARGEST, phoneScale: 2 } as const,
     ]);
 }
 
@@ -104,8 +104,8 @@ export const PROFILES = {
   },
   /** 800 by 1280 points. */
   tablet: { display: { width: 1200, height: 1920, density: 240 }, shots: edges },
-  /** 360 by 2560 points, so that a page is seen to its end. */
-  look: { display: { width: 540, height: 3840, density: 240 }, shots: look },
+  /** 360 by 2560 points. Most pages end there, and the others are followed to their end. */
+  look: { display: { width: 540, height: 3840, density: 240 }, toTheEnd: true, shots: look },
 } as const satisfies Record<string, Profile>;
 
 /** What the page writes to the phone's log, and the name of the picture. */

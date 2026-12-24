@@ -1,6 +1,7 @@
 import { createDatabase, NoCipher, type Database } from './database';
 import { withFile, withIndex, type DeviceIndex, type KeptBecause } from './device-index';
 import { KeyStoreSilent, type DatabaseKeys } from './key-manager';
+import { createLending, type LentFile } from './lending';
 import { openFile, type RunnerParts } from './migrations/runner';
 import { isUnreadable, type Connection } from './ports';
 import { verifyHashes } from './verify-hashes';
@@ -40,7 +41,13 @@ export interface OpenMember {
 export type OpenedMember = OpenMember | 'no_answer' | 'newer';
 
 export interface MemberFiles {
-  open(memberId: string): Promise<OpenedMember>;
+  /**
+   * The file that the member collects in. `isSeen`: somebody has the app before them. A start in the
+   * background asks nobody to restart the phone, and sets no file aside.
+   */
+  open(memberId: string, isSeen?: boolean): Promise<OpenedMember>;
+  /** One of the other files, only to send from it. Null where that cannot be, for any reason. */
+  openToSend(memberId: string, fileNo: number): Promise<LentFile | null>;
 }
 
 /** More households than one file of one collector will hold. */
@@ -52,6 +59,7 @@ const isBecause = (opened: OpenedMember | KeptBecause): opened is KeptBecause =>
 export function createMemberFiles(given: MemberFilesParts): MemberFiles {
   const parts = { ...given, files: withIndex(given.files) };
   const { files, keys, index, sha256 } = parts;
+  const lending = createLending(parts);
   /** Asked to restart by this run of the app. Only a later run may act on it. */
   const askedNow = new Set<string>();
 
@@ -116,20 +124,27 @@ export function createMemberFiles(given: MemberFilesParts): MemberFiles {
     }
   }
 
-  /** The key of the current file, or why there is none. A silent key store throws. */
-  async function findKey(memberId: string, isThere: boolean): Promise<string | null> {
+  /** The key of the current file, or null where it is gone. A silent key store throws. */
+  async function findKey(
+    memberId: string,
+    isThere: boolean,
+    isSeen: boolean,
+  ): Promise<string | null> {
     const fileNo = currentNumber(memberId);
     if (!isThere) return keys.findOrMake(memberId, fileNo);
     try {
       return await keys.find(memberId, fileNo);
     } catch (error) {
       // Still silent after a restart was asked for: the member is not kept waiting any longer.
-      if (index.of(memberId).restartAsked && !askedNow.has(memberId)) return null;
+      if (isSeen && index.of(memberId).restartAsked && !askedNow.has(memberId)) return null;
       throw error;
     }
   }
 
-  async function openCurrent(memberId: string): Promise<OpenedMember | KeptBecause> {
+  async function openCurrent(
+    memberId: string,
+    isSeen: boolean,
+  ): Promise<OpenedMember | KeptBecause> {
     const name = currentName(memberId);
     const fileNo = currentNumber(memberId);
     const known = index.of(memberId).files.find((file) => file.fileNo === fileNo);
@@ -137,7 +152,7 @@ export function createMemberFiles(given: MemberFilesParts): MemberFiles {
     const before = files.names();
     const hasSides = before.some((one) => one.startsWith(name) && one !== name);
 
-    const key = await findKey(memberId, before.includes(name) || hasSides);
+    const key = await findKey(memberId, before.includes(name) || hasSides, isSeen);
     if (key === null) return 'key_absent';
     if (known?.saidCorrupt === true) return 'file_unreadable';
     if (isHollow(files, name) && (wasUsed || hasSides)) return 'file_unreadable';
@@ -157,7 +172,7 @@ export function createMemberFiles(given: MemberFilesParts): MemberFiles {
         void index
           .change(memberId, (here) => withFile(here, fileNo, { saidCorrupt: true }))
           .catch(() => undefined);
-      const database = createDatabase(connection, noteCorrupt);
+      const database = lending.atWorkIn(name, createDatabase(connection, noteCorrupt));
       const reservedTo = () => index.of(memberId).refReservedTo;
       return {
         database,
@@ -199,25 +214,30 @@ export function createMemberFiles(given: MemberFilesParts): MemberFiles {
   }
 
   return {
-    async open(memberId) {
+    openToSend: lending.openToSend,
+
+    async open(memberId, isSeen = true) {
+      const hasThem = await lending.takeBack(memberId);
       try {
         await settle(memberId);
         await tryKept(memberId);
-        let opened = await openCurrent(memberId);
-        if (isBecause(opened)) {
+        let opened = await openCurrent(memberId, isSeen);
+        if (isBecause(opened) && isSeen) {
           await onUnopenableFile(memberId, opened);
-          opened = await openCurrent(memberId);
+          opened = await openCurrent(memberId, isSeen);
         }
         return isBecause(opened) ? 'no_answer' : opened;
       } catch (error) {
         if (error instanceof NoCipher) throw error;
-        if (error instanceof KeyStoreSilent) {
+        if (error instanceof KeyStoreSilent && isSeen) {
           askedNow.add(memberId);
           await index
             .change(memberId, (here) => ({ ...here, restartAsked: true }))
             .catch(() => undefined);
         }
         return 'no_answer';
+      } finally {
+        hasThem();
       }
     },
   };

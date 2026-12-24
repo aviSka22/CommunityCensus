@@ -2,6 +2,7 @@ import type { Language } from '@/i18n';
 import type { Client, Credentials } from '@/network/client';
 import { ServerError } from '@/network/errors';
 import type { FirstRun } from '@/storage/first-run';
+import { inTime } from '@/storage/key-manager';
 import type { KeyStore } from '@/storage/ports';
 
 import {
@@ -59,7 +60,7 @@ export interface AuthParts {
   };
 }
 
-export interface Auth extends Credentials {
+export interface Auth extends Required<Credentials> {
   readonly state: () => AuthState;
   readonly subscribe: (listener: () => void) => () => void;
   /** Reads who is signed in. Again after `failed`. */
@@ -71,6 +72,8 @@ export interface Auth extends Credentials {
   onSignedIn(handler: (signedIn: SignedIn) => Promise<void> | void): () => void;
   /** For the sender alone, after the server's own word that it is time (security.md, section 4). */
   uploadCredential(memberId: string): Promise<string | null>;
+  /** The server's time when it last gave tokens to who is signed in. Null where nobody knows it. */
+  serverTime(): string | null;
   /** Whether each thing that a sign-in leaves on the phone is there. Never what it is. */
   holdings(): Promise<Readonly<Record<'session' | 'device' | 'upload', boolean>>>;
 }
@@ -79,6 +82,16 @@ interface Opened {
   readonly installId: string;
   readonly entries: Entries;
 }
+
+/** A token goes for a new one this long before its end, or at half its time if that comes later. */
+const RENEW_BEFORE_SECONDS = 5 * 60;
+
+const isNearlyOver = ({ givenAt, lastsSeconds }: SessionEntry, now: number): boolean => {
+  if (givenAt === undefined || lastsSeconds === undefined) return false;
+  const until = Math.max(lastsSeconds / 2, lastsSeconds - RENEW_BEFORE_SECONDS);
+  // Of a clock that went back since, this says no. The server then refuses the token in its time.
+  return now - givenAt >= until * 1000;
+};
 
 const NOBODY: AuthState = {
   stage: 'opening',
@@ -104,6 +117,11 @@ export function createAuth(parts: AuthParts): Auth {
   const replaced = new Set<string>();
   let signingIn = false;
   let renewing: Promise<string | null> | null = null;
+  /**
+   * The newest write of a session. Two at once could end in the wrong order, but one that never
+   * ends must not keep anybody from signing in.
+   */
+  let writing: Promise<void> = Promise.resolve();
   // An act whose answer was lost is repeated with its own key, so that it happens once.
   let asking: { mobile: string; key: string } | null = null;
   let verifying: { mobile: string; code: string; key: string } | null = null;
@@ -117,6 +135,26 @@ export function createAuth(parts: AuthParts): Auth {
     if (session?.memberId === memberId) replaced.add(session.accessToken);
     else replaced.clear();
     session = { memberId, ...tokens };
+  }
+
+  /** Tokens as they came, and when. */
+  const tokensOf = (given: {
+    access_token: string;
+    refresh_token: string;
+    access_expires_in: number;
+    server_time: string;
+  }): SessionEntry => ({
+    accessToken: given.access_token,
+    refreshToken: given.refresh_token,
+    givenAt: parts.now(),
+    lastsSeconds: given.access_expires_in,
+    serverTime: given.server_time,
+  });
+
+  function keepSession(memberId: string, tokens: SessionEntry): Promise<void> {
+    const write = () => here().entries.writeOf('session', memberId, tokens);
+    writing = inTime(writing).then(write, write);
+    return writing;
   }
 
   function here(): Opened {
@@ -180,8 +218,8 @@ export function createAuth(parts: AuthParts): Auth {
     if (given.upload_credential !== null) {
       await entries.writeOf('upload', memberId, { credential: given.upload_credential });
     }
-    const tokens = { accessToken: given.access_token, refreshToken: given.refresh_token };
-    await entries.writeOf('session', memberId, tokens);
+    const tokens = tokensOf(given);
+    await keepSession(memberId, tokens);
     for (const handler of handlers) {
       await handler({
         memberId,
@@ -197,7 +235,6 @@ export function createAuth(parts: AuthParts): Auth {
   }
 
   async function renewOnce(): Promise<string | null> {
-    const { entries } = here();
     const used = session;
     if (used === null) return null;
     const given = await server.send('post', '/v1/signin/refresh', {
@@ -206,13 +243,24 @@ export function createAuth(parts: AuthParts): Auth {
     });
     // A sign-in brings tokens of its own. These are dropped, and the used one goes on working.
     if (signingIn || session !== used) return null;
-    const next = { accessToken: given.access_token, refreshToken: given.refresh_token };
+    const next = tokensOf(given);
     // Kept before it is used. The old token works until then, so a stop here loses nothing.
-    await entries.writeOf('session', used.memberId, next);
+    await inTime(keepSession(used.memberId, next));
     if (session !== used) return null;
     hold(used.memberId, next);
     return next.accessToken;
   }
+
+  const renew = (refused: string): Promise<string | null> => {
+    if (session === null) return Promise.resolve(null);
+    if (session.accessToken !== refused) {
+      return Promise.resolve(replaced.has(refused) ? session.accessToken : null);
+    }
+    renewing ??= renewOnce().finally(() => {
+      renewing = null;
+    });
+    return renewing;
+  };
 
   return {
     state: () => state,
@@ -286,16 +334,22 @@ export function createAuth(parts: AuthParts): Auth {
       }
     },
 
-    renew(refused) {
-      if (session === null) return Promise.resolve(null);
-      if (session.accessToken !== refused) {
-        return Promise.resolve(replaced.has(refused) ? session.accessToken : null);
+    renew,
+
+    async renewIfDue(memberId = session?.memberId) {
+      if (session === null || session.memberId !== memberId) return;
+      if (!isNearlyOver(session, parts.now())) return;
+      try {
+        await renew(session.accessToken);
+      } catch (error) {
+        // Without an answer the token that there is still has a few minutes.
+        if (error instanceof ServerError && (error.status === 401 || error.status === 403)) {
+          throw error;
+        }
       }
-      renewing ??= renewOnce().finally(() => {
-        renewing = null;
-      });
-      return renewing;
     },
+
+    serverTime: () => session?.serverTime ?? null,
 
     onSignedIn(handler) {
       handlers.add(handler);
@@ -303,7 +357,7 @@ export function createAuth(parts: AuthParts): Auth {
     },
 
     async uploadCredential(memberId) {
-      return (await here().entries.readOf('upload', memberId))?.credential ?? null;
+      return (await inTime(here().entries.readOf('upload', memberId)))?.credential ?? null;
     },
 
     async holdings() {

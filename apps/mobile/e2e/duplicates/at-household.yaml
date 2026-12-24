@@ -1,0 +1,18 @@
+# From inside the app: every answer of the page Household is given for FAMILY, and Next leads to the page
+# that asks whether it is a family that is counted already.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: 'fill?household=${FAMILY}&until=household'
+- extendedWaitUntil:
+    visible:
+      id: 'step-household'
+    timeout: 30000
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'another-family'
+    timeout: 10000

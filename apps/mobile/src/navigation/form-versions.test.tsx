@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { fillForm, givenHousehold } from '@/dev/fill/fill-form';
 import { ANNA, BELA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
 import { loadPages, openApp, running, signInOn, until } from '@/dev/whole-app';
@@ -13,6 +14,7 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
 // What needs a phone. The lines about the form are the real ones.
@@ -29,7 +31,7 @@ const BELA_ID = '8e4d2c71-3b5a-4c6d-8e9f-0a1b2c3d4e02';
 async function phoneOf(member: string, mobile: string, server: FakeForms) {
   server.sessions.set(`cca_${member}`, member);
   const phone = await signInOn(new Phone(), member, mobile, { device_id: member });
-  phone.reference = server;
+  phone.reference.forms = server;
   // The answer comes when Home is long on the screen.
   server.reply = (page) => new Promise((answer) => setTimeout(() => answer(page), 1000));
   return phone;
@@ -38,8 +40,9 @@ async function phoneOf(member: string, mobile: string, server: FakeForms) {
 const hasCome = (server: FakeForms, member: string) =>
   until(() => {
     const forms = running.store.forms();
-    const { versions, test_group } = pageOf(server, member, forms.marker());
-    return versions.length === 0 && test_group === forms.inTestGroup();
+    const { versions, location_rules, test_group } = pageOf(server, member, forms.marker());
+    const missing = versions.length + location_rules.length;
+    return missing === 0 && test_group === forms.inTestGroup();
   });
 /**
  * The app is opened once. Then a new form is begun on this version, and the self-check screen names
@@ -103,4 +106,40 @@ it('sends the household that waits before it asks for the form', async () => {
   await hasCome(forms, ANNA_ID);
   expect(asked).toEqual(['households: 0', 'form: 1']);
   expect(await running.store.records()?.countWaiting()).toBe(0);
+});
+
+it('brings the location rule of a district in one opening, and the others keep theirs', async () => {
+  const server = new FakeForms();
+  const phone = await phoneOf(ANNA_ID, ANNA, server);
+  const inMysuru = givenHousehold(0);
+  /** The rule that a new household of this village stands under when Save is tapped. */
+  async function savedIn(villageId: string) {
+    const { collection, places } = running;
+    const household = { ...inMysuru, place: { ...inMysuru.place, village_id: villageId } };
+    await act(() => fillForm(collection, places, household));
+    const rule = collection.state().location?.rule;
+    await act(() => collection.save());
+    const { stage, isAskedWhy } = collection.state();
+    await act(() => collection.close());
+    return { stage, isAskedWhy, rule };
+  }
+  await openApp(phone);
+  await hasCome(server, ANNA_ID);
+  const { places } = running;
+  const [there] = (await places.search('Bengaluru Urban', { level: 'district', language: 'en' }))
+    .places;
+  const inside = { level: 'village', language: 'en', within: there?.id ?? '' } as const;
+  const [elsewhere] = (await places.search('', inside)).places;
+  if (elsewhere === undefined) throw new Error('The list has no village there.');
+  const tried = { stage: 'saved', isAskedWhy: false, rule: 'try' };
+  expect(await savedIn(inMysuru.place.village_id)).toEqual(tried);
+
+  server.setRule(inMysuru.place.district_id, 'required');
+  await openApp(phone);
+  await hasCome(server, ANNA_ID);
+  expect(await savedIn(elsewhere.id)).toEqual(tried);
+  expect(await savedIn(inMysuru.place.village_id)).toEqual({
+    ...{ stage: 'form', isAskedWhy: true, rule: 'required' },
+  });
+  expect(server.asked.map(({ since }) => since)).toEqual([0, 2]);
 });

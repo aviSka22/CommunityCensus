@@ -1,39 +1,45 @@
 /** @jest-environment node */
 import type { RecordStore } from '@/services/record-store/store';
 import { ANNA, BINA, openStoreOn, saveAny } from '@/services/record-store/testing';
-import { createSender } from '@/services/sync/sender';
-import { FakeServer, SignIns } from '@/services/sync/testing';
-import { createTriggers, recordsIn } from '@/services/sync/triggers';
+import { createEngine } from '@/services/sync/engine';
+import { FakeServer, SignIns, TestClock } from '@/services/sync/testing';
+import { createTriggers } from '@/services/sync/triggers';
 import { PhoneFolder } from '@/storage/node/phone';
 
 import { startOnOpen } from './on-open';
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
-/** The app with its real sender. What the server is asked for is written down in its order. */
+/** The app with its real engine. What the server is asked for is written down in its order. */
 function start() {
   const server = new FakeServer();
   const who = new SignIns(server);
   const asked: string[] = [];
   server.arriving = () => void asked.push('households');
-  let records: RecordStore | null = null;
+  let records: RecordStore | null | undefined;
   const gate = new Set<() => void>();
   const open = {
-    records: () => records,
+    records: () => records ?? null,
+    hasLooked: () => records !== undefined,
     subscribe: (listener: () => void) => {
       gate.add(listener);
       return () => void gate.delete(listener);
     },
+    keptWaiting: () => 0,
+    others: { list: () => [], open: () => Promise.resolve(null) },
   };
-  const front = new Set<() => void>();
-  const onFront = (listener: () => void) => {
-    front.add(listener);
-    return () => void front.delete(listener);
+  let isSeen = true;
+  const fronts = new Set<(isInFront: boolean) => void>();
+  const front = {
+    isInFront: () => isSeen,
+    onChange: (listener: (isInFront: boolean) => void) => {
+      fronts.add(listener);
+      return () => void fronts.delete(listener);
+    },
   };
-  const sender = createSender({
-    recordsOf: recordsIn(open),
-    transport: who.transport(),
-    keys: server.keys,
+  const engine = createEngine({
+    ...{ open, transport: who.transport(), keys: server.keys, clock: new TestClock() },
+    ...{ chance: () => 0, serverTime: () => null },
   });
   let isAnswered = Promise.resolve();
   const fetch = (what: string) => async () => {
@@ -42,15 +48,23 @@ function start() {
     asked.push(`${what} is here`);
   };
   const fetches = [fetch('the form'), fetch('a list')];
-  const stop = startOnOpen({ records: open.records, sender, fetches });
-  createTriggers({ sender, open, onFront }).start();
+  const { records: now } = open;
+  const stop = startOnOpen({ records: now, engine, isInFront: front.isInFront, fetches });
+  const onNetwork = () => () => undefined;
+  const triggers = createTriggers({ engine, open, front, onNetwork });
+  triggers.start();
   /** Waits until no run is under way, and nothing that was started stands before one. */
   const quiet = async () => {
-    for (let turns = 0; turns < 50 || sender.state().sendingFor !== null; turns += 1) await turn();
+    for (let turns = 0; turns < 50 || engine.status().isRunning; turns += 1) await turn();
+  };
+  const bring = (isInFront: boolean) => {
+    isSeen = isInFront;
+    fronts.forEach((listener) => listener(isInFront));
   };
   return {
-    ...{ server, who, asked, sender, stop, quiet },
-    bringToFront: () => front.forEach((listener) => listener()),
+    ...{ server, who, asked, triggers, stop, quiet },
+    leave: () => bring(false),
+    bringToFront: () => bring(true),
     /** Nothing that is asked for is answered until what this gives is called. */
     hold: () => {
       let answer = (): void => undefined;
@@ -134,29 +148,38 @@ describe('the form and the lists are asked for', () => {
     expect(asked).toEqual([...FOR_ANNA, 'households', ...FOR_ANNA]);
   });
 
-  it('for who is signed in when the households of the one before have gone', async () => {
-    const { server, who, asked, show, quiet } = start();
+  it('for who is signed in now, though the households of the one before were on their way', async () => {
+    const { server, who, asked, show } = start();
     const phone = new PhoneFolder();
     const annas = await fileOf(ANNA, 1, phone);
     const binas = await fileOf(BINA, 1, phone);
-    let answer = (): void => undefined;
-    const isAnswered = new Promise<void>((resolve) => (answer = resolve));
     const haveArrived = new Promise<void>((resolve) => {
       server.leaving = () => {
+        server.leaving = () => undefined;
         resolve();
-        return isAnswered;
+        return new Promise(() => undefined);
       };
     });
     who.signIn(ANNA);
     void show(annas);
     await haveArrived;
     who.signIn(BINA);
-    void show(binas);
-    await turn();
-    expect(asked).toEqual(['households']);
-    answer();
-    await quiet();
+    await show(binas);
+    // Nobody waits for the answer to Anna's.
     expect(asked).toEqual(['households', 'households', ...FOR_BINA]);
+  });
+
+  it('only while somebody has the app before them, and then as soon as somebody does', async () => {
+    const { who, asked, show, triggers, leave, bringToFront, quiet } = start();
+    leave();
+    who.signIn(ANNA);
+    await show(await fileOf(ANNA, 1));
+    await triggers.inBackground(new AbortController().signal);
+    await quiet();
+    expect(asked).toEqual(['households']);
+    bringToFront();
+    await quiet();
+    expect(asked).toEqual(['households', ...FOR_ANNA]);
   });
 });
 

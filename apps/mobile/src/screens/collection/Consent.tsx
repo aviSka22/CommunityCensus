@@ -1,54 +1,64 @@
 import { AppText } from '@/design-system/base/AppText';
 import { Card } from '@/design-system/components/structure/Card';
-import { useLanguage, type Language, type TextKey } from '@/i18n';
+import { useLanguage, type Language } from '@/i18n';
 import { isRefused } from '@/services/collection';
 
 import { FormPage } from './FormPage';
 import { nextWords, type StepProps } from './StepPage';
 
-/**
- * Who is collecting, why, what is recorded, who will see names, how a record is corrected or
- * erased, and whom to call (Part 9). The wording stands in until the lawyer has seen it (D3).
- */
-const NOTICE: readonly TextKey[] = [
-  'consent.notice_who',
-  'consent.notice_why',
-  'consent.notice_what',
-  'consent.notice_seen',
-  'consent.notice_rights',
-  'consent.notice_phone',
-];
-
-function Notice({ language }: { language: Language }) {
-  return (
-    <Card>
-      {NOTICE.map((words) => (
-        <AppText key={words} words={words} language={language} testID={`notice-${language}`} />
-      ))}
-    </Card>
-  );
+interface NoticeProps {
+  /** One sentence on each line. */
+  readonly text: string;
+  readonly language: Language;
 }
+const Notice = ({ text, language }: NoticeProps) => (
+  <Card>
+    {text.split('\n').map((line) => (
+      <AppText
+        key={line}
+        words={{ text: line }}
+        language={language}
+        testID={`notice-${language}`}
+      />
+    ))}
+  </Card>
+);
 
-/** Read aloud in Kannada, so the Kannada stands first in both languages of the app. */
+/**
+ * The notice of the version that this household was begun on. The member reads it aloud in Kannada,
+ * so the Kannada stands first in both languages of the app.
+ */
 export function ConsentView(props: StepProps) {
   const { form } = props;
   const language = useLanguage();
-  const isDeclined = isRefused(form);
+  const notice = form.definition?.consent;
+  const count = notice?.count_question ?? '';
   return (
     <FormPage
       {...props}
       title="consent.title"
-      // Whoever does not agree is asked nothing more.
-      asks={({ code }) => !isDeclined || code === form.definition?.consent.count_question}
-      nextWords={isDeclined ? 'consent.end' : nextWords(form)}
+      // Nothing more is asked before the family has agreed to be counted.
+      asks={({ code }) => code === count || form.answers[count] === 'yes'}
+      // After a No the village is asked, also where the page was opened from Review.
+      nextWords={isRefused(form) ? 'common.next' : nextWords(form)}
     >
-      {() => (
-        <>
-          <AppText words="consent.read_aloud" tone="textSecondary" />
-          <Notice language="kn" />
-          {language === 'kn' ? null : <Notice language={language} />}
-        </>
-      )}
+      {() =>
+        notice === undefined ? null : (
+          <>
+            <AppText words="consent.read_aloud" tone="textSecondary" />
+            <Notice text={notice.text.kn} language="kn" />
+            {language === 'kn' ? null : <Notice text={notice.text[language]} language={language} />}
+            <AppText
+              words={{
+                key: 'consent.notice_version',
+                values: { version: String(notice.notice_version) },
+              }}
+              tone="textSecondary"
+              testID="version-of-notice"
+            />
+          </>
+        )
+      }
     </FormPage>
   );
 }

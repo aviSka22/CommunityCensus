@@ -13,6 +13,8 @@ import {
   openStoreOn,
   PHONE,
   PLACE,
+  rowsIn,
+  rowsOf,
   saveAny,
   syntheticHouseholds,
   type SyntheticHousehold,
@@ -35,6 +37,12 @@ describe('a draft', () => {
     await store.putProgress(recordId, { atHome: 'yes', step: 'consent' });
     await store.putProgress(recordId, { consentAt: '2027-03-08T05:40:12Z' });
     await store.putPlace(recordId, PLACE);
+    await store.putLocation(recordId, { rule: 'try', reading: null, state: 'none' });
+    const onlineCheck = {
+      ...{ mobile: '0123456789', counted: true, date: '2027-02-27', day: '2027-03-08' },
+      taluk: { id: PLACE.taluk_id, names: null },
+    };
+    await store.putOnlineCheck(recordId, onlineCheck);
     await store.putAnswer(recordId, null, 'head_name', ' ಎನ್.  ಮಹೇಶ');
     await store.putAnswer(recordId, null, 'income_band', null);
     const first = await store.addPerson(recordId);
@@ -47,11 +55,15 @@ describe('a draft', () => {
     expect(await (await restarted(phone)).listDrafts()).toEqual([
       {
         recordId,
+        baseRev: 0,
         formVersion: 1,
+        position: { page: 'consent', person: second, code: 'birth' },
         step: 'consent',
         atHome: 'yes',
         consentAt: '2027-03-08T05:40:12Z',
         place: PLACE,
+        location: { rule: 'try', reading: null, state: 'none' },
+        onlineCheck,
         answers: { head_name: ' ಎನ್.  ಮಹೇಶ', income_band: null },
         persons: [
           { id: second, answers: { birth: { age: 41 } } },
@@ -106,33 +118,39 @@ describe('a draft', () => {
     }
   });
 
-  it('is erased only while nothing was answered in it', async () => {
+  it('is told of when it comes, and each time that something is written in it', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
-    const { recordId: empty } = await store.createDraft(1, 'meeting');
-    const { recordId: answered } = await store.createDraft(1, 'meeting');
-    const { recordId: peopled } = await store.createDraft(1, 'meeting');
-    await store.putProgress(empty, { atHome: 'no', step: 'consent' });
-    await store.putAnswer(answered, null, 'consent_count', 'yes');
-    await store.addPerson(peopled);
-    expect(await store.eraseEmptyDraft(empty)).toBe(true);
-    expect(await store.eraseEmptyDraft(answered)).toBe(false);
-    expect(await store.eraseEmptyDraft(peopled)).toBe(false);
-    expect((await store.listDrafts()).map((draft) => draft.recordId)).toEqual([peopled, answered]);
+    const changes: Changed[] = [];
+    store.subscribe((what) => changes.push(what));
+    const { recordId } = await store.createDraft(1, 'meeting');
+    expect(changes).toEqual(['drafts']);
+    await store.putAnswer(recordId, null, 'land', 'none');
+    await store.putPlace(recordId, PLACE);
+    expect(changes).toEqual(['drafts', 'drafts', 'drafts']);
   });
 
-  it('of a family that does not agree is erased with every answer, and nothing else is', async () => {
+  it('is erased as an empty one only while nothing at all was given in it', async () => {
     const { store } = await openStoreOn(new PhoneFolder());
-    const { draftId } = await fillIn(store, household);
-    const { recordId: other } = await store.createDraft(1, 'meeting');
-    const { draftId: saved, final } = await fillIn(store, another);
-    await store.save(saved, final);
-    await store.forgetDeclined(draftId);
-    // A record is never in reach of it, nor is an ID that names nothing.
-    await store.forgetDeclined(saved);
-    await store.forgetDeclined('none');
-    expect((await store.listDrafts()).map((draft) => draft.recordId)).toEqual([other]);
-    expect((await store.listRecords()).map(({ id }) => id)).toEqual([saved]);
-    expect(await store.readRevision(saved, 1)).not.toBeNull();
+    const { recordId: empty } = await store.createDraft(1, 'meeting');
+    const given: readonly ((draftId: string) => Promise<unknown>)[] = [
+      (draftId) => store.putProgress(draftId, { atHome: 'no' }),
+      (draftId) => store.putProgress(draftId, { consentAt: '2027-03-08T05:40:12Z' }),
+      (draftId) => store.putPlace(draftId, PLACE),
+      (draftId) => store.putAnswer(draftId, null, 'consent_count', null),
+      (draftId) => store.addPerson(draftId),
+    ];
+    for (const give of given) {
+      const { recordId } = await store.createDraft(1, 'meeting');
+      await give(recordId);
+      const before = await store.getDraft(recordId);
+      expect(await store.eraseEmptyDraft(recordId)).toBe(false);
+      expect(await store.getDraft(recordId)).toEqual(before);
+    }
+    expect(await store.eraseEmptyDraft(empty)).toBe(true);
+    // It is gone, and so it is if it is asked for again.
+    expect(await store.eraseEmptyDraft(empty)).toBe(true);
+    expect(await store.getDraft(empty)).toBeNull();
+    expect(await store.listDrafts()).toHaveLength(given.length);
   });
 
   it('that is not there takes no answer', async () => {
@@ -222,7 +240,7 @@ describe('Save', () => {
     const { draftId, final } = await fillIn(store, household);
     const before = await store.getDraft(draftId);
     const wrong: FinalAnswers[] = [
-      { ...final, answers: { q1: 1.5 } },
+      { ...final, answers: { ...final.answers, q1: 1.5 } },
       { ...final, persons: {} },
       // Somebody whom the draft does not hold would be left out of the record.
       { ...final, persons: { ...final.persons, [draftId]: {} } },
@@ -237,6 +255,33 @@ describe('Save', () => {
     expect(await store.listRecords()).toEqual([]);
     // The next one takes the first number all the same.
     expect((await store.save(draftId, final)).reference).toBe('K7FM-0001');
+  });
+});
+
+describe('Save without the consent of the family', () => {
+  const [AGREES, NOTICE] = ['consent_count', 'notice_version'];
+  const without = (from: object, key: string) =>
+    Object.fromEntries(Object.entries(from).filter(([name]) => name !== key));
+
+  it.each<[string, (final: FinalAnswers) => object]>([
+    ['nobody was asked', ({ answers }) => ({ answers: without(answers, AGREES) })],
+    ['there is no answer', ({ answers }) => ({ answers: { ...answers, [AGREES]: null } })],
+    ['the answer is no', ({ answers }) => ({ answers: { ...answers, [AGREES]: 'no' } })],
+    ['no notice is named', ({ consent }) => ({ consent: without(consent, NOTICE) })],
+    ['the notice has no number', ({ consent }) => ({ consent: { ...consent, [NOTICE]: 0 } })],
+  ])('is refused where %s, and changes nothing', async (_what, change) => {
+    const { store, member } = await openStoreOn(new PhoneFolder());
+    const { draftId, final } = await fillIn(store, household);
+    const everything = async () => [await rowsIn(member, 'draft'), await rowsOf(member)];
+    const before = await everything();
+    const wrong = { ...final, ...change(final) };
+    await expect(store.save(draftId, wrong)).rejects.toEqual(trouble('consent_missing'));
+    expect(await everything()).toEqual(before);
+    // The same form is saved as soon as nothing is missing.
+    const saved = await store.save(draftId, final);
+    expect(saved.reference).toBe('K7FM-0001');
+    // The second of two taps is told of the record, whatever it brings.
+    expect(await store.save(draftId, wrong)).toEqual(saved);
   });
 });
 
@@ -257,6 +302,9 @@ describe('what the next form begins with', () => {
     await saveAny(store);
     expect(await store.lastPlace()).toEqual(PLACE);
     await store.createDraft(1, 'place');
+    expect(await store.lastPlace()).toEqual(PLACE);
+    // It was only opened, and the phone looked for its place. Nobody worked on it.
+    await store.putLocation(early, { rule: 'try', reading: null, state: 'none' });
     expect(await store.lastPlace()).toEqual(PLACE);
     // It is worked on again.
     await store.putProgress(early, { step: 'household' });

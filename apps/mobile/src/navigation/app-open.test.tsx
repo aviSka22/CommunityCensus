@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import { ANNA as MOBILE, Phone, sentCode, signedIn } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { openApp, press, signInOn, type } from '@/dev/whole-app';
+import { loadPages, openApp, press, signInOn, type } from '@/dev/whole-app';
 import { createAppOpen } from '@/services/app-open/app-open';
 import { ANNA } from '@/services/record-store/testing';
 
@@ -11,13 +11,9 @@ const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/
 jest.mock('@/services/auth', () => mockWhole().auth);
 jest.mock('@/services/local-store', () => mockWhole().localStore);
 jest.mock('@/services/collection/app-form', () => mockWhole().appForm);
+jest.mock('@/services/places/app-places', () => mockWhole().appPlaces);
 jest.mock('@/services/sending', () => mockWhole().sending);
 jest.mock('expo-network', () => mockWhole().network);
-jest.mock('@/dev/self-check/toolchain/phone-parts', () => ({ phoneParts: {} }));
-jest.mock('@/dev/self-check/toolchain/checks', () => ({
-  ...jest.requireActual<object>('@/dev/self-check/toolchain/checks'),
-  runToolchainChecks: () => Promise.resolve([]),
-}));
 
 /** On a phone that is slow to count, Home stands for a while without its figure. */
 let mockIsSlow = false;
@@ -36,13 +32,12 @@ jest.mock('@/services/entries', () => {
   };
 });
 
-let mockOpen: ReturnType<typeof createAppOpen> = createAppOpen({
-  sinceStart: () => null,
-  kept: { read: () => '', write: () => undefined },
-});
+let mockOpen: ReturnType<typeof createAppOpen>;
 jest.mock('@/services/app-open', () => ({
   appOpen: { drawn: () => mockOpen.drawn(), passOver: () => mockOpen.passOver() },
 }));
+loadPages('(dev)/gallery/index.tsx');
+
 let kept = '';
 const hasCount = () => screen.queryByText('No families yet') !== null;
 const ON_THIS = { device_id: ANNA };
@@ -55,17 +50,9 @@ beforeEach(async () => {
     sinceStart: () => 1234,
     kept: { read: () => kept, write: (text) => void (kept = text) },
   });
-  jest.spyOn(console, 'info').mockImplementation();
   await act(() => choose({ language: 'en', languageChosen: 'yes' }));
 });
-afterEach(() => jest.restoreAllMocks());
 const wait = () => act(() => jest.advanceTimersByTimeAsync(1000));
-
-// The first app that is opened loads every page. That is not for the first test to wait for.
-beforeAll(async () => {
-  const app = await openApp(new Phone());
-  await app.unmount();
-}, 60_000);
 
 /** Home, with its count: only then has the app opened for a member. */
 async function untilHome() {
@@ -79,7 +66,7 @@ it('is timed when the app opens on Home, and only then', async () => {
   await openApp(phone);
   await untilHome();
   expect(kept).toBe('[1234]');
-  await act(() => router.navigate('/self-check'));
+  await act(() => router.navigate('/gallery'));
   await act(() => router.back());
   await untilHome();
   expect(kept).toBe('[1234]');
@@ -97,8 +84,8 @@ it('is not over before Home says how many families there are', async () => {
 });
 
 it('is not timed when a link opened another page first', async () => {
-  await openApp(await signedInPhone(), '/self-check');
-  await wait();
+  await openApp(await signedInPhone(), '/gallery');
+  expect(screen.queryByTestId('home')).toBeNull();
   await act(() => router.navigate('/'));
   await untilHome();
   expect(kept).toBe('');

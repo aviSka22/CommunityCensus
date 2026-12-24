@@ -1,0 +1,30 @@
+# A preparation of the simulator, which checks nothing about the app. An iPhone may ask at its first
+# link whether it may open the app, over everything else, and a slow one asks late. It is answered
+# here, so that no flow of a check meets it. Nobody is signed in, so the link leads to Welcome. This
+# fails only when neither the question nor Welcome came, within about a minute.
+appId: ${APP_ID}
+---
+- stopApp
+- openLink: '${APP_ID}:///'
+- repeat:
+    while:
+      notVisible:
+        id: 'welcome'
+    times: 7
+    commands:
+      - runFlow:
+          when:
+            visible: 'Open'
+          commands:
+            - tapOn: 'Open'
+            - evalScript: ${output.answered = 'yes'}
+      # Maestro counts every look from the last thing that it did, and this counts as one: without
+      # it only the first round would wait.
+      - waitForAnimationToEnd:
+          timeout: 2000
+- runFlow:
+    when:
+      true: ${output.answered !== 'yes'}
+    commands:
+      - assertVisible:
+          id: 'welcome'

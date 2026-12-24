@@ -98,6 +98,7 @@ const styles = StyleSheet.create({
     borderWidth: shape.border,
     borderRadius: shape.radius,
   },
-  gap: { flex: 1 },
+  /** It has the least width of a key, or it would be narrower than the keys beside it. */
+  gap: { flex: 1, minWidth: size.touchMin },
   erase: { alignItems: 'center' },
 });

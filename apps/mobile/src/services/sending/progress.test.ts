@@ -19,19 +19,35 @@ describe('how the sending goes', () => {
     [last('failed'), 'failed'],
     [last('failed', 20), 'failed'],
     [last('sign_in_needed', 20), 'sign_in_needed'],
+    [last('certificate_date'), 'certificate_date'],
   ])('after %j stopped for %s', (run, stopped) => {
-    expect(progressOf({ sendingFor: null, last: run }, 'anna')).toEqual({
+    expect(progressOf({ sendingFor: null, last: run }, 'anna', null)).toEqual({
       isSending: false,
       stopped,
     });
   });
 
+  it.each<[string, ReturnType<typeof progressOf>['stopped']]>([
+    ['session_expired', 'sign_in_needed'],
+    ['sign_in_required', 'sign_in_needed'],
+    ['no_session', 'sign_in_needed'],
+    // Nothing that this member can do by signing in. The banners of S26 have the words for it.
+    ['member_switched_off', null],
+    ['frozen', null],
+    ['phone_replaced', null],
+    ['phone_lost', null],
+  ])('all are sent on the credential after %s: stopped for %s', (word, stopped) => {
+    const state = { sendingFor: null, last: last('all_sent', 0, 3) };
+    expect(progressOf(state, 'anna', word).stopped).toBe(stopped);
+    expect(progressOf(state, null, word).stopped).toBeNull();
+  });
+
   it('is told of the member who is signed in, and of nobody else', () => {
     const state = { sendingFor: 'anna', last: last('failed') };
-    expect(progressOf(state, 'anna')).toEqual({ isSending: true, stopped: 'failed' });
+    expect(progressOf(state, 'anna', null)).toEqual({ isSending: true, stopped: 'failed' });
     for (const other of ['bina', null]) {
-      expect(progressOf(state, other)).toEqual({ isSending: false, stopped: null });
+      expect(progressOf(state, other, null)).toEqual({ isSending: false, stopped: null });
     }
-    expect(progressOf({ sendingFor: null, last: null }, null).isSending).toBe(false);
+    expect(progressOf({ sendingFor: null, last: null }, null, null).isSending).toBe(false);
   });
 });

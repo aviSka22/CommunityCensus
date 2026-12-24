@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# The sync tests: the app's own store and sender on this machine against the real server, with
-# failures on both sides and between them (docs/stages/S09, tier 1).
+# The sync tests: the app's own store and sync engine on this machine against the real server, with
+# failures on both sides and between them (docs/stages/S09 and S16, tier 1).
 #
 #   tools/fault-injection/run                     on a fresh stack, thrown away at the end, as in CI;
 #                                                 then its nightly copy is restored and compared
 #   tools/fault-injection/run --here [<file>...]  on the stack that is up: everything, or these files
 #
 # For --here: FAULT_SWITCHES_ENABLED=true ops/compose/stack up. It adds synthetic members to that
-# stack. KILL_SEED=<number> makes the kills of an earlier run again.
+# stack. KILL_SEED=<number> makes the kills of an earlier run again, and WALK_SEED=<number> takes the
+# one walk of `random-faults-edits` that failed. REPORT=<file> also writes down which tests passed,
+# for tools/checks/failure-table.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-folder="$(mktemp -d)"
+# In memory where there is such a folder: 500 phones that flush every commit wait for a disk most of
+# their time, and a phone whose app is killed loses nothing by it.
+folder="$(mktemp -d -p /dev/shm 2>/dev/null || mktemp -d)"
 is_ours=
 finish() {
   local result=$?
@@ -33,7 +37,13 @@ else
   ops/compose/stack down
   FAULT_SWITCHES_ENABLED=true ops/compose/stack up
 fi
-[[ $# -gt 0 ]] || set -- tools/fault-injection/suite/*.test.ts
+[[ $# -gt 0 ]] || set -- tools/fault-injection/{generator,suite}/*.test.ts
+reporters=()
+if [[ -n "${REPORT:-}" ]]; then
+  reporters=(--test-reporter=spec --test-reporter-destination=stdout
+    --test-reporter=./tools/fault-injection/runner/results.ts
+    --test-reporter-destination="$REPORT")
+fi
 
 set -a
 # shellcheck source=/dev/null
@@ -43,7 +53,8 @@ set +a
 export TMPDIR="$folder" NODE_COMPILE_CACHE="$folder/compiled"
 ops/compose/stack run \
   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
-  --import ./apps/mobile/src/storage/node/typescript.mjs --test --test-isolation=none "$@"
+  --import ./apps/mobile/src/storage/node/typescript.mjs --test --test-isolation=none \
+  "${reporters[@]}" "$@"
 
 if [[ -n "$is_ours" ]]; then
   # What the phones sent is in the copy: every table, the last ledger entry, its hash and the chain.

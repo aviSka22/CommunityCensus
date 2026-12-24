@@ -4,7 +4,7 @@ Phase 2: Complete collection, offline hardened (master plan Stage 2). Template a
 
 ## Status
 
-**PLANNED.** Planned in full; no implementation exists.
+**IMPLEMENTED.** Built 2026-12-23. 16 of 17 [A] criteria pass. Open: A10, each with its reason under Progress notes.
 
 ## Goal and why it is needed
 
@@ -144,7 +144,7 @@ Reached through them, not direct dependencies: S02 (`config`, the audit writer, 
 
 **`GET /v1/reference/forms`**. Route class `member`. Not audited: it changes nothing and reads no record.
 - Query: `since` (whole number, default 0), `limit` (1 to 10, default from `config`).
-- Answer: `marker`; `has_more`; `test_group` (boolean); `versions`, ordered by `change_seq`, each with `version_no`, `status`, `starts_at`, `definition_hash`, `change_seq`, and `definition_text`, which is null when `since` is at or past the version's `created_seq`.
+- Answer: `marker`; `has_more`; `test_group` (boolean); `versions`, ordered by `change_seq`, each with `version_no`, `status`, `starts_at`, `definition_hash`, `change_seq`, and `definition_text`, always there ([ADR-0057](../decisions/0057-form-definition-format-version-1.md)).
 - Which versions: every `published` and `withdrawn` version; `testing` versions only when the caller's `form_test_group` is true.
 - Errors: 400 `bad_marker`; the session codes of S05; 503 `try_later`. A read needs no repeat key.
 
@@ -256,25 +256,60 @@ No release screen changes. The self-check screen in test builds gains one line. 
 
 ## Progress notes
 
-- [ ] 1 Format schema and decision record
-- [ ] 2 Form version 1 file
-- [ ] 3 Migration and data dictionary
-- [ ] 4 Validator
-- [ ] 5 Publish functions and operator commands
-- [ ] 6 Live guards
-- [ ] 7 Fetch route
-- [ ] 8 Projector check
-- [ ] 9 Phase 1 fixed form registered
-- [ ] 10 Phone definition store and bundled version 1
-- [ ] 11 Fetch at app open
-- [ ] 12 Self-check line
-- [ ] 13 Tests and rules file
+- [x] 1 Format schema and decision record
+- [x] 2 Form version 1 file
+- [x] 3 Migration and data dictionary
+- [x] 4 Validator
+- [x] 5 Publish functions and operator commands
+- [x] 6 Live guards
+- [x] 7 Fetch route
+- [x] 8 Projector check
+- [x] 9 Phase 1 fixed form registered
+- [x] 10 Phone definition store and bundled version 1
+- [x] 11 Fetch at app open
+- [x] 12 Self-check line
+- [x] 13 Tests and rules file
 - [ ] tests written and run; actual results recorded below
 - [ ] each [A] criterion checked and its result recorded
 - [ ] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [ ] documentation updates done; ROADMAP and PROGRESS updated
 
+Results. A<n> counts the [A] criteria from the top. The server's tests are in `server/tests/forms` and run with `uv run --locked pytest`; the phone's are in `apps/mobile/src` and run with `npx jest`. The commit is the one on which the whole gate was run after joining.
+
+- A1 | pass | 23 questions (12 of the household, 11 of a member), 26 placeholders and "Other", notice 1 in both languages; the codes equal S06's | `test_validate.py` | 3bc3322 | none | 2026-12-23
+- A2 | pass | 8 of 8 refused, each with its own code | `test_validate.py` | 3bc3322 | none | 2026-12-23
+- A3 | pass | 36 of 36 attempts refused | `test_form_tables.py` | 3bc3322 | none | 2026-12-23
+- A4 | pass | 47:59 refused, 48:00 accepted; a live server with a shorter lead does not start | `test_publish.py test_live_guards.py` | 3bc3322 | none | 2026-12-23
+- A5 | pass | 3 of 3 kinds in 8 cases | `test_live_guards.py` | 3bc3322 | none | 2026-12-23
+- A6 | pass | Flagged member yes, every other member no, all after publishing, with the start date | `test_routes.py` | 3bc3322 | none | 2026-12-23
+- A7 | pass | On the newest Android: one opening of the app brought version 2 to the phone of the test group alone, and a second one to every phone once it was published; the self-check page names the version. A form that was open kept version 1, and the next began on version 2 | `tools/phone/form-version-flow`, job `android-emulator (newest)` | a24d9e7 | 51365677345 | 2026-12-23
+- A8 | pass | 15 of 15 received and in the register | `run old-form-version`; `tests/sync/test_form_versions.py` | 3bc3322 | none | 2026-12-23
+- A9 | pass | Missing and unknown: stored, signed, `held(unreadable)`, audit entry written; 0 refused | `run unknown-form-version` | 3bc3322 | none | 2026-12-23
+- A10 | open | 22 of the 23 recorded records are received; one is held on purpose, from a member who was switched off. The kept build of S09 (activity 12) has to be recorded and answered too | `tools/fixtures/replay` | 3bc3322 | none | 2026-12-23
+- A11 | pass | An added question's answer stands under its code; a version 1 record has no such key; asked and unanswered is there and empty | `tests/sync/test_form_versions.py` | 3bc3322 | none | 2026-12-23
+- A12 | pass | A page with a wrong hash is not applied; a kill between two pages leaves the earlier set | `form-engine/definitions/store` | 3bc3322 | none | 2026-12-23
+- A13 | pass | The bytes still say version 1 after version 2 has started | `form-engine/definitions/store` | 3bc3322 | none | 2026-12-23
+- A14 | pass | 9 of 9 cases on the phone; the server refuses to withdraw the last usable version | `form-engine/definitions/select`; `test_publish.py` | 3bc3322 | none | 2026-12-23
+- A15 | pass | `member` in the registry and in the snapshot; good, bad and repeated input tested | `test_routes.py`; `tools/openapi/write-snapshot --check` | 3bc3322 | none | 2026-12-23
+- A16 | pass | 1 entry for each command that changes something, 0 for the same command again, no word of the form in it | `test_commands.py` | 3bc3322 | none | 2026-12-23
+- A17 | pass | The warning is printed and the file loads | `test_validate.py` | 3bc3322 | none | 2026-12-23
+
+Of 27 faults planted in the server's part and 49 in the phone's, the tests catch all.
+
+Engineering choices made here, each open to change:
+
+- The route always sends a version's text, also of a withdrawn one (the text above lets it be null; ADR-0057).
+- `load-base` runs as a second step of a deployment. Live takes a file that is not reviewed only with `--withdrawn`, so version 1 arrives there withdrawn until G1.
+- The review marks are read from `review.json` and `legal-review.json` when a file is loaded, and only ever go from no to yes.
+- The same command again changes nothing; another start date for a published version is refused; a version that has not started can be withdrawn.
+- On the phone version 1 stands from the first day, as published and without a start date. If its place in the database fails, the form comes from the app's own copy.
+- The phone asks once after a member's file has opened, when the first sending run has ended, however it ended (PA-33), and not when the app comes back to the front; S17 has the check-in for that.
+- A status that this build does not know is kept and not used. `bad_marker`, and joining the test group, begin again from 0.
+
+For later stages: **S14** copies the fetch; its list joins `FETCHES` in `services/reference/index.ts`, and the lock must be tested with two unrelated rows. **S17** moves that list into the check-in; a page holds up to five versions, 21 KB each and not compressed, so a first question needs about 28 kbit/s to end within the phone's 30 seconds, and the phone can ask with `limit=1` if field tests show that this is too much. **S29** the release check refuses a bundle with placeholders (G1). **S43** after a restore `form_change_seq` must go on above its old value, or phones miss changes. **S56** labels typed in the app need a source of review marks of their own.
+
 Session log (newest first):
 
+- 2026-12-23: built in a worktree by three agents, joined with S11 and S12 on a trial branch, and reviewed by an agent that wrote none of it. Gate on 3bc3322.
 - 2026-12-22: sign-off review (PA-52): a form file needs a passing screenshot-matrix run before publishing.
 - 2026-12-21, planning session, no code: desktop-foundation review (PA-43): the placeholder notice names the desk purposes. (A district question and analysis groups added earlier the same day were removed again at the owner's request; groups live with the desktop, PA-42.)

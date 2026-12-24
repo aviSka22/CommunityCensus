@@ -1,9 +1,15 @@
 import type { KeyStore } from '@/storage/ports';
 
-/** The tokens of a session. */
+/** The tokens of a session. What an entry of an earlier build does not hold is not known. */
 export interface SessionEntry {
   readonly accessToken: string;
   readonly refreshToken: string;
+  /** When they came, on the phone's clock, in milliseconds. */
+  readonly givenAt?: number;
+  /** For how long the access token was given. */
+  readonly lastsSeconds?: number;
+  /** The server's time in the same answer. */
+  readonly serverTime?: string;
 }
 
 /** What the server calls this phone, and the number that the member signed in with. */

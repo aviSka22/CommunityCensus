@@ -22,6 +22,7 @@ describe('an answer is held as a record holds it', () => {
     ['q003', '', null],
     ['q004', '  ಎರಡು   ಪದ ', 'ಎರಡು ಪದ'],
     ['q004', '   ', null],
+    ['q004', 'ಮನೆ ೧೨', 'ಮನೆ ೧೨'],
     ['head_name', ' K.  Raju ', 'K. Raju'],
     ['mobile', '೦೧೨೩೪೫೬೭೮೯', '0123456789'],
     ['mobile', '', null],
@@ -64,6 +65,9 @@ describe('what cannot stand is named, and kept as it was typed', () => {
     ['birth', { age: 120 }, null],
     ['birth', { birth_date: '1906-03-08' }, 'age_over_120'],
     ['birth', { birth_date: '1906-03-09' }, null],
+    // The date is what the record holds, so the date is what is checked.
+    ['birth', typedBirth({ age: 121, birth_date: '1990-3-5' }), null],
+    ['birth', typedBirth({ age: 12, birth_date: '1906-3-8' }), 'age_over_120'],
   ])('%s: %j is %s', (code, given, wrong) => {
     const found = read(code, given);
     expect(found.wrong).toBe(wrong);

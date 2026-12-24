@@ -17,7 +17,7 @@ import { useCounted, type Counted } from '@/services/entries';
 import { useOffline } from '@/services/network-state';
 import { sending, useSending, type Progress } from '@/services/sending';
 
-import { SyncStatus } from './SyncStatus';
+import { Attention, SyncStatus } from './SyncStatus';
 
 export function HomeScreen() {
   const router = useRouter();
@@ -62,15 +62,17 @@ export interface HomeViewProps {
   readonly onSignInAgain: () => void;
 }
 
-/** Two buttons and two lines. S18 gives Home its profile row, its counts and the tabs. */
+const NOTHING = { all: 0, waiting: 0, stuck: 0 };
+
+/** Two buttons and up to three lines. S18 gives Home its profile row, its counts and the tabs. */
 export function HomeView(props: HomeViewProps) {
   const { counted, progress, isDeclined, offline } = props;
   const { onAdd, onReadAgain, onSync, onSignInAgain } = props;
-  const { all, waiting } = counted.state === 'ready' ? counted : { all: 0, waiting: 0 };
+  const { all, waiting, stuck } = counted.state === 'ready' ? counted : NOTHING;
   const isNone = counted.state === 'ready' && all === 0;
   return (
     <ScreenStates
-      // What was not stored is said also where there is no family yet.
+      // What was noted is said also where there is no family yet.
       state={isNone && !isDeclined ? 'empty' : counted.state}
       empty={{ words: 'home.none' }}
       error={{ what: 'home.unread', keptSafe: 'home.unread_safe', onRetry: onReadAgain }}
@@ -104,7 +106,7 @@ export function HomeView(props: HomeViewProps) {
       testID="home"
     >
       {isDeclined ? (
-        <ShortNotice kind="information" words="home.nothing_stored" testID="nothing-stored" />
+        <ShortNotice kind="success" words="declined.noted" testID="nothing-stored" />
       ) : null}
       <AppText
         words={isNone ? 'home.none' : { key: 'home.on_this_phone', count: all }}
@@ -120,6 +122,7 @@ export function HomeView(props: HomeViewProps) {
           onSignInAgain={onSignInAgain}
         />
       )}
+      {stuck === 0 ? null : <Attention count={stuck} />}
     </ScreenStates>
   );
 }

@@ -1,0 +1,113 @@
+import type { Transaction } from '@/storage/database';
+
+import { countDeclined, tallyIn } from './declined-tally';
+import { draftIn, eraseEveryWord, WITH_POSITION } from './draft-rows';
+import { eraseKey } from './household-keys';
+import type { StoreTools } from './tools';
+import { RecordStoreError } from './trouble';
+import type { Declined, Draft } from './types';
+
+/**
+ * Every way out of a draft but Save. A person asks for each, unless nothing was ever given in it:
+ * no timer, no clean-up and no sign-out touches one.
+ */
+export interface Erasing {
+  /**
+   * The family does not agree to be counted, and the member has confirmed the village: one more is
+   * counted there, and nothing about the family stays. Both, or neither. Doing it again counts
+   * nobody twice. Refused with `has_saved_revision` for a household that was saved.
+   */
+  decline(draftId: string, villageId: string): Promise<void>;
+  /** By village, for the check-in. No screen shows it. */
+  declinedTally(): Promise<readonly Declined[]>;
+  /**
+   * The member gives up their own unfinished form, after a dialog that names the family. Refused
+   * with `has_saved_revision` for a household that was saved: that is never discarded.
+   */
+  discardDraft(draftId: string): Promise<void>;
+  /**
+   * The member gives up a change of a household that is saved: the draft goes, and the household
+   * stays as it was, with every revision. Refused with `not_saved` for one that was never saved.
+   */
+  discardChangeDraft(recordId: string): Promise<void>;
+  /** Only a draft in which nothing was ever given. Says whether it is gone. */
+  eraseEmptyDraft(draftId: string): Promise<boolean>;
+}
+
+const isUntouched = ({ baseRev, answers, persons, atHome, place, consentAt }: Draft): boolean =>
+  baseRev === 0 &&
+  Object.keys(answers).length === 0 &&
+  persons.length === 0 &&
+  atHome === null &&
+  place === null &&
+  consentAt === null;
+
+export function createErasing({ member, now, write, tell }: StoreTools): Erasing {
+  /** A file that could not be changed yet holds no count. The family's wish does not wait for it. */
+  const canCount = member.structure >= WITH_POSITION;
+
+  /** The draft of a household that was never saved, or null where there is none any more. */
+  async function unsavedIn(transaction: Transaction, draftId: string): Promise<Draft | null> {
+    const draft = await draftIn(transaction, draftId);
+    const records = await transaction.all('SELECT id FROM record WHERE id = ?', draftId);
+    if (records.length > 0 || (draft !== null && draft.baseRev > 0)) {
+      throw new RecordStoreError('has_saved_revision');
+    }
+    return draft;
+  }
+
+  /** What the family said, and its name and number among those that others are compared with. */
+  async function eraseIn(transaction: Transaction, draftId: string): Promise<void> {
+    await eraseEveryWord(transaction, draftId);
+    await eraseKey(transaction, member.structure, draftId);
+  }
+
+  /** `work` says whether it removed a draft. Then no word of it is left in any file either. */
+  async function erasing(work: (transaction: Transaction) => Promise<boolean>): Promise<void> {
+    if (!(await write(work))) return;
+    // Before anybody is told: whoever fails then must not keep the words in the log.
+    await member.database.emptyLog();
+    tell('drafts');
+  }
+
+  return {
+    decline: (draftId, villageId) =>
+      erasing(async (transaction) => {
+        if ((await unsavedIn(transaction, draftId)) === null) return false;
+        if (canCount) await countDeclined(transaction, villageId, now());
+        await eraseIn(transaction, draftId);
+        return true;
+      }),
+    declinedTally: async () => (canCount ? tallyIn(member.database) : []),
+    discardDraft: (draftId) =>
+      erasing(async (transaction) => {
+        if ((await unsavedIn(transaction, draftId)) === null) return false;
+        await eraseIn(transaction, draftId);
+        return true;
+      }),
+    async discardChangeDraft(recordId) {
+      await erasing(async (transaction) => {
+        const draft = await draftIn(transaction, recordId);
+        if (draft === null) return false;
+        const records = await transaction.all('SELECT id FROM record WHERE id = ?', recordId);
+        if (records.length === 0 || draft.baseRev === 0) throw new RecordStoreError('not_saved');
+        // What it is compared by stays: that is what its record says.
+        await eraseEveryWord(transaction, recordId);
+        return true;
+      });
+      // The change held its household back, and nothing else would start its sending.
+      tell('saved');
+    },
+    async eraseEmptyDraft(draftId) {
+      let isGone = true;
+      await erasing(async (transaction) => {
+        const draft = await draftIn(transaction, draftId);
+        isGone = draft === null || isUntouched(draft);
+        if (draft === null || !isGone) return false;
+        await eraseIn(transaction, draftId);
+        return true;
+      });
+      return isGone;
+    },
+  };
+}

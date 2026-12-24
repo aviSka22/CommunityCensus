@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { act, screen } from '@testing-library/react-native';
 
+import { withLineEnds } from '@/design-system/base/line-ends';
+import { ForcedStateContext } from '@/design-system/states/forced-state';
 import { translate, type Language, type Words } from '@/i18n';
 
 import { nameOf } from '../../../e2e/screens/cells';
@@ -22,6 +24,7 @@ jest.mock('@/design-system/probe/boxes', () => ({
   isAstray: () => false,
   isClipped: () => false,
   isSmall: () => false,
+  pointsBelow: () => 0,
 }));
 
 const mockKeys = new Set<string>();
@@ -77,7 +80,8 @@ describe('the page list', () => {
       const capture: Capture = { screen: name, state, fixture, ...CELL };
       await renderIn({ language: 'en', theme: 'dark' }, <CaptureScreen capture={capture} />);
       await act(() => jest.advanceTimersByTimeAsync(1000));
-      expect(screen.getByTestId('probe-page')).toHaveTextContent(captureName(capture, 1));
+      const drawn = withLineEnds(captureName(capture, 1));
+      expect(screen.getByTestId('probe-page')).toHaveTextContent(drawn);
       expect(screen.getByTestId('probe-missing')).toHaveTextContent('0');
       expect(translate.missing.size).toBe(0);
       expect(mockKeys.size).toBeGreaterThan(0);
@@ -85,12 +89,26 @@ describe('the page list', () => {
       // The tall pictures show a page to its end; the other states are taken on the usual phone.
       const cell = { language: 'kn', theme: 'light', phoneScale: 1 } as const;
       const picture =
-        state === 'ready'
+        state === page.states[0]
           ? `look/${nameOf({ page, state, ...cell, textSize: 'normal' })}`
           : `phone/${nameOf({ page, state, ...cell, textSize: 'extraLarge' })}`;
       shownIn[`${picture}.png`] = [...mockKeys].sort();
     },
   );
+});
+
+it('a page in trouble says what is its own, and not what stands on another page (S15)', async () => {
+  const [page] = FIXED.filter(
+    ({ screen: name, states }) => name === 'possible-duplicate' && states.includes('error'),
+  );
+  const Page = SCREENS['possible-duplicate']!;
+  await renderIn(
+    {},
+    <ForcedStateContext value="error">
+      <Page fixture={`${page?.fixture}`} />
+    </ForcedStateContext>,
+  );
+  expect(mockKeys).toContain('duplicate.unread');
 });
 
 describe('the address of a page', () => {

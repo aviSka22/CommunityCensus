@@ -1,0 +1,10 @@
+# From an app as it is after a first install to the code that is asked for MOBILE. One run of
+# Maestro, because each start of it takes a minute or more on GitHub's Mac.
+appId: ${APP_ID}
+---
+- runFlow: server-answers.yaml
+- runFlow: ../sync/fresh.yaml
+- runFlow:
+    file: ask-for-code.yaml
+    env:
+      MOBILE: ${MOBILE}

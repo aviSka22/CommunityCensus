@@ -102,6 +102,9 @@ _ACTIONS = (
         "ledger.epoch_raised",
         {"ledger_epoch": Kind.NUMBER, "floor": Kind.NUMBER, "put_back": Kind.NUMBER},
     ),
+    Action("household.already_counted_checked", {"counted": Kind.FLAG}),
+    # Never the number, nor its hash: the reason says what was wrong.
+    Action("household.already_counted_refused"),
     Action("member.created"),
     Action("member.language_changed", {"from": Kind.CODE, "to": Kind.CODE}),
     Action("ops.used", {"command": Kind.CODE}),
@@ -128,6 +131,18 @@ _ACTIONS = (
             "wrong_submissions": Kind.NUMBER,
             "files": Kind.NUMBER,
             "checkpoints_ok": Kind.FLAG,
+        },
+    ),
+    Action(
+        "places.list_loaded",
+        {
+            "list_id": Kind.LIST_ID,
+            "version": Kind.NUMBER,
+            "added": Kind.NUMBER,
+            "changed": Kind.NUMBER,
+            "retired": Kind.NUMBER,
+            "aliases_added": Kind.NUMBER,
+            "aliases_retired": Kind.NUMBER,
         },
     ),
     Action(

@@ -13,6 +13,17 @@ export class KeyStoreSilent extends Error {
   }
 }
 
+/** The key store answers at once or not at all. Sending waits no longer for it. */
+export const KEY_STORE_LIMIT_MS = 10_000;
+
+/** For sending alone, which must not stand still for a key store that never answers. */
+export function inTime<T>(answer: Promise<T>): Promise<T> {
+  return new Promise((done, fail) => {
+    const timer = setTimeout(() => fail(new KeyStoreSilent()), KEY_STORE_LIMIT_MS);
+    void answer.then(done, fail).finally(() => clearTimeout(timer));
+  });
+}
+
 export type Wait = (milliseconds: number) => Promise<void>;
 
 /** The same key store, asked three times before its error counts. */

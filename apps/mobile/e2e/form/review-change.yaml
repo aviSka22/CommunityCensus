@@ -1,0 +1,14 @@
+# From a line of Review to the page PAGE, where its question can be answered again.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'review-${CODE}'
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'review-${CODE}'
+- extendedWaitUntil:
+    visible:
+      id: 'step-${PAGE}'
+    timeout: 10000

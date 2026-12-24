@@ -1,0 +1,34 @@
+# rule-change, seen from the districts that did not change: FAMILY turns out to live in Bilivadi, whose
+# district still has the rule of the state. Save asks nothing, though the phone has found nothing.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: at-review.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: Looking
+- runFlow:
+    file: ../form/review-change.yaml
+    env:
+      CODE: place
+      PAGE: place
+- runFlow:
+    file: ../form/levels.yaml
+    env:
+      DISTRICT: b9c23756-aa65-4dd0-beea-3ce8d4748526 # Bengaluru Urban
+      TALUK: a6508a54-259d-4610-a74d-05b7c5ac3c14 # Bengaluru North
+      TYPED: Bilivadi
+      VILLAGE: bb2d7ce0-c26a-4e24-9e11-adf371ce2cc1
+- runFlow:
+    file: ../form/go-on.yaml
+    env:
+      PAGE: review
+- runFlow:
+    file: ../form/save.yaml
+    env:
+      COUNT: ${COUNT}
+- runFlow:
+    file: says.yaml
+    env:
+      LOCATION: no_reading
+      FLAGS: none

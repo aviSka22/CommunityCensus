@@ -34,16 +34,20 @@ SECRETS = ("access_token", "refresh_token", "upload_credential")
 class App:
     """What an app sends of itself, and what it keeps of the answers."""
 
-    def __init__(self, client: TestClient) -> None:
+    def __init__(self, client: TestClient, install_id: str | None = None) -> None:
         self._client = client
-        self.install_id = str(uuid.uuid4())
+        self.install_id = install_id or str(uuid.uuid4())
         self.kept: dict[str, Any] = {}
 
     def post(self, path: str, body: dict[str, Any], **headers: str) -> dict[str, Any]:
+        content = json.dumps(body).encode()
+        if headers.get("Content-Encoding") == "gzip":
+            content = gzip.compress(content)
         answer = self._client.post(
             f"/v1/{path}",
-            json=body,
+            content=content,
             headers={
+                "Content-Type": "application/json",
                 "X-App-Version": "1.0.0",
                 "X-Platform": "android",
                 "X-Install-Id": self.install_id,
@@ -78,22 +82,20 @@ def client(
         yield test_client
 
 
-@pytest.fixture
-def signed_in(client: TestClient, engine: Engine) -> tuple[App, str]:
-    """An app that signed in and renewed its session, and the code that it used."""
+def sign_in(app: App, mobile: str, client: TestClient, engine: Engine) -> str:
+    """As a new member who has this number. Gives the code that was used."""
     assert isinstance(client.app, FastAPI)
     with acting_as(Actor("technical", label="synthetic.operator")):
-        add_member(engine, MOBILE, "Synthetika Udaharane", "kn")
+        add_member(engine, mobile, "Synthetika Udaharane", "kn")
     settings = client.app.state.settings
-    app = App(client)
-    app.post("signin/otp/request", {"mobile": MOBILE})
-    message = Standin(settings.otp_standin_outbox_dir, settings.identifier_hash_key).newest(MOBILE)
+    app.post("signin/otp/request", {"mobile": mobile})
+    message = Standin(settings.otp_standin_outbox_dir, settings.identifier_hash_key).newest(mobile)
     code = re.search(r"\b[0-9]{6}\b", message or "")
     assert code is not None
     app.post(
         "signin/otp/verify",
         {
-            "mobile": MOBILE,
+            "mobile": mobile,
             "code": code[0],
             "language": "kn",
             "has_upload_credential": False,
@@ -102,7 +104,22 @@ def signed_in(client: TestClient, engine: Engine) -> tuple[App, str]:
             "model": "Synthetic One",
         },
     )
-    return app, code[0]
+    return code[0]
+
+
+@pytest.fixture
+def signed_in(client: TestClient, engine: Engine) -> tuple[App, str]:
+    """An app that signed in, and the code that it used."""
+    app = App(client)
+    return app, sign_in(app, MOBILE, client, engine)
+
+
+def households(app: App, count: int, seed: int) -> list[dict[str, Any]]:
+    """As the member would send them who has signed in on this app."""
+    phone = Phone(
+        uuid.UUID(app.kept["member_id"]), uuid.UUID(app.kept["device_id"]), app.kept["device_code"]
+    )
+    return [record.as_item() for record in format1_records(count, seed, phone)]
 
 
 def kept_in(folder: Path) -> list[dict[str, Any]]:
@@ -157,7 +174,9 @@ def test_a_packed_request_is_kept_unpacked(client: TestClient, folder: Path) -> 
     headers = {"X-App-Version": "1.0.0", "Content-Encoding": "gzip"}
     for sent in (gzip.compress(b'{"refresh_token": "ccr_synthetic"}'), b"no gzip at all"):
         assert client.post("/v1/signin/refresh", content=sent, headers=headers).status_code == 422
-    assert [request["body"] for request in kept_in(folder)] == [{"refresh_token": "[secret]"}]
+    (kept,) = kept_in(folder)
+    assert kept["body"] == {"refresh_token": "[secret]"}
+    assert kept["headers"]["content-encoding"] == "gzip"
 
 
 def test_no_other_server_has_the_recorder(app: FastAPI) -> None:
@@ -182,10 +201,7 @@ def test_records_are_answered_and_stored_as_before(
     """
     load_form(database)
     app, _code = signed_in
-    phone = Phone(
-        uuid.UUID(app.kept["member_id"]), uuid.UUID(app.kept["device_id"]), app.kept["device_code"]
-    )
-    *three, last = (record.as_item() for record in format1_records(4, 9, phone))
+    *three, last = households(app, 4, seed=9)
     run_out = app.post("sync/batch", {"items": three}, Authorization="Bearer cca_run_out")
     assert run_out["error"]["code"] == "sign_in_required"
     app.post("signin/refresh", {"refresh_token": app.kept["refresh_token"]})
@@ -212,6 +228,56 @@ def test_records_are_answered_and_stored_as_before(
     assert replay(folder).failures == [
         f"0005.json: {three[1]['record_id']} is stored with other bytes"
     ]
+
+
+def test_two_members_of_one_phone_are_answered_as_before(
+    signed_in: tuple[App, str],
+    client: TestClient,
+    folder: Path,
+    engine: Engine,
+    database: CensusDatabase,
+) -> None:
+    """The one who is signed in sends on the session, and what the other left goes on theirs. The
+    server turned the first of these away, so only its place says whose it was."""
+    load_form(database)
+    first, _code = signed_in
+    second = App(client, first.install_id)
+    sign_in(second, "0912345679", client, engine)
+    with transaction(engine) as db:
+        db.execute(text("UPDATE member SET state = 'switched_off' WHERE mobile = '0912345679'"))
+    packed = {"Content-Encoding": "gzip"}
+    session = {"Authorization": f"Bearer {second.kept['access_token']}", **packed}
+    refused = second.post("sync/batch", {"items": households(second, 1, seed=9)}, **session)
+    assert refused["error"]["code"] == "member_switched_off"
+    credential = {"X-Upload-Credential": first.kept["upload_credential"], **packed}
+    held = first.post("sync/batch", {"items": households(first, 1, seed=10)}, **credential)
+    assert [item["reason"] for item in held["items"]] == ["no_live_sign_in"]
+
+    kept = kept_in(folder)
+    assert [request["asked_with"] for request in kept[-2:]] == [["session"], ["credential"]]
+    result = replay(folder)
+    assert (result.requests, len(result.records), result.failures) == (6, 1, [])
+
+
+def test_a_session_that_was_over_is_over_in_the_replay(
+    signed_in: tuple[App, str], folder: Path, engine: Engine, database: CensusDatabase
+) -> None:
+    """No renewal helps there, so the phone sends the same at once on the credential."""
+    load_form(database)
+    app, _code = signed_in
+    session = {"Authorization": f"Bearer {app.kept['access_token']}"}
+    credential = {"X-Upload-Credential": app.kept["upload_credential"]}
+    before, after = ({"items": [one]} for one in households(app, 2, seed=11))
+    app.post("sync/batch", before, **session)
+    with transaction(engine) as db:
+        db.execute(text("UPDATE session SET ended_at = now(), end_reason = 'signed_out'"))
+    refused = app.post("sync/batch", after, **session)
+    assert refused["error"]["code"] == "session_expired"
+    held = app.post("sync/batch", after, **credential)
+    assert [item["reason"] for item in held["items"]] == ["no_live_sign_in"]
+
+    result = replay(folder)
+    assert (result.requests, len(result.records), result.failures) == (5, 2, [])
 
 
 def change(file: Path, status: int) -> None:

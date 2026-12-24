@@ -3,8 +3,9 @@ import { ScrollView, View } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { answer, chosen, draw, openForm, press } from '@/dev/form-on-phone';
-import { renderIn, type Cell } from '@/dev/render';
+import { pageMoved, renderIn, type Cell } from '@/dev/render';
 import { familyOf, fillUpTo, HERE, lastSaved, quiet, THERE } from '@/services/collection/testing';
+import { placeOf } from '@/services/places/place';
 
 import { SavedView, type SavedViewProps } from './Saved';
 
@@ -80,10 +81,10 @@ describe('Saved', () => {
     await answer('consent_count', 'yes');
     await answer('consent_contact', 'yes');
     await press('next');
-    expect(screen.getByTestId('village')).toBeOnTheScreen();
+    expect(screen.getByTestId('place-village')).toHaveTextContent(new RegExp(THERE.names.en));
     await act(() => fillUpTo(app, 'review', ONE));
     await press('save');
-    expect((await lastSaved(app.store)).place).toEqual(THERE);
+    expect((await lastSaved(app.store)).place).toEqual(placeOf(THERE));
   });
 
   it('counts one more after each of five saves', async () => {
@@ -98,7 +99,7 @@ describe('Saved', () => {
       expect(await app.store.listRecords()).toHaveLength(count);
       // The next one is filled in without its pages, which other tests look at.
       await screen.unmount();
-      await app.flow.addNext();
+      await app.flow.startNew();
       await fillUpTo(app, 'review', ONE);
       await draw(app);
     }
@@ -131,6 +132,7 @@ describe('Saved', () => {
     const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
     scrollTo.mockClear();
     await drawSaved({ textSize: 'extraLarge', phoneScale }, { offline: true });
+    await pageMoved();
     expect(scrollTo).toHaveBeenCalledTimes(moves);
   });
 });

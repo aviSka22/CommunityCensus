@@ -12,15 +12,22 @@ import { tenDigits } from '@/services/auth/mobile';
 import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
+import { createOnlineCheck } from '@/services/duplicates/online-check';
 import type { LocalStore } from '@/services/local-store/local-store';
+import type { FakeLocation } from '@/services/location/testing';
+import type { HeldPlaces } from '@/services/places/store';
+import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
+import { phoneClock } from '@/services/sync/adapters/clock';
+import { createEngine, type Engine } from '@/services/sync/engine';
 import type { TrustedKeys } from '@/services/sync/keys';
-import { createSender, type Sender } from '@/services/sync/sender';
 import { createTransport } from '@/services/sync/transport';
-import { createTriggers, recordsIn, type Triggers } from '@/services/sync/triggers';
-import { nodeRandom } from '@/storage/node';
+import { createTriggers, type Triggers } from '@/services/sync/triggers';
+import { createDatabaseKeys } from '@/storage/key-manager';
+import { memoryKeys, nodeRandom } from '@/storage/node';
 
 import { ANNA, sentCode, signedIn, type Phone } from './phone';
+import type { MemberFileParts } from './self-check/search';
 
 /** What the app that is open now is made of. */
 export interface Running {
@@ -28,8 +35,12 @@ export interface Running {
   server: Client;
   store: LocalStore;
   collection: Collection;
-  sender: Sender;
+  places: HeldPlaces;
+  location: FakeLocation;
+  engine: Engine;
   sending: Triggers;
+  /** What looks into the members' files beside the store. */
+  memberFiles: MemberFileParts;
 }
 export const running = {} as Running;
 
@@ -64,15 +75,33 @@ export const appForm = {
     return running.collection;
   },
 };
+/** In place of `services/places/app-places`. */
+export const appPlaces = {
+  get places() {
+    return running.places;
+  },
+};
 export const sending = {
   get sending() {
     return running.sending;
   },
-  get sender() {
-    return running.sender;
+  get engine() {
+    return running.engine;
   },
-  lastRun: () => running.sender.state().last,
-  useSending: () => progressOf(useFollowed(running.sender), useFollowed(running.auth).memberId),
+  lastRun: () => running.engine.state().last,
+  useSending() {
+    const { subscribe, status } = running.engine;
+    const { memberId } = useFollowed(running.auth);
+    const { sessionOver } = useFollowed({ subscribe, state: status });
+    return progressOf(useFollowed(running.engine), memberId, sessionOver);
+  },
+};
+/** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
+export const phoneParts = {
+  phoneParts: {},
+  get memberFileParts() {
+    return running.memberFiles;
+  },
 };
 type Hear = (state: { readonly isConnected: boolean }) => void;
 const hearing = new Set<Hear>();
@@ -92,9 +121,11 @@ export const connect = (isConnected: boolean) =>
     hearing.forEach((hear) => hear({ isConnected }));
   });
 
-const front = new Set<() => void>();
+const front = new Set<(isInFront: boolean) => void>();
+/** Something else is before the app now. */
+export const leaveApp = () => act(() => front.forEach((listener) => listener(false)));
 /** The app was behind another one. */
-export const bringToFront = () => act(() => front.forEach((listener) => listener()));
+export const bringToFront = () => act(() => front.forEach((listener) => listener(true)));
 
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
@@ -103,12 +134,16 @@ let step: Promise<unknown> = Promise.resolve();
  * A test that ran over its time goes on beside the next one, which has another app on the screen.
  * It stops at its next step, and the next test waits for the one that it was in.
  */
-function take<Done>(act: () => Promise<Done>): Promise<Done> {
+export function take<Done>(act: () => Promise<Done>): Promise<Done> {
   if (expect.getState().currentTestName !== test) throw new Error('This test is over.');
   const taken = act();
   step = taken.catch(() => undefined);
   return taken;
 }
+
+let list: string | undefined;
+/** The file of places in the app of every phone: a small one, made once for a test file. */
+export const listOfApp = (): string => (list ??= carriedList());
 
 /** Puts the parts of the app together on this phone. `renderRouter` then draws it. */
 export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
@@ -116,31 +151,57 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   hasNetwork = true;
   running.auth = phone.start();
   running.store = phone.startStore(running.auth);
+  running.places = startPlaces(phone.disk, listOfApp());
+  running.location = phone.location.startAnew();
+  const { server } = phone;
+  const clock = { now: () => new Date() };
   running.collection = createCollection({
     records: () => running.store.records(),
     forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
-    clock: { now: () => new Date() },
+    clock,
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
-    lookups: {},
+    places: running.places,
+    recentPlaces: () => running.store.recentPlaces(),
+    location: running.location,
+    askOnline: createOnlineCheck({
+      ...{ server, isOffline: () => Promise.resolve(!hasNetwork) },
+      ...{ open: running.store, clock, random: nodeRandom },
+    }),
   });
   running.store.subscribe(running.collection.followMember);
-  const { server } = phone;
   running.server = server;
-  running.sender = createSender({
-    recordsOf: recordsIn(running.store),
+  running.engine = createEngine({
+    open: running.store,
     transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
     keys,
+    clock: phoneClock,
+    chance: Math.random,
+    serverTime: running.auth.serverTime,
   });
   running.sending = createTriggers({
-    sender: running.sender,
+    engine: running.engine,
     open: running.store,
-    onFront(listener) {
-      front.add(listener);
-      return () => void front.delete(listener);
+    front: {
+      isInFront: () => true,
+      onChange(listener) {
+        front.add(listener);
+        return () => void front.delete(listener);
+      },
+    },
+    onNetwork(listener) {
+      const hear: Hear = ({ isConnected }) => {
+        if (isConnected) listener();
+      };
+      hearing.add(hear);
+      return () => void hearing.delete(hear);
     },
   });
+  running.memberFiles = {
+    storage: phone.disk.parts().storage,
+    keys: createDatabaseKeys(memoryKeys(phone.keys), nodeRandom),
+  };
   return running;
 }
 

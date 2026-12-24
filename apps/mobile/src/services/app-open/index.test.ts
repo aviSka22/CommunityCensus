@@ -1,3 +1,5 @@
+import { AppState } from 'react-native';
+
 import type * as AppOpenModule from './index';
 
 const mockSince = jest.fn(() => 1234);
@@ -21,6 +23,20 @@ it('times nothing and keeps nothing in the app as members have it', () => {
   members.drawn();
   expect(members.taken()).toEqual([]);
   expect(mockSince).not.toHaveBeenCalled();
+});
+
+it('times no start that the phone made in the background, where Home stands before nobody', () => {
+  const app = start('preview');
+  const before = app.taken();
+  mockSince.mockClear();
+  const { currentState } = AppState;
+  Object.assign(AppState, { currentState: 'background' });
+  app.drawn();
+  Object.assign(AppState, { currentState });
+  // Whoever opens it later finds it running.
+  app.drawn();
+  expect(mockSince).not.toHaveBeenCalled();
+  expect(app.taken()).toEqual(before);
 });
 
 it.each(['development', 'preview'])('keeps the time of a %s build', (variant) => {

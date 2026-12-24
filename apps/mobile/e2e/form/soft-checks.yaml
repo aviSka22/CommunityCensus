@@ -1,0 +1,25 @@
+# What may be right but is worth a second look comes as one sheet, and one tap passes it all.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'soft-checks'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'soft-family_over_15'
+- scrollUntilVisible:
+    element:
+      id: 'soft-head_under_18'
+- scrollUntilVisible:
+    element:
+      id: 'soft-same_name_twice'
+- takeScreenshot: 'soft-checks'
+- tapOn:
+    id: 'continue-anyway'
+- extendedWaitUntil:
+    visible:
+      id: 'step-respondent'
+    timeout: 10000

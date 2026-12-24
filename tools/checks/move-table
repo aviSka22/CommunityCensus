@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Fail when the phone allows other moves of a household than the protocol does.
+
+    tools/checks/move-table
+
+Compares the table "Allowed moves" of docs/architecture/sync-protocol.md, section 3, with the list
+in apps/mobile/src/services/record-store/moves.ts, which `applyMove` goes by.
+"""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.checks.move_table import problems
+
+PROTOCOL = ROOT / "docs/architecture/sync-protocol.md"
+MOVES = ROOT / "apps/mobile/src/services/record-store/moves.ts"
+
+
+def main() -> None:
+    if sys.argv[1:]:
+        sys.exit(__doc__)
+    found = problems(PROTOCOL.read_text("utf-8"), MOVES.read_text("utf-8"))
+    for problem in found:
+        print(problem, file=sys.stderr)
+    if found:
+        sys.exit(1)
+    print("the phone allows the moves of the protocol, and no other")
+
+
+if __name__ == "__main__":
+    main()

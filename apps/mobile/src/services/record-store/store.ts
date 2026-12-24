@@ -1,14 +1,17 @@
+import type { SendableFile } from '@/storage/lending';
 import type { OpenMember } from '@/storage/member-files';
-import { StorageError, type Clock, type Random } from '@/storage/ports';
+import type { Clock, Random } from '@/storage/ports';
 
+import { createChanging, type Changing } from './change';
+import { createErasing, type Erasing } from './draft-erase';
 import { createDrafts, type Drafts } from './drafts';
+import { createMatching, keyWhatWasHere, type Matching } from './household-keys';
+import { inFlightIn } from './in-flight';
 import { createRecords, type Records } from './records';
 import { createSaving, type Saving, type SavingParts } from './save';
 import { createSending, type Sending } from './sending';
-import { NotRecordable } from './serialise';
 import { openStatus, type Status } from './status';
-import type { Changed, StoreTools } from './tools';
-import { RecordStoreError } from './trouble';
+import { createTools, type Changed } from './tools';
 
 export type { Changed } from './tools';
 export { RecordStoreError, type RecordStoreTrouble } from './trouble';
@@ -19,7 +22,7 @@ export interface RecordStoreParts extends SavingParts {
   readonly random: Random;
 }
 
-export interface RecordStore extends Drafts, Saving, Records, Status {
+export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records, Matching, Status {
   /** Whose households these are. */
   readonly memberId: string;
   /** For the sender, and for nobody else. */
@@ -32,32 +35,45 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
   const { member, memberId, device, clock, random, sha256 } = parts;
   const { database } = member;
   const listeners = new Set<(what: Changed) => void>();
-  const tools: StoreTools = {
-    member,
-    now: () => `${clock.now().toISOString().slice(0, 19)}Z`,
-    async write(work) {
-      try {
-        return await database.write(work);
-      } catch (error) {
-        if (error instanceof NotRecordable) throw new RecordStoreError('not_recordable');
-        if (!(error instanceof StorageError)) throw error;
-        throw new RecordStoreError(error.trouble === 'full' ? 'storage_full' : 'storage_failed');
-      }
-    },
-    tell: (what) => listeners.forEach((listener) => listener(what)),
-  };
+  const tools = createTools(member, clock, (what) =>
+    listeners.forEach((listener) => listener(what)),
+  );
+  const inFlight = inFlightIn(database);
   const status = await openStatus(tools, device.code);
+  // The app may have been ended right after a family's draft was erased.
+  await database.emptyLog();
+  await keyWhatWasHere(tools);
 
   return {
     memberId,
     ...createDrafts(tools, random),
+    ...createErasing(tools),
     ...createSaving(tools, parts),
+    ...createChanging(tools, inFlight, sha256),
     ...createRecords(database, sha256),
+    ...createMatching(tools),
     ...status,
-    sending: createSending(tools),
+    sending: createSending(tools, inFlight, sha256),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
   };
+}
+
+/**
+ * The households of a file in which nobody is at work, only to be sent (PA-47). Nothing else can be
+ * read of them, and nobody is told of them. `isKept`: the file was set aside.
+ */
+export function openToBeSent({
+  member,
+  isKept,
+  clock,
+  sha256,
+}: Pick<RecordStoreParts, 'clock' | 'sha256'> & {
+  readonly member: SendableFile;
+  readonly isKept: boolean;
+}): Sending {
+  const tools = createTools(member, clock, () => undefined);
+  return createSending(tools, inFlightIn(member.database), sha256, isKept);
 }

@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+type State = 'ready' | 'loading' | 'empty' | 'error' | 'offline' | 'too_old';
+
 /**
  * The pages of the screenshot matrix (PA-52). A stage that adds a screen adds its lines here and
  * the screen itself in `src/dev/capture/screens.tsx`; the harness stays as it is.
@@ -10,13 +12,16 @@ import path from 'node:path';
 export interface Page {
   readonly screen: string;
   /**
-   * `ready` is taken in all 16 cells; every other state in Kannada, Light, Extra large, and
-   * `offline` on the small phone at 200 percent too.
+   * The first is what the page is there for. That need not be its content: some are there for what
+   * went wrong. It is taken in all 16 cells, and the session looks at it. Every other one is taken
+   * in Kannada, Light, Extra large, and `offline` on the small phone at 200 percent too.
    */
-  readonly states: readonly ('ready' | 'loading' | 'empty' | 'error' | 'offline' | 'too_old')[];
+  readonly states: readonly [State, ...State[]];
   readonly fixture: string;
   /** A leaders' screen is also taken on the small phone, Extra large, Kannada. */
   readonly leaders: boolean;
+  /** One that a stage names is taken there and on the tablet, in both languages. */
+  readonly everywhere?: true;
   /** What the probe must count where faults were planted to prove it. Every other page has none. */
   readonly planted?: readonly number[];
 }
@@ -32,8 +37,13 @@ const galleryPage = (page: string): Page => ({
  * The app's own screens. A refused act stands beside its field on the ready screen, so it is a
  * fixture and is taken in all 16 cells too.
  */
-const ownPages = (pages: readonly (readonly [string, Page['states'], string])[]): Page[] =>
-  pages.map(([screen, states, fixture]) => ({ screen, states, fixture, leaders: false }));
+const ownPages = (
+  pages: readonly (readonly [string, Page['states'], string, mark?: 'everywhere'])[],
+): Page[] =>
+  pages.map(([screen, states, fixture, mark]) => ({
+    ...{ screen, states, fixture, leaders: false },
+    ...(mark === undefined ? {} : { [mark]: true }),
+  }));
 
 /** The Form preview with one page of a form: a step of it, or all its lists (S11). */
 const formPage = (fixture: string, more: Partial<Page> = {}): Page => ({
@@ -115,33 +125,69 @@ export const PAGES: readonly Page[] = [
     ['otp', ['ready'], 'refused'],
     ['not-invited', ['ready'], 'default'],
     // Home and the form (S07, S12). The fixture of an error says what went wrong.
-    ['home', ['ready', 'loading', 'error', 'offline'], 'many'],
+    ['home', ['ready', 'loading', 'offline'], 'many'],
+    ['home', ['error'], 'many'],
     ['home', ['ready'], 'one'],
     ['home', ['empty'], 'none'],
-    ['home', ['ready'], 'declined'],
+    ['home', ['ready'], 'declined', 'everywhere'],
     // How the sending goes (S09).
     ['home', ['ready'], 'sending'],
     ['home', ['ready'], 'sent'],
     ['home', ['ready'], 'failed'],
+    ['home', ['ready'], 'check-date'],
     ['home', ['ready'], 'sign-in'],
+    ['home', ['ready'], 'attention'],
     ['low-space', ['ready'], 'default'],
     ['meeting', ['ready', 'offline'], 'new'],
     ['meeting', ['ready'], 'missing'],
     ['meeting', ['error'], 'not-started'],
-    ['consent', ['ready', 'loading', 'offline'], 'new'],
+    ['consent', ['ready', 'loading', 'offline'], 'new', 'everywhere'],
     ['consent', ['ready'], 'missing'],
+    ['consent', ['ready'], 'agreed'],
     ['consent', ['ready'], 'declined'],
-    ['consent', ['error'], 'not-started'],
-    ['consent', ['error'], 'not-erased'],
+    ['consent', ['error'], 'not-kept'],
+    // A family that declines, and the unfinished households (S13).
+    ['declined', ['ready', 'loading', 'offline'], 'remembered', 'everywhere'],
+    ['declined', ['ready'], 'new', 'everywhere'],
+    ['declined', ['error'], 'not-noted'],
+    // The list of places could not be read (S14).
+    ['declined', ['error'], 'not-opened'],
+    ['drafts', ['ready', 'loading', 'offline'], 'many', 'everywhere'],
+    ['drafts', ['ready'], 'discard', 'everywhere'],
+    ['drafts', ['ready'], 'discard-nameless', 'everywhere'],
+    ['drafts', ['error'], 'unread'],
+    ['drafts', ['error'], 'not-discarded'],
     ['place', ['ready', 'loading', 'offline'], 'new'],
     ['place', ['ready'], 'missing'],
     ['place', ['ready'], 'remembered'],
+    ['place', ['ready'], 'gone'],
     ['place', ['error'], 'not-kept'],
+    ['place', ['error'], 'not-opened'],
+    // The list that opens from a row (S14). `taluk` has found more than it shows.
+    ['place-picker', ['ready', 'loading'], 'village'],
+    ['place-picker', ['empty'], 'village'],
+    ['place-picker', ['error'], 'village'],
+    ['place-picker', ['ready'], 'taluk'],
+    // Why the app asks for the location, and how it stands with it (S15).
+    ['why-location', ['ready'], 'default'],
+    ['location-status', ['ready', 'loading', 'offline'], 'try'],
+    ['location-status', ['empty'], 'try'],
+    ['location-status', ['error'], 'try'],
+    ['location-status', ['empty'], 'elsewhere'],
+    ['location-status', ['ready'], 'refused'],
+    ['location-status', ['ready'], 'why-none'],
+    ['location-status', ['ready'], 'why-refused'],
     ['household', ['ready', 'loading', 'offline'], 'new'],
     ['household', ['ready'], 'missing'],
     ['household', ['ready'], 'wrong'],
     ['household', ['ready'], 'changing'],
     ['household', ['error'], 'not-kept'],
+    ['household', ['error'], 'answer-full'],
+    // What stands between Next and the people where the family may be counted already (S15).
+    ['possible-duplicate', ['ready', 'loading', 'offline'], 'one'],
+    ['possible-duplicate', ['ready'], 'most'],
+    ['possible-duplicate', ['ready'], 'counted'],
+    ['possible-duplicate', ['error'], 'unsearched'],
     ['added', ['ready', 'loading', 'offline'], 'default'],
     ['added', ['error'], 'not-kept'],
     ['members', ['ready', 'loading', 'offline'], 'first'],

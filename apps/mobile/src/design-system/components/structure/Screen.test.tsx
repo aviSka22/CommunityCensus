@@ -1,10 +1,20 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, ScrollView, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  DeviceEventEmitter,
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ViewProps,
+} from 'react-native';
 
-import { renderIn } from '@/dev/render';
+import { pageMoved, renderIn } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
+import { MainButton } from '../actions/buttons';
+import { TextField } from '../entry/TextField';
 import { OfflineStrip } from '../../states/OfflineStrip';
 import { space } from '../../tokens';
 
@@ -17,6 +27,61 @@ function scrollerOf(testID: string) {
   while (around !== null && around.type !== 'RCTScrollView') around = around.parent;
   return around;
 }
+
+/** What the phone says when its keyboard has come or gone. */
+const keyboard = (isOpen: boolean) =>
+  act(() => {
+    DeviceEventEmitter.emit(isOpen ? 'keyboardDidShow' : 'keyboardDidHide', {
+      endCoordinates: { screenX: 0, screenY: isOpen ? 300 : 568, width: 320, height: 268 },
+    });
+  });
+
+/** The gaps under an element, from its own place out to the edge of the page. */
+function gapsUnder(testID: string): number[] {
+  const gaps: number[] = [];
+  for (let around = screen.getByTestId(testID).parent; around !== null; around = around.parent) {
+    const { paddingBottom, paddingVertical } = StyleSheet.flatten(around.props['style'] ?? {});
+    gaps.push(paddingBottom ?? paddingVertical ?? 0);
+  }
+  return gaps.filter((gap) => gap > 0);
+}
+
+describe('Next', () => {
+  // Where the line of the phone for its gestures is: see SMALL_PHONE.
+  const EDGE = { paddingBottom: 16 };
+  const page = (tabs?: ReactNode) => (
+    <Screen
+      action={<MainButton words="common.next" onPress={jest.fn()} testID="next" />}
+      tabs={tabs}
+      testID="screen"
+    >
+      <AppText words="gallery.short" />
+    </Screen>
+  );
+
+  it('stands above the line of the phone at its edge', async () => {
+    await renderIn({}, page());
+    expect(screen.getByTestId('screen').children.at(-1)).toHaveStyle(EDGE);
+    await renderIn({}, page(<AppText words="gallery.short" testID="tabs" />));
+    expect(screen.getByTestId('tabs').parent).toHaveStyle(EDGE);
+    expect(screen.getByTestId('screen').children.at(-1)).toBe(screen.getByTestId('tabs').parent);
+  });
+
+  it('stands right above the open keyboard, which covers that line', async () => {
+    await renderIn({}, page());
+    // Nothing is laid out in a test, so what makes way for the keyboard is told where it stands.
+    let around = screen.getByTestId('next').parent;
+    while (around?.parent !== screen.getByTestId('screen')) around = around?.parent ?? null;
+    const layout = { x: 0, y: 80, width: 320, height: 472 };
+    await fireEvent(around!, 'layout', { nativeEvent: { layout }, persist: () => undefined });
+    await act(() => {
+      DeviceEventEmitter.emit('keyboardWillShow', {
+        endCoordinates: { screenX: 0, screenY: 300, width: 320, height: 268 },
+      });
+    });
+    expect(gapsUnder('next')).toEqual([space.md, 80 + 472 - 300]);
+  });
+});
 
 describe('the strip that says there is no network', () => {
   const page = (offline: boolean, scrolls = true) => (
@@ -89,6 +154,183 @@ describe('the strip that says there is no network', () => {
   });
 });
 
+describe('a question that the page moves to', () => {
+  const measureLayout = View.prototype.measureLayout as jest.Mock;
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  const [FIELD, QUESTION] = [700, 80];
+  const page = (look: object | null) => (
+    <Screen>
+      <InSight look={look}>
+        <AppText words="gallery.short" />
+      </InSight>
+    </Screen>
+  );
+  let waiting: (() => void)[] = [];
+  let told: number[] = [];
+  let stands = FIELD;
+
+  /**
+   * One frame of an Android phone. It carries out what the app told it since the last one, lets
+   * the app go on, and draws. Next has added a line to each question that lacks its answer, so
+   * the field that has the keyboard goes down with its page: in the frame that draws this,
+   * Android scrolls back to that field (its TextView does when it is measured again).
+   */
+  function frame(drawsTheLines: boolean) {
+    stands = told.splice(0).at(-1) ?? stands;
+    waiting.splice(0).forEach((act) => act());
+    if (drawsTheLines) stands = FIELD;
+  }
+  beforeEach(() => {
+    [waiting, told, stands] = [[], [], FIELD];
+    jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((act) => waiting.push(() => act(0)));
+    measureLayout.mockReset();
+    measureLayout.mockImplementation((_page, tell: (x: number, y: number) => void) =>
+      tell(0, QUESTION),
+    );
+    scrollTo.mockReset();
+    scrollTo.mockImplementation(({ y }: { y: number }) => told.push(y));
+  });
+  afterEach(() => {
+    jest.mocked(global.requestAnimationFrame).mockRestore();
+    measureLayout.mockReset();
+    scrollTo.mockReset();
+  });
+
+  // What the app draws reaches the phone a moment later, so perhaps not in the first frame.
+  it.each([1, 2])('stays in sight when frame %i draws what is missing', async (drawn) => {
+    const { rerender } = await renderIn({}, page(null));
+    await rerender(page({}));
+    for (const now of [1, 2, 3, 4]) frame(now === drawn);
+    expect(stands).toBe(QUESTION - space.lg);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('is left alone when its page has gone meanwhile', async () => {
+    const { unmount } = await renderIn({}, page({}));
+    await unmount();
+    [1, 2, 3].forEach(() => frame(false));
+    expect(measureLayout).not.toHaveBeenCalled();
+  });
+});
+
+describe('a question with something wrong, while the keyboard is open', () => {
+  const measureLayout = View.prototype.measureLayout as jest.Mock;
+  const measure = ScrollView.prototype.measure as jest.Mock;
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  // Under the words of the question, 50 high, stands the line with what is wrong, and then the field.
+  const [WORDS, LINE] = [500 - space.lg, 558 - space.sm];
+  let high = 48;
+  /** How much of the page is in sight above the keyboard, and without it. */
+  let inSight = 84;
+  let now = 0;
+  const page = (look: object | null) => (
+    <Screen>
+      <InSight look={look}>
+        <TextField
+          label="gallery.short"
+          error="check.hard.mandatory_missing"
+          value=""
+          onChange={jest.fn()}
+          testID="field"
+        />
+      </InSight>
+    </Screen>
+  );
+  const goesTo = () => scrollTo.mock.calls.map(([{ y }]: [{ y: number }]) => y);
+
+  beforeEach(async () => {
+    [high, inSight, now] = [48, 84, 0];
+    jest.spyOn(performance, 'now').mockImplementation(() => now);
+    // Nothing is laid out in a test. Of the two, only the line has a style.
+    measureLayout.mockImplementation(function (
+      this: { readonly props: ViewProps },
+      _page,
+      tell: (x: number, y: number, width: number, height: number) => void,
+    ) {
+      const isLine = this.props.style !== undefined;
+      tell(0, isLine ? 558 : 500, 288, isLine ? high : high + 119);
+    });
+    measure.mockImplementation((tell: (...of: number[]) => void) => tell(0, 80, 320, inSight));
+    scrollTo.mockClear();
+    dismiss.mockClear();
+    await keyboard(true);
+  });
+  afterEach(async () => {
+    await keyboard(false);
+    jest.mocked(performance.now).mockRestore();
+    measureLayout.mockReset();
+    measure.mockReset();
+  });
+
+  it('closes a keyboard that writes into another one, which leaves it no room', async () => {
+    await renderIn({}, page({}));
+    await pageMoved();
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(goesTo()).toEqual([WORDS]);
+    // The page is seen to again when it has all its height.
+    inSight = 340;
+    await keyboard(false);
+    await pageMoved();
+    expect(goesTo()).toEqual([WORDS, WORDS]);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the line whole in sight then, also where large words fill the page', async () => {
+    high = 300;
+    await renderIn({}, page({}));
+    await pageMoved();
+    inSight = 340;
+    await keyboard(false);
+    await pageMoved();
+    expect(goesTo()).toEqual([WORDS, 558 + 300 + space.sm - 340]);
+  });
+
+  it('leaves it open where the member is typing, with the line above the field', async () => {
+    const { rerender } = await renderIn({}, page(null));
+    await fireEvent(screen.getByTestId('field'), 'focus');
+    await rerender(page({}));
+    await pageMoved();
+    expect(goesTo()).toEqual([LINE]);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('closes it there too where the line has no room above it', async () => {
+    inSight = 60;
+    const { rerender } = await renderIn({}, page(null));
+    await fireEvent(screen.getByTestId('field'), 'focus');
+    await rerender(page({}));
+    await pageMoved();
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    inSight = 340;
+    await keyboard(false);
+    await pageMoved();
+    expect(goesTo()).toEqual([WORDS, WORDS]);
+  });
+
+  it('is left alone when the member closes a keyboard later', async () => {
+    await renderIn({}, page({}));
+    await pageMoved();
+    now = 1000;
+    await keyboard(false);
+    await pageMoved();
+    expect(goesTo()).toEqual([WORDS]);
+  });
+
+  it('and when the page has moved to another one meanwhile', async () => {
+    const { rerender } = await renderIn({}, page({}));
+    await pageMoved();
+    await rerender(page({}));
+    await pageMoved();
+    inSight = 340;
+    await keyboard(false);
+    await pageMoved();
+    expect(goesTo()).toEqual([WORDS, WORDS, WORDS]);
+  });
+});
+
 it('moves to a question with the gap above it that a page has at its top', async () => {
   // Nothing is laid out in a test, so the question is told where it stands on the page.
   const measureLayout = View.prototype.measureLayout as jest.Mock;
@@ -104,6 +346,7 @@ it('moves to a question with the gap above it that a page has at its top', async
       </InSight>
     </Screen>,
   );
+  await pageMoved();
   expect(ScrollView.prototype.scrollTo).toHaveBeenLastCalledWith({
     y: 500 - space.lg,
     animated: false,
@@ -113,4 +356,5 @@ it('moves to a question with the gap above it that a page has at its top', async
   const [page] = measureLayout.mock.calls[0] as [{ props: { children: ReactNode } }];
   await renderIn({}, <>{page.props.children}</>);
   expect(screen.getByTestId('state-offline')).toBeOnTheScreen();
+  await pageMoved();
 });

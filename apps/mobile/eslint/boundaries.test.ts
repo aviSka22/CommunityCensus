@@ -2,14 +2,33 @@
 import { rulesBroken } from './lint-fixture';
 
 describe('import rules', () => {
-  it.each(['record-store', 'sync/engine', 'form-engine', 'text', 'reference'])(
-    'refuses React Native in the service %s',
-    (service) => {
-      expect(
-        rulesBroken('headless-imports-react-native.ts', `src/services/${service}/example.ts`),
-      ).toEqual(['no-restricted-imports']);
+  it.each([
+    ...['record-store', 'sync/engine', 'form-engine', 'text', 'reference', 'places', 'location'],
+    'duplicates',
+  ])('refuses React Native in the service %s', (service) => {
+    expect(
+      rulesBroken('headless-imports-react-native.ts', `src/services/${service}/example.ts`),
+    ).toEqual(['no-restricted-imports']);
+  });
+
+  it.each(['background', 'front', 'network'])(
+    'lets the engine hear the phone itself through its adapter %s, and through no screen',
+    (adapter) => {
+      const asPath = `src/services/sync/adapters/${adapter}.ts`;
+      expect(rulesBroken('headless-imports-react-native.ts', asPath)).toEqual([]);
+      expect(rulesBroken('headless-imports-a-screen.ts', asPath)).toEqual([
+        'no-restricted-imports',
+      ]);
     },
   );
+
+  it('knows those three by their names, and no other file beside them', () => {
+    for (const asPath of ['src/services/sync/adapters/clock.ts', 'src/services/sync/front.ts']) {
+      for (const fixture of ['headless-imports-react-native.ts', 'headless-imports-a-screen.ts']) {
+        expect(rulesBroken(fixture, asPath)).toEqual(['no-restricted-imports']);
+      }
+    }
+  });
 
   it('refuses storage in a screen', () => {
     expect(rulesBroken('screen-imports-storage.ts', 'src/screens/home/Example.ts')).toEqual([
@@ -51,6 +70,18 @@ describe('the network', () => {
       'no-restricted-globals',
     ]);
     expect(rulesBroken('calls-fetch.ts', 'src/network/example.ts')).toEqual([]);
+  });
+});
+
+describe('where the phone is', () => {
+  it('is asked by one module, and by none that may do more than others', () => {
+    for (const asPath of ['src/screens/home/Example.ts', 'src/i18n/index.ts', 'app/example.tsx']) {
+      expect(rulesBroken('asks-where-the-phone-is.ts', asPath)).toEqual([
+        '@typescript-eslint/no-restricted-imports',
+      ]);
+    }
+    const platform = 'src/services/location/platform.ts';
+    expect(rulesBroken('asks-where-the-phone-is.ts', platform)).toEqual([]);
   });
 });
 

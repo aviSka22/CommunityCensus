@@ -1,0 +1,20 @@
+# All that stands above is answered, and the mobile number gets five digits, so Next will lead to
+# the field that the keyboard writes into.
+appId: ${APP_ID}
+---
+- runFlow: nothing-answered.yaml
+- runFlow:
+    file: ../form/choose.yaml
+    env:
+      CODE: sub_community
+      OPTION: sc01
+- runFlow:
+    file: ../form/type.yaml
+    env:
+      FIELD: field-head_name
+      TEXT: Sample
+- runFlow:
+    file: type.yaml
+    env:
+      CODE: mobile
+      TEXT: '01234'

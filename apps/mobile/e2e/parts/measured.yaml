@@ -1,0 +1,32 @@
+# The self-check screen has all four times, and every receipt of the reference passed or failed the
+# phone's own check as it should. A household has been saved since the app started: three of the
+# times are forgotten when it ends.
+appId: ${APP_ID}
+---
+- runFlow: toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'check-timings-open'
+      text: '.*: [0-9]+ ms \([0-9]+\)'
+- scrollUntilVisible:
+    element:
+      id: 'check-timings-add_household'
+      text: '.*: [0-9]+ ms \([0-9]+\)'
+- scrollUntilVisible:
+    element:
+      id: 'check-timings-step'
+      text: '.*: [0-9]+ ms \([0-9]+\)'
+- scrollUntilVisible:
+    element:
+      id: 'check-timings-save'
+      text: '.*: [0-9]+ ms \([0-9]+\)'
+- takeScreenshot: 'measured'
+# Read last, after a hundred signatures were checked.
+- scrollUntilVisible:
+    element:
+      id: 'check-receipts-passed'
+      text: '.*: 18 of 18'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'ok-receipts-passed'

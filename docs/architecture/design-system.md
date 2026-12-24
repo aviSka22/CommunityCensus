@@ -56,7 +56,7 @@ Each has a stated purpose, works in both languages, both themes and every text s
 | Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time |
-| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (two records one above the other, differences marked) |
+| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (records one above the other, differences marked) |
 | People | Photo or initials |
 | Map | District and taluk shapes, legend with patterns |
 
@@ -69,7 +69,7 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 | Loading | A shape of the content, never a blank screen. A message after 5 seconds. |
 | Empty | One sentence on what will appear here and the button that fills it |
 | Offline | A quiet strip: "No network. You can keep adding families." Collection is never blocked. The strip scrolls away with the page, because at 200 percent it is as high as the page of a small phone. When the network goes it is seen at once, also on a page that is scrolled down. |
-| Error | What went wrong in plain words, what was kept safe, and one button to try again |
+| Error | What went wrong in plain words, what was kept safe, and one button: to try again, or to go on where nothing waits for it |
 | Success | A clear tick, the household reference, and the next action |
 
 ## 6. Record states in the member's words
@@ -94,7 +94,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 - Number questions open the number keypad. Names accept any script, with autocorrect off.
 - Date of birth or age: age first, with optional day, month and year boxes. The phone's own date picker is not used, because it follows the phone's language.
 - Next is always enabled. Tapped with problems, it scrolls to the first one, shown beside its question in words with an icon, and spoken to a screen reader. A format check runs when the member leaves a field. Soft checks appear as one sheet on Next and can be passed with one tap.
-- The main button stays above the keyboard.
+- The main button stays above the keyboard, with nothing kept free under it for the phone's own line at the edge. A page that moves to a question closes a keyboard that writes into another one, so that the question has the whole height. Where the member is typing in that question itself it stays open, and what is wrong stands above the field; where not even that line has room, as with large text on a small phone, it closes too. What is wrong always stands whole in sight, and is spoken once (engineering default, S11).
 - Nothing is selected in advance except: the place remembered from the last household; on each member card, gender where the relation implies it and "lives here"; and "Who is answering", set to the head when the head is 18 or over. Each preset is visible and changes with one tap. No other answer is preset (PA-39).
 - The first question of a household is "Where are you meeting this family?" (at their home, or somewhere else). It replaces the tick on Review (PA-39).
 - Members are one card per person on one screen (PA-52): the name at full width, relation from a list sheet, gender as short chips, age on the number keypad, and that person's other questions below. Only one card is open at a time. A finished card folds to one line (name, relation, age, a tick) and reopens on a tap.
@@ -103,7 +103,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 - Changing an answer from Review returns to Review.
 - A double tap on Save makes one record. The second tap of a double tap never presses, answers or opens what has come in place of the first (engineering default, S07). Within 400 milliseconds of a tap a button takes none on the same spot; a row that answers or opens something takes none anywhere, because the page has moved on to the next question. Next still counts right after an answer. Rows to tick take one tap after another, however fast, but not one that comes right after an answer to the question before them (S11). The Saved screen says thank you and shows the member's own count of households (PA-39).
 - Leaving a form never asks a question, because the draft is already saved. Nothing times out while a form is open.
-- The step header says "Step 2 of 5".
+- The step header says "Step 2 of 5". From the Place page on a line of its own under the title says in one word how it stands with the location, and opens the sheet that says more. Nothing on the page moves when the word changes (S15).
 
 ## 8. Navigation
 
@@ -128,9 +128,11 @@ Every stage that adds or changes a screen must show, as [A] criteria: all five s
 
 **The matrix** (PA-52). A page entry is a screen, a state and a fixture, opened through a test-build route that forces the state.
 
-- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent.
+- Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent. A page entry that is there for such a state, as the one for a Save that failed, has it in every cell, and the session looks at it in that state.
 - The probe's three counts are 0 on every page: texts clipped, targets under 48 by 48, and words broken across lines.
+- A name may end its line after a hyphen, a dash or a slash between two letters. `AppText` draws a space without a width there, because a phone ends no line at a hyphen from Android 8 on. What is kept, searched and read aloud is the name itself.
 - Leaders' screens are also captured at 320 by 568, Extra large, Kannada. The small profile is an Android 7 (API 24) image with 2 GB of memory.
+- The gallery, the form, and the screens of S13 (the notice, a family that declines, the unfinished households, Home after it) are captured at 320 by 568 and at 800 by 1280, Extra large, in both languages.
 - A change to `kn.json`, or to any file in `data/reference/forms/`, runs the matrix (S11's Form preview for a form file).
 
 **The session looks.** Nobody else looks at a screen during the build. Before a stage is TESTED, the session opens each new screen's Kannada, Light picture at Normal and at 200 percent, and records pass or fail on five points in Progress notes: the right screen; nothing overlapping or hidden; every glyph drawn; the main button visible; the wording matches the stage.

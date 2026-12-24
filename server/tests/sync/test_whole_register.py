@@ -187,3 +187,42 @@ def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: Sync
     # A restore since, of a copy from after the third receipt, leaves it as it is.
     sync_world.raise_epoch(floor=3)
     assert problems(*again) == []
+
+
+_READING = {
+    "lat_ud": 12_971_600, "lon_ud": 77_594_600, "accuracy_m": 9, "at": "2027-03-08T05:41:10Z",
+}  # fmt: skip
+_YEARS_LATER = "2031-01-01T00:00:00Z"
+_LARGEST = 2**31 - 1
+# None of these fits together, or comes from Karnataka, or from a form that anybody loaded.
+STRANGE_VISITS: list[dict[str, Any]] = [
+    {"location": _READING, "flags": ["location_missing"]},
+    {"location": _READING, "at_home": "no"},
+    {"location": {"reason": "met_elsewhere"}, "at_home": "yes"},
+    {"location": {"reason": "rule_off"}, "flags": ["location_missing"]},
+    {"location": {**_READING, "lat_ud": 64_000_000}},
+    {"location": {**_READING, "accuracy_m": _LARGEST}},
+    {"location": {**_READING, "at": _YEARS_LATER}},
+    {"consent": {"at": _YEARS_LATER, "notice_version": 1}},
+    {"consent": {"at": "2027-03-08T05:40:12Z", "notice_version": _LARGEST}},
+    {"flags": ["mobile_on_phone", "a_flag_of_a_later_app"]},
+]
+
+
+def test_a_household_is_counted_whatever_was_said_about_the_visit(sync_world: SyncWorld) -> None:
+    """The server judges none of it. The register repeats it, and the family counts."""
+    sender = sync_world.senders[0]
+    records = [sender.record(number, **said) for number, said in enumerate(STRANGE_VISITS)]
+    assert {answer["answer"] for answer in sender.answers(*records)} == {"received"}
+    assert whole(sync_world) == {"stored": len(records), "held": 0, "problems": []}
+
+
+def test_a_held_household_is_compared_as_well(sync_world: SyncWorld) -> None:
+    """It came without a sign-in. Once it is released it counts, as it stands in the register."""
+    sender = sync_world.senders[0]
+    (answer,) = sender.answers(sender.record(0), headers=sender.alone)
+    assert (answer["answer"], answer["reason"]) == ("held", "no_live_sign_in")
+    assert whole(sync_world) == {"stored": 1, "held": 1, "problems": []}
+    sync_world.as_admin("UPDATE household SET location_accuracy = location_accuracy + 1")
+    (problem,) = whole(sync_world)["problems"]
+    assert problem.endswith("has another location_accuracy in the register than in its bytes")

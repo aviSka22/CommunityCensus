@@ -42,6 +42,8 @@ export function Dialog({ open, title, body, actions, onClose, testID }: DialogPr
       >
         <View
           accessibilityViewIsModal
+          // Android is not told of the line above: there the words would stand beside this box.
+          collapsable={false}
           testID={testID}
           style={[styles.box, { backgroundColor: color.background }]}
         >

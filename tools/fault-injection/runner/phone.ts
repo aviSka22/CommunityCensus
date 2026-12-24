@@ -1,32 +1,102 @@
-/** A phone without a screen: the app's own store, sign-in, client and sender, on real files. */
+/** A phone without a screen: the app's own sign-in, store and engine, on real files. */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
-import { createClient, type Client } from '@/network/client';
-import { createAuth, type Auth, type ThisDevice } from '@/services/auth/auth';
-import { INSTALL_ID, openEntries } from '@/services/auth/entries';
-import { openRecordStore, type RecordStore } from '@/services/record-store/store';
-import { rowsOf } from '@/services/record-store/testing';
-import type { FinalAnswers, Receipt, YesOrNo } from '@/services/record-store/types';
-import { trustedKeys } from '@/services/sync/keys';
-import { createSender, type Run, type Sender } from '@/services/sync/sender';
-import { createTransport, type SentRecord, type Transport } from '@/services/sync/transport';
-import type { OpenMember } from '@/storage/member-files';
-import { memoryKeys, nodeRandom, nodeSha256 } from '@/storage/node';
-import { mustBeOpen, PhoneFolder } from '@/storage/node/phone';
+import type { Auth } from '@/services/auth/auth';
+import { finalLocation } from '@/services/location/service';
+import type {
+  Answers,
+  Draft,
+  FinalAnswers,
+  Receipt,
+  RecordContent,
+  Saved,
+  YesOrNo,
+} from '@/services/record-store/types';
+import type { AfterBatches } from '@/services/sync/engine';
+import type { Run } from '@/services/sync/sender';
+import { TestClock } from '@/services/sync/testing';
+import type { SentRecord } from '@/services/sync/transport';
+import { currentName } from '@/storage/member-files';
+import { Killed, PhoneFolder } from '@/storage/node/phone';
 
-import { throughNetwork, type Exchange, type NetworkFault } from '../transport-faults';
+import { throughNetwork, type Exchange, type NetworkFault, type Passed } from '../transport-faults';
 
+import { APP, openApp, type App } from './app';
+import { enrolIn } from './enrol';
+import { filesOf, householdsIn, mustAgree, type Rows } from './files';
 import type { Household } from './households';
 import { register, type OnPhone } from './register';
 import { failWith, STACK, type ReceiptKey, type Switch } from './stack';
 
-const PACKAGE = join(import.meta.dirname, '../../../apps/mobile/package.json');
-const { version } = JSON.parse(readFileSync(PACKAGE, 'utf8')) as { version: string };
-const APP = { build: 1, version };
-const SYSTEM = { platform: 'android', osVersion: '14' } as const;
+/** One answer of the server for one household. */
+export interface Answered {
+  readonly record_id: string;
+  readonly answer: string;
+  readonly reason?: string;
+  readonly receipt?: Receipt;
+}
+export type Counts = Readonly<Record<string, number>>;
+
+/** In the replies to batches. A new session has none. */
+export const answersIn = (exchanges: readonly Exchange[]): readonly Answered[] =>
+  exchanges.flatMap(({ status, reply }) =>
+    status === 200 ? ((JSON.parse(reply) as { items?: Answered[] }).items ?? []) : [],
+  );
+
+/** What a request for households carried, and on what it went. Two at once would be a fault. */
+export interface Batch {
+  readonly on: 'session' | 'credential' | 'both' | 'nothing';
+  readonly items: readonly SentRecord[];
+  readonly ids: readonly string[];
+  readonly status: number | null;
+}
+
+export const batchesIn = (exchanges: readonly Exchange[]): readonly Batch[] =>
+  exchanges
+    .filter(({ path }) => path === '/v1/sync/batch')
+    .map(({ headers, body, status }) => {
+      const isInName = 'Authorization' in headers;
+      const isOnCredential = 'X-Upload-Credential' in headers;
+      const { items } = JSON.parse(body) as { items: SentRecord[] };
+      const on =
+        isInName && isOnCredential
+          ? 'both'
+          : isInName
+            ? 'session'
+            : isOnCredential
+              ? 'credential'
+              : 'nothing';
+      return { on, items, ids: items.map(({ record_id }) => record_id), status };
+    });
+
+/** How often the server gave each answer. */
+export function counted(answers: readonly Answered[]): Counts {
+  const counts: Record<string, number> = {};
+  for (const { answer } of answers) counts[answer] = (counts[answer] ?? 0) + 1;
+  return counts;
+}
+
+/** How many households stand where. What is not named is 0. */
+export interface Holding {
+  readonly saved?: number;
+  readonly received?: number;
+  readonly held?: number;
+  readonly onServer: number;
+}
+
+/** Whose households are on this phone. */
+interface Here {
+  readonly mobile: string;
+  readonly deviceId: string;
+  readonly deviceCode: string;
+  /** What Save said was kept: the hash of each revision, by household. All of it stays for ever. */
+  readonly promised: Map<string, Map<number, string>>;
+  /** The app was ended in their Save, so nobody knows whether they are there until somebody looks. */
+  readonly unsure: Set<string>;
+}
+
+/** What the app is built with, where it is not as in every other test. */
+type OfItsOwn = Partial<Pick<TestPhone, 'build' | 'trusts' | 'checkIn'>>;
 
 /**
  * What the form knows at Save of where a family was met. At home it is in turn that nobody looked,
@@ -49,94 +119,45 @@ function located(
   }
 }
 
-/** What the app has while it runs. */
-interface Running {
-  readonly memberId: string;
-  readonly device: ThisDevice;
-  readonly auth: Auth;
-  readonly client: Client;
-  readonly member: OpenMember;
-  readonly store: RecordStore;
-  readonly transport: Transport;
-  readonly sender: Sender;
-}
-
-/** One answer of the server for one household. */
-export interface Answered {
-  readonly record_id: string;
-  readonly answer: string;
-  readonly reason?: string;
-  readonly receipt?: Receipt;
-}
-export type Counts = Readonly<Record<string, number>>;
-
-/** In the replies to batches. A new session has none. */
-export const answersIn = (exchanges: readonly Exchange[]): readonly Answered[] =>
-  exchanges.flatMap(({ status, reply }) =>
-    status === 200 ? ((JSON.parse(reply) as { items?: Answered[] }).items ?? []) : [],
-  );
-
-/** How often the server gave each answer. */
-export function counted(answers: readonly Answered[]): Counts {
-  const counts: Record<string, number> = {};
-  for (const { answer } of answers) counts[answer] = (counts[answer] ?? 0) + 1;
-  return counts;
-}
-
-/** The last entry that each restore of the server left, by the epoch that it began. */
-export type Floors = Readonly<Record<string, number>>;
-/** Those that a phone has heard of, as its file has them. */
-export const floorsIn = (written: unknown): Floors =>
-  JSON.parse((written as string | null | undefined) ?? '{}') as Floors;
-
-/** How many households stand where. What is not named is 0. */
-export interface Holding {
-  readonly saved?: number;
-  readonly received?: number;
-  readonly held?: number;
-  readonly onServer: number;
-}
+const turn = () => new Promise((resolve) => setImmediate(resolve));
 
 export class TestPhone {
   readonly folder: PhoneFolder;
+  /** Time goes by for the app only when a test says so. */
+  readonly clock = new TestClock();
+  build = APP;
   /** Whose receipts the app believes: the key that signs now, and the spare. */
   trusts: readonly ReceiptKey[] = [STACK.receiptKey];
+  /** What stands in the place of the check-in, until S17 brings it. */
+  checkIn: AfterBatches | undefined;
+  /** From 0 to 1, for the random part of each wait. */
+  chance: () => number = Math.random;
   /** What happens to the next requests, in this order. Null: nothing. */
   readonly faults: (NetworkFault | null)[] = [];
+  /** And to every other one. */
+  network: (exchange: Exchange) => NetworkFault | null = () => null;
   /** Every request that left this phone. */
   readonly exchanges: Exchange[] = [];
   onTheWay: (body: string) => string = (body) => body;
-  passed: (what: 'asked' | 'answered') => void = () => undefined;
-  /** What Save said was kept. All of it has to be there for ever. */
-  readonly #promised = new Set<string>();
-  #running: Running | null = null;
+  onTheWayBack: (reply: string) => string = (reply) => reply;
+  passed: (what: Passed) => void = () => undefined;
+  readonly #here = new Map<string, Here>();
+  #app: App | null = null;
+  #isSeen = false;
+  /** Ends what starts runs by themselves. Null until somebody has the app before them. */
+  #stop: (() => void) | null = null;
 
   constructor(folder: PhoneFolder) {
     this.folder = folder;
+    // The app writes down whole seconds.
+    this.clock.set(Math.floor(Date.now() / 1000) * 1000);
   }
 
   /** The phone of a new member who has signed in and saved these households. */
-  static async with(households: readonly Household[]): Promise<TestPhone> {
-    const given = await register.newPhone();
-    const phone = new TestPhone(new PhoneFolder());
-    const keys = memoryKeys(phone.folder.keys);
-    await keys.set(INSTALL_ID, given.install_id);
-    // What a sign-in leaves on a phone (services/auth/auth.ts).
-    const entries = openEntries(keys, given.install_id);
-    const memberId = given.member_id;
-    await entries.write('members.here', { memberIds: [memberId] });
-    await entries.writeOf('device', memberId, {
-      deviceId: given.device_id,
-      deviceCode: given.device_code,
-      mobile: given.mobile,
-    });
-    await entries.writeOf('upload', memberId, { credential: given.upload_credential });
-    await entries.writeOf('session', memberId, {
-      accessToken: given.access_token,
-      refreshToken: given.refresh_token,
-    });
-    await entries.write('member.current', { memberId });
+  static async with(households: readonly Household[], own: OfItsOwn = {}): Promise<TestPhone> {
+    const phone = Object.assign(new TestPhone(new PhoneFolder()), own);
     await phone.start();
+    await phone.signInAs();
     await phone.save(households);
     return phone;
   }
@@ -144,84 +165,180 @@ export class TestPhone {
   /** Another phone in the same state, to be looked at later. */
   twin(): TestPhone {
     const twin = new TestPhone(this.folder.twin());
-    this.#promised.forEach((id) => twin.#promised.add(id));
+    for (const [memberId, { promised, unsure, ...here }] of this.#here) {
+      const copy = new Map([...promised].map(([id, revisions]) => [id, new Map(revisions)]));
+      twin.#here.set(memberId, { ...here, promised: copy, unsure: new Set(unsure) });
+    }
     return twin;
   }
 
-  /** The app's sign-in service and its client, on this phone's key store and network. */
-  #services() {
-    // The two need each other: a refused token is renewed through the same client.
-    const server = { send: (...asked: Parameters<Client['send']>) => client.send(...asked) };
-    const auth = createAuth({
-      server: server as Client,
-      keys: memoryKeys(this.folder.keys),
-      firstRun: { isMarked: () => true, mark: () => undefined },
-      newId: randomUUID,
-      now: Date.now,
-      language: () => 'kn',
-      phone: { ...SYSTEM, model: 'Synthetic One' },
-    });
-    const client = createClient({
-      ...SYSTEM,
-      baseUrl: STACK.url,
-      appVersion: APP.version,
-      appBuild: String(APP.build),
-      credentials: auth,
-      newKey: randomUUID,
+  /**
+   * Starts the app on what is in the phone's folder and in its key store. No run starts by itself.
+   * `isSetAside`: their file does not open. Its member is there, reads so, and goes on in a new one.
+   */
+  async start({ isSetAside = false } = {}): Promise<void> {
+    this.#isSeen = isSetAside;
+    const app = openApp({
+      folder: this.folder,
+      clock: this.clock,
+      build: this.build,
+      trusts: this.trusts,
+      isSeen: () => this.#isSeen,
+      chance: () => this.chance(),
+      afterBatches: this.checkIn,
       fetch: throughNetwork(STACK.at, {
-        nextFault: () => this.faults.shift() ?? null,
+        nextFault: (exchange) => this.#nextFault(exchange),
         onTheWay: (body) => this.onTheWay(body),
+        onTheWayBack: (reply) => this.onTheWayBack(reply),
         leaving: (exchange) => this.exchanges.push(exchange),
         passed: (what) => this.passed(what),
       }),
     });
-    return { auth, client };
+    this.#app = app;
+    await app.local.check();
+    this.#mustStillRun(app);
+    const { protection } = app.local.state();
+    assert.equal(protection, isSetAside ? 'set_aside' : 'open', 'what the first gate says');
+    if (isSetAside) await app.local.carryOn();
+  }
+
+  #nextFault(exchange: Exchange): NetworkFault | null {
+    const next = this.faults.shift();
+    return next === undefined ? this.network(exchange) : next;
   }
 
   /** As a member does it, with the code that the server sent. */
   async signIn(mobile: string, readCode: () => string): Promise<void> {
-    const { auth } = this.#services();
-    await auth.open();
+    const { auth } = this.#running;
     await auth.requestCode(mobile);
     await auth.verifyCode(readCode());
+    this.#isHere(auth, mobile);
   }
 
-  /** Opens the app on what is in the phone's folder and in its key store. */
-  async start(): Promise<void> {
-    const { auth, client } = this.#services();
-    await auth.open();
+  /**
+   * A member signs in without a code by SMS: a new one, or one who was here before. Gives their ID.
+   * Whoever was signed in is so no more, and their households stay.
+   */
+  async signInAs(memberId?: string): Promise<string> {
+    const { auth, signIn } = this.#running;
+    const known =
+      memberId === undefined
+        ? undefined
+        : { member_id: memberId, mobile: this.#of(memberId).mobile };
+    const entry = await register.signIn(auth.installId(), known);
+    await signIn(entry);
+    this.#isHere(auth, entry.mobile);
+    this.tokenLasts = entry.access_expires_in;
+    return entry.member_id;
+  }
+
+  #isHere(auth: Auth, mobile: string): void {
     const { memberId, device } = auth.state();
-    if (memberId === null || device === null) throw new Error('Nobody is signed in here.');
-
-    const { members } = await this.folder.start();
-    const member = mustBeOpen(await members.open(memberId));
-    const store = await openRecordStore({
-      member,
-      memberId,
-      device,
-      app: APP,
-      clock: { now: () => new Date() },
-      random: nodeRandom,
-      sha256: nodeSha256,
+    if (memberId === null || device === null) throw new Error('Nobody has signed in.');
+    const known = this.#here.get(memberId);
+    this.#here.set(memberId, {
+      ...{ mobile, deviceId: device.id, deviceCode: device.code },
+      promised: known?.promised ?? new Map(),
+      unsure: known?.unsure ?? new Set(),
     });
-    const transport = createTransport({ server: client, credentialOf: auth.uploadCredential });
-    const sender = createSender({
-      recordsOf: (asked) => (asked === memberId ? store : null),
-      transport,
-      keys: trustedKeys(this.trusts),
-    });
-    this.#running = { memberId, device, auth, client, member, store, transport, sender };
   }
 
-  /** The member closes the app. */
+  /** The member closes the app, with nothing under way. */
   async close(): Promise<void> {
-    await this.app.member.database.close();
-    this.#running = null;
+    await this.quiet();
+    await this.#end();
   }
 
-  get app(): Running {
-    if (this.#running === null) throw new Error('The app does not run.');
-    return this.#running;
+  /** The system ends the app here and now. What is on the storage is what the next start finds. */
+  async kill(): Promise<void> {
+    try {
+      this.folder.kill();
+    } catch (error) {
+      if (!(error instanceof Killed)) throw error;
+    }
+    if (this.#app !== null) await this.#end();
+  }
+
+  async #end(): Promise<void> {
+    const app = this.#running;
+    this.#app = null;
+    this.#stop?.();
+    this.#stop = null;
+    this.clock.forget();
+    await app.end();
+  }
+
+  get #running(): App {
+    if (this.#app === null) throw new Error('The app does not run.');
+    return this.#app;
+  }
+
+  /** What was asked of an app ends with it. It does not go on with the one that comes after it. */
+  #mustStillRun(app: App): void {
+    if (app !== this.#app) throw new Killed();
+  }
+
+  /** What the app has while it runs and somebody is signed in. */
+  get app() {
+    const { auth, local, ...others } = this.#running;
+    const { memberId, device } = auth.state();
+    const store = local.records();
+    if (memberId === null || device === null || store === null) {
+      throw new Error('Nobody is signed in here.');
+    }
+    return { ...others, auth, local, memberId, device, store };
+  }
+
+  /** The seconds for which the token of the last sign-in is good. */
+  tokenLasts = 0;
+
+  /** The households of who is signed in for which Save has said that they are kept, in this order. */
+  get saved(): readonly string[] {
+    return [...this.#of(this.app.memberId).promised.keys()];
+  }
+
+  #of(memberId: string): Here {
+    const here = this.#here.get(memberId);
+    if (here === undefined) throw new Error(`${memberId} was never signed in here.`);
+    return here;
+  }
+
+  /** Somebody has the app before them. From the first time on, it starts its runs by itself. */
+  async comesToFront(): Promise<void> {
+    this.#isSeen = true;
+    const { triggers, comesToFront } = this.#running;
+    if (this.#stop === null) this.#stop = triggers.start();
+    else comesToFront(true);
+    await this.quiet();
+  }
+
+  async leave(): Promise<void> {
+    this.#isSeen = false;
+    this.#running.comesToFront(false);
+    await this.quiet();
+  }
+
+  /** The phone is on another network. */
+  async networkChanges(): Promise<void> {
+    this.#running.networkChanges();
+    await this.quiet();
+  }
+
+  /** So long goes by, with every run that starts by itself in it. */
+  pass(milliseconds: number): Promise<void> {
+    return this.clock.pass(milliseconds, () => this.quiet());
+  }
+
+  /** Until no run is under way, and none that something has started stands before one. */
+  async quiet(): Promise<void> {
+    const app = this.#running;
+    for (let turns = 0; turns < 10; turns += 1) {
+      await turn();
+      if (!app.engine.status().isRunning) continue;
+      await app.engine.whenIdle();
+      turns = 0;
+    }
+    this.#mustStillRun(app);
   }
 
   /** Every answer through the draft and then Save, as the form does it. */
@@ -235,10 +352,50 @@ export class TestPhone {
       }
       await store.putPlace(recordId, place);
       const consent = { at, notice_version: 1 };
-      const { location, flags } = located(atHome, this.#promised.size, at);
-      await store.save(recordId, { answers, persons: {}, consent, location, flags, atHome });
-      this.#promised.add(recordId);
+      const where = located(atHome, this.saved.length, at);
+      await this.saveDraft(recordId, { answers, persons: {}, consent, ...where, atHome });
     }
+  }
+
+  /** A family of `tools/synthetic/`, through the pages of the form. Gives what the bytes say. */
+  async enrol(family: string): Promise<RecordContent> {
+    const { memberId, store } = this.app;
+    const said = await enrolIn(store, family);
+    const kept = await store.readRevision(said.record_id, 1);
+    assert.ok(kept);
+    this.#of(memberId).promised.set(said.record_id, new Map([[1, kept.hash]]));
+    return said;
+  }
+
+  /** What Save says is kept, this phone holds the app to. */
+  async saveDraft(recordId: string, final: FinalAnswers): Promise<Saved> {
+    const { memberId, store } = this.app;
+    const { promised, unsure } = this.#of(memberId);
+    unsure.add(recordId);
+    const saved = await store.save(recordId, final);
+    unsure.delete(recordId);
+    const revisions = promised.get(recordId) ?? new Map<number, string>();
+    promised.set(recordId, revisions.set(saved.rev, saved.hash));
+    return saved;
+  }
+
+  /** A saved household opened again and saved with these answers, as its next revision. */
+  async change(recordId: string, answers: Answers): Promise<Saved> {
+    return this.saveChange(await this.app.store.openChangeDraft(recordId), answers);
+  }
+
+  saveChange({ recordId, ...said }: Draft, answers: Answers): Promise<Saved> {
+    const atHome = said.atHome ?? 'yes';
+    // As the first Save had it: nobody looks a second time (S15).
+    const where = finalLocation({ atHome, location: said.location });
+    assert.ok(where);
+    return this.saveDraft(recordId, {
+      answers: { ...said.answers, ...answers },
+      persons: {},
+      consent: { at: said.consentAt ?? '', notice_version: 1 },
+      ...where,
+      atHome,
+    });
   }
 
   /** The server fails in these ways for this phone, and for no other. */
@@ -247,15 +404,20 @@ export class TestPhone {
     return failWith(switches.map((one) => ({ ...one, device_code: code })));
   }
 
-  /** One run of the sender, and what the server said in it. */
+  /** One run of the engine, and what the server said in it. A busy server is waited for first. */
   async sync(): Promise<Run & { readonly answers: Counts }> {
+    const { engine } = this.app;
+    const { paused, nextRunAt } = engine.status();
+    if (paused === 'server_busy' && nextRunAt !== null) {
+      await this.pass(Math.max(0, Date.parse(nextRunAt) - this.clock.now().getTime()));
+    }
     const before = this.exchanges.length;
-    const run = await this.app.sender.runOnce(this.app.memberId);
-    if (run === null) throw new Error('Another run is under way.');
+    const run = await engine.run('sync_now');
+    if (run === null) throw new Error('No run was started.');
     return { ...run, answers: counted(answersIn(this.exchanges.slice(before))) };
   }
 
-  /** The very households of one request once more, past the sender. */
+  /** The very households of one request once more, past the engine. */
   async sendAgain({ body }: Exchange): Promise<readonly Answered[]> {
     const { items } = JSON.parse(body) as { items: SentRecord[] };
     const said = await this.app.transport.send(this.app.memberId, 'session', items);
@@ -266,37 +428,28 @@ export class TestPhone {
   async sendsTheRest(expected: Counts): Promise<void> {
     const { ending, answers } = await this.sync();
     assert.deepEqual({ ending, answers }, { ending: 'all_sent', answers: expected });
-    await this.mustHold({ received: this.#promised.size, onServer: this.#promised.size });
+    const { size } = this.#of(this.app.memberId).promised;
+    await this.mustHold({ received: size, onServer: size });
   }
 
-  /** The households as they stand in the phone's file. */
-  async records(): Promise<readonly OnPhone[]> {
-    const { records, revisions, receipts, status } = await rowsOf(this.app.member);
-    const floors = Object.entries(floorsIn(status['epoch_floors']));
-    // The receipt of what a restore has lost stays in the file, and says nothing any more.
-    const isLost = ({ ledger_epoch: of, ledger_no: number }: Readonly<Record<string, unknown>>) =>
-      floors.some(([epoch, floor]) => (of as number) < Number(epoch) && (number as number) > floor);
-    return records.map((record) => {
-      const id = record['id'] as string;
-      const row = receipts.findLast((one) => one['record_id'] === id && !isLost(one));
-      const { answer: _answer, stored_at: _storedAt, ...receipt } = row ?? {};
-      return {
-        id,
-        state: record['state'] as string,
-        hold_reason: record['hold_reason'] as string | null,
-        revisions: Object.fromEntries(
-          revisions
-            .filter((one) => one['record_id'] === id)
-            .map(({ rev, hash }) => [String(rev), hash as string]),
-        ),
-        receipt: row === undefined ? null : (receipt as unknown as Receipt),
-      };
-    });
+  /** What stands in the one in which they are at work. */
+  async rows(memberId = this.app.memberId): Promise<Rows> {
+    const [current] = await filesOf(this.folder, memberId);
+    if (current?.name !== currentName(memberId)) throw new Error('Their file does not open.');
+    return current;
+  }
+
+  /** The households as they stand on the phone. */
+  async records(memberId = this.app.memberId): Promise<readonly OnPhone[]> {
+    return (await filesOf(this.folder, memberId)).flatMap(householdsIn);
   }
 
   /** So many households in each state on the phone, so many on the server, and nothing amiss. */
-  async mustHold({ saved = 0, received = 0, held = 0, onServer }: Holding): Promise<void> {
-    const { stored, states } = await this.mustBeWhole();
+  async mustHold(
+    { saved = 0, received = 0, held = 0, onServer }: Holding,
+    memberId = this.app.memberId,
+  ): Promise<void> {
+    const { stored, states } = await this.mustBeWhole(memberId);
     assert.deepEqual({ ...states, onServer: stored }, { saved, received, held, onServer });
   }
 
@@ -305,15 +458,27 @@ export class TestPhone {
    * its right hash, counts as sent only with the server's own receipt, and stands on the server
    * once or, where it still waits, once or not at all.
    */
-  async mustBeWhole() {
-    const records = await this.records();
-    assert.deepEqual(new Set(records.map(({ id }) => id)), this.#promised);
-    const { looked, wrong } = await this.app.store.verifyAllHashes();
-    assert.deepEqual({ looked, wrong }, { looked: records.length, wrong: [] });
-    for (const { id, state, receipt } of records) {
-      assert.equal(receipt === null, state === 'saved', `${id} is ${state}`);
+  async mustBeWhole(memberId = this.app.memberId) {
+    const { deviceId, promised, unsure } = this.#of(memberId);
+    const files = await filesOf(this.folder, memberId);
+    const records = files.flatMap(householdsIn);
+    for (const { id, revisions } of records.filter((one) => unsure.has(one.id))) {
+      // Its app has ended, so what is found now is all that there will ever be, and stays as well.
+      for (const [rev, hash] of promised.get(id) ?? []) assert.equal(revisions[rev], hash, id);
+      const found = Object.entries(revisions).map(([rev, hash]) => [Number(rev), hash] as const);
+      promised.set(id, new Map(found));
     }
-    const { stored, problems } = await register.compare(this.app.device.id, records);
+    unsure.clear();
+    assert.deepEqual(new Set(records.map(({ id }) => id)), new Set(promised.keys()));
+    for (const { id, revisions } of records) {
+      assert.deepEqual(revisions, Object.fromEntries(promised.get(id) ?? []), id);
+    }
+    files.forEach(mustAgree);
+    if (this.app.memberId === memberId) {
+      const { looked, wrong } = await this.app.store.verifyAllHashes();
+      assert.deepEqual({ looked, wrong }, { looked: files[0]?.revisions.length, wrong: [] });
+    }
+    const { stored, problems } = await register.compare(deviceId, records);
     assert.deepEqual(problems, []);
     const inState = (state: string) => records.filter((one) => one.state === state).length;
     const states = {
@@ -321,6 +486,7 @@ export class TestPhone {
       received: inState('received'),
       held: inState('held'),
     };
-    return { stored, states };
+    const stuck = files.flatMap((file) => file.records).filter((one) => one['stuck'] === 1).length;
+    return { stored, states, stuck };
   }
 }

@@ -1,0 +1,17 @@
+# The card of the next person opens, comes to the top of the page, and is given its name.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'card-${NUMBER}-head'
+    direction: DOWN
+    timeout: 60000
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'card-${NUMBER}-head'
+- runFlow:
+    file: type.yaml
+    env:
+      FIELD: field-name
+      TEXT: ${NAME}

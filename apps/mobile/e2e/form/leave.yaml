@@ -1,0 +1,13 @@
+# From a page of the form back to the notice, where the family does not agree after all: no form is
+# left behind for the flow that comes next.
+appId: ${APP_ID}
+---
+- repeat:
+    times: 5
+    while:
+      notVisible:
+        id: 'step-consent'
+    commands:
+      - tapOn:
+          id: 'back'
+- runFlow: refuse.yaml

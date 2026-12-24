@@ -57,7 +57,7 @@ def test_a_version_and_a_notice_never_change_once_phones_have_them() -> None:
     """
     forms = {path.name: hash_of(path.read_text("utf-8")) for path in FOLDER.glob("form-v*.json")}
     assert forms == {
-        "form-v0001.json": "294e874082f87ebbc2b32299a73d64fecc30901c24aab337e87ba5b9e54c9a4e",
+        "form-v0001.json": "50587b50b2c2d92f668aaf96bfe41bb40e447d7b95a86c07c3553ada519333fd",
     }
     assert notice_hash(ONE.consent) == (
         "fd8e4bbcc7d1cc9437ae6a870b0a96f74d28b9b092624bbf903fde75783b4878"

@@ -12,6 +12,8 @@ export interface Records {
   listRecords(): Promise<readonly SavedRecord[]>;
   /** Saved households without a receipt. */
   countWaiting(): Promise<number>;
+  /** Those of them that the server has refused so often that they are tried once an hour. */
+  countStuck(): Promise<number>;
   countByState(): Promise<Readonly<Record<SavedRecord['state'], number>>>;
   readRevision(recordId: string, rev: number): Promise<Revision | null>;
   verifyAllHashes(): ReturnType<typeof verifyHashes>;
@@ -30,6 +32,12 @@ export const createRecords = (database: Database, sha256: Sha256): Records => ({
   listRecords: () =>
     database.all<SavedRecord>(`${RECORDS} ORDER BY first_saved_at DESC, rowid DESC`),
   countWaiting: () => countWaiting(database),
+  async countStuck() {
+    const [row] = await database.all<{ stuck: number }>(
+      "SELECT count(*) AS stuck FROM record WHERE state = 'saved' AND stuck = 1",
+    );
+    return row?.stuck ?? 0;
+  },
   async countByState() {
     const rows = await database.all<{ state: SavedRecord['state']; count: number }>(
       'SELECT state, count(*) AS count FROM record GROUP BY state',

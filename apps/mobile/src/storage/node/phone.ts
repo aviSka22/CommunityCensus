@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,14 @@ import { askingThreeTimes, createDatabaseKeys } from '../key-manager';
 import { createMemberFiles, type OpenedMember, type OpenMember } from '../member-files';
 import type { RunnerParts, Step } from '../migrations/runner';
 import { STEPS } from '../migrations/steps';
-import { StorageError, type FileSystem, type Storage, type Value } from '../ports';
+import {
+  StorageError,
+  type CarriedFile,
+  type FileSystem,
+  type KeyStore,
+  type Storage,
+  type Value,
+} from '../ports';
 
 import { nodeFiles } from './files';
 import { memoryKeys, nodeRandom, nodeSha256 } from './index';
@@ -76,30 +84,34 @@ export class PhoneFolder {
     this.folder = newFolder();
   }
 
-  #step(step: string): void {
-    if (this.#isDead) throw new Killed();
+  /** `folder`: that of the app which takes the step. One that has ended reaches it no more. */
+  #step(step: string, folder = this.folder): void {
+    if (this.#isDead || folder !== this.folder) throw new Killed();
     this.fault(step);
   }
 
   #files(): FileSystem {
-    const files = nodeFiles(this.folder, { freeBytes: () => this.freeBytes });
+    const { folder } = this;
+    const files = nodeFiles(folder, { freeBytes: () => this.freeBytes });
+    const step = (now: string) => this.#step(now, folder);
     return {
       ...files,
       names: () => (this.cannotList() ? [] : files.names()),
-      rename: (from, to) => (this.#step(`rename ${from} ${to}`), files.rename(from, to)),
-      copy: async (from, to) => (this.#step(`copy ${from} ${to}`), files.copy(from, to)),
-      create: (name) => (this.#step(`create ${name}`), files.create(name)),
-      remove: (name) => (this.#step(`remove ${name}`), files.remove(name)),
+      rename: (from, to) => (step(`rename ${from} ${to}`), files.rename(from, to)),
+      copy: async (from, to) => (step(`copy ${from} ${to}`), files.copy(from, to)),
+      create: (name) => (step(`create ${name}`), files.create(name)),
+      remove: (name) => (step(`remove ${name}`), files.remove(name)),
     };
   }
 
   #storage(): Storage {
-    const storage = nodeStorage(this.folder, { cipher: this.hasCipher });
+    const { folder } = this;
+    const storage = nodeStorage(folder, { cipher: this.hasCipher });
     return {
       open: async (name) => {
-        this.#step(`open ${name}`);
+        this.#step(`open ${name}`, folder);
         const { all, run, close } = await storage.open(name);
-        const step = (statement: string) => this.#step(`${name}: ${statement}`);
+        const step = (statement: string) => this.#step(`${name}: ${statement}`, folder);
         return {
           all: async <Row extends object>(statement: string, ...values: Value[]) => {
             step(statement);
@@ -110,11 +122,23 @@ export class PhoneFolder {
             return run(statement, ...values);
           },
           close: async () => {
-            step('close');
+            // The system closes the files of an app that it has ended.
+            if (folder === this.folder) step('close');
             return close();
           },
         };
       },
+    };
+  }
+
+  /** As the app sees it that is started now. */
+  keyStore(): KeyStore {
+    const { folder } = this;
+    const store = memoryKeys(this.keys);
+    const step = (now: string) => this.#step(now, folder);
+    return {
+      get: async (name) => (step(`key? ${name}`), store.get(name)),
+      set: async (name, value) => (step(`key! ${name}`), store.set(name, value)),
     };
   }
 
@@ -124,21 +148,25 @@ export class PhoneFolder {
     return { storage: this.#storage(), files: this.#files(), sha256: nodeSha256, steps };
   }
 
+  /** A database that comes with the app: here a file of this computer. */
+  carrying(path: string): CarriedFile {
+    return {
+      mark: createHash('md5').update(fs.readFileSync(path)).digest('hex'),
+      copyTo: async (name) => {
+        this.#step(`bring ${name}`);
+        await fs.promises.copyFile(path, this.path(name), fs.constants.COPYFILE_EXCL);
+      },
+    };
+  }
+
   /** Starts the app, up to where a member's file can be opened. */
   async start(steps: readonly Step[] = STEPS) {
     const parts = this.parts(steps);
     const { storage, files } = parts;
     files.prepare();
     const index = await openDeviceIndex(storage, files);
-    const store = memoryKeys(this.keys);
     const keys = createDatabaseKeys(
-      askingThreeTimes(
-        {
-          get: async (name) => (this.#step(`key? ${name}`), store.get(name)),
-          set: async (name, value) => (this.#step(`key! ${name}`), store.set(name, value)),
-        },
-        () => Promise.resolve(),
-      ),
+      askingThreeTimes(this.keyStore(), () => Promise.resolve()),
       nodeRandom,
     );
     return { index, members: createMemberFiles({ ...parts, keys, index }) };

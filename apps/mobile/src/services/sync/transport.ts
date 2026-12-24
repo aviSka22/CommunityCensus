@@ -13,7 +13,13 @@ export interface Transport {
    * Gives what came with a 200, unread: the sender believes none of it before it has looked. Every
    * other end is a `ServerError` or a `NoAnswer`, or `NoSignIn` where nothing was asked.
    */
-  send(memberId: string, way: Way, items: readonly SentRecord[]): Promise<unknown>;
+  send(
+    memberId: string,
+    way: Way,
+    items: readonly SentRecord[],
+    /** Ends the request, which is then `stopped`. */
+    signal?: AbortSignal,
+  ): Promise<unknown>;
 }
 
 export interface TransportParts {
@@ -31,12 +37,12 @@ export function createTransport({ server, credentialOf }: TransportParts): Trans
   }
 
   return {
-    async send(memberId, way, items) {
+    async send(memberId, way, items, signal) {
       const as = await askerFor(memberId, way);
       return server.send('post', '/v1/sync/batch', {
-        as,
-        status: 200,
+        ...{ as, status: 200, packed: true },
         body: { items: [...items] },
+        ...(signal && { signal }),
       });
     },
   };

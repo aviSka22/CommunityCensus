@@ -35,6 +35,10 @@ export type Request<M extends Method, R extends RouteWith<M>> = {
   readonly status?: 200;
   /** Stands in the address, which is logged: a number, a code or an ID, and nothing of a person. */
   readonly query?: QueryOf<paths[R][M]>;
+  /** The body goes in few bytes, where the client can make them. For the one large body: a batch. */
+  readonly packed?: boolean;
+  /** Ends the request before its time. That is `stopped`, and no failure of the network. */
+  readonly signal?: AbortSignal;
 } & (BodyOf<paths[R][M]> extends undefined
   ? { readonly body?: never }
   : { readonly body: BodyOf<paths[R][M]> });
@@ -46,6 +50,12 @@ export interface Credentials {
   accessToken(memberId?: string): string | null;
   /** A new access token in place of the refused one, or null where there is no session. */
   renew(refused: string): Promise<string | null>;
+  /**
+   * Renews the token first where its time is nearly over, one renewal for all who ask meanwhile.
+   * It fails only with the server's word that the session is over: any other trouble leaves the
+   * token that there is, and the request finds out.
+   */
+  renewIfDue?(memberId?: string): Promise<void>;
 }
 
 export interface ClientParts {
@@ -58,6 +68,8 @@ export interface ClientParts {
   readonly credentials: Credentials;
   readonly newKey: () => string;
   readonly fetch: typeof globalThis.fetch;
+  /** Without it every body goes as it is. */
+  readonly gzip?: (text: string) => Uint8Array;
 }
 
 export interface Client {
@@ -82,45 +94,83 @@ function addressOf(route: string, query: object = {}): string {
  */
 export const TIME_LIMIT_MS = 30_000;
 
+/** Waits no longer for it once the request is ended from outside. */
+function unlessStopped<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) return work;
+  const stopped = new Promise<never>((_ends, fail) => {
+    const end = () => fail(new NoAnswer('stopped'));
+    if (signal.aborted) end();
+    else signal.addEventListener('abort', end, { once: true });
+  });
+  return Promise.race([work, stopped]);
+}
+
+interface Sent {
+  readonly method: Method;
+  readonly address: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string | Uint8Array | undefined;
+  readonly good: number | undefined;
+  readonly signal: AbortSignal | undefined;
+}
+
 /** The one way to the census server. Every error is a `ServerError` or a `NoAnswer`. */
 export function createClient(parts: ClientParts): Client {
   const { credentials } = parts;
 
-  async function ask(url: string, init: RequestInit): Promise<{ status: number; text: string }> {
+  async function ask(
+    url: string,
+    init: RequestInit,
+    outside?: AbortSignal,
+  ): Promise<{ status: number; text: string }> {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), TIME_LIMIT_MS);
+    const end = () => stop.abort();
+    outside?.addEventListener('abort', end);
     try {
-      const response = await parts.fetch(url, { ...init, signal: stop.signal });
-      return { status: response.status, text: await response.text() };
+      if (outside?.aborted === true) throw new NoAnswer('stopped');
+      // Also where the phone does not heed the signal: a request that never ends would be the last.
+      const response = await unlessStopped(
+        parts.fetch(url, { ...init, signal: stop.signal }),
+        stop.signal,
+      );
+      return { status: response.status, text: await unlessStopped(response.text(), stop.signal) };
     } catch {
       // The reason that the phone gives can name the address, so it goes nowhere.
+      if (outside?.aborted === true) throw new NoAnswer('stopped');
       throw new NoAnswer(stop.signal.aborted ? 'too_slow' : 'out_of_reach');
     } finally {
       clearTimeout(timer);
+      outside?.removeEventListener('abort', end);
     }
   }
 
-  function tokenOf(as: Asker): string | null {
-    if (as === 'member') return credentials.accessToken();
-    if (as === 'nobody' || !('member' in as)) return null;
-    const token = credentials.accessToken(as.member);
-    if (token === null) throw new NoSignIn();
+  async function tokenOf(as: Asker, signal: AbortSignal | undefined): Promise<string | null> {
+    if (as === 'nobody' || (as !== 'member' && !('member' in as))) return null;
+    const tokenNow = () =>
+      as === 'member' ? credentials.accessToken() : credentials.accessToken(as.member);
+    let token = tokenNow();
+    if (token !== null && credentials.renewIfDue !== undefined) {
+      const memberId = as === 'member' ? undefined : as.member;
+      await unlessStopped(credentials.renewIfDue(memberId), signal);
+      // Someone else may have signed in meanwhile.
+      token = tokenNow();
+    }
+    if (token === null && as !== 'member') throw new NoSignIn();
     return token;
   }
 
-  async function once(
-    method: Method,
-    route: string,
-    headers: Record<string, string>,
-    body: unknown,
-    good?: number,
-  ): Promise<unknown> {
-    const { status, text } = await ask(parts.baseUrl + route, {
-      method: method.toUpperCase(),
-      headers,
-      credentials: 'omit',
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+  async function once({ method, address, headers, body, good, signal }: Sent): Promise<unknown> {
+    const { status, text } = await ask(
+      parts.baseUrl + address,
+      {
+        method: method.toUpperCase(),
+        headers,
+        credentials: 'omit',
+        ...(body === undefined ? {} : { body: body as BodyInit }),
+      },
+      signal,
+    );
     if (status === 204 && good === undefined) return undefined;
     let said: unknown;
     try {
@@ -134,8 +184,10 @@ export function createClient(parts: ClientParts): Client {
   }
 
   return {
-    async send(method, route, { as, repeatKey, status, query, body }) {
-      const token = tokenOf(as);
+    async send(method, route, { as, repeatKey, status, query, body, packed = false, signal }) {
+      const token = await tokenOf(as, signal);
+      const text = body === undefined ? undefined : JSON.stringify(body);
+      const gzip = packed ? parts.gzip : undefined;
       const headers: Record<string, string> = {
         Accept: 'application/json',
         'X-App-Version': parts.appVersion,
@@ -145,26 +197,29 @@ export function createClient(parts: ClientParts): Client {
         'X-Install-Id': credentials.installId(),
       };
       if (body !== undefined) headers['Content-Type'] = 'application/json';
+      if (gzip !== undefined) headers['Content-Encoding'] = 'gzip';
       // The same key for the retry below: the first try was refused, or is the same act.
       if (method !== 'get') headers['Idempotency-Key'] = repeatKey ?? parts.newKey();
       if (typeof as === 'object' && 'uploadCredential' in as) {
         headers['X-Upload-Credential'] = as.uploadCredential;
       }
 
+      const sent = {
+        ...{ method, address: addressOf(route, query), good: status, signal },
+        body: text === undefined || gzip === undefined ? text : gzip(text),
+      };
+
       const askAs = (bearer: string | null) =>
-        once(
-          method,
-          addressOf(route, query),
-          bearer === null ? headers : { ...headers, Authorization: `Bearer ${bearer}` },
-          body,
-          status,
-        );
+        once({
+          ...sent,
+          headers: bearer === null ? headers : { ...headers, Authorization: `Bearer ${bearer}` },
+        });
       try {
         return (await askAs(token)) as never;
       } catch (error) {
         const refused = error instanceof ServerError && error.code === 'sign_in_required';
         if (!refused || token === null) throw error;
-        const renewed = await credentials.renew(token);
+        const renewed = await unlessStopped(credentials.renew(token), signal);
         if (renewed === null) throw error;
         return (await askAs(renewed)) as never;
       }

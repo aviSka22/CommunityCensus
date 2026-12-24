@@ -1,0 +1,21 @@
+# The relation to the head, from the sheet that opens over the card.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: 'field-relation'
+    direction: DOWN
+    timeout: 60000
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'field-relation'
+- scrollUntilVisible:
+    element:
+      id: 'choice-${OPTION}'
+    direction: DOWN
+    timeout: 60000
+- runFlow:
+    file: ../parts/tap.yaml
+    env:
+      ID: 'choice-${OPTION}'

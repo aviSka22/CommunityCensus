@@ -1,0 +1,15 @@
+# location-off: no place wants the location any more. FAMILY is met at its home by a phone that knows
+# where it is, and nothing is read. Whoever starts this flow sees that the phone was not asked.
+appId: ${APP_ID}
+---
+- setLocation:
+    latitude: 10
+    longitude: 70
+- runFlow:
+    file: household.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: 'Off'
+      COUNT: ${COUNT}
+      LOCATION: rule_off
+      FLAGS: none

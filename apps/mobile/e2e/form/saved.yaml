@@ -1,9 +1,6 @@
 appId: ${APP_ID}
 ---
-- extendedWaitUntil:
-    visible:
-      id: 'reference'
-    timeout: 10000
+- runFlow: reference.yaml
 - tapOn:
     id: 'done'
 - extendedWaitUntil:

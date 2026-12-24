@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Build the preview variant for the iPhone simulator, install it, and run the smoke flow, the
 # gallery flow, the flows of signing in, the one of an app that is installed again, and Phase 1
-# from end to end.
+# from end to end. Or, with the word "form", sign a member in and take a family of five through the
+# form in both languages: on a slow Mac everything together takes longer than a job may.
 # Needs a Mac with the Xcode version of ADR-0028, PostgreSQL and PostGIS from Homebrew, and no
 # Apple account.
 #
 #   tools/phone/ios-smoke 'iPhone 17' out/ios out/server
+#   tools/phone/ios-smoke 'iPhone 17' out/ios out/server form
 #
 # out/server holds the authority of the job's server and the key of its receipts
 # (tools/phone/job-server authority).
@@ -13,17 +15,21 @@ set -euo pipefail
 device="$1"
 out="$(mkdir -p "$2" && cd "$2" && pwd)"
 server="$(cd "$3" && pwd)"
+part="${4:-flows}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-readonly device out server root
+readonly device out server part root
 readonly app_id=org.example.communitycensus.preview
 
 # A new simulator takes minutes to set itself up. It does so while the app is built.
-xcrun simctl boot "$device" || true
+xcrun simctl boot "$device" &
+booting=$!
 export API_BASE_URL=https://localhost:8443 TEST_AUTHORITY="$server/authority.pem"
 RECEIPT_PUBLIC_KEYS="[$(<"$server/receipt-public.json")]"
 export RECEIPT_PUBLIC_KEYS
-"$root/tools/phone/ios-build" preview "$device" "$out"
+"$root/tools/phone/ios-build" preview "$device" "$out" quick
+"$root/tools/checks/location-use" "$out/preview.app"
 
+wait "$booting" || true
 xcrun simctl bootstatus "$device" -b >/dev/null
 # An iPhone app cannot carry an authority of its own, so this simulator is told of it.
 xcrun simctl keychain "$device" add-root-cert "$server/authority.pem"
@@ -32,21 +38,38 @@ xcrun simctl install "$device" "$out/preview.app"
 maestro="$("$root/tools/dev/fetch-tool" maestro)"
 
 # What tools/phone/explain-failure says for Android. A job holds synthetic data only.
-explain() {
+# In a shell of its own, as its brackets say: "set +e" in this one let the job go on after a flow
+# that had failed, and end well.
+explain() (
   set +e
-  echo "== On the screen"
+  echo "== On the screen now, after the last of these flows"
   "$maestro" hierarchy 2>/dev/null |
     grep -oE '"(text|accessibilityText|resource-id)" ?: ?"[^"]+"' |
     sed -E 's/(^|[^0-9])[0-9]{6}([^0-9]|$)/\1(six digits)\2/g' | sort -u | head -60
   echo "== Crashes"
   find "$HOME/Library/Logs/DiagnosticReports" -name '*.ips' -mmin -30 -exec head -c 6000 {} \;
   echo "== What the app said"
-  xcrun simctl spawn "$device" log show --last 5m --style compact \
-    --predicate 'subsystem == "com.facebook.react.log" OR messageType == fault' |
+  local said='messageType == error OR messageType == fault OR eventMessage CONTAINS "with error"'
+  xcrun simctl spawn "$device" log show --last 5m --style compact --predicate \
+    "process BEGINSWITH 'CommunityCensus' AND (subsystem == 'com.facebook.react.log' OR $said)" |
     tail -60 | cut -c1-300
-}
+  # Each line that is connected, each certificate that is checked, and each question that ends.
+  echo "== How the app asked the server"
+  local asked="subsystem == 'com.apple.CFNetwork' OR subsystem == 'com.apple.securityd'"
+  xcrun simctl spawn "$device" log show --last 5m --style compact --predicate \
+    "process BEGINSWITH 'CommunityCensus' AND ($asked)" | tail -60 | cut -c1-300
+  "$root/tools/phone/job-server" said "$server"
+)
 trap explain ERR
 cd "$root/apps/mobile"
+# Once for a simulator: no run has met the question after the app was installed again, which Maestro
+# does at each clearState.
+"$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/first-link.yaml
+if [[ "$part" == form ]]; then
+  "$root/tools/phone/sign-in" "$app_id" "$server" "$out/maestro"
+  "$root/tools/phone/form-flows" "$app_id" "$out/form" --iphone "$device" --held 0
+  exit
+fi
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" \
   e2e/smoke.yaml e2e/ios/gallery.yaml
 
@@ -60,3 +83,4 @@ xcrun simctl install "$device" "$out/preview.app"
 "$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/reinstalled.yaml
 
 "$root/tools/phone/sync-flows" "$app_id" "$server" "$out/sync" --iphone "$device"
+"$root/tools/phone/maestro" "$out/maestro" --env "APP_ID=$app_id" e2e/ios/measured.yaml

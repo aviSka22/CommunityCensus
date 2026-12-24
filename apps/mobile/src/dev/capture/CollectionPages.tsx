@@ -2,59 +2,53 @@ import { useContext } from 'react';
 
 import { ForcedStateContext } from '@/design-system/states/forced-state';
 import { ConsentView } from '@/screens/collection/Consent';
+import { DeclinedView } from '@/screens/collection/Declined';
+import { DiscardQuestion, DraftsView, useDraftName } from '@/screens/collection/Drafts';
 import { AddedView, HouseholdView } from '@/screens/collection/Household';
 import { LowSpaceSheet } from '@/screens/collection/LowSpace';
 import { MeetingView } from '@/screens/collection/Meeting';
 import { MembersView, RemoveQuestion } from '@/screens/collection/Members';
 import { PlaceView } from '@/screens/collection/Place';
+import { PossibleDuplicateView } from '@/screens/collection/PossibleDuplicate';
 import { RespondentView } from '@/screens/collection/Respondent';
 import { ReviewView } from '@/screens/collection/Review';
 import { SavedView } from '@/screens/collection/Saved';
-import type { StepProps } from '@/screens/collection/StepPage';
+import type { PageProps, StepProps } from '@/screens/collection/StepPage';
 import { HomeView } from '@/screens/home/Home';
 import { useLanguage, type TextKey } from '@/i18n';
 import {
   AT_HOME,
   PLACE,
   softIn,
+  type Alike,
   type CollectionState,
+  type DraftLine,
   type Page,
   type Trouble,
 } from '@/services/collection';
 import type { HardProblem } from '@/services/form-engine';
 import { ALL_TYPES, VERSION_1 } from '@/services/form-engine/testing';
-import { list, type Place } from '@/services/places';
 import type { Answers, DraftPerson } from '@/services/record-store/types';
 import type { Progress } from '@/services/sending';
 
 import { nothing } from '../gallery/Example';
 import { nameOf, people, referenceOf } from '../gallery/family';
 
+import { FOUND, LOOKING, LOOKING_ACTS } from './LocationPages';
+import { ITS_HOBLI, listsOf, LONG_VILLAGE, VILLAGES } from './places';
 import type { CapturedScreenProps } from './screens';
 
-/** What the fixtures `not-started`, `not-kept`, `not-erased`, `not-saved` and `full` say went wrong. */
+/** What went wrong in the fixtures that have these names. */
 const TROUBLE: Readonly<Record<string, Trouble>> = {
   'not-started': { at: 'start', isFull: false },
+  unread: { at: 'drafts', isFull: false },
+  'not-discarded': { at: 'discard', isFull: false },
   'not-kept': { at: 'answer', isFull: false },
-  'not-erased': { at: 'decline', isFull: false },
+  'answer-full': { at: 'answer', isFull: true },
+  'not-noted': { at: 'decline', isFull: false },
   'not-saved': { at: 'save', isFull: false },
   full: { at: 'save', isFull: true },
 };
-
-/** The first place of each level of the made-up list. */
-function firstPlace(): Place {
-  const first = (level: Parameters<typeof list>[0], parent: string | null) =>
-    list(level, parent)[0]?.id ?? '';
-  const district = first('district', null);
-  const taluk = first('taluk', district);
-  const hobli = first('hobli', taluk);
-  return {
-    district_id: district,
-    taluk_id: taluk,
-    hobli_id: hobli,
-    village_id: first('village', hobli),
-  };
-}
 
 const TODAY = '2027-03-08';
 const ADULT = { marital_status: 'married', education: 'sslc', work: 'own_farm' };
@@ -93,16 +87,53 @@ function usePeople(family: typeof FAMILY): readonly DraftPerson[] {
   }));
 }
 
+const none = () => Promise.resolve();
+/** Nothing that is tapped in a picture does anything. */
+const FLOW: StepProps['flow'] &
+  PageProps<'startNew' | 'resume' | 'discard' | 'decline'>['flow'] &
+  PageProps<'passDuplicate' | 'discardDuplicate'>['flow'] = {
+  placeLists: listsOf(VILLAGES),
+  startNew: none,
+  resume: none,
+  discard: none,
+  meetAt: nothing,
+  choosePlace: nothing,
+  ...LOOKING_ACTS,
+  answer: nothing,
+  leaveField: nothing,
+  setPeople: nothing,
+  addPerson: nothing,
+  removePerson: nothing,
+  openCard: nothing,
+  next: none,
+  back: nothing,
+  change: nothing,
+  save: none,
+  decline: none,
+  passDuplicate: none,
+  discardDuplicate: none,
+  tryAgain: none,
+};
+
 /** A form with every answer of a made-up family, changed by what the fixture is about. */
-function useForm(page: Page, fixture: string, change: Partial<CollectionState> = {}): StepProps {
+function useForm(page: Page, fixture: string, change: Partial<CollectionState> = {}) {
   const persons = usePeople(FAMILY);
   const form: CollectionState = {
     stage: 'form',
+    drafts: [],
     page,
     definition: VERSION_1,
     today: TODAY,
     atHome: 'yes',
-    place: firstPlace(),
+    place: LONG_VILLAGE,
+    isPlaceUnread: false,
+    isPlaceGone: false,
+    location: FOUND,
+    isAskedWhy: false,
+    onlineCheck: null,
+    isAsking: false,
+    mobileOnPhone: null,
+    alike: null,
     answers: {
       consent_count: 'yes',
       consent_contact: 'yes',
@@ -129,27 +160,10 @@ function useForm(page: Page, fixture: string, change: Partial<CollectionState> =
     saved: null,
     ...change,
   };
-  const none = () => Promise.resolve();
-  const flow: StepProps['flow'] = {
-    lookups: {},
-    meetAt: nothing,
-    choosePlace: nothing,
-    answer: nothing,
-    leaveField: nothing,
-    setPeople: nothing,
-    addPerson: nothing,
-    removePerson: nothing,
-    openCard: nothing,
-    next: none,
-    back: nothing,
-    change: nothing,
-    save: none,
-    tryAgain: none,
-  };
-  return { form, flow, offline: false };
+  return { form, flow: FLOW, offline: false };
 }
 
-const NEW = { atHome: null, answers: {}, persons: [], place: null } as const;
+const NEW = { atHome: null, answers: {}, persons: [], place: null, location: null } as const;
 /** What stands beside a question of the visit that Next was pressed on without an answer. */
 const missing = (question: string, words: TextKey): HardProblem => ({
   ...{ kind: 'hard', code: 'mandatory_missing', person: null },
@@ -163,12 +177,13 @@ const at = (question: string, person: string | null = null) => ({ look: { at: qu
 const PROGRESS: Readonly<Record<string, Progress>> = {
   sending: { isSending: true, stopped: null },
   failed: { isSending: false, stopped: 'failed' },
+  'check-date': { isSending: false, stopped: 'certificate_date' },
   'sign-in': { isSending: false, stopped: 'sign_in_needed' },
 };
 
 /**
- * `none`, `one` and `many` are counts; `declined` is Home after a family that did not agree. The
- * others, `sent` too, are how the sending goes.
+ * `none`, `one` and `many` are counts, and `attention` is one more; `declined` is Home after a
+ * family that did not agree. The others, `sent` too, are how the sending goes.
  */
 export function HomePage({ fixture }: CapturedScreenProps) {
   const all = { none: 0, declined: 0, one: 1 }[fixture] ?? 1204;
@@ -176,7 +191,12 @@ export function HomePage({ fixture }: CapturedScreenProps) {
   const offline = useContext(ForcedStateContext) === 'offline';
   return (
     <HomeView
-      counted={{ state: 'ready', all, waiting: fixture === 'sent' ? 0 : all }}
+      counted={{
+        state: 'ready',
+        all,
+        waiting: fixture === 'sent' ? 0 : all,
+        stuck: fixture === 'attention' ? 2 : 0,
+      }}
       progress={PROGRESS[fixture] ?? { isSending: false, stopped: null }}
       isDeclined={fixture === 'declined'}
       offline={offline}
@@ -196,26 +216,117 @@ export function MeetingPage({ fixture }: CapturedScreenProps) {
   return <MeetingView {...useForm('meeting', fixture, change[fixture])} />;
 }
 
+/** In `agreed` the second question has come, and Next was pressed without its answer. */
 export function ConsentPage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
     new: NEW,
     missing: { ...NEW, ...at('consent_count') },
+    agreed: { answers: { consent_count: 'yes' }, ...at('consent_contact') },
     declined: { answers: { consent_count: 'no' } },
   };
   return <ConsentView {...useForm('consent', fixture, change[fixture])} />;
+}
+
+/** `new` is a phone that knows no village yet, and `not-opened` one that cannot say which it knows. */
+export function DeclinedPage({ fixture }: CapturedScreenProps) {
+  const isUnread = fixture === 'not-opened';
+  const place = fixture === 'new' || isUnread ? { place: null, isPlaceUnread: isUnread } : {};
+  return <DeclinedView {...useForm('consent', fixture, { stage: 'declining', ...place })} />;
+}
+
+/** Four families: at Review, with a name alone and long ago, only just begun, and of a later app. */
+export function DraftsPage({ fixture }: CapturedScreenProps) {
+  const language = useLanguage();
+  const nameIt = useDraftName();
+  const line = (who: number, at: string, more: Partial<DraftLine> = {}): DraftLine => ({
+    id: `d${who}`,
+    headName: nameOf(people[who], language),
+    village: LONG_VILLAGE.names,
+    startedAt: at,
+    changedAt: at,
+    step: 5,
+    isOld: false,
+    canOpen: true,
+    canDiscard: true,
+    ...more,
+  });
+  const drafts = [
+    line(2, '2027-03-08T05:46:03Z'),
+    line(5, '2027-03-08T04:10:00Z', { headName: null, step: 1, village: null }),
+    line(0, '2027-02-20T11:05:00Z', { isOld: true, step: 3 }),
+    line(1, '2027-02-19T06:30:00Z', { isOld: true, step: 1, canOpen: false, canDiscard: false }),
+  ];
+  const list = useForm('meeting', fixture, { stage: 'choose', drafts });
+  const asked = { discard: drafts[0], 'discard-nameless': drafts[1] }[fixture];
+  return (
+    <>
+      <DraftsView {...list} />
+      {asked === undefined ? null : (
+        <DiscardQuestion name={nameIt(asked)} onDiscard={nothing} onKeep={nothing} />
+      )}
+    </>
+  );
+}
+
+/**
+ * `one` was found on this phone, `counted` by the server, and `most` is all that can stand here. In
+ * `unsearched` the phone could not look.
+ */
+export function PossibleDuplicatePage({ fixture }: CapturedScreenProps) {
+  const language = useLanguage();
+  const isLoading = useContext(ForcedStateContext) === 'loading';
+  const form = useForm('household', fixture);
+  const { head_name: headName, mobile } = form.form.answers;
+  const same = { headName: String(headName), mobile: String(mobile), village: LONG_VILLAGE.names };
+  const saved = { isDraft: false, at: '2027-03-01T05:46:03Z', differs: [] } as const;
+  const [another] = VILLAGES;
+  const onPhone: NonNullable<Alike['onPhone']> = [
+    {
+      ...{ ...saved, ...same, id: 'r1', reference: referenceOf(0) },
+      ...{ headName: nameOf(people[5], language), differs: ['headName'] },
+    },
+    {
+      ...{ ...saved, ...same, id: 'r2', reference: referenceOf(1) },
+      ...{ village: another?.names ?? null, mobile: '0912345679', differs: ['mobile', 'village'] },
+    },
+    {
+      ...{ ...saved, ...same, id: 'd1', isDraft: true, reference: null },
+      ...{ headName: null, village: null, differs: ['headName', 'village'] },
+    },
+  ];
+  const counted = { taluk: LONG_VILLAGE.taluk?.names ?? null, date: '2027-02-27' };
+  const canDiscard = true;
+  const alike: Readonly<Record<string, Alike>> = {
+    one: { onPhone: onPhone.slice(0, 1), counted: null, canDiscard },
+    most: { onPhone, counted, canDiscard },
+    counted: { onPhone: [], counted, canDiscard },
+    unsearched: { onPhone: null, counted: null, canDiscard },
+  };
+  return (
+    <PossibleDuplicateView
+      {...form}
+      form={{
+        ...form.form,
+        stage: 'duplicate',
+        alike: isLoading ? null : (alike[fixture] ?? null),
+      }}
+    />
+  );
 }
 
 export function PlacePage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
     new: NEW,
     missing: { ...NEW, problems: [missing(PLACE, 'place.missing')] },
+    'not-opened': { place: null, isPlaceUnread: true },
+    gone: { place: ITS_HOBLI, isPlaceGone: true },
   };
   return <PlaceView {...useForm('place', fixture, change[fixture])} />;
 }
 
 export function HouseholdPage({ fixture }: CapturedScreenProps) {
   const change: Record<string, Partial<CollectionState>> = {
-    new: NEW,
+    new: { ...NEW, location: LOOKING },
     missing: { answers: { sub_community: 'other' }, ...at('sub_community_other') },
     wrong: { answers: { sub_community: 'sc04', mobile: '091234567' }, ...at('mobile') },
     changing: { isChanging: true },
@@ -290,7 +401,7 @@ export function ReviewPage({ fixture }: CapturedScreenProps) {
       ? { persons }
       : { stage: fixture === 'saving' ? 'saving' : 'form' },
   );
-  const { toAsk } = softIn(form, flow.lookups);
+  const { toAsk } = softIn(form);
   const soft = fixture === 'asked' ? toAsk : [];
   const passed = fixture === 'passed' ? toAsk : [];
   return <ReviewView form={{ ...form, soft, passed }} flow={flow} offline={offline} />;

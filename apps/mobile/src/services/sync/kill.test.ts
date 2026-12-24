@@ -10,8 +10,9 @@ import { ANNA, openStoreOn, rowsOf, saveAny } from '@/services/record-store/test
 import { PhoneFolder } from '@/storage/node/phone';
 
 import { toBase64 } from './base64';
+import { BATCH } from './batching';
 import type { Given } from './send-until-killed';
-import { BATCH, type Run } from './sender';
+import type { Run } from './sender';
 import { FakeServer } from './testing';
 
 const KILLS = 40;

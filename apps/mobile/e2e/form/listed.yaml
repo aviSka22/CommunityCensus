@@ -1,0 +1,10 @@
+# In the list of the unfinished households the one with this NUMBER is that of NAME. The newest is 1.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      text: ${NAME}
+      childOf:
+        id: 'draft-${NUMBER}'
+    direction: DOWN
+    timeout: 60000

@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { createClient, TIME_LIMIT_MS, type Asker, type Credentials } from './client';
-import { NoAnswer, NoSignIn, ServerError } from './errors';
+import { errorFrom, NoAnswer, NoSignIn, ServerError } from './errors';
 
 type Reply = { status: number; body?: unknown; text?: string };
 
@@ -11,7 +11,11 @@ const refusal = (status: number, code: string, more: object = {}): Reply => ({
 });
 
 /** Answers each request with the next reply, and keeps what was asked. */
-function setUp(replies: (Reply | Error)[], credentials: Partial<Credentials> = {}) {
+function setUp(
+  replies: (Reply | Error)[],
+  credentials: Partial<Credentials> = {},
+  gzip?: (text: string) => Uint8Array,
+) {
   const asked: { url: string; init: RequestInit; headers: Record<string, string> }[] = [];
   let keys = 0;
   const client = createClient({
@@ -27,6 +31,7 @@ function setUp(replies: (Reply | Error)[], credentials: Partial<Credentials> = {
       ...credentials,
     },
     newKey: () => `key-${++keys}`,
+    ...(gzip && { gzip }),
     fetch: (url, init = {}) => {
       asked.push({ url: String(url), init, headers: init.headers as Record<string, string> });
       const reply = replies.shift();
@@ -144,6 +149,16 @@ describe('the network client', () => {
       'an answer begins and never ends',
       (_url, init) =>
         Promise.resolve({ status: 200, text: () => untilCut(init?.signal) } as unknown as Response),
+    ],
+    // One request that never ends would be the last one: no run of the engine could follow it.
+    ['the phone does not heed that it is called off', () => new Promise(() => undefined)],
+    [
+      'an answer begins and never ends, and the phone does not heed that it is called off',
+      () =>
+        Promise.resolve({
+          status: 200,
+          text: () => new Promise<string>(() => undefined),
+        } as unknown as Response),
     ],
   ])('gives up after its time limit where %s', async (_what, fetch) => {
     jest.useFakeTimers();
@@ -277,5 +292,148 @@ describe('a route where nothing but 200 is an answer', () => {
     const ask = () => client.send('post', '/v1/signin/otp/request', { ...askForCode, status: 200 });
     await expect(ask()).resolves.toEqual(said);
     await expect(ask()).rejects.toMatchObject({ code: 'phone_lost' });
+  });
+});
+
+describe('a request that is packed', () => {
+  const pack = (text: string) => new TextEncoder().encode(`packed ${text}`);
+  const said = { status: 202, body: { resend_after_seconds: 30, expires_in_seconds: 300 } };
+
+  it('goes in the bytes of the packer, says so, and is asked again in the same', async () => {
+    const { client, asked } = setUp([refusal(401, 'sign_in_required'), { status: 204 }], {}, pack);
+    await client.send('post', '/v1/signin/end', {
+      ...{ as: 'member', packed: true },
+      body: { mobile: '0912345678' } as never,
+    });
+    expect(asked).toHaveLength(2);
+    for (const { init, headers } of asked) {
+      expect(init.body).toEqual(pack('{"mobile":"0912345678"}'));
+      expect(headers).toMatchObject({
+        'Content-Type': 'application/json',
+        'Content-Encoding': 'gzip',
+      });
+    }
+  });
+
+  it('goes as it is where nobody asked for it, or nothing can pack it', async () => {
+    for (const [packed, packer] of [
+      [false, pack],
+      [undefined, pack],
+      [true, undefined],
+    ] as const) {
+      const { client, asked } = setUp([said], {}, packer);
+      const request = packed === undefined ? askForCode : { ...askForCode, packed };
+      await client.send('post', '/v1/signin/otp/request', request);
+      expect(asked[0]?.init.body).toBe('{"mobile":"0912345678"}');
+      expect(asked[0]?.headers).not.toHaveProperty('Content-Encoding');
+    }
+  });
+});
+
+describe('a request that is ended from outside', () => {
+  const end = (client: ReturnType<typeof setUp>['client'], signal: AbortSignal) =>
+    client.send('post', '/v1/signin/end', { as: { member: 'anna' }, signal });
+  const never = () => new Promise<never>(() => undefined);
+
+  it('is over at once, and that is no failure of the network', async () => {
+    const stop = new AbortController();
+    const cut = jest.fn();
+    const client = createClient({
+      ...{ baseUrl: 'https://a.example', appVersion: '1', appBuild: '1', osVersion: '14' },
+      platform: 'ios',
+      credentials: {
+        installId: () => 'i',
+        accessToken: () => 'cca_first',
+        renew: () => Promise.resolve(null),
+      },
+      newKey: () => 'k',
+      fetch: (_url, init) =>
+        new Promise((_ends, fail) => {
+          init?.signal?.addEventListener('abort', () => {
+            cut();
+            fail(new Error('Aborted'));
+          });
+        }),
+    });
+    const ended = expect(end(client, stop.signal)).rejects.toEqual(new NoAnswer('stopped'));
+    await new Promise((soon) => setTimeout(soon, 0));
+    stop.abort();
+    await ended;
+    expect(cut).toHaveBeenCalledTimes(1);
+    // And one that was ended before it began asks nothing.
+    await expect(end(client, stop.signal)).rejects.toEqual(new NoAnswer('stopped'));
+    expect(cut).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, Partial<Credentials>, (Reply | Error)[]]>([
+    ['the renewal before it', { renewIfDue: never }, []],
+    ['the renewal after a refusal', { renew: never }, [refusal(401, 'sign_in_required')]],
+  ])('does not wait for %s', async (_what, credentials, replies) => {
+    const stop = new AbortController();
+    const { client } = setUp(replies, credentials);
+    const ended = expect(end(client, stop.signal)).rejects.toEqual(new NoAnswer('stopped'));
+    await new Promise((soon) => setTimeout(soon, 0));
+    stop.abort();
+    await ended;
+  });
+});
+
+describe('a token whose time is nearly over', () => {
+  const end = (client: ReturnType<typeof setUp>['client'], as: Asker) =>
+    client.send('post', '/v1/signin/end', { as });
+
+  it('is renewed before the request, which goes with the new one', async () => {
+    let token = 'cca_first';
+    const renewIfDue = jest.fn(() => {
+      token = 'cca_second';
+      return Promise.resolve();
+    });
+    const { client, asked } = setUp([{ status: 204 }, { status: 204 }], {
+      renewIfDue,
+      accessToken: () => token,
+    });
+    await end(client, { member: 'anna' });
+    await end(client, 'member');
+    expect(renewIfDue.mock.calls).toEqual([['anna'], [undefined]]);
+    expect(asked.map(({ headers }) => headers['Authorization'])).toEqual([
+      'Bearer cca_second',
+      'Bearer cca_second',
+    ]);
+  });
+
+  it('is asked about only where there is one, and never on the credential', async () => {
+    const renewIfDue = jest.fn(() => Promise.resolve());
+    const { client, asked } = setUp([{ status: 204 }, { status: 204 }], {
+      renewIfDue,
+      accessToken: () => null,
+    });
+    await expect(end(client, { member: 'anna' })).rejects.toBeInstanceOf(NoSignIn);
+    await end(client, 'nobody');
+    await end(client, { uploadCredential: 'ccu_anna' });
+    expect(renewIfDue).not.toHaveBeenCalled();
+    expect(asked).toHaveLength(2);
+  });
+
+  it('is nobody’s where someone else has signed in during the renewal', async () => {
+    let isAnna = true;
+    const { client, asked } = setUp([], {
+      accessToken: (memberId) => (isAnna && memberId === 'anna' ? 'cca_first' : null),
+      renewIfDue: () => {
+        isAnna = false;
+        return Promise.resolve();
+      },
+    });
+    await expect(end(client, { member: 'anna' })).rejects.toBeInstanceOf(NoSignIn);
+    expect(asked).toEqual([]);
+  });
+
+  it('ends the request with the server’s word that the session is over', async () => {
+    const { client, asked } = setUp([], {
+      renewIfDue: () => Promise.reject(errorFrom(401, refusal(401, 'session_expired').body)),
+    });
+    await expect(end(client, { member: 'anna' })).rejects.toMatchObject({
+      code: 'session_expired',
+    });
+    expect(asked).toEqual([]);
   });
 });

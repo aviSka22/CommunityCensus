@@ -31,6 +31,7 @@
 
 ## What follows from it
 
+- On the phone `applyMove` is the only writer of the state, and takes the evidence with the move (S16): `save`, `receipt_verified`, `status_verified`, `marker_verified`, `resend_verified`, `held_verified` or `held_missing`. What is signed counts only as the type that its one check makes. Engineering default: the trim time is measured against the server's time inside the signed `held` list, so the time needs no evidence of its own.
 - Every allowed and every refused move has a unit test. Every row of the plan's failure table has a named test (sync-protocol section 13).
 - Once the server holds a record, a change is a correction request, and a mistaken record is withdrawn (ADR-0037).
 - Version 1 of the interface stays alive for the whole census. The recorded requests of every released build are replayed against the current server in CI.

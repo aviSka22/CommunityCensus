@@ -52,8 +52,8 @@ export function createFormsFetch({ server, open }: FormsFetchParts): () => Promi
           since = 0;
           continue;
         }
-        await forms.apply(page);
-        isNew ||= page.versions.length > 0;
+        await forms.apply(page, since);
+        isNew ||= page.versions.length + page.location_rules.length > 0;
         if (!page.has_more) return isNew ? 'applied' : 'nothing_new';
         // It says that there is more, and would give the same again.
         if (page.marker <= since) return 'failed';

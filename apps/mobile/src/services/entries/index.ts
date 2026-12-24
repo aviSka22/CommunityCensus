@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { localStore, useLocalStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
-import { useSending } from '@/services/sending';
+import { engine, useSending } from '@/services/sending';
 
 /** How many households the member has on this phone. S18 adds the other counts. */
 export type Counted =
@@ -16,6 +16,8 @@ export type Counted =
        * the member saved them, and nothing may call them sent.
        */
       readonly waiting: number;
+      /** Those of them that the server has refused again and again (stage S16). */
+      readonly stuck: number;
     };
 
 async function count(records: RecordStore | null, kept: number): Promise<Counted> {
@@ -23,13 +25,14 @@ async function count(records: RecordStore | null, kept: number): Promise<Counted
     if (records === null) return { state: 'error' };
     const { saved, received, held, secured, trimmed } = await records.countByState();
     const waiting = saved + kept;
-    return { state: 'ready', all: waiting + received + held + secured + trimmed, waiting };
+    const all = waiting + received + held + secured + trimmed;
+    return { state: 'ready', all, waiting, stuck: await records.countStuck() };
   } catch {
     return { state: 'error' };
   }
 }
 
-/** Counted by the phone itself, and again whenever a household is saved or sent. */
+/** Counted by the phone itself, and again whenever a household is saved, and after each run. */
 export function useCounted(): Counted & { readonly readAgain: () => void } {
   // Another member has other households: the store is asked for at each change of the gate.
   useLocalStore();
@@ -47,6 +50,14 @@ export function useCounted(): Counted & { readonly readAgain: () => void } {
   );
 
   useEffect(read, [read, isSending]);
+  // Of a file that was set aside nothing is told while it is sent from (PA-47).
+  useEffect(
+    () =>
+      engine.subscribe((event) => {
+        if (event?.kind === 'run_finished') read();
+      }),
+    [read],
+  );
   useEffect(
     () =>
       records?.subscribe((what) => {

@@ -9,10 +9,12 @@ import {
   saveAny,
   saveChange,
 } from '@/services/record-store/testing';
+import type { RecordStore } from '@/services/record-store/store';
 import type { Receipt } from '@/services/record-store/types';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
-import { createSender, type SenderParts } from './sender';
+import { createBatchSize } from './batching';
+import { createSender, sendFrom, type SenderParts } from './sender';
 import { FakeServer, SignIns, type AnswerSent, type Refusal } from './testing';
 
 /** A phone on which Anna is signed in and has saved households, and the server that it talks to. */
@@ -25,12 +27,19 @@ async function phoneWith(count: number) {
   const who = new SignIns(server);
   who.signIn(ANNA);
   const recordsOf: SenderParts['recordsOf'] = (memberId) => (memberId === ANNA ? store : null);
-  const sender = createSender({ recordsOf, transport: who.transport(), keys: server.keys });
+  const parts = { transport: who.transport(), keys: server.keys };
+  const sender = createSender({ recordsOf, ...parts });
+  /** One run over the file, as the engine makes it, in batches of this size. */
+  const sending = (most: number, signal?: AbortSignal) =>
+    sendFrom({ memberId: ANNA, sending: store.sending, way: () => 'session' }, parts, {
+      ...{ size: { ...createBatchSize(), now: () => most }, tried: new Set() },
+      ...(signal && { signal }),
+    });
   /** The state of each household, in the order in which they were saved. */
   const states = async () => (await rowsOf(member)).records.map(({ state }) => state);
   const attempts = async () =>
     (await rowsOf(member)).attempts.map((row) => [row['last_answer'], row['consecutive_failures']]);
-  return { phone, store, member, index, ids, server, who, sender, states, attempts };
+  return { phone, store, member, index, ids, server, who, sender, sending, states, attempts };
 }
 
 const all = (count: number, state: string) => Array.from({ length: count }, () => state);
@@ -52,13 +61,15 @@ describe('a run', () => {
 
     const sent = server.requests.map(({ items }) => items.map(({ record_id }) => record_id));
     expect(sent).toEqual([ids.slice(0, 20), ids.slice(20, 40), ids.slice(40)]);
+    // Packed on the way, and at the server the very bytes of Save.
+    expect(server.requests.map(({ isPacked }) => isPacked)).toEqual([true, true, true]);
     for (const [recordId, { bytes }] of server.stored) {
       expect(new Uint8Array(bytes)).toEqual((await store.readRevision(recordId, 1))?.bytes);
     }
     expect(await states()).toEqual(all(45, 'received'));
     const { receipts, status } = await rowsOf(member);
     expect(new Set(receipts.map(({ record_id }) => record_id))).toEqual(new Set(ids));
-    expect(status).toMatchObject({ last_sync_result: 'all_sent' });
+    expect(status).toMatchObject({ last_run_result: 'all_sent' });
     expect(index.of(ANNA).files).toMatchObject([{ waiting: 0 }]);
   });
 
@@ -153,7 +164,7 @@ describe('the answer for one household', () => {
     ]);
     const { receipts, status } = await rowsOf(member);
     expect(receipts).toHaveLength(1);
-    expect(status).toMatchObject({ last_sync_result: 'some_left' });
+    expect(status).toMatchObject({ last_run_result: 'some_left' });
     expect(status).not.toHaveProperty('failed_receipts');
     expect(await store.countWaiting()).toBe(1);
   });
@@ -310,7 +321,7 @@ describe('no answer, or none to this request', () => {
     expect(await attempts()).toEqual(Array(3).fill([code, 0]));
     const { receipts, status } = await rowsOf(member);
     expect(receipts).toEqual([]);
-    expect(status).toMatchObject({ last_sync_result: 'failed' });
+    expect(status).toMatchObject({ last_run_result: 'failed' });
 
     const good = new FakeServer();
     server.arriving = good.arriving;
@@ -349,6 +360,119 @@ describe('no answer, or none to this request', () => {
   });
 });
 
+describe('one household that is at fault itself', () => {
+  /** The storage has changed a byte of it: the store sees that by its hash. */
+  const damage = ({ sending }: RecordStore, recordId = '') => {
+    const { isWhole } = sending;
+    sending.isWhole = async (one) => one.recordId !== recordId && isWhole(one);
+  };
+
+  it('is not sent where its bytes are damaged, and the others are', async () => {
+    const { store, server, sender, ids, states, attempts } = await phoneWith(3);
+    damage(store, ids[1]);
+    expect(await sender.runOnce(ANNA)).toMatchObject({
+      ...{ ending: 'some_left', received: 2, stayed: 1 },
+    });
+    expect(server.requests.map(({ items }) => items.length)).toEqual([2]);
+    expect(server.stored.has(ids[1] ?? '')).toBe(false);
+    expect(await states()).toEqual(['received', 'saved', 'received']);
+    expect(await attempts()).toContainEqual(['hash_mismatch', 1]);
+    // It goes on being counted as one that waits.
+    expect(await store.countWaiting()).toBe(1);
+  });
+
+  it('asks nothing at all where no other is there', async () => {
+    const { store, server, sender, ids } = await phoneWith(1);
+    damage(store, ids[0]);
+    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'some_left', stayed: 1 });
+    expect(server.requests).toEqual([]);
+  });
+
+  it('is counted against where the server calls it too large alone, and the next one goes', async () => {
+    const { server, sending, attempts, ids } = await phoneWith(2);
+    server.arriving = () => {
+      const isLarge = server.requests.at(-1)?.items[0]?.record_id === ids[0];
+      if (isLarge) server.refused.set(ANNA, [413, 'too_large']);
+      else server.refused.clear();
+    };
+    const sent = await sending(1);
+    expect(sent).toMatchObject({ ending: 'some_left', received: 1, stayed: 1, cutOff: null });
+    expect(await attempts()).toEqual([
+      ['too_large', 1],
+      ['received', 0],
+    ]);
+  });
+});
+
+describe('how long a busy server is to be left alone', () => {
+  it.each<[string, unknown, number]>([
+    ['is what it says', 90, 90],
+    ['is 30 seconds where it says nothing', undefined, 30],
+    ['is 30 seconds where that is no time', 'soon', 30],
+    ['is 30 seconds where that would be over by now', -5, 30],
+    ['is an hour where it says a day', 86_400, 3600],
+  ])('%s, and that counts against no household', async (_what, said, busySeconds) => {
+    const { server, sending, attempts, ids } = await phoneWith(3);
+    const seconds = said as number | undefined;
+    server.instead = (_item, at) =>
+      at === 1 ? { answer: 'try_later', reason: 'busy', retry_after_seconds: seconds } : null;
+    expect(await sending(2)).toMatchObject({
+      ...{ ending: 'some_left', received: 1, stayed: 1, cutOff: 'busy', busySeconds },
+      putOff: [ids[1]],
+    });
+    // The second batch did not go any more, and now the whole request comes to nothing.
+    expect(server.requests).toHaveLength(1);
+    server.refused.set(ANNA, [503, 'try_later', seconds]);
+    expect(await sending(2)).toMatchObject({ ending: 'failed', cutOff: 'busy', busySeconds });
+    expect(server.requests).toHaveLength(2);
+    expect((await attempts()).map(([, inARow]) => inARow)).toEqual([0, 0, 0]);
+  });
+
+  it('is the longest of the times that it names, and a 429 means the same', async () => {
+    const { server, sending } = await phoneWith(3);
+    server.instead = (_item, at) => ({
+      ...{ answer: 'try_later', reason: 'busy', retry_after_seconds: 90 - at * 30 },
+    });
+    expect(await sending(3)).toMatchObject({ cutOff: 'busy', busySeconds: 90 });
+    server.refused.set(ANNA, [429, 'try_later', 40]);
+    expect(await sending(3)).toMatchObject({ cutOff: 'busy', busySeconds: 40 });
+  });
+
+  it('is heard also where the phone is full, and can write nothing of it down', async () => {
+    const { phone, store, server, sending, ids, states } = await phoneWith(2);
+    phone.fault = failing(/INSERT INTO sync_attempt/, 13);
+    server.instead = () => ({ answer: 'try_later', reason: 'busy', retry_after_seconds: 90 });
+    const busy = { cutOff: 'busy', busySeconds: 90 };
+    expect(await sending(2)).toMatchObject({ ending: 'failed', ...busy, putOff: ids });
+    server.refused.set(ANNA, [503, 'try_later', 90]);
+    expect(await sending(2)).toMatchObject({ ending: 'failed', ...busy });
+    expect(await states()).toEqual(['saved', 'saved']);
+    // Else no change of them could be opened before the next start of the app.
+    expect(store.sending.inFlight.ids()).toEqual([]);
+  });
+});
+
+describe('a run that is ended from outside', () => {
+  it('leaves the households as if it had never asked, whatever the server did with them', async () => {
+    const { server, sending, states, attempts, member } = await phoneWith(25);
+    const stop = new AbortController();
+    server.leaving = (signal) =>
+      new Promise((_leaves, fails) => {
+        signal.addEventListener('abort', () => fails(new Error('Aborted')));
+        stop.abort();
+      });
+    const before = (await rowsOf(member)).status;
+    expect(await sending(20, stop.signal)).toMatchObject({
+      ...{ ending: 'failed', cutOff: 'stopped', received: 0, stayed: 0, putOff: [] },
+    });
+    expect(server.requests).toHaveLength(1);
+    expect(server.stored.size).toBe(20);
+    expect(await states()).toEqual(all(25, 'saved'));
+    expect(await attempts()).toEqual([]);
+    expect((await rowsOf(member)).status).toEqual(before);
+  });
+});
+
 describe('in whose name it is sent', () => {
   const SESSION = `cca_${ANNA}`;
   const CREDENTIAL = `ccu_${ANNA}`;
@@ -357,6 +481,8 @@ describe('in whose name it is sent', () => {
 
   it.each([
     ['member_switched_off', 'member_inactive'],
+    // A locked owner (PA-45).
+    ['frozen', 'member_inactive'],
     ['phone_replaced', 'not_bound_phone'],
     ['phone_lost', 'not_bound_phone'],
   ])('is the credential alone after %s, and the households are held', async (code, reason) => {
@@ -419,7 +545,7 @@ describe('in whose name it is sent', () => {
   });
 
   it.each<[string, (server: FakeServer, who: SignIns) => void, string[]]>([
-    ['the session is over and cannot be renewed', tokenIsOver, [SESSION]],
+    ['the session is over and cannot be renewed', tokenIsOver, [SESSION, CREDENTIAL]],
     [
       'the renewal is refused',
       (server, who) => {
@@ -428,7 +554,7 @@ describe('in whose name it is sent', () => {
         who.renew = () =>
           Promise.reject(new ServerError(401, { code: 'session_expired', message }));
       },
-      [SESSION],
+      [SESSION, CREDENTIAL],
     ],
     [
       'the renewed token is refused too',
@@ -436,9 +562,22 @@ describe('in whose name it is sent', () => {
         tokenIsOver(server);
         who.renew = () => Promise.resolve('cca_new');
       },
-      [SESSION, 'cca_new'],
+      [SESSION, 'cca_new', CREDENTIAL],
     ],
-    ['the phone holds no session', (_server, who) => void who.tokens.clear(), []],
+    ['the phone holds no session', (_server, who) => void who.tokens.clear(), [CREDENTIAL]],
+  ])('is the credential, and nobody waits for a sign-in, where %s', async (_what, spoil, asked) => {
+    const { member, server, who, sender } = await phoneWith(3);
+    spoil(server, who);
+    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'all_sent', received: 0, held: 3 });
+    expect(ways(server)).toEqual(asked);
+    const { records, status } = await rowsOf(member);
+    expect(new Set(records.map(({ hold_reason }) => hold_reason))).toEqual(
+      new Set(['no_live_sign_in']),
+    );
+    expect(status).toMatchObject({ last_run_result: 'all_sent' });
+  });
+
+  it.each<[string, (server: FakeServer, who: SignIns) => void, string[]]>([
     [
       'the credential is not on the phone when it is needed',
       (server, who) => {
@@ -462,18 +601,17 @@ describe('in whose name it is sent', () => {
     expect(ways(server)).toEqual(asked);
     expect(server.stored.size).toBe(0);
     expect(await states()).toEqual(all(3, 'saved'));
-    expect((await rowsOf(member)).status).toMatchObject({ last_sync_result: 'sign_in_needed' });
+    expect((await rowsOf(member)).status).toMatchObject({ last_run_result: 'sign_in_needed' });
   });
 
-  it.each<Refusal>([
-    [403, 'frozen'],
+  it.each([
     [403, 'not_allowed'],
     // The words of a state with another status are not that state.
     [500, 'phone_lost'],
     [409, 'member_switched_off'],
-  ])('is never the credential after %i %s', async (...refusal) => {
+  ])('is never the credential after %i %s', async (status, code) => {
     const { server, sender, states } = await phoneWith(1);
-    server.refused.set(ANNA, refusal);
+    server.refused.set(ANNA, [status, code]);
     expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'failed' });
     expect(ways(server)).toEqual([SESSION]);
     expect(await states()).toEqual(['saved']);
@@ -508,17 +646,18 @@ describe('a change of member during a run', () => {
     expect(receipts).toEqual([]);
   });
 
-  it('sends nothing more, least of all in the name of the new member', async () => {
+  it('sends the rest on the credential of the member before, and never in the new name', async () => {
     const { phone, server, who, sender, isUntouched } = await changing(21);
-    // The file is still open: it is the sign-in alone that keeps the second batch back.
+    // The file is still open. In the app it is closed by now, and the engine sends the rest.
     server.leaving = () => who.signIn(BINA);
-    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'sign_in_needed', received: 20 });
+    expect(await sender.runOnce(ANNA)).toMatchObject({ received: 20, held: 1 });
     expect(server.requests.map(({ on, items }) => [on, items.length])).toEqual([
       [`cca_${ANNA}`, 20],
+      [`ccu_${ANNA}`, 1],
     ]);
     await isUntouched();
     const { store } = await openStoreOn(phone);
-    expect(await store.countByState()).toMatchObject({ saved: 1, received: 20 });
+    expect(await store.countByState()).toMatchObject({ saved: 0, received: 20, held: 1 });
   });
 
   it('never renews with the sign-in of the new member', async () => {
@@ -529,9 +668,8 @@ describe('a change of member during a run', () => {
       // As the sign-in service answers for the token of someone who is no longer signed in.
       return Promise.resolve(null);
     };
-    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'sign_in_needed' });
-    expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`]);
-    expect(server.stored.size).toBe(0);
+    expect(await sender.runOnce(ANNA)).toMatchObject({ ending: 'all_sent', held: 2 });
+    expect(server.requests.map(({ on }) => on)).toEqual([`cca_${ANNA}`, `ccu_${ANNA}`]);
     await isUntouched();
   });
 });
@@ -578,14 +716,17 @@ describe('one run at a time', () => {
     expect(await attempts()).toEqual(Array(20).fill(['busy', 0]));
   });
 
-  it('does not go on where a single household stayed', async () => {
-    const { server, sender } = await phoneWith(25);
-    server.instead = (_item, at) =>
-      at === 3 ? { answer: 'try_later', reason: 'hash_mismatch' } : null;
+  it('goes on with the others where some stayed, and tries none of them twice', async () => {
+    const { server, sender, ids, states } = await phoneWith(45);
+    // The twenty oldest are never taken. They hold back none of the later ones.
+    const never = new Set(ids.slice(0, 20));
+    server.instead = ({ record_id }) =>
+      never.has(record_id) ? { answer: 'try_later', reason: 'hash_mismatch' } : null;
     expect(await sender.runOnce(ANNA)).toMatchObject({
-      ...{ ending: 'some_left', received: 19, stayed: 1 },
+      ...{ ending: 'some_left', received: 25, stayed: 20 },
     });
-    expect(server.requests).toHaveLength(1);
+    expect(server.requests.map(({ items }) => items.length)).toEqual([20, 20, 5]);
+    expect(await states()).toEqual([...all(20, 'saved'), ...all(25, 'received')]);
   });
 });
 

@@ -50,7 +50,7 @@ Reached through S21 (each TESTED before this stage starts; not extra dependencie
 
 | Input | Stand-in until it arrives |
 | --- | --- |
-| Permanent application ID and bundle ID (OQ-22) | S01's placeholder IDs. The upload preflight refuses a placeholder. |
+| Permanent application ID and bundle ID (OQ-22) | S01's placeholder IDs. The upload preflight refuses a placeholder. It also refuses a production build that carries a `synthetic-` list of places (PA-59). |
 | Android upload key and Play App Signing, in the organisation's account (D2) | A signing key made inside each CI run. The upgrade job re-signs the old and the new build with that one key, so no stored key is needed. |
 | Apple account, distribution certificate, App Store Connect key (D2) | The iPhone simulator build, and an unsigned device archive that proves the device build compiles |
 | The organisation's build account, if one is used (optional; no criterion needs it) | The local build path in CI, which is the normal path |

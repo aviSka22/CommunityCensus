@@ -5,6 +5,7 @@ import { APP_FORM_ONLY } from '@/services/form-engine/definitions/store';
 import { FakeForms, pageOf } from '@/services/form-engine/definitions/testing';
 import type { RecordStore } from '@/services/record-store/store';
 import { ANNA, BINA, finalOf, openStoreOn, PHONE, PLACE } from '@/services/record-store/testing';
+import type { OtherFile } from '@/services/sync/other-members';
 import { currentName, keptName } from '@/storage/member-files';
 import { STEPS } from '@/storage/migrations/steps';
 import { failing } from '@/storage/node/phone';
@@ -172,6 +173,22 @@ describe('a sign-in', () => {
     expect(await references(store)).toEqual(['K7FM-0001', 'K7FM-0002', 'K7FM-0003']);
   });
 
+  it("leaves every draft in its member's own file, out of reach of anybody else", async () => {
+    const { phone, auth, store } = await phoneOfAnna();
+    const { recordId } = await recordsOf(store).createDraft(1, 'meeting');
+    await recordsOf(store).putAnswer(recordId, null, 'mobile', '0123456789');
+    const drafts = await recordsOf(store).listDrafts();
+    await signIn(phone, auth, BINA, { device_code: 'M2QX' });
+    expect(await recordsOf(store).listDrafts()).toEqual([]);
+    await recordsOf(store).discardDraft(recordId);
+    await recordsOf(store).decline(recordId, PLACE.village_id);
+    expect(await recordsOf(store).declinedTally()).toEqual([]);
+    await signIn(phone, auth, ANNA);
+    expect(await recordsOf(store).listDrafts()).toEqual(drafts);
+    const { store: later } = await start(phone);
+    expect(await recordsOf(later).listDrafts()).toEqual(drafts);
+  });
+
   it('changes no store until the new member is in', async () => {
     const { phone, auth, store } = await phoneOfAnna();
     phone.silent = /^member\.current$/;
@@ -196,6 +213,203 @@ describe('a sign-in', () => {
   });
 });
 
+describe('a start that nobody sees', () => {
+  it.each([
+    ['is gone', (phone: Phone) => void phone.keys.delete(KEY)],
+    ['cannot be read', (phone: Phone) => void (phone.silent = /^dbkey/)],
+  ])('sets no file aside and asks for nothing where the key %s', async (_what, spoil) => {
+    const { phone } = await phoneOfAnna(2);
+    spoil(phone);
+    phone.isSeen = false;
+    const before = phone.disk.look();
+    for (let time = 0; time < 3; time += 1) {
+      const { store } = await start(phone);
+      expect(store.state().protection).toBe('no_answer');
+      expect(Object.keys(phone.disk.look())).toEqual(Object.keys(before));
+    }
+    // The one that a person sees is the first that counts, so it still asks for a restart.
+    phone.isSeen = true;
+    phone.silent = /^dbkey/;
+    expect((await start(phone)).store.state().protection).toBe('no_answer');
+    expect(Object.keys(phone.disk.look())).toEqual(Object.keys(before));
+  });
+
+  it('is looked at again when somebody opens the app, once, and only where it did not open', async () => {
+    const { phone } = await phoneOfAnna(2);
+    const key = phone.keys.get(KEY) ?? '';
+    phone.keys.delete(KEY);
+    phone.isSeen = false;
+    const { store, said } = await start(phone);
+    phone.isSeen = true;
+    said.length = 0;
+    await store.seen();
+    expect(store.state().protection).toBe('set_aside');
+    expect(said).toEqual(['no_answer', 'set_aside']);
+    await store.seen();
+    expect(said).toHaveLength(2);
+
+    phone.keys.set(KEY, key);
+    phone.isSeen = false;
+    const opened = await start(phone);
+    phone.isSeen = true;
+    opened.said.length = 0;
+    await opened.store.seen();
+    expect(opened.said).toEqual([]);
+  });
+
+  it('waits for the look that is under way', async () => {
+    const { phone } = await phoneOfAnna();
+    phone.isSeen = false;
+    const auth = phone.start();
+    const store = phone.startStore(auth);
+    const checking = store.check();
+    phone.isSeen = true;
+    await store.seen();
+    expect(store.state()).toEqual({ protection: 'open', isBusy: false });
+    await checking;
+  });
+});
+
+describe('the files in which nobody is at work', () => {
+  const listed = (store: LocalStore) =>
+    store.others.list().map(({ memberId, fileNo, isKept, waiting }) => {
+      const whose = memberId === ANNA ? "Anna's" : "Bina's";
+      return `${whose} ${isKept ? 'kept ' : ''}${fileNo}, ${waiting} waiting`;
+    });
+  /** Bina is at work on this phone. Anna has left two households here. */
+  async function phoneOfBoth() {
+    const { phone, auth, store } = await phoneOfAnna(2);
+    await signIn(phone, auth, BINA);
+    await saveOne(store);
+    return { phone, auth, store };
+  }
+  const lentFrom = async (store: LocalStore, file: OtherFile | undefined) => {
+    const lent = file && (await store.others.open(file));
+    if (!lent) throw new Error('It was not lent.');
+    return lent;
+  };
+
+  it('are those of the other members, and never the one that is open', async () => {
+    const { phone, auth, store } = await phoneOfAnna(2);
+    expect(store.hasLooked()).toBe(true);
+    expect(listed(store)).toEqual([]);
+    await signIn(phone, auth, BINA);
+    await saveOne(store);
+    expect(listed(store)).toEqual(["Anna's 1, 2 waiting"]);
+    await signIn(phone, auth, ANNA);
+    expect(listed(store)).toEqual(["Bina's 1, 1 waiting"]);
+  });
+
+  it('are known only once the gate has looked, and then also where nobody is signed in', async () => {
+    const { phone } = await phoneOfBoth();
+    phone.keys.delete('member.current');
+    const auth = phone.start();
+    const store = phone.startStore(auth);
+    expect([store.hasLooked(), listed(store)]).toEqual([false, []]);
+    await store.check();
+    expect(store.hasLooked()).toBe(true);
+    expect(store.records()).toBeNull();
+    expect(listed(store).sort()).toEqual(["Anna's 1, 2 waiting", "Bina's 1, 1 waiting"]);
+  });
+
+  it('are those of the others where the file of the member does not open', async () => {
+    const { phone } = await phoneOfBoth();
+    phone.silent = new RegExp(`^dbkey.${BINA}`);
+    const { store: silent } = await start(phone);
+    expect(silent.state().protection).toBe('no_answer');
+    expect(listed(silent)).toEqual(["Anna's 1, 2 waiting"]);
+    phone.silent = null;
+    phone.keys.delete(`dbkey.${BINA}`);
+    const { store: aside } = await start(phone);
+    expect(aside.state().protection).toBe('set_aside');
+    expect(listed(aside)).toEqual(["Anna's 1, 2 waiting"]);
+    const { sending, close } = await lentFrom(aside, aside.others.list()[0]);
+    expect(await sending.pick(20)).toHaveLength(2);
+    await close();
+  });
+
+  it('are those of the member that were set aside and open again, and none that stays closed', async () => {
+    const { phone } = await phoneOfAnna(2);
+    const key = phone.keys.get(KEY) ?? '';
+    phone.keys.delete(KEY);
+    const { store } = await start(phone);
+    await store.carryOn();
+    expect(store.keptWaiting()).toBe(2);
+    expect(listed(store)).toEqual([]);
+    phone.keys.set(KEY, key);
+    const { store: later } = await start(phone);
+    expect(listed(later)).toEqual(["Anna's kept 1, 2 waiting"]);
+    // Her own go with her other households, on whatever these go.
+    phone.keys.delete(`upload.${ANNA}`);
+    const { sending, close } = await lentFrom(later, later.others.list()[0]);
+    expect(await sending.pick(20)).toHaveLength(2);
+    await close();
+    // While the file in use does not open they wait with it. On her credential they would be held,
+    // though she is signed in.
+    phone.silent = new RegExp(`^${KEY}\\.2`);
+    const { store: silent } = await start(phone);
+    expect(silent.state().protection).toBe('no_answer');
+    expect(listed(silent)).toEqual([]);
+  });
+
+  it.each([
+    ['holds no credential for its member', (phone: Phone) => phone.keys.delete(`upload.${ANNA}`)],
+    ['cannot read it', (phone: Phone) => (phone.silent = /^upload/)],
+  ])('stay closed where the phone %s: nothing could go from them', async (_what, spoil) => {
+    const { phone, store } = await phoneOfBoth();
+    spoil(phone);
+    const steps: string[] = [];
+    phone.disk.fault = (step) => void steps.push(step);
+    const [file] = store.others.list();
+    expect(await store.others.open(file!).catch(() => null)).toBeNull();
+    // It looked for the credential at most, and at nothing else.
+    expect(steps.filter((step) => step !== `key? upload.${ANNA}`)).toEqual([]);
+  });
+
+  it('go back to their member who signs in, with all that was sent from them', async () => {
+    const { phone, auth, store } = await phoneOfBoth();
+    const { sending, takenBack, close } = await lentFrom(store, store.others.list()[0]);
+    const [one] = await sending.pick(1);
+    const noted = sending.noteFailure([one!.recordId], { code: 'busy', countsAgainstIt: false });
+    expect(takenBack.aborted).toBe(false);
+    await signIn(phone, auth, ANNA);
+    expect(takenBack.aborted).toBe(true);
+    await noted;
+    await close();
+    expect(await recordsOf(store).countWaiting()).toBe(2);
+    expect(listed(store)).toEqual(["Bina's 1, 1 waiting"]);
+  });
+});
+
+describe('the word that a session is over', () => {
+  const noted = async (store: LocalStore) =>
+    (await recordsOf(store).sending.notes()).sending_on_credential;
+
+  it('is kept over a start of the app, and gone after the next sign-in of that member alone', async () => {
+    const { phone, store } = await phoneOfAnna();
+    await recordsOf(store).sending.note({ sending_on_credential: 'session_expired' });
+    const { auth, store: later } = await start(phone);
+    expect(await noted(later)).toBe('session_expired');
+    await signIn(phone, auth, BINA);
+    expect(await noted(later)).toBeUndefined();
+    await recordsOf(later).sending.note({ sending_on_credential: 'phone_lost' });
+    await signIn(phone, auth, ANNA);
+    expect(await noted(later)).toBeUndefined();
+    phone.keys.set('member.current', phone.keys.get('member.current')!.replace(ANNA, BINA));
+    expect(await noted((await start(phone)).store)).toBe('phone_lost');
+  });
+
+  it('holds no sign-in back where it cannot be taken away', async () => {
+    const { phone, auth, store } = await phoneOfAnna();
+    await recordsOf(store).sending.note({ sending_on_credential: 'session_expired' });
+    phone.disk.fault = failing(/INSERT INTO phone_status/);
+    await signIn(phone, auth, ANNA);
+    phone.disk.fault = () => undefined;
+    expect(store.state().protection).toBe('open');
+    expect(await noted(store)).toBe('session_expired');
+  });
+});
+
 describe('the versions of the form', () => {
   const heldIn = (store: LocalStore) => ({
     versions: store
@@ -215,7 +429,7 @@ describe('the versions of the form', () => {
     const server = new FakeForms();
     server.load(2);
     server.testers.add(ANNA);
-    await store.forms().apply(pageOf(server, ANNA, 0));
+    await store.forms().apply(pageOf(server, ANNA, 0), 0);
     const annas = { versions: [1, 2], marker: 3 };
     expect(heldIn(store)).toEqual(annas);
 
@@ -247,5 +461,36 @@ describe('the versions of the form', () => {
     const { store: later } = await start(phone);
     expect(later.forms().canKeep).toBe(true);
     expect(await references(later)).toEqual(['K7FM-0001']);
+  });
+});
+
+describe('the villages that were chosen before', () => {
+  const recentIn = (store: LocalStore) => store.recentPlaces().inTaluk(PLACE.taluk_id);
+
+  it('are those in the file of who is signed in, and none for nobody', async () => {
+    const phone = new Phone();
+    const { auth, store } = await start(phone);
+    await store.recentPlaces().note(PLACE);
+    expect(await recentIn(store)).toEqual([]);
+    await signIn(phone, auth, ANNA);
+    await store.recentPlaces().note(PLACE);
+    expect(await recentIn(store)).toEqual([PLACE.village_id]);
+    await signIn(phone, auth, BINA);
+    expect(await recentIn(store)).toEqual([]);
+    await signIn(phone, auth, ANNA);
+    expect(await recentIn(store)).toEqual([PLACE.village_id]);
+    expect(await recentIn((await start(phone)).store)).toEqual([PLACE.village_id]);
+  });
+
+  it('that have no table keep nobody from collecting', async () => {
+    const phone = new Phone();
+    const older = await openStoreOn(phone.disk, ANNA, STEPS.slice(0, 4));
+    await older.member.database.close();
+    const { auth, store } = await start(phone);
+    phone.disk.fault = failing(/CREATE TABLE place_recent/);
+    await signIn(phone, auth, ANNA);
+    await store.recentPlaces().note(PLACE);
+    expect(await recentIn(store)).toEqual([]);
+    expect((await saveOne(store)).reference).toBe('K7FM-0001');
   });
 });

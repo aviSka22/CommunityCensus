@@ -1,20 +1,25 @@
 """What a collector would answer for synthetic households of one person, who is the head and
-answers for it (S07, S12). The heads are those of the generator, the places the made-up ones.
+answers for it (S07, S12). The heads are those of the generator, the places those of the made-up
+list (S14).
 """
 
 import csv
+import io
 import json
+from functools import cache
 from pathlib import Path
 
 from tools.synthetic.generator import Chance, Member, make_household
+from tools.synthetic.place_list import place_list
 
 type Answers = dict[str, str | None]
 type Card = dict[str, str | dict[str, int]]
 
 _ROOT = Path(__file__).resolve().parents[2]
 _CODES = _ROOT / "data/reference/forms/core-codes-v1.json"
-_PLACES = _ROOT / "data/reference/places/earlier-test-places.csv"
-_LEVELS = ("district", "taluk", "hobli", "village")
+_IDS = _ROOT / "data/reference/places/area-ids.csv"
+_HOME = ("Mysuru", "Mysuru")
+"""District and taluk. The small list of the app's tests has them too."""
 _OPTIONAL = ("income_band", "house_ownership", "house_type", "land")
 
 SEED = 7
@@ -32,20 +37,23 @@ def _options(scope: str = "household") -> dict[str, tuple[str, ...]]:
     }
 
 
-def _villages() -> list[dict[str, str]]:
-    """The villages of the first hobli, each with what it lies in."""
-    with _PLACES.open(encoding="utf-8", newline="") as file:
-        places = list(csv.DictReader(file))
-    chosen: dict[str, str] = {}
-    parent = ""
-    for level in _LEVELS[:-1]:
-        inside = (place for place in places if place["parent_id"] == parent)
-        parent = next(place["area_id"] for place in inside if place["level"] == level)
-        chosen[f"{level}_id"] = parent
+@cache
+def villages() -> list[dict[str, str]]:
+    """The villages of the first hobli of that taluk, each with what it lies in."""
+    district, taluk = _HOME
+    with _IDS.open(encoding="utf-8", newline="") as file:
+        above = {
+            f"{row['level']}_id": row["area_id"]
+            for row in csv.DictReader(file)
+            if (row["district_name"], row["taluk_name"]) in {(district, ""), (district, taluk)}
+        }
+    rows = csv.DictReader(io.StringIO(place_list()))
+    inside = [row for row in rows if (row["district_name"], row["taluk_name"]) == _HOME]
+    hobli = next(row for row in inside if row["level"] == "hobli")
     return [
-        {**chosen, "village_id": place["area_id"]}
-        for place in places
-        if place["parent_id"] == parent
+        {**above, "hobli_id": hobli["area_id"], "village_id": row["area_id"]}
+        for row in inside
+        if row["level"] == "village" and row["hobli_name"] == hobli["name_en"]
     ]
 
 
@@ -62,7 +70,7 @@ def make_answers(seed: int, number: int) -> dict[str, object]:
     """Household ``number`` of ``seed``."""
     chance = Chance(f"phase1:{seed}:{number}")
     options = _options()
-    villages = _villages()
+    places = villages()
     household = make_household(seed, number)
     head = household.members[0]
     answers: Answers = {
@@ -82,7 +90,7 @@ def make_answers(seed: int, number: int) -> dict[str, object]:
         answers["sub_community"] = options["sub_community"][0]
     return {
         "at_home": chance.pick(("yes", "no")),
-        "place": villages[number // _IN_ONE_VILLAGE % len(villages)],
+        "place": places[number // _IN_ONE_VILLAGE % len(places)],
         "answers": answers,
         "people": [_card(head, chance)],
     }

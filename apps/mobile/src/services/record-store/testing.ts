@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { OpenMember } from '@/storage/member-files';
@@ -69,8 +70,9 @@ export function syntheticHouseholds(count: number, seed = 6): SyntheticHousehold
     .map((line) => JSON.parse(line) as SyntheticHousehold);
 }
 
+/** Of a family that agreed to be counted: no other one is saved. */
 export const finalOf = (answers: Answers, persons: FinalAnswers['persons'] = {}): FinalAnswers => ({
-  answers,
+  answers: { consent_count: 'yes', ...answers },
   persons,
   consent: { at: '2027-03-08T05:40:12Z', notice_version: 1 },
   location: { reason: 'rule_off' },
@@ -141,6 +143,21 @@ export async function saveChange(member: OpenMember, recordId: string): Promise<
   });
 }
 
+/**
+ * A draft that names the revision before it, as the change of a saved household is one: here with
+ * the words of the only draft in the file. No screen of this build begins one yet (S16).
+ */
+export function copyAsChange({ database }: OpenMember, recordId: string): Promise<void> {
+  const others =
+    'form_version, step, answers, place, location, consent_at, created_at, updated_at, position';
+  return database.write((transaction) =>
+    transaction.run(
+      `INSERT INTO draft (record_id, base_rev, ${others}) SELECT ?, 1, ${others} FROM draft`,
+      recordId,
+    ),
+  );
+}
+
 /** Everything that sending may touch, as it stands on the storage. */
 export async function rowsOf({ database, structure }: OpenMember) {
   const all = (table: string) => database.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
@@ -150,5 +167,58 @@ export async function rowsOf({ database, structure }: OpenMember) {
     receipts: await all('receipt'),
     attempts: structure < 2 ? [] : await all('sync_attempt'),
     status: Object.fromEntries((await all('phone_status')).map(({ key, value }) => [key, value])),
+  };
+}
+
+/** Every row of a table, as it stands on the storage. */
+export const rowsIn = ({ database }: OpenMember, table: string) =>
+  database.all<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY rowid`);
+
+/** Which of these stand anywhere in the bytes of the phone's files: databases, logs and all else. */
+export function foundIn(phone: PhoneFolder, words: readonly string[]): string[] {
+  const files = readdirSync(phone.folder).map((name) => readFileSync(join(phone.folder, name)));
+  return words.filter((word) => files.some((bytes) => bytes.includes(Buffer.from(word, 'utf8'))));
+}
+
+/**
+ * Ends the app at one step of `act` after another, each time on a phone in the same state, and
+ * then lets it come to its end. `afterwards` is given each phone as it was left, with the steps that
+ * were done. Says how often the app was ended.
+ */
+export async function killedAtEachStep<Opened>(
+  prepared: PhoneFolder,
+  open: (phone: PhoneFolder) => Promise<Opened>,
+  act: (opened: Opened) => Promise<unknown>,
+  afterwards: (phone: PhoneFolder, done: readonly string[]) => Promise<void>,
+  fault: (step: string) => void = () => undefined,
+): Promise<number> {
+  for (let at = 0; ; at += 1) {
+    const phone = prepared.twin();
+    const opened = await open(phone);
+    const done: string[] = [];
+    let isKilled = false;
+    phone.fault = (step) => {
+      if (done.length === at) {
+        isKilled = true;
+        phone.kill();
+      }
+      done.push(step);
+      fault(step);
+    };
+    await act(opened).catch(() => undefined);
+    phone.fault = () => undefined;
+    await afterwards(phone, done);
+    if (!isKilled) return at;
+  }
+}
+
+/** Picks as if by chance, and the same for the same seed (mulberry32). */
+export function chance(seed: number) {
+  let state = seed;
+  return <T>(from: readonly T[]): T => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return from[((mixed ^ (mixed >>> 14)) >>> 0) % from.length] as T;
   };
 }

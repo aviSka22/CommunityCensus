@@ -145,9 +145,13 @@ def test_only_a_place_whose_rule_changed_gets_a_row_and_an_entry(forms: Forms) -
     assert forms.apply_rules(rules("try", IN_UDUPI, IN_SHIVAMOGGA)) == []
     assert everything(forms) == before
 
-    assert forms.apply_rules(rules("try", {**IN_SHIVAMOGGA, "rule": "try"}, IN_UDUPI)) == [
-        Change("Shivamogga", "required", "try")
-    ]
+    file = rules("try", {**IN_SHIVAMOGGA, "rule": "try"}, IN_UDUPI)
+    assert forms.apply_rules(file) == [Change("Shivamogga", "required", "try")]
+    # The entry names the rule that holds from now on, and the file that says so.
+    now = {"rule": "try", "hash": hashlib.sha256(file).hexdigest()}
+    assert [tuple(row) for row in forms.rows(ENTRIES)] == [
+        *entries, ("area", SHIVAMOGGA.id, now, "synthetic.operator")
+    ]  # fmt: skip
     kept = forms.rows(f"SELECT rule, status FROM ({ROWS}) AS r WHERE area_id = :id",
                       id=SHIVAMOGGA.id)  # fmt: skip
     assert [tuple(row) for row in kept] == [("required", "replaced"), ("try", "active")]

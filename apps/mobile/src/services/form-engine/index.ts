@@ -4,7 +4,15 @@
  * no screen. Nothing it is given is logged.
  */
 export { ageOn, birthOrAgeOf, dayInIndia, type BirthOrAge } from './age';
-export { chosenIn, isTapped, optionsOf, readAnswer, saidBy, type Said } from './answer-types';
+export {
+  chosenIn,
+  isTapped,
+  mobileIn,
+  optionsOf,
+  readAnswer,
+  saidBy,
+  type Said,
+} from './answer-types';
 export {
   checkAll,
   checkField,

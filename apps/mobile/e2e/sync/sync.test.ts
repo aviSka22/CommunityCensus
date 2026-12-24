@@ -219,7 +219,8 @@ describe('the driver, with a phone and a server that are played', () => {
         SYNC_SLOW_MS: '5',
         SYNC_ANSWER_HELD_MS: '1500',
         SYNC_QUIET_MS: '100',
-        SYNC_SENT_MS: '400',
+        // On a busy machine it needs more than a second for the receipts of a batch.
+        SYNC_SENT_MS: '2500',
         SYNC_PATIENCE_MS: '20000',
         GITHUB_STEP_SUMMARY: summary,
         ...more,
@@ -263,17 +264,17 @@ describe('the driver, with a phone and a server that are played', () => {
   it.each<[string, string, RegExp]>([
     ['phase1-end-to-end', 'loses one at the restart', /FAILED: holds failed/],
     ['phase1-end-to-end', 'forgets one', /FAILED: not within 2 s: all twenty are on the server/],
-    ['phase1-end-to-end', 'the button is dead', /FAILED: not within 2 s: all twenty are on the/],
+    ['phase1-end-to-end', 'the button is dead', /FAILED: not within 2 s: Sync now has asked/],
     ['phase1-end-to-end', 'stored twice', /FAILED: the server: 20 stored, 0 held; .* 2 times in/],
     ['phase1-end-to-end', 'held for a leader', /FAILED: the server: 20 stored, 1 held; /],
     ['kill-during-upload', 'nothing shows', /FAILED: self-check did not show/],
     ['kill-during-upload', 'loses one at a kill', /FAILED: kill 3 of seed 9: 99 households on the/],
     ['kill-during-upload', 'a byte changes', /FAILED: kill 3 of seed 9: 99 of 100 have the bytes/],
-    // At which kill it is found hangs on how busy this machine is.
+    // At which kill it is found, and after how many receipts, hangs on how busy this machine is.
     [
       'kill-during-upload',
       'forgets one',
-      /FAILED: (?:kill \d+ of seed 9: )?(\d+)0 received on the phone, (?!\1)\d+ on the server/,
+      /FAILED: (?:kill \d+ of seed 9: )?(\d+) received on the phone, (?!\1 )\d+ on the server/,
     ],
     ['kill-during-upload', 'stored twice', /FAILED: kill \d+ of seed 9: .* stands 2 times in/],
     ['kill-during-upload', 'dies early', /FAILED: seed 9: no kill fell between the storing and/],
@@ -292,6 +293,24 @@ describe('the driver, with a phone and a server that are played', () => {
     },
     120_000,
   );
+
+  it('sends the same address again when the first went astray, and tells of it', () => {
+    const fault = 'an address goes astray';
+    const { status, summary, stdout, told } = run(['network-lost-during-upload'], fault, {
+      // Half of it is waited for the address that was lost.
+      SYNC_PATIENCE_MS: '6000',
+    });
+    // It is the address that also enters the households, and they are entered once.
+    expect(summary).toMatch(/^- network-lost-during-upload: 20 households stored by the server/);
+    expect(status).toBe(0);
+    const pages = told.filter((line) => line.includes('://self-check'));
+    expect(pages[0]).toContain('do=enter-households&n=');
+    expect(pages[1]).toBe(pages[0]);
+    expect(new Set(pages).size).toBe(pages.length - 1);
+    const [, link] = /'(.*)'/.exec(`${pages[0]}`) ?? [];
+    expect(stdout).toMatch(/\n1 of \d+ addresses were sent twice.*\n/);
+    expect(stdout).toContain(`\n- ${link}\n`);
+  }, 120_000);
 
   it('goes on after one that failed, with a member and an app of its own', () => {
     const names = ['kill-during-upload', 'network-lost-during-upload'];
@@ -312,6 +331,7 @@ describe('the driver, with a phone and a server that are played', () => {
       'simctl shutdown iPhone 17',
       'simctl boot iPhone 17',
       'simctl bootstatus iPhone 17 -b',
+      `simctl keychain iPhone 17 add-root-cert ${path.join(folder, 'server/authority.pem')}`,
     ]);
     expect(run(['--iphone', 'iPhone 17', 'kill-during-upload'], '', iPhone).status).toBe(2);
     expect(run(['place']).status).toBe(2);

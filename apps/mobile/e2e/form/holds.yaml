@@ -8,17 +8,4 @@ appId: ${APP_ID}
       id: 'home-count'
       text: '(.* )?${COUNT} .*'
     timeout: 60000
-- runFlow: ../parts/toolchain.yaml
-- scrollUntilVisible:
-    element:
-      id: 'check-records-all'
-      text: '.*: ${COUNT}'
-- scrollUntilVisible:
-    element:
-      id: 'check-records-verified'
-      text: '.*: ${COUNT} of ${COUNT}'
-- scrollUntilVisible:
-    element:
-      id: 'check-records-drafts'
-      text: '.*: none'
-- stopApp
+- runFlow: held.yaml

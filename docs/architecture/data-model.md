@@ -86,18 +86,23 @@ The columns of every table that stands are in the [data dictionary](../data-dict
 
 | Table | Holds |
 | --- | --- |
-| `draft` | One row per unfinished form: IDs, form version, step, answers |
+| `draft` | One row per unfinished form: IDs, form version, answers, and where it stands, down to the question (S13); what the phone has found of its location, and the server's answer to "already counted?" (S15) |
 | `record` | One row per household: ID, reference, state, flags, hold reason, server status, trim time |
 | `revision` | One row per Save: record ID, revision number, bytes, hash, saved time. Never updated. |
 | `receipt` | Verified receipts, with ledger number and epoch |
 | `sync_attempt` (S09) | Attempt counts, next attempt time, last answer code |
-| `declined_tally` (S13) | Village ID and a count |
+| `declined_tally` (S13) | By village, how many families did not agree to be counted. It only rises |
 | `inbox_item` (S26) | Announcements and notices, with each item's read state, kept on the phone and never sent (PA-30) |
 | `phone_status` | Secured marker, epoch, last contact, versions |
 | `form_definition` (S10) | The versions of the form that this phone holds, each with its exact text, its hash, its status and its start |
-| `form_state` (S10) | One row: the marker of the last page of versions that was stored, and whether the member tries out versions before they are published |
+| `form_state` (S10) | One row: the marker of the last page of versions and location rules that was stored, and whether the member tries out versions before they are published |
+| `location_rule` (S15) | Whether phones look for their location, for the state and for each district that has a rule of its own |
+| `household_key` (S15) | By household, the mobile number and the comparison key of the head's name, for the warning that a family stands on this phone already |
+| `place_recent` (S14) | The villages that the member has chosen, for the top of the list when they look for one in that taluk again. A help, never a record |
 
-Reference data (forms, sub-communities) lives in the member's database. Version 1 of the form is part of the app and is put into every file that does not have it, so a form always opens. A page of versions is stored only when every text in it has its hash, in one transaction with the marker, so a fetch that is cut off leaves the last complete set in use. No version is deleted: a form is finished on the version that it was begun on. Place lists ship as a separate read-only database bundled with the app and updated by changes only; inside it each place's UUID is stored once and whole-number row keys link the tables, and no row number leaves the file (S14, PA-49). Its tables are in the [data dictionary](../data-dictionary.md), "Places file". Practice mode uses its own separate file, and nothing in it is a record.
+Reference data (forms, sub-communities) lives in the member's database. Version 1 of the form is part of the app and is put into every file that does not have it, so a form always opens. A page of versions is stored only when every text in it has its hash, in one transaction with the marker, so a fetch that is cut off leaves the last complete set in use. No version is deleted: a form is finished on the version that it was begun on. Practice mode uses its own separate file, and nothing in it is a record.
+
+The places are a file of their own, `places.db`, which holds nothing of a member and has no key (S14, PA-49). It comes with the app and is copied beside the members' files. The copy is searched through a connection that cannot write. The app's own list takes the place of the copy where it is another list, or a later version of the same one, or where the copy cannot be read, or where the log beside it finds no room to go into the file: a list that can be made anew never costs a household its room; an app with an earlier version changes nothing. Pages of changes stand beside the list until the last of them is here, and one transaction takes them over together with their version. Inside the file each place's UUID is stored once and whole-number row keys link the tables; no row number leaves it. Its tables are in the [data dictionary](../data-dictionary.md), "Places file".
 
 The phone's structure has a version number; the record bytes have their own format version. Both are constants in the build, and only a new store build can change them (PA-46).
 

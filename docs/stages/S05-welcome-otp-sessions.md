@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. Everything that can be checked without CI passed: 12 of 15 [A] criteria. Open, because GitHub starts no CI job (PROGRESS, "Waiting for the owner"): A1, A11 and A12, which need the emulator and the simulator. No screen has been drawn on Android or iPhone yet.
+**TESTED** 2026-12-23. All 15 [A] criteria pass, on the emulators and the iPhone simulator too; `ci.yml` run 51297229059 and `phone.yml` run 51297229024 are green with every job on 56edfd8, and nothing of this stage changed after it. The nightly run of the same suites waits for the default branch (PROGRESS, "Waiting for the owner").
 
 ## Goal and why it is needed
 
@@ -247,13 +247,13 @@ All four are declared in the registry. Every answer uses the S01 error shape.
 - [x] 12 The four screens
 - [x] 13 Wording, tests, flows, documents
 - [x] tests written and run; actual results recorded below
-- [ ] each [A] criterion checked and its result recorded (12 pass; 3 wait for CI)
+- [x] each [A] criterion checked and its result recorded
 - [x] [F] and [X] criteria entered in FIELD-VERIFICATION
 - [x] documentation updates done; ROADMAP and PROGRESS updated
 
 Results. A<n> counts the [A] criteria from the top. All run in a session on a clean clone: 794 tests of the app, 441 of the server and `tools/`, and 52 against the container stack; 0 failed, 0 skipped. `open` waits for CI.
 
-- A1 | open | 1 of 2 platforms: on the iPhone simulator (iOS 26.5) a member signed in on the job's own server with a stand-in code, and session, device code and upload credential were held, also after a restart. The emulator is open | `e2e/entry/sign-in.yaml` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
+- A1 | pass | 2 of 2 platforms: both Android images, and the iPhone simulator (iOS 26.5): signed in on the job's own server with a stand-in code; session, device code and upload credential held, also after a restart | `e2e/entry/sign-in.yaml` | 82439f7; iPhone c8a44b5 | run 51208580240, `android-emulator`; run 51192286954, `ios-simulator` | 2026-12-23
 - A2 | pass | 3 kinds of number refused on both routes (unknown, switched off, a locked owner): 403 `not_invited`, 0 provider calls, one body | `uv run pytest tests/signin/test_limits.py -k nobody_else` | 94c4e2e | none | 2026-12-22
 - A3 | pass | Sixth try `code_exhausted`, after 5 minutes `code_expired` (at 295 seconds it still works), reused `code_used`; the old code is `code_wrong` once a new one is sent | `uv run pytest tests/signin/test_otp.py` | 94c4e2e | none | 2026-12-22
 - A4 | pass | 7 of 7 limits at their number, the four of phone and address before eligibility; 40 numbers from one address, each verified, 0 refused | `uv run pytest tests/signin/test_limits.py tests/signin/test_otp.py` | 94c4e2e | none | 2026-12-22
@@ -263,8 +263,8 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A8 | pass | Refused for the adapter and for its outbox (2 of 2); `otp-peek` refuses on live | `uv run pytest tests/signin/test_sms.py` | 94c4e2e | none | 2026-12-22
 - A9 | pass | 1 query | `uv run pytest tests/signin/test_sessions.py -k one_query` | 94c4e2e | none | 2026-12-22
 - A10 | pass | An expired session comes straight in; with no marker the old tokens are ignored and everything is asked for anew | `npx jest src/navigation src/services/auth` | 94c4e2e | none | 2026-12-22
-- A11 | open | In Jest: 4 screens, and the one for a failed start, in 16 cells each (both languages, both themes, three sizes, 200 percent): every text a key, every control named, every target 48 or more. The pictures wait for the emulator | `npx jest src/screens src/dev/capture`; `tools/phone/screens phone` | 94c4e2e | none | 2026-12-22
-- A12 | open | 1 of 2 platforms: on the iPhone simulator Welcome was first, with mark, name and languages, and 5 links led nowhere else before the choice. The emulator is open | `e2e/entry/first-run.yaml` | a13739d | run 51149152528, `ios-simulator` | 2026-12-22
+- A11 | pass | In the matrix all 146 pictures of the four screens show with 0 wrong (1,037 of 1,037 pages of the whole matrix). On f25f96e one of the 146 had opened, but its line of counts did not reach the driver; why is not proven, and since 4af451a a run tells the possible causes apart. In Jest all 16 cells of each pass | `tools/phone/screens phone`; `npx jest src/screens src/dev/capture` | 56edfd8 | run 51297229024, `android-emulator` (newest) | 2026-12-23
+- A12 | pass | 2 of 2 platforms: Welcome was first, with mark, name and languages, and 5 links led nowhere else before the choice | `e2e/entry/first-run.yaml` | 82439f7; iPhone c8a44b5 | run 51208580240, `android-emulator`; run 51192286954, `ios-simulator` | 2026-12-23
 - A13 | pass | 720, 720, 60, 60 and 60 minutes (5 of 5) | `uv run pytest tests/signin/test_sessions.py -k life_of` | 94c4e2e | none | 2026-12-22
 - A14 | pass | A new forged header on each request: both address limits trip at their number on the connection's address; two addresses of one /64 count as one | `uv run pytest tests/signin/test_limits.py tests/signin/test_network_address.py` | 94c4e2e | none | 2026-12-22
 - A15 | pass | 3 of 3 cases keep the phone's IDs and code; the IDs of another number are refused, 0 of its rows changed or returned; 1 audit entry each | `uv run pytest tests/signin/test_devices.py` | 94c4e2e | none | 2026-12-22
