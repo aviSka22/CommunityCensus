@@ -77,7 +77,10 @@ const said = (section: string) => {
   return Object.fromEntries(
     lines.map(({ props }) => [
       String(props['testID']).replace(`check-${section}-`, ''),
-      String(props['children']).replace(/^[^:]+: /, ''),
+      // Where a line may end inside an ID is for the eye alone.
+      String(props['children'])
+        .replaceAll('\u200B', '')
+        .replace(/^[^:]+: /, ''),
     ]),
   );
 };
