@@ -1,10 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, DeviceEventEmitter, ScrollView, StyleSheet, View } from 'react-native';
 
 import { pageMoved, renderIn } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
+import { MainButton } from '../actions/buttons';
 import { OfflineStrip } from '../../states/OfflineStrip';
 import { space } from '../../tokens';
 
@@ -17,6 +18,53 @@ function scrollerOf(testID: string) {
   while (around !== null && around.type !== 'RCTScrollView') around = around.parent;
   return around;
 }
+
+/** The gaps under an element, from its own place out to the edge of the page. */
+function gapsUnder(testID: string): number[] {
+  const gaps: number[] = [];
+  for (let around = screen.getByTestId(testID).parent; around !== null; around = around.parent) {
+    const { paddingBottom, paddingVertical } = StyleSheet.flatten(around.props['style'] ?? {});
+    gaps.push(paddingBottom ?? paddingVertical ?? 0);
+  }
+  return gaps.filter((gap) => gap > 0);
+}
+
+describe('Next', () => {
+  // Where the line of the phone for its gestures is: see SMALL_PHONE.
+  const EDGE = { paddingBottom: 16 };
+  const page = (tabs?: ReactNode) => (
+    <Screen
+      action={<MainButton words="common.next" onPress={jest.fn()} testID="next" />}
+      tabs={tabs}
+      testID="screen"
+    >
+      <AppText words="gallery.short" />
+    </Screen>
+  );
+
+  it('stands above the line of the phone at its edge', async () => {
+    await renderIn({}, page());
+    expect(screen.getByTestId('screen').children.at(-1)).toHaveStyle(EDGE);
+    await renderIn({}, page(<AppText words="gallery.short" testID="tabs" />));
+    expect(screen.getByTestId('tabs').parent).toHaveStyle(EDGE);
+    expect(screen.getByTestId('screen').children.at(-1)).toBe(screen.getByTestId('tabs').parent);
+  });
+
+  it('stands right above the open keyboard, which covers that line', async () => {
+    await renderIn({}, page());
+    // Nothing is laid out in a test, so what makes way for the keyboard is told where it stands.
+    let around = screen.getByTestId('next').parent;
+    while (around?.parent !== screen.getByTestId('screen')) around = around?.parent ?? null;
+    const layout = { x: 0, y: 80, width: 320, height: 472 };
+    await fireEvent(around!, 'layout', { nativeEvent: { layout }, persist: () => undefined });
+    await act(() => {
+      DeviceEventEmitter.emit('keyboardWillShow', {
+        endCoordinates: { screenX: 0, screenY: 300, width: 320, height: 268 },
+      });
+    });
+    expect(gapsUnder('next')).toEqual([space.md, 80 + 472 - 300]);
+  });
+});
 
 describe('the strip that says there is no network', () => {
   const page = (offline: boolean, scrolls = true) => (

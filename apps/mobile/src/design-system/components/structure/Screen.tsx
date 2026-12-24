@@ -83,7 +83,9 @@ export function Screen({
 }: ScreenProps) {
   const { color } = useAppearance();
   const insets = useSafeAreaInsets();
-  const below = { paddingBottom: insets.bottom };
+  // Under everything, and under what makes way for the keyboard: that covers the phone's own line at
+  // the edge as well, and Next then stands right above it.
+  const edge = { paddingBottom: insets.bottom };
   const line = { borderColor: color.border };
   const scroll = useRef<ScrollViewInstance>(null);
   const page = useRef<ViewInstance>(null);
@@ -152,7 +154,7 @@ export function Screen({
           <View style={styles.fill}>{children}</View>
         )}
         {action === undefined ? null : (
-          <View style={[styles.action, line, tabs === undefined && below]}>
+          <View style={[styles.action, line]}>
             <AdaptiveColumn>
               <View style={styles.actionInside}>{action}</View>
             </AdaptiveColumn>
@@ -160,8 +162,9 @@ export function Screen({
         )}
       </KeyboardAvoidingView>
       {tabs === undefined ? null : (
-        <View style={[styles.tabs, line, below, { backgroundColor: color.surface }]}>{tabs}</View>
+        <View style={[styles.tabs, line, edge, { backgroundColor: color.surface }]}>{tabs}</View>
       )}
+      {tabs !== undefined || action === undefined ? null : <View style={edge} />}
     </View>
   );
 }
