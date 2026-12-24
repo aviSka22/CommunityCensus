@@ -253,6 +253,13 @@ def test_a_manifest_that_does_not_tell_of_this_database(
 # The floor
 
 
+def restored_as_it_is(world: SyncWorld, copies: Copies) -> uuid.UUID:
+    """A copy of the server as it is, restored and recorded. That loses nothing."""
+    run = copies.make()
+    restore(world, run)
+    return recorded(copies, run)
+
+
 def a_restore(world: SyncWorld, copies: Copies) -> uuid.UUID:
     """Five households, three more after the copy, and the copy restored and recorded."""
     sender = world.senders[0]
@@ -279,10 +286,37 @@ def test_a_receipt_that_was_given_since_ends_the_raise(
     restore_id = a_restore(sync_world, copies)
     sender = sync_world.senders[1]
     sender.answers(*sender.records(1))
-    assert "There are receipts above the last entry" in refused(sync_world, copies, restore_id)
+    said = refused(sync_world, copies, restore_id)
+    assert said.startswith("There are receipts above the last entry that this restore left.")
+    assert "do not restore again: they would be lost." in said
     assert list(copies.store.objects) == [
         key for key in copies.store.objects if key.startswith("nightly/")
     ]
+
+
+def test_the_advice_of_that_refusal_loses_nothing(sync_world: SyncWorld, copies: Copies) -> None:
+    """A copy of the server as it is, recorded, and the epoch raised from it. Its own row in this
+    database says that nothing was restored from it, so its end is no floor."""
+    first, second = sync_world.senders[:2]
+    kept = sends(first, 3)
+    run = copies.make()
+    lost = first.records(2)
+    given = kept + [answer["receipt"] for answer in first.answers(*lost)]
+    restore(sync_world, run)
+    restore_id = recorded(copies, run)
+    since = sends(second, 3)
+    assert "make a copy now, record that one" in refused(sync_world, copies, restore_id)
+
+    told = raised(copies, recorded(copies, copies.make()))
+    assert (told.ledger_epoch, told.floor) == (2, 0)
+    assert told.why_lower == (
+        "The recorded copy was made of this very database, so nothing was restored from it, and it"
+        " does not say what the server had lost before. So phones send again everything that they"
+        " still have."
+    )
+    assert believed(sync_world, given + since) == []
+    assert held(sync_world, given + since) == kept + since
+    assert {answer["answer"] for answer in first.answers(*lost)} == {"received"}
 
 
 def test_the_record_of_another_copy_is_refused_too(sync_world: SyncWorld, copies: Copies) -> None:
@@ -478,7 +512,7 @@ def test_a_loss_that_nobody_told_until_it_was_proved(
     proved(sync_world, copies, given[3])
     assert paused(copies.engine)
 
-    told = raised(copies, recorded(copies, copies.make()))
+    told = raised(copies, restored_as_it_is(sync_world, copies))
     assert (told.ledger_epoch, told.floor) == (2, 0)
     assert told.why_lower == (
         "The server had lost entries that nobody told it of, and went on. Nobody knows which of its"
@@ -507,7 +541,7 @@ def test_one_proof_speaks_for_every_loss(sync_world: SyncWorld, copies: Copies) 
     sync_world.lose_after(4)
     given += between + sends(third, 4)
     shown_by_a_phone(sync_world, copies, between[-1])
-    assert raised(copies, recorded(copies, copies.make())).floor == 0
+    assert raised(copies, restored_as_it_is(sync_world, copies)).floor == 0
     assert believed(sync_world, given) == []
 
 
@@ -517,12 +551,12 @@ def test_a_loss_that_is_proved_after_the_raise(sync_world: SyncWorld, copies: Co
     given = sends(first, 4)
     sync_world.lose_after(2)
     given += sends(second, 3)
-    assert raised(copies, recorded(copies, copies.make())).floor == 5
+    assert raised(copies, restored_as_it_is(sync_world, copies)).floor == 5
     assert len(held(sync_world, given)) == 5
     assert believed(sync_world, given) == given
     shown_by_a_phone(sync_world, copies, given[2])
     assert paused(copies.engine)
-    assert raised(copies, recorded(copies, copies.make())).floor == 0
+    assert raised(copies, restored_as_it_is(sync_world, copies)).floor == 0
     assert believed(sync_world, given) == []
 
 
@@ -532,7 +566,7 @@ def test_a_loss_that_only_a_person_knows_of(sync_world: SyncWorld, copies: Copie
     given = sends(first, 4)
     sync_world.lose_after(2)
     given += sends(second, 3)
-    told = raised(copies, recorded(copies, copies.make()), LOSS_FOUND_LATE)
+    told = raised(copies, restored_as_it_is(sync_world, copies), LOSS_FOUND_LATE)
     assert (told.floor, told.why_lower is None) == (0, False)
     assert believed(sync_world, given) == []
     assert sync_world.one("SELECT reason_code FROM resend_instruction") == (LOSS_FOUND_LATE,)

@@ -15,8 +15,8 @@ _logger = logging.getLogger("app.sync")
 
 # For the person who reads of it in the log or in ``ops status``. S30 puts it into the alert.
 WHAT_TO_DO = (
-    "The server lost entries and went on. Stop the API and the worker, make a copy or restore one,"
-    " record it, and run ops/sync/raise-epoch with the reason loss_found_late."
+    "The server lost entries and went on. Restore nothing. Stop the API and the worker, make a"
+    " copy, record it, and run ops/sync/raise-epoch with the reason loss_found_late."
 )
 
 # Many can find the same loss in one moment: whoever holds the row is changing it. And the loss may

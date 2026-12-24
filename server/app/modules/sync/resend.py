@@ -11,6 +11,8 @@ floor is never higher than that of an epoch which the restore removed. And the s
 entries that nobody told it of, and gone on (``pause.py``). Then no number is known up to which its
 receipts are true, and the floor is 0: phones send again all that they still have. The pause stands
 in the database, which a restore of an earlier copy turns back, so the off-site store has it too.
+And when the recorded copy was made of this very database, nothing was restored from it, and its end
+says nothing of what the server had lost before. Then the floor is 0 as well.
 
 Both steps run while the API and the worker are stopped, and the raise is the first thing that is
 written to the restored ledger. The floor is never typed. It comes from the record of the restore,
@@ -23,10 +25,10 @@ import re
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, Row, text
 from sqlalchemy.orm import Session
 
 from app.core import audit
@@ -71,7 +73,7 @@ _RECORD = text("""
     WITH restore AS (
         SELECT (detail ->> 'ledger_epoch')::int AS epoch,
                (detail ->> 'highest_ledger_no')::bigint AS last_no,
-               detail ->> 'highest_entry_hash' AS entry_hash
+               detail ->> 'highest_entry_hash' AS entry_hash, manifest_key
         FROM backup_run
         WHERE id = :id AND kind = 'restore' AND environment = :environment AND result = 'verified'
     )
@@ -80,7 +82,12 @@ _RECORD = text("""
                SELECT FROM ledger_entry e
                WHERE e.ledger_no = restore.last_no AND e.entry_hash = restore.entry_hash
            ) AS is_of_this_ledger,
-           EXISTS (SELECT FROM receipt_log WHERE ledger_no > restore.last_no) AS took_records_since
+           EXISTS (SELECT FROM receipt_log WHERE ledger_no > restore.last_no) AS took_records_since,
+           -- The row of a copy is written after the copy, so what was made from it never has that.
+           EXISTS (
+               SELECT FROM backup_run copy
+               WHERE copy.kind = 'nightly_copy' AND copy.manifest_key = restore.manifest_key
+           ) AS knows_the_copy
     FROM restore
 """)
 _EPOCH = text("SELECT epoch FROM ledger_head WHERE id = 1")
@@ -95,6 +102,11 @@ _FROM_BEFORE = (
 _HAD_LOST = (
     "The server had lost entries that nobody told it of, and went on. Nobody knows which of its"
     " receipts are still true. So phones send again everything that they still have."
+)
+_NO_RESTORE = (
+    "The recorded copy was made of this very database, so nothing was restored from it, and it"
+    " does not say what the server had lost before. So phones send again everything that they still"
+    " have."
 )
 _KEEP = text("""
     INSERT INTO resend_instruction (ledger_epoch, floor, issued_at, key_id, signature, reason_code)
@@ -203,7 +215,8 @@ def raise_epoch(
     except FileStoreError as error:
         raise RefusedError(
             f"The off-site store does not answer or refuses ({error}). Without it nobody knows"
-            " which epochs there were, so the epoch was not raised."
+            " which epochs there were, or whether the markers were paused, so the epoch was not"
+            " raised."
         ) from None
 
 
@@ -211,11 +224,14 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
     db.execute(_WAIT_FOR_THE_STORE)
     share_audit_lock(db)
     epoch: int = db.execute(_LOCK_HEAD).scalar_one()
-    last_no = _last_entry_left(db, restore_id, outside.environment, epoch)
+    restore = _recorded(db, restore_id, outside.environment, epoch)
     ever = outside.all()
     removed = _removed_by_the_restore(db, outside.environment, ever.instructions)
-    had_lost = reason == LOSS_FOUND_LATE or is_paused(db) or ever.knows_of_a_loss
-    floor, why_lower = _floor(last_no, removed, had_lost=had_lost)
+    floor, why_lower = _floor(restore.last_no, removed)
+    if reason == LOSS_FOUND_LATE or is_paused(db) or ever.knows_of_a_loss:
+        floor, why_lower = 0, _HAD_LOST
+    elif restore.knows_the_copy:
+        floor, why_lower = 0, _NO_RESTORE
     now = db.execute(text("SELECT clock_timestamp()")).scalar_one().astimezone(UTC)
     raised = outside.signer.resend(
         ledger_epoch=1 + max([epoch, *(one.ledger_epoch for one in removed)]),
@@ -244,18 +260,17 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
     return Raised(**asdict(raised), why_lower=why_lower)
 
 
-def _floor(last_no: int, removed: list[_Kept], *, had_lost: bool) -> tuple[int, str | None]:
-    """Up to where every receipt that a phone can still believe is true of this ledger. And why that
-    is not its end."""
-    if had_lost:
-        return 0, _HAD_LOST
+def _floor(last_no: int, removed: list[_Kept]) -> tuple[int, str | None]:
+    """Up to where every receipt that a phone can still believe is true of this ledger, if no loss
+    is known of. And why that is not its end."""
     lowest = min((one.floor for one in removed), default=last_no)
     if lowest < last_no:
         return lowest, _FROM_BEFORE.format(last_no, lowest)
     return last_no, None
 
 
-def _last_entry_left(db: Session, restore_id: uuid.UUID, environment: str, epoch: int) -> int:
+def _recorded(db: Session, restore_id: uuid.UUID, environment: str, epoch: int) -> Row[Any]:
+    """What the record says of this restore, if it is the last thing that happened to the ledger."""
     restore = db.execute(_RECORD, {"id": restore_id, "environment": environment}).one_or_none()
     if restore is None:
         raise RefusedError("There is no record of this restore. ops/sync/record-restore makes it.")
@@ -266,10 +281,11 @@ def _last_entry_left(db: Session, restore_id: uuid.UUID, environment: str, epoch
     if restore.took_records_since:
         raise RefusedError(
             "There are receipts above the last entry that this restore left. If it was another"
-            " copy, record that one. If the server took records since, their numbers may be those"
-            " of records that were lost: restore again, and raise the epoch before the API starts."
+            " copy, record that one. If the server took records since, do not restore again: they"
+            " would be lost. Leave the API and the worker stopped, make a copy now, record that"
+            " one, and raise the epoch from it."
         )
-    return int(restore.last_no)
+    return restore
 
 
 def _removed_by_the_restore(db: Session, environment: str, ever: dict[int, _Kept]) -> list[_Kept]:

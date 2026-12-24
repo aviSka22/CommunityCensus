@@ -11,6 +11,8 @@
 # everything that they still have.
 #
 # It prints the new epoch, and the floor: the last entry that the restore left, or a lower one, and
-# then it says why. From the environment: as for ops/compose/one-off.
+# then it says why. It refuses when the server took records since the restore. Nothing is restored
+# again then: ops/compose/one-off --while-stopped ops backup nightly-copy makes a copy of the server
+# as it is, and that one is recorded. From the environment: as for ops/compose/one-off.
 set -euo pipefail
 exec "$(dirname "${BASH_SOURCE[0]}")/../compose/one-off" --while-stopped ops sync raise-epoch "$@"

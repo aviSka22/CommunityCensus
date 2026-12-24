@@ -400,19 +400,21 @@ def test_the_scripts_after_a_restore_wait_until_the_server_is_stopped() -> None:
 def test_a_new_epoch_by_the_scripts_of_the_host(
     register: Engine, request: pytest.FixtureRequest
 ) -> None:
-    """The database is the one that was copied, so it has the last entry of the copy."""
+    """As after an alarm, or when the raise was refused: nothing is restored. A copy is made of the
+    server as it is, while it is shut, and the epoch is raised from that one."""
     append_submissions(register, seed=secrets.randbelow(2**31), count=3)
-    copied = json.loads(nightly_copy())
     request.getfixturevalue("_server_stopped")
+    beside = ("ops/compose/one-off", "--while-stopped", "ops", "backup", "nightly-copy")
+    copied = by_script(*beside)
     epoch = copied["ledger_epoch"]
 
     refused = ("ops/sync/raise-epoch", "--reason", "restored_from_copy", "--restore")
     assert "There is no record of this restore." in in_stack(*refused, copied["run"], fails=True)
     recorded = by_script("ops/sync/record-restore", "--manifest", copied["manifest"])
     assert recorded["highest_ledger_no"] == copied["highest_ledger_no"]
-    assert by_script(*refused, recorded["run"]) == {
-        "ledger_epoch": epoch + 1, "floor": copied["highest_ledger_no"],
-    }  # fmt: skip
+    raised = by_script(*refused, recorded["run"])
+    assert raised.pop("why_lower").startswith("The recorded copy was made of this very database")
+    assert raised == {"ledger_epoch": epoch + 1, "floor": 0}
     # Nobody ever got a receipt for these three.
     found = by_script("ops/reconcile/run", ends_with=1)
     assert (found["result"], found["ledger_epoch"]) == ("difference", epoch + 1)
