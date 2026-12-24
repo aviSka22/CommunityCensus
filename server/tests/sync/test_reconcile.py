@@ -15,7 +15,7 @@ from app.modules.sync.reconcile import ReconciliationRun, last_run, reconcile
 from app.worker.jobs import handlers
 from app.worker.jobs.audit_checkpoint import write_checkpoint
 from app.worker.registry import JobRun
-from tests.sync.conftest import FIRST_MARKERS, NO_RECORDS, Json, Sender, SyncWorld
+from tests.sync.conftest import FIRST_MARKERS, NO_RECORDS, Json, Sender, SyncWorld, lose_after
 from tests.sync.offsite import Copies, settings_of
 from tests.sync.test_raise_epoch import raised, recorded, restore
 
@@ -616,6 +616,52 @@ def test_what_a_later_copy_brought_back_is_not_lost(sync_world: SyncWorld) -> No
     says(received=3, trimmed=2)
     (found,) = a_night(sync_world).phone_differences
     assert (found["receipted"], found["issued"], found["lost"]) == (5, 3, 1)
+
+
+def test_what_a_phone_named_and_the_server_loses_later(sync_world: SyncWorld) -> None:
+    """After a restore a phone names all that it has let go of, and the server has it. Weeks later
+    one of these is gone. No run has named it, and no phone has its bytes any more."""
+    phone = sync_world.senders[0]
+    records = phone.records(3)
+    phone.answers(*records)
+    sync_world.raise_epoch(floor=0)
+    heard = FIRST_MARKERS | {"ledger_epoch": 2}
+    trimmed = NO_RECORDS | {"trimmed": 3}
+    phone.check_in(
+        markers=heard, counts=trimmed,
+        events=[{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",
+                 "detail": {"record_ids": [str(record.record_id) for record in records]}}],
+    )  # fmt: skip
+    run = a_night(sync_world)
+    assert (run.result, run.lost_above_floor) == ("balanced", [])
+    a_night_passes(sync_world)
+
+    lose_after(sync_world.database, 2)
+    phone.check_in(markers=heard, counts=trimmed)
+    for _night in range(2):
+        run = a_night(sync_world)
+        (found,) = run.phone_differences
+        assert (found["receipted"], found["issued"], found["lost"]) == (3, 2, 0)
+        assert run.result == "difference"
+        a_night_passes(sync_world)
+
+    # A raise ends it: the phone names all of them once more, and this run says which one is gone.
+    sync_world.raise_epoch(floor=0)
+    phone.check_in(
+        markers=heard | {"ledger_epoch": 3}, counts=trimmed,
+        events=[{"event_id": str(uuid.uuid4()), "kind": "trimmed_above_floor",
+                 "detail": {"record_ids": [str(record.record_id) for record in records]}}],
+    )  # fmt: skip
+    of_phone = str(phone.phone.device_id)
+    run = a_night(sync_world)
+    assert run.lost_above_floor == [
+        {"device_id": of_phone, "record_ids": [str(records[2].record_id)]}
+    ]
+    assert run.result == "balanced"
+    # And it is known from then on, however long ago the phone said it.
+    a_night_passes(sync_world)
+    phone.check_in(markers=heard | {"ledger_epoch": 3}, counts=trimmed)
+    assert a_night(sync_world).result == "balanced"
 
 
 # The job and the command

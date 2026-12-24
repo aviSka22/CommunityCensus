@@ -77,10 +77,12 @@ _WHO_SENT = text("""
 """)
 # A restore takes entries and their receipts with it. So what it took is no difference: not the
 # newest receipt of a phone, when it stood above a floor; not the counts of one that had not heard
-# of the new epoch when it reported; and not the households that it can no longer send, which it
-# has reported by their IDs. A later copy can bring some of these back, and then they are not lost.
-# Its receipts of such entries can have been signed again (``batch.py``), in any epoch since the
-# first one whose floor lies below the entry.
+# of the new epoch when it reported; and not the households that it can no longer send, once a run
+# has named them for people. After a restore a phone tells all of these by their IDs, also those
+# that the server still has. When the server loses one of them later, no run has named it, and that
+# is a difference. A later copy can bring some back, and then they are not lost. Its receipts of
+# such entries can have been signed again (``batch.py``), in any epoch since the first one whose
+# floor lies below the entry.
 _PHONES = text("""
     WITH told AS (
         SELECT device_id, file_no, highest_receipt_epoch AS epoch, highest_receipt_no AS ledger_no,
@@ -89,15 +91,22 @@ _PHONES = text("""
                 WHERE state IN ('received', 'held', 'secured', 'trimmed')) AS receipted,
                (markers_in ->> 'ledger_epoch')::int < :epoch AS before_the_restore
         FROM device_report WHERE received_at >= :since
+    ), named AS (
+        -- By this run, and by those before it.
+        SELECT device_id, gone.id
+        FROM phone_event, jsonb_array_elements_text(detail -> 'record_ids') AS gone (id)
+        WHERE received_at >= :events_since AND kind = 'trimmed_above_floor'
+        UNION
+        SELECT CAST(phone ->> 'device_id' AS uuid), gone.id
+        FROM reconciliation_run, jsonb_array_elements(lost_above_floor) AS phone,
+            jsonb_array_elements_text(phone -> 'record_ids') AS gone (id)
     ), known AS (
         SELECT device_id, file_no, ledger_no, receipted, before_the_restore,
                (SELECT count(*) FROM receipt_log r WHERE r.device_id = told.device_id) AS issued,
-               (SELECT count(DISTINCT gone.id)
-                FROM phone_event e, jsonb_array_elements_text(e.detail -> 'record_ids') AS gone (id)
-                WHERE e.device_id = told.device_id AND e.kind = 'trimmed_above_floor'
-                    AND NOT EXISTS (
-                        SELECT FROM receipt_log r WHERE r.record_id = CAST(gone.id AS uuid)
-                    )) AS lost,
+               (SELECT count(*) FROM named
+                WHERE named.device_id = told.device_id AND NOT EXISTS (
+                    SELECT FROM receipt_log r WHERE r.record_id = CAST(named.id AS uuid)
+                )) AS lost,
                EXISTS (
                    SELECT FROM receipt_log r
                    WHERE r.ledger_no = told.ledger_no AND r.device_id = told.device_id
@@ -218,11 +227,11 @@ def _compare(db: Session, run: ReconciliationRun) -> None:
     run.chain_first_bad = verify_chain(db)
     run.chain_ok = run.chain_first_bad is None
 
-    reported_since = _look_back(earlier.phones_right_at)
-    run.phone_differences = _find(
-        db, run, "phone_files", _PHONES, since=reported_since, epoch=run.ledger_epoch
-    )
     since = _look_back(earlier.events_told_at)
+    run.phone_differences = _find(
+        db, run, "phone_files", _PHONES,
+        since=_look_back(earlier.phones_right_at), events_since=since, epoch=run.ledger_epoch,
+    )  # fmt: skip
     run.store_events = _find(db, run, "store_events", _STORE_EVENTS, since=since)
     run.lost_above_floor = _find(db, run, "phones_with_losses", _LOST_ABOVE_FLOOR, since=since)
 
