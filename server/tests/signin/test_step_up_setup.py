@@ -267,6 +267,28 @@ def test_a_phone_gets_twenty_challenges_in_an_hour(server: Server) -> None:
     phone.challenge()
 
 
+def test_a_sign_in_with_a_code_begins_the_limit_anew(
+    server: Server, signed_in: ConfirmingPhone
+) -> None:
+    """Whoever holds a stolen token can use the limit up. He loses it by the next sign-in, and the
+    member must be able to act against him then, not an hour later.
+    """
+    server.set("step_up_challenges_per_hour", 2)
+    signed_in.register()
+    for _ in range(2):
+        signed_in.challenge()
+    assert signed_in.send("POST", CHALLENGE).status_code == 429
+    # New tokens are not a new sign-in.
+    renewed = signed_in.phone.refresh(signed_in.phone.kept["refresh_token"])
+    signed_in.phone.kept |= renewed.json()
+    assert signed_in.send("POST", CHALLENGE).status_code == 429
+    server.later(31)  # Or no second code is sent.
+    signed_in.phone.sign_in(MOBILE)
+    for _ in range(2):
+        signed_in.challenge()
+    assert signed_in.send("POST", CHALLENGE).status_code == 429
+
+
 def test_a_session_that_ended_before_its_body_came_gets_no_challenge(
     server: Server, signed_in: ConfirmingPhone
 ) -> None:

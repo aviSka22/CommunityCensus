@@ -135,7 +135,7 @@ Kept in one configuration table and reviewed at each release gate. This settles 
 | Per phone | 10 sends an hour, 5 different numbers a day |
 | Per network address | 60 sends and 30 different numbers an hour, counting only numbers refused or never verified |
 | Access token; refresh token | 12 hours (sanchalakas, hobli leaders) or 1 hour (others); 30 days without use (PA-34) |
-| Step-up challenge | 2 minutes, single use; 20 an hour for each phone |
+| Step-up challenge | 2 minutes, single use; 20 an hour for each phone, counted anew after a sign-in with a one-time code |
 | Step-up secret | Registered within 10 minutes of a sign-in with a one-time code |
 | Approval expiry | 7 days, with a reminder at 48 hours |
 | Reading alarm | 100 browsing reads in an hour, or 300 in a day |

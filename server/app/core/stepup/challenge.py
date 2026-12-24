@@ -22,10 +22,14 @@ _PHONE = text("""
     WHERE s.id = :session_id
     FOR NO KEY UPDATE OF d
 """)
+# It counts from the sign-in with a code on. Whoever used it up with a stolen token has lost his
+# session by the next one, and the member can confirm again at once.
 _WAIT = text("""
-    SELECT extract(epoch FROM created_at + interval '1 hour' - now()) FROM step_up_challenge
-    WHERE device_id = :device_id AND created_at > now() - interval '1 hour'
-    ORDER BY created_at DESC OFFSET :skipped LIMIT 1
+    SELECT extract(epoch FROM c.created_at + interval '1 hour' - now())
+    FROM session s JOIN step_up_challenge c ON c.device_id = s.device_id
+    WHERE s.id = :session_id
+      AND c.created_at > now() - interval '1 hour' AND c.created_at >= s.created_at
+    ORDER BY c.created_at DESC OFFSET :skipped LIMIT 1
 """)
 _ADD = text("""
     INSERT INTO step_up_challenge (id, member_id, device_id, nonce, expires_at)
@@ -54,7 +58,7 @@ def new_challenge(
         raise ApiError("step_up_not_registered")
     # Until the oldest of the newest so many is an hour old.
     skipped = config.integer("step_up_challenges_per_hour") - 1
-    wait = db.execute(_WAIT, {"device_id": device_id, "skipped": skipped}).scalar()
+    wait = db.execute(_WAIT, {"session_id": session_id, "skipped": skipped}).scalar()
     if wait is not None:
         raise ApiError("too_many_challenges", retry_after_seconds=max(1, math.ceil(wait)))
     challenge_id, nonce = uuid.uuid4(), secrets.token_bytes(NONCE_BYTES)
