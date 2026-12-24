@@ -9,7 +9,8 @@ that has to be in this ledger (PA-25). A copy can be older than an epoch, and th
 numbers above its own floor to records that this ledger never had, whatever stands there now. So the
 floor is never higher than that of an epoch which the restore removed. And the server can have lost
 entries that nobody told it of, and gone on (``pause.py``). Then no number is known up to which its
-receipts are true, and the floor is 0: phones send again all that they still have.
+receipts are true, and the floor is 0: phones send again all that they still have. The pause stands
+in the database, which a restore of an earlier copy turns back, so the off-site store has it too.
 
 Both steps run while the API and the worker are stopped, and the raise is the first thing that is
 written to the restored ledger. The floor is never typed. It comes from the record of the restore,
@@ -18,6 +19,7 @@ which ``record_restore`` made from the manifest of the copy, and from the off-si
 
 import hashlib
 import json
+import re
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import UTC
@@ -42,6 +44,9 @@ from app.modules.sync.receipts import ReceiptSigner, ResendInstruction, resend_t
 RESTORE = "restore"
 # Why the ledger lost entries.
 REASONS = ("restored_from_copy", "restored_to_time", "failover_lost_entries")
+
+# Beside the instructions in the off-site store: the markers were paused in this epoch.
+_PAUSE = re.compile(r"paused-([1-9][0-9]*)\.json")
 
 # What the record of a restore says of the ledger that it left.
 _LEFT = ("ledger_epoch", "highest_ledger_no", "highest_entry_hash")
@@ -70,6 +75,7 @@ _RECORD = text("""
            EXISTS (SELECT FROM receipt_log WHERE ledger_no > restore.last_no) AS took_records_since
     FROM restore
 """)
+_EPOCH = text("SELECT epoch FROM ledger_head WHERE id = 1")
 _KNOWN = text("""
     SELECT ledger_epoch, floor, issued_at, key_id, signature, reason_code FROM resend_instruction
 """)
@@ -155,6 +161,21 @@ def record_restore(
     return run
 
 
+def keep_pause_outside(
+    engine: Engine, settings: Settings, store: OffsiteStore | None = None
+) -> None:
+    """While the markers are paused, the off-site store says so too, once for each epoch.
+
+    Otherwise a restore of a copy from before the pause would make the server forget the loss.
+    """
+    if settings.offsite_bucket is None:
+        return
+    with transaction(engine) as db:
+        epoch = db.execute(_EPOCH).scalar_one() if is_paused(db) else None
+    if epoch is not None:
+        _keep_pause(store or OffsiteStore(settings), settings.environment, epoch)
+
+
 def raise_epoch(
     engine: Engine,
     settings: Settings,
@@ -183,8 +204,10 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
     share_audit_lock(db)
     epoch: int = db.execute(_LOCK_HEAD).scalar_one()
     last_no = _last_entry_left(db, restore_id, outside.environment, epoch)
-    removed = _removed_by_the_restore(db, outside)
-    floor, why_lower = _floor(db, last_no, removed)
+    ever = outside.all()
+    removed = _removed_by_the_restore(db, outside.environment, ever.instructions)
+    had_lost = is_paused(db) or ever.knows_of_a_loss
+    floor, why_lower = _floor(last_no, removed, had_lost=had_lost)
     now = db.execute(text("SELECT clock_timestamp()")).scalar_one().astimezone(UTC)
     raised = outside.signer.resend(
         ledger_epoch=1 + max([epoch, *(one.ledger_epoch for one in removed)]),
@@ -213,10 +236,10 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
     return Raised(**asdict(raised), why_lower=why_lower)
 
 
-def _floor(db: Session, last_no: int, removed: list[_Kept]) -> tuple[int, str | None]:
+def _floor(last_no: int, removed: list[_Kept], *, had_lost: bool) -> tuple[int, str | None]:
     """Up to where every receipt that a phone can still believe is true of this ledger. And why that
     is not its end."""
-    if is_paused(db):
+    if had_lost:
         return 0, _HAD_LOST
     lowest = min((one.floor for one in removed), default=last_no)
     if lowest < last_no:
@@ -241,13 +264,12 @@ def _last_entry_left(db: Session, restore_id: uuid.UUID, environment: str, epoch
     return int(restore.last_no)
 
 
-def _removed_by_the_restore(db: Session, outside: "_Outside") -> list[_Kept]:
+def _removed_by_the_restore(db: Session, environment: str, ever: dict[int, _Kept]) -> list[_Kept]:
     """What stands in the off-site store and not in the restored database, the oldest first."""
     known = {
-        row["ledger_epoch"]: _Kept(environment=outside.environment, **row)
+        row["ledger_epoch"]: _Kept(environment=environment, **row)
         for row in db.execute(_KNOWN).mappings()
     }
-    ever = {one.ledger_epoch: one for one in outside.all()}
     for epoch, one in known.items():
         if ever.get(epoch) != one:
             raise RefusedError(
@@ -257,6 +279,36 @@ def _removed_by_the_restore(db: Session, outside: "_Outside") -> list[_Kept]:
     return [ever[epoch] for epoch in sorted(ever.keys() - known.keys())]
 
 
+def _folder(environment: str) -> str:
+    return f"resend/{environment}/"
+
+
+def _keep_pause(store: OffsiteStore, environment: str, epoch: int) -> None:
+    """The key says all that a raise has to know. The content is for people."""
+    key = f"{_folder(environment)}paused-{epoch}.json"
+    if key not in store.keys(key):
+        said = {"format_version": 1, "environment": environment, "ledger_epoch": epoch}
+        store.put(key, json.dumps(said, indent=1).encode())
+
+
+@dataclass(frozen=True, slots=True)
+class _Ever:
+    """What the off-site store tells of a server."""
+
+    # By the epoch that each began.
+    instructions: dict[int, _Kept]
+    # The epochs in which the markers were paused.
+    paused: frozenset[int]
+
+    @property
+    def knows_of_a_loss(self) -> bool:
+        """One that no epoch since has told the phones, as only a floor of 0 does."""
+        told = max(
+            (one.ledger_epoch for one in self.instructions.values() if not one.floor), default=0
+        )
+        return any(epoch >= told for epoch in self.paused)
+
+
 class _Outside:
     """Every instruction ever signed, in the off-site store, which no restore turns back."""
 
@@ -264,11 +316,19 @@ class _Outside:
         self.environment = environment
         self.signer = signer
         self._store = store
-        self._prefix = f"resend/{environment}/"
+        self._prefix = _folder(environment)
 
-    def all(self) -> list[_Kept]:
+    def all(self) -> _Ever:
         """One that cannot be read ends the raise, because nobody knows then which epoch it had."""
-        return [self._read(key) for key in self._store.keys(self._prefix)]
+        instructions, paused = {}, set()
+        for key in self._store.keys(self._prefix):
+            pause = _PAUSE.fullmatch(key.removeprefix(self._prefix))
+            if pause:
+                paused.add(int(pause[1]))
+            else:
+                one = self._read(key)
+                instructions[one.ledger_epoch] = one
+        return _Ever(instructions, frozenset(paused))
 
     def add(self, one: _Kept) -> None:
         key, content = self._key(one), one.model_dump_json(indent=1).encode()

@@ -30,7 +30,13 @@ from app.modules.sync import resend
 from app.modules.sync.markers import NoMarkerError
 from app.modules.sync.pause import begin_pause
 from app.modules.sync.receipts import ReceiptSigner, resend_text
-from app.modules.sync.resend import Raised, RefusedError, raise_epoch, record_restore
+from app.modules.sync.resend import (
+    Raised,
+    RefusedError,
+    keep_pause_outside,
+    raise_epoch,
+    record_restore,
+)
 from tests.databases import CensusDatabase, new_database, put_back
 from tests.sync.conftest import (
     FIRST_MARKERS,
@@ -502,6 +508,89 @@ def test_one_proof_speaks_for_every_loss(sync_world: SyncWorld, copies: Copies) 
     shown_by_a_phone(sync_world, copies, between[-1])
     assert raised(copies, recorded(copies, copies.make())).floor == 0
     assert believed(sync_world, given) == []
+
+
+def keep_outside(copies: Copies) -> None:
+    """As the job of the markers does it every quarter of an hour."""
+    keep_pause_outside(copies.engine, copies.settings, copies.store)
+
+
+def test_a_restore_does_not_make_the_server_forget_a_loss(
+    sync_world: SyncWorld, copies: Copies
+) -> None:
+    """The copy is from before the loss, and ends above the last entry that was kept. So the server
+    has given two of its numbers to other households since, and the copy says nothing of that."""
+    first, second = sync_world.senders[:2]
+    households = first.records(4)
+    given = [answer["receipt"] for answer in first.answers(*households)]
+    with whole_copy(sync_world, copies) as from_before:
+        sync_world.lose_after(2)
+        others = second.records(3)
+        since = [answer["receipt"] for answer in second.answers(*others)]
+        assert [receipt["ledger_no"] for receipt in since] == [3, 4, 5]
+        shown_by_a_phone(sync_world, copies, given[3])
+        keep_outside(copies)
+        told = restored(sync_world, copies, from_before)
+    assert (told.ledger_epoch, told.floor) == (2, 0)
+    assert told.why_lower is not None
+    assert believed(sync_world, given + since) == []
+    assert {answer["answer"] for answer in first.answers(*households)} == {"already_held"}
+    assert {answer["answer"] for answer in second.answers(*others)} == {"received"}
+
+
+def test_a_loss_is_told_once(sync_world: SyncWorld, copies: Copies) -> None:
+    """A floor of 0 tells the phones of every loss before it, and what stands outside of an earlier
+    one lowers no later floor."""
+
+    def pause(epoch: int) -> None:
+        with transaction(sync_world.engine) as db:
+            assert begin_pause(db, epoch=epoch, by="synthetic")
+        keep_outside(copies)
+
+    pause(1)
+    told = [
+        raised(copies, a_restore(sync_world, copies)),
+        raised(copies, a_restore(sync_world, copies)),
+    ]
+    # Numbers 6 and 12 began the epochs.
+    assert [(one.ledger_epoch, one.floor) for one in told] == [(2, 0), (3, 11)]
+    pause(3)
+    # The copy that is restored now knows nothing of this one.
+    sync_world.end_pause()
+    assert raised(copies, a_restore(sync_world, copies)).floor == 0
+
+
+def test_a_pause_stands_outside_once_for_each_epoch(sync_world: SyncWorld, copies: Copies) -> None:
+    keep_outside(copies)
+    assert copies.store.asked == 0
+    with transaction(sync_world.engine) as db:
+        begin_pause(db, epoch=1, by="synthetic")
+    keep_outside(copies)
+    assert {key: json.loads(content) for key, content in copies.store.objects.items()} == {
+        "resend/test/paused-1.json": {
+            "format_version": 1, "environment": "test", "ledger_epoch": 1,
+        }
+    }  # fmt: skip
+    # It is looked for each time, and never written again.
+    copies.store.objects["resend/test/paused-1.json"] = b"what people wrote beside it"
+    keep_outside(copies)
+    assert copies.store.objects["resend/test/paused-1.json"] == b"what people wrote beside it"
+    # A server without such a store has nobody to tell.
+    no_store = copies.settings.model_copy(update={"offsite_bucket": None})
+    keep_pause_outside(copies.engine, no_store, copies.store)
+    assert copies.store.asked == 3
+
+
+@pytest.mark.parametrize("name", ["paused-.json", "paused-one.json", "paused-01.json", "paused-1"])
+def test_something_else_beside_the_instructions_ends_the_raise(
+    sync_world: SyncWorld, copies: Copies, name: str
+) -> None:
+    restore_id = a_restore(sync_world, copies)
+    copies.store.objects[f"resend/test/{name}"] = b"{}"
+    assert (
+        refused(sync_world, copies, restore_id)
+        == f"The object resend/test/{name} is no instruction."
+    )
 
 
 def test_a_reason_that_nobody_knows(sync_world: SyncWorld, copies: Copies) -> None:

@@ -489,3 +489,6 @@ def test_the_job_tells_why_there_is_no_marker(copies: Copies, database: CensusDa
     lose_after(database, 8)
     with pytest.raises(JobError, match="ledger_lost_entries"):
         run(job)
+    # From now on the job keeps the pause in the store too.
+    with pytest.raises(JobError, match="store_error"):
+        run(job)

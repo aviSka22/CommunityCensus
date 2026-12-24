@@ -2,7 +2,7 @@
  * The server is put back to an earlier day, and no household that a phone holds is lost (S17; Part 8
  * of the master plan, "The database is restored to an earlier point").
  *
- * One server and its phones go through five restores of three nightly copies, and each test begins
+ * One server and its phones go through seven restores of five nightly copies, and each test begins
  * where the one before it ended: after one that fails, the next ones say little.
  *
  * What the app makes of a marker and of a receipt from before a restore comes with the trim (package
@@ -83,10 +83,13 @@ let shared: TestPhone;
 let away: TestPhone;
 let between: TestPhone;
 let joined: readonly [TestPhone, TestPhone];
-/** The copies, by the entry with which they end. The second and the third are of one epoch. */
+/** The copies, by the entry with which they end. The second and the third are of one epoch, and so
+ * are the last two. */
 let first: Copy;
 let second: Copy;
 let third: Copy;
+let fourth: Copy;
+let fifth: Copy;
 
 test('secured-by-the-copy', async () => {
   sent = await phoneWith(200);
@@ -114,35 +117,17 @@ test('secured-by-the-copy', async () => {
   assert.equal(await covered(sent), 200);
 });
 
-/** The first restore is one that nobody has noticed. */
-test('held-before-trim', async () => {
-  const [oldest, ...others] = await receiptsOf(sent);
-  const lost = others.slice(-2);
-  assert.ok(oldest && lost.length === 2);
-  restoreFrom(first);
-  const markers = markersEver();
-  await reopen();
-  for (const newest of lost) {
-    const { answer, again } = await checkIn(sent, { due: [oldest, newest] });
-    const held = answer.held?.records.map(({ record_id: id }) => id);
-    assert.deepEqual({ held, again }, { held: [oldest.record_id], again: 1 });
-  }
-  const written = "SELECT count(*) FROM audit_event WHERE action = 'ledger.behind_phone'";
-  assert.equal(inDatabase(written), '1');
-  // They get numbers that the server has given before, to other households.
-  assert.deepEqual((await sent.sync()).answers, { received: 2 });
-  // The copy of the next night is one of a server that has lost what phones rely on.
-  nightlyCopy();
-  await lookForMarker();
-  assert.equal(markersEver(), markers);
-  assert.equal((await checkIn(sent)).answer.secured ?? null, null);
-});
-
+/** After the first restore somebody opens the server, and nobody has begun a new epoch. */
 test('floor-is-head', async () => {
+  restoreFrom(first);
+  await reopen();
+  // They get numbers that the server has given before, to other households.
+  await sendMore(between, 2);
   shut();
   assert.match(refusalToRaise(recordRestore(first)), /receipts above the last entry/);
   const raised = await restoredTo(first);
   assert.deepEqual(raised, { ledger_epoch: 2, floor: first.highest_ledger_no });
+  await hearsAndSends(between, [2], 2);
 });
 
 test('restore-and-resend', async () => {
@@ -193,7 +178,6 @@ test('the marker of the new epoch', async () => {
 
 test('two-restores-offline', async () => {
   // Three households more, and a copy that has them. Their phone has no network from here on.
-  await hears(between, [2], 0);
   await sendMore(between, 3);
   third = nightlyCopy();
   await sendMore(sent, 5);
@@ -248,7 +232,62 @@ test('lost-between-two-copies', async () => {
   assert.equal(reconcile().result, 'balanced');
 });
 
-test('nothing is lost after five restores', async (t) => {
+/** A restore that nobody notices. The server goes on, and gives the lost numbers once more. */
+test('held-before-trim', async () => {
+  fourth = nightlyCopy();
+  await sendMore(sent, 2);
+  fifth = nightlyCopy();
+  const [oldest, ...others] = await receiptsOf(sent);
+  const lost = others.slice(-2);
+  assert.ok(oldest && lost.length === 2);
+  assert.ok(lost.every(({ ledger_no: number }) => number > fourth.highest_ledger_no));
+  restoreFrom(fourth);
+  const markers = markersEver();
+  await reopen();
+  await sendMore(away, 3);
+  for (const newest of lost) {
+    const { answer, again } = await checkIn(sent, { due: [oldest, newest] });
+    const held = answer.held?.records.map(({ record_id: id }) => id);
+    assert.deepEqual({ held, again }, { held: [oldest.record_id], again: 1 });
+  }
+  const written = "SELECT count(*) FROM audit_event WHERE action = 'ledger.behind_phone'";
+  assert.equal(inDatabase(written), '1');
+  assert.deepEqual((await sent.sync()).answers, { received: 2 });
+  // The copy of the next night is one of a server that has lost what phones rely on.
+  nightlyCopy();
+  await lookForMarker();
+  assert.equal(markersEver(), markers);
+  assert.equal((await checkIn(sent)).answer.secured ?? null, null);
+});
+
+/**
+ * The operator takes the newest copy from before the loss. It has what was lost, and other
+ * households under some of the numbers that were given since. It knows of no loss. The off-site
+ * store does.
+ */
+test('a restore does not hide a loss', async () => {
+  const since = await receiptsAfter(away, fourth);
+  assert.ok(since.some(({ ledger_no: number }) => number <= fifth.highest_ledger_no));
+  const { why_lower: why = '', ...raised } = await restoredTo(fifth);
+  assert.deepEqual(raised, { ledger_epoch: 6, floor: 0 });
+  assert.match(why, /^The server had lost entries that nobody told it of/);
+  // So each phone sends all that it holds, and what the server has it signs for again.
+  for (const [phone, answers] of [
+    [away, { already_held: 5, received: 3 }],
+    [sent, { already_held: 307 }],
+    [between, { already_held: 6 }],
+    [unanswered, { already_held: 5 }],
+    ...joined.map((phone) => [phone, { already_held: 10 }] as const),
+  ] as const) {
+    const { again } = await checkIn(phone);
+    assert.equal(again, (await phone.records()).length);
+    await phone.sendsTheRest(answers);
+  }
+  await checkIn(sent);
+  assert.equal(reconcile().result, 'balanced');
+});
+
+test('nothing is lost after seven restores', async (t) => {
   // The tests of the other files go on with the server that was there before.
   t.after(undoRestores);
   for (const phone of [sent, unanswered, shared, away, between, ...joined]) {
