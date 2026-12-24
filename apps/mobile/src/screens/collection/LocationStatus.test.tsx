@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 
 import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { chosen, draw, newPhone, openForm, press } from '@/dev/form-on-phone';
+import { renderIn } from '@/dev/render';
 import type { Page } from '@/services/collection';
 import {
   appOn,
@@ -16,6 +17,8 @@ import {
 } from '@/services/collection/testing';
 import { fixOf } from '@/services/location/testing';
 import type { LocationRule } from '@/services/record-store/types';
+
+import { LocationSheet } from './LocationStatus';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: () => undefined }),
@@ -101,6 +104,17 @@ describe('the location line', () => {
     expect(pages).toEqual(['household', 'members', 'respondent', 'review']);
   });
 
+  it('stands on no page before the place, also after Back', async () => {
+    const app = await openAt('place');
+    expect(line()).toHaveTextContent('Looking');
+    await act(async () => {
+      app.flow.back();
+      await quiet();
+    });
+    expect(screen.getByTestId('step-consent')).toBeOnTheScreen();
+    expect(line()).toBeNull();
+  });
+
   it.each([
     ['the minute is over', 'Not found', 'try', async (app: App) => pass(app, 60)],
     ['the member meets the family elsewhere', 'Off', 'try', meetElsewhere],
@@ -124,6 +138,29 @@ describe('the location line', () => {
 });
 
 describe('Location status', () => {
+  it('says of a family met elsewhere only that, also where the change of its household holds a reading', async () => {
+    const at = '2027-03-08T05:46:03Z';
+    const reading = { lat_ud: 12_345_678, lon_ud: 76_543_219, accuracy_m: 9, at };
+    await renderIn(
+      { language: 'en', theme: 'light', textSize: 'normal' },
+      <LocationSheet
+        form={{
+          atHome: 'no',
+          location: { rule: 'try', state: 'found', reading },
+          isAskedWhy: false,
+        }}
+        flow={{
+          ...{ lookAgain: () => undefined, secondsLeft: () => 0 },
+          ...{ save: () => Promise.resolve(), back: () => undefined },
+        }}
+        open
+        onClose={() => undefined}
+      />,
+    );
+    const elsewhere = 'Location is not taken when you meet a family away from home.';
+    expect(said()).toEqual(['Location', 'Close', elsewhere]);
+  });
+
   it('counts the minute down while the phone looks, and says how near it is, never where', async () => {
     const app = await openAt('household');
     await press('location-line');
