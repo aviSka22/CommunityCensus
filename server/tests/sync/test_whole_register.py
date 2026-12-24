@@ -7,12 +7,16 @@ starts it.
 import json
 import subprocess
 import sys
+import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import psycopg
 import pytest
+from pydantic import SecretStr
 
+from app.modules.sync.receipts import ReceiptSigner
 from tests.conftest import STARTING_ENVIRONMENT, system_environment
 from tests.sync.conftest import SyncWorld
 
@@ -42,6 +46,19 @@ def ask(world: SyncWorld, **question: Any) -> dict[str, Any]:  # noqa: ANN401
 
 def whole(world: SyncWorld) -> dict[str, Any]:
     return ask(world, ask="whole")
+
+
+def signed_for(receipt: dict[str, Any], epoch: int) -> dict[str, Any]:
+    """The same receipt under another epoch, by the key of the server."""
+    said = {name: receipt[name] for name in ("rev", "payload_hash", "ledger_no")}
+    signer = ReceiptSigner(SecretStr(STARTING_ENVIRONMENT["RECEIPT_SIGNING_KEY"]))
+    signed = signer.receipt(
+        **said,
+        record_id=uuid.UUID(receipt["record_id"]),
+        ledger_epoch=epoch,
+        server_time=datetime.fromisoformat(receipt["server_time"]),
+    )
+    return receipt | {"ledger_epoch": epoch, "signature": signed.signature}
 
 
 def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
@@ -158,10 +175,12 @@ def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: Sync
     assert [receipt["ledger_epoch"] for receipt in again] == [1, 1, 3]
     # One phone has heard of the restores, and another has not yet.
     assert problems(*again) == problems(*first) == []
-    another = f"{records[2].record_id} has another receipt than the server gave"
-    for never in (2, 4):
-        assert problems(*again[:2], again[2] | {"ledger_epoch": never}) == [another]
-    # Below both floors nothing is signed again.
-    assert problems(again[2], *again[1:]) == [
-        f"{records[0].record_id} has another receipt than the server gave"
-    ]
+    assert signed_for(first[2], 3) == again[2]
+    # One that nobody gave is found, though the server's own key has signed it: the third entry was
+    # not in the server in epoch 2, there is no epoch 4, and below both floors none is due.
+    for number, never in ((2, 2), (2, 4), (0, 3)):
+        given = again.copy()
+        given[number] = signed_for(again[number], never)
+        assert problems(*given) == [
+            f"{records[number].record_id} has another receipt than the server gave"
+        ]
