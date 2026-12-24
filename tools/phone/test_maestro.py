@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from threading import Event
@@ -10,14 +11,25 @@ from threading import Event
 import pytest
 
 COMMAND = Path(__file__).parent / "maestro"
+# The same program where the machine says that it is a Mac.
+ON_A_MAC = """
+import runpy, sys
+sys.platform = "darwin"
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
 
 # Counts its starts in $FOLDER/starts, notes what it was given, and behaves as $PLAYS says.
 PLAYED = """#!/usr/bin/env bash
 echo "$*" >>"$FOLDER/starts"
 starts="$(wc -l <"$FOLDER/starts")"
+# As the file is gone after the run.
+cp "${@: -1}" "$FOLDER/last.yaml" 2>/dev/null
+while [[ "$1" != --debug-output ]]; do shift; done
+out="$2"
 hang() { sleep 1000 & echo "$!" >>"$FOLDER/children"; wait; }
-mkdir -p "$4/.maestro/tests/$starts"
-log="$4/.maestro/tests/$starts/maestro.log"
+mkdir -p "$out/.maestro/tests/$starts"
+log="$out/.maestro/tests/$starts/maestro.log"
 echo "typed 482913 for the 0912345678" >"$log"
 case "$PLAYS" in
   silent) hang ;;
@@ -32,7 +44,7 @@ case "$PLAYS" in
     done ;;
   "never ends") hang ;;
   fails)
-    printf '%s' "$STEPS" >"$4/.maestro/tests/$starts/commands-(run).json"
+    printf '%s' "$STEPS" >"$out/.maestro/tests/$starts/commands-(run).json"
     exit 1 ;;
   "fails without a step")
     echo "[ERROR] the phone went away" >>"$log"
@@ -108,9 +120,11 @@ class Played:
         """Which parts of Maestro's helper are on the phone."""
         (self.folder / "helper").write_text("".join(f"{name}\n" for name in names), "utf-8")
 
-    def run(self, plays: str, phone: str = "answers") -> subprocess.CompletedProcess[str]:
+    def run(
+        self, plays: str, phone: str = "answers", system: tuple[str, ...] = ()
+    ) -> subprocess.CompletedProcess[str]:
         words = ["--env", "APP_ID=org.example.app", "a.yaml", "b.yaml"]
-        command: list[str | Path] = [COMMAND, self.folder / "out", *words]
+        command: list[str | Path] = [*system, COMMAND, self.folder / "out", *words]
         given = {
             **os.environ,
             "MAESTRO": str(self.program),
@@ -173,6 +187,25 @@ def test_a_flow_that_passes_runs_once(maestro: Played) -> None:
     # The helper is there, so one question is all that it costs. A helper that goes on running
     # keeps everybody else from reading the screen.
     assert maestro.asked == [HELPER_ASKED, *ALLOWED, HELPER_STOPPED]
+
+
+def test_on_a_mac_every_run_begins_with_a_tap_that_meets_nothing(maestro: Played) -> None:
+    done = maestro.run("passes", system=(sys.executable, "-c", ON_A_MAC))
+    assert (done.returncode, done.stderr) == (0, "")
+    [start] = maestro.starts
+    options, run = start.rsplit(" ", 1)
+    out = maestro.folder / "out"
+    assert options == f"test --debug-output {out} --env APP_ID=org.example.app"
+    # The run is named after its flows, and goes through them in their order.
+    assert Path(run).name == "a+b.yaml"
+    assert (maestro.folder / "last.yaml").read_text("utf-8").splitlines() == [
+        *["appId: ${APP_ID}", "---"],
+        *["- tapOn:", "    point: '2%,50%'", "    optional: true"],
+        *(f'- runFlow: "{Path(name).resolve()}"' for name in ("a.yaml", "b.yaml")),
+    ]
+    assert not Path(run).exists()
+    # No phone is asked for a helper there, nor given a permission.
+    assert not (maestro.folder / "asked").exists()
 
 
 @pytest.mark.parametrize(

@@ -26,6 +26,8 @@ interface Page {
   readonly questions?: readonly string[];
   /** So long the page runs on after a swipe. The Macs have shown it only within some bounds. */
   readonly runsOn?: number | undefined;
+  /** Where the page ends: above the bar with Next, or with the screen. */
+  readonly end?: number;
   /** So many taps come to nothing, although no bar lies over the choice. */
   readonly lost?: number;
 }
@@ -38,9 +40,9 @@ interface Placed extends Thing {
 /** The questions of a page of an iPhone, and what the taps have hit. */
 function iphoneWith(page: Page) {
   const { before, after, movedBy = 0, row = 'choice', rows = CHOICES, runsOn, lost = 0 } = page;
-  const { questions = ['one'] } = page;
+  const { questions = ['one'], end = OVER_NEXT } = page;
   const height = WORDS + rows.length * ROW;
-  const room = OVER_NEXT - UNDER_THE_TOP_BAR;
+  const room = end - UNDER_THE_TOP_BAR;
   const most = Math.max(0, before + questions.length * height + after - room);
   let moved = Math.min(movedBy, most);
   const hit: string[] = [];
@@ -52,7 +54,7 @@ function iphoneWith(page: Page) {
     const frame = { top, height: tall };
     return { id, words, selected: isChosen, enabled: true, depth, frame, question };
   };
-  const bars = scrollBarsOf({ from: UNDER_THE_TOP_BAR, to: OVER_NEXT }).map((bar) => {
+  const bars = scrollBarsOf({ from: UNDER_THE_TOP_BAR, to: end }).map((bar) => {
     return { ...thing('', 0, 0, 0), ...bar };
   });
   const look = () => {
@@ -70,7 +72,7 @@ function iphoneWith(page: Page) {
           ),
         ];
       }),
-      thing('next', 1, 777, 50),
+      ...(end === OVER_NEXT ? [thing('next', 1, 777, 50)] : []),
       ...bars,
     ].filter(({ frame }) => frame !== undefined && partInSight(frame, SCREEN) >= 0.1);
   };
@@ -86,7 +88,7 @@ function iphoneWith(page: Page) {
     look: () => Promise.resolve(look()),
     tap({ id, question, frame }) {
       const middle = frame === undefined ? 0 : middleOf(frame);
-      const isCovered = middle < UNDER_THE_TOP_BAR || middle >= OVER_NEXT;
+      const isCovered = middle < UNDER_THE_TOP_BAR || middle >= end;
       hit.push(isCovered ? `a bar, instead of ${id}` : `${question} ${id}`);
       if (!isCovered && hit.length > lost) chosen.set(question, id);
       return Promise.resolve();
@@ -148,6 +150,19 @@ it.each([
       const { hit, play } = iphoneWith({ before, after: 1_500, movedBy: before + gone });
       await play(flow, env);
       if (hit.join() !== 'field-one choice-c') missed.push({ before, gone, hit });
+    }
+  }
+  expect(missed).toEqual([]);
+});
+
+/** The list of the gallery, the self-check and the unfinished households have no button there. */
+it('tap what they have scrolled to on a page that ends with the screen', async () => {
+  const missed = [];
+  for (const { before, after } of pagesOf(17)) {
+    for (const movedBy of [0, before + WORDS + 2 * ROW]) {
+      const { hit, play } = iphoneWith({ before, after, movedBy, end: SCREEN, row: 'review' });
+      await play('review-change.yaml', { CODE: 'c', PAGE: 'next' });
+      if (hit.join() !== 'field-one review-c') missed.push({ before, after, movedBy, hit });
     }
   }
   expect(missed).toEqual([]);

@@ -31,14 +31,26 @@ export const carried = (points: number, ms: number, runsOn = RUNS_ON_MS) =>
 /** Maestro's own swipe for a scroll goes from the middle of the screen to a tenth from its end. */
 export const swipeOf = (runsOn?: number) => carried(SCREEN * 0.4, 601, runsOn);
 
-/** What an iPhone tells of the two bars of a page, also where there is nothing to scroll. */
-export const scrollBarsOf = ({ from, to }: Pick<Window, 'from' | 'to'>) => [
-  { words: ['0%', 'Vertical scroll bar, 1 page'], frame: { top: from, height: to - from } },
-  {
-    words: ['0%', 'Horizontal scroll bar, 1 page'],
-    frame: { top: to - SCROLL_BAR, height: SCROLL_BAR },
-  },
-];
+/**
+ * What an iPhone tells of the two bars of a page, also where there is nothing to scroll. Where the
+ * page goes down to the end of the screen, the one at its side keeps clear of the round corners: on
+ * the Mac it began 28 points below the bar at the top (the gallery on 6aaff70).
+ */
+export function scrollBarsOf({ from, to }: Pick<Window, 'from' | 'to'>) {
+  const isToTheEnd = to >= SCREEN - EDGES.bottom;
+  const side = isToTheEnd ? { top: from + 28, height: SCREEN - 62 - (from + 28) } : null;
+  const end = isToTheEnd ? SCREEN - 1 : to;
+  return [
+    {
+      words: ['0%', 'Vertical scroll bar, 1 page'],
+      frame: side ?? { top: from, height: to - from },
+    },
+    {
+      words: ['0%', 'Horizontal scroll bar, 1 page'],
+      frame: { top: end - SCROLL_BAR, height: SCROLL_BAR },
+    },
+  ];
+}
 
 /** The part of the screen in which a page or a list moves. */
 export interface Window {
