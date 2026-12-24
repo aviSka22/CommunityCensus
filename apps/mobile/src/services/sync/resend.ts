@@ -15,23 +15,24 @@ async function follow(
   { structure, changed }: Applying,
 ): Promise<void> {
   const { ledger_epoch: epoch, floor } = instruction;
-  const known = await ledgerIn(transaction);
+  const known = raisedBy(await ledgerIn(transaction), instruction);
   const { status } = await markersIn(transaction);
+  const lostOf = async (which: string) => {
+    const receipts = await currentReceipts(transaction, which);
+    return receipts.filter((receipt) => !isInLedger(receipt, known));
+  };
 
-  const lost = await currentReceipts(
-    transaction,
-    "record.state IN ('received', 'held', 'secured') AND receipt.ledger_no > ?",
-    floor,
-  );
-  for (const { record_id: recordId } of lost) {
+  for (const { record_id: recordId } of await lostOf(
+    "record.state IN ('received', 'held', 'secured')",
+  )) {
     await sendAgain(transaction, structure, recordId, { kind: 'resend_verified', instruction });
     changed('saved');
   }
   // Of these nothing is left to send. The server can only be told which ones it has lost, and what
   // an earlier restore took was told then.
-  const above = "record.state = 'trimmed' AND receipt.ledger_no > ?";
-  const trimmed = await currentReceipts(transaction, above, floor);
-  const lostNow = trimmed.filter((receipt) => isInLedger(receipt, known));
+  const before = await ledgerIn(transaction);
+  const trimmed = await lostOf("record.state = 'trimmed'");
+  const lostNow = trimmed.filter((receipt) => isInLedger(receipt, before));
   if (lostNow.length > 0) {
     await noteLostTrimmed(
       transaction,
@@ -39,7 +40,7 @@ async function follow(
     );
   }
 
-  await writeLedger(transaction, raisedBy(known, instruction));
+  await writeLedger(transaction, known);
   await writeStatusMarker(transaction, { epoch, ledger_no: Math.min(status.ledger_no, floor) });
   if (structure < CHECKIN_STRUCTURE) return;
   // What the server said later of a household it has forgotten too, where that stood above the

@@ -33,6 +33,9 @@ const DUE = `record.state = 'secured'
   AND record.received_rev = record.latest_rev AND record.change_not_sent = 0
   AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)`;
 
+const OLDEST_DUE = `SELECT record.id FROM record WHERE ${DUE}
+  ORDER BY record.trim_at, record.rowid LIMIT ?`;
+
 /** The receipts of the households whose trim time has come, as they stand here, the oldest first. */
 export const dueToTrim = (
   from: Pick<Transaction, 'all'>,
@@ -41,7 +44,7 @@ export const dueToTrim = (
 ): Promise<readonly Receipt[]> =>
   structure < CHECKIN_STRUCTURE
     ? Promise.resolve([])
-    : currentReceipts(from, `${DUE} ORDER BY record.trim_at, record.rowid LIMIT ?`, most);
+    : currentReceipts(from, `record.id IN (${OLDEST_DUE})`, most);
 
 /** The family asked to be erased (S39): the name of its head goes too, wherever this phone has it. */
 async function forgetErased(

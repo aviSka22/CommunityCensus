@@ -10,6 +10,7 @@ import { openToCheckIn, said } from './checkin-testing';
 import {
   ALL,
   bytesOn,
+  checkIn,
   DAY,
   instructionFor,
   markerFor,
@@ -333,6 +334,77 @@ it('reply-lost-then-restore: the older receipt counts where the restore has left
   await hear(secured({ server }, 1001), server.keys);
   expect(Object.values(await statesOn(member))).toEqual(['secured']);
   expect(await store.countWaiting()).toBe(0);
+});
+
+describe('a household that the server has taken twice', () => {
+  /**
+   * Its reply was lost, and so was its entry, 1008, and nobody knew. It went once more, as 1013. Then
+   * a copy is restored that ends at 1011 and has the first entry.
+   */
+  async function openTakenTwice() {
+    const sent = await openSent(0);
+    const { store, server, hear, send } = sent;
+    const { recordId } = await saveAny(store);
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1013 });
+    await send();
+    await hear({ resend: [instructionFor(server.current, 2, 1011)] });
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1008 });
+    await send();
+    expect(await sent.receipts()).toEqual([
+      [-1, 1, 1013],
+      [-1, 1, 1008],
+    ]);
+    expect(await sent.states()).toEqual(['received']);
+    return { ...sent, recordId };
+  }
+
+  it('is secured by the entry that the ledger still has, and not held back by the higher one', async () => {
+    const sent = await openTakenTwice();
+    await sent.hear(secured(sent, 1007, 2));
+    expect(await sent.states()).toEqual(['received']);
+    await sent.hear(secured(sent, 1008, 2));
+    expect(await sent.states()).toEqual(['secured']);
+  });
+
+  it('goes again only where a restore has taken that entry too', async () => {
+    const { server, hear, states } = await openTakenTwice();
+    await hear({ resend: [instructionFor(server.current, 3, 1008)] });
+    expect(await states()).toEqual(['received']);
+    await hear({ resend: [instructionFor(server.current, 4, 1007)] });
+    expect(await states()).toEqual(['saved']);
+  });
+
+  /** The server had lost 1008, and its own signed list has shown it. The household is 1020 now. */
+  async function openLostOnce() {
+    const sent = await openSent(0);
+    const { store, server, member, hear, send } = sent;
+    await saveAny(store);
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1008 });
+    await send();
+    await hear(secured(sent, 1015));
+    await checkIn(sent, 7 * DAY);
+    server.stored.clear();
+    expect((await checkIn(sent, 7 * DAY + MINUTE)).changed).toEqual(['saved']);
+    server.receipt = (receipt) => ({ ...receipt, ledger_no: 1020 });
+    await send();
+    expect(Object.values(await statesOn(member))).toEqual(['received']);
+    return sent;
+  }
+
+  it('is not secured by an entry that was lost, though its receipt is still there', async () => {
+    const sent = await openLostOnce();
+    // This copy was made before the household came again.
+    await sent.hear(secured(sent, 1019));
+    expect(await sent.states()).toEqual(['received']);
+    await sent.hear(secured(sent, 1020));
+    expect(await sent.states()).toEqual(['secured']);
+  });
+
+  it('goes again where a restore has taken its new entry, though the lost one was below the floor', async () => {
+    const { server, hear, states } = await openLostOnce();
+    await hear({ resend: [instructionFor(server.current, 2, 1019)] });
+    expect(await states()).toEqual(['saved']);
+  });
 });
 
 describe('two-restores-offline', () => {
