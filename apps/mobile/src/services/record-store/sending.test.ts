@@ -1,12 +1,13 @@
 /** @jest-environment node */
 import { currentName, type OpenMember } from '@/storage/member-files';
 import { STEPS } from '@/storage/migrations/steps';
+import { nodeSha256 } from '@/storage/node';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 import type { Clock } from '@/storage/ports';
 
 import { MoveRefused } from './moves';
 import type { Outgoing, Taken } from './sending';
-import { RecordStoreError, type Changed, type RecordStore } from './store';
+import { openToBeSent, RecordStoreError, type Changed, type RecordStore } from './store';
 import {
   ANNA,
   NOW,
@@ -305,7 +306,7 @@ describe('a household that is refused each time', () => {
     const { sending } = phone.store;
     return {
       ...phone,
-      ...{ first, second },
+      ...{ first, second, clock },
       pass: (ms: number) => (at += ms),
       fail: async (times: number, failure = refused) => {
         for (let time = 0; time < times; time += 1) await sending.noteFailure([first], failure);
@@ -363,6 +364,19 @@ describe('a household that is refused each time', () => {
     await fail(5);
     await fail(1, without);
     expect(await waits()).toEqual([second]);
+  });
+
+  it('names its hour in a file that was set aside also where a change of it is open', async () => {
+    const { store, member, clock, first, second, pass, fail } = await phoneWithClock();
+    await store.openChangeDraft(first);
+    await fail(5);
+    expect(await store.sending.nextDue()).toBeNull();
+    const kept = openToBeSent({ member, isKept: true, clock, sha256: nodeSha256 });
+    const waits = async () => (await kept.pick(20)).map(({ recordId }) => recordId);
+    expect(await kept.nextDue()).toBe('2027-03-08T06:46:03Z');
+    expect(await waits()).toEqual([second]);
+    pass(HOUR);
+    expect(await waits()).toEqual([first, second]);
   });
 
   it('waits an hour at the most, also where the clock of the phone goes back', async () => {
