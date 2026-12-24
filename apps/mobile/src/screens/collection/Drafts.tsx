@@ -76,7 +76,7 @@ interface DraftCardProps {
   readonly onDiscard: () => void;
 }
 function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
-  const { headName, village, changedAt, step, isOld, canOpen, canDiscard } = draft;
+  const { headName, village, changedAt, step, isOld, isChange, canOpen, canDiscard } = draft;
   const { stacks } = useAppearance();
   const language = useLanguage();
   const format = useFormat();
@@ -103,6 +103,8 @@ function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
         tone="textSecondary"
       />
       {isOld ? <Mark icon="waiting" words="drafts.old" tone="waiting" /> : null}
+      {/* Its household waits for it, and nothing else says so to whoever comes by Add household. */}
+      {isChange ? <Mark icon="edit" words="syncDetails.being_changed" tone="text" /> : null}
       {canOpen ? (
         <SecondaryButton
           words="drafts.resume"

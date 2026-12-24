@@ -71,7 +71,7 @@ describe('Add household', () => {
     const { flow, ids } = await listed();
     const lines = flow.state().drafts;
     expect(lines.map(({ id }) => id)).toEqual(ids);
-    const both = { isOld: false, canOpen: true, canDiscard: true };
+    const both = { isOld: false, isChange: false, canOpen: true, canDiscard: true };
     expect(lines).toEqual([
       {
         ...both,

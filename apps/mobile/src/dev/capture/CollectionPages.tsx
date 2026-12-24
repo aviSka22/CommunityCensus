@@ -198,7 +198,10 @@ export function DeclinedPage({ fixture }: CapturedScreenProps) {
   return <DeclinedView {...useForm('consent', fixture, { stage: 'declining', ...place })} />;
 }
 
-/** Four families: at Review, with a name alone and long ago, only just begun, and of a later app. */
+/**
+ * Four families: at Review, with a name alone and long ago, only just begun, and of a later app.
+ * `change` is one that is saved and is being changed.
+ */
 export function DraftsPage({ fixture }: CapturedScreenProps) {
   const language = useLanguage();
   const nameIt = useDraftName();
@@ -211,15 +214,18 @@ export function DraftsPage({ fixture }: CapturedScreenProps) {
     step: 5,
     isOld: false,
     canOpen: true,
+    isChange: false,
     canDiscard: true,
     ...more,
   });
-  const drafts = [
+  const change = line(4, '2027-03-08T05:46:03Z', { isChange: true, canDiscard: false });
+  const four = [
     line(2, '2027-03-08T05:46:03Z'),
     line(5, '2027-03-08T04:10:00Z', { headName: null, step: 1, village: null }),
     line(0, '2027-02-20T11:05:00Z', { isOld: true, step: 3 }),
     line(1, '2027-02-19T06:30:00Z', { isOld: true, step: 1, canOpen: false, canDiscard: false }),
   ];
+  const drafts = fixture === 'change' ? [change] : four;
   const list = useForm('meeting', fixture, { stage: 'choose', drafts });
   const asked = { discard: drafts[0], 'discard-nameless': drafts[1] }[fixture];
   return (

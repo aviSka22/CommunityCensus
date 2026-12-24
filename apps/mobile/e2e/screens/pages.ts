@@ -172,6 +172,7 @@ export const PAGES: readonly Page[] = [
     ['drafts', ['ready', 'loading', 'offline'], 'many', 'everywhere'],
     ['drafts', ['ready'], 'discard', 'everywhere'],
     ['drafts', ['ready'], 'discard-nameless', 'everywhere'],
+    ['drafts', ['ready'], 'change'],
     ['drafts', ['too_old'], 'too-old'],
     ['drafts', ['error'], 'unread'],
     ['drafts', ['error'], 'not-discarded'],
