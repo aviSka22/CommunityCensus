@@ -47,9 +47,12 @@ case "$*" in
     printf '  FINE_LOCATION (allow):\r\n    Access: [top-s] 2026-12-24 03:40:46.012 (-8s)\r\n' ;;
 esac
 """
-# Around every run of Maestro (tools/phone/maestro): the phone has its helper, and it is stopped.
+# Around every run of Maestro (tools/phone/maestro): the phone has its helper, which is stopped in
+# the end, and the app may read the location. What a flow says of that itself counts more.
 HELPER = (
     "adb: shell pm list packages dev.mobile.maestro",
+    f"adb: shell pm grant {APP} android.permission.ACCESS_FINE_LOCATION",
+    f"adb: shell pm grant {APP} android.permission.ACCESS_COARSE_LOCATION",
     "adb: shell am force-stop dev.mobile.maestro",
 )
 # The phone notes it when the app looks for its place, and has room for the last three only.
