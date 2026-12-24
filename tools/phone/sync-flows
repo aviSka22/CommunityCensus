@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # The flows of the sending, on a running phone that has a test build of the app and nobody signed
 # in: the end to end of Phase 1, kills while the phone sends, and a network that goes away with the
-# answer. What they check is in apps/mobile/e2e/sync/run.ts.
+# answer (S09). What they check is in apps/mobile/e2e/sync/run.ts.
 #
 #   tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync
 #   tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync kill-during-upload
 #   tools/phone/sync-flows org.example.communitycensus.preview out/server out/ios/sync --iphone 'iPhone 17'
+#
+# Those of S16 run where they are named: storage-full-on-receipt, migration-failure, clock-jump,
+# newer-schema, kill-during-request, kill-during-receipt-write and shared-phone. The clock and the
+# files of the app need an emulator that lets adb be root ("google_apis", not "playstore").
 #
 # The app was built to trust the authority of out/server (tools/phone/job-server). The server
 # starts anew for these flows, on a port of its own: the port that the app knows is the driver's.

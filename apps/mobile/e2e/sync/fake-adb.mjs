@@ -6,18 +6,30 @@ import path from 'node:path';
 
 import { openPage, playLog } from '../fake-log.mjs';
 
-import { change, enter, fault, phone, say, send, spoken, told } from './fake-phone.mjs';
+import { outside } from './fake-outside.mjs';
+import {
+  change,
+  enter,
+  fault,
+  isClosed,
+  mark,
+  phone,
+  say,
+  send,
+  spoken,
+  told,
+} from './fake-phone.mjs';
 
 const [verb, ...rest] = process.argv.slice(2);
 
 function selfCheck() {
-  const { saved, received, spoilt } = phone();
-  const all = saved.length + received.length;
+  const { saved, received, held, spoilt } = phone();
+  const all = saved.length + received.length + held.length;
   const values = {
     all,
     saved: saved.length,
     received: received.length,
-    held: 0,
+    held: held.length,
     secured: 0,
     trimmed: 0,
     verified: `${all - spoilt} of ${all}`,
@@ -38,12 +50,16 @@ async function open(page) {
   // The page that is open already is not opened again.
   const isOpen = phone().page === page;
   change(() => ({ page }));
-  if (isOpen || !page.startsWith('self-check')) return;
+  if (isOpen || isClosed() || !page.startsWith('self-check')) return;
   openPage(spoken, page.split('?')[1]);
   selfCheck();
-  if (!page.includes('do=enter-households')) return;
-  enter();
-  say('check records-entered 20 of 20');
+  const [, button] = /do=([\w-]+)/.exec(page) ?? [];
+  if (button === undefined) return;
+  if (button === 'enter-households') {
+    enter();
+    say('check records-entered 20 of 20');
+  } else if (button === 'send') say(`check sending-ending ${await send()}`);
+  else say(`check records-structure ${mark(button.replace('structure-', ''))}`);
   selfCheck();
 }
 
@@ -67,12 +83,22 @@ async function tapAndKill(seconds) {
   end();
 }
 
+/** Home, as far as the flows look at it, or the page in the place of all others. */
+function screen() {
+  const { offline, says } = phone();
+  const about = `enabled="${!offline}" bounds="[40,500][280,560]"`;
+  const button = `<node text="" resource-id="sync-now" class="x" ${about} />`;
+  return `<hierarchy><node text="${says}" class="x" />${isClosed() ? '' : button}</hierarchy>`;
+}
+
 async function shell(command) {
   told(command);
   const [, page] = /am start .*:\/\/(.*)'/.exec(command) ?? [];
   const [, before, after] = /sleep ([\d.]+); input tap .*sleep ([\d.]+); am /.exec(command) ?? [];
   const print = (line) => process.stdout.write(`${line}\n`);
-  if (page !== undefined) await open(page);
+  const said = await outside(command);
+  if (said !== null) process.stdout.write(said);
+  else if (page !== undefined) await open(page);
   else if (after !== undefined) await tapAndKill(after - before);
   else if (command.startsWith('input tap')) {
     spawn(process.execPath, [path.join(import.meta.dirname, 'fake-app.mjs')], {
@@ -89,10 +115,7 @@ async function shell(command) {
     print('package:dev.mobile.maestro\npackage:dev.mobile.maestro.test');
   } else if (command === 'am force-stop dev.mobile.maestro') change(() => ({ helper: false }));
   // Nobody can read the screen while Maestro's helper runs.
-  else if (command.includes('uiautomator') && !phone().helper) {
-    const about = `enabled="${!phone().offline}" bounds="[40,500][280,560]"`;
-    print(`<hierarchy><node text="" resource-id="sync-now" class="x" ${about} /></hierarchy>`);
-  }
+  else if (command.includes('uiautomator') && !phone().helper) print(screen());
 }
 
 if (verb === 'logcat') {
@@ -105,9 +128,15 @@ else if (verb === 'reboot') {
     starts: starts + 1,
     page: null,
     road: null,
+    isRoot: false,
     saved: fault === 'loses one at the restart' ? saved.slice(1) : saved,
   }));
-} else if (verb === 'reverse') {
+} else if (verb === 'root' || verb === 'unroot') {
+  told(verb);
+  // What goes on over adb ends with it: also the road.
+  change(() => ({ isRoot: verb === 'root' && fault !== 'nobody may be root', road: null }));
+} else if (verb === 'wait-for-device') told(verb);
+else if (verb === 'reverse') {
   told(`reverse ${rest[0]}`);
   change(() => ({ road: Number(rest[1].replace('tcp:', '')) }));
 } else if (verb.endsWith('install')) told([verb, path.basename(rest[0])].join(' '));
