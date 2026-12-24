@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { placeOf } from '@/services/places/place';
 import { chainOf } from '@/services/places/testing';
+import type { PlaceRow } from '@/services/places/types';
 import { openStoreOn } from '@/services/record-store/testing';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
@@ -208,6 +209,61 @@ describe('a list of places that cannot be opened', () => {
     expect(drafts.map(({ village }) => village)).toEqual([null, null]);
     await flow.resume(drafts[1]?.id ?? '');
     expect(flow.state()).toMatchObject({ stage: 'form', page: 'household', trouble: null });
+  });
+});
+
+describe('a place that is read again and comes late', () => {
+  /**
+   * Two unfinished households, one in each village, and a list that does not open. The first one is
+   * open, its place is asked for once more, and the answer waits.
+   */
+  async function asked() {
+    const phone = new PhoneFolder();
+    const before = await appOn(phone);
+    await before.flow.start();
+    for (const village of [HERE, THERE]) {
+      if (village === THERE) await before.flow.startNew();
+      before.flow.choosePlace(village);
+      await before.flow.close();
+    }
+    const { flow, store, world, places } = await appOn(phone);
+    const drafts = await store.listDrafts();
+    const idAt = ({ id }: PlaceRow) =>
+      drafts.find(({ place }) => place?.village_id === id)?.recordId ?? '';
+    world.villages = null;
+    await flow.start();
+    await flow.resume(idAt(HERE));
+    let answer: (place: PlaceRow) => void = () => undefined;
+    const waits = new Promise<PlaceRow>((resolve) => (answer = resolve));
+    jest.spyOn(places, 'stillOffered').mockReturnValueOnce(waits);
+    const isRead = flow.tryAgain();
+    await quiet();
+    expect(flow.state()).toMatchObject({ place: null, isPlaceUnread: true });
+    return { flow, store, world, idAt, isRead, answer };
+  }
+
+  it('is never that of another household, which was opened meanwhile', async () => {
+    const { flow, world, idAt, isRead, answer } = await asked();
+    await flow.close();
+    await flow.start();
+    await flow.resume(idAt(THERE));
+    answer(HERE);
+    await isRead;
+    expect(flow.state()).toMatchObject({ place: null, isPlaceUnread: true });
+    world.villages = [HERE, THERE];
+    await flow.tryAgain();
+    expect(flow.state()).toMatchObject({ place: THERE, isPlaceUnread: false });
+  });
+
+  it('never takes the place of one that was chosen meanwhile', async () => {
+    const { flow, store, isRead, answer } = await asked();
+    flow.choosePlace(THERE);
+    answer(HERE);
+    await isRead;
+    expect(flow.state()).toMatchObject({ place: THERE, isPlaceUnread: false });
+    await flow.close();
+    const kept = await store.listDrafts();
+    expect(kept.map(({ place }) => place)).toEqual([placeOf(THERE), placeOf(THERE)]);
   });
 });
 
