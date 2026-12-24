@@ -335,6 +335,9 @@ export function createEngine(parts: EngineParts): Engine {
       scheduler.rest();
       if (found.isLeft) scheduler.failed(cut?.busySeconds ?? null);
       if (cut === null && found.nextDue !== null) scheduler.comeAt(found.nextDue);
+    } else if (isSavedMeanwhile || scheduler.nextAt() === null) {
+      // Else nothing may start one: the sign-in that has ended this one can still come to nothing.
+      scheduler.stopped();
     }
     const over = one && { memberId: one.records.memberId, ending, ...counts };
     state = { sendingFor: null, last: isStopped ? state.last : (over ?? state.last) };

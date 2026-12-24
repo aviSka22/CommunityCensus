@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import type { Phone } from '@/dev/phone';
-import { ANNA, BINA, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
+import { ANNA, BINA, saveAny, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
 import { FakeServer } from '@/services/sync/testing';
 import { currentName, keptName } from '@/storage/member-files';
 import { failing, Killed } from '@/storage/node/phone';
@@ -13,6 +13,7 @@ import {
   on,
   openSendingApp,
   rowsFor,
+  SECOND,
   sizes,
   type SendingApp,
 } from './testing';
@@ -292,6 +293,33 @@ describe('the first member, who signs in again while the phone sends hers for he
     // The run was Bina's, and what it did for him stays true.
     expect(await run).toMatchObject({ memberId: BINA, received: 1 });
     expect(app.engine.status()).toMatchObject({ waiting: 0, isRunning: false });
+  });
+
+  it('holds up nothing that the second saved meanwhile, where her sign-in then comes to nothing', async () => {
+    const parts = { ...(await shared()), server: serverOfBoth() };
+    const { phone, server } = parts;
+    const connect = cut(server);
+    const app = await openSendingApp(parts);
+    connect();
+    let isAsked = false;
+    server.arriving = () => {
+      isAsked = server.requests.at(-1)?.on === CCU;
+      return isAsked ? new Promise(() => undefined) : undefined;
+    };
+    const run = app.triggers.syncNow();
+    while (!isAsked) await turn();
+    const saved = await saveAny(app.records());
+    // The run ends for her, and then the phone cannot write down that she is the one here now.
+    phone.silent = /^member\.current/;
+    await expect(app.signIn(ANNA)).rejects.toThrow();
+    phone.silent = null;
+    await run;
+    await app.quiet();
+    expect(app.records().memberId).toBe(BINA);
+    server.arriving = () => undefined;
+    await app.pass(30 * SECOND);
+    expect(server.stored.get(saved.recordId)).toBeDefined();
+    expect(app.engine.status()).toMatchObject({ waiting: 0, nextRunAt: null });
   });
 
   /** One sign-in for each step of the sending, in parts that take turns with the steps. */

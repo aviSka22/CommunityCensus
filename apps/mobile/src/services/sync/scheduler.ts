@@ -47,6 +47,8 @@ export interface Scheduler {
   rest(): void;
   /** The run failed. `busySeconds`: how long the server wants to be left alone, if it said so. */
   failed(busySeconds: number | null): void;
+  /** The phone itself has ended the run. After the first wait one comes, if none comes sooner. */
+  stopped(): void;
   /** A run comes at this time, if none comes sooner. */
   comeAt(time: string): void;
   /** Timers run only while the app is open. */
@@ -135,6 +137,7 @@ export function createScheduler({ clock, chance, act }: SchedulerParts): Schedul
       next = null;
       comeIn(spread(Math.max(wait, busySeconds ?? 0) * 1000));
     },
+    stopped: () => comeIn(spread(WAITS[0] * 1000)),
     comeAt: (time) => comeIn(Math.max(0, Date.parse(time) - clock.now().getTime())),
     open(is) {
       isOpen = is;
