@@ -17,6 +17,7 @@ appId: ${APP_ID}
     timeout: 30000
 - tapOn:
     id: 'entry-1'
+- runFlow: ../parts/unlock.yaml
 - extendedWaitUntil:
     visible:
       id: 'change'

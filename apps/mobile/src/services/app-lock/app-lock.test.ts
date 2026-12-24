@@ -498,6 +498,22 @@ describe('the three places', () => {
     expect(before.app.lock.isOpen()).toBe(false);
   });
 
+  it('open 10 times in 10 by the PIN and by the phone, with no request to anybody', async () => {
+    const { world, app } = await withPin();
+    for (const hasLock of [false, true]) {
+      world.lockOfPhone.hasLock = hasLock;
+      for (let time = 1; time <= 10; time += 1) {
+        expect(app.lock.isOpen()).toBe(false);
+        const how = hasLock ? app.lock.askPhone(QUESTION) : app.lock.checkPin('4071');
+        expect(await how).toBe('right');
+        expect(app.lock.isOpen()).toBe(true);
+        await world.clock.pass(15 * MINUTE, settle);
+      }
+    }
+    // The sign-in alone has asked the server.
+    expect(world.phone.sent).toHaveLength(2);
+  });
+
   it('have their time from the newest unlock', async () => {
     const { world, app, seen } = await opened();
     await world.clock.pass(14 * MINUTE, settle);

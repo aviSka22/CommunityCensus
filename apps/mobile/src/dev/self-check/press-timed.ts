@@ -7,6 +7,12 @@ const LOOK_MS = 10;
 const pause = (ms: number) => new Promise<void>((goOn) => setTimeout(goOn, ms));
 export const settled = () => pause(SETTLED_MS);
 
+/** Looks until it is so, and no longer than this. Says whether it came to be. */
+export async function comesToBe(isSo: () => boolean, longest = LONGEST_MS): Promise<boolean> {
+  for (let ms = 0; !isSo() && ms < longest; ms += LOOK_MS) await pause(LOOK_MS);
+  return isSo();
+}
+
 /**
  * Does what a button does, and waits until that was timed: then its page is on the screen. Says
  * whether it came.
@@ -18,6 +24,5 @@ export async function untilTimed(
   await settled();
   const before = taken();
   await button();
-  for (let ms = 0; taken() === before && ms < LONGEST_MS; ms += LOOK_MS) await pause(LOOK_MS);
-  return taken() !== before;
+  return comesToBe(() => taken() !== before);
 }

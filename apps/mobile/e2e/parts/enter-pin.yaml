@@ -1,0 +1,11 @@
+# The PIN of the flows, 4071, on the pad of the app. After the last digit nothing has to be pressed.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'pin-4'
+- tapOn:
+    id: 'pin-0'
+- tapOn:
+    id: 'pin-7'
+- tapOn:
+    id: 'pin-1'
