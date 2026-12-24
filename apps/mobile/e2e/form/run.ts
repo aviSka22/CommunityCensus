@@ -99,12 +99,14 @@ const enrolFive =
     const before = iphone?.held ?? (await heldNow(appId)).records;
     const isOffline = iphone === null;
     const COUNT = `${before + languages.length}`;
-    maestro([
-      ...languages.flatMap((language, at) =>
-        enrol(FIVE[language], before + at + 1, { language, isOffline }, TEXTS),
-      ),
-      flow('holds', { COUNT }),
-    ]);
+    // Each in a run of its own: both together took 25 of the 30 minutes of one on a Mac.
+    languages.forEach((language, at) => {
+      const isLast = at === languages.length - 1;
+      maestro([
+        ...enrol(FIVE[language], before + at + 1, { language, isOffline }, TEXTS),
+        ...(isLast ? [flow('holds', { COUNT })] : []),
+      ]);
+    });
     return [
       `a family of five entered in ${languages.join(' and in ')} without`,
       `${isOffline ? 'a network' : 'the server'}, the three kinds of preset seen and changed with`,
