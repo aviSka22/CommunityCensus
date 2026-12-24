@@ -232,6 +232,23 @@ def test_a_request_without_both_headers_is_told_to_confirm(
     assert phone.send("POST", PATH, BODY, headers=proof).status_code == 200
 
 
+@pytest.mark.parametrize(
+    ("body", "key", "expected"),
+    [
+        (b'{"count":3}', "short", (400, "repeat_key_required")),
+        (b'{"count":', KEY, (422, "invalid_request")),
+        (b'{"count":3}'.ljust(1001), KEY, (413, "too_large")),
+    ],
+    ids=["no good repeat key", "no JSON", "too large"],
+)
+def test_what_is_refused_before_the_proof_is_looked_at_uses_nothing_up(
+    server: Server, phone: ConfirmingPhone, body: bytes, key: str, expected: tuple[int, str]
+) -> None:
+    proof = phone.proof("POST", "/v1/test/count", body)
+    assert said(phone.send("POST", "/v1/test/count", body, key=key, headers=proof)) == expected
+    assert (done(server), results(server), failures(server)) == ([], [None], [])
+
+
 WRONG_VALUES: dict[str, Callable[[dict[str, str]], dict[str, Any]]] = {
     "no ID": lambda _: {"X-Step-Up-Challenge": "synthetic"},
     "an ID that nobody was given": lambda _: {"X-Step-Up-Challenge": str(uuid.uuid4())},
