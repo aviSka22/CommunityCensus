@@ -28,15 +28,13 @@ async function follow(
     await sendAgain(transaction, structure, recordId, { kind: 'resend_verified', instruction });
     changed('saved');
   }
-  // Of these nothing is left to send. The server can only be told which ones it has lost, and what
-  // an earlier restore took was told then.
-  const before = await ledgerIn(transaction);
+  // Of these nothing is left to send. The server can only be told which ones it may have lost. It is
+  // told at every restore: this one can have taken what the phone said at the one before.
   const trimmed = await lostOf("record.state = 'trimmed'");
-  const lostNow = trimmed.filter((receipt) => isInLedger(receipt, before));
-  if (lostNow.length > 0) {
+  if (trimmed.length > 0) {
     await noteLostTrimmed(
       transaction,
-      lostNow.map(({ record_id: recordId }) => recordId),
+      trimmed.map(({ record_id: recordId }) => recordId),
     );
   }
 

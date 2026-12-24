@@ -85,7 +85,7 @@ describe('restore-and-resend', () => {
     expect(await states()).toEqual(['secured', 'secured', 'secured', 'secured']);
   });
 
-  it('can only tell of those whose bytes are gone, and of each only once', async () => {
+  it('can only tell of those whose bytes are gone, and tells it at every restore', async () => {
     const opened = await openSecured({ count: 4 });
     const { ids, checkIn: ask, member, server, hear, status, file } = opened;
     await ask(7 * DAY);
@@ -97,10 +97,21 @@ describe('restore-and-resend', () => {
     expect((await rowsOf(member)).records).toEqual(before.records);
     const lost = async () => JSON.parse((await status())['trimmed_above_floor'] ?? '') as string[];
     expect(await lost()).toEqual(ids.slice(2));
-    // The next report has told of them. A second restore goes back further, and took one more.
-    await file.write((transaction) => writeStatus(transaction, 'trimmed_above_floor', '[]'));
+    // The next report has told of them. A second restore goes back further. It took one more, and it
+    // can have taken that report too: then nobody else knows what the first one took.
+    const isTold = () =>
+      file.write((transaction) => writeStatus(transaction, 'trimmed_above_floor', '[]'));
+    await isTold();
     await hear({ resend: [restored(server, 1001)] }, server.keys);
-    expect(await lost()).toEqual([ids[1]]);
+    expect(await lost()).toEqual(ids.slice(1));
+
+    // After a loss that nobody told, the floor is 0: no entry counts any more, whatever comes later.
+    await isTold();
+    await hear({ resend: [instructionFor(server.current, 4, 0)] }, server.keys);
+    expect(await lost()).toEqual(ids);
+    await isTold();
+    await hear({ resend: [instructionFor(server.current, 5, ALL)] }, server.keys);
+    expect(await lost()).toEqual(ids);
   });
 
   it('takes everything back where the floor is 0: nobody knows which entries the server has lost', async () => {
