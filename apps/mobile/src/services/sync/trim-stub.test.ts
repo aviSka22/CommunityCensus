@@ -14,7 +14,6 @@ import {
   heldFor,
   markerFor,
   MINUTE,
-  openSecured,
   serverTime,
   statesOn,
 } from './trim-testing';
@@ -75,6 +74,21 @@ describe('what stays of a household that was trimmed', () => {
     const gone = families.flatMap(({ others, mobile }) => [...others, mobile]);
     expect(gone.length).toBeGreaterThan(6);
     expect(foundIn(phone, gone)).toEqual([]);
+  });
+
+  it('can still be read and counted, and never changed: the server has it', async () => {
+    const opened = await openFamilies();
+    const { store, families, ids } = opened;
+    await checkIn(opened, 7 * DAY);
+    await checkIn(opened, LATER);
+    for (const { id, head } of families) {
+      expect(await store.getRecord(id)).toMatchObject({ state: 'trimmed', headName: head });
+      expect(await store.readRevision(id, 1)).toBeNull();
+      await expect(store.openChangeDraft(id)).rejects.toMatchObject({ trouble: 'not_saved' });
+    }
+    expect(await store.countByState()).toMatchObject({ saved: 0, trimmed: ids.length });
+    expect(await store.countWaiting()).toBe(0);
+    expect(await store.verifyAllHashes()).toMatchObject({ wrong: [] });
   });
 
   it.each([
