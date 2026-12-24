@@ -110,6 +110,55 @@ describe('the network client', () => {
     }
   });
 
+  describe('a request that has to be vouched for', () => {
+    const PROBE = '/v1/step-up/probe';
+    const body = { who: 'ಸಂಚಾಲಕರು', count: 3 };
+    const proof = { 'X-Step-Up-Challenge': 'c1', 'X-Step-Up-Proof': 'p1' };
+    const prove = jest.fn(() => Promise.resolve(proof));
+    beforeEach(() => prove.mockClear());
+
+    it('is shown as it leaves, and takes the headers that this gives', async () => {
+      const { client, asked } = setUp([{ status: 200, body: { ok: true } }]);
+      await client.send('post', PROBE, { as: 'member', body, prove });
+      expect(prove).toHaveBeenCalledWith({
+        method: 'POST',
+        path: PROBE,
+        body: asked[0]?.init.body as string,
+      });
+      expect(asked[0]?.headers).toMatchObject({ ...proof, 'Idempotency-Key': 'key-1' });
+    });
+
+    it('is the same one after a renewal, with nothing asked again', async () => {
+      const { client, asked } = setUp([
+        refusal(401, 'sign_in_required'),
+        { status: 200, body: { ok: true } },
+      ]);
+      await client.send('post', PROBE, { as: 'member', body, prove });
+      expect(prove).toHaveBeenCalledTimes(1);
+      const [one, other] = asked.map(({ headers }) => headers);
+      expect(other).toEqual({ ...one, Authorization: 'Bearer cca_second' });
+      expect(one).toMatchObject(proof);
+    });
+
+    it('is shown before it is packed, and as an empty text where it has no body', async () => {
+      const answer = { status: 200, body: { ok: true } };
+      const { client, asked } = setUp([answer, answer], {}, () => new Uint8Array([1, 2, 3]));
+      await client.send('post', PROBE, { as: 'member', body, prove, packed: true });
+      expect(asked[0]?.init.body).toEqual(new Uint8Array([1, 2, 3]));
+      await client.send('post', '/v1/step-up/challenge', { as: 'member', prove });
+      const shown = prove.mock.calls.map((call: unknown[]) => (call[0] as { body: string }).body);
+      expect(shown).toEqual([JSON.stringify(body), '']);
+    });
+
+    it('does not leave where nobody vouches for it', async () => {
+      const { client, asked } = setUp([]);
+      const no = () => Promise.reject(new Error('not unlocked'));
+      const sent = client.send('post', PROBE, { as: 'member', body, prove: no });
+      await expect(sent).rejects.toThrow('not unlocked');
+      expect(asked).toHaveLength(0);
+    });
+  });
+
   it('turns an error into its code, its numbers and its fallback sentence', async () => {
     const { client } = setUp([
       refusal(429, 'otp_wait', { retry_after_seconds: 12 }),

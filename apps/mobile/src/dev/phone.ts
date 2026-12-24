@@ -6,6 +6,7 @@ import type { FakeForms } from '@/services/form-engine/definitions/testing';
 import { FakeLocation } from '@/services/location/testing';
 import type { FakeOwnEntries } from '@/services/own-entries/testing';
 import type { FakePlaces } from '@/services/places/testing';
+import type { FakeConfirming } from '@/services/step-up/testing';
 import { gzip } from '@/services/sync/batching';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
@@ -44,6 +45,8 @@ export class Phone {
   readonly reference: { forms?: FakeForms; places?: FakePlaces } = {};
   /** What knows the member's own households. Without one there is no network for it. */
   entries: Pick<FakeOwnEntries, 'fetch'> | null = null;
+  /** What asks for a proof that the phone was unlocked. Without it that finds no network. */
+  confirming: Pick<FakeConfirming, 'fetch'> | null = null;
   /** What says where it is. The member was asked for it already, unless a test says otherwise. */
   readonly location = new FakeLocation();
   /** Of the app that was started last. */
@@ -98,17 +101,21 @@ export class Phone {
       fetch: ((...request: Parameters<FakeServer['fetch']>) => {
         const address = String(request[0]);
         const list = /\/v1\/reference\/(\w+)/.exec(address)?.[1];
-        const asked = address.includes('/v1/me/entries')
-          ? this.entries
-          : list === undefined
-            ? this.census
-            : this.reference[list as 'forms' | 'places'];
+        const asked = address.includes('/step-up')
+          ? this.confirming
+          : address.includes('/v1/me/entries')
+            ? this.entries
+            : list === undefined
+              ? this.census
+              : this.reference[list as 'forms' | 'places'];
         return asked?.fetch(...request) ?? Promise.reject(new TypeError());
       }) as typeof fetch,
     });
     this.server = {
       send: (method, route, request) => {
-        const isPlayed = /^\/v1\/(sync\/|reference\/|me\/entries$)/.test(route);
+        const isPlayed = /^\/v1\/(sync\/|reference\/|me\/entries$|me\/step-up|step-up\/)/.test(
+          route,
+        );
         if (isPlayed) {
           return client.send(method, route, request);
         }

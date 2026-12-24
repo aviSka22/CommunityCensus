@@ -38,6 +38,22 @@ export interface PinEntry {
   readonly isForgotten: boolean;
 }
 
+/**
+ * What this phone proves with that its member has just unlocked it (S19). The server holds the same
+ * once it was registered, and nobody else does.
+ */
+export interface StepUpEntry {
+  /** 32 random bytes, in base64. */
+  readonly secret: string;
+  /** Of its registration. The same each time that it is sent. */
+  readonly repeatKey: string;
+  /**
+   * `waiting`: the server has not said that it holds it. `useless`: it never will, and only the
+   * next sign-in with a code brings one that it takes.
+   */
+  readonly standing: 'waiting' | 'registered' | 'useless';
+}
+
 interface Held {
   readonly 'member.current': { readonly memberId: string };
   /** Everyone who signed in on this installation: the key store cannot list its own entries. */
@@ -47,8 +63,9 @@ interface Held {
   /** Lets the member's records go on being sent when the session is over (PA-19). */
   readonly upload: { readonly credential: string };
   readonly pin: PinEntry;
+  readonly 'step-up': StepUpEntry;
 }
-type OfOneMember = 'session' | 'device' | 'upload' | 'pin';
+type OfOneMember = 'session' | 'device' | 'upload' | 'pin' | 'step-up';
 type Single = Exclude<keyof Held, OfOneMember>;
 
 /**
