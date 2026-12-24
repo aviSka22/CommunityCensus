@@ -1,9 +1,9 @@
 """The pause of the secured markers, for when the server turns out to have lost entries (S17).
 
-Only a proof begins it: an entry of the ledger's own epoch that the server once signed for, and
-does not have. Until the epoch is raised the same numbers may stand for other records, so no phone
-is told any marker. ``raise-epoch`` ends it, because a new epoch makes every phone send again what
-it still has.
+Only a proof begins it: an entry that the server once signed for and does not have, and of which no
+instruction has told the phones. Until the epoch is raised the same numbers may stand for other
+records, so no phone is told any marker. ``raise-epoch`` ends it, because a new epoch makes every
+phone send again what it still has.
 """
 
 from sqlalchemy import text

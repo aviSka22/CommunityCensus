@@ -15,6 +15,7 @@ from app.modules.sync.receipts import HeldRecord, Receipt
 _STORED = text("""
     SELECT record_id, rev, payload_hash FROM submission WHERE record_id = ANY(:record_ids)
 """)
+_RESTORES = text("SELECT ledger_epoch, floor FROM resend_instruction")
 
 
 class HeldRecordAnswer(BaseModel):
@@ -68,13 +69,25 @@ def _settle(check_in: CheckIn) -> Held:
 
 
 def _pause_markers(check_in: CheckIn, lost: list[ShownReceipt]) -> None:
-    """The server signed for one of these in this epoch: it lost entries, and nobody told it.
+    """The server signed for one of these, and no phone was told that it lost it.
+
+    A phone is told by the instruction of a later epoch with a lower floor. So this is a receipt of
+    the ledger's own epoch, or one of an earlier epoch that every floor since has left good, or one
+    of a later epoch, which a restore took away and nobody has raised again.
 
     Until the epoch is raised no marker is published. One phone's word would be too little for
     that, so only a receipt that this server signed counts.
     """
     epoch = check_in.ledger.head.epoch
-    shown = (Receipt(**one.model_dump()) for one in lost if one.ledger_epoch == epoch)
+    restores = check_in.db.execute(_RESTORES).all()
+    shown = (
+        Receipt(**one.model_dump())
+        for one in lost
+        if not any(
+            restore.ledger_epoch > one.ledger_epoch and restore.floor < one.ledger_no
+            for restore in restores
+        )
+    )
     proof = next((receipt for receipt in shown if check_in.signer.gave(receipt)), None)
     if proof is None:
         return

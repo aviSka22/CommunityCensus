@@ -92,7 +92,8 @@ _ACTIONS = (
     Action("household.already_counted_refused"),
     # A copy of this epoch ends with an entry that the ledger does not have any more.
     Action("ledger.behind_copy", {"ledger_no": Kind.NUMBER, "ledger_epoch": Kind.NUMBER}),
-    # A phone showed the receipt of an entry of this epoch that the server does not have.
+    # A phone showed a receipt of this epoch that no restore since has taken back, and the server
+    # does not have the entry.
     Action("ledger.behind_phone", {"ledger_no": Kind.NUMBER, "ledger_epoch": Kind.NUMBER}),
     # The first entry that does not fit the one before it.
     Action("ledger.chain_break", {"ledger_no": Kind.NUMBER}),

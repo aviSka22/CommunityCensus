@@ -23,7 +23,7 @@ def _fields_of(parts: tuple[Part, ...]) -> dict[str, Any]:
 CheckinAnswer = create_model(
     "CheckinAnswer",
     __doc__="What is new since the markers that the phone sent. A phone that shows only its upload "
-    "credential gets the first fields, up to `held`, and is told nothing of the others.",
+    "credential gets the first fields, up to `resend`, and is told nothing of the others.",
     **_fields_of(PARTS),
 )
 

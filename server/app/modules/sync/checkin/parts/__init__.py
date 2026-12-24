@@ -1,7 +1,7 @@
 """The parts of a check-in, one file and one line for each.
 
 They are settled in this order. What writes comes first, so that the rest tells how things stand
-after it.
+after it: the held list can find a loss, and then no marker is told.
 """
 
 from app.modules.sync.checkin.part import Part
@@ -24,9 +24,9 @@ PARTS: tuple[Part, ...] = (
     events.PART,
     releases.PART,
     clock.PART,
+    held.PART,
     secured.PART,
     resend.PART,
-    held.PART,
     statuses.PART,
     collecting.PART,
     reference.PART,

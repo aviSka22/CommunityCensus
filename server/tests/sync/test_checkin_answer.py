@@ -272,8 +272,59 @@ def test_a_lost_entry_pauses_the_markers_and_is_written_down_once(sync_world: Sy
     assert behind(sync_world) == (False, [entry])
 
 
+def test_the_answer_that_finds_a_loss_tells_no_marker(sync_world: SyncWorld) -> None:
+    """Its numbers may stand for other households by now, also in the ledger of this very phone."""
+    phone = sync_world.senders[0]
+    due = receipts(phone, 3)
+    publish_marker(sync_world, 3)
+    assert phone.check_in(trim_due=due)["secured"]["secured_up_to"] == 3
+    sync_world.lose_after(2)
+    assert "secured" not in phone.check_in(trim_due=due)
+    assert behind(sync_world)[0]
+
+
+def test_an_older_receipt_that_no_restore_took_back_proves_a_loss(sync_world: SyncWorld) -> None:
+    """Nobody noticed the loss before the restore, so the floor of the new epoch lies above it. Each
+    phone goes on counting on what it was signed for.
+    """
+    phone, other = sync_world.senders[:2]
+    due = receipts(phone, 4)
+    sync_world.lose_after(2)
+    receipts(other, 3)
+    sync_world.raise_epoch(floor=5)
+    sync_world.raise_epoch(floor=4)
+    assert named(phone.check_in(trim_due=due[:2])) == sorted(one["record_id"] for one in due[:2])
+    assert behind(sync_world) == (False, [])
+    phone.check_in(trim_due=due)
+    said = {"ledger_no": 3, "ledger_epoch": 1}
+    entry = ("system", "household", due[2]["record_id"], said)
+    assert behind(sync_world) == (True, [entry])
+    # A lower floor tells every phone, whatever the other floors say.
+    sync_world.raise_epoch(floor=2)
+    phone.check_in(trim_due=due)
+    assert behind(sync_world) == (False, [entry])
+    sync_world.raise_epoch(floor=5)
+    phone.check_in(trim_due=due)
+    assert behind(sync_world) == (False, [entry])
+
+
+def test_a_receipt_of_an_epoch_that_the_server_has_forgotten(sync_world: SyncWorld) -> None:
+    """The copy is from before the last raise, and after its restore nobody has raised the epoch."""
+    phone = sync_world.senders[0]
+    receipts(phone, 2)
+    sync_world.raise_epoch(floor=2)
+    due = receipts(phone, 2)
+    assert [(one["ledger_epoch"], one["ledger_no"]) for one in due] == [(2, 3), (2, 4)]
+    sync_world.lose_after(2)
+    sync_world.without_guards("DELETE FROM resend_instruction", "UPDATE ledger_head SET epoch = 1")
+    answer = phone.check_in(markers=markers(ledger_epoch=2), trim_due=due)
+    assert (answer["ledger_epoch"], named(answer)) == (1, [])
+    said = {"ledger_no": 3, "ledger_epoch": 2}
+    assert behind(sync_world) == (True, [("system", "household", due[0]["record_id"], said)])
+
+
 def test_what_a_phone_says_is_no_proof_of_a_loss(sync_world: SyncWorld) -> None:
-    """Only a receipt that this server signed, and signed in this epoch, stops its markers."""
+    """Only a receipt that this server signed, and that no restore took back, stops its markers."""
     phone = sync_world.senders[0]
     first, second = receipts(phone, 2)
     changed: list[Json] = [
@@ -284,6 +335,7 @@ def test_what_a_phone_says_is_no_proof_of_a_loss(sync_world: SyncWorld) -> None:
         first | {"signature": second["signature"]},
         first | {"signature": "no base64"},
         first | {"record_id": str(uuid.uuid4()), "key_id": "0123456789abcdef"},
+        first | {"record_id": str(uuid.uuid4()), "ledger_epoch": 2},
     ]
     phone.check_in(trim_due=changed)
     assert behind(sync_world) == (False, [])
