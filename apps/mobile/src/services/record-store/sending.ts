@@ -100,6 +100,8 @@ const NOTED: Readonly<Record<Noted, true>> = {
 /** Saved, and no change of it is open. The rows of `record` are in the order of the first Saves. */
 const WAITS = `record.state = 'saved'
   AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)`;
+/** The drafts of a file that was set aside stay in it, so nobody can end a change there any more. */
+const WAITS_IN_KEPT = "record.state = 'saved'";
 /**
  * A time more than an hour ahead was written before the phone's clock went back, and holds nothing.
  */
@@ -138,8 +140,10 @@ export function createSending(
   { member, now, write, tell }: StoreTools<SendableFile>,
   inFlight: InFlight,
   sha256: Sha256,
+  isKept = false,
 ): Sending {
   const { database } = member;
+  const waits = isKept ? WAITS_IN_KEPT : WAITS;
   const attempts = createAttempts({ member, now });
 
   const untilItsHour = () => [now(), anHourAfter(now())] as const;
@@ -147,7 +151,7 @@ export function createSending(
   return {
     async pick(most, limits = {}) {
       const { canCount } = attempts;
-      const where = canCount ? `${WAITS} AND NOT (${BEFORE_ITS_HOUR})` : WAITS;
+      const where = canCount ? `${waits} AND NOT (${BEFORE_ITS_HOUR})` : waits;
       const asked = most + (limits.except?.size ?? 0);
       let taken: readonly string[] = [];
       try {
@@ -241,7 +245,7 @@ export function createSending(
       const [first] = await database.all<{ due: string | null }>(
         `SELECT min(next_attempt_at) AS due FROM sync_attempt
          JOIN record ON record.id = sync_attempt.record_id
-         WHERE ${WAITS} AND record.stuck = 1 AND next_attempt_at > ? AND next_attempt_at <= ?`,
+         WHERE ${waits} AND record.stuck = 1 AND next_attempt_at > ? AND next_attempt_at <= ?`,
         ...untilItsHour(),
       );
       return first?.due ?? null;

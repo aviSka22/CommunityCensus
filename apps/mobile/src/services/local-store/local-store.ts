@@ -271,7 +271,7 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         }
         return list;
       },
-      async open({ memberId, fileNo }) {
+      async open({ memberId, fileNo, isKept }) {
         if (phone === null) return null;
         // Without their credential nothing could go from the file of another, so it is not opened.
         const isOwn = memberId === current?.memberId;
@@ -279,7 +279,8 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         const member = await phone.members.openToSend(memberId, fileNo);
         if (member === null) return null;
         const { takenBack, close: giveBack } = member;
-        return { sending: openToBeSent({ member, clock, sha256 }), takenBack, close: giveBack };
+        const sending = openToBeSent({ member, isKept, clock, sha256 });
+        return { sending, takenBack, close: giveBack };
       },
     },
     forms: () => current?.forms ?? APP_FORM_ONLY,

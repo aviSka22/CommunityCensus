@@ -400,6 +400,25 @@ describe('files that were set aside', () => {
     expect(inFolder(keptName(ANNA, 1))).toEqual(before);
   });
 
+  it('send a household too of which a change is open: nobody can end that change any more', async () => {
+    const { phone, server, clock, app, ids } = await appWith(2);
+    await app.records().openChangeDraft(ids[0] ?? '');
+    end(app);
+    const key = phone.keys.get(KEY) ?? '';
+    phone.keys.delete(KEY);
+    end(await openSendingApp({ phone, server, clock }));
+    phone.keys.set(KEY, key);
+    server.requests.length = 0;
+    const next = await openSendingApp({ phone, server, clock });
+    await next.store.carryOn();
+    await next.quiet();
+    // The form of the change stayed in the file that was set aside, and is in no list.
+    expect(await next.records().listDrafts()).toEqual([]);
+    expect(asked(server)).toEqual([ids]);
+    expect(server.stored.get(ids[0] ?? '')).toMatchObject({ rev: 1 });
+    expect(next.engine.status()).toMatchObject({ waiting: 0, last: { result: 'all_sent' } });
+  });
+
   it('go on the credential of their member where the session is over', async () => {
     const { phone, server, clock, key } = await phoneWithKept();
     phone.keys.set(KEY, key);

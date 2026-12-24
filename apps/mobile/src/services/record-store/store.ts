@@ -60,13 +60,17 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
 
 /**
  * The households of a file in which nobody is at work, only to be sent (PA-47). Nothing else can be
- * read of them, and nobody is told of them.
+ * read of them, and nobody is told of them. `isKept`: the file was set aside.
  */
 export function openToBeSent({
   member,
+  isKept,
   clock,
   sha256,
-}: Pick<RecordStoreParts, 'clock' | 'sha256'> & { readonly member: SendableFile }): Sending {
+}: Pick<RecordStoreParts, 'clock' | 'sha256'> & {
+  readonly member: SendableFile;
+  readonly isKept: boolean;
+}): Sending {
   const tools = createTools(member, clock, () => undefined);
-  return createSending(tools, inFlightIn(member.database), sha256);
+  return createSending(tools, inFlightIn(member.database), sha256, isKept);
 }
