@@ -683,13 +683,15 @@ One row per saved household. Its state changes only through `moves.ts`.
 | `change_not_sent` | integer | no | 1 when a change to it waits to be sent |
 | `hold_reason` | text | yes | The server's code for holding it. Empty again once it is released |
 | `server_status` | text | yes | The server's later word on it: `released`, `returned`, `duplicate`, `withdrawn`, `corrected` or `erased` (S17). One that the build does not know is kept, and asks nothing of anybody. Empty where nothing was said, or the last word was taken back |
-| `trim_at` | text | yes | When its bytes may go, in the server's time (S17) |
+| `trim_at` | text | yes | From when its bytes may go, in the server's time and as the server writes it. It comes with `secured`, and is empty again where the household goes to the server once more (S17) |
 | `server_status_reason` | text | yes | The server's code for why (S17) |
 | `server_status_ledger_no` | integer | yes | The ledger entry that this word comes from. Only a later one takes its place, also where the word was taken back (S17) |
+| `resend_rev` | integer | yes | The revision that the server has lost, until the server has it again: it goes, and not a newer one (S17) |
+| `trimmed_at` | text | yes | When its bytes went, by the phone's clock (S17) |
 
 ### Phone: `revision`
 
-The bytes of each Save, written once.
+The bytes of each Save, written once. They go when the household is trimmed, all of them together, and in no other way (S17).
 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
@@ -702,7 +704,7 @@ The bytes of each Save, written once.
 
 ### Phone: `receipt`
 
-Every receipt that passed the phone's checks (S09).
+Every receipt that passed the phone's checks (S09). None ever goes: what a restore of the server has lost has its older receipt beside the new one, and the newest for `received_rev` counts (S17).
 
 | Column | Type | Empty allowed | Meaning |
 | --- | --- | --- | --- |
@@ -742,7 +744,7 @@ What the phone knows of itself for this member. A later stage adds a key, not a 
 | `server_time`, `server_time_at_phone` | The latest time that the server gave with an answer to a check-in, as it wrote it, and the phone's clock then. It never goes back (S17) |
 | `last_contact_at` | When the phone last had such an answer, by its own clock (S17) |
 | `secured_up_to`, `secured_epoch` | Up to which ledger entry, and of which epoch, a verified copy stands off the server's site (S17) |
-| `epoch_floors` | The epochs that verified resend instructions have begun, each with its floor, as JSON (S17) |
+| `epoch_floors` | The epochs that verified resend instructions have begun, each with its floor, as JSON: `{"2": 700}`. A receipt of an older epoch counts only where it is at or below the floor of every epoch since (S17, PA-25) |
 | `status_marker` | Up to where in the ledger the later word on the member's households is known, as JSON: `epoch`, `ledger_no` (S17) |
 | `trimmed_above_floor` | The IDs of households that a restore has lost and whose bytes were gone from the phone, as JSON, until they are in an event for the server (S17) |
 | `min_collect_build`, `min_collect_now` | The lowest build with which a new household may be begun, and whether that holds at once: `true` or `false` (S17, S18) |
@@ -775,6 +777,14 @@ What happened on this phone and is told to the server once (S17). A row stays un
 | `detail` | text | no | JSON: codes, counts and record IDs, as the check-in carries them |
 | `made_at` | text | no | |
 | `acked_at` | text | yes | When the server said that it has it. Empty again after a restore |
+
+### Phone: `trim_permit`
+
+The household whose bytes are going (S17). The trim writes the row and takes it back in the one transaction that removes the bytes, so none is ever found here.
+
+| Column | Type | Empty allowed | Meaning |
+| --- | --- | --- | --- |
+| `record_id` | text | no | Primary key |
 
 ### Phone: `form_definition`
 
@@ -839,7 +849,7 @@ The villages and wards that the member has chosen, for the top of the list when 
 | Table | Refuses |
 | --- | --- |
 | `record` | Every delete; a change of `id` or `reference`; a row that replaces another |
-| `revision` | Every delete, every change, a row that replaces another |
+| `revision` | Every change, a row that replaces another, and every delete but one: that of a `secured` household for which there is a permit, once the server's clock, as last heard, has come to `trim_at` (S17) |
 | `receipt` | Every delete, every change, a row that replaces another |
 | `form_definition` | Every delete |
 | `form_state` | A second row; a `test_group` that is neither 0 nor 1 |

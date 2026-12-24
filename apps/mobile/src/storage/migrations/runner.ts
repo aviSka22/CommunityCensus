@@ -9,7 +9,10 @@ import {
 import { verifyHashes } from '../verify-hashes';
 import { closeUntouched, copyOf, finishClosing, finishPutBack, putBack } from '../whole-file';
 
-/** Tables and columns are added and nothing else, so that the app before can still read it. */
+/**
+ * Tables and columns are added, and none is changed or removed, so that the app before can still read
+ * the file. The one trigger that was ever replaced guards the trim (S17).
+ */
 export interface Step {
   readonly to: number;
   readonly statements: readonly string[];

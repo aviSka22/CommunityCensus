@@ -6,41 +6,43 @@ import { complaints } from './lint-fixture';
 
 const FIXTURE = 'removes-records.ts';
 const lines = readFileSync(path.join(__dirname, 'fixtures', FIXTURE), 'utf8').split('\n');
-const firstRefused = lines.findIndex((line) => line.includes('refused')) + 2;
-const refused = lines
-  .map((_line, at) => at + 1)
-  .slice(firstRefused - 1)
-  .filter((line) => /^ {2}\S/.test(lines[line - 1] ?? ''));
-const removesDraft = lines.findIndex((line) => line.includes('removesDraft')) + 1;
-const removesEvent = lines.findIndex((line) => line.includes('removesEvent')) + 1;
-const writesState = lines
-  .slice(
-    0,
-    lines.findIndex((line) => line.includes('allowed =')),
-  )
-  .flatMap((line, at) => (/^ {2}\S/.test(line) ? [at + 1] : []));
+/** The numbers of the lines that stand in the list of this name. */
+function linesOf(name: string): number[] {
+  const first = lines.findIndex((line) => line.startsWith(`export const ${name} =`)) + 1;
+  const end = lines.indexOf('];', first);
+  return Array.from({ length: end - first }, (_, at) => first + 1 + at);
+}
+const lineWith = (words: string) => lines.findIndex((line) => line.includes(words)) + 1;
+const refused = linesOf('refused');
+const permits = linesOf('permits');
+const writesState = linesOf('writesState');
+const removesDraft = lineWith('removesDraft');
+const removesEvent = lineWith('removesEvent');
 /** It writes a household with its state, and would take away the one that is there. */
-const replaces = lines.findIndex((line) => line.includes('REPLACE INTO record')) + 1;
+const replaces = lineWith('REPLACE INTO record');
 
-/** The lines that are refused where this file stands, for each of the four reasons. */
+/** The lines that are refused where this file stands, for each of the five reasons. */
 function refusedAt(asPath: string) {
   const found = complaints(FIXTURE, asPath);
   const saying = (words: string) => [
     ...new Set(found.filter(({ message }) => message.includes(words)).map(({ line }) => line)),
   ];
-  const saved = saying('saved record is never removed');
-  const drafts = saying('A draft goes only');
-  const events = saying('goes only by applyEventsAck');
-  const states = saying('written by applyMove alone');
-  const all = [...saved, ...drafts, ...events, ...states];
+  const reasons = {
+    saved: saying('saved record is never removed'),
+    drafts: saying('A draft goes only'),
+    events: saying('goes only by applyEventsAck'),
+    states: saying('written by applyMove alone'),
+    permits: saying('Only trim.ts permits'),
+  };
+  const all = Object.values(reasons).flat();
   expect(found.every(({ line }) => all.includes(line))).toBe(true);
-  return { saved, drafts, events, states };
+  return reasons;
 }
 
 describe('SQL that would remove or change what was saved', () => {
   it('is refused in every form, and only that', () => {
     const { saved } = refusedAt('src/services/record-store/example.ts');
-    expect(refused).toHaveLength(12);
+    expect(refused).toHaveLength(14);
     expect(saved).toEqual(refused);
   });
 
@@ -48,6 +50,22 @@ describe('SQL that would remove or change what was saved', () => {
     const { saved, drafts } = refusedAt('src/services/record-store/draft-rows.ts');
     expect(saved).toEqual(refused);
     expect(drafts).toEqual([]);
+  });
+
+  it.each([
+    ['the one file that trims', 'src/services/sync/trim.ts', "DELETE FROM revision'"],
+    [
+      'the one step that changes the guard',
+      'src/storage/migrations/0007-checkin.ts',
+      'DROP TRIGGER revision_never_deleted',
+    ],
+  ])('is refused in %s too, but for one statement', (_what, asPath, its) => {
+    const others = refused.filter((line) => lines[line - 1]?.includes(its) === false);
+    expect(others).toHaveLength(refused.length - 1);
+    expect(refusedAt(asPath).saved).toEqual(others);
+    for (const other of ['src/services/sync/secured.ts', 'src/storage/migrations/0008-next.ts']) {
+      expect(refusedAt(other).saved).toEqual(refused);
+    }
   });
 
   it.each(['src/services/record-store/drafts.ts', 'src/services/collection/flow.ts', 'src/x.ts'])(
@@ -90,6 +108,25 @@ describe('SQL that would remove or change what was saved', () => {
     for (const other of ['src/services/record-store/draft-rows.ts', 'src/services/sync/trim.ts']) {
       expect(refusedAt(other).events).toEqual([removesEvent]);
     }
+  });
+
+  it.each([
+    'src/services/sync/send-again.ts',
+    'src/services/record-store/moves.ts',
+    'src/storage/migrations/0007-checkin.ts',
+    'src/storage/testing.ts',
+    'src/x.ts',
+  ])('gives no permit to trim in %s', (asPath) => {
+    expect(permits).toHaveLength(5);
+    expect(refusedAt(asPath).permits).toEqual(permits);
+  });
+
+  it('gives a permit in the one file that trims, and writes no state there', () => {
+    const { drafts, events, states, permits: found } = refusedAt('src/services/sync/trim.ts');
+    expect(found).toEqual([]);
+    expect(drafts).toContain(removesDraft);
+    expect(events).toEqual([removesEvent]);
+    expect(states).toEqual([...writesState, replaces]);
   });
 
   it('is left to the tests, which prove that the database refuses it too', () => {
