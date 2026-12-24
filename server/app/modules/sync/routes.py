@@ -188,6 +188,7 @@ def _signed(receipt: Receipt) -> SignedReceipt:
 def check_in(request: Request, db: Db, report: CheckinReport) -> BaseModel:
     """Report how a phone stands, and hear what is new for its households."""
     state = request.app.state
-    return assemble(
-        CheckIn(db, request.state.caller, report, state.config_table, state.receipt_signer)
-    )
+    asked = CheckIn(db, request.state.caller, report, state.config_table, state.receipt_signer)
+    if state.settings.fault_switches_enabled:
+        return faults.answer_check_in(state.engine, asked)
+    return assemble(asked)

@@ -47,13 +47,15 @@ export interface Switch {
     | 'unknown_key'
     | 'old_epoch'
     | 'cut_after_answers'
-    | 'item_try_later';
+    | 'item_try_later'
+    | 'server_time_offset_days';
   readonly count: number;
   readonly device_code?: string;
   readonly after_answers?: number;
   readonly delay_ms?: number;
   readonly record_ids?: readonly string[];
   readonly reason?: 'busy' | 'hash_mismatch' | 'sign_in' | 'too_large';
+  readonly days?: number;
 }
 
 const direct = throughNetwork(STACK.at);

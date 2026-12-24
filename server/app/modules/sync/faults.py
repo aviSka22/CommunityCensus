@@ -15,7 +15,9 @@ import secrets
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
+from datetime import timedelta
+from functools import cached_property
 from typing import Annotated, Literal, NoReturn, Self, override
 
 from fastapi import Response, status
@@ -29,6 +31,8 @@ from app.core.db import transaction
 from app.core.errors import ApiError
 from app.core.routes import Db, declare, gated_router
 from app.modules.sync.batch import Answer, BatchHandler, Item
+from app.modules.sync.checkin import CheckIn, assemble
+from app.modules.sync.checkin.part import Ledger
 from app.modules.sync.receipts import Receipt, ReceiptSigner
 
 router = gated_router("/test", "test")
@@ -46,6 +50,7 @@ type Fault = Literal[
     "old_epoch",
     "cut_after_answers",
     "item_try_later",
+    "server_time_offset_days",
 ]
 
 _KEY = "test.fault_switches"
@@ -63,6 +68,7 @@ _GOES_WITH: Mapping[str, Fault] = {
     "delay_ms": "delay",
     "record_ids": "item_try_later",
     "reason": "item_try_later",
+    "days": "server_time_offset_days",
 }
 
 
@@ -74,6 +80,8 @@ class Switch(BaseModel):
     delay_ms: with ``delay``, how long the answer waits.
     record_ids and reason: with ``item_try_later``, the records that are not taken, and why. The
         others in the request are. Only a request with one of these records is counted.
+    days: with ``server_time_offset_days``, which is for check-ins and is used up by them alone:
+        by how many days the time in the answer is ahead, so that nobody has to wait for a trim.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -85,6 +93,7 @@ class Switch(BaseModel):
     delay_ms: Annotated[int | None, Field(ge=1, le=120_000)] = None
     record_ids: Annotated[frozenset[uuid.UUID] | None, Field(min_length=1, max_length=20)] = None
     reason: Literal["busy", "hash_mismatch", "sign_in", "too_large"] | None = None
+    days: Annotated[int | None, Field(ge=1, le=3650)] = None
 
     @model_validator(mode="after")
     def _has_what_goes_with_it(self) -> Self:
@@ -93,9 +102,12 @@ class Switch(BaseModel):
                 raise ValueError(f"{field} goes with {name}")
         return self
 
-    def is_for(self, phone: str, items: Sequence[Item]) -> bool:
-        return self.device_code in {None, phone} and (
-            self.record_ids is None or any(item.record_id in self.record_ids for item in items)
+    def is_for(self, phone: str, items: Sequence[Item] | None) -> bool:
+        """items: what the request sends. None: it is a check-in."""
+        if self.device_code not in {None, phone} or (items is None) != (self.days is not None):
+            return False
+        return self.record_ids is None or any(
+            item.record_id in self.record_ids for item in items or []
         )
 
 
@@ -149,7 +161,9 @@ def _write(db: Session, switches: list[Switch]) -> None:
     db.execute(_WRITE, {"key": _KEY, "switches": kept})
 
 
-def _take(engine: Engine, device_id: uuid.UUID, items: Sequence[Item]) -> Mapping[Fault, Switch]:
+def _take(
+    engine: Engine, device_id: uuid.UUID, items: Sequence[Item] | None
+) -> Mapping[Fault, Switch]:
     """What goes wrong with this request. Of several switches of one name the first counts."""
     with transaction(engine) as db:
         kept = db.execute(_READ, {"key": _KEY}).scalar()
@@ -204,6 +218,30 @@ def answer_batch[Reply: BaseModel](
         # The answers to what was handled, and there it breaks off: their list stays open.
         return _CutReply(whole, sent=whole.removesuffix(b"]}"))
     return said
+
+
+def answer_check_in(engine: Engine, check_in: CheckIn) -> BaseModel:
+    """What a phone hears from a server whose clock may be ahead. What is stored has the time."""
+    ahead = _take(engine, check_in.uploader.device_id, None).get("server_time_offset_days")
+    if ahead is not None and ahead.days is not None:
+        check_in = _Ahead(
+            check_in.db, check_in.uploader, check_in.report, check_in.config, check_in.signer,
+            by=timedelta(days=ahead.days),
+        )  # fmt: skip
+    return assemble(check_in)
+
+
+@dataclass(frozen=True)
+class _Ahead(CheckIn):
+    """A check-in on a later day. The signed list of its answer is of that day too."""
+
+    by: timedelta
+
+    @cached_property
+    @override
+    def ledger(self) -> Ledger:
+        as_it_is = super().ledger
+        return replace(as_it_is, now=as_it_is.now + self.by)
 
 
 def _fail() -> NoReturn:
