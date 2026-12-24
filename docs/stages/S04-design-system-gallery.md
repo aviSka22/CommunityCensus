@@ -4,7 +4,7 @@ Phase 1: First record end to end (master plan Stage 1). Template and rules: [REA
 
 ## Status
 
-**IMPLEMENTED.** Built 2026-12-22. 21 of 22 [A] criteria pass, on the emulators and the iPhone simulator too. Open: A21 (a change of the wording alone starts the matrix; 1 of 2), and one green run of `phone.yml` with all its jobs.
+**IMPLEMENTED.** Built 2026-12-22. 22 of 22 [A] criteria pass, on the emulators and the iPhone simulator too. Open: one green run of `phone.yml` with all its jobs.
 
 ## Goal and why it is needed
 
@@ -301,7 +301,7 @@ Results. A<n> counts the [A] criteria from the top. All run in a session on a cl
 - A18 | pass | The sample screen in each of its states, Kannada, Light, Extra large, shown with 0 wrong; production lacks the route | `tools/phone/screens phone`; `npx jest src/dev/capture config` | f25f96e | run 51245407783, `android-emulator` (newest) | 2026-12-23
 - A19 | pass | 1 of 1 planted word found, and 0 broken words on the page of the tab bar at 320 in both languages, at the first run that has the bar over the full width | `tools/phone/screens small`; `npx jest src/design-system/probe` | d64e497 | run 51241929568, `android-emulator` (oldest) | 2026-12-23
 - A20 | pass | Android 7 (API 24) with 2 GB, 320 by 568; the page marked for leaders was taken in Kannada, Extra large | `tools/phone/screens small` | d64e497 | run 51241929568, `android-emulator` (oldest) | 2026-12-23
-- A21 | open | 1 of 2: the push of fb7245e, which changes `kn.json` alone, started `phone.yml` (run 51396425253), and its job on the oldest emulator went through 71 of 71 pages. Both paths match the trigger in a test, 2 of 2. The push of a form file alone is open | `uv run pytest ../tools/checks` | fb7245e | 51396425253 | 2026-12-23
+- A21 | pass | 2 of 2: the push of fb7245e, which changes `kn.json` alone, started `phone.yml` (run 51396425253), and its job on the oldest emulator went through 71 of 71 pages. The push of 3238c36, which changes a file in `data/reference/forms/` alone, started it with all its jobs (run 51490813115); `no-cipher` ran green, and the emulator jobs stood in line behind an earlier run until the next push took their places, so they did not run on that commit. Both paths match the trigger in a test | `uv run pytest ../tools/checks` | 3238c36 | 51490813115 | 2026-12-24
 - A22 | pass | Every gallery page was looked at to its end in the emulator's pictures, Kannada, Light, at Normal and at 200 percent, by a session that built none of them: right page, nothing overlapping or hidden, every glyph drawn, buttons visible, wording as planned. The lower ends of the five long pages (foundations, picker, records, states, structure) were seen for the first time | `tools/phone/screens look` | e29548e | 51381225818 | 2026-12-23
 
 What the session saw in a browser. It drew the pages with `react-native-web`, in a copy outside the repository, in Kannada, Light, at Normal and at 200 percent on 320 points. That is not a phone and counts for no criterion. It showed faults that no test had: Latin letters with no weight in the semibold font; "ತಿಂಗಳು" broken in the date field; a full stop alone on a line of the banner; cards that touched; an offline icon pressed together; the text-size switch beyond the edge. All are mended, and the pages were drawn again.
