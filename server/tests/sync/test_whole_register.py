@@ -21,10 +21,10 @@ FIRST = "record_id = (SELECT min(record_id::text)::uuid FROM submission)"
 FIRST_HOUSEHOLD = "id = (SELECT min(id::text)::uuid FROM household)"
 
 
-def whole(world: SyncWorld) -> dict[str, Any]:
+def ask(world: SyncWorld, **question: Any) -> dict[str, Any]:  # noqa: ANN401
     done = subprocess.run(
         [sys.executable, ROOT / "tools/fault-injection/compare"],
-        input='{"ask": "whole"}\n',
+        input=json.dumps(question) + "\n",
         env={
             **system_environment(),
             "PYTHONPATH": str(ROOT / "server"),
@@ -38,6 +38,10 @@ def whole(world: SyncWorld) -> dict[str, Any]:
     )
     answer: dict[str, Any] = json.loads(done.stdout)
     return answer
+
+
+def whole(world: SyncWorld) -> dict[str, Any]:
+    return ask(world, ask="whole")
 
 
 def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
@@ -110,3 +114,54 @@ def test_it_says_what_was_changed(sync_world: SyncWorld, forged: str, said: list
     assert len(answer["problems"]) == len(said)
     for problem, end in zip(answer["problems"], said, strict=True):
         assert problem.endswith(end)
+
+
+def test_a_member_may_have_had_the_id_that_is_in_the_bytes(sync_world: SyncWorld) -> None:
+    """Whom a restore has lost gets another ID, and keeps the one of the phone beside it (S17)."""
+    phone, member = sync_world.senders[0], sync_world.senders[1].phone.member_id
+    phone.answers(*phone.records(1))
+    sync_world.without_guards("UPDATE household SET collected_by = %(member)s", member=member)
+    (problem,) = whole(sync_world)["problems"]
+    assert problem.endswith("has another member_id in the register than in its bytes")
+    earlier = {"earlier": phone.phone.member_id, "member": member}
+    sync_world.without_guards(
+        "UPDATE member SET former_ids = ARRAY[CAST(%(earlier)s AS uuid)] WHERE id = %(member)s",
+        **earlier,
+    )
+    assert whole(sync_world)["problems"] == []
+
+
+def test_a_receipt_that_is_signed_again_is_good_where_it_is_due(sync_world: SyncWorld) -> None:
+    """After a later copy that followed an earlier one, and only for what was between them (S17)."""
+    phone = sync_world.senders[0]
+    records = phone.records(3)
+    first = [answer["receipt"] for answer in phone.answers(*records)]
+
+    def problems(*receipts: dict[str, Any]) -> list[str]:
+        """What is wrong with a phone that holds these."""
+        on_phone = [
+            {
+                "id": str(record.record_id), "state": "received", "hold_reason": None,
+                "revisions": {str(record.rev): record.payload_hash}, "receipt": receipt,
+            }
+            for record, receipt in zip(records, receipts, strict=True)
+        ]  # fmt: skip
+        device_id = str(phone.phone.device_id)
+        return list(
+            ask(sync_world, ask="compare", device_id=device_id, records=on_phone)["problems"]
+        )
+
+    assert problems(*first) == []
+    sync_world.raise_epoch(floor=2)
+    sync_world.raise_epoch(floor=3)
+    again = [answer["receipt"] for answer in phone.answers(*records)]
+    assert [receipt["ledger_epoch"] for receipt in again] == [1, 1, 3]
+    # One phone has heard of the restores, and another has not yet.
+    assert problems(*again) == problems(*first) == []
+    another = f"{records[2].record_id} has another receipt than the server gave"
+    for never in (2, 4):
+        assert problems(*again[:2], again[2] | {"ledger_epoch": never}) == [another]
+    # Below both floors nothing is signed again.
+    assert problems(again[2], *again[1:]) == [
+        f"{records[0].record_id} has another receipt than the server gave"
+    ]

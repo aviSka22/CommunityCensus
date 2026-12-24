@@ -6,6 +6,7 @@ Only then a receipt is signed again. ``../../../tools/fault-injection/suite/rest
 through it with two real copies.
 """
 
+import base64
 import json
 import uuid
 from typing import Any
@@ -94,9 +95,14 @@ def test_what_only_the_later_copy_held_is_signed_for_again(
 def test_else_it_is_the_stored_receipt(
     sync_world: SyncWorld, sent: list[Record], floors: list[int]
 ) -> None:
-    """No restore, or none that ended before the third entry."""
+    """No restore, or none that ended before the third entry. The server has another key since, so
+    one that it signed once more would show it."""
     phone, third = sync_world.senders[0], sent[2]
-    first = receipts(phone, *sent)[2]
+    of_that_time = {"key_id": "0123456789abcdef", "signature": base64.b64encode(bytes(64)).decode()}
+    first = receipts(phone, *sent)[2] | of_that_time
+    sync_world.without_guards(
+        "UPDATE receipt_log SET key_id = %(key_id)s, signature = %(signature)s", **of_that_time
+    )
     for floor in floors:
         sync_world.raise_epoch(floor=floor)
     assert first["ledger_no"] == 3

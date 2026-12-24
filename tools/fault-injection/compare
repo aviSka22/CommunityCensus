@@ -192,7 +192,7 @@ def _wrong_in_the_register(row: Row[Any]) -> list[str]:
     if row.households and row.hold_reason != "unreadable":
         # Whom a restore has lost has another ID after it, and the phone goes on with the first.
         if json.loads(row.payload)["member_id"] not in row.member_ids:
-            found.append("is another member's in the register than in its bytes")
+            found.append("has another member_id in the register than in its bytes")
         found += [
             f"has another {name} in the register than in its bytes"
             for name, said in _in_the_bytes(row.payload).items()
