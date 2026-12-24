@@ -13,6 +13,7 @@ import { checkHeld } from './checkin-check';
 import { currentReceipts } from './current-receipts';
 import type { TrustedKeys } from './keys';
 import { sendAgain } from './send-again';
+import { daysAfter, LEAST_TRIM_DAYS } from './server-days';
 
 /** What the request asked about one file, and what came back. */
 export interface Trimming {
@@ -24,14 +25,19 @@ export interface Trimming {
   readonly changed: Applying['changed'];
 }
 
-/**
- * Secured, and its time has come by the clock of the server. What stands nowhere but on this phone
- * is never due: a change that was not sent, or one that is being written.
- */
+/** Secured, and its time has come by the clock of the server: now the server is asked for it. */
 const DUE = `record.state = 'secured'
-  AND record.trim_at <= (SELECT value FROM phone_status WHERE key = 'server_time')
-  AND record.received_rev = record.latest_rev AND record.change_not_sent = 0
+  AND record.trim_at <= (SELECT value FROM phone_status WHERE key = 'server_time')`;
+
+/**
+ * Nothing of it stands on this phone alone: no change that was not sent, and none that is being
+ * written. Without that it never goes, whatever the server says, and the database refuses it too.
+ */
+const STANDS_ELSEWHERE = `record.received_rev = record.latest_rev AND record.change_not_sent = 0
   AND NOT EXISTS (SELECT 1 FROM draft WHERE draft.record_id = record.id)`;
+
+const OLDEST_DUE = `SELECT record.id FROM record WHERE ${DUE}
+  ORDER BY record.trim_at, record.rowid LIMIT ?`;
 
 /** The receipts of the households whose trim time has come, as they stand here, the oldest first. */
 export const dueToTrim = (
@@ -41,7 +47,7 @@ export const dueToTrim = (
 ): Promise<readonly Receipt[]> =>
   structure < CHECKIN_STRUCTURE
     ? Promise.resolve([])
-    : currentReceipts(from, `${DUE} ORDER BY record.trim_at, record.rowid LIMIT ?`, most);
+    : currentReceipts(from, `record.id IN (${OLDEST_DUE})`, most);
 
 /** The family asked to be erased (S39): the name of its head goes too, wherever this phone has it. */
 async function forgetErased(
@@ -88,16 +94,26 @@ const settle = ({ member, now, write }: CheckinFile, recordId: string, held: Ver
     const isHeld = held.records.some(
       (one) => one.record_id === recordId && one.payload_hash === due.payload_hash,
     );
-    if (isHeld) await letGo(transaction, recordId, held, now());
-    else await sendAgain(transaction, member.structure, recordId, { kind: 'held_missing', held });
-    return isHeld ? 'records' : 'saved';
+    if (!isHeld) {
+      await sendAgain(transaction, member.structure, recordId, { kind: 'held_missing', held });
+      return 'saved';
+    }
+    const mayGo = `SELECT id FROM record WHERE record.id = ? AND ${STANDS_ELSEWHERE}`;
+    if ((await transaction.all(mayGo, recordId)).length > 0) {
+      await letGo(transaction, recordId, held, now());
+      return 'records';
+    }
+    // It stays for good. That the server still has it is asked again in a week.
+    const next = daysAfter(held.server_time, LEAST_TRIM_DAYS) ?? held.server_time;
+    await transaction.run('UPDATE record SET trim_at = ? WHERE id = ?', next, recordId);
+    return null;
   });
 
 /**
  * After an answer is applied, for each household that this very request has asked about. The server
- * has just signed that it holds it, and it is trimmed; or the signed list leaves it out, and it goes
- * again. Each is a transaction of its own. One that fails holds back no other, and is due again the
- * next time.
+ * has just signed that it holds it, and it is trimmed, or stays where something of it stands here
+ * alone; or the signed list leaves it out, and it goes again. Each is a transaction of its own. One
+ * that fails holds back no other, and is due again the next time.
  */
 export async function trimDue(file: CheckinFile, trimming: Trimming): Promise<void> {
   const { answer, keys, asked, changed } = trimming;

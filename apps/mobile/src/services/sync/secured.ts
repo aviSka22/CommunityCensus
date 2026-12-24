@@ -7,21 +7,7 @@ import type { AnswerPart } from './answer-part';
 import { checkMarker } from './checkin-check';
 import { markersIn } from './checkin-markers';
 import { currentReceipts } from './current-receipts';
-
-/** From Secured on, whatever else the server says. On the upload credential it says nothing. */
-const LEAST_TRIM_DAYS = 7;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** The one form in which the server writes a time. The database compares two of them as texts. */
-const SERVER_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/;
-
-/** So many days after a time of the server, to its last decimal. Null where that is no such time. */
-function daysAfter(time: string, days: number): string | null {
-  if (!SERVER_TIME.test(time)) return null;
-  const day = new Date(Date.parse(time.slice(0, 10)) + days * DAY_MS);
-  if (Number.isNaN(day.getTime())) return null;
-  const later = `${day.toISOString().slice(0, 10)}${time.slice(10)}`;
-  return later > time ? later : null;
-}
+import { daysAfter, LEAST_TRIM_DAYS } from './server-days';
 
 /**
  * What stands in a verified copy off the server's site becomes Secured (sync-protocol, section 10).
@@ -36,6 +22,7 @@ export const applyMarker: AnswerPart = async (transaction, { answer, keys, chang
     acceptsStandin: ACCEPT_STANDIN_MARKER,
   });
   if (typeof marker === 'string') return;
+  // On the upload credential the server says nothing of the days.
   const days = Math.max(answer.trim_days ?? 0, LEAST_TRIM_DAYS);
   const byAnswer = daysAfter(answer.server_time, days);
   // Nobody has signed the time of the answer. Where the clock of the server has gone back behind the
@@ -46,10 +33,9 @@ export const applyMarker: AnswerPart = async (transaction, { answer, keys, chang
 
   await writeStatus(transaction, 'secured_epoch', String(marker.ledger_epoch));
   await writeStatus(transaction, 'secured_up_to', String(marker.secured_up_to));
-  const upTo = "record.state IN ('received', 'held') AND receipt.ledger_no <= ?";
-  const receipts = await currentReceipts(transaction, upTo, marker.secured_up_to);
+  const receipts = await currentReceipts(transaction, "record.state IN ('received', 'held')");
   for (const receipt of receipts) {
-    if (!isInLedger(receipt, known)) continue;
+    if (receipt.ledger_no > marker.secured_up_to || !isInLedger(receipt, known)) continue;
     await applyMove(transaction, receipt.record_id, 'secured', { kind: 'marker_verified', marker });
     changed('records');
   }
