@@ -13,6 +13,10 @@ RESET = ["wm size reset", "wm density reset"]
 EXPLAINED = "dumpsys window windows"
 # Before every run of Maestro (tools/phone/maestro): the phone has it.
 HELPER_ASKED = "pm list packages dev.mobile.maestro"
+LOCATION_GIVEN = [
+    f"pm grant org.example.app android.permission.ACCESS_{how}_LOCATION"
+    for how in ("FINE", "COARSE")
+]
 # After every run, or nothing else could read the screen.
 HELPER_STOPPED = "am force-stop dev.mobile.maestro"
 # After every flow, also after one that failed: the job prints it in its log.
@@ -118,7 +122,15 @@ def test_next_is_tapped_while_the_keyboard_is_open_and_leads_to_what_is_wrong(
         *[
             line
             for flow in ("elsewhere", "elsewhere next", "here", "here next")
-            for line in (HELPER_ASKED, flow, HELPER_STOPPED, PICTURE, *LOOK, KEYBOARD_ASKED)
+            for line in (
+                HELPER_ASKED,
+                *LOCATION_GIVEN,
+                flow,
+                HELPER_STOPPED,
+                PICTURE,
+                *LOOK,
+                KEYBOARD_ASKED,
+            )
         ],
         *RESET,
     ]
