@@ -11,6 +11,7 @@ import type { TestInstance } from 'test-renderer';
 
 import type { Phone } from '@/dev/phone';
 import { connect, openApp, take, tap, user } from '@/dev/whole-app';
+import type { TrustedKeys } from '@/services/sync/keys';
 
 import { layOut, middleOf, SCREEN, type Layout } from './iphone-layout';
 import { partInSight, type Played, type Thing } from './player';
@@ -18,6 +19,16 @@ import { partInSight, type Played, type Thing } from './player';
 interface Shown extends Thing {
   readonly piece: TestInstance;
 }
+/** A button of the phone itself, which stands over the app. */
+interface OfThePhone extends Thing {
+  readonly press: () => void;
+}
+type Seen = Shown | OfThePhone;
+
+/** As Android names it, also after the name of its own program. */
+const DENY = 'com.android.permissioncontroller:id/permission_deny_button';
+/** So near is a place that a phone is told. */
+const NEAR_METRES = 1;
 
 type Open = (link: { readonly url: string }) => void;
 interface Linking {
@@ -134,16 +145,18 @@ function mustBeUncovered(piece: TestInstance, { frames, windows }: Layout) {
 }
 
 const ROUND_MS = 20;
-const rest = (time = ROUND_MS) =>
+const rest = (ms = ROUND_MS) =>
   take(async () => {
-    await act(() => jest.advanceTimersByTimeAsync(time));
+    await act(() => jest.advanceTimersByTimeAsync(ms));
   });
 
-export interface PlayedPhone extends Played<Shown> {
+export interface PlayedPhone extends Played<Seen> {
   /** In aeroplane mode it also starts the app without a network. */
   airplane(isOn: boolean): void;
 }
 
+/** The one button of a page with one field: the flows of S05 press it above the open keyboard. */
+const LIFTED: readonly string[] = ['send-code', 'check-code'];
 /** So many rows of a list that is searched stand above the keyboard, on the smallest phone. */
 const ABOVE_THE_KEYBOARD = 2;
 function isFoundFirst(piece: TestInstance): boolean {
@@ -160,8 +173,20 @@ export function phoneWithTheApp(
   phone: Phone,
   pictures: string[] = [],
   platform: Played['platform'] = 'Android',
+  keys?: TrustedKeys,
 ): PlayedPhone {
   hearLinks();
+  /** The phone's question whether the app may read the location, until somebody says no. */
+  let question: OfThePhone | null = null;
+  phone.location.question = () =>
+    new Promise((goOn) => {
+      const press = () => {
+        question = null;
+        goOn();
+      };
+      const words = ['Don’t allow'];
+      question = { id: DENY, words, selected: false, enabled: true, depth: 0, press };
+    });
   let isRunning = false;
   let isInAirplane = false;
   /** The page that the app was last asked for, while it runs. */
@@ -185,7 +210,7 @@ export function phoneWithTheApp(
     if (piece !== undefined) await fireEvent(piece, 'blur');
   }
   async function start(page: string) {
-    await openApp(phone, `/${page.replace(/^\//, '')}`);
+    await openApp(phone, `/${page.replace(/^\//, '')}`, keys);
     if (isInAirplane) await connect(false);
     isRunning = true;
     address = page;
@@ -197,15 +222,24 @@ export function phoneWithTheApp(
     patience: 300,
     height: platform === 'iOS' ? SCREEN : null,
     async look() {
+      if (question !== null) return [question];
       if (!isRunning) return [];
       return platform === 'iOS' ? onTheScreen(inSight(), layout()) : inSight();
     },
-    async tap({ id, piece }) {
+    async tap(thing) {
+      if ('press' in thing) {
+        const { press } = thing;
+        return take(async () => {
+          await act(press);
+        });
+      }
+      const { id, piece } = thing;
       if (platform === 'iOS') mustBeUncovered(piece, layout());
       const isField = piece.type === 'TextInput';
       if (field !== null && field !== id) {
         // It may lie over any button. A tap beside all of them closes it, and so does another field.
-        if (!isField && isButton(piece) && !isFoundFirst(piece)) {
+        const isAbove = LIFTED.includes(id) || isFoundFirst(piece);
+        if (!isField && isButton(piece) && !isAbove) {
           throw new Error('is tapped with the keyboard open');
         }
         await leave();
@@ -255,9 +289,14 @@ export function phoneWithTheApp(
         await act(() => to({ url: link }));
       });
     },
-    async launch() {
+    async launch(mayReadLocation) {
       if (isRunning) await screen.unmount();
+      phone.location.allows = mayReadLocation;
       await start('');
+    },
+    move(latitude, longitude) {
+      phone.location.here = { latitude, longitude, accuracy: NEAR_METRES };
+      return Promise.resolve();
     },
     async stop() {
       if (isRunning) await screen.unmount();

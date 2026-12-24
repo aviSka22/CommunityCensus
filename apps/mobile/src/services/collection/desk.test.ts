@@ -1,4 +1,5 @@
 import { VERSION_1 } from '@/services/form-engine/testing';
+import { FakeLocation } from '@/services/location/testing';
 import { NO_RECENT_PLACES } from '@/services/places/recent';
 import { placesIn } from '@/services/places/testing';
 import { NOW } from '@/services/record-store/testing';
@@ -12,14 +13,15 @@ import type { CollectionRecords } from './types';
 function openDesk() {
   const desk = createDesk({
     records: () => null,
-    forms: () => ({ versions: () => [], get: () => null }),
+    forms: () => ({ versions: () => [], get: () => null, locationRules: () => new Map() }),
     freeBytes: () => 0,
     clock: { now: () => NOW },
     random: nodeRandom,
     timing: createTiming(() => 0),
-    lookups: {},
     places: placesIn(() => []),
     recentPlaces: () => NO_RECENT_PLACES,
+    location: new FakeLocation(),
+    askOnline: () => Promise.resolve(null),
   });
   desk.form = {
     records: {} as CollectionRecords,

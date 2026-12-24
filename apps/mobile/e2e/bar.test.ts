@@ -71,6 +71,7 @@ function iphoneWith({ before, after, movedBy = 0, row = 'choice', rows = CHOICES
     enter: never,
     open: never,
     launch: never,
+    move: never,
     stop: never,
     picture: never,
     rest: () => Promise.resolve(),

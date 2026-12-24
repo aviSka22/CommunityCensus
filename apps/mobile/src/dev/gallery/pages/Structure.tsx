@@ -5,6 +5,7 @@ import { AppText } from '@/design-system/base/AppText';
 import {
   MainButton,
   SecondaryButton,
+  TextButton,
   WarningButton,
 } from '@/design-system/components/actions/buttons';
 import { StatusPill } from '@/design-system/components/feedback/StatusPill';
@@ -41,7 +42,13 @@ export function StructurePage() {
         <TopBar title="gallery.long" onBack={nothing} />
       </Example>
       <Example name="StepHeader">
-        <StepHeader step={2} of={5} title="gallery.where" onHelp={nothing} />
+        <StepHeader
+          step={2}
+          of={5}
+          title="gallery.where"
+          onHelp={nothing}
+          status={<TextButton words="gallery.short" icon="place" onPress={nothing} />}
+        />
       </Example>
       <Example name="Card">
         <Card>

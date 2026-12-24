@@ -295,6 +295,8 @@ async function main(): Promise<number> {
       ? writeFileSync(file, adb(['exec-out', 'screencap', '-p']))
       : void execFileSync(XCRUN, ['simctl', 'io', iphone.name, 'screenshot', file]);
   mkdirSync(folder, { recursive: true });
+  /** Goes before the first flow of all, in one start of Maestro with it. */
+  let opening = [flow('first-form')];
   let right = true;
   airplane(true);
   try {
@@ -303,7 +305,8 @@ async function main(): Promise<number> {
       let runs = 0;
       const maestro = (flows: readonly Flow[]) => {
         const file = path.join(folder, `${name}-${(runs += 1)}.yaml`);
-        writeFileSync(file, asOneRun(appId, import.meta.dirname, flows));
+        writeFileSync(file, asOneRun(appId, import.meta.dirname, [...opening, ...flows]));
+        opening = [];
         const words = [path.join(folder, 'maestro'), '--env', `APP_ID=${appId}`, file];
         execFileSync(MAESTRO, words, { stdio: 'inherit' });
       };

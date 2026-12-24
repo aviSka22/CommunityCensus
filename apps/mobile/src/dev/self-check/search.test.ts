@@ -43,7 +43,8 @@ describe('the search for the family that did not agree', () => {
       await fillUpTo(app, 'household');
       app.flow.answer(code, typed);
       await app.flow.tryAgain();
-      expect(await search()).toMatchObject({ 'search-hits': '1' });
+      // In the unfinished household, and in its line for the search for a family twice (S15).
+      expect(await search()).toMatchObject({ 'search-hits': '2' });
       app.flow.back();
       while (app.flow.state().page !== 'place') await new Promise(setImmediate);
       app.flow.back();

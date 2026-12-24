@@ -24,6 +24,65 @@
         "title": "BatchAnswer",
         "type": "object"
       },
+      "CountedAlready": {
+        "description": "There is such a household. Of the earliest, and nothing more than this.",
+        "properties": {
+          "checks_left": {
+            "description": "Questions that this member still has today",
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "counted": {
+            "const": true,
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "date": {
+            "description": "The day in India on which it was collected",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "taluk_id": {
+            "format": "uuid",
+            "title": "Taluk Id",
+            "type": "string"
+          },
+          "taluk_name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taluk Name En"
+          },
+          "taluk_name_kn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when this server does not know the taluk",
+            "title": "Taluk Name Kn"
+          }
+        },
+        "required": [
+          "counted",
+          "taluk_id",
+          "taluk_name_kn",
+          "taluk_name_en",
+          "date",
+          "checks_left"
+        ],
+        "title": "CountedAlready",
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "What went wrong.",
         "properties": {
@@ -31,6 +90,7 @@
             "description": "A code from the error catalogue. New codes are added over time.",
             "examples": [
               "bad_marker",
+              "bad_number",
               "code_exhausted",
               "code_expired",
               "code_used",
@@ -38,6 +98,7 @@
               "frozen",
               "internal_error",
               "invalid_request",
+              "limit_reached",
               "list_mismatch",
               "member_switched_off",
               "method_not_allowed",
@@ -174,11 +235,18 @@
         "type": "object"
       },
       "FormChanges": {
-        "description": "The versions that changed, in the order of their changes, each once.",
+        "description": "What changed, in the order of the changes, each once.",
         "properties": {
           "has_more": {
             "title": "Has More",
             "type": "boolean"
+          },
+          "location_rules": {
+            "items": {
+              "$ref": "#/components/schemas/LocationRule"
+            },
+            "title": "Location Rules",
+            "type": "array"
           },
           "marker": {
             "description": "Send it as `since` once this page is stored",
@@ -202,7 +270,8 @@
           "marker",
           "has_more",
           "test_group",
-          "versions"
+          "versions",
+          "location_rules"
         ],
         "title": "FormChanges",
         "type": "object"
@@ -275,10 +344,86 @@
         "title": "LiveAnswer",
         "type": "object"
       },
+      "LocationRule": {
+        "description": "Whether phones look for their location while a form is open, as it stands now.",
+        "properties": {
+          "area_id": {
+            "description": "A district, or the state: its rule is that of every district without one",
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "change_seq": {
+            "title": "Change Seq",
+            "type": "integer"
+          },
+          "rule": {
+            "enum": [
+              "off",
+              "try",
+              "required"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "rule",
+          "change_seq"
+        ],
+        "title": "LocationRule",
+        "type": "object"
+      },
       "Mobile": {
         "description": "Ten digits, without the country code",
         "pattern": "^[0-9]{10}$",
         "type": "string"
+      },
+      "NotCounted": {
+        "description": "No household has this number, as far as this server knows.",
+        "properties": {
+          "checks_left": {
+            "description": "Questions that this member still has today",
+            "title": "Checks Left",
+            "type": "integer"
+          },
+          "counted": {
+            "const": false,
+            "title": "Counted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counted",
+          "checks_left"
+        ],
+        "title": "NotCounted",
+        "type": "object"
+      },
+      "NumberQuestion": {
+        "additionalProperties": false,
+        "description": "The number that a family gave, before the family is entered.",
+        "properties": {
+          "check_id": {
+            "description": "Made by the phone for this one question. Sent again with the same number, it is the same question and is not counted again",
+            "format": "uuid",
+            "title": "Check Id",
+            "type": "string"
+          },
+          "mobile": {
+            "description": "Ten digits, without the country code",
+            "pattern": "^[0-9]{10}$",
+            "title": "Mobile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_id",
+          "mobile"
+        ],
+        "title": "NumberQuestion",
+        "type": "object"
       },
       "OtpRequest": {
         "additionalProperties": false,
@@ -1232,9 +1377,203 @@
         ]
       }
     },
+    "/v1/households/already-counted": {
+      "post": {
+        "description": "Whether a family with this number is counted already: yes or no, a taluk and a date.",
+        "operationId": "already_counted",
+        "parameters": [
+          {
+            "description": "Version of the app",
+            "in": "header",
+            "name": "X-App-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the app",
+              "title": "X-App-Version"
+            }
+          },
+          {
+            "description": "Build number of the app",
+            "in": "header",
+            "name": "X-App-Build",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Build number of the app",
+              "title": "X-App-Build"
+            }
+          },
+          {
+            "description": "android or ios",
+            "in": "header",
+            "name": "X-Platform",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "android or ios",
+              "title": "X-Platform"
+            }
+          },
+          {
+            "description": "Version of the phone's system",
+            "in": "header",
+            "name": "X-OS-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Version of the phone's system",
+              "title": "X-Os-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CountedAlready"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NotCounted"
+                    }
+                  ],
+                  "title": "Response Already Counted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The number does not have ten digits"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "This caller may not do this"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The ID was sent with another number"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request is not correct"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The member has no question left today"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The database is out of reach"
+          }
+        },
+        "summary": "Already Counted",
+        "tags": [
+          "households"
+        ]
+      }
+    },
     "/v1/reference/forms": {
       "get": {
-        "description": "The form versions that changed after a marker, so that a phone asks for no more than that.",
+        "description": "The form versions and location rules that changed after a marker.",
         "operationId": "form_versions",
         "parameters": [
           {

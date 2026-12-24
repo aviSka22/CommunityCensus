@@ -50,6 +50,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 
 - Attempted only while a form is open, for up to a minute, and only when the family is met at their home (PA-39). Never between households.
 - The rule is Off, Try or Required, for the state or per district. A missing location never blocks saving. Under Required the collector gives a reason and the record is flagged.
+- No page, name for a screen reader, address, log or error says where a family is. A page says how near the reading is, and nothing more (`src/navigation/location.test.tsx`).
 
 ## Conventions added during implementation
 
@@ -76,6 +77,23 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - Below 50 MB free (`LOW_SPACE_BYTES`, an engineering default) a sheet warns before a form opens. Neither little space nor a phone that cannot tell stops a form.
 - **A page of questions** is a `FormPage` (`src/screens/collection/`), which gives `FormStep` what the flow holds; a page without a question of the form (the meeting place, the place) is a `StepPage`. Both take the help "?", the trouble and the way back from the same place. What an answer says is put in words by `useFamilyWords` and by nothing else (S12).
 
+**The location on the phone (S15).** `src/services/location/` has the rule of a place (`ruleFor`: its district's, else the state's, else Try), one attempt (`look`: a minute at most, `TRY_SECONDS`, which no route sends) and the one line to the phone itself (`platform.ts`; `eslint/boundaries.mjs` refuses another).
+
+- `locating.ts` of the flow says when: the family is met at home, its form is in front, and a district stands on the Place page or was gone on from. It follows the state of the form. So whatever ends the form, or puts another app over it, ends the looking too, and a new way out has nothing to call.
+- The draft holds the rule, the best reading and the state (`putLocation`). Behind the Place page the rule stays as it was, whatever the server sends.
+- `finalLocation` alone turns that into what the record says: the reading, or `rule_off`, `no_reading` or `permission_refused`; `met_elsewhere` under every rule; and under Required the reason that the member chose, `no_signal_indoors`, `permission_refused` or `entered_later`, with the flag `location_missing`. The server compares none of it with the rule, so a change is proven on the phone.
+- The system asks once, behind the page Why we ask for location (stage `explaining`), and nobody where every rule is Off.
+- A change of a saved household keeps the location of its record (`savedLocation`) and never looks (S16).
+- In tests `FakeLocation` is the phone. `appOn` stands under Off until a test sets `world.rules`, and `openForm` until it is given a `rule`.
+
+**A family that may be counted already (S15).** What is found is asked about on a page of its own (stage `duplicate`), after Next on the household questions and before Save writes; `duplicates.ts` of the flow says when.
+
+- **On this phone**: `phoneMatches` of the record store, by the number or by the comparison key of the head's name, from the table `household_key`. That only repeats what drafts and records say, so each write of a draft and each Save changes it in the same transaction (`record-store/household-keys.ts`), and a household never matches itself. Save looks only for a number and a name that Next has not looked for: a wait between the tap and the writing would let a sign-in stop a household that is being saved.
+- **On the server**: `createOnlineCheck` (`src/services/duplicates/`). It is asked once for each number, when the field is left, or at Next where it was not. Next waits for the answer three seconds at most, and Save for none. Every failure is silent. The number stands in the body of the request and nowhere else.
+- What the member has passed is asked about again only when something else is found, or after a restart. Passing the same number is passing the soft check `mobile_on_phone`; neither the same name nor the server's yes puts a flag into the record.
+- A lookup that fails says so once and holds nobody.
+- The change of a saved household asks the server nothing, and offers no "The same family" (S16). Practice gets an `askOnline` that answers null (S20).
+
 **The form engine** is `src/services/form-engine/` (S11): functions without a state, which import nothing of React Native. A definition and the answers go in; out come what is asked (`buildView`), what is wrong (`checkField`, `checkStep`, `checkAll`), what is preset (`presets`) and what the record says (`finalAnswers`).
 
 - Hard checks: `mandatory_missing`, `age_over_120`, `date_in_future`, `mobile_not_ten_digits`, `no_head`, and `not_a_number` and `not_a_date` for what a type cannot hold. Soft checks, whose codes are also the flags of the record: `family_over_15`, `head_under_18`, `same_name_twice`, `mobile_on_phone`.
@@ -90,7 +108,8 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - **A committed form file is frozen**: its hash stands in `tests/forms/test_first_phase.py`. A new rule for files is a code in `RULES` of `validate.py`, with its test (a test counts them).
 - **Every write to the five tables** goes through `publish.py` and takes `hold_form_lock` first, so that change numbers are committed in their order. The database allows only the columns and steps that the data dictionary names.
 - **What was read** by a native speaker stands in `apps/mobile/src/i18n/review.json` under `form:<name of the wording>` (`labels.py` gives the names), what the lawyer passed in `legal-review.json`. The server reads both from the image.
-- **`GET /v1/reference/forms`** gives each changed version as it stands now, always with its text. A phone that learns that its member is in the test group begins again from marker 0; on `bad_marker` too. S14's lists follow the same pattern.
+- **The location rule** (S15): `data/reference/forms/location-rules.json` and `location-rules check|apply`, which alone write `location_rule`, under the same lock and with numbers of the same sequence. A phone hears of rules, never that one is gone, so a district that leaves the file gets the state's rule as a row of its own. `load-base` brings the state's first rule, Try, so the places are loaded before the form. The register keeps a record's reading with its accuracy and time, or the reason for none, and the flag `location_missing` with the others: nothing on the server asks what the rule was.
+- **`GET /v1/reference/forms`** gives each changed version as it stands now, always with its text, and each changed location rule. The marker covers both, so both come from one statement, and no page holds a rule that is newer than a version it leaves out. A phone that learns that its member is in the test group begins again from marker 0; on `bad_marker` too. S14's lists follow the same pattern.
 - **A record that names no form version, or one that is not loaded**, is held as `unreadable` with the code `form_version_unknown` (`is_loaded`, asked in `batch.py` before the first lock). A test that sends records calls `load_form(database)` first; `sync_world` does.
 
 **The versions of the form on the phone (S10)**: `src/services/form-engine/definitions/` keeps them, `src/services/reference/` asks the server for them.
@@ -98,7 +117,7 @@ Source: master plan Part 7. Decision file: `docs/decisions/0014-versioned-forms-
 - **`localStore.forms()`** is what the open file holds, and never null. Where no file is open, or a file could not be changed or read, it is the form in the app: neither a step nor a question to the server that fails keeps anybody from collecting.
 - **Which version**: `usableVersion(localStore.forms(), now)` for a form that is begun, `forms().get(number)` for one that was begun before, whatever became of that version. Nothing else chooses.
 - **`bundled.ts`** is version 1 as text. `tools/phone/bundled-form <file>` writes it, nobody by hand; a test compares it with the file.
-- **A page from the server** is stored whole or not at all: each text against its hash, then every row and the marker in one transaction.
+- **A page from the server** is stored whole or not at all: each text against its hash, then every row and the marker in one transaction. From marker 0 the server names every location rule, so one that it has not named by the last page goes with that page, and holds until then (S15).
 - **A question for reference data** is a function in `FETCHES` (`services/reference/index.ts`). It asks in the name of the member whose file is open, keeps each page as it comes, and never rejects. The list runs once for each opening of a file, one after the other, after the households have been sent (PA-33). S14 adds its own; S17 moves the list into the check-in.
 - **In tests** the server is `FakeForms` (`definitions/testing.ts`), for the whole app `phone.reference`. A test of the whole app calls `loadPages()` (`dev/whole-app.ts`) outside its tests and below its mocks, because loading the pages for the first time can take longer than a test may, and waits with `until(…)`, which ends with its test; a loop that waits by itself goes on beside the next one. On the emulator: `tools/phone/form-version-flow`, after `entry-flows`.
 

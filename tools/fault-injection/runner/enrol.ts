@@ -6,6 +6,7 @@ import { createCollection } from '@/services/collection/flow';
 import { villageAt } from '@/services/collection/testing';
 import { createTiming } from '@/services/collection/timing';
 import { APP_FORM_ONLY } from '@/services/form-engine/definitions/store';
+import { FakeLocation } from '@/services/location/testing';
 import { placesIn } from '@/services/places/testing';
 import type { RecordStore } from '@/services/record-store/store';
 import type { RecordContent } from '@/services/record-store/types';
@@ -25,9 +26,10 @@ export async function enrolIn(store: RecordStore, family: string): Promise<Recor
     clock: { now: () => new Date() },
     random: nodeRandom,
     timing: createTiming(() => performance.now()),
-    lookups: {},
     places,
     recentPlaces: () => ({ inTaluk: () => Promise.resolve([]), note: () => Promise.resolve() }),
+    location: new FakeLocation(),
+    askOnline: () => Promise.resolve(null),
   });
   assert.equal(await fillForm(form, places, given), 'filled');
   await form.save();

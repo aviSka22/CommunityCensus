@@ -42,13 +42,16 @@ export interface Played<Its extends Thing = Thing> {
   scroll(direction: Direction): Promise<void>;
   open(link: string): Promise<void>;
   /** Starts the app anew. What it has stored stays. */
-  launch(): Promise<void>;
+  launch(mayReadLocation: boolean): Promise<void>;
+  /** The phone is here from now on, and knows it. */
+  move(latitude: number, longitude: number): Promise<void>;
   stop(): Promise<void>;
   picture(name: string): Promise<void>;
-  /** Lets some time go by. */
-  rest(): Promise<void>;
+  /** Lets some time go by: so many milliseconds, or as long as a page takes to open. */
+  rest(ms?: number): Promise<void>;
 }
 export type Direction = 'UP' | 'DOWN';
+const SECOND = 1000;
 
 /** How a step names a thing. */
 interface Wanted {
@@ -105,6 +108,15 @@ function matching<Its extends Thing>(
   const { text: _text, ...named } = wanted;
   const [nearest] = fitting(before, named).slice(-1);
   return fitting(things, wanted).filter((one) => one === nearest);
+}
+
+/** Maestro allows the app everything when it starts it, but for what the flow says of one thing. */
+function mayReadLocation(permissions: Readonly<Record<string, unknown>> = { location: 'allow' }) {
+  const { location, ...others } = permissions;
+  if (Object.keys(others).length > 0 || (location !== 'allow' && location !== 'deny')) {
+    throw new Error('only the location is allowed or denied here');
+  }
+  return location === 'allow';
 }
 
 /** Gives every `${NAME}` its value. */
@@ -167,6 +179,7 @@ interface Told {
   readonly when?: Condition;
   readonly while?: Condition;
   readonly times?: number;
+  readonly timeout?: number;
   readonly element?: unknown;
   readonly direction?: Direction;
   readonly centerElement?: boolean;
@@ -174,29 +187,38 @@ interface Told {
   readonly visible?: unknown;
   readonly notVisible?: unknown;
   readonly clearState?: boolean;
+  readonly permissions?: Readonly<Record<string, unknown>>;
 }
 
 /** One flow after another on one phone. */
 export function playerOn<Its extends Thing>(phone: Played<Its>) {
   const find = async (wanted: Wanted) => matching(await phone.look(), wanted);
 
-  /** Waits until this is so, and says whether it came to be. */
-  async function comes(isSo: () => Promise<boolean>, meanwhile = () => phone.rest()) {
+  /**
+   * Waits until this is so, and says whether it came to be. What the app does by the clock, after a
+   * minute for example, is looked for once a second, for as long as the flow would wait.
+   */
+  async function comes(isSo: () => Promise<boolean>, meanwhile = () => phone.rest(), timeout = 0) {
     for (let look = 0; look < phone.patience; look += 1) {
       if (await isSo()) return true;
       await meanwhile();
+    }
+    for (let waited = 0; waited < timeout; waited += SECOND) {
+      if (await isSo()) return true;
+      await phone.rest(SECOND);
     }
     return isSo();
   }
   const isThere = (wanted: Wanted) => async () => (await find(wanted)).length > 0;
   const isGone = (wanted: Wanted) => async () => (await find(wanted)).length === 0;
 
-  async function mustCome(given: unknown) {
-    const wanted = asWanted(given);
-    if (!(await comes(isThere(wanted)))) throw new Error('was not in sight');
+  async function mustCome(given: unknown, timeout?: number) {
+    const hasCome = await comes(isThere(asWanted(given)), undefined, timeout);
+    if (!hasCome) throw new Error('was not in sight');
   }
-  async function mustGo(given: unknown) {
-    if (!(await comes(isGone(asWanted(given))))) throw new Error('was still in sight');
+  async function mustGo(given: unknown, timeout?: number) {
+    const hasGone = await comes(isGone(asWanted(given)), undefined, timeout);
+    if (!hasGone) throw new Error('was still in sight');
   }
 
   async function holds({ platform, visible, notVisible }: Condition): Promise<boolean> {
@@ -219,12 +241,12 @@ export function playerOn<Its extends Thing>(phone: Played<Its>) {
 
   const COMMANDS: Readonly<Record<string, (given: unknown) => Promise<void>>> = {
     tapOn,
-    assertVisible: mustCome,
-    assertNotVisible: mustGo,
+    assertVisible: (given) => mustCome(given),
+    assertNotVisible: (given) => mustGo(given),
     async extendedWaitUntil(given) {
-      const { visible, notVisible } = given as Told;
-      if (visible !== undefined) await mustCome(visible);
-      if (notVisible !== undefined) await mustGo(notVisible);
+      const { visible, notVisible, timeout } = given as Told;
+      if (visible !== undefined) await mustCome(visible, timeout);
+      if (notVisible !== undefined) await mustGo(notVisible, timeout);
     },
     async scrollUntilVisible(given) {
       const { element, direction = 'DOWN' } = given as Told;
@@ -252,8 +274,13 @@ export function playerOn<Its extends Thing>(phone: Played<Its>) {
     },
     openLink: (given) => phone.open(String(given)),
     async launchApp(given) {
-      if ((given as Told | null)?.clearState === true) throw new Error('nothing is forgotten here');
-      await phone.launch();
+      const { clearState, permissions } = (given ?? {}) as Told;
+      if (clearState === true) throw new Error('nothing is forgotten here');
+      await phone.launch(mayReadLocation(permissions));
+    },
+    async setLocation(given) {
+      const { latitude, longitude } = given as Readonly<Record<'latitude' | 'longitude', unknown>>;
+      await phone.move(Number(latitude), Number(longitude));
     },
     stopApp: () => phone.stop(),
     takeScreenshot: (given) => phone.picture(String(given)),

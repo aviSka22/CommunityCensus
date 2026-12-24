@@ -13,8 +13,9 @@ import {
   type Family,
 } from '@/services/collection/testing';
 import type { FormDefinition } from '@/services/form-engine';
+import { STATE_ID } from '@/services/location/rule';
 import { openStoreOn, rowsIn } from '@/services/record-store/testing';
-import type { Answers } from '@/services/record-store/types';
+import type { Answers, LocationRule } from '@/services/record-store/types';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import { renderIn, type Cell } from './render';
@@ -28,6 +29,8 @@ interface Opened extends Partial<Cell> {
   readonly phone?: PhoneFolder;
   /** The form in place of version 1. */
   readonly definition?: FormDefinition;
+  /** That of the whole state. It is off where a test is not about the location. */
+  readonly rule?: LocationRule;
 }
 
 export const draw = ({ flow }: App, cell: Partial<Cell> = {}) =>
@@ -45,9 +48,11 @@ export async function openForm({
   isFilled = false,
   phone = new PhoneFolder(),
   definition,
+  rule = 'off',
   ...cell
 }: Opened = {}) {
   const app = await appOn(phone);
+  app.world.rules = new Map([[STATE_ID, rule]]);
   if (definition !== undefined) {
     const { version_no: versionNo } = definition;
     app.world.versions = [{ versionNo, status: 'published', startsAt: null, definition }];
@@ -66,8 +71,12 @@ const FAULTS = {
   full: failing(WRITING, 13),
   broken: failing(WRITING, 10),
   unreadable: failing(/SELECT/, 10),
+  unsearched: failing(/household_key AS other/, 10),
 } as const;
-/** From now on the phone writes nothing more, or reads nothing, or works again. */
+/**
+ * From now on the phone writes nothing more, or reads nothing, or cannot look for a household like
+ * this one, or works again.
+ */
 export function setFault(phone: PhoneFolder, how: keyof typeof FAULTS) {
   phone.fault = FAULTS[how];
 }

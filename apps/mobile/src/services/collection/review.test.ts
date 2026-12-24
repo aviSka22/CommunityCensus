@@ -295,13 +295,13 @@ describe('a soft check', () => {
     await fillUpTo(app, 'members');
     flow.setPeople(16);
     flow.state().persons.forEach(({ id }, at) => answerFor(flow, id, ODD.people[at] ?? {}));
-    const found = softIn(flow.state(), flow.lookups);
+    const found = softIn(flow.state());
     expect([found.passed, found.toAsk.map(({ code }) => code)]).toEqual([[], ALL]);
     await flow.next(found.toAsk);
     await fillUpTo(app, 'respondent');
     flow.answer('respondent', idAt(app, 1));
     await flow.next();
-    expect(softIn(flow.state(), flow.lookups)).toEqual({ passed: found.toAsk, toAsk: [] });
+    expect(softIn(flow.state())).toEqual({ passed: found.toAsk, toAsk: [] });
     await flow.save();
     expect(flow.state().stage).toBe('saved');
     expect((await lastSaved(store)).flags).toEqual(ALL);
@@ -325,16 +325,6 @@ describe('a soft check', () => {
     await flow.save();
     expect(flow.state().stage).toBe('saved');
     expect((await lastSaved(store)).flags).toEqual(['family_over_15', 'same_name_twice']);
-  });
-
-  it('of a mobile number that another household of this phone has goes with its question', async () => {
-    const app = await atReview();
-    const { flow, store, world } = app;
-    world.mobiles.add(String(FAMILY.household['mobile']));
-    await flow.save();
-    expect(softCodes(app)).toEqual(['mobile_on_phone']);
-    await flow.save(flow.state().soft);
-    expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
   });
 });
 

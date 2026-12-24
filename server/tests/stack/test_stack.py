@@ -72,7 +72,7 @@ def test_two_deployments_in_a_row(variant: Callable[[str], str]) -> None:
         assert last_deployment()["result"] == "deployed"
 
 
-def test_the_first_deployment_brought_the_form_and_the_districts_and_no_later_one_adds() -> None:
+def test_the_first_deployment_brought_the_form_and_the_places_and_no_later_one_adds() -> None:
     """Every record names a version of the form, so a server without one would hold them all."""
     in_stack("ops/deploy/deploy", image_in_service())
     with psycopg.connect(from_host()["DATABASE_URL_ADMIN"]) as admin:
@@ -80,6 +80,9 @@ def test_the_first_deployment_brought_the_form_and_the_districts_and_no_later_on
         places = admin.execute(
             "SELECT level, count(*) FROM area WHERE list_id = 'base' GROUP BY 1 ORDER BY 2"
         ).fetchall()
+        rules = admin.execute("""
+            SELECT a.level, r.rule, r.status FROM location_rule r JOIN area a ON a.id = r.area_id
+        """).fetchall()
         told = admin.execute("""
             SELECT count(*) FILTER (WHERE action LIKE 'form.%'),
                 count(*) FILTER (WHERE detail->>'list_id' = 'base')
@@ -87,10 +90,14 @@ def test_the_first_deployment_brought_the_form_and_the_districts_and_no_later_on
         """).fetchone()
     assert loaded == [(1, "published")]
     assert places == [("state", 1), ("district", 31), ("taluk", 240)]
-    assert told == (1, 1)
-    said = run("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry",
-               "forms", "validate", "form-v0001.json")  # fmt: skip
+    assert rules == [("state", "try", "active")]
+    # The form, its first location rule, and the places.
+    assert told == (2, 1)
+    # The files that they came from are in the image, for the commands.
+    forms = ("docker", "exec", "-e", "OPERATOR_ID=synthetic", container("worker"), "entry", "forms")
+    said = run(*forms, "validate", "form-v0001.json")
     assert said.startswith("This is loaded. Version 1 is published")
+    assert run(*forms, "location-rules", "check").startswith("This can be applied.")
 
 
 def test_a_failing_migration_replaces_nothing(variant: Callable[[str], str]) -> None:

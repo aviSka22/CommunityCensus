@@ -6,7 +6,15 @@
 import type { Place } from '@/services/record-store/types';
 
 import { asPattern, begin, type Setting, type Texts } from './enrol.ts';
-import { agree, flow, levelsOf, upToReview, type Flow, type Household } from './household.ts';
+import {
+  agree,
+  flow,
+  levelsOf,
+  toMembers,
+  upToReview,
+  type Flow,
+  type Household,
+} from './household.ts';
 
 /** Bilivadi, a village of the made-up list. It has not even its district with the twenty families. */
 export const ELSEWHERE: Place = {
@@ -48,7 +56,7 @@ export function placeStep(
     pick('taluk', other.TALUK),
     stopped('village'),
     flow('place-change', other),
-    ...upToReview(second),
+    ...upToReview(second, undefined, toMembers),
 
     flow('review-change', { CODE: 'place', PAGE: 'place' }),
     pick('district', last.DISTRICT),

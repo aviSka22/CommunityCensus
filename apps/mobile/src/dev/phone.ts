@@ -3,6 +3,7 @@ import { ServerError } from '@/network/errors';
 import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
+import { FakeLocation } from '@/services/location/testing';
 import type { FakePlaces } from '@/services/places/testing';
 import type { FakeServer } from '@/services/sync/testing';
 import { createFirstRun } from '@/storage/first-run';
@@ -28,6 +29,8 @@ export class Phone {
   census: Pick<FakeServer, 'fetch'> | null = null;
   /** What knows the form, and what the places. Without one there is no network for it. */
   readonly reference: { forms?: Pick<FakeForms, 'fetch'>; places?: Pick<FakePlaces, 'fetch'> } = {};
+  /** What says where it is. The member was asked for it already, unless a test says otherwise. */
+  readonly location = new FakeLocation();
   /** Of the app that was started last. */
   server = {} as Client;
   #ids = 0;

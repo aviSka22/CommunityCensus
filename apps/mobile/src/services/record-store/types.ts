@@ -23,24 +23,55 @@ export interface Place {
   readonly village_id: string;
 }
 
+/** Where a phone was, in whole microdegrees, and how far off that may be, in whole metres. */
+export interface Reading {
+  readonly lat_ud: number;
+  readonly lon_ud: number;
+  readonly accuracy_m: number;
+  readonly at: string;
+}
+
+/** What a collector says where the district wants a reading and there is none. */
+export type WhyNone = 'no_signal_indoors' | 'permission_refused' | 'entered_later';
+
 export type Location =
-  | {
-      readonly lat_ud: number;
-      readonly lon_ud: number;
-      readonly accuracy_m: number;
-      readonly at: string;
-    }
-  | {
-      readonly reason:
-        | 'rule_off'
-        | 'no_reading'
-        | 'no_signal_indoors'
-        | 'permission_refused'
-        | 'entered_later'
-        | 'met_elsewhere';
-    };
+  Reading | { readonly reason: 'rule_off' | 'no_reading' | 'met_elsewhere' | WhyNone };
+
+/** Whether a phone looks for its location while a form is open (master plan Part 7, D13). */
+export type LocationRule = 'off' | 'try' | 'required';
+
+/**
+ * How the looking stands for a household that is met at its home. A family that is met somewhere
+ * else has none (PA-39).
+ */
+export interface DraftLocation {
+  /** That of its district when the place was confirmed, whatever the server has said since. */
+  readonly rule: LocationRule;
+  /** The best one so far. */
+  readonly reading: Reading | null;
+  readonly state: 'trying' | 'found' | 'none' | 'refused';
+  /** The collector was asked, under `required`. */
+  readonly why?: WhyNone;
+}
 
 export type YesOrNo = 'yes' | 'no';
+
+/**
+ * What the server said when it was asked whether a family with this number is counted already: no,
+ * or yes with the taluk and the day in India on which that was (master plan Part 7).
+ */
+export interface OnlineCheck {
+  readonly mobile: string;
+  readonly counted: boolean;
+  /** Its names are null where the server does not know them. */
+  readonly taluk: {
+    readonly id: string;
+    readonly names: { readonly kn: string; readonly en: string } | null;
+  } | null;
+  readonly date: string | null;
+  /** The day in India on which it was asked. Another day may have another answer. */
+  readonly day: string;
+}
 
 /** What one revision of a household says: byte format 1, before it is written down. */
 export interface RecordContent {
@@ -97,12 +128,16 @@ export interface Draft extends DraftContent {
   /** The page of the position. */
   readonly step: string;
   readonly place: Place | null;
+  /** Null until the phone was to look, and for a family that is met somewhere else. */
+  readonly location: DraftLocation | null;
+  /** The last answer of the server about a number of this household, or null while there is none. */
+  readonly onlineCheck: OnlineCheck | null;
   /** The answer to the first question of all, "Where are you meeting this family?" (PA-39). */
   readonly atHome: YesOrNo | null;
   /** The time of the first answer to the notice. */
   readonly consentAt: string | null;
   readonly createdAt: string;
-  /** When something was last written in it. `isOld` counts from here. */
+  /** When something was last given in it, and not found by the phone. `isOld` counts from here. */
   readonly updatedAt: string;
 }
 
@@ -155,6 +190,21 @@ export type VerifiedReceipt = Receipt & { readonly [passed]: true };
 /** What Save gives back: the same however often it is asked. */
 export interface Saved extends Revision {
   readonly reference: string;
+}
+
+/** Another household of this member on this phone, that may be the same family (S15). */
+export interface Match {
+  readonly recordId: string;
+  readonly kind: 'draft' | 'record';
+  /** `mobile` also where the name of the head is the same. */
+  readonly because: 'mobile' | 'name';
+  readonly headName: string | null;
+  readonly mobile: string | null;
+  readonly villageId: string | null;
+  /** Null for a draft. */
+  readonly reference: string | null;
+  /** When it was saved last, or begun. */
+  readonly savedAt: string;
 }
 
 /** What a list shows of a saved household without reading its bytes. */

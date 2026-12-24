@@ -1,9 +1,10 @@
-import { normaliseForSave } from '@/services/text/normalise';
+import { familyKeyOf } from '@/services/duplicates/household-key';
 import type { Transaction } from '@/storage/database';
 import type { Sha256 } from '@/storage/ports';
 
 import { draftIn, eraseDraft } from './draft-rows';
 import { hashOf } from './hash';
+import { keyRecord } from './household-keys';
 import { move } from './moves';
 import { readStatus, writeStatus } from './phone-status';
 import { nextCount, referenceOf } from './reference';
@@ -87,7 +88,8 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
       at_home: final.atHome,
     });
     const hash = await hashOf(sha256, bytes);
-    const { head_name: headName, sub_community: subCommunity } = final.answers;
+    const { sub_community: subCommunity } = final.answers;
+    const key = familyKeyOf({ answers: final.answers, persons: [] });
 
     await transaction.run(
       `INSERT INTO record (id, reference, state, latest_rev, form_version, head_name, village_id,
@@ -97,7 +99,7 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
       state,
       rev,
       formVersion,
-      typeof headName === 'string' ? normaliseForSave(headName) : null,
+      key.headName,
       place.village_id,
       savedAt,
       savedAt,
@@ -112,6 +114,8 @@ export function createSaving(tools: StoreTools, parts: SavingParts): Saving {
       formVersion,
       savedAt,
     );
+    const household = { recordId, villageId: place.village_id, savedAt };
+    await keyRecord(transaction, member.structure, household, key);
     await eraseDraft(transaction, recordId);
     await writeStatus(transaction, 'ref_counter', String(count));
     await writeStatus(transaction, 'last_place', JSON.stringify(place));

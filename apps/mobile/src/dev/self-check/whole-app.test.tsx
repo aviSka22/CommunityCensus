@@ -164,17 +164,19 @@ it.each([
     await openCheck(link);
     const isDriven = link.includes('do=');
     if (!isDriven) await press('do-measure-form');
-    const steps = ['meeting', 'consent', 'place', 'household', 'members', 'respondent', 'review'];
-    // Saved goes away as soon as it was timed.
-    const one = [...steps.map((page) => `step-${page}`), 'home'];
-    const inSight = () => one.find((page) => screen.queryByTestId(page) !== null);
+    const before = ['meeting', 'consent', 'place', 'household'].map((page) => `step-${page}`);
+    const after = ['members', 'respondent', 'review'].map((page) => `step-${page}`);
+    // Saved goes away as soon as it was timed. The same family is on the phone from then on.
+    const first = [...before, ...after, 'home'];
+    const again = [...before, 'possible-duplicate', ...after, 'home'];
+    const inSight = () => again.find((page) => screen.queryByTestId(page) !== null);
     const drawn: string[] = [];
     while (screen.queryByTestId('check-receipts-verify') === null || drawn.length === 0) {
       await rest();
       const page = inSight();
       if (page !== undefined && page !== drawn.at(-1)) drawn.push(page);
     }
-    expect(drawn).toEqual(Array.from({ length: 10 }, () => one).flat());
+    expect(drawn).toEqual([first, ...Array.from({ length: 9 }, () => again)].flat());
 
     const { add_household: added, step, save } = running.collection.timing.taken();
     expect([added.length, step.length, save.length]).toEqual([10, 60, 10]);

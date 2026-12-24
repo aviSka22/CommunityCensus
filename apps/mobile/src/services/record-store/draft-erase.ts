@@ -2,6 +2,7 @@ import type { Transaction } from '@/storage/database';
 
 import { countDeclined, tallyIn } from './declined-tally';
 import { draftIn, eraseEveryWord, WITH_POSITION } from './draft-rows';
+import { eraseKey } from './household-keys';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
 import type { Declined, Draft } from './types';
@@ -50,6 +51,12 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
     return draft;
   }
 
+  /** What the family said, and its name and number among those that others are compared with. */
+  async function eraseIn(transaction: Transaction, draftId: string): Promise<void> {
+    await eraseEveryWord(transaction, draftId);
+    await eraseKey(transaction, member.structure, draftId);
+  }
+
   /** `work` says whether it removed a draft. Then no word of it is left in any file either. */
   async function erasing(work: (transaction: Transaction) => Promise<boolean>): Promise<void> {
     if (!(await write(work))) return;
@@ -63,14 +70,14 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
         if (canCount) await countDeclined(transaction, villageId, now());
-        await eraseEveryWord(transaction, draftId);
+        await eraseIn(transaction, draftId);
         return true;
       }),
     declinedTally: async () => (canCount ? tallyIn(member.database) : []),
     discardDraft: (draftId) =>
       erasing(async (transaction) => {
         if ((await unsavedIn(transaction, draftId)) === null) return false;
-        await eraseEveryWord(transaction, draftId);
+        await eraseIn(transaction, draftId);
         return true;
       }),
     async eraseEmptyDraft(draftId) {
@@ -79,7 +86,7 @@ export function createErasing({ member, now, write, tell }: StoreTools): Erasing
         const draft = await draftIn(transaction, draftId);
         isGone = draft === null || isUntouched(draft);
         if (draft === null || !isGone) return false;
-        await eraseEveryWord(transaction, draftId);
+        await eraseIn(transaction, draftId);
         return true;
       });
       return isGone;

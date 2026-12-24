@@ -79,6 +79,7 @@ _ACTIONS = (
     Action("device.bound"),
     Action("device.credential_issued"),
     Action("device.replaced"),
+    Action("form.location_rule_changed", {"rule": Kind.CODE, "hash": Kind.PUBLIC_HASH}),
     Action("form.test_group_changed", {"in_group": Kind.FLAG}),
     Action(
         "form.version_loaded",
@@ -86,6 +87,9 @@ _ACTIONS = (
     ),
     Action("form.version_published", {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH}),
     Action("form.version_withdrawn", {"version": Kind.NUMBER, "hash": Kind.PUBLIC_HASH}),
+    Action("household.already_counted_checked", {"counted": Kind.FLAG}),
+    # Never the number, nor its hash: the reason says what was wrong.
+    Action("household.already_counted_refused"),
     Action("member.created"),
     Action("ops.used", {"command": Kind.CODE}),
     Action("otp.failed", {"number": Kind.KEYED_HASH}),

@@ -433,13 +433,13 @@ describe('figures and records', () => {
             id: 'a',
             question: 'gallery.name',
             answers: [{ text: 'x' }, { text: 'y' }],
-            same: false,
+            differs: [0, 1],
           },
           {
             id: 'b',
             question: 'glossary.village',
             answers: [{ text: 'z' }, { text: 'z' }],
-            same: true,
+            differs: [],
           },
         ]}
       />,
@@ -447,6 +447,34 @@ describe('figures and records', () => {
     for (const side of ['record-1', 'record-2']) {
       expect(within(screen.getByTestId(side)).getAllByText('Different')).toHaveLength(1);
     }
+  });
+
+  it('several records stand one above the other, and a record can be without a line', async () => {
+    await renderIn(
+      {},
+      <RecordComparison
+        titles={[{ text: 'one' }, { text: 'two' }, { text: 'three' }]}
+        lines={[
+          {
+            ...{ id: 'a', question: 'gallery.name', differs: [2] },
+            answers: [{ text: 'x' }, { text: 'x' }, { text: 'y' }],
+          },
+          {
+            ...{ id: 'b', question: 'glossary.village', differs: [] },
+            answers: [null, { text: 'z' }, { text: 'z' }],
+          },
+        ]}
+      />,
+    );
+    const wordsOf = (record: number) =>
+      within(screen.getByTestId(`record-${record}`))
+        .getAllByText(/./)
+        .map(({ children }) => children[0]);
+    expect([1, 2, 3].map(wordsOf)).toEqual([
+      ['one', 'Name', 'x'],
+      ['two', 'Name', 'x', 'Village', 'z'],
+      ['three', 'Name', 'y', 'Different', 'Village', 'z'],
+    ]);
   });
 
   it('initials are whole written letters in every script', () => {

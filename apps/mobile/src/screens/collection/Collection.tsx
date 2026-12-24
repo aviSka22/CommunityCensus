@@ -1,6 +1,7 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, type ComponentType } from 'react';
 
+import { WhyLocationView } from '@/screens/entry/WhyLocation';
 import { useCollection, useFlow, type CollectionState, type Page } from '@/services/collection';
 import { useOffline } from '@/services/network-state';
 
@@ -12,11 +13,18 @@ import { useAddHousehold } from './LowSpace';
 import { MeetingView } from './Meeting';
 import { MembersView } from './Members';
 import { PlaceView } from './Place';
+import { PossibleDuplicateView } from './PossibleDuplicate';
 import { RespondentView } from './Respondent';
 import { ReviewView } from './Review';
 import { SavedView } from './Saved';
 import type { StepProps } from './StepPage';
 
+/** What stands in place of a page of the form. */
+const BESIDE = {
+  choose: DraftsView,
+  declining: DeclinedView,
+  duplicate: PossibleDuplicateView,
+} as const;
 const VIEW: Readonly<Record<Page, ComponentType<StepProps>>> = {
   meeting: MeetingView,
   consent: ConsentView,
@@ -53,6 +61,9 @@ export function CollectionScreen() {
   }, [stage, page, flow]);
 
   if (stage === 'closed') return null;
+  if (stage === 'explaining') {
+    return <WhyLocationView onContinue={() => void flow.askLocation()} />;
+  }
   if (saved !== null) {
     return (
       <>
@@ -61,6 +72,6 @@ export function CollectionScreen() {
       </>
     );
   }
-  const View = stage === 'choose' ? DraftsView : stage === 'declining' ? DeclinedView : VIEW[page];
+  const View = stage in BESIDE ? BESIDE[stage as keyof typeof BESIDE] : VIEW[page];
   return <View form={form} flow={flow} offline={offline} />;
 }

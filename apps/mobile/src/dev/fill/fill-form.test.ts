@@ -86,6 +86,22 @@ describe('the form that is filled for the flows', () => {
     expect(await again(4)).toBe('other');
   });
 
+  it('can be saved after a restart, also where the same family is on the phone', async () => {
+    const phone = new PhoneFolder();
+    const fill = async () => {
+      const { store, flow, places } = await appWithVillages(phone);
+      return { store, flow, filled: await fillForm(flow, places, givenHousehold(4)) };
+    };
+    const first = await fill();
+    await first.flow.save();
+    expect((await fill()).filled).toBe('filled');
+    const { store, flow, filled } = await fill();
+    expect(filled).toBe('kept');
+    await flow.save();
+    expect(flow.state().stage).toBe('saved');
+    expect((await lastSaved(store)).flags).toEqual(['mobile_on_phone']);
+  });
+
   it('takes a family of five, and saves what each of them answered', async () => {
     const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
     expect(await fillForm(form, places, family('family-of-five'))).toBe('filled');
@@ -96,6 +112,25 @@ describe('the form that is filled for the flows', () => {
     expect(answers).toMatchObject({ ...five.answers, respondent: persons[0]?.id });
     expect(persons.map((one) => one.answers)).toMatchObject(five.people);
     expect(givenFamily('no-such-family')).toBeNull();
+  });
+
+  it('goes past the page that says why the app asks for the location', async () => {
+    const { flow: form, places, phoneLocation, world } = await appWithVillages(new PhoneFolder());
+    world.rules = new Map();
+    phoneLocation.isAsked = false;
+    expect(await fillForm(form, places, givenHousehold(0))).toBe('filled');
+    expect(phoneLocation.wanted[0]).toBe('ask');
+  });
+
+  it('stops at Household, where Next is still to be pressed', async () => {
+    const { store, flow: form, places } = await appWithVillages(new PhoneFolder());
+    await fillForm(form, places, givenHousehold(0));
+    await form.save();
+    expect(await fillForm(form, places, givenHousehold(0), { until: 'household' })).toBe('filled');
+    expect(form.state()).toMatchObject({ stage: 'form', page: 'household', soft: [] });
+    await form.next();
+    expect(form.state().stage).toBe('duplicate');
+    expect(await store.countWaiting()).toBe(1);
   });
 
   it('stops at the cards, with everybody on them', async () => {

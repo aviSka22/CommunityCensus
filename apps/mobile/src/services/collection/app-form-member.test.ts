@@ -28,13 +28,19 @@ jest.mock('@/storage/expo', () => ({
   expoFiles: { freeBytes: () => 1_000_000_000 },
   expoRandom: jest.requireActual<typeof import('@/storage/node')>('@/storage/node').nodeRandom,
 }));
+jest.mock('@/services/location/platform', () => {
+  const { FakeLocation } = jest.requireActual<typeof import('@/services/location/testing')>(
+    '@/services/location/testing',
+  );
+  return { phoneLocation: new FakeLocation() };
+});
 const held = {
   versionNo: 1,
   status: 'published' as const,
   startsAt: '2027-01-01T00:00:00Z',
   definition: VERSION_1,
 };
-const mockForms = { versions: () => [held], get: () => held };
+const mockForms = { versions: () => [held], get: () => held, locationRules: () => new Map() };
 const { signIn } = jest.requireMock<{ signIn: (store: RecordStore) => void }>(
   '@/services/local-store',
 );

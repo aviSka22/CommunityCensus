@@ -1,0 +1,35 @@
+# location-required: the district of FAMILY wants the location, and the phone does not know where it
+# is. Save asks why, with no reason chosen yet, while the phone would go on looking for a minute.
+# One tap on a reason saves the household, and its bytes are marked.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: at-review.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: Looking
+- tapOn:
+    id: 'save'
+- extendedWaitUntil:
+    visible:
+      id: 'choice-no_signal_indoors'
+    timeout: 10000
+- assertVisible:
+    id: 'choice-permission_refused'
+- assertVisible:
+    id: 'choice-entered_later'
+- assertNotVisible:
+    id: 'choice-.*'
+    selected: true
+- takeScreenshot: 'location-required'
+- tapOn:
+    id: 'choice-no_signal_indoors'
+- runFlow:
+    file: ../form/saved.yaml
+    env:
+      COUNT: ${COUNT}
+- runFlow:
+    file: says.yaml
+    env:
+      LOCATION: no_signal_indoors
+      FLAGS: location_missing

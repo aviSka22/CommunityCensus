@@ -6,6 +6,7 @@
 | `format-1.schema.json` | What such a file holds. A JSON Schema of draft 2020-12. |
 | `core-codes-v1.json` | The question and option codes that a record can hold for master plan Part 7 (S06) |
 | `legal-review.json` | The consent notices that the lawyer has passed: the number of each, and the hash of the wording that he read |
+| `location-rules.json` | Whether phones look for their location while a form is open: the state's rule, and each district's that has its own |
 
 **A form file that was loaded anywhere never changes.** Phones and servers hold its exact text and check it by its SHA-256 hash. A change to the form is the next file, whatever its size.
 
@@ -25,6 +26,28 @@
 10. **If it is faulty**: `withdraw 2`, and the corrected form is version 3. Records that were made on version 2 are taken for ever.
 
 Live takes a version only as withdrawn (`load … --withdrawn`) while it holds a placeholder, a notice without both marks or a wording without its mark. Version 1 comes with the first deployment by itself, on live in the same way.
+
+## The location rule
+
+The committee decides which districts want another rule than the state (D13). Unlike a form file, `location-rules.json` is changed in place.
+
+1. **Write** the change, and **check** it: `tools/ops/forms location-rules check` names each fault. It needs no database.
+2. **Commit** it. It reaches a server inside the image that is built from the commit.
+3. **Apply** it on each server: `location-rules apply`. Only a place whose rule changed gets a new one, with one entry in the audit trail. Phones hear of it the next time the app is opened, and need no new app.
+
+| Part of the file | Meaning |
+| --- | --- |
+| `format` | 1 |
+| `state` | The rule of every place in a district that has none of its own. A new server begins with `try` (`load-base`). |
+| `districts` | Each with `area_id` and `name_en`, as [the places](../places/README.md) have them, and its `rule`. A district that leaves the file follows the state from then on. |
+
+| Rule | While a form is open |
+| --- | --- |
+| `off` | The phone does not look for its location |
+| `try` | It looks for up to a minute. When it finds nothing, nobody is asked. |
+| `required` | The same, but without a reading the collector says why, and the record is marked |
+
+No rule ever keeps a household from being saved.
 
 ## Form format 1
 

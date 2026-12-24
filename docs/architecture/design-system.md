@@ -56,7 +56,7 @@ Each has a stated purpose, works in both languages, both themes and every text s
 | Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time |
-| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (two records one above the other, differences marked) |
+| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (records one above the other, differences marked) |
 | People | Photo or initials |
 | Map | District and taluk shapes, legend with patterns |
 
@@ -69,7 +69,7 @@ Side-by-side comparison is not used: two columns of Kannada at the largest text 
 | Loading | A shape of the content, never a blank screen. A message after 5 seconds. |
 | Empty | One sentence on what will appear here and the button that fills it |
 | Offline | A quiet strip: "No network. You can keep adding families." Collection is never blocked. The strip scrolls away with the page, because at 200 percent it is as high as the page of a small phone. When the network goes it is seen at once, also on a page that is scrolled down. |
-| Error | What went wrong in plain words, what was kept safe, and one button to try again |
+| Error | What went wrong in plain words, what was kept safe, and one button: to try again, or to go on where nothing waits for it |
 | Success | A clear tick, the household reference, and the next action |
 
 ## 6. Record states in the member's words
@@ -103,7 +103,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 - Changing an answer from Review returns to Review.
 - A double tap on Save makes one record. The second tap of a double tap never presses, answers or opens what has come in place of the first (engineering default, S07). Within 400 milliseconds of a tap a button takes none on the same spot; a row that answers or opens something takes none anywhere, because the page has moved on to the next question. Next still counts right after an answer. Rows to tick take one tap after another, however fast, but not one that comes right after an answer to the question before them (S11). The Saved screen says thank you and shows the member's own count of households (PA-39).
 - Leaving a form never asks a question, because the draft is already saved. Nothing times out while a form is open.
-- The step header says "Step 2 of 5".
+- The step header says "Step 2 of 5". From the Place page on a line of its own under the title says in one word how it stands with the location, and opens the sheet that says more. Nothing on the page moves when the word changes (S15).
 
 ## 8. Navigation
 

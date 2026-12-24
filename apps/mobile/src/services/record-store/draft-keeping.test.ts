@@ -50,6 +50,11 @@ const OTHERS: Readonly<Record<string, Call>> = {
     store.updateDraft(draftId, () => ({ answers: {}, persons: [] })),
   putAnswer: (store, { draftId }) => store.putAnswer(draftId, null, 'consent_count', 'no'),
   putPlace: (store, { draftId }) => store.putPlace(draftId, PLACE),
+  putLocation: (store, { draftId }) => store.putLocation(draftId, null),
+  putOnlineCheck: (store, { draftId }) => {
+    const said = { mobile: '0123456789', counted: false, taluk: null, date: null };
+    return store.putOnlineCheck(draftId, { ...said, day: '2027-03-08' });
+  },
   putProgress: (store, { draftId }) => store.putProgress(draftId, { step: 'meeting' }),
   addPerson: (store, { draftId }) => store.addPerson(draftId),
   removePerson: (store, { draftId, person }) => store.removePerson(draftId, person),
@@ -64,6 +69,9 @@ const OTHERS: Readonly<Record<string, Call>> = {
   verifyAllHashes: (store) => store.verifyAllHashes(),
   lastPlace: (store) => store.lastPlace(),
   lastSubCommunity: (store) => store.lastSubCommunity(),
+  onlineStopDay: (store) => store.onlineStopDay(),
+  stopOnlineChecks: (store) => store.stopOnlineChecks('2027-03-08'),
+  phoneMatches: async (store, { draftId }) => store.phoneMatches((await store.getDraft(draftId))!),
   subscribe: (store) => store.subscribe(() => undefined)(),
   'sending.pick': (store) => store.sending.pick(20),
   'sending.known': (store, { saved }) => store.sending.known(saved.recordId),

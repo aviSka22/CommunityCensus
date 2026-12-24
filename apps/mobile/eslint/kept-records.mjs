@@ -8,12 +8,17 @@
  * The list of places holds no record: it is a file of its own, and the server has all of it (S14).
  * One file changes it, and may take away what the search reads and what it has put aside. A place
  * itself is never taken away there either, because a record may hold it.
+ *
+ * What households are compared by only repeats what they say, and one file keeps it (S15). Whether a
+ * district wants the location is the server's to say, and one file keeps what it said (S15).
  */
 const KEPT = 'A saved record is never removed, replaced or changed: write a new row.';
 const DRAFT = 'A draft goes only by the ways out in draft-erase.ts, and by Save.';
 
 const ERASES_DRAFTS = 'src/services/record-store/draft-rows.ts';
 const CHANGES_PLACES = 'src/services/places/update.ts';
+const KEEPS_KEYS = 'src/services/record-store/household-keys.ts';
+const KEEPS_RULES = 'src/services/form-engine/definitions/store.ts';
 
 const DELETE = String.raw`/\bDELETE\s+FROM\b(?!\s+draft\b)/i`;
 const REPLACE = String.raw`/\b(OR\s+REPLACE|REPLACE\s+INTO)\b/i`;
@@ -37,13 +42,17 @@ const exceptOfPlaces = [
   // Any other form of it, such as UPDATE OR REPLACE.
   String.raw`/\bOR\s+REPLACE\b(?!\s+INTO\b)/i`,
 ].flatMap((pattern) => refusing(pattern, KEPT));
+const exceptOf = (table) =>
+  [...REFUSED, String.raw`/\bDELETE\s+FROM\b(?!\s+${table}\b)/i`, REPLACE].flatMap((pattern) =>
+    refusing(pattern, KEPT),
+  );
 const elsewhere = refusing(String.raw`/\bDELETE\s+FROM\s+draft\b/i`, DRAFT);
 
 export default [
   {
     name: 'communitycensus/kept-records',
     files: ['src/**/*.ts'],
-    ignores: ['**/*.test.ts', ERASES_DRAFTS, CHANGES_PLACES],
+    ignores: ['**/*.test.ts', ERASES_DRAFTS, CHANGES_PLACES, KEEPS_KEYS, KEEPS_RULES],
     rules: { 'no-restricted-syntax': ['error', ...always, ...elsewhere] },
   },
   {
@@ -55,5 +64,15 @@ export default [
     name: 'communitycensus/kept-records/places',
     files: [CHANGES_PLACES],
     rules: { 'no-restricted-syntax': ['error', ...exceptOfPlaces] },
+  },
+  {
+    name: 'communitycensus/kept-records/household-keys',
+    files: [KEEPS_KEYS],
+    rules: { 'no-restricted-syntax': ['error', ...exceptOf('household_key')] },
+  },
+  {
+    name: 'communitycensus/kept-records/location-rules',
+    files: [KEEPS_RULES],
+    rules: { 'no-restricted-syntax': ['error', ...exceptOf('location_rule')] },
   },
 ];

@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/households/already-counted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Already Counted
+         * @description Whether a family with this number is counted already: yes or no, a taluk and a date.
+         */
+        post: operations["already_counted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reference/forms": {
         parameters: {
             query?: never;
@@ -53,7 +73,7 @@ export interface paths {
         };
         /**
          * Form Versions
-         * @description The form versions that changed after a marker, so that a phone asks for no more than that.
+         * @description The form versions and location rules that changed after a marker.
          */
         get: operations["form_versions"];
         put?: never;
@@ -202,6 +222,40 @@ export interface components {
             server_time: string;
         };
         /**
+         * CountedAlready
+         * @description There is such a household. Of the earliest, and nothing more than this.
+         */
+        CountedAlready: {
+            /**
+             * Checks Left
+             * @description Questions that this member still has today
+             */
+            checks_left: number;
+            /**
+             * Counted
+             * @constant
+             */
+            counted: true;
+            /**
+             * Date
+             * Format: date
+             * @description The day in India on which it was collected
+             */
+            date: string;
+            /**
+             * Taluk Id
+             * Format: uuid
+             */
+            taluk_id: string;
+            /** Taluk Name En */
+            taluk_name_en: string | null;
+            /**
+             * Taluk Name Kn
+             * @description Empty when this server does not know the taluk
+             */
+            taluk_name_kn: string | null;
+        };
+        /**
          * ErrorBody
          * @description What went wrong.
          */
@@ -210,6 +264,7 @@ export interface components {
              * Code
              * @description A code from the error catalogue. New codes are added over time.
              * @example bad_marker
+             * @example bad_number
              * @example code_exhausted
              * @example code_expired
              * @example code_used
@@ -217,6 +272,7 @@ export interface components {
              * @example frozen
              * @example internal_error
              * @example invalid_request
+             * @example limit_reached
              * @example list_mismatch
              * @example member_switched_off
              * @example method_not_allowed
@@ -297,11 +353,13 @@ export interface components {
         };
         /**
          * FormChanges
-         * @description The versions that changed, in the order of their changes, each once.
+         * @description What changed, in the order of the changes, each once.
          */
         FormChanges: {
             /** Has More */
             has_more: boolean;
+            /** Location Rules */
+            location_rules: components["schemas"]["LocationRule"][];
             /**
              * Marker
              * @description Send it as `since` once this page is stored
@@ -357,8 +415,60 @@ export interface components {
              */
             status: "ok";
         };
+        /**
+         * LocationRule
+         * @description Whether phones look for their location while a form is open, as it stands now.
+         */
+        LocationRule: {
+            /**
+             * Area Id
+             * Format: uuid
+             * @description A district, or the state: its rule is that of every district without one
+             */
+            area_id: string;
+            /** Change Seq */
+            change_seq: number;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "off" | "try" | "required";
+        };
         /** @description Ten digits, without the country code */
         Mobile: string;
+        /**
+         * NotCounted
+         * @description No household has this number, as far as this server knows.
+         */
+        NotCounted: {
+            /**
+             * Checks Left
+             * @description Questions that this member still has today
+             */
+            checks_left: number;
+            /**
+             * Counted
+             * @constant
+             */
+            counted: false;
+        };
+        /**
+         * NumberQuestion
+         * @description The number that a family gave, before the family is entered.
+         */
+        NumberQuestion: {
+            /**
+             * Check Id
+             * Format: uuid
+             * @description Made by the phone for this one question. Sent again with the same number, it is the same question and is not counted again
+             */
+            check_id: string;
+            /**
+             * Mobile
+             * @description Ten digits, without the country code
+             */
+            mobile: string;
+        };
         /**
          * OtpRequest
          * @description Ask for a code.
@@ -806,6 +916,111 @@ export interface operations {
                 };
             };
             /** @description Not ready */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    already_counted: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the app */
+                "X-App-Version"?: string | null;
+                /** @description Build number of the app */
+                "X-App-Build"?: string | null;
+                /** @description android or ios */
+                "X-Platform"?: string | null;
+                /** @description Version of the phone's system */
+                "X-OS-Version"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedAlready"] | components["schemas"]["NotCounted"];
+                };
+            };
+            /** @description The number does not have ten digits */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This caller may not do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The ID was sent with another number */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is not correct */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The member has no question left today */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server failed */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The database is out of reach */
             503: {
                 headers: {
                     [name: string]: unknown;

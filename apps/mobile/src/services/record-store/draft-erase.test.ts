@@ -51,6 +51,9 @@ async function phoneOfThree() {
   // What was typed first stands in the log long after it was typed over.
   await store.putAnswer(draftId, null, 'head_name', 'ತಪ್ಪಾದ ಹೆಸರು');
   await store.putProgress(draftId, { atHome: 'yes', consentAt: '2027-03-08T05:40:12Z' });
+  const at = '2027-03-08T05:46:03Z';
+  const reading = { lat_ud: 10_000_001, lon_ud: 70_000_001, accuracy_m: 34, at };
+  await store.putLocation(draftId, { rule: 'try', reading, state: 'trying' });
   const draft = await store.getDraft(draftId);
   const rest = await restOf(member, draftId);
   const said = JSON.stringify(rest);
@@ -58,6 +61,7 @@ async function phoneOfThree() {
     draftId,
     household!.mobile,
     'ತಪ್ಪಾದ ಹೆಸರು',
+    ...['10000001', '70000001'],
     ...household!.members.map(({ name_kn: name }) => name),
     ...(draft?.persons ?? []).map(({ id }) => id),
   ].filter((word) => !said.includes(word));

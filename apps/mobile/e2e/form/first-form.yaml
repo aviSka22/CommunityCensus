@@ -1,0 +1,43 @@
+# On a phone where no form was opened yet, the app says first why it asks for the location. Every
+# later form opens at once, so the flows that come next need not look for that page. Maestro has
+# allowed the location when it started the app: the system asks nothing. Ends at Home.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+# The first tap after Maestro has started sometimes does not reach an iPhone. This one opens nothing:
+# it falls on what Home says of the households, or of there being none.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: 'home-count|state-empty'
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'why-location|step-meeting|drafts'
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: 'why-location'
+    commands:
+      - takeScreenshot: 'why-location'
+      - tapOn:
+          id: 'why-location-continue'
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting|drafts'
+    timeout: 10000
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000

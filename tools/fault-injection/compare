@@ -60,12 +60,14 @@ _HOLD_LEDGER = text("SELECT 1 FROM ledger_head WHERE id = 1 FOR UPDATE")
 _STORED_SO_FAR = text("SELECT count(*) FROM submission WHERE device_id = :device_id")
 _LONGEST_WAIT_SECONDS = 10
 # A record that the server took twice would stand twice in one of the last three. What the register
-# holds of the consent is in the record's own words.
+# holds of the consent and the location is in the record's own words and whole numbers.
 _STORED = text("""
     SELECT s.record_id, s.rev AS stored_rev, encode(sha256(s.payload), 'hex') AS bytes_hash,
         s.payload, CAST(h.collected_by AS text) AS member_id, h.consent_at,
         h.consent_notice_version, h.consent_contact,
         CAST(h.respondent_person_id AS text) AS respondent,
+        round(ST_Y(h.location) * 1000000) AS lat_ud, round(ST_X(h.location) * 1000000) AS lon_ud,
+        h.location_accuracy, h.location_at, h.location_reason, h.flags,
         r.rev, r.payload_hash, r.ledger_no, r.ledger_epoch, r.server_time, r.key_id, r.signature,
         r.answer, r.hold_reason,
         (SELECT count(*) FROM receipt_log l WHERE l.record_id = s.record_id) AS receipts,
@@ -187,16 +189,26 @@ def _wrong_in_the_register(row: Row[Any]) -> list[str]:
 
 
 def _in_the_bytes(payload: bytes) -> Json:
-    """The member who asked, and the consent record (S13)."""
+    """Who asked, the consent record (S13), and where the family was met or why not (S15)."""
     said = json.loads(payload)
-    consent, answers = said["consent"], said["answers"]
+    consent, answers, location = said["consent"], said["answers"], said["location"]
     return {
         "member_id": said["member_id"],
-        "consent_at": datetime.fromisoformat(consent["at"]),
+        "consent_at": _moment(consent["at"]),
         "consent_notice_version": consent["notice_version"],
         "consent_contact": {"yes": True, "no": False}.get(answers.get("consent_contact")),
         "respondent": answers.get("respondent"),
+        "lat_ud": location.get("lat_ud"),
+        "lon_ud": location.get("lon_ud"),
+        "location_accuracy": location.get("accuracy_m"),
+        "location_at": _moment(location.get("at")),
+        "location_reason": location.get("reason"),
+        "flags": said["flags"],
     }
+
+
+def _moment(written: str | None) -> datetime | None:
+    return None if written is None else datetime.fromisoformat(written)
 
 
 def household(engine: Engine, record_id: str) -> Json:

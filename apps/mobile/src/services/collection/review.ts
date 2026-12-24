@@ -5,11 +5,13 @@ import {
   type SoftProblem,
 } from '@/services/form-engine';
 import { RecordStoreError } from '@/services/record-store/trouble';
-import type { FinalAnswers } from '@/services/record-store/types';
+import type { FinalAnswers, WhyNone } from '@/services/record-store/types';
 
 import { isEmpty } from './acts';
 import { askedOn, isRefused, missing, problemsOn, softIn } from './checks';
 import { isFull, keyOf, type Desk } from './desk';
+import type { Duplicates } from './duplicates';
+import type { Locating } from './locating';
 import { PAGES, type Page } from './pages';
 import { notePlace } from './place';
 import type { Collection, CollectionRecords, CollectionState, QuestionAt } from './types';
@@ -38,9 +40,14 @@ const isConsentMissing = (error: unknown): boolean =>
 const answerAt = ({ answers, persons }: CollectionState, { at, person }: QuestionAt) =>
   (person === null ? answers : persons.find(({ id }) => id === person)?.answers)?.[at];
 
-export function createReviewing(desk: Desk): Reviewing {
+export function createReviewing(
+  desk: Desk,
+  locationOf: Locating['final'],
+  /** Whether another page asks about a possible duplicate first. */
+  stops: Duplicates['stops'],
+): Reviewing {
   const { set, state } = desk;
-  const { lookups, timing } = desk.parts;
+  const { timing } = desk.parts;
   /** What was asked when the change began, and what the member has been led to since. */
   let seen = new Set<string>();
   const asSeen = (page: Page): void =>
@@ -71,7 +78,7 @@ export function createReviewing(desk: Desk): Reviewing {
     afterChange() {
       asSeen(state().page);
       for (const page of PAGES) {
-        const [problem] = problemsOn(page, state(), lookups);
+        const [problem] = problemsOn(page, state());
         const isNew = (one: QuestionAt) =>
           !seen.has(keyOf(one.at, one.person)) && isEmpty(answerAt(state(), one));
         const look =
@@ -89,59 +96,69 @@ export function createReviewing(desk: Desk): Reviewing {
       if (more.length > 0) set({ passed: [...passed, ...more] });
     },
 
-    async save(passed = []) {
-      const { form, consentAt } = desk;
-      if (form === null || !desk.isOpen()) return;
-      const { records, draftId, definition } = form;
-      reviewing.pass(passed);
-      // It may be another day than at the last answer.
-      desk.show(desk.content(), { soft: [] });
-      const { count_question: count, notice_version } = definition.consent;
-      const { atHome } = state();
-      for (const page of PAGES) {
-        const problems = problemsOn(page, state(), lookups);
-        if (problems.length > 0) return reviewing.stopAt(page, problems, page !== 'review');
-      }
-      // The family has changed its mind, and the member came back here without going on from there.
-      if (isRefused(state()) || atHome === null || consentAt === null) {
-        return reviewing.change('consent', count);
-      }
-      const soft = softIn(state(), lookups);
-      if (soft.toAsk.length > 0) return set({ soft: soft.toAsk });
-
-      // Read before the wait: another member can sign in during it, and nothing stands here then.
-      const final: FinalAnswers = {
-        ...finalAnswers(definition, state(), state().today, soft.passed),
-        consent: { at: consentAt, notice_version },
-        // The location rule is off until S15, which keeps the reading in the draft.
-        location: { reason: 'rule_off' },
-        atHome,
-      };
-      const isHere = () => desk.form === form;
-      // From here the button is off, so a second tap finds nothing to press.
-      set({ stage: 'saving', trouble: null });
+    async save(passed = [], why) {
+      if (!desk.isOpen()) return;
       timing.begin('save');
-      const isWritten = await desk.settle();
-      if (isHere() && !isWritten) {
-        timing.forget();
-        return set({ stage: 'form' });
-      }
-      try {
-        const { reference } = await records.save(draftId, final);
-        const ownCount = await countOwn(records);
-        // The household is with its member. Whoever is here now is told nothing of it.
-        if (!isHere()) return;
-        notePlace(desk);
-        desk.leave({ stage: 'saved', saved: { reference, ownCount } });
-      } catch (error) {
-        if (!isHere()) return;
-        timing.forget();
-        const isMissing = isConsentMissing(error);
-        set({ stage: 'form', trouble: isMissing ? null : { at: 'save', isFull: isFull(error) } });
-        // Trying again would be refused again. The question that is missing helps.
-        if (isMissing) reviewing.stopAt('consent', [missing(count)], true);
-      }
+      reviewing.pass(passed);
+      await saveIt(why);
+      // Something was asked first, or went wrong.
+      if (state().stage !== 'saved') timing.forget();
     },
   };
+
+  async function saveIt(why?: WhyNone): Promise<void> {
+    const { form, consentAt } = desk;
+    if (form === null) return;
+    const { records, draftId, definition } = form;
+    // It may be another day than at the last answer.
+    desk.show(desk.content(), { soft: [], isAskedWhy: false });
+    const { count_question: count, notice_version } = definition.consent;
+    const { atHome } = state();
+    for (const page of PAGES) {
+      const problems = problemsOn(page, state());
+      if (problems.length > 0) return reviewing.stopAt(page, problems, page !== 'review');
+    }
+    // The family has changed its mind, and the member came back here without going on from there.
+    if (isRefused(state()) || atHome === null || consentAt === null) {
+      return reviewing.change('consent', count);
+    }
+    // Nothing is waited for where nothing is to be asked: whoever signs in at this moment finds a
+    // household that is being saved, and that one is saved whole.
+    const isStopped = stops('save');
+    if (isStopped !== false && (await isStopped)) return;
+    const soft = softIn(state());
+    if (soft.toAsk.length > 0) return set({ soft: soft.toAsk });
+    const located = locationOf(why);
+    if (located === null) return set({ isAskedWhy: true });
+
+    // Read before the wait: another member can sign in during it, and nothing stands here then.
+    const said = finalAnswers(definition, state(), state().today, soft.passed);
+    const final: FinalAnswers = {
+      ...said,
+      consent: { at: consentAt, notice_version },
+      location: located.location,
+      flags: [...said.flags, ...located.flags].sort(),
+      atHome,
+    };
+    const isHere = () => desk.form === form;
+    // From here the button is off, so a second tap finds nothing to press.
+    set({ stage: 'saving', trouble: null });
+    const isWritten = await desk.settle();
+    if (isHere() && !isWritten) return set({ stage: 'form' });
+    try {
+      const { reference } = await records.save(draftId, final);
+      const ownCount = await countOwn(records);
+      // The household is with its member. Whoever is here now is told nothing of it.
+      if (!isHere()) return;
+      notePlace(desk);
+      desk.leave({ stage: 'saved', saved: { reference, ownCount } });
+    } catch (error) {
+      if (!isHere()) return;
+      const isMissing = isConsentMissing(error);
+      set({ stage: 'form', trouble: isMissing ? null : { at: 'save', isFull: isFull(error) } });
+      // Trying again would be refused again. The question that is missing helps.
+      if (isMissing) reviewing.stopAt('consent', [missing(count)], true);
+    }
+  }
   return reviewing;
 }

@@ -7,7 +7,7 @@ import { StorageError } from '@/storage/ports';
 import type { RecordStore } from './store';
 import { ANNA, chance, finalOf, foundIn, NOW, openStoreOn, PLACE } from './testing';
 import { RecordStoreError } from './trouble';
-import type { Answer, Draft, YesOrNo } from './types';
+import type { Answer, Draft, DraftLocation, YesOrNo } from './types';
 
 const PHONES = 20;
 const SEQUENCES = 50;
@@ -61,9 +61,12 @@ const given = (
         ),
       };
 
-/** The draft after a write. It never stands at the question of somebody who has gone. */
+/**
+ * The draft after a write. It never stands at the question of somebody who has gone. Its time is
+ * now, but for what the phone has found by itself.
+ */
 function wrote({ world, at }: Now, draft: Draft, change: Partial<Draft>): void {
-  const next = { ...draft, ...change, updatedAt: at };
+  const next = { ...draft, updatedAt: at, ...change };
   const { page, person } = next.position;
   const isThere = person === null || next.persons.some(({ id }) => id === person);
   const position = isThere ? next.position : { page, person: null, code: null };
@@ -97,6 +100,8 @@ const ACTS = {
       persons: [],
       atHome: null,
       place: null,
+      location: null,
+      onlineCheck: null,
       consentAt: null,
       createdAt: at,
       updatedAt: at,
@@ -134,6 +139,25 @@ const ACTS = {
     wrote(now, draft, { persons: draft.persons.filter(({ id }) => id !== person) });
   },
   place: choosePlace,
+  async locate(now: Now) {
+    const draft = anyDraft(now);
+    const reading = { lat_ud: 10_000_000, lon_ud: 70_000_000, accuracy_m: 34, at: now.at };
+    const location = now.pick<DraftLocation | null>([
+      { rule: 'try', reading, state: 'trying' },
+      { rule: 'required', reading: null, state: 'refused', why: 'entered_later' },
+      null,
+    ]);
+    await now.store.putLocation(draft.recordId, location);
+    wrote(now, draft, { location, updatedAt: draft.updatedAt });
+  },
+  async check(now: Now) {
+    const draft = anyDraft(now);
+    const no = { mobile: '0123456789', counted: false, taluk: null, date: null, day: '2027-03-08' };
+    const taluk = { id: PLACE.taluk_id, names: null };
+    const onlineCheck = now.pick([no, { ...no, counted: true, taluk, date: '2027-02-27' }]);
+    await now.store.putOnlineCheck(draft.recordId, onlineCheck);
+    wrote(now, draft, { onlineCheck, updatedAt: draft.updatedAt });
+  },
   async page(now: Now) {
     const draft = anyDraft(now);
     const step = now.pick(PAGES);
@@ -189,7 +213,10 @@ const ACTS = {
 type Name = keyof typeof ACTS;
 
 const OFTEN: readonly Name[] = ['act', 'act', 'act', 'act', 'answer', 'add', 'page'];
-const SELDOM: readonly Name[] = ['remove', 'place', 'note', 'again', 'save', 'decline', 'discard'];
+const SELDOM: readonly Name[] = [
+  ...(['remove', 'place', 'locate', 'note'] as const),
+  ...(['again', 'save', 'decline', 'discard'] as const),
+];
 const ALL: readonly Name[] = [...OFTEN, ...OFTEN, ...SELDOM, 'begin', 'begin', 'begin', 'leave'];
 
 /** What an act may end with: the app was ended, there was no room, or it is refused. */

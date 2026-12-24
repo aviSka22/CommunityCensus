@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Fail when a built app could learn where the phone is while the app is not in front (S15).
+
+    tools/checks/location-use out/android/preview-emulator.apk
+    tools/checks/location-use out/ios/preview.app
+
+Reads the merged manifest inside the Android app, or the Info.plist inside the iPhone app.
+"""
+
+import plistlib
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.checks.built_android import dumping
+from tools.checks.location_use import on_android, on_iphone
+
+
+def main() -> None:
+    if not sys.argv[1:] or sys.argv[2:]:
+        sys.exit(__doc__)
+    app = Path(sys.argv[1])
+    if app.is_dir():
+        found = list(on_iphone(plistlib.loads((app / "Info.plist").read_bytes())))
+    else:
+        with dumping(app) as dump:
+            found = list(on_android(dump))
+    for problem in found:
+        print(f"{app.name}: {problem}", file=sys.stderr)
+    if found:
+        sys.exit(1)
+    print(f"{app.name}: the location is read only while the app is in front")
+
+
+if __name__ == "__main__":
+    main()

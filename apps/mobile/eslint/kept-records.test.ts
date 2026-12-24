@@ -15,6 +15,8 @@ function linesOf(name: string): number[] {
 const refused = linesOf('refused');
 const changesPlaces = linesOf('changesPlaces');
 const removesDraft = lines.findIndex((line) => line.includes('removesDraft')) + 1;
+const removesKey = lines.findIndex((line) => line.includes('removesKey')) + 1;
+const removesRules = lines.findIndex((line) => line.includes('removesRules')) + 1;
 
 /** The lines that are refused where this file stands, for each of the two reasons. */
 function refusedAt(asPath: string) {
@@ -32,20 +34,40 @@ describe('SQL that would remove or change what was saved', () => {
     const { saved } = refusedAt('src/services/record-store/example.ts');
     expect(refused).toHaveLength(13);
     expect(changesPlaces).toHaveLength(3);
-    expect(saved).toEqual([...changesPlaces, ...refused]);
+    expect(saved).toEqual([...changesPlaces, removesKey, removesRules, ...refused]);
   });
 
   it('is refused in the one file that may remove a draft too', () => {
     const { saved, drafts } = refusedAt('src/services/record-store/draft-rows.ts');
-    expect(saved).toEqual([...changesPlaces, ...refused]);
+    expect(saved).toEqual([...changesPlaces, removesKey, removesRules, ...refused]);
     expect(drafts).toEqual([]);
   });
 
   it('is refused in the one file that changes the list of places too, drafts among it', () => {
     const { saved, drafts } = refusedAt('src/services/places/update.ts');
-    expect(saved).toEqual([removesDraft, removesDraft + 1, ...refused]);
+    expect(saved).toEqual([removesDraft, removesDraft + 1, removesKey, removesRules, ...refused]);
     expect(drafts).toEqual([]);
-    expect(refusedAt('src/services/places/store.ts').saved).toEqual([...changesPlaces, ...refused]);
+    expect(refusedAt('src/services/places/store.ts').saved).toEqual([
+      ...changesPlaces,
+      removesKey,
+      removesRules,
+      ...refused,
+    ]);
+  });
+
+  it.each([
+    ['what households are compared by', 'record-store/household-keys.ts', removesRules],
+    ['the rules for the location', 'form-engine/definitions/store.ts', removesKey],
+  ])('is refused in the one file that keeps %s, drafts among it', (_what, file, ofTheOther) => {
+    const { saved, drafts } = refusedAt(`src/services/${file}`);
+    expect(saved).toEqual([
+      removesDraft,
+      removesDraft + 1,
+      ...changesPlaces,
+      ofTheOther,
+      ...refused,
+    ]);
+    expect(drafts).toEqual([]);
   });
 
   it.each(['src/services/record-store/drafts.ts', 'src/services/collection/flow.ts', 'src/x.ts'])(

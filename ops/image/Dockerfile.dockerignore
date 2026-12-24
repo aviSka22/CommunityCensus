@@ -3,6 +3,7 @@
 !apps/mobile/src/i18n/review.json
 !data/reference/forms/form-v*.json
 !data/reference/forms/legal-review.json
+!data/reference/forms/location-rules.json
 !data/reference/places/VERSION
 !data/reference/places/*.csv
 !data/reference/places/lower/karnataka-*.csv

@@ -136,8 +136,18 @@ export const nameOnCard = ({ answers, people }: Household, number: number): stri
 export const agree = ({ at_home: atHome, answers }: Household) =>
   flow('agree', { AT_HOME: atHome, CONTACT: answers['consent_contact'] ?? '' });
 
-/** From the page Place, with the place on it, to Review with every answer. */
-export function upToReview(household: Household, manner = onlyAnswering): readonly Flow[] {
+/** From Household to Members with a family that a flow before this one may have saved already. */
+export const toMembers = flow('to-members');
+
+/**
+ * From the page Place, with the place on it, to Review with every answer. A family that is new on
+ * this phone is asked about by nobody.
+ */
+export function upToReview(
+  household: Household,
+  manner = onlyAnswering,
+  onward = flow('go-on', { PAGE: 'members' }),
+): readonly Flow[] {
   const { answers, people, respondent = 1 } = household;
   // The head stands there already.
   const answering =
@@ -148,7 +158,7 @@ export function upToReview(household: Household, manner = onlyAnswering): readon
       const answer = answers[code] ?? null;
       return manner(code, answer === null ? [] : [answerFlow(code, answer)]);
     }),
-    flow('go-on', { PAGE: 'members' }),
+    onward,
     flow('type', { FIELD: 'people-count', TEXT: `${people.length}` }),
     ...people.flatMap((card, at) => cardFlows(card, at, manner)),
     flow('go-on', { PAGE: 'respondent' }),

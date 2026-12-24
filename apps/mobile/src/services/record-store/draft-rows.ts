@@ -1,17 +1,27 @@
 import type { Transaction } from '@/storage/database';
 import { StorageError, type Value } from '@/storage/ports';
 
-import type { Draft, DraftContent, Place, Position, YesOrNo } from './types';
+import type {
+  Draft,
+  DraftContent,
+  DraftLocation,
+  OnlineCheck,
+  Place,
+  Position,
+  YesOrNo,
+} from './types';
 
 /** The first structure that has a place for the position, and for the count of who declined. */
 export const WITH_POSITION = 4;
+/** The first structure that has a place for the location, and for what the server said. */
+const WITH_LOCATION = 6;
 
 /** The answers column of a draft. */
 interface Given extends DraftContent {
   readonly atHome: YesOrNo | null;
 }
 
-/** Every column that the file has. One that could not be changed yet has no position. */
+/** Every column that the file has. One that could not be changed yet has not all of them. */
 interface DraftRow {
   readonly record_id: string;
   readonly base_rev: number;
@@ -23,12 +33,14 @@ interface DraftRow {
   readonly created_at: string;
   readonly updated_at: string;
   readonly position?: string | null;
+  readonly location?: string | null;
+  readonly online_check?: string | null;
 }
 
 export const atBeginningOf = (page: string): Position => ({ page, person: null, code: null });
 
 function asDraft(row: DraftRow): Draft {
-  const { step, place, position = null } = row;
+  const { step, place, position = null, location = null, online_check: online = null } = row;
   return {
     recordId: row.record_id,
     baseRev: row.base_rev,
@@ -38,6 +50,8 @@ function asDraft(row: DraftRow): Draft {
     step,
     ...(JSON.parse(row.answers) as Given),
     place: place === null ? null : (JSON.parse(place) as Place),
+    location: location === null ? null : (JSON.parse(location) as DraftLocation),
+    onlineCheck: online === null ? null : (JSON.parse(online) as OnlineCheck),
     consentAt: row.consent_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -59,15 +73,21 @@ export async function draftsIn(from: Reading): Promise<readonly Draft[]> {
 
 /** What changes in a draft while the form is filled in. */
 const contentOf = (structure: number, draft: Draft) => {
-  const { position, answers, persons, presets, atHome, place, consentAt, updatedAt } = draft;
+  const { position, answers, persons, presets, atHome, place, location, onlineCheck } = draft;
   const given: Given = { answers, persons, presets, atHome };
   return {
     step: position.page,
     answers: JSON.stringify(given),
     place: place && JSON.stringify(place),
-    consent_at: consentAt,
-    updated_at: updatedAt,
+    consent_at: draft.consentAt,
+    updated_at: draft.updatedAt,
     ...(structure < WITH_POSITION ? {} : { position: JSON.stringify(position) }),
+    ...(structure < WITH_LOCATION
+      ? {}
+      : {
+          location: location && JSON.stringify(location),
+          online_check: onlineCheck && JSON.stringify(onlineCheck),
+        }),
   };
 };
 

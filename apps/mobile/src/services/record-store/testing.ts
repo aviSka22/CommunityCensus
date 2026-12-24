@@ -143,6 +143,21 @@ export async function saveChange(member: OpenMember, recordId: string): Promise<
   });
 }
 
+/**
+ * A draft that names the revision before it, as the change of a saved household is one: here with
+ * the words of the only draft in the file. No screen of this build begins one yet (S16).
+ */
+export function copyAsChange({ database }: OpenMember, recordId: string): Promise<void> {
+  const others =
+    'form_version, step, answers, place, location, consent_at, created_at, updated_at, position';
+  return database.write((transaction) =>
+    transaction.run(
+      `INSERT INTO draft (record_id, base_rev, ${others}) SELECT ?, 1, ${others} FROM draft`,
+      recordId,
+    ),
+  );
+}
+
 /** Everything that sending may touch, as it stands on the storage. */
 export async function rowsOf({ database, structure }: OpenMember) {
   const all = (table: string) => database.all<Record<string, unknown>>(`SELECT * FROM ${table}`);

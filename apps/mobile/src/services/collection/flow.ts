@@ -1,6 +1,10 @@
+import type { SoftProblem } from '@/services/form-engine';
+
 import { isRefused, neighbours, problemsOn } from './checks';
 import { createDeclining } from './consent';
 import { createDesk } from './desk';
+import { createDuplicates } from './duplicates';
+import { createLocating } from './locating';
 import { createMembers } from './members';
 import { createOpening } from './opening';
 import type { Page } from './pages';
@@ -22,25 +26,79 @@ const STAYS: readonly Trouble['at'][] = ['discard', 'decline', 'save'];
  * and nothing goes on to the next page before it is.
  */
 export function createCollection(parts: CollectionParts): Collection {
-  const { timing, lookups } = parts;
+  const { timing } = parts;
   const desk = createDesk(parts);
   const { state, set, settle } = desk;
+  const { follow: followRule, final, ...locating } = createLocating(desk);
   const { begin: beginWhere, readAgain, ...where } = createWhere(desk);
-  const { isOpening, again: openAgain, ...opening } = createOpening(desk, beginWhere);
+  const { isOpening, again: openAgain, showDrafts, ...opening } = createOpening(desk, beginWhere);
   const { ask: askVillage, turnBack, again: declineAgain, decline } = createDeclining(desk);
-  const { afterChange, stopAt, pass, ...reviewing } = createReviewing(desk);
+  const { afterChange, stopAt, pass, ...reviewing } = createReviewing(desk, final, (asked) =>
+    duplicates.stops(asked),
+  );
+  const duplicates = createDuplicates(desk, pass);
+
+  /** A tap that leads to another page, and is timed from here on. */
+  const onward = (lead: () => Promise<void>): Promise<void> =>
+    desk.alone(async () => {
+      timing.begin('step');
+      await lead();
+    });
 
   async function moveTo(page: Page, look: QuestionAt | null, isChanging: boolean): Promise<void> {
     const { form } = desk;
-    timing.begin('step');
     // A change leaves the draft at Review: that is where it opens again.
     const step = isChanging ? 'review' : page;
     desk.keep(async (records, draftId) => {
       await records.putProgress(draftId, { step });
       // The page changes with the draft: at once, or when it is tried again after trouble.
-      if (desk.form === form) desk.enter(page, { look, isChanging });
+      if (desk.form === form) desk.enter(page, { stage: 'form', look, isChanging, alike: null });
     });
     if (!(await settle())) timing.forget();
+  }
+
+  async function next(passed: readonly SoftProblem[] = []): Promise<void> {
+    if (!desk.isOpen() || desk.isBusy()) return;
+    pass(passed);
+    const { page, isChanging } = state();
+    const problems = problemsOn(page, state());
+    if (problems.length > 0) return stopAt(page, problems, isChanging);
+    if (page === 'consent' && isRefused(state())) return askVillage();
+    const answer = page === 'household' ? duplicates.answer() : null;
+    if (answer !== null) {
+      // The member can type on meanwhile, or go to another page, where nobody waits any more.
+      set({ isAsking: true });
+      await answer;
+      if (!state().isAsking) return;
+      set({ isAsking: false });
+      return next();
+    }
+    await onward(async () => {
+      // The remembered place counts from here: the member has seen it and went on. So does its
+      // rule, which the server may have changed since the page was opened.
+      if (page === 'place') {
+        keepPlace(desk);
+        followRule();
+      }
+      if (page === 'household' && (await duplicates.stops('next'))) return timing.forget();
+      await goOn();
+    });
+  }
+
+  /** From a page on which nothing is wrong any more. */
+  function goOn(): Promise<void> {
+    const { page, isChanging } = state();
+    if (!isChanging) return moveTo(neighbours(page, state()).after, null, false);
+    const { page: led, look } = afterChange();
+    return moveTo(led, look, led !== 'review');
+  }
+
+  async function discardDuplicate(): Promise<void> {
+    await desk.alone(async () => {
+      const became = await duplicates.discard();
+      if (became === 'gone') desk.leave();
+      if (became === 'gone_for_draft') await showDrafts();
+    });
   }
 
   async function close(): Promise<void> {
@@ -62,7 +120,6 @@ export function createCollection(parts: CollectionParts): Collection {
 
   return {
     timing,
-    lookups,
     state,
     subscribe: desk.subscribe,
 
@@ -78,41 +135,42 @@ export function createCollection(parts: CollectionParts): Collection {
 
     ...opening,
     ...where,
-    ...createAnswering(desk),
+    ...locating,
+    ...createAnswering(desk, duplicates.ask),
     ...createMembers(desk),
     ...reviewing,
     decline,
 
-    async next(passed = []) {
-      const { form } = desk;
-      if (form === null || !desk.isOpen() || desk.isBusy()) return;
-      pass(passed);
-      const { page, isChanging } = state();
-      const problems = problemsOn(page, state(), lookups);
-      if (problems.length > 0) return stopAt(page, problems, isChanging);
-      if (page === 'consent' && isRefused(state())) return askVillage();
-      await desk.alone(async () => {
-        // The remembered place counts from here: the member has seen it and went on.
-        if (page === 'place') keepPlace(desk);
-        if (!isChanging) return moveTo(neighbours(page, state()).after, null, false);
-        const { page: led, look } = afterChange();
-        return moveTo(led, look, led !== 'review');
-      });
+    next,
+
+    async passDuplicate() {
+      if (desk.isBusy()) return;
+      const asked = duplicates.pass();
+      if (asked === 'next') await onward(goOn);
+      if (asked === 'save') {
+        duplicates.turnBack();
+        await reviewing.save();
+      }
     },
+    discardDuplicate,
 
     back() {
-      const { stage, page, trouble, isChanging } = state();
+      const { stage, page, trouble, isChanging, isAskedWhy } = state();
       if (desk.isBusy() || stage === 'saving' || isOpening()) return;
+      if (isAskedWhy) return set({ isAskedWhy: false });
       if (trouble !== null && STAYS.includes(trouble.at)) return set({ trouble: null });
+      if (stage === 'duplicate' && trouble === null) return duplicates.turnBack();
       if (stage === 'declining' && trouble === null) return turnBack();
       const before = isChanging ? 'review' : neighbours(page, state()).before;
       const isLast = stage !== 'form' || trouble !== null || before === null;
-      void desk.alone(() => (isLast ? close() : moveTo(before, null, false)));
+      void (isLast ? desk.alone(close) : onward(() => moveTo(before, null, false)));
     },
 
     async tryAgain() {
-      const at = state().trouble?.at;
-      if (at === 'start' || at === 'drafts' || at === 'discard') await openAgain();
+      const { stage, trouble } = state();
+      const at = trouble?.at;
+      if (at === 'discard' && stage === 'duplicate') await discardDuplicate();
+      else if (at === 'start' || at === 'drafts' || at === 'discard') await openAgain();
       else if (at === 'decline') await declineAgain();
       else if (at === 'save') await reviewing.save();
       else {

@@ -1,0 +1,19 @@
+# From inside the app: the household FAMILY is filled in and saved, and Home counts COUNT. The line
+# of the location says WORD before that, and the bytes say LOCATION and FLAGS after it. Save asks
+# nothing. Ends on the self-check screen.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: at-review.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: ${WORD}
+- runFlow:
+    file: ../form/save.yaml
+    env:
+      COUNT: ${COUNT}
+- runFlow:
+    file: says.yaml
+    env:
+      LOCATION: ${LOCATION}
+      FLAGS: ${FLAGS}

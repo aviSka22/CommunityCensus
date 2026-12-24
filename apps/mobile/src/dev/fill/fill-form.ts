@@ -69,6 +69,16 @@ function isThisFamily(persons: readonly DraftPerson[], { answers, people }: Give
   );
 }
 
+/**
+ * After a restart of the app Save asks once more about a family that is on the phone twice. The
+ * households of the fixtures come again and again, and each is another family.
+ */
+async function passAgain(form: Collection): Promise<void> {
+  form.change('household', 'mobile');
+  await form.next();
+  if (form.state().stage === 'duplicate') await form.passDuplicate();
+}
+
 /** How the form is left. With nothing said it stands at Review, with nothing to do but Save. */
 export interface Left {
   /** At this page, with everything on it answered. */
@@ -113,10 +123,15 @@ export async function fillForm(
     );
   };
   await (isNew ? form.startNew() : form.start());
+  // Once on a phone. It has to be allowed before, or the system's question stands over the form.
+  if (form.state().stage === 'explaining') await form.askLocation();
   // An unfinished household stands in the list, the newest first.
   const [newest] = form.state().drafts;
   if (newest !== undefined) await form.resume(newest.id);
-  if (form.state().page === 'review') return isThis() ? 'kept' : 'other';
+  if (form.state().page === 'review') {
+    if (isThis()) await passAgain(form);
+    return isThis() ? 'kept' : 'other';
+  }
 
   const give = (given: Answers, person: string | null = null) => {
     for (const [code, answer] of Object.entries(given)) {
@@ -140,6 +155,7 @@ export async function fillForm(
     page = form.state().page;
     on[page]?.();
     if (page !== until) await form.next();
+    if (form.state().stage === 'duplicate') await form.passDuplicate();
   }
   const filled = isThis() ? 'filled' : 'other';
   if (at !== undefined) answerLast(form, at);

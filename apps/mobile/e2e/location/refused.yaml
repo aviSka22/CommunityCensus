@@ -1,0 +1,68 @@
+# location-refused: a phone that nobody has asked for its location yet, and a member without a
+# household. The first form says why the app wants it, and Continue brings the phone's own question.
+# The answer is no. The next forms open without a question, and three households are saved with the
+# reason in their bytes. Ends on the self-check screen.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: false
+    permissions:
+      location: deny
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 60000
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'why-location'
+    timeout: 10000
+- takeScreenshot: 'why-location'
+- tapOn:
+    id: 'why-location-continue'
+# The button of the phone itself. Its name has been the same since Android 6.
+- tapOn:
+    id: '.*:id/permission_deny_button'
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- tapOn:
+    id: 'back'
+- tapOn:
+    id: 'add-household'
+- extendedWaitUntil:
+    visible:
+      id: 'step-meeting'
+    timeout: 10000
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000
+- runFlow:
+    file: household.yaml
+    env:
+      FAMILY: '0'
+      WORD: Not allowed
+      COUNT: '1'
+      LOCATION: permission_refused
+      FLAGS: none
+- runFlow:
+    file: household.yaml
+    env:
+      FAMILY: '1'
+      WORD: Not allowed
+      COUNT: '2'
+      LOCATION: permission_refused
+      FLAGS: none
+- runFlow:
+    file: household.yaml
+    env:
+      FAMILY: '2'
+      WORD: Not allowed
+      COUNT: '3'
+      LOCATION: permission_refused
+      FLAGS: none

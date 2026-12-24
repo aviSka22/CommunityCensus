@@ -21,6 +21,12 @@ export const CLOSED: CollectionState = {
   place: null,
   isPlaceUnread: false,
   isPlaceGone: false,
+  location: null,
+  isAskedWhy: false,
+  onlineCheck: null,
+  isAsking: false,
+  mobileOnPhone: null,
+  alike: null,
   answers: {},
   persons: [],
   openCard: null,
@@ -146,15 +152,19 @@ export function createDesk(parts: CollectionParts): Desk {
     return writing;
   }
 
-  /** Where the draft stands with this answer. A change leaves it at Review, where it opens again. */
+  /** Where the draft opens again. A change leaves it at Review. */
+  const pageNow = (): Page => (state.isChanging ? 'review' : state.page);
   const standingAt = ({ at: code, person }: QuestionAt): Position => ({
-    page: state.isChanging ? 'review' : state.page,
+    page: pageNow(),
     person,
     code,
   });
 
+  /** On a full phone a Next can wait before it, and leads on first: the draft stays with that. */
   const keepAct = (act: Act, at?: Position): void =>
-    desk.keep((records, draftId) => records.updateDraft(draftId, act, at));
+    desk.keep((records, draftId) =>
+      records.updateDraft(draftId, act, at?.page === pageNow() ? at : undefined),
+    );
 
   function stopTyping() {
     const stopped = typing;
@@ -258,9 +268,10 @@ export function createDesk(parts: CollectionParts): Desk {
     enter(page, change = {}) {
       if (page === 'respondent') desk.act(null, presetRespondent(desk.today()));
       const look = change.look ?? null;
-      const [unfinished] = page === 'members' ? problemsOn(page, state, parts.lookups) : [];
+      const [unfinished] = page === 'members' ? problemsOn(page, state) : [];
       const openCard = page === 'members' ? (look?.person ?? unfinished?.person ?? null) : null;
-      desk.show(content, { page, problems: [], soft: [], look, openCard, ...change });
+      const begun = { page, problems: [], soft: [], look, openCard, isAsking: false };
+      desk.show(content, { ...begun, ...change });
     },
   };
   return desk;

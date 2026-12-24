@@ -24,6 +24,7 @@ describe('device preferences', () => {
       languageChosen: 'no',
       theme: 'light',
       textSize: 'normal',
+      locationAsked: 'no',
     });
   });
 

@@ -8,7 +8,11 @@ import { pageOf } from './pages';
 import type { Collection } from './types';
 
 /** What the member does with a question, on whatever page it stands. */
-export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveField'> => ({
+export const createAnswering = (
+  desk: Desk,
+  /** The mobile number of the household was typed. */
+  onNumber: () => void,
+): Pick<Collection, 'answer' | 'leaveField'> => ({
   answer(code, answer, person = null) {
     const { form } = desk;
     if (form === null || !desk.isOpen()) return;
@@ -42,5 +46,8 @@ export const createAnswering = (desk: Desk): Pick<Collection, 'answer' | 'leaveF
     if (question === undefined || isTapped(question)) desk.act(here, act);
     else desk.type(here, act);
   },
-  leaveField: (code, person = null) => desk.endTyping({ at: code, person }),
+  leaveField(code, person = null) {
+    desk.endTyping({ at: code, person });
+    if (code === CORE.mobile && person === null) onNumber();
+  },
 });

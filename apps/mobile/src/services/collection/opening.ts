@@ -1,4 +1,5 @@
 import { understands, usableVersion, type FormDefinition } from '@/services/form-engine';
+import { isOffEverywhere } from '@/services/location/rule';
 import type { Draft } from '@/services/record-store/types';
 
 import { CLOSED, isFull, type Desk } from './desk';
@@ -11,12 +12,14 @@ import type { Collection, CollectionRecords, Trouble } from './types';
 /** How a household comes to stand here: a new one, or one that is unfinished. */
 export interface Opening extends Pick<
   Collection,
-  'start' | 'startNew' | 'resume' | 'discard' | 'followMember'
+  'start' | 'askLocation' | 'startNew' | 'resume' | 'discard' | 'followMember'
 > {
   /** Something is being opened, and nothing went wrong with it so far. */
   isOpening(): boolean;
   /** After trouble with one of these. */
   again(): Promise<void>;
+  /** The form that stood here is gone from the phone, and one of the drafts is wanted next. */
+  showDrafts(): Promise<void>;
 }
 
 /** What the member asked for. Add household asks for neither, and finds what there is. */
@@ -33,7 +36,7 @@ interface Begun {
 
 export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
   const { parts, set, state } = desk;
-  const { timing, clock, forms, places, random } = parts;
+  const { timing, clock, forms, places, random, location: platform } = parts;
   /** What was asked for last, and what was to go, for when it is tried again. */
   let wanted: Wanted = {};
   let unwanted: string | null = null;
@@ -95,7 +98,9 @@ export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
       const headId = random.uuid();
       desk.form = { records, draftId, baseRev, definition, headId };
       desk.consentAt = draft.consentAt;
-      desk.show({ answers, persons, presets }, { definition, atHome, ...where, lastSubCommunity });
+      const { location, onlineCheck } = draft;
+      const visit = { atHome, ...where, location, onlineCheck };
+      desk.show({ answers, persons, presets }, { definition, ...visit, lastSubCommunity });
       desk.act(null, withHeadOnce(headId, desk.today()));
       const { page, look } = opensAt(draft, definition);
       desk.enter(page, { stage: 'form', look });
@@ -104,11 +109,24 @@ export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
     }
   }
 
+  async function goOn(): Promise<void> {
+    timing.begin('add_household');
+    await open();
+  }
   async function begin(asked: Wanted): Promise<void> {
     if (state().stage === 'opening' || desk.form !== null || desk.isBusy()) return;
     wanted = asked;
-    timing.begin('add_household');
-    await open();
+    if (platform.wasAsked() || isOffEverywhere(forms().locationRules())) return goOn();
+    openedIn = parts.records();
+    set({ ...CLOSED, stage: 'explaining' });
+  }
+  /** Whatever the answer is, the form opens. */
+  async function askLocation(): Promise<void> {
+    const isExplaining = () => state().stage === 'explaining';
+    if (!isExplaining() || desk.isBusy()) return;
+    await desk.alone(() => platform.ask().catch(() => undefined));
+    // Somebody else may have signed in while the question stood there.
+    if (isExplaining()) await goOn();
   }
 
   /** Off the list as soon as it is off the phone. After the last one nothing is left to choose. */
@@ -136,10 +154,16 @@ export function createOpening(desk: Desk, beginWhere: Where['begin']): Opening {
   return {
     isOpening,
     start: () => begin({}),
+    askLocation,
     startNew: () => begin({ isNew: true }),
     resume: (draftId) => begin({ draftId }),
     discard,
     again: () => (state().trouble?.at === 'discard' ? discard(unwanted ?? '') : open()),
+    async showDrafts() {
+      wanted = {};
+      desk.leave({ stage: 'opening' });
+      await open();
+    },
     followMember() {
       // What is being opened sees to it itself, when the file is read.
       if (!isOpening() && openedIn !== parts.records()) desk.leave();

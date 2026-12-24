@@ -24,7 +24,10 @@ async function press(mark: Mark, button: () => Promise<void>): Promise<void> {
   await pause(SETTLED_MS);
   const before = taken();
   await button();
-  for (let ms = 0; taken() === before && ms < LONGEST_MS; ms += LOOK_MS) await pause(LOOK_MS);
+  // From the second time on the family is on the phone. The page that asks about it is no step.
+  const isAsked = () => appForm.state().stage === 'duplicate';
+  const goesOn = () => taken() !== before || isAsked();
+  for (let ms = 0; !goesOn() && ms < LONGEST_MS; ms += LOOK_MS) await pause(LOOK_MS);
 }
 
 /** The app's form with its pages on the screen, from Home on. */
@@ -37,6 +40,7 @@ const onTheScreen = (form: Collection): Collection => ({
       return opened;
     }),
   next: (passed) => press('step', () => form.next(passed)),
+  passDuplicate: () => press('step', () => form.passDuplicate()),
   save: () => press('save', () => form.save()),
   async close() {
     await form.close();

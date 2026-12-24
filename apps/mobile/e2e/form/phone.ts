@@ -117,7 +117,7 @@ interface Measured extends Holds {
   readonly entered: string;
 }
 export interface Stored extends Held {
-  /** The unfinished forms, the newest first: each ID, with a hash of all that the store has of it. */
+  /** The unfinished forms, the newest first: each ID, with a hash of all that was given in it. */
   readonly unfinished: ReadonlyMap<string, string>;
   readonly declined: Tally;
 }

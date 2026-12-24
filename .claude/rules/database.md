@@ -47,6 +47,7 @@ The design is `docs/architecture/data-model.md`. Source: master plan Part 10.
 
 - Forward only; additive: new tables, columns, indexes and summaries. Hand-written Alembic migrations whose downgrade raises an error.
 - A committed revision file is never edited, renamed or deleted; a mistake is fixed by a new revision. There is exactly one head. CI checks both (PA-51).
+- A migration that has waited 3 seconds for a table gives up (`server/migrations/upgrade.py`), because every phone that sends would wait behind it. Run it again when the table is free, the nightly copy for instance. A revision that has to wait longer, as one that builds an index `CONCURRENTLY`, sets its own `lock_timeout`.
 - Existing tables are not reshaped. If reshaping seems unavoidable, follow rule 5 of ROADMAP's "How work proceeds": take the simplest additive option that keeps every record and record it in OPEN-QUESTIONS.
 - Every migration updates `docs/data-dictionary.md` in the same commit. CI fails if it does not.
 - A release that touches tables is first run against last night's backup on a restore target, and a restore point is marked before it runs live. Real data is never restored to a test server.
