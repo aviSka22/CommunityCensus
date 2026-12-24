@@ -21,6 +21,23 @@ export interface DeviceEntry {
   readonly name?: string | null;
 }
 
+/**
+ * The app's own PIN, which only a phone without a screen lock needs, and the wrong tries at it
+ * (S19). They stand in one entry, so that a new PIN and a count of none come in one step.
+ */
+export interface PinEntry {
+  /** 32 random bytes, in hexadecimal. */
+  readonly salt: string;
+  /** SHA-256 over the salt and the PIN. The PIN itself stands nowhere. */
+  readonly hash: string;
+  readonly length: number;
+  readonly wrongTries: number;
+  /** When the newest of them was, in milliseconds since the phone was started. */
+  readonly triedAt: number;
+  /** The member signed in with a code because of it, and chooses a new one next. */
+  readonly isForgotten: boolean;
+}
+
 interface Held {
   readonly 'member.current': { readonly memberId: string };
   /** Everyone who signed in on this installation: the key store cannot list its own entries. */
@@ -29,8 +46,9 @@ interface Held {
   readonly device: DeviceEntry;
   /** Lets the member's records go on being sent when the session is over (PA-19). */
   readonly upload: { readonly credential: string };
+  readonly pin: PinEntry;
 }
-type OfOneMember = 'session' | 'device' | 'upload';
+type OfOneMember = 'session' | 'device' | 'upload' | 'pin';
 type Single = Exclude<keyof Held, OfOneMember>;
 
 /**
