@@ -132,7 +132,7 @@ it('enters 20 households, sends them, and shows no name and no answer of them', 
 
   // An unfinished form is the member's own. It is counted by its step, and nothing is put into it.
   await act(async () => {
-    expect(await fillForm(running.collection, running.places, givenHousehold(4))).toBe('filled');
+    expect(await fillForm(running.collection, running.places, givenHousehold(20))).toBe('filled');
   });
   await doIt('enter-households', 'check-records-entered');
   expect(said('records')).toMatchObject({ entered: '0 of 20', stopped: 'form_open' });
@@ -166,17 +166,17 @@ it.each([
     if (!isDriven) await press('do-measure-form');
     const before = ['meeting', 'consent', 'place', 'household'].map((page) => `step-${page}`);
     const after = ['members', 'respondent', 'review'].map((page) => `step-${page}`);
-    // Saved goes away as soon as it was timed. The same family is on the phone from then on.
-    const first = [...before, ...after, 'home'];
-    const again = [...before, 'possible-duplicate', ...after, 'home'];
-    const inSight = () => again.find((page) => screen.queryByTestId(page) !== null);
+    // Saved goes away as soon as it was timed. None of the families is on the phone already.
+    const all = [...before, 'possible-duplicate', ...after, 'home'];
+    const inSight = () => all.find((page) => screen.queryByTestId(page) !== null);
     const drawn: string[] = [];
     while (screen.queryByTestId('check-receipts-verify') === null || drawn.length === 0) {
       await rest();
       const page = inSight();
       if (page !== undefined && page !== drawn.at(-1)) drawn.push(page);
     }
-    expect(drawn).toEqual([first, ...Array.from({ length: 9 }, () => again)].flat());
+    const each = all.filter((page) => page !== 'possible-duplicate');
+    expect(drawn).toEqual(Array.from({ length: 10 }, () => each).flat());
 
     const { add_household: added, step, save } = running.collection.timing.taken();
     expect([added.length, step.length, save.length]).toEqual([10, 60, 10]);
