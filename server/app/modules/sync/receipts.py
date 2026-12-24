@@ -45,7 +45,7 @@ class SecuredMarker:
 
 @dataclass(frozen=True, slots=True)
 class ResendInstruction:
-    """A restore began this epoch and left the entries up to the floor. The later ones go again."""
+    """A restore began this epoch. Up to the floor earlier receipts hold; the rest goes again."""
 
     ledger_epoch: int
     floor: int

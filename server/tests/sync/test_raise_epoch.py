@@ -27,6 +27,7 @@ from app.core.db import make_engine, transaction
 from app.core.ops.runs import Run, database_time, write_row
 from app.modules.ledger import append, verify_chain, verify_submissions
 from app.modules.sync import resend
+from app.modules.sync.markers import NoMarkerError
 from app.modules.sync.pause import begin_pause
 from app.modules.sync.receipts import ReceiptSigner, resend_text
 from app.modules.sync.resend import Raised, RefusedError, raise_epoch, record_restore
@@ -328,6 +329,19 @@ def test_a_server_that_had_nothing_yet(sync_world: SyncWorld, copies: Copies) ->
     assert sync_world.one("SELECT epoch, last_no FROM ledger_head") == (2, 1)
 
 
+def test_an_older_copy_after_a_newer_one(sync_world: SyncWorld, copies: Copies) -> None:
+    """The epoch between began above the end of the older one."""
+    sends(sync_world.senders[0], 3)
+    older = copies.make()
+    sends(sync_world.senders[0], 2)
+    newer = copies.make()
+    floors = []
+    for run in (newer, older):
+        restore(sync_world, run)
+        floors.append(raised(copies, recorded(copies, run)).floor)
+    assert floors == [5, 3]
+
+
 class WholeCopy(NamedTuple):
     """The database of that moment, and the record of the copy."""
 
@@ -392,7 +406,7 @@ def test_what_an_epoch_gave_that_the_later_copy_never_had(
             assert {receipt["ledger_epoch"] for receipt in given} == {2}
             assert [receipt["ledger_no"] for receipt in given] == [5, 6, 7, 8, 9]
             two = restored(sync_world, copies, later)
-    assert (two.ledger_epoch, two.floor, two.restored_up_to) == (3, 3, 9)
+    assert (two.ledger_epoch, two.floor) == (3, 3)
     assert two.why_lower == (
         "The restored ledger ends at 9. It is from before an epoch that began after 3, and has"
         " nothing of what phones received in that epoch. So they send again everything above 3."
@@ -429,9 +443,65 @@ def test_the_lowest_floor_of_all_that_a_restore_removed(
                     there = held(sync_world, given)
                     assert all(receipt in there for receipt in believed(sync_world, given))
                     given += sends(third, 2)
-    assert [(told.ledger_epoch, told.floor, told.restored_up_to) for told in raises] == [
-        (2, 3, 3), (3, 6, 6), (4, 3, 9), (5, 3, 6),
-    ]  # fmt: skip
+    assert [(told.ledger_epoch, told.floor) for told in raises] == [(2, 3), (3, 6), (4, 3), (5, 3)]
+    assert [told.why_lower is None for told in raises] == [True, True, False, False]
+
+
+def shown_by_a_phone(world: SyncWorld, _copies: Copies, lost: Json) -> None:
+    world.senders[0].check_in(trim_due=[lost])
+
+
+def seen_in_the_copy(_world: SyncWorld, copies: Copies, _lost: Json) -> None:
+    with pytest.raises(NoMarkerError):
+        copies.publish()
+
+
+@pytest.mark.parametrize("proved", [shown_by_a_phone, seen_in_the_copy])
+def test_a_loss_that_nobody_told_until_it_was_proved(
+    sync_world: SyncWorld, copies: Copies, proved: Callable[[SyncWorld, Copies, Json], None]
+) -> None:
+    """The last two of four entries got lost, and other households have their numbers. No copy and
+    no epoch says where the two histories part, so every phone sends again what it still has."""
+    first, second = sync_world.senders[:2]
+    households = first.records(4)
+    given = [answer["receipt"] for answer in first.answers(*households)]
+    copies.make()
+    sync_world.lose_after(2)
+    sends(second, 3)
+    proved(sync_world, copies, given[3])
+    assert paused(copies.engine)
+
+    told = raised(copies, recorded(copies, copies.make()))
+    assert (told.ledger_epoch, told.floor) == (2, 0)
+    assert told.why_lower == (
+        "The server had lost entries that nobody told it of, and went on. Nobody knows which of its"
+        " receipts are still true. So phones send again everything that they still have."
+    )
+    assert believed(sync_world, given) == []
+    # What the server has costs one more answer. The two others are there again.
+    answers = first.answers(*households)
+    assert [answer["answer"] for answer in answers] == ["already_held"] * 2 + ["received"] * 2
+    again = [answer["receipt"] for answer in answers]
+    assert held(sync_world, again) == believed(sync_world, again) == again
+
+    # Now every phone has heard of it, and the next floor is the end of a copy once more.
+    restore_id = a_restore(sync_world, copies)
+    (end,) = sync_world.one("SELECT last_no FROM ledger_head")
+    told = raised(copies, restore_id)
+    assert (told.floor, told.why_lower) == (end, None)
+
+
+def test_one_proof_speaks_for_every_loss(sync_world: SyncWorld, copies: Copies) -> None:
+    """The ledger went back twice, the first time further. Only the second loss is proved."""
+    first, second, third = sync_world.senders[:3]
+    given = sends(first, 4)
+    sync_world.lose_after(1)
+    between = sends(second, 5)
+    sync_world.lose_after(4)
+    given += between + sends(third, 4)
+    shown_by_a_phone(sync_world, copies, between[-1])
+    assert raised(copies, recorded(copies, copies.make())).floor == 0
+    assert believed(sync_world, given) == []
 
 
 def test_a_reason_that_nobody_knows(sync_world: SyncWorld, copies: Copies) -> None:

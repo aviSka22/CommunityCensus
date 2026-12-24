@@ -4,9 +4,12 @@ A restored ledger goes on from its old head, and gives numbers to new records th
 hold a receipt for. A new epoch tells the two apart. Its signed instruction names the floor, and
 every phone sends again what it received above it.
 
-The floor is the last entry that the restore left. A copy can be older than an epoch, and that epoch
-gave the numbers above its own floor to records that this ledger never had, whatever stands there
-now. So the floor is never higher than that of an epoch which the restore removed (PA-25).
+The floor is the last entry that the restore left, or a lower one: whatever a phone believes after
+that has to be in this ledger (PA-25). A copy can be older than an epoch, and that epoch gave the
+numbers above its own floor to records that this ledger never had, whatever stands there now. So the
+floor is never higher than that of an epoch which the restore removed. And the server can have lost
+entries that nobody told it of, and gone on (``pause.py``). Then no number is known up to which its
+receipts are true, and the floor is 0: phones send again all that they still have.
 
 Both steps run while the API and the worker are stopped, and the raise is the first thing that is
 written to the restored ledger. The floor is never typed. It comes from the record of the restore,
@@ -33,7 +36,7 @@ from app.core.ops.backup import FORMAT_VERSION
 from app.core.ops.offsite import OffsiteStore
 from app.core.ops.runs import Run, database_time, write_row
 from app.modules.ledger import begin_epoch
-from app.modules.sync.pause import end_pause
+from app.modules.sync.pause import end_pause, is_paused
 from app.modules.sync.receipts import ReceiptSigner, ResendInstruction, resend_text
 
 RESTORE = "restore"
@@ -70,6 +73,15 @@ _RECORD = text("""
 _KNOWN = text("""
     SELECT ledger_epoch, floor, issued_at, key_id, signature, reason_code FROM resend_instruction
 """)
+# Why the floor is lower than the end of the ledger, as the operator reads it.
+_FROM_BEFORE = (
+    "The restored ledger ends at {0}. It is from before an epoch that began after {1}, and has"
+    " nothing of what phones received in that epoch. So they send again everything above {1}."
+)
+_HAD_LOST = (
+    "The server had lost entries that nobody told it of, and went on. Nobody knows which of its"
+    " receipts are still true. So phones send again everything that they still have."
+)
 _KEEP = text("""
     INSERT INTO resend_instruction (ledger_epoch, floor, issued_at, key_id, signature, reason_code)
     VALUES (:ledger_epoch, :floor, :issued_at, :key_id, :signature, :reason_code)
@@ -82,20 +94,10 @@ class RefusedError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Raised(ResendInstruction):
-    """The instruction for the phones, and for the operator the last entry that the restore left."""
+    """The instruction for the phones, and what only the operator hears."""
 
-    restored_up_to: int
-
-    @property
-    def why_lower(self) -> str | None:
-        """Why the floor lies below that entry, if it does."""
-        if self.floor == self.restored_up_to:
-            return None
-        return (
-            f"The restored ledger ends at {self.restored_up_to}. It is from before an epoch that"
-            f" began after {self.floor}, and has nothing of what phones received in that epoch. So"
-            f" they send again everything above {self.floor}."
-        )
+    # When the floor lies below the last entry that the restore left.
+    why_lower: str | None
 
 
 class _Kept(BaseModel):
@@ -182,10 +184,11 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
     epoch: int = db.execute(_LOCK_HEAD).scalar_one()
     last_no = _last_entry_left(db, restore_id, outside.environment, epoch)
     removed = _removed_by_the_restore(db, outside)
+    floor, why_lower = _floor(db, last_no, removed)
     now = db.execute(text("SELECT clock_timestamp()")).scalar_one().astimezone(UTC)
     raised = outside.signer.resend(
         ledger_epoch=1 + max([epoch, *(one.ledger_epoch for one in removed)]),
-        floor=min([last_no, *(one.floor for one in removed)]),
+        floor=floor,
         issued_at=now,
     )
     kept = _Kept(environment=outside.environment, reason_code=reason, **asdict(raised))
@@ -205,13 +208,20 @@ def _raise(db: Session, outside: "_Outside", restore_id: uuid.UUID, reason: str)
         db,
         "ledger.epoch_raised",
         reason_code=reason,
-        detail={
-            "ledger_epoch": raised.ledger_epoch,
-            "floor": raised.floor,
-            "put_back": len(removed),
-        },
+        detail={"ledger_epoch": raised.ledger_epoch, "floor": floor, "put_back": len(removed)},
     )
-    return Raised(**asdict(raised), restored_up_to=last_no)
+    return Raised(**asdict(raised), why_lower=why_lower)
+
+
+def _floor(db: Session, last_no: int, removed: list[_Kept]) -> tuple[int, str | None]:
+    """Up to where every receipt that a phone can still believe is true of this ledger. And why that
+    is not its end."""
+    if is_paused(db):
+        return 0, _HAD_LOST
+    lowest = min((one.floor for one in removed), default=last_no)
+    if lowest < last_no:
+        return lowest, _FROM_BEFORE.format(last_no, lowest)
+    return last_no, None
 
 
 def _last_entry_left(db: Session, restore_id: uuid.UUID, environment: str, epoch: int) -> int:

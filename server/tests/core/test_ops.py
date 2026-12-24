@@ -148,17 +148,15 @@ def test_a_refusal_after_a_restore_is_told_in_a_sentence(
 def test_the_raise_says_why_its_floor_is_lower(
     database: CensusDatabase, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def said(restored_up_to: int) -> dict[str, Any]:
-        raised = Raised(3, 80, datetime.now(UTC), "0123456789abcdef", "synthetic", restored_up_to)
+    def said(why_lower: str | None) -> dict[str, Any]:
+        raised = Raised(3, 80, datetime.now(UTC), "0123456789abcdef", "synthetic", why_lower)
         monkeypatch.setattr("app.core.ops.cli.raise_epoch", lambda *_given, **_named: raised)
         words = ("sync", "raise-epoch", "--restore", str(uuid.uuid4()), "--reason", REASONS[0])
         assert run(monkeypatch, *words, DATABASE_URL_APP=database.app, **OFFSITE) == 0
         return dict(json.loads(capsys.readouterr().out))
 
-    assert said(80) == {"ledger_epoch": 3, "floor": 80}
-    lower = said(90)
-    assert lower.pop("why_lower").startswith("The restored ledger ends at 90. It is from before an")
-    assert lower == {"ledger_epoch": 3, "floor": 80}
+    assert said(None) == {"ledger_epoch": 3, "floor": 80}
+    assert said("Synthetic") == {"ledger_epoch": 3, "floor": 80, "why_lower": "Synthetic"}
 
 
 def test_the_nightly_comparison_by_command(

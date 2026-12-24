@@ -2,7 +2,8 @@
 
 Only a proof begins it: an entry of the ledger's own epoch that the server once signed for, and
 does not have. Until the epoch is raised the same numbers may stand for other records, so no phone
-is told any marker. ``raise-epoch`` ends it, because a new epoch tells every phone what was lost.
+is told any marker. ``raise-epoch`` ends it, because a new epoch makes every phone send again what
+it still has.
 """
 
 from sqlalchemy import text
@@ -18,6 +19,10 @@ _BEGIN = text("""
     ) AND (SELECT epoch FROM ledger_head WHERE id = 1) = :epoch
     RETURNING key
 """)
+# Whatever the row says that is not a clear no.
+_IS_ON = text("""
+    SELECT NOT EXISTS (SELECT FROM config WHERE key = 'markers_paused' AND value = 'false')
+""")
 _END = text("""
     UPDATE config SET value = 'false', updated_at = now(), updated_by = :by
     WHERE key = 'markers_paused' AND value <> 'false'
@@ -27,6 +32,11 @@ _END = text("""
 def begin_pause(db: Session, *, epoch: int, by: str) -> bool:
     """Whether this call began it. The first one to find a loss also writes it into the audit."""
     return db.execute(_BEGIN, {"epoch": epoch, "by": by}).one_or_none() is not None
+
+
+def is_paused(db: Session) -> bool:
+    """Whether this ledger lost entries, and no epoch since has told the phones."""
+    return bool(db.execute(_IS_ON).scalar_one())
 
 
 def end_pause(db: Session, *, by: str) -> None:

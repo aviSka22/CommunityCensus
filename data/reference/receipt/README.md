@@ -48,13 +48,13 @@ The ledger of an epoch is, up to a number, in an off-site copy that was read bac
 
 ## The resend instruction
 
-A restore began this epoch, and the ledger kept its entries up to the floor. What a phone holds above it goes again. Five lines:
+A restore began this epoch, and up to the floor every earlier receipt is still true. What a phone holds above it goes again. Five lines:
 
 | Line | Form |
 | --- | --- |
 | `census-resend-v1` | As it stands here |
 | `ledger_epoch` | The epoch that began |
-| `floor` | The last ledger number that the restore left; 0 when it left none |
+| `floor` | The last ledger number that the restore left, or a lower one (sync-protocol, section 5); 0 when no earlier receipt is true for certain |
 | `issued_at` | When the epoch was raised |
 | `key_id` | As above |
 
