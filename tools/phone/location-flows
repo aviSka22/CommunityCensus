@@ -4,6 +4,7 @@
 #
 #   location-refused     asked once, refused, and three households saved
 #   location-try         a reading where the phone knows its place, and none where it does not
+#   the phone's list     of who asked where it is names the app after a form
 #   five idle minutes    on Home, in which the app asks the phone for nothing
 #   rule-change          one district wants the location now; no new app
 #   location-required    Save asks there why there is none, and nowhere else
@@ -56,21 +57,69 @@ rules() {
 
 # The switch of the whole phone, true or false. While it is off no app gets a place from it.
 location_switch() { adb shell cmd location set-location-enabled "$1"; }
-# Who asked the phone where it is, and when, as far as it is this app: a line for each.
-asked() { adb shell dumpsys location | tr -d '\r' | grep -F "$app_id" | sort -u || true; }
+
+# Android knows every app by a number.
+number_of_app() {
+  adb shell pm list packages -U "$app_id" | tr -d '\r' |
+    sed -nE "s/^package:$app_id uid:([0-9]+).*/\1/p"
+}
+# What was asked of the phone's location service for this app: a line for each time that somebody
+# began to ask. Since Android 12 the service keeps notes with lines like this one, of a single line:
+#   12-24 03:40:46.012: gps provider +registration 10190/com.google.android.gms[…]/2F ->
+#   Request[@+1s0ms HIGH_ACCURACY, WorkSource{10237 org.example…}]
+# (LocationEventLog, CallerIdentity, LocationRequest and WorkSource in Android's source.) The app
+# asks by way of Google's part of the phone, whose number comes first. The app's own stands behind
+# it, and its name only where somebody gave it.
+asked() {
+  local notes
+  notes="$(adb shell dumpsys location | tr -d '\r')" || return 1
+  grep -F ' provider +registration ' <<<"$notes" |
+    grep -E "[ {]${app_number}[ /,}]" | LC_ALL=C sort -u || true
+}
+# What came to that list since. An old line can be gone by now, which says nothing.
+asked_since() {
+  local now
+  now="$(asked)" || return 1
+  LC_ALL=C comm -13 <(echo "$1") <(echo "$now")
+}
 # not_asked_during location-off flow location/off.yaml …
 not_asked_during() {
+  local what="$1" before new
+  shift
+  before="$(asked)"
+  "$@"
+  new="$(asked_since "$before")"
+  [[ -z "$new" ]] || { echo "$new" >&2; fail "$what: the app asked the phone where it is"; }
+}
+# One that has to be seen. Without it, those that must not be there would prove nothing.
+asked_during() {
   local what="$1" before
   shift
   before="$(asked)"
   "$@"
-  diff <(echo "$before") <(asked) >&2 || fail "$what: the app asked the phone where it is"
+  [[ -n "$(asked_since "$before")" ]] || {
+    tell_notes
+    fail "$what: the phone does not say that the app asked where it is"
+  }
 }
+# For the log of a job: the end of those notes, whoever it was about, and when this app was told a
+# place. That is times, names of programs and what they asked for, and never where the phone is.
+tell_notes() {
+  echo "== What the phone notes of its location. This app is $app_number"
+  adb shell dumpsys location | tr -d '\r' | grep -E '^ *[0-9]{2}-[0-9]{2} [0-9:.]+: ' |
+    grep -vE '(received|delivered) location' | tail -60 | cut -c1-300 || echo "nothing"
+  echo "== When it told this app a place"
+  adb shell dumpsys appops --package "$app_id" --op FINE_LOCATION | tr -d '\r' |
+    grep -E 'Access|Reject|Running' || echo "never"
+} >&2
 
 "$job_server" start "$server"
 # The emulator's own "localhost" becomes this machine's.
 adb reverse tcp:8443 tcp:8443
 location_switch true
+app_number="$(number_of_app)"
+readonly app_number
+[[ -n "$app_number" ]] || fail "$app_id is not on this phone"
 
 flow parts/server-answers.yaml
 flow sync/fresh.yaml
@@ -78,32 +127,32 @@ sign_in 1
 flow location/refused.yaml
 say "- location-refused: asked once, after the app had said why; 3 of 3 saved, permission_refused"
 
-before="$(asked)"
 flow location/try.yaml FAMILY=5 COUNT=4
-# Else the lines of the phone say nothing about this app, and the checks below would prove nothing.
-[[ "$(asked)" != "$before" ]] || fail "the phone does not say that the app asked where it is"
+# That flow sets a place, and as long as Maestro does so, Google's part of the phone asks the phone
+# itself for nothing. So nobody sets one where the phone's notes are looked at, from here on.
+asked_during "a form" flow location/asks.yaml FAMILY=13 COUNT=5
 not_asked_during "on Home" sleep "$idle"
-say "- location: $idle idle seconds on Home without a request"
+say "- location: a request while a form was open, and none in $idle idle seconds on Home"
 location_switch false
-flow location/try-nothing.yaml FAMILY=7 COUNT=5
+flow location/try-nothing.yaml FAMILY=7 COUNT=6
 say "- location-try: a reading in the bytes; after a minute without one no_reading, and no flag"
 
 rules try required
 flow location/rule-change.yaml "RULES=required 1, try 1"
-flow location/required.yaml FAMILY=8 COUNT=6
-flow location/other-district.yaml FAMILY=9 COUNT=7
+flow location/required.yaml FAMILY=8 COUNT=7
+flow location/other-district.yaml FAMILY=9 COUNT=8
 say "- location-required: the reason asked, none chosen before, saved with location_missing"
 say "- rule-change: one opening of the app brought it; another district still tries"
 
 location_switch true
-not_asked_during location-elsewhere flow location/elsewhere.yaml FAMILY=3 COUNT=8
+not_asked_during location-elsewhere flow location/elsewhere.yaml FAMILY=3 COUNT=9
 say "- location-elsewhere: 0 requests under required, met_elsewhere, no question and no flag"
 rules off
 flow location/rule-change.yaml "RULES=off 2"
-not_asked_during location-off flow location/off.yaml FAMILY=10 COUNT=9
+not_asked_during location-off flow location/off.yaml FAMILY=10 COUNT=10
 say "- location-off: 0 requests, rule_off"
 
-flow duplicates/on-phone.yaml FAMILY=0 HELD=9 COUNT=10 LOCATION=rule_off
+flow duplicates/on-phone.yaml FAMILY=0 HELD=10 COUNT=11 LOCATION=rule_off
 say "- duplicate-on-phone: both shown; discarded once, saved once with mobile_on_phone"
 flow duplicates/sent.yaml
 flow parts/sign-in-again.yaml

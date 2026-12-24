@@ -1,6 +1,7 @@
 # location-try, where the phone knows where it is: the member has allowed the location since, as
 # Maestro does whenever it starts the app. The sheet says how near the place is known and nothing
-# more, and the bytes of FAMILY hold the reading. The place is made up, and in the sea. Ends on Home.
+# more, and the bytes of FAMILY hold the reading. The place is made up, and in the sea. Maestro sets
+# it until the end of its run. Ends on Home.
 appId: ${APP_ID}
 ---
 - launchApp:

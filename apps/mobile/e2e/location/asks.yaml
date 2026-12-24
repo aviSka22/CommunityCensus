@@ -1,0 +1,21 @@
+# From inside the app: FAMILY is met at its home under Try, so the app asks the phone where it is.
+# Nobody sets a place here, and it is all one whether the phone finds its own. Whoever starts this
+# flow sees in the phone's notes that it was asked. Ends on Home.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: household.yaml
+    env:
+      FAMILY: ${FAMILY}
+      WORD: '(Looking|Found)'
+      COUNT: ${COUNT}
+      LOCATION: '(reading|no_reading)'
+      FLAGS: none
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: '/'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000
