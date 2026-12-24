@@ -2,6 +2,8 @@
 import { writeStatus } from '@/services/record-store/phone-status';
 import { rowsOf, saveAny, saveChange } from '@/services/record-store/testing';
 import type { ResendInstruction } from '@/services/record-store/types';
+import { STEPS } from '@/storage/migrations/steps';
+import { PhoneFolder } from '@/storage/node/phone';
 
 import type { CheckinAnswer } from './answer-part';
 import { openToCheckIn, said } from './checkin-testing';
@@ -163,6 +165,46 @@ describe('restore-and-resend', () => {
       ['corrected', 1552],
       ['erased', 1551],
     ]);
+  });
+});
+
+describe('a file that the app before this one has written', () => {
+  it.each([
+    ['as it is', false],
+    ['after its step to this structure', true],
+  ])('sends again what the server had, %s', async (_when, isStepTaken) => {
+    const phone = new PhoneFolder();
+    const before = await openToCheckIn(phone, { steps: STEPS.slice(0, 6) });
+    const { store, server, member } = before;
+    // One was changed after its reply was lost. One the server never had, and it was changed too.
+    const [first, second] = [await saveAny(store), await saveAny(store)];
+    server.leaving = () => {
+      throw new TypeError();
+    };
+    await expect(before.send()).rejects.toThrow('failed');
+    server.leaving = () => undefined;
+    await saveChange(member, first.recordId);
+    await before.send();
+    const third = await saveAny(store);
+    await saveChange(member, third.recordId);
+    const bytes = await bytesOn(member);
+
+    await before.hear({ resend: [restored(server, 1000)] }, server.keys);
+    expect(Object.values(await statesOn(member))).toEqual(['saved', 'saved', 'saved']);
+    expect(server.stored.size).toBe(0);
+    let now = before;
+    if (isStepTaken) {
+      await member.database.close();
+      now = await openToCheckIn(phone, { server });
+      const { records } = await rowsOf(now.member);
+      expect(records.map((record) => record['resend_rev'])).toEqual([1, 1, null]);
+    }
+    await now.send();
+    const sent = [first, second, third].map(({ recordId }) => server.stored.get(recordId)?.rev);
+    expect(sent).toEqual([1, 1, 2]);
+    expect(await bytesOn(now.member)).toEqual(bytes);
+    const { records } = await rowsOf(now.member);
+    expect(records.map((record) => record['change_not_sent'])).toEqual([1, 0, 0]);
   });
 });
 
