@@ -12,8 +12,9 @@ import { ForcedStateContext, type ShownState } from '../states/forced-state';
 import { LoadingState, SLOW_AFTER_MS } from '../states/LoadingState';
 import { ScreenStates } from '../states/ScreenStates';
 import { SuccessState } from '../states/SuccessState';
+import { type } from '../tokens';
 
-import { MainButton } from './actions/buttons';
+import { MainButton, TextButton } from './actions/buttons';
 import { RiskyActionSheet } from './actions/RiskyActionSheet';
 import { ChoiceRows, TickRows, type Option } from './choices/ChoiceRow';
 import { ChosenField } from './choices/ChosenField';
@@ -102,6 +103,11 @@ describe('takes no tap right after another, for the page has moved under it:', (
       'Back, which would go two pages back',
       'button',
       <TopBar key="back" title="gallery.days" onBack={pressed} />,
+    ],
+    [
+      'a button of words alone, as Close of a sheet',
+      'button',
+      <TextButton key="words" words="common.close" onPress={pressed} />,
     ],
     [
       'the field that opens a list',
@@ -382,6 +388,21 @@ it('a card and a dialog hold what stands on them, on a phone too, where the flow
   for (const one of ['card', 'dialog']) {
     expect(screen.getByTestId(one)).toHaveProp('collapsable', false);
   }
+});
+
+it('a dialog has a smaller title at 200 percent, where a long name needs the width', async () => {
+  const title = { text: 'Discard the draft for Krishnamurthy?' };
+  await renderIn(
+    { textSize: 'extraLarge' },
+    <Dialog open title={title} body="gallery.days" actions={null} onClose={nothing} />,
+  );
+  const sizeOf = (role: 'heading' | 'labelStrong', scale: number) => ({
+    fontSize: type[role].size * scale,
+  });
+  expect(screen.getByRole('header')).toHaveStyle(sizeOf('heading', 1.3));
+  await act(() => scalePhone(2));
+  // On 320 points the word is 281 wide as a heading and 250 as this. The box has 256 for it.
+  expect(screen.getByRole('header')).toHaveStyle(sizeOf('labelStrong', 2));
 });
 
 describe('a sheet', () => {

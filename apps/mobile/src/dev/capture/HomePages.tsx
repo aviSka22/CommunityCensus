@@ -41,6 +41,7 @@ const COUNTED: Readonly<Record<string, HomeCounts>> = {
   others: counts(0, { othersWaiting: 5 }),
 };
 const HOME: Readonly<Record<string, Partial<HomeViewProps>>> = {
+  unread: { counted: { state: 'error' } },
   declined: { isDeclined: true },
   sending: { progress: { isSending: true, stopped: null } },
   'sign-in': { progress: { isSending: false, stopped: 'sign_in_needed' } },
@@ -101,6 +102,7 @@ const DETAILS: Readonly<Record<string, SyncDetails>> = {
   kept: { ...SENT, waiting: 3, records: [waiting(5)], kept: 2 },
 };
 const SYNC: Readonly<Record<string, Partial<SyncDetailsViewProps>>> = {
+  unread: { details: { state: 'error' } },
   sending: {
     progress: { isSending: true, stopped: null },
     status: { ...NO_RUN, isRunning: true, inFlight: ['r0', 'r1'] },
