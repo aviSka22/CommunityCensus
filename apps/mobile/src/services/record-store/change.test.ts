@@ -3,7 +3,6 @@ import { finalLocation } from '@/services/location/service';
 import type { OpenMember } from '@/storage/member-files';
 import { failing, Killed, PhoneFolder } from '@/storage/node/phone';
 
-import { draftLocationOf } from './change';
 import { MoveRefused } from './moves';
 import type { Outgoing } from './sending';
 import type { Changed, RecordStore } from './store';
@@ -12,7 +11,6 @@ import {
   fillIn,
   finalOf,
   killedAtEachStep,
-  NOW,
   openStoreOn,
   PLACE,
   rowsIn,
@@ -394,7 +392,8 @@ describe('the Save of a change', () => {
 });
 
 describe('where a household is', () => {
-  const reading = { lat_ud: 12_300_001, lon_ud: 76_600_002, accuracy_m: 9, at: NOW.toISOString() };
+  const at = '2027-03-08T05:46:03Z';
+  const reading = { lat_ud: 12_300_001, lon_ud: 76_600_002, accuracy_m: 9, at };
   it.each<[string, Pick<RecordContent, 'location' | 'flags'>]>([
     ['a reading', { location: reading, flags: [] }],
     ['met somewhere else', { location: { reason: 'met_elsewhere' }, flags: [] }],
@@ -407,10 +406,14 @@ describe('where a household is', () => {
         { location: { reason }, flags: ['location_missing'] },
       ],
     ),
-  ])('is said again by the Save of its change: %s', (_what, said) => {
-    const isElsewhere = 'reason' in said.location && said.location.reason === 'met_elsewhere';
-    const again = { atHome: isElsewhere ? ('no' as const) : ('yes' as const) };
-    expect(finalLocation({ ...again, location: draftLocationOf(said) })).toEqual(said);
+  ])('is said again by the Save of its change: %s', async (_what, before) => {
+    const { store } = await openStoreOn(new PhoneFolder());
+    const isElsewhere = 'reason' in before.location && before.location.reason === 'met_elsewhere';
+    const atHome = isElsewhere ? 'no' : 'yes';
+    const { draftId, final } = await fillIn(store, household!);
+    const { recordId } = await store.save(draftId, { ...final, ...before, atHome });
+    const { location } = await store.openChangeDraft(recordId);
+    expect(finalLocation({ atHome, location })).toEqual(before);
   });
 });
 

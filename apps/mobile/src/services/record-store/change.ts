@@ -1,3 +1,4 @@
+import { savedLocation } from '@/services/location/service';
 import type { Transaction } from '@/storage/database';
 import type { Sha256 } from '@/storage/ports';
 
@@ -6,7 +7,7 @@ import { hashOf } from './hash';
 import type { InFlight } from './in-flight';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
-import type { Draft, DraftLocation, RecordContent } from './types';
+import type { Draft, RecordContent } from './types';
 
 /** The page on which a saved household opens again: it shows every answer, and each can be changed. */
 const OPENS_AT = 'review';
@@ -29,26 +30,6 @@ interface NewestRevision {
   readonly rev: number;
   readonly bytes: Uint8Array;
   readonly hash: string;
-}
-
-/**
- * As the looking had left it, so that the Save of the change says the same: the member may be
- * anywhere now, and nobody looks again (S15).
- */
-export function draftLocationOf({
-  location,
-  flags,
-}: Pick<RecordContent, 'location' | 'flags'>): DraftLocation | null {
-  if (!('reason' in location)) return { rule: 'try', reading: location, state: 'found' };
-  const { reason } = location;
-  if (reason === 'met_elsewhere') return null;
-  if (reason === 'rule_off') return { rule: 'off', reading: null, state: 'none' };
-  // Only where the district wants a reading was the member asked why there is none.
-  if (reason !== 'no_reading' && flags.includes('location_missing')) {
-    return { rule: 'required', reading: null, state: 'none', why: reason };
-  }
-  const state = reason === 'permission_refused' ? 'refused' : 'none';
-  return { rule: 'try', reading: null, state };
 }
 
 export function createChanging(
@@ -90,7 +71,7 @@ export function createChanging(
       persons: said.persons,
       atHome: said.at_home,
       place: said.place,
-      location: draftLocationOf(said),
+      location: savedLocation(said),
       onlineCheck: null,
       consentAt: said.consent.at,
       createdAt: at,
