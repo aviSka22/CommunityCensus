@@ -1,90 +1,22 @@
 /** @jest-environment node */
-import { ANNA, BELA, Phone, renewed, sentCode, signedIn } from '@/dev/phone';
+import { renewed } from '@/dev/phone';
 import { NoAnswer } from '@/network/errors';
-import { openEntries } from '@/services/auth/entries';
-import { TestClock } from '@/services/sync/testing';
-import { nodeRandom, nodeSha256 } from '@/storage/node';
 import { failing } from '@/storage/node/phone';
 
-import { createStepUp, NotUnlocked, SignInFirst } from './step-up';
-import { FakeConfirming } from './testing';
+import { NotUnlocked, SignInFirst } from './step-up';
+import {
+  actionOf,
+  aPhoneThatConfirms as begin,
+  cutTheLine,
+  press,
+  quiet,
+  readyToConfirm as ready,
+  settle,
+} from './testing';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-const settle = () => new Promise<void>((done) => setImmediate(done));
-const PROBE = '/v1/step-up/probe';
-
-/** The app's sign-in, its client and its step-up on one phone, and a server that checks proofs. */
-function begin() {
-  const phone = new Phone();
-  const clock = new TestClock();
-  const server = new FakeConfirming(clock);
-  phone.confirming = server;
-  let sessions = 0;
-
-  async function open() {
-    const auth = await phone.open();
-    let unlocks = 0;
-    const contacts = new Set<() => void>();
-    const stepUp = createStepUp({
-      ...{ server: phone.server, keys: phone.disk.keyStore(), auth, clock },
-      lock: { unlocks: () => unlocks },
-      ...{ random: nodeRandom, sha256: nodeSha256 },
-      onContact(act) {
-        contacts.add(act);
-        return () => contacts.delete(act);
-      },
-    });
-    const stop = stepUp.start();
-    return {
-      ...{ auth, stepUp, stop },
-      /** The member has just unlocked the phone. */
-      unlock: () => void (unlocks += 1),
-      /** The server was reached for something else. */
-      async contact() {
-        contacts.forEach((act) => act());
-        await quiet();
-      },
-    };
-  }
-  type App = Awaited<ReturnType<typeof open>>;
-
-  /** With a code. Each time the session has other tokens. */
-  async function signIn({ auth }: App, member = 'anna') {
-    const token = `cca_${member}_${(sessions += 1)}`;
-    server.signIn(member, token);
-    phone.replies = [sentCode, signedIn(member, { access_token: token })];
-    await auth.requestCode(member === 'anna' ? ANNA : BELA);
-    await auth.verifyCode('123456');
-    await quiet();
-  }
-  /** What the phone keeps for it. */
-  const held = (app: App, member = 'anna') =>
-    openEntries(phone.disk.keyStore(), app.auth.installId()).readOf('step-up', member);
-  return { phone, clock, server, open, signIn, held };
-}
-const quiet = async () => {
-  for (let turns = 0; turns < 30; turns += 1) await settle();
-};
-
-/** Anna has signed in, and the server holds the secret of her phone. */
-async function ready() {
-  const world = begin();
-  const app = await world.open();
-  await world.signIn(app);
-  return { ...world, app };
-}
-type Ready = Awaited<ReturnType<typeof ready>>;
-
-/** The button is pressed, the phone unlocked where that is asked for, and the request sent. */
-async function press({ app }: Pick<Ready, 'app'>, body: unknown = { kind: 'synthetic' }) {
-  const confirmation = await app.stepUp.begin('post', PROBE, { body });
-  if (confirmation.needsUnlock) app.unlock();
-  return confirmation.send();
-}
-const cutTheLine = () => {
-  throw new TypeError('Network request failed');
-};
+afterEach(() => jest.restoreAllMocks());
 
 describe('the secret of this phone', () => {
   it('is written down before it is sent, and is then no more to be sent', async () => {
@@ -159,7 +91,7 @@ describe('the secret of this phone', () => {
     expect(await world.held(app)).toMatchObject({ standing: 'useless' });
     const asked = world.server.requests.length;
     await app.contact();
-    await expect(app.stepUp.begin('post', PROBE, { body: {} })).rejects.toThrow(SignInFirst);
+    await expect(actionOf({ app }).needsUnlock()).rejects.toThrow(SignInFirst);
     expect(world.server.requests).toHaveLength(asked);
     await world.signIn(app);
     await expect(press({ app })).resolves.toEqual({ ok: true });
@@ -196,7 +128,7 @@ describe('the secret of this phone', () => {
     await world.signIn(app);
     expect(app.auth.state().memberId).toBe('anna');
     world.phone.disk.fault = () => undefined;
-    await expect(app.stepUp.begin('post', PROBE, { body: {} })).rejects.toThrow(SignInFirst);
+    await expect(actionOf({ app }).needsUnlock()).rejects.toThrow(SignInFirst);
     expect(world.server.requests).toHaveLength(0);
   });
 
@@ -221,7 +153,7 @@ describe('a risky action', () => {
   it('goes with a proof that the server finds good, over the text as it is sent', async () => {
     const world = await ready();
     const body = { who: 'ಸಂಚಾಲಕರು', count: 3, note: 'a "quote" and a\nline' };
-    await expect(press(world, body)).resolves.toEqual({ ok: true });
+    await expect(press(world, actionOf(world, body))).resolves.toEqual({ ok: true });
     expect(world.server.done).toEqual([JSON.stringify(body)]);
   });
 
@@ -230,66 +162,80 @@ describe('a risky action', () => {
     const { app, server, clock } = world;
     // An unlock that was there before the button was pressed is none for this action.
     app.unlock();
-    const confirmation = await app.stepUp.begin('post', PROBE, { body: {} });
-    expect(confirmation.needsUnlock).toBe(true);
-    await expect(confirmation.send()).rejects.toThrow(NotUnlocked);
+    const action = actionOf(world);
+    expect(await action.needsUnlock()).toBe(true);
+    await expect(action.send()).rejects.toThrow(NotUnlocked);
     expect(server.requests).toHaveLength(1);
     app.unlock();
-    await expect(confirmation.send()).resolves.toEqual({ ok: true });
+    await expect(action.send()).resolves.toEqual({ ok: true });
 
-    // The next action needs an unlock of its own, however soon it comes.
-    const next = await app.stepUp.begin('post', PROBE, { body: {} });
-    expect(next.needsUnlock).toBe(true);
-    await expect(next.send()).rejects.toThrow(NotUnlocked);
+    // The next one needs an unlock of its own, however soon it comes, also from the same button.
+    for (const next of [action, actionOf(world)]) {
+      expect(await next.needsUnlock()).toBe(true);
+      await expect(next.send()).rejects.toThrow(NotUnlocked);
+    }
     await clock.pass(MINUTE, settle);
     expect(server.done).toHaveLength(1);
   });
 
   it('asks for no second unlock within two minutes when no answer came', async () => {
     const world = await ready();
-    const { app, server, clock } = world;
+    const { server, clock } = world;
+    const action = actionOf(world);
     server.arriving = cutTheLine;
-    await expect(press(world)).rejects.toThrow(NoAnswer);
+    await expect(press(world, action)).rejects.toThrow(NoAnswer);
     await clock.pass(119 * SECOND, settle);
-    const soon = await app.stepUp.begin('post', PROBE, { body: { kind: 'synthetic' } });
-    expect(soon.needsUnlock).toBe(false);
+    expect(await action.needsUnlock()).toBe(false);
+    // It was made for this action, and for no other.
+    expect(await actionOf(world).needsUnlock()).toBe(true);
     await clock.pass(SECOND, settle);
-    const late = await app.stepUp.begin('post', PROBE, { body: { kind: 'synthetic' } });
-    expect(late.needsUnlock).toBe(true);
-    // One that says something else is another action.
-    const other = await app.stepUp.begin('post', PROBE, { body: { kind: 'another' } });
-    expect(other.needsUnlock).toBe(true);
+    expect(await action.needsUnlock()).toBe(true);
   });
 
   it('is done once when its answer was lost, and the member hears the first one', async () => {
     const world = await ready();
     const { server, clock } = world;
+    const action = actionOf(world);
+    server.leaving = ({ route }) => {
+      if (route.endsWith('probe')) cutTheLine();
+    };
+    await expect(press(world, action)).rejects.toThrow(NoAnswer);
+    server.leaving = () => undefined;
+    await clock.pass(30 * MINUTE, settle);
+    await expect(press(world, action)).resolves.toEqual({ ok: true });
+    expect(server.done).toHaveLength(1);
+    const [one, other] = server.to('probe').map(({ headers }) => [...headers]);
+    expect(other).toEqual(one);
+    // It is done, so the same once more is another action, with a key of its own.
+    await expect(press(world, action)).resolves.toEqual({ ok: true });
+    expect(server.done).toHaveLength(2);
+    expect(server.to('challenge')).toHaveLength(2);
+  });
+
+  it('is never taken for one that was given up without an answer, though it says the same', async () => {
+    const world = await ready();
+    const { server } = world;
     server.leaving = ({ route }) => {
       if (route.endsWith('probe')) cutTheLine();
     };
     await expect(press(world)).rejects.toThrow(NoAnswer);
     server.leaving = () => undefined;
-    await clock.pass(30 * MINUTE, settle);
-    await expect(press(world)).resolves.toEqual({ ok: true });
-    expect(server.done).toHaveLength(1);
-    const [one, other] = server.to('probe').map(({ headers }) => [...headers]);
-    expect(other).toEqual(one);
-    // It is done, so the same once more is another action, with a key of its own.
+    // Later the member wishes for the same again, and it has to be done again.
     await expect(press(world)).resolves.toEqual({ ok: true });
     expect(server.done).toHaveLength(2);
-    expect(server.to('challenge')).toHaveLength(2);
   });
 
   it('is sent again as it was when it never came, and with a new proof when that is too old', async () => {
     const world = await ready();
     const { server, clock } = world;
+    const action = actionOf(world);
     server.arriving = ({ route }) => {
       if (route.endsWith('probe')) cutTheLine();
     };
-    await expect(press(world)).rejects.toThrow(NoAnswer);
+    await expect(press(world, action)).rejects.toThrow(NoAnswer);
     server.arriving = () => undefined;
     await clock.pass(5 * MINUTE, settle);
-    await expect(press(world)).resolves.toEqual({ ok: true });
+    await expect(press(world, action)).resolves.toEqual({ ok: true });
     const tries = server.to('probe').map(({ headers }) => ({
       key: headers.get('Idempotency-Key'),
       challenge: headers.get('X-Step-Up-Challenge'),
@@ -305,13 +251,14 @@ describe('a risky action', () => {
   it('gets the same challenge again when only that was lost', async () => {
     const world = await ready();
     const { server } = world;
+    const action = actionOf(world);
     server.leaving = ({ route }) => {
       if (route.endsWith('challenge')) cutTheLine();
     };
-    await expect(press(world)).rejects.toThrow(NoAnswer);
+    await expect(press(world, action)).rejects.toThrow(NoAnswer);
     expect(server.to('probe')).toHaveLength(0);
     server.leaving = () => undefined;
-    await expect(press(world)).resolves.toEqual({ ok: true });
+    await expect(press(world, action)).resolves.toEqual({ ok: true });
     const keys = server.to('challenge').map(({ headers }) => headers.get('Idempotency-Key'));
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
@@ -323,20 +270,20 @@ describe('a risky action', () => {
   it('is tried once more by itself when the server was too slow, and not for ever', async () => {
     const world = await ready();
     const { app, server, clock } = world;
+    const action = actionOf(world);
     // Each challenge has grown too old before its answer comes.
     let isSlow = true;
     server.arriving = ({ route }) => {
       if (isSlow && route.endsWith('probe')) void clock.pass(121 * SECOND, settle);
     };
-    const refusal = await press(world).catch((error: unknown) => error);
+    const refusal = await press(world, action).catch((error: unknown) => error);
     expect(refusal).toMatchObject({ code: 'step_up_expired' });
     // Two minutes after the unlock there is no second try by itself.
     expect(server.to('probe')).toHaveLength(1);
     isSlow = false;
-    const next = await app.stepUp.begin('post', PROBE, { body: { kind: 'synthetic' } });
-    expect(next.needsUnlock).toBe(true);
+    expect(await action.needsUnlock()).toBe(true);
     app.unlock();
-    await expect(next.send()).resolves.toEqual({ ok: true });
+    await expect(action.send()).resolves.toEqual({ ok: true });
     const keys = server.to('probe').map(({ headers }) => headers.get('Idempotency-Key'));
     expect(new Set(keys).size).toBe(1);
     expect(server.done).toHaveLength(1);
@@ -347,9 +294,10 @@ describe('a risky action', () => {
     const { server } = world;
     const no = { error: { code: 'not_found', message: { kn: 'ಇಲ್ಲ.', en: 'No.' } } };
     server.refusal = [404, no];
-    await expect(press(world)).rejects.toMatchObject({ code: 'not_found' });
+    const action = actionOf(world);
+    await expect(press(world, action)).rejects.toMatchObject({ code: 'not_found' });
     server.refusal = null;
-    await expect(press(world)).resolves.toEqual({ ok: true });
+    await expect(press(world, action)).resolves.toEqual({ ok: true });
     const [one, other] = server.to('probe').map(({ headers }) => headers.get('Idempotency-Key'));
     expect(other).not.toBe(one);
     expect(server.done).toHaveLength(1);
@@ -399,7 +347,7 @@ describe('a risky action', () => {
     const app = await world.open();
     world.server.arriving = cutTheLine;
     await world.signIn(app);
-    await expect(app.stepUp.begin('post', PROBE, { body: {} })).rejects.toThrow(NoAnswer);
+    await expect(actionOf({ app }).needsUnlock()).rejects.toThrow(NoAnswer);
     world.server.arriving = () => undefined;
     await world.clock.pass(9 * MINUTE, settle);
     await expect(press({ app })).resolves.toEqual({ ok: true });
@@ -407,8 +355,8 @@ describe('a risky action', () => {
 
   it('says that too many were asked for, and for how long', async () => {
     const world = await ready();
-    for (let at = 0; at < 20; at += 1) await press(world, { at });
-    await expect(press(world, { at: 21 })).rejects.toMatchObject({
+    for (let at = 0; at < 20; at += 1) await press(world);
+    await expect(press(world)).rejects.toMatchObject({
       code: 'too_many_challenges',
       retryAfterSeconds: 600,
     });
@@ -417,11 +365,15 @@ describe('a risky action', () => {
   it('is asked of nobody where nobody is signed in', async () => {
     const world = begin();
     const app = await world.open();
-    await expect(app.stepUp.begin('post', PROBE, { body: {} })).rejects.toThrow(SignInFirst);
+    await expect(actionOf({ app }).needsUnlock()).rejects.toThrow(SignInFirst);
   });
 });
 
-it('no error and no other request holds the secret, the nonce or the proof', async () => {
+it('no error, no line of the log and no other request holds the secret, a nonce or a proof', async () => {
+  const told: unknown[] = [];
+  for (const how of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+    jest.spyOn(console, how).mockImplementation((...line: unknown[]) => void told.push(...line));
+  }
   const world = await ready();
   const { server, phone, app, held } = world;
   const errors: unknown[] = [];
@@ -451,12 +403,15 @@ it('no error and no other request holds the secret, the nonce or the proof', asy
   const secret = (await held(app))?.secret ?? '';
   const proofs = server.to('probe').map(({ headers }) => headers.get('X-Step-Up-Proof') ?? '');
   expect([errors.length > 2, nonces.length > 2, proofs.length > 2]).toEqual([true, true, true]);
-  const said = errors.map((error) => `${String(error)} ${JSON.stringify(error)}`).join('\n');
+  const said = [...errors, ...told].map((one) => `${String(one)} ${JSON.stringify(one)}`);
+  // A proof goes in its own header, the secret in the body of its registration, and no more.
+  const sent = server.requests.map(({ route, headers, body }) => {
+    const others = [...headers].filter(([name]) => name !== 'x-step-up-proof');
+    return JSON.stringify([route, others, body]);
+  });
   for (const hidden of [secret, ...nonces, ...proofs]) {
     expect(hidden).toHaveLength(44);
-    expect(said).not.toContain(hidden);
-    expect(server.requests.filter(({ body }) => body.includes(hidden)).length).toBe(
-      hidden === secret ? 1 : 0,
-    );
+    expect(said.join('\n')).not.toContain(hidden);
+    expect(sent.filter((one) => one.includes(hidden))).toHaveLength(hidden === secret ? 1 : 0);
   }
 });

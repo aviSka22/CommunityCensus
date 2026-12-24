@@ -1,5 +1,12 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
+import { ANNA, BELA, Phone, sentCode, signedIn } from '@/dev/phone';
+import { openEntries } from '@/services/auth/entries';
+import { TestClock } from '@/services/sync/testing';
+import { nodeRandom, nodeSha256 } from '@/storage/node';
+
+import { createStepUp } from './step-up';
+
 /** The server's own times and limit (security.md, section 10). */
 const CHALLENGE_MS = 2 * 60 * 1000;
 const REGISTER_MS = 10 * 60 * 1000;
@@ -136,3 +143,80 @@ export class FakeConfirming {
     return proof === right ? null : refused(403, 'step_up_invalid');
   }
 }
+
+export const settle = () => new Promise<void>((done) => setImmediate(done));
+const PROBE = '/v1/step-up/probe';
+
+/** The app's sign-in, its client and its step-up on one phone, and a server that checks proofs. */
+export function aPhoneThatConfirms() {
+  const phone = new Phone();
+  const clock = new TestClock();
+  const server = new FakeConfirming(clock);
+  phone.confirming = server;
+  let sessions = 0;
+
+  async function open() {
+    const auth = await phone.open();
+    let unlocks = 0;
+    const contacts = new Set<() => void>();
+    const stepUp = createStepUp({
+      ...{ server: phone.server, keys: phone.disk.keyStore(), auth, clock },
+      lock: { unlocks: () => unlocks },
+      ...{ random: nodeRandom, sha256: nodeSha256 },
+      onContact(act) {
+        contacts.add(act);
+        return () => contacts.delete(act);
+      },
+    });
+    const stop = stepUp.start();
+    return {
+      ...{ auth, stepUp, stop },
+      /** The member has just unlocked the phone. */
+      unlock: () => void (unlocks += 1),
+      /** The server was reached for something else. */
+      async contact() {
+        contacts.forEach((act) => act());
+        await quiet();
+      },
+    };
+  }
+  type App = Awaited<ReturnType<typeof open>>;
+
+  /** With a code. Each time the session has other tokens. */
+  async function signIn({ auth }: App, member = 'anna') {
+    const token = `cca_${member}_${(sessions += 1)}`;
+    server.signIn(member, token);
+    phone.replies = [sentCode, signedIn(member, { access_token: token })];
+    await auth.requestCode(member === 'anna' ? ANNA : BELA);
+    await auth.verifyCode('123456');
+    await quiet();
+  }
+  /** What the phone keeps for it. */
+  const held = (app: App, member = 'anna') =>
+    openEntries(phone.disk.keyStore(), app.auth.installId()).readOf('step-up', member);
+  return { phone, clock, server, open, signIn, held };
+}
+export const quiet = async () => {
+  for (let turns = 0; turns < 30; turns += 1) await settle();
+};
+
+/** Anna has signed in, and the server holds the secret of her phone. */
+export async function readyToConfirm() {
+  const world = aPhoneThatConfirms();
+  const app = await world.open();
+  await world.signIn(app);
+  return { ...world, app };
+}
+type Ready = Awaited<ReturnType<typeof readyToConfirm>>;
+
+export const actionOf = ({ app }: Pick<Ready, 'app'>, body: unknown = { kind: 'synthetic' }) =>
+  app.stepUp.action('post', PROBE, { body });
+/** The button is pressed, the phone unlocked where that is asked for, and the request sent. */
+export async function press({ app }: Pick<Ready, 'app'>, action = actionOf({ app })) {
+  if (await action.needsUnlock()) app.unlock();
+  return action.send();
+}
+/** For `arriving` and `leaving`: the connection is lost there. */
+export const cutTheLine = () => {
+  throw new TypeError('Network request failed');
+};

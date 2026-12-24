@@ -45,14 +45,10 @@ const saysNothing = (error: unknown): boolean =>
   error.status >= 500 ||
   OF_THE_SESSION.includes(error.code);
 
-/** One risky action, until the server has said what became of it. */
+/** What is known of a risky action until the server has said what became of it. */
 interface Act {
-  readonly memberId: string;
-  /** Who asks for it, and everything that is sent. The same once more is the same action. */
-  readonly what: string;
+  /** The same as long as nobody knows whether it was done, so that it is done once. */
   readonly repeatKey: string;
-  /** When the member unlocked the phone for it, by `elapsed`. */
-  unlockedAt: number;
   /** Under which a challenge was asked for that has not come. The same one comes again. */
   challengeKey: string | null;
   /** The headers that went with it, for as long as nobody has said what became of it. */
@@ -61,15 +57,17 @@ interface Act {
   strange: number;
 }
 
-export interface Confirmation<Given> {
+/** One risky action. A page keeps it until it is done or given up, and presses it again. */
+export interface RiskyAction<Given> {
   /**
-   * Whether the member has to unlock the phone before it is sent. For two minutes after an unlock
-   * that was made for this very action, none more is asked for.
+   * Asked each time that the button is pressed: whether the member has to unlock the phone first.
+   * For two minutes after an unlock that was made for this very action, none more is needed. Fails
+   * with `SignInFirst` where no unlock would help.
    */
-  readonly needsUnlock: boolean;
+  needsUnlock(): Promise<boolean>;
   /**
-   * Fails with the word of the server, with `NoAnswer` or with `SignInFirst`. Whatever it was, the
-   * member can press the button again, and nothing is ever done twice.
+   * Fails with the word of the server, with `NoAnswer` or with `SignInFirst`. Sent once more after
+   * no answer, the very same request goes again, and nothing is done twice.
    */
   send(): Promise<Given>;
 }
@@ -92,22 +90,17 @@ export interface StepUpParts {
  * after an unlock alone, for one proof.
  */
 export interface StepUp {
-  /**
-   * Called each time that the button of the action is pressed. Fails with `SignInFirst` where no
-   * unlock would help, and then nobody is asked for one.
-   */
-  begin<M extends Method, R extends RouteWith<M>>(
+  action<M extends Method, R extends RouteWith<M>>(
     method: M,
     route: R,
     request: Pick<Request<M, R>, 'body'>,
-  ): Promise<Confirmation<Answer<M, R>>>;
+  ): RiskyAction<Answer<M, R>>;
   /** From here on it hears of the sign-ins. Gives what ends that. */
   start(): () => void;
 }
 
 export function createStepUp(parts: StepUpParts): StepUp {
   const { server, keys, auth, lock, clock, random, sha256, onContact } = parts;
-  let last: Act | null = null;
   /** Who is signing in, and the token that they had before: the session of it counts, not theirs. */
   let arriving: { readonly memberId: string; readonly before: string | null } | null = null;
   /** Of whom nothing waits to be registered, so that no contact looks into the key store. */
@@ -173,99 +166,102 @@ export function createStepUp(parts: StepUpParts): StepUp {
     if ((await read(memberId))?.standing !== 'registered') throw new SignInFirst();
   }
 
-  async function newChallenge(act: Act): Promise<{ id: string; nonce: string }> {
+  const newAct = (): Act => ({
+    ...{ repeatKey: random.uuid(), challengeKey: null, proof: null, strange: 0 },
+  });
+
+  async function newChallenge(memberId: string, act: Act) {
     act.challengeKey ??= random.uuid();
     try {
-      const { challenge_id: id, nonce } = await server.send('post', '/v1/step-up/challenge', {
-        as: { member: act.memberId },
+      const challenge = await server.send('post', '/v1/step-up/challenge', {
+        as: { member: memberId },
         repeatKey: act.challengeKey,
       });
       act.challengeKey = null;
-      return { id, nonce };
+      return challenge;
     } catch (error) {
       if (!saysNothing(error)) act.challengeKey = null;
       throw error;
     }
   }
 
+  /** The secret is read here alone, for one proof, and nothing keeps it. */
+  async function proofFor(
+    memberId: string,
+    { challenge_id, nonce }: { challenge_id: string; nonce: string },
+    sent: SentRequest,
+  ) {
+    const entry = await read(memberId);
+    if (entry === null) throw new SignInFirst();
+    return {
+      'X-Step-Up-Challenge': challenge_id,
+      'X-Step-Up-Proof': await proofOf(entry.secret, nonce, sent, sha256),
+    };
+  }
+
   /** The server has another secret than this phone, or none. */
-  async function signInFirst(act: Act): Promise<never> {
-    act.strange = 0;
-    const entry = await read(act.memberId);
-    if (entry !== null) await mark(act.memberId, entry, 'useless');
+  async function signInFirst(memberId: string): Promise<never> {
+    const entry = await read(memberId);
+    if (entry !== null) await mark(memberId, entry, 'useless');
     throw new SignInFirst();
   }
 
-  async function send<Given>(
-    act: Act,
-    ask: (
-      prove: (sent: SentRequest) => Promise<Readonly<Record<string, string>>>,
-    ) => Promise<Given>,
-    isFresh: () => boolean,
-  ): Promise<Given> {
-    for (let isAgain = false; ; isAgain = true) {
-      const isNew = act.proof === null;
-      try {
-        const challenge = isNew ? await newChallenge(act) : null;
-        const given = await ask(async (sent) => {
-          if (challenge !== null) {
-            const entry = await read(act.memberId);
-            if (entry === null) throw new SignInFirst();
-            act.proof = {
-              'X-Step-Up-Challenge': challenge.id,
-              'X-Step-Up-Proof': await proofOf(entry.secret, challenge.nonce, sent, sha256),
-            };
-          }
-          return act.proof ?? {};
-        });
-        if (last === act) last = null;
-        return given;
-      } catch (error) {
-        if (saysNothing(error)) throw error;
-        const { code } = error as ServerError;
-        act.proof = null;
-        if (code === 'step_up_not_registered') return signInFirst(act);
-        if (!USED_UP.includes(code)) {
-          // It was surely not done. The next try is another action.
-          if (last === act) last = null;
-          throw error;
-        }
-        if (isNew && code === 'step_up_invalid') act.strange += 1;
-        if (act.strange > 1) return signInFirst(act);
-        // Once more by itself, where the unlock was just now.
-        if (isAgain || !isFresh()) throw error;
-      }
-    }
-  }
-
   return {
-    async begin(method, route, { body }) {
+    action(method, route, { body }) {
       const { memberId } = auth.state();
-      if (memberId === null) throw new SignInFirst();
-      await mustBeReady(memberId);
-      const what = JSON.stringify([memberId, method, route, body]);
-      const act: Act =
-        last?.what === what
-          ? last
-          : {
-              ...{ memberId, what, repeatKey: random.uuid(), unlockedAt: -Infinity },
-              ...{ challengeKey: null, proof: null, strange: 0 },
-            };
-      last = act;
-      const unlocks = lock.unlocks();
-      const isFresh = () => clock.elapsed() - act.unlockedAt < FRESH_MS;
+      let act = newAct();
+      /** How often the member had unlocked when the button was pressed. Only a later one counts. */
+      let before = lock.unlocks();
+      /** By `elapsed`. */
+      let unlockedAt = -Infinity;
+      const isFresh = () => clock.elapsed() - unlockedAt < FRESH_MS;
+
+      async function once(whose: string, isNew: boolean) {
+        const challenge = isNew ? await newChallenge(whose, act) : null;
+        const prove = async (sent: SentRequest) => {
+          if (challenge !== null) act.proof = await proofFor(whose, challenge, sent);
+          return act.proof ?? {};
+        };
+        const request = { as: { member: whose }, repeatKey: act.repeatKey, body, prove };
+        return server.send(method, route, request as never);
+      }
+
       return {
-        needsUnlock: !isFresh(),
+        async needsUnlock() {
+          if (memberId === null) throw new SignInFirst();
+          await mustBeReady(memberId);
+          before = lock.unlocks();
+          return !isFresh();
+        },
         async send() {
-          if (lock.unlocks() > unlocks) act.unlockedAt = clock.elapsed();
-          if (!isFresh()) throw new NotUnlocked();
-          const { repeatKey } = act;
-          const request = { as: { member: memberId }, repeatKey, body };
-          return send(
-            act,
-            (prove) => server.send(method, route, { ...request, prove } as never),
-            isFresh,
-          );
+          if (lock.unlocks() > before) unlockedAt = clock.elapsed();
+          if (memberId === null || !isFresh()) throw new NotUnlocked();
+          for (let isAgain = false; ; isAgain = true) {
+            const isNew = act.proof === null;
+            try {
+              const given = await once(memberId, isNew);
+              // Done. The same once more is another action, with an unlock of its own.
+              [act, unlockedAt] = [newAct(), -Infinity];
+              return given;
+            } catch (error) {
+              if (saysNothing(error)) throw error;
+              const { code } = error as ServerError;
+              if (code === 'step_up_not_registered') return signInFirst(memberId);
+              if (!USED_UP.includes(code)) {
+                // It was surely not done, and the server may keep that answer under its key.
+                act = newAct();
+                throw error;
+              }
+              act.proof = null;
+              if (isNew && code === 'step_up_invalid') act.strange += 1;
+              if (act.strange > 1) {
+                act.strange = 0;
+                return signInFirst(memberId);
+              }
+              // Once more by itself, where the unlock was just now.
+              if (isAgain || !isFresh()) throw error;
+            }
+          }
         },
       };
     },
