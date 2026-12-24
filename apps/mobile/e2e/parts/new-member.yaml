@@ -2,6 +2,7 @@
 # Maestro, because each start of it takes a minute or more on GitHub's Mac.
 appId: ${APP_ID}
 ---
+- runFlow: server-answers.yaml
 - runFlow: ../sync/fresh.yaml
 - runFlow:
     file: ask-for-code.yaml

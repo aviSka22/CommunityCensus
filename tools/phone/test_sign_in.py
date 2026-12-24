@@ -64,4 +64,4 @@ def test_it_ends_where_the_member_does_not_get_in(fails: str, system: str, tmp_p
     own = [call for call in calls if not call.startswith("explain-failure")]
     assert fails in own[-2]
     assert own[-1] == "job-server stop server"
-    assert (f"explain-failure {APP}" in calls) == (system == "Linux")
+    assert (f"explain-failure {APP} server" in calls) == (system == "Linux")

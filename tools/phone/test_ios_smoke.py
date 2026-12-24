@@ -42,7 +42,12 @@ def play(folder: Path, fails: str = "", *part: str) -> tuple[int, list[str]]:
         check=False, capture_output=True, text=True,
     )  # fmt: skip
     ran = [line for line in calls.read_text("utf-8").splitlines() if not line.startswith("xcrun")]
-    assert ("== On the screen" in done.stdout) == (done.returncode != 0 and "build" not in fails)
+    is_explained = done.returncode != 0 and "build" not in fails
+    assert ("== On the screen" in done.stdout) == is_explained
+    # What the server has to say of it, while its log is there. It explains, and is no flow.
+    said = f"job-server said {folder / 'server'}"
+    assert ran.count(said) == is_explained
+    ran = [line for line in ran if line != said]
     assert ran[-1].startswith("job-server stop") or fails in ran[-1]
     return done.returncode, [line.split()[0] for line in ran if not line.startswith("job-server")]
 

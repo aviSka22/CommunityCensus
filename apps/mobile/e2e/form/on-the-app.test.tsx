@@ -6,9 +6,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { screen } from '@testing-library/react-native';
+
 import { ANNA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
 import { listOfApp, loadPages, running, signInOn } from '@/dev/whole-app';
+import { NoAnswer } from '@/network/errors';
 import { contentOf } from '@/services/collection/testing';
 import { FakeForms } from '@/services/form-engine/definitions/testing';
 import { FakePlaces } from '@/services/places/testing';
@@ -58,7 +61,7 @@ const ANNA_ID = '5f0c9b52-8a6b-4f3e-9d0f-2f6f3f0a1b01';
 const offline = { isOffline: true } as const;
 
 loadPages(
-  ...['_layout', 'self-check', 'fill', 'reopen', 'capture', 'gallery/index'].map(
+  ...['_layout', 'self-check', 'fill', 'reopen', 'capture', 'server', 'gallery/index'].map(
     (page) => `(dev)/${page}.tsx`,
   ),
 );
@@ -281,6 +284,24 @@ it('take away the form that the driver itself has left on the last card of a fam
   await run(lastDiscarded(familyIn(ROOT, 'family-of-five')));
   expect(await saved()).toEqual([]);
 }, 60_000);
+
+/** On GitHub's Mac the first question of a new simulator once took longer than the app waits. */
+it.each(['Android', 'iOS'] as const)(
+  'wait on %s for a server that answers late',
+  async (on) => {
+    const phone = new Phone();
+    const { run } = await begin(phone, on);
+    const answers = [flow('../parts/server-answers')];
+    const late = () => new NoAnswer('too_slow');
+    phone.replies = [late(), late(), late(), { status: 'ready' }];
+    await run(answers);
+    expect(screen.getByTestId('server-asked')).toHaveTextContent('Question 4');
+    expect(phone.replies).toEqual([]);
+    phone.replies = Array.from({ length: 1000 }, late);
+    await expect(run(answers)).rejects.toThrow(/server-answered/);
+  },
+  60_000,
+);
 
 /** What the driver of `kill-each-step` does over adb where no kill falls, on the pages themselves. */
 it('leave the app at a question of each step, which takes both of its answers', async () => {

@@ -14,7 +14,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly app_id server debug root
 
 # On a Mac ios-smoke does that.
-[[ "$(uname)" == Darwin ]] || trap '"$root/tools/phone/explain-failure" "$app_id"' ERR
+[[ "$(uname)" == Darwin ]] || trap '"$root/tools/phone/explain-failure" "$app_id" "$server"' ERR
 trap '"$root/tools/phone/job-server" stop "$server"' EXIT
 "$root/tools/phone/job-server" start "$server"
 

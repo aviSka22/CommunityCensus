@@ -66,4 +66,4 @@ def test_it_ends_at_the_first_flow_that_fails(fails: str, tmp_path: Path) -> Non
     assert status != 0
     own = [call for call in calls if not call.startswith(("explain-failure", "job-server stop"))]
     assert fails in own[-1]
-    assert "explain-failure org.example.communitycensus.preview" in calls
+    assert f"explain-failure org.example.communitycensus.preview {tmp_path / 'server'}" in calls

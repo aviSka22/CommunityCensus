@@ -58,6 +58,7 @@ describe('the production variant', () => {
       'app/(dev)/gallery/index.tsx',
       'app/(dev)/reopen.tsx',
       'app/(dev)/self-check.tsx',
+      'app/(dev)/server.tsx',
     ]);
     expect(filesIn(variant, 'src').some((file) => file.includes('design-system/probe'))).toBe(true);
   });

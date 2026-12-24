@@ -96,6 +96,14 @@ it('tap nothing that they have scrolled to before it is clear of the bar', () =>
   expect(bare).toEqual([]);
 });
 
+/** The first flows of a job that need the server: this one, and those of `tools/phone/entry-flows`. */
+it('wait for the server before a new member asks for a code', () => {
+  const { calls = [] } = flows.get(path.join(__dirname, 'parts/new-member.yaml')) ?? {};
+  expect(calls.map(({ file }) => path.basename(file, '.yaml'))).toEqual([
+    ...['server-answers', 'fresh', 'ask-for-code'],
+  ]);
+});
+
 /** A link to a page that is not there opens another one, and the flow waits for nothing. */
 it('open only pages of the app', () => {
   const pages = new Set(

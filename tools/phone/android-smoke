@@ -27,7 +27,7 @@ if adb shell pm list packages "$messenger" | tr -d '\r' | grep -x "package:$mess
   adb shell pm disable-user --user 0 "$messenger"
 fi
 
-trap '"$root/tools/phone/explain-failure" "$base.preview"' ERR
+trap '"$root/tools/phone/explain-failure" "$base.preview" "$server"' ERR
 cd "$root/apps/mobile"
 "$root/tools/phone/maestro" "$builds/maestro" --env "APP_ID=$base.preview" e2e/smoke.yaml
 "$root/tools/phone/network-flows" "$base.preview" "$builds/maestro"
