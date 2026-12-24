@@ -141,8 +141,8 @@ test('held-before-trim', async () => {
 test('floor-is-head', async () => {
   shut();
   assert.match(refusalToRaise(recordRestore(first)), /receipts above the last entry/);
-  const { ledger_epoch: epoch, floor } = await restoredTo(first);
-  assert.deepEqual({ epoch, floor }, { epoch: 2, floor: first.highest_ledger_no });
+  const raised = await restoredTo(first);
+  assert.deepEqual(raised, { ledger_epoch: 2, floor: first.highest_ledger_no });
 });
 
 test('restore-and-resend', async () => {
@@ -201,16 +201,16 @@ test('two-restores-offline', async () => {
   const above = await receiptsAfter(away, first);
   assert.equal(above.length, 2);
   assert.ok(above.every(({ ledger_no: number }) => number < second.highest_ledger_no));
-  const { ledger_epoch: epoch, floor } = await restoredTo(second);
-  assert.deepEqual({ epoch, floor }, { epoch: 3, floor: second.highest_ledger_no });
+  const raised = await restoredTo(second);
+  assert.deepEqual(raised, { ledger_epoch: 3, floor: second.highest_ledger_no });
   // Below the floor of the second, and lost all the same.
   await hearsAndSends(away, [2, 3], 2);
 });
 
 test('same-copy-twice', async () => {
   await hearsAndSends(sent, [3], 5);
-  const { ledger_epoch: epoch, floor } = await restoredTo(second);
-  assert.deepEqual({ epoch, floor }, { epoch: 4, floor: second.highest_ledger_no });
+  const raised = await restoredTo(second);
+  assert.deepEqual(raised, { ledger_epoch: 4, floor: second.highest_ledger_no });
   const known = 'SELECT array_agg(ledger_epoch ORDER BY ledger_epoch) FROM resend_instruction';
   assert.equal(inDatabase(known), '{2,3,4}');
   await hearsAndSends(sent, [4], 5);
@@ -220,9 +220,11 @@ test('same-copy-twice', async () => {
 /** The third copy is newer than the second and of the same epoch. It is restored after all. */
 test('later-copy-after-earlier', async () => {
   const given = await receiptsAfter(between, second);
-  const { ledger_epoch: epoch, floor } = await restoredTo(third);
-  assert.deepEqual({ epoch, floor }, { epoch: 5, floor: third.highest_ledger_no });
-  // All three stand above the floor of the restores between, and the server has them again.
+  // Not higher than the floor of the epochs that began between the two copies.
+  const { why_lower: why = '', ...raised } = await restoredTo(third);
+  assert.deepEqual(raised, { ledger_epoch: 5, floor: second.highest_ledger_no });
+  assert.ok(why.startsWith(`The restored ledger ends at ${third.highest_ledger_no}.`), why);
+  // All three stand above it, and the server has them again.
   await hears(between, [3, 4, 5], 3);
   await between.sendsTheRest({ already_held: 3 });
   const unsigned = ({ signature: _, ...receipt }: Receipt) => receipt;
@@ -235,22 +237,15 @@ test('later-copy-after-earlier', async () => {
   assert.deepEqual((await between.sync()).answers, {});
 });
 
-/** What stood under those numbers in the epochs between is not in the third copy. */
-test('floor-keeps-what-is-lost', async () => {
-  const believed = (await receiptsAfter(sent, second)).filter(
-    ({ ledger_no: number }) => number <= third.highest_ledger_no,
-  );
-  assert.ok(believed.length > 0 && believed.length < 5);
-  await hears(sent, [5], 5 - believed.length);
-  assert.deepEqual((await sent.sync()).answers, { received: 5 - believed.length });
-  // The next night finds that the phone has more receipts than were given. And before it lets go of
-  // these households it hears that they are not there.
-  await checkIn(sent);
-  assert.equal(reconcile().result, 'difference');
-  const { answer, again } = await checkIn(sent, { due: believed });
-  assert.deepEqual({ held: answer.held?.records, again }, { held: [], again: believed.length });
-  await sent.sendsTheRest({ received: believed.length });
+/** The third copy has other households under some of the numbers that they got in the fourth epoch. */
+test('lost-between-two-copies', async () => {
+  const numbers = (await receiptsAfter(sent, second)).map((one) => one.ledger_no);
+  const alsoInTheCopy = numbers.filter((number) => number <= third.highest_ledger_no);
+  assert.ok(alsoInTheCopy.length > 0 && alsoInTheCopy.length < 5, String(numbers));
+  await hearsAndSends(sent, [5], 5);
   await hearsAndSends(away, [5], 2);
+  await checkIn(sent);
+  assert.equal(reconcile().result, 'balanced');
 });
 
 test('nothing is lost after five restores', async (t) => {

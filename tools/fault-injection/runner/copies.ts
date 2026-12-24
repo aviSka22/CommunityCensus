@@ -21,10 +21,12 @@ export interface Copy {
   readonly highest_ledger_no: number;
 }
 
-/** What `raise-epoch` tells. The phones hear the same, signed. */
+/** What `raise-epoch` tells. The phones hear the same, signed, without the reason. */
 export interface Raised {
   readonly ledger_epoch: number;
   readonly floor: number;
+  /** Why the floor lies below the end of the copy, if it does. */
+  readonly why_lower?: string;
 }
 
 /** What `ops/reconcile/run` tells, as far as a test looks at it. */
