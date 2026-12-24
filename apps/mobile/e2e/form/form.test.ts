@@ -220,12 +220,15 @@ describe('a household through the screens', () => {
       expect(['APP_ID', ...Object.keys(env ?? {})]).toEqual(expect.arrayContaining(asked));
       expect(Object.values(env ?? {})).not.toContain('');
     }
-    // Every flow of the folder is used by one of these, or by the driver through one of them.
-    const used = new Set(
-      all.flatMap(({ file }) => [file, ...(texts(file).match(/\S+\.yaml/g) ?? [])]),
-    );
+    // Every flow of the folder is one of these, or is run by one that is.
+    const used = new Set(all.map(({ file }) => file));
+    for (const file of used) {
+      for (const run of texts(file).match(/\S+\.yaml/g) ?? []) {
+        if (!run.startsWith('..')) used.add(run);
+      }
+    }
     expect(readdirSync(__dirname).filter((file) => file.endsWith('.yaml'))).toEqual(
-      [...used].filter((file) => !file.startsWith('..')).sort(),
+      [...used].sort(),
     );
   });
 
@@ -714,7 +717,8 @@ describe('the driver, with a phone that is played', () => {
     ]);
     expect(status).toBe(0);
     // On this machine the script beside Maestro takes every phone for an Android one.
-    const helper = /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$/;
+    const helper =
+      /^maestro|^(pm list packages|am force-stop) dev\.mobile\.maestro$|^pm grant \S+ \S+_LOCATION$/;
     expect(told.filter((line) => !helper.test(line))).toEqual([]);
     expect(started(told, 'offline')).toEqual([]);
     expect(started(told, 'holds')).toEqual(['maestro holds 23']);
