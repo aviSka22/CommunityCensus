@@ -33,16 +33,22 @@ export type Status = NonNullable<CheckinAnswer['statuses']>[number];
 export const said = (record_id: string, status: string, ledger_no: number, reason?: string) =>
   ({ record_id, status, ledger_no, reason_code: reason ?? null }) as Status;
 
-/** The file of one member, open, with what the check-in works with beside its households. */
+/**
+ * The file of one member, open, with what the check-in works with beside its households. The server
+ * is a new one, where it is not said that the phone has met it before.
+ */
 export async function openToCheckIn(
   phone = new PhoneFolder(),
-  { memberId = ANNA, steps = STEPS }: { memberId?: string; steps?: readonly Step[] } = {},
+  {
+    memberId = ANNA,
+    steps = STEPS,
+    server = new FakeServer(),
+  }: { memberId?: string; steps?: readonly Step[]; server?: FakeServer } = {},
 ) {
   const clock = { time: new Date('2027-03-08T06:12:50Z'), now: () => clock.time };
   const { index, member, store } = await openStoreOn(phone, memberId, steps, clock);
   const told: Changed[] = [];
   const file = createTools(member, clock, (what) => told.push(what));
-  const server = new FakeServer();
   const who = new SignIns(server);
   who.signIn(memberId);
   const sender = createSender({
