@@ -1,0 +1,42 @@
+# For an iPhone, after a scroll and before a tap: what is named ID stands where a finger reaches it.
+#
+# An iPhone tells the whole frame of a thing also where a bar lies over it, and a tap in the middle of
+# that frame presses the bar. Maestro scrolls until the thing lies within the edges of the screen, by
+# about 600 points at a time, and so leaves it behind the bar at the bottom or at the top. But an
+# iPhone also tells where the two scroll bars of a page lie, and these end where the page ends: a
+# thing above the one that lies along the bottom, and below the one at the side, is in reach. Otherwise
+# the page moves, slowly, by about 250 points: less than there is between the two bars, so that the
+# thing never goes from behind one of them to behind the other.
+#
+# FROM is a thing above it and below all others of the same name, or .* where it has a name of its
+# own. Maestro compares nothing outside of what `childOf` names, so that cannot stand here.
+appId: ${APP_ID}
+---
+- evalScript: ${output.reach = 'no'}
+- runFlow:
+    when:
+      visible:
+        id: ${ID}
+        below:
+          id: ${FROM}
+        above:
+          text: 'Horizontal scroll bar.*'
+    commands:
+      - evalScript: ${output.reach = 'yes'}
+- runFlow:
+    when:
+      true: ${output.reach === 'no'}
+    file: page-up.yaml
+- evalScript: ${output.reach = 'no'}
+- runFlow:
+    when:
+      visible:
+        id: ${ID}
+        below:
+          text: 'Vertical scroll bar.*'
+    commands:
+      - evalScript: ${output.reach = 'yes'}
+- runFlow:
+    when:
+      true: ${output.reach === 'no'}
+    file: page-down.yaml

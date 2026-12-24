@@ -114,30 +114,33 @@ describe('what stays of a household that was trimmed', () => {
   it.each([
     ['before its trim', LATER],
     ['only after its trim', LATER + DAY],
-  ])('has no name of its head where the family asked to be erased %s', async (_when, after) => {
-    const opened = await openFamilies();
-    const { member, phone, families, ids } = opened;
-    const [gone, ...others] = families as [(typeof families)[0], (typeof families)[0]];
-    const words = [gone.head, comparisonKey(gone.head)];
-    expect(new Set(words).size).toBe(2);
-    expect(foundIn(phone, words)).toEqual(words);
-    await checkIn(opened, 7 * DAY);
-    const spoil = (answer: CheckinAnswer) => ({ ...answer, ...erased([gone.id]) });
-    if (after > LATER) await checkIn(opened, LATER);
-    await checkIn(opened, after, { spoil });
+  ])(
+    'erased-stub: has no name of its head where the family asked to be erased %s',
+    async (_when, after) => {
+      const opened = await openFamilies();
+      const { member, phone, families, ids } = opened;
+      const [gone, ...others] = families as [(typeof families)[0], (typeof families)[0]];
+      const words = [gone.head, comparisonKey(gone.head)];
+      expect(new Set(words).size).toBe(2);
+      expect(foundIn(phone, words)).toEqual(words);
+      await checkIn(opened, 7 * DAY);
+      const spoil = (answer: CheckinAnswer) => ({ ...answer, ...erased([gone.id]) });
+      if (after > LATER) await checkIn(opened, LATER);
+      await checkIn(opened, after, { spoil });
 
-    expect(await statesOn(member)).toEqual(Object.fromEntries(ids.map((id) => [id, 'trimmed'])));
-    const names = [null, ...others.map(({ head }) => head)];
-    expect((await rowsOf(member)).records.map((record) => record['head_name'])).toEqual(names);
-    const keys = await rowsIn(member, 'household_key');
-    expect(keys.map((key) => key['head_name'])).toEqual(names);
-    expect(keys.map((key) => key['head_key'] === null)).toEqual([true, false, false]);
-    expect(foundIn(phone, words)).toEqual([]);
-    // It is still a household with a reference and a receipt.
-    const { records, receipts } = await rowsOf(member);
-    expect(records[0]).toMatchObject({ server_status: 'erased', received_rev: 1 });
-    expect(receipts).toHaveLength(3);
-  });
+      expect(await statesOn(member)).toEqual(Object.fromEntries(ids.map((id) => [id, 'trimmed'])));
+      const names = [null, ...others.map(({ head }) => head)];
+      expect((await rowsOf(member)).records.map((record) => record['head_name'])).toEqual(names);
+      const keys = await rowsIn(member, 'household_key');
+      expect(keys.map((key) => key['head_name'])).toEqual(names);
+      expect(keys.map((key) => key['head_key'] === null)).toEqual([true, false, false]);
+      expect(foundIn(phone, words)).toEqual([]);
+      // It is still a household with a reference and a receipt.
+      const { records, receipts } = await rowsOf(member);
+      expect(records[0]).toMatchObject({ server_status: 'erased', received_rev: 1 });
+      expect(receipts).toHaveLength(3);
+    },
+  );
 
   it('is all of it where the family asked to be erased and the trim is not yet due', async () => {
     const opened = await openFamilies();

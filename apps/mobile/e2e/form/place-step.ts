@@ -6,15 +6,8 @@
 import type { Place } from '@/services/record-store/types';
 
 import { asPattern, begin, type Setting, type Texts } from './enrol.ts';
-import {
-  agree,
-  flow,
-  levelsOf,
-  toMembers,
-  upToReview,
-  type Flow,
-  type Household,
-} from './household.ts';
+import type { Fillable } from './given.ts';
+import { agree, flow, levelsOf, upToReview, type Flow } from './household.ts';
 
 /** Bilivadi, a village of the made-up list. It has not even its district with the twenty families. */
 export const ELSEWHERE: Place = {
@@ -24,15 +17,15 @@ export const ELSEWHERE: Place = {
   village_id: 'bb2d7ce0-c26a-4e24-9e11-adf371ce2cc1',
 };
 
-/** The first two of the twenty families are saved, and Home counts `count` then. */
+/** Both families are saved, and Home counts `count` then. */
 export function placeStep(
-  [first, second]: readonly [Household, Household],
+  [first, { household: second }]: readonly [Fillable, Fillable],
   count: number,
   setting: Setting,
   texts: Texts,
 ): readonly Flow[] {
   const { language } = setting;
-  const last = levelsOf(first.place, texts, language);
+  const last = levelsOf(first.household.place, texts, language);
   const other = levelsOf(ELSEWHERE, texts, language);
   const pick = (level: string, OPTION: string) => flow('pick', { FIELD: `place-${level}`, OPTION });
   /** The reason stands beside the first row that is empty. */
@@ -46,7 +39,7 @@ export function placeStep(
     });
   return [
     ...begin(setting, texts),
-    flow('filled', { FAMILY: '0', HOW: 'until=review', AT: 'review' }),
+    flow('filled', { FAMILY: first.name, HOW: 'until=review', AT: 'review' }),
     flow('save', { COUNT: `${count - 1}` }),
 
     agree(second),
@@ -56,7 +49,7 @@ export function placeStep(
     pick('taluk', other.TALUK),
     stopped('village'),
     flow('place-change', other),
-    ...upToReview(second, undefined, toMembers),
+    ...upToReview(second),
 
     flow('review-change', { CODE: 'place', PAGE: 'place' }),
     pick('district', last.DISTRICT),

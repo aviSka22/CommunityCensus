@@ -37,6 +37,7 @@ interface Entering {
   readonly count: number;
   /** The app's own form, or one that also shows its pages. */
   readonly form: Collection;
+  /** The one that a phone gets which holds so many: no family is entered twice. */
   readonly household: (number: number) => GivenHousehold;
   readonly isStillThere: StillThere;
 }
@@ -45,9 +46,10 @@ interface Entering {
 export async function enterAll({ count, form, household, isStillThere }: Entering) {
   let stop = await reasonNotTo();
   const hasBegun = stop === null;
+  const held = ((await localStore.records()?.listRecords()) ?? []).length;
   let entered = 0;
   while (stop === null && entered < count) {
-    stop = isStillThere() ? await enter(form, household(entered)) : 'left';
+    stop = isStillThere() ? await enter(form, household(held + entered)) : 'left';
     if (stop === null) entered += 1;
   }
   const lines: Line[] = [
@@ -64,7 +66,7 @@ export async function enterAll({ count, form, household, isStillThere }: Enterin
   return { hasBegun, lines };
 }
 
-/** Enters the 20 synthetic households of the fixture. Pressed again, it enters 20 more. */
+/** Enters the 20 synthetic households of the fixture. Pressed again, it enters 20 others. */
 export const enterHouseholds: Action = {
   id: 'enter-households',
   words: 'self_check.enter',

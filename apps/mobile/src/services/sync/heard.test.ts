@@ -39,7 +39,7 @@ it('of what was not told, as on the upload credential, the last word stays', asy
   expect(await status()).toMatchObject({ min_collect_build: '57', min_collect_now: 'true' });
 });
 
-it('counts its reports on above the one that the server keeps', async () => {
+it('report-counter: the phone counts on above the report that the server keeps', async () => {
   const { hear, status } = await openToCheckIn();
   await hear({ report_counter: 41 });
   expect((await status())['report_counter']).toBe('41');

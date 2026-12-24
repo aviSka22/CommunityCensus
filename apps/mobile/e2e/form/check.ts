@@ -1,7 +1,7 @@
 /** What each flow of this driver is given, and what several of them ask of the phone. */
 import path from 'node:path';
 
-import { familyIn, textsIn, twentyIn } from './given.ts';
+import { familyIn, fiveIn, householdIn, textsIn, twentyIn } from './given.ts';
 import type { Flow } from './household.ts';
 import type { Held } from './kills.ts';
 import { withApp, type Stored } from './phone.ts';
@@ -12,6 +12,8 @@ export const FIVE = {
   kn: familyIn(ROOT, 'family-of-five'),
   en: familyIn(ROOT, 'family-of-five-en'),
 };
+export const householdNumber = (number: number) => householdIn(ROOT, number);
+export const fiveNumber = (number: number) => fiveIn(ROOT, number);
 export const TEXTS = textsIn(ROOT);
 
 /** The simulator of this name, and the households that its app holds before the first flow. */

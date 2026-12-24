@@ -1,7 +1,11 @@
 /** The unfinished forms of the played phone: what is given in them, and what stands on their pages. */
 import { readFileSync } from 'node:fs';
 
+import { familyNumber } from '../../src/dev/fill/families.ts';
+
 import { fault, phone } from './fake-phone.mjs';
+
+const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 
 /** Where the family of five lives, and another village of the same taluk. */
 const HAVALAGIRI = '747eda1c-2563-46a4-b59a-1c75f6b24cc6';
@@ -59,12 +63,27 @@ export const standing = ({ page, question, card, ...draft }) =>
   [page, question, card, inWords(draft), inWords(draft, question)].join(' ');
 export const inShort = (draft) => `${inWords(draft)}.${draft.written}`;
 
+/** The answers of a family that the page `fill` knows: one of the twenty, or `family-of-five`. */
+function answersOf(household) {
+  const [, name, another = 0] = /^(family-.*?)(?:-(\d+))?$/.exec(household) ?? [];
+  const these = read(`../../../../tools/synthetic/${name ?? 'phase1-households-20'}.json`);
+  return familyNumber(Number(name === undefined ? household : another), [these].flat()).answers;
+}
+
+/** Where the page `fill` does not begin it, a flow types the name and the number itself. */
 export function begin(household) {
   const id = `draft-${(phone.begun += 1)}`;
   const at = { page: 'place', question: '-', card: '-' };
-  phone.drafts.unshift({ id, household, ...at, answers: {}, rest: 0, written: 0 });
+  const { head_name: name = null, mobile = null } =
+    household === undefined ? {} : answersOf(household);
+  const given = { family: [name, mobile], answers: {}, rest: 0, written: 0 };
+  phone.drafts.unshift({ id, household, ...at, ...given });
   return phone.drafts[0];
 }
+
+/** A household with this name or this number is on the phone. The app asks about it (S15). */
+export const isKnown = ({ family }) =>
+  phone.families.some((one) => one.some((word, at) => word !== null && word === family[at]));
 
 /** What the page `fill` does, as it is told in its address. Gives how it found the form. */
 export function fill({ household, until = 'review', at, beside }) {
@@ -75,6 +94,10 @@ export function fill({ household, until = 'review', at, beside }) {
   const isOther = Object.values(draft.answers).includes('other') || draft.rest > 0;
   if (draft.household !== household || isOther) return [draft, 'other'];
   if (!isNew && draft.page === 'review') return [draft, 'kept'];
+  if (isKnown(draft) && !['consent', 'place', 'household'].includes(until)) {
+    phone.screen = 'possible-duplicate';
+    return [draft, 'known'];
+  }
   draft.page = until;
   draft.question = at ?? (until === 'place' ? 'place' : '-');
   draft.card = at === 'marital_status' ? '5' : '-';
@@ -87,20 +110,15 @@ export function save() {
   if (fault === 'nothing is saved') return;
   if (fault === 'half saved') phone.half = 1;
   phone.records += 1;
-  phone.drafts.shift();
+  phone.families.push(phone.drafts.shift().family);
   phone.screen = 'saved';
 }
 
-const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 /** The list of them, the newest first: what the member sees of what the store has. */
 export const inTheList = () => phone.drafts.filter(({ isForgotten }) => !isForgotten);
-/** What the list and its question call the family. One of the twenty has a name, and the five. */
-export function nameOf({ household }) {
-  const synthetic = (name) => read(`../../../../tools/synthetic/${name}.json`);
-  const isFamily = `${household}`.startsWith('family-');
-  const one = isFamily ? synthetic(household) : synthetic('phase1-households-20')[household];
-  return one?.answers.head_name ?? read('../../src/i18n/en.json')['drafts.nameless'];
-}
+/** What the list and its question call the family. */
+export const nameOf = ({ family: [name] }) =>
+  name ?? read('../../src/i18n/en.json')['drafts.nameless'];
 /** The question about one of the list is answered. */
 export function answerDiscard(draft, which) {
   const [other] = phone.drafts.filter((one) => one !== draft);

@@ -19,7 +19,7 @@ const toTell = ({ member }: App, most = 50) => eventsToTell(member.database, mos
 const passed = (app: App, days: number) =>
   void (app.clock.time = new Date(app.clock.time.getTime() + days * DAY_MS));
 
-describe('receipts that failed', () => {
+describe('events-once: receipts that failed', () => {
   it('are told by their number under one ID until the server has it, and then never again', async () => {
     const app = await openToCheckIn();
     await count(app, 3);

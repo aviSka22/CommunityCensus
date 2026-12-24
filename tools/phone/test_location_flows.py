@@ -19,13 +19,32 @@ CALL = re.compile(
     rf"phone: test .*--debug-output \S+ --env APP_ID={re.escape(APP)}(.*) \S+/e2e/(\S+)"
 )
 
+# The number of the app on this phone, and what the phone notes when Google's part of it asks for an
+# app: as Android 17 writes it (LocationEventLog.java and WorkSource.java in its source).
+NUMBER = 10237
+GOOGLE = "10190/com.google.android.gms[fused_location_provider]/2F4A19C0"
+NOTE = "gps provider +registration {who} -> Request[@+1s0ms HIGH_ACCURACY, WorkSource{{{app}}}]"
+OF_THE_APP = NOTE.format(who=GOOGLE, app=f"{NUMBER} {APP}")
+# Everything else that such a phone says, as far as it could be taken for a request of the app.
+OTHERS = [
+    NOTE.format(who=GOOGLE, app="10190 com.google.android.gms"),
+    NOTE.format(who="1000/com.android.location.fused[Overlay]/C77F", app="110237 com.other"),
+    f"gps provider -registration {NUMBER}/{APP}/2F4A19C0",
+    f"fused provider delivered location[1] to {NUMBER}/{APP}/2F4A19C0",
+    "gps provider added mock provider override",
+]
 ADB = r"""
 echo "adb: $*" >>"$TOLD"
+# A phone ends its lines like this.
 case "$*" in
   "shell dumpsys location")
-    # A phone ends its lines like this, and says more than what one app has asked for.
-    printf 'gps provider\r\n  1000/com.other +registration\r\n' && sed 's/$/\r/' "$ASKED" ;;
+    [[ "${NO_ANSWER:-}" != yes ]] || exit 1
+    printf 'Location Providers:\r\n  last location=Location[gps 10.000000,70.000000 hAcc=1]\r\n'
+    printf 'Event Log:\r\n' && sed 's/.*/    &\r/' "$OTHERS" "$ASKED" ;;
   "shell pm list packages dev.mobile.maestro") printf 'package:%s\r\n' dev.mobile.maestro{,.test} ;;
+  "shell pm list packages -U $APP") printf 'package:%s uid:%s\r\n' "$APP" "$NUMBER" ;;
+  "shell dumpsys appops --package $APP --op FINE_LOCATION")
+    printf '  FINE_LOCATION (allow):\r\n    Access: [top-s] 2026-12-24 03:40:46.012 (-8s)\r\n' ;;
 esac
 """
 # Around every run of Maestro (tools/phone/maestro): the phone has its helper, and it is stopped.
@@ -33,11 +52,19 @@ HELPER = (
     "adb: shell pm list packages dev.mobile.maestro",
     "adb: shell am force-stop dev.mobile.maestro",
 )
-# What the phone writes down while the app looks for its place.
+# The phone notes it when the app looks for its place, and has room for the last three only.
 MAESTRO = r"""
 echo "phone: $*" >>"$TOLD"
-line="$(wc -l <"$ASKED") 1002/com.google WorkSource{10190 org.example.app}"
-for flow in $LOOKS; do [[ "$*" != *"/$flow.yaml" ]] || echo "$line" >>"$ASKED"; done
+for flow in $LOOKS; do
+  [[ "$*" != *"/$flow.yaml" ]] || note "$ASKS"
+done
+"""
+WRITES_DOWN = r"""
+note() {
+  echo x >>"$ASKED.count"
+  printf '12-24 03:40:%02d.012: %s\n' "$(wc -l <"$ASKED.count")" "$1" >>"$ASKED"
+  tail -3 "$ASKED" >"$ASKED.rest" && mv "$ASKED.rest" "$ASKED"
+}
 """
 JOB_SERVER = r"""
 echo "server: $1 ${*:3}" >>"$TOLD"
@@ -69,13 +96,21 @@ def short(line: str) -> str:
 
 
 def run(
-    folder: Path, *, looks: str = "location/try", fails_at: str = "nowhere", idle: str = "0"
+    folder: Path,
+    *,
+    looks: str = "location/asks",
+    asks: str = OF_THE_APP,
+    fails_at: str = "nowhere",
+    **others: str,
 ) -> Done:
-    """The flows `looks` are those in which the app asks this phone where it is."""
-    for name, does in (("adb", ADB), ("maestro", MAESTRO), ("job-server", JOB_SERVER)):
+    """In the flows `looks` somebody asks this phone where it is, and it notes that as `asks`."""
+    maestro = WRITES_DOWN + MAESTRO
+    for name, does in (("adb", ADB), ("maestro", maestro), ("job-server", JOB_SERVER)):
         program = folder / name
         program.write_text(f'#!/usr/bin/env bash\n{does}\n[[ "$*" != *{fails_at}* ]]\n')
         program.chmod(0o755)
+    notes = [f"12-24 03:39:{at:02}.500: {one}" for at, one in enumerate(OTHERS)]
+    (folder / "others").write_text("\n".join(notes) + "\n")
     server = folder / "server"
     server.mkdir()
     (server / "members").write_text("0100000001\n0100000002\n0100000003\n")
@@ -85,8 +120,10 @@ def run(
         env=os.environ
         | {"JOB_SERVER": str(folder / "job-server"), "MAESTRO": str(folder / "maestro")}
         | {"PATH": f"{folder}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(folder / "summary")}
-        | {name.upper(): str(folder / name) for name in ("told", "asked", "rules")}
-        | {"LOOKS": looks, "LOCATION_IDLE_SECONDS": idle},
+        | {name.upper(): str(folder / name) for name in ("told", "asked", "others", "rules")}
+        | {"APP": APP, "NUMBER": f"{NUMBER}", "LOOKS": looks, "ASKS": asks}
+        | {"LOCATION_IDLE_SECONDS": "0"}
+        | others,
         capture_output=True,
         text=True,
         check=False,
@@ -105,6 +142,7 @@ def test_every_flow_of_the_stage_runs_in_the_order_of_the_rules(tmp_path: Path) 
         "server: start",
         "adb: reverse tcp:8443 tcp:8443",
         "adb: shell cmd location set-location-enabled true",
+        f"adb: shell pm list packages -U {APP}",
         "parts/server-answers.yaml",
         "sync/fresh.yaml",
         "parts/ask-for-code.yaml MOBILE=0100000001",
@@ -112,18 +150,19 @@ def test_every_flow_of_the_stage_runs_in_the_order_of_the_rules(tmp_path: Path) 
         "parts/enter-code.yaml CODE=100001",
         "location/refused.yaml",
         "location/try.yaml FAMILY=5 COUNT=4",
+        "location/asks.yaml FAMILY=13 COUNT=5",
         "adb: shell cmd location set-location-enabled false",
-        "location/try-nothing.yaml FAMILY=7 COUNT=5",
+        "location/try-nothing.yaml FAMILY=7 COUNT=6",
         apply,
         "location/rule-change.yaml RULES=required 1, try 1",
-        "location/required.yaml FAMILY=8 COUNT=6",
-        "location/other-district.yaml FAMILY=9 COUNT=7",
+        "location/required.yaml FAMILY=8 COUNT=7",
+        "location/other-district.yaml FAMILY=9 COUNT=8",
         "adb: shell cmd location set-location-enabled true",
-        "location/elsewhere.yaml FAMILY=3 COUNT=8",
+        "location/elsewhere.yaml FAMILY=3 COUNT=9",
         apply,
         "location/rule-change.yaml RULES=off 2",
-        "location/off.yaml FAMILY=10 COUNT=9",
-        "duplicates/on-phone.yaml FAMILY=0 HELD=9 COUNT=10 LOCATION=rule_off",
+        "location/off.yaml FAMILY=10 COUNT=10",
+        "duplicates/on-phone.yaml FAMILY=0 HELD=10 COUNT=11 LOCATION=rule_off",
         "duplicates/sent.yaml",
         "parts/sign-in-again.yaml",
         "parts/ask-for-code.yaml MOBILE=0100000002",
@@ -147,37 +186,101 @@ def test_the_server_gets_rules_that_it_can_take(tmp_path: Path) -> None:
     assert f"district,{mysuru['name_en']},,{mysuru['area_id']},1\n" in ids
 
 
+def failure(done: Done) -> str:
+    assert done.code != 0
+    assert done.told[-1] == "server: stop"
+    [failed] = [line for line in done.summary.splitlines() if "FAILED" in line]
+    return failed
+
+
+@pytest.mark.parametrize("what", ["location-elsewhere", "location-off"])
+def test_a_request_that_must_not_be_there_ends_it(tmp_path: Path, what: str) -> None:
+    done = run(tmp_path, looks=f"location/asks {what.replace('-', '/')}")
+    assert f"{what}: the app asked the phone where it is" in failure(done)
+    # The log has the line itself: which part of the phone asked for the app, and when.
+    assert f"12-24 03:40:02.012: {OF_THE_APP}" in done.said
+
+
 @pytest.mark.parametrize(
-    ("looks", "what"),
+    "asks",
     [
-        ("location/try location/elsewhere", "location-elsewhere"),
-        ("location/try location/off", "location-off"),
-        # Nothing on this phone says that the app looks, so nothing would say that it does not.
-        ("", "does not say"),
+        # A name is there only where somebody gave it. The number always is.
+        NOTE.format(who=GOOGLE, app=NUMBER),
+        NOTE.format(who=GOOGLE, app=f"10190 com.google.android.gms, {NUMBER} {APP}"),
+        # Without Google's part of the phone between them.
+        f"network provider +registration {NUMBER}/{APP}/2F4A19C0 -> Request[@+1s0ms BALANCED]",
     ],
 )
-def test_a_request_that_must_not_be_there_ends_it(tmp_path: Path, looks: str, what: str) -> None:
-    done = run(tmp_path, looks=looks)
+def test_a_request_for_the_app_is_seen_however_it_is_noted(tmp_path: Path, asks: str) -> None:
+    done = run(tmp_path, asks=asks)
+    assert done.code == 0, done.said
+
+
+@pytest.mark.parametrize("asks", ["", *OTHERS])
+def test_it_ends_where_the_phone_does_not_say_that_the_app_asked(tmp_path: Path, asks: str) -> None:
+    """Nothing would say then that it does not ask. The job's log tells what the phone did note."""
+    done = run(tmp_path, asks=asks, looks="location/asks" if asks else "")
+    assert "a form: the phone does not say that the app asked where it is" in failure(done)
+    _, notes, told = re.split(r"\n== What the phone notes .*\n|\n== When it told .*\n", done.said)
+    noted = [line.strip() for line in notes.splitlines()]
+    for other in OTHERS:
+        assert any(other in line for line in noted) == ("delivered" not in other)
+    assert told.splitlines()[0].strip() == "Access: [top-s] 2026-12-24 03:40:46.012 (-8s)"
+    # Where the phone is stands in no log.
+    assert "10.000000" not in done.said
+
+
+def test_a_phone_that_does_not_answer_ends_it(tmp_path: Path) -> None:
+    done = run(tmp_path, NO_ANSWER="yes")
     assert done.code != 0
-    [failed] = [line for line in done.summary.splitlines() if "FAILED" in line]
-    assert what in failed
+    assert "location/asks.yaml FAMILY=13 COUNT=5" not in done.told
     assert done.told[-1] == "server: stop"
 
 
 def test_a_request_from_home_ends_it(tmp_path: Path) -> None:
     """The app asks again while nothing is touched."""
-    (tmp_path / "sleep").write_text('#!/usr/bin/env bash\necho "$1 org.example.app" >>"$ASKED"\n')
-    (tmp_path / "sleep").chmod(0o755)
-    done = run(tmp_path, idle="300")
-    assert done.code != 0
-    assert "on Home: the app asked" in done.summary
-    assert "> 300 org.example.app" in done.said
-    assert "location/try-nothing.yaml FAMILY=7 COUNT=5" not in done.told
+    program = tmp_path / "sleep"
+    program.write_text(f'#!/usr/bin/env bash\n{WRITES_DOWN}\nnote "$ASKS"\n')
+    program.chmod(0o755)
+    done = run(tmp_path, LOCATION_IDLE_SECONDS="300")
+    assert "on Home: the app asked" in failure(done)
+    assert f"12-24 03:40:02.012: {OF_THE_APP}" in done.said
+    assert "location/try-nothing.yaml FAMILY=7 COUNT=6" not in done.told
+
+
+def test_an_old_note_that_makes_room_is_no_request(tmp_path: Path) -> None:
+    """The phone keeps so many and no more. Others ask while the app does not."""
+    program = tmp_path / "sleep"
+    others = "\n".join(f"note '{one}'" for one in OTHERS)
+    program.write_text(f"#!/usr/bin/env bash\n{WRITES_DOWN}\n{others}\n")
+    program.chmod(0o755)
+    done = run(tmp_path, LOCATION_IDLE_SECONDS="300")
+    assert done.code == 0, done.said
+
+
+def test_no_flow_sets_a_place_where_the_notes_are_looked_at() -> None:
+    """While Maestro does, Google's part of the phone asks the phone itself for nothing."""
+    lines = FLOWS.read_text("utf-8").splitlines()
+    looked_at = {
+        found[1] for line in lines if (found := re.search(r"asked_during .* flow (\S+)", line))
+    }
+    assert looked_at == {f"location/{name}.yaml" for name in ("asks", "elsewhere", "off")}
+    seen: set[Path] = set()
+    waiting = [(E2E / name).resolve() for name in looked_at]
+    while waiting:
+        flow = waiting.pop()
+        if flow in seen:
+            continue
+        seen.add(flow)
+        text = flow.read_text("utf-8")
+        assert "setLocation" not in text, flow
+        waiting += [(flow.parent / name).resolve() for name in re.findall(r"\S+\.yaml", text)]
+    assert len(seen) > len(looked_at)
 
 
 @pytest.mark.parametrize(
     "name",
-    ["refused", "try.yaml", "try-nothing", "rule-change", "apply", "required.yaml",
+    ["refused", "try.yaml", "asks", "try-nothing", "rule-change", "apply", "required.yaml",
      "other-district", "elsewhere", "off.yaml", "on-phone", "sent", "already-counted"],
 )  # fmt: skip
 def test_it_ends_at_the_first_flow_that_fails(tmp_path: Path, name: str) -> None:

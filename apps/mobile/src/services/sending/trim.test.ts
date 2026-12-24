@@ -1,7 +1,10 @@
 /** @jest-environment node */
+import { createHash } from 'node:crypto';
+
 import type { Phone } from '@/dev/phone';
 import { ANNA, BINA } from '@/services/record-store/testing';
 import type { ResendInstruction, SecuredMarker } from '@/services/record-store/types';
+import type { CheckinFile } from '@/services/sync/answer-part';
 import { createCheckin } from '@/services/sync/checkin';
 import { FACTS, FakeCheckins, newId, NOTHING_NEW } from '@/services/sync/checkin-testing';
 import { FakeServer } from '@/services/sync/testing';
@@ -9,7 +12,15 @@ import { ALL, DAY, heldFor, markerFor, restored, serverTime } from '@/services/s
 import { keptName } from '@/storage/member-files';
 import { Killed } from '@/storage/node/phone';
 
-import { appOfAnna, cut, on, openSendingApp, rowsFor, type SendingParts } from './testing';
+import {
+  appOfAnna,
+  cut,
+  on,
+  openSendingApp,
+  rowsFor,
+  type SendingApp,
+  type SendingParts,
+} from './testing';
 
 const KEY = `dbkey.${ANNA}`;
 const [HERS, HIS, HER_CREDENTIAL] = [`cca_${ANNA}`, `cca_${BINA}`, `ccu_${ANNA}`];
@@ -215,4 +226,74 @@ it('held-before-trim: what the server has lost and nobody knew goes again, in th
     [first],
   ]);
   expect([...server.stored.keys()].sort()).toEqual([first, ...others].sort());
+});
+
+/**
+ * So many households that the server has, and that were secured with its first answer. To save, send
+ * and secure thousands of them would take longer than a test has.
+ */
+async function putSecured({ write }: CheckinFile, server: FakeServer, count: number) {
+  const key = { key_id: server.current.id, signature: 'synthetic' };
+  await write(async ({ run }) => {
+    for (let number = 1; number <= count; number += 1) {
+      const id = newId();
+      const bytes = Buffer.from(JSON.stringify({ record_id: id }));
+      const hash = createHash('sha256').update(bytes).digest('hex');
+      const place = { ledger_no: 1000 + number, ledger_epoch: 1, server_time: serverTime(0) };
+      const receipt = { record_id: id, rev: 1, payload_hash: hash, ...place, ...key };
+      await run(
+        `INSERT INTO record (id, reference, state, latest_rev, received_rev, form_version,
+           village_id, first_saved_at, last_saved_at, trim_at)
+         VALUES (?, ?, 'secured', 1, 1, 1, 'v', 't', 't', ?)`,
+        ...[id, `SYNTHETIC-${number}`, serverTime(7 * DAY)],
+      );
+      await run(
+        `INSERT INTO revision (record_id, rev, bytes, hash, form_version, saved_at)
+         VALUES (?, 1, ?, ?, 1, 't')`,
+        ...[id, bytes, hash],
+      );
+      await run(
+        `INSERT INTO receipt (record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time,
+           key_id, signature, answer, stored_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'received', 't')`,
+        ...Object.values(receipt),
+      );
+      server.stored.set(id, { bytes, rev: 1, holdReason: undefined, receipt });
+    }
+  });
+}
+
+describe('trim-cap: five thousand households whose time has come', () => {
+  let signing: Signing;
+  let phone: Phone;
+  let app: SendingApp;
+  beforeAll(async () => {
+    signing = signingServer();
+    ({ phone, app } = await appOfAnna({ server: signing.server, checkin }));
+    await putSecured(app.records().checkin, signing.server, 5000);
+    // The phone hears now that their time has come, and has asked for none of them yet.
+    signing.census.time = serverTime(7 * DAY);
+    await app.triggers.syncNow();
+    signing.server.checkins.length = 0;
+  });
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
+    'answer %i holds five hundred, and they go',
+    async (answer) => {
+      await app.triggers.syncNow();
+      expect(due(signing)).toEqual(Array(answer).fill(500));
+      expect(await app.records().countByState()).toMatchObject({
+        ...{ saved: 0, secured: 5000 - answer * 500, trimmed: answer * 500 },
+      });
+    },
+  );
+
+  it('then each has been named once, and nothing of any of them is left', async () => {
+    await app.triggers.syncNow();
+    const named = signing.server.checkins.flatMap(({ report }) => report.trim_due);
+    expect(due(signing).at(-1)).toBe(0);
+    expect(new Set(named.map(({ record_id: id }) => id)).size).toBe(5000);
+    expect(await rowsFor(phone, 'revision')).toEqual([]);
+    expect(signing.census.refused).toEqual([]);
+  });
 });

@@ -17,6 +17,28 @@ export const middleOf = ({ top, height }: Frame) => top + height / 2;
 export const SCREEN = 874;
 const EDGES = { top: 62, bottom: 34 };
 const LINE = { height: 28, letters: 36 };
+/** So high above the lower end of a page the bar lies that says how far it has gone sideways. */
+const SCROLL_BAR = 33;
+
+/**
+ * How far a finger moves a page that it leaves at this speed: the page runs on. The first runs on
+ * GitHub's Mac say so much of a swipe of Maestro, over 350 points in 0.6 seconds, that it moved the
+ * page by between 490 and 620.
+ */
+const RUNS_ON_MS = 430;
+export const carried = (points: number, ms: number, runsOn = RUNS_ON_MS) =>
+  Math.round(points + (points / ms) * runsOn);
+/** Maestro's own swipe for a scroll goes from the middle of the screen to a tenth from its end. */
+export const swipeOf = (runsOn?: number) => carried(SCREEN * 0.4, 601, runsOn);
+
+/** What an iPhone tells of the two bars of a page, also where there is nothing to scroll. */
+export const scrollBarsOf = ({ from, to }: Pick<Window, 'from' | 'to'>) => [
+  { words: ['0%', 'Vertical scroll bar, 1 page'], frame: { top: from, height: to - from } },
+  {
+    words: ['0%', 'Horizontal scroll bar, 1 page'],
+    frame: { top: to - SCROLL_BAR, height: SCROLL_BAR },
+  },
+];
 
 /** The part of the screen in which a page or a list moves. */
 export interface Window {

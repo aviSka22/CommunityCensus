@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { answerDiscard, begin, inTheList, nameOf, refuse, save } from './fake-forms.mjs';
+import { answerDiscard, begin, inTheList, isKnown, nameOf, refuse, save } from './fake-forms.mjs';
 import { closed, fault, keep, phone, told } from './fake-phone.mjs';
 
 /** What the flow `decline` types, and the self-check screen looks for. */
@@ -25,24 +25,31 @@ const FLOWS = {
   offline: () => phone.offline,
   agree() {
     phone.added += 1;
-    return begin('by hand');
+    return begin();
   },
-  type({ TEXT }) {
+  type({ FIELD, TEXT }) {
     if (MARKER.includes(TEXT)) phone.marked += 1;
+    const at = ['field-head_name', 'field-mobile'].indexOf(FIELD);
+    if (at !== -1) phone.drafts[0].family[at] = TEXT;
     return true;
   },
+  // A page that asks about the family stands in the way (S15), here and at Save.
   'go-on'({ PAGE }) {
-    if (phone.drafts.length > 0) phone.drafts[0].page = PAGE;
+    const [draft] = phone.drafts;
+    if (draft === undefined) return true;
+    if (PAGE === 'members' && isKnown(draft)) return false;
+    draft.page = PAGE;
     return true;
   },
   save: ({ COUNT }) => {
+    if (isKnown(phone.drafts[0])) return false;
     save();
     phone.flags = phone.next ?? 'none';
     return `${phone.records}` === COUNT && !(fault === 'not counted' && phone.records === 7);
   },
   measured: () => phone.added > 0 && fault !== 'a receipt is wrong',
   decline({ VILLAGE }) {
-    begin('by hand');
+    begin();
     refuse(VILLAGE);
     if (fault === 'stores a no') phone.records += 1;
     return true;
@@ -55,7 +62,7 @@ const FLOWS = {
     isNamed(take(NUMBER), NAME) && !(fault === 'one alone is listed' && NUMBER === '2'),
   'start-new'() {
     if (fault === 'start new begins nothing') phone.drafts[0].written += 1;
-    else begin('by hand').page = 'consent';
+    else begin().page = 'consent';
     return true;
   },
   resume({ NUMBER, PAGE }) {
@@ -86,6 +93,7 @@ const FLOWS = {
   stopped: ({ FIELD, BUTTON }) =>
     fault !== 'half a place is saved' || FIELD !== 'place-taluk' || BUTTON !== 'save',
   enrolled: ({ COUNT }) => {
+    if (isKnown(phone.drafts[0])) return false;
     save();
     return `${phone.records}` === COUNT;
   },

@@ -16,7 +16,7 @@ import { everythingIn } from './standing';
 const SETTLED_MS = 300;
 
 export interface FillScreenProps extends Left {
-  /** The number of one of the twenty households, or the name of a family. */
+  /** The number of a household, or the name of a family. */
   readonly household: string;
   /** Nobody in the family is its head. */
   readonly isWithoutHead?: boolean;

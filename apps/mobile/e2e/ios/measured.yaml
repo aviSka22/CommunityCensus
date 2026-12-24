@@ -1,6 +1,7 @@
 # After phase1-end-to-end, whose member is signed in and holds twenty. On Android the four times come
-# from twenty households through the form (e2e/form). Here one is filled in by the page for tests:
-# Save, Add household and one step are pressed once each, and the start is that of this flow.
+# from twenty households through the form (e2e/form). Here one that is new to the phone is filled in
+# by the page for tests: Save, Add household and one step are pressed once each, and the start is
+# that of this flow.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -12,7 +13,7 @@ appId: ${APP_ID}
 - runFlow:
     file: ../parts/open.yaml
     env:
-      PAGE: 'fill?household=0'
+      PAGE: 'fill?household=20'
 - extendedWaitUntil:
     visible:
       id: 'step-review'

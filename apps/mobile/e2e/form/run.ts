@@ -18,7 +18,17 @@ import { parseArgs } from 'node:util';
 import { adb, airplaneMode, losses, shell } from '../adb.ts';
 import { PROFILES } from '../screens/cells.ts';
 
-import { FIVE, heldNow, HOUSEHOLDS, mustHold, ROOT, TEXTS, type Check } from './check.ts';
+import {
+  FIVE,
+  fiveNumber,
+  heldNow,
+  householdNumber,
+  HOUSEHOLDS,
+  mustHold,
+  ROOT,
+  TEXTS,
+  type Check,
+} from './check.ts';
 import { killEachStep } from './cut-short.ts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol.ts';
 import { familyIn } from './given.ts';
@@ -117,13 +127,13 @@ function ownDisplay() {
 }
 
 const onScreen: Check = async ({ appId, maestro }) => {
-  const [one] = HOUSEHOLDS;
-  const count = (await heldNow(appId)).records + 2;
+  const { records } = await heldNow(appId);
+  const count = records + 2;
+  const { household: one } = householdNumber(records);
+  const { name: five } = fiveNumber(records);
   const sixteen = familyIn(ROOT, 'family-of-sixteen');
-  const nextYear = new Date().getFullYear() + 1;
-  maestro(
-    checksOnScreen({ one, sixteen, nextYear }, count, { language: 'kn', isOffline: true }, TEXTS),
-  );
+  const checked = { one, five, sixteen, nextYear: new Date().getFullYear() + 1 };
+  maestro(checksOnScreen(checked, count, { language: 'kn', isOffline: true }, TEXTS));
   mustHold(count, await heldNow(appId));
   const flags = await withApp(appId, (app) => app.flags());
   if (flags !== PASSED_IN_SIXTEEN.join(', ')) throw new Error(`the saved bytes say: ${flags}`);
@@ -136,12 +146,13 @@ const onScreen: Check = async ({ appId, maestro }) => {
 
 const stepOfPlace: Check = async ({ appId, maestro }) => {
   const { records } = await heldNow(appId);
-  const [first, second] = HOUSEHOLDS;
   const languages = ['kn', 'en'] as const;
   maestro(
-    languages.flatMap((language, at) =>
-      placeStep([first, second], records + 2 * (at + 1), { language, isOffline: true }, TEXTS),
-    ),
+    languages.flatMap((language, at) => {
+      const held = records + 2 * at;
+      const both = [householdNumber(held), householdNumber(held + 1)] as const;
+      return placeStep(both, held + 2, { language, isOffline: true }, TEXTS);
+    }),
   );
   mustHold(records + 2 * languages.length, await heldNow(appId));
   return [

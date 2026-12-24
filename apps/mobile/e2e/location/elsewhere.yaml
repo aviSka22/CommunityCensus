@@ -1,11 +1,9 @@
-# location-elsewhere: FAMILY is met away from its home, in a district that wants the location, by a
-# phone that knows where it is. That would be the wrong place, so nothing is read, and Save asks
-# nothing. Whoever starts this flow sees that the phone was not asked either.
+# location-elsewhere: FAMILY is met away from its home, in a district that wants the location, and the
+# location of the phone is on. That would be the wrong place, so nothing is read, and Save asks
+# nothing. Whoever starts this flow sees that the phone was not asked either. It sets no place: the
+# phone's notes would then say nothing of the app.
 appId: ${APP_ID}
 ---
-- setLocation:
-    latitude: 10
-    longitude: 70
 - runFlow:
     file: household.yaml
     env:

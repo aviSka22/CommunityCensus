@@ -35,9 +35,14 @@ export const applyMarker: AnswerPart = async (transaction, { answer, keys, chang
     ...{ keys, securedUpTo, ledgerEpoch: known.ledgerEpoch },
     acceptsStandin: ACCEPT_STANDIN_MARKER,
   });
+  if (typeof marker === 'string') return;
   const days = Math.max(answer.trim_days ?? 0, LEAST_TRIM_DAYS);
-  const trimAt = daysAfter(answer.server_time, days);
-  if (typeof marker === 'string' || trimAt === null) return;
+  const byAnswer = daysAfter(answer.server_time, days);
+  // Nobody has signed the time of the answer. Where the clock of the server has gone back behind the
+  // one that is signed, the days count from that.
+  const byMarker = daysAfter(marker.published_at, days);
+  if (byAnswer === null || byMarker === null) return;
+  const trimAt = byAnswer > byMarker ? byAnswer : byMarker;
 
   await writeStatus(transaction, 'secured_epoch', String(marker.ledger_epoch));
   await writeStatus(transaction, 'secured_up_to', String(marker.secured_up_to));

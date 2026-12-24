@@ -33,7 +33,7 @@ import {
   withTheMarker,
 } from './drafts';
 import { checksOnScreen, enrol, PASSED_IN_SIXTEEN } from './enrol';
-import { familyIn, textsIn, twentyIn } from './given';
+import { familyIn, fiveIn, householdIn, textsIn, twentyIn } from './given';
 import { agree, flow, throughTheForm, type Flow, type Household } from './household';
 import { ELSEWHERE, placeStep } from './place-step';
 import { stepsOf, type AtStep, type Hand } from './steps';
@@ -156,17 +156,19 @@ it.each([
 it('are stopped by each hard check, and pass the soft ones with one tap', async () => {
   const { played, run, saved, pictures } = await begin();
   played.airplane(true);
-  const [five, sixteen] = ['family-of-five', 'family-of-sixteen'].map((name) =>
-    familyIn(ROOT, name),
-  );
-  if (five === undefined || sixteen === undefined) throw new Error('no family');
+  // As in the job, a flow before this one has left a family of five on the phone.
+  await run([
+    flow('filled', { FAMILY: 'family-of-five', HOW: 'until=review', AT: 'review' }),
+    flow('save', { COUNT: '1' }),
+  ]);
+  const five = fiveIn(ROOT, 1);
+  const sixteen = familyIn(ROOT, 'family-of-sixteen');
   const nextYear = new Date().getFullYear() + 1;
-  await run(
-    checksOnScreen({ one: ONE, sixteen, nextYear }, 2, { language: 'kn', ...offline }, TEXTS),
-  );
-  const [first, second, ...others] = await saved();
+  const checked = { one: householdIn(ROOT, 1).household, five: five.name, sixteen, nextYear };
+  await run(checksOnScreen(checked, 3, { language: 'kn', ...offline }, TEXTS));
+  const [, first, second, ...others] = await saved();
   expect(others).toEqual([]);
-  mustSay(first, five);
+  mustSay(first, five.household);
   mustSay(second, sixteen);
   expect([first?.flags, second?.flags]).toEqual([[], PASSED_IN_SIXTEEN]);
   expect(pictures).toEqual([
@@ -185,12 +187,15 @@ it('go on with no place that is half chosen, and find a village by its name', as
   const { played, run, saved, pictures } = await begin();
   played.airplane(true);
   for (const [at, language] of (['kn', 'en'] as const).entries()) {
-    await run(placeStep([ONE, TWO], 2 * (at + 1), { language, ...offline }, TEXTS));
+    const both = [householdIn(ROOT, 2 * at), householdIn(ROOT, 2 * at + 1)] as const;
+    await run(placeStep(both, 2 * (at + 1), { language, ...offline }, TEXTS));
   }
   const households = await saved();
-  const moved = { ...TWO, place: ELSEWHERE };
   expect(households).toHaveLength(4);
-  for (const [at, one] of [ONE, moved, ONE, moved].entries()) mustSay(households[at], one);
+  for (const [number, content] of households.entries()) {
+    const { household } = householdIn(ROOT, number);
+    mustSay(content, number % 2 === 0 ? household : { ...household, place: ELSEWHERE });
+  }
   const thrice = (language: string) =>
     ['taluk', 'village', 'taluk'].map((level) => `stopped-place-${level}-${language}`);
   expect(pictures).toEqual([...thrice('kn'), ...thrice('en')]);
