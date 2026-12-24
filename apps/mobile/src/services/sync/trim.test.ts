@@ -153,6 +153,17 @@ describe('change-not-sent-kept: a household of which something stands on this ph
       ...{ asked: [recordId], changed: ['records'] },
     });
     expect(await bytesOn(member)).toEqual([]);
+
+    // Two restores take it from the server. Both times the phone names it, though the entry of the
+    // revision before is one that it still believes.
+    for (const [at, floor] of [1009, 1008].entries()) {
+      const resend = [instructionFor(server.current, at + 2, floor)];
+      await opened.hear({ resend }, server.keys);
+      const { status } = await rowsOf(member);
+      expect(JSON.parse(status['trimmed_above_floor'] ?? '')).toEqual([recordId]);
+      const isTold = "UPDATE phone_status SET value = '' WHERE key = 'trimmed_above_floor'";
+      await member.database.write(({ run }) => run(isTold));
+    }
   });
 
   it('goes again after a restore too, though the entry of the revision before is still believed', async () => {
