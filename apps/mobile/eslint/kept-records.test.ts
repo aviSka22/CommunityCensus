@@ -38,7 +38,7 @@ function refusedAt(asPath: string) {
 describe('SQL that would remove or change what was saved', () => {
   it('is refused in every form, and only that', () => {
     const { saved } = refusedAt('src/services/record-store/example.ts');
-    expect(refused).toHaveLength(12);
+    expect(refused).toHaveLength(14);
     expect(saved).toEqual(refused);
   });
 
@@ -65,7 +65,7 @@ describe('SQL that would remove or change what was saved', () => {
     'src/services/sync/sender.ts',
     'src/x.ts',
   ])('writes no state in %s', (asPath) => {
-    expect(writesState).toHaveLength(7);
+    expect(writesState).toHaveLength(10);
     expect(refusedAt(asPath).states).toEqual([...writesState, replaces]);
   });
 

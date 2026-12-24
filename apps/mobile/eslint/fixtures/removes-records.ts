@@ -9,6 +9,9 @@ export const writesState = (columns: string) => [
   `UPDATE record SET ${columns} WHERE id = ?`,
   `UPDATE record SET trim_at = ?, ${columns} WHERE id = ?`,
   "INSERT INTO record (id, state) VALUES (?, 'received')",
+  "UPDATE record AS one SET state = 'received' WHERE one.id = ?",
+  `UPDATE "record" SET "state" = 'received' WHERE id = ?`,
+  "UPDATE main.record SET trim_at = ?, state = 'received'",
 ];
 // These four are allowed, every one after them is not.
 export const allowed = (columns: string) => [
@@ -24,6 +27,8 @@ export const refused = (table: string) => [
   'DELETE FROM draft; DELETE FROM receipt',
   'UPDATE revision SET bytes = ?',
   'UPDATE OR IGNORE receipt SET answer = ?',
+  'UPDATE main.revision SET bytes = ?',
+  'UPDATE "receipt" SET answer = ?',
   `UPDATE ${table} SET bytes = 1`,
   'INSERT OR REPLACE INTO record VALUES (?)',
   'REPLACE INTO revision VALUES (?)',

@@ -17,18 +17,22 @@ const MAKES_MOVES = 'src/services/record-store/moves.ts';
 /** The tests of the storage put a household there without a store above it. */
 const TESTS_STORAGE = 'src/storage/testing.ts';
 
+/** A table as SQL may write it: also with the name of its file before it, and in quotes. */
+const table = (names) => String.raw`(main\s*\.\s*)?["\[]?(${names})\b["\]]?`;
+const UPDATE = String.raw`\bUPDATE\s+(OR\s+\w+\s+)?`;
+
 const REFUSED = [
   String.raw`/\bDELETE\s+FROM\b(?!\s+draft\b)/i`,
-  String.raw`/\bUPDATE\s+(OR\s+\w+\s+)?(revision|receipt)\b/i`,
+  `/${UPDATE}${table('revision|receipt')}/i`,
   // The name of the table comes from somewhere else, so nobody can see which one it is.
   String.raw`/(?<!BEFORE\s)\bUPDATE\s+(OR\s+\w+\s+)?$/i`,
   String.raw`/\b(OR\s+REPLACE|REPLACE\s+INTO)\b/i`,
   String.raw`/\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b/i`,
 ];
 const WRITES_STATE = [
-  String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+record\b/i`,
+  String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+${table('record')}/i`,
   // What is set stands behind SET or behind a comma. Or its name comes from somewhere else.
-  String.raw`/\bUPDATE\s+(OR\s+\w+\s+)?record\s+SET\s*(\(|([^;]*,\s*)?(state\s*=|$))/i`,
+  String.raw`/${UPDATE}${table('record')}(\s+(AS\s+)?\w+)?\s+SET\s*(\(|([^;]*,\s*)?(["\[]?state["\]]?\s*=|$))/i`,
 ];
 
 const refusing = (patterns, message) =>
