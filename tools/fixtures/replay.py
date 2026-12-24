@@ -2,8 +2,8 @@
 
 The members and phones of a set are entered with the IDs that its requests name, and get new
 sessions and upload credentials, because no secret is kept. Then the requests go in their order.
-Each has to be answered as it was when it was kept, and the server has to hold every record
-unchanged.
+Each has to be answered as it was when it was kept, with everything in the answer that the app
+found there then, and the server has to hold every record unchanged.
 """
 
 import argparse
@@ -14,6 +14,7 @@ import re
 import sys
 import tempfile
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,7 @@ _CREDENTIAL = text("""
     UPDATE device SET upload_credential_hash = :hash, credential_issued_at = now() WHERE id = :id
 """)
 _STATE = text("UPDATE member SET state = :state WHERE id = :id")
+_NAME = text("UPDATE member SET name = :name WHERE id = :id")
 _SESSION_OVER = text("""
     UPDATE session SET ended_at = now(), end_reason = 'signed_out'
     WHERE device_id = :id AND ended_at IS NULL
@@ -66,6 +68,7 @@ class Phone:
     member_id: uuid.UUID
     device_id: uuid.UUID
     mobile: str
+    name: str | None = None
     given: dict[str, str] = field(default_factory=dict)
 
 
@@ -116,6 +119,7 @@ def _phones_of(asked: dict[str, Request]) -> dict[str, Phone]:
             raise UnusableSetError(f"{device_id} stands for two phones or two members")
         if signs_in:
             known.mobile = request["body"]["mobile"]
+            known.name = who["name"]
     return said | _of_nobody(asked, said)
 
 
@@ -153,11 +157,14 @@ class _Replay:
         result = Result()
         for name, request in asked.items():
             result.requests += 1
-            now = self._ask(name, request)
-            before = _kind(request["answer"]["status"], request["answer"]["body"])
+            status, said = self._ask(name, request)
+            kept = request["answer"]["body"]
+            now, before = _kind(status, said), _kind(request["answer"]["status"], kept)
             if now != before:
                 result.failures.append(f"{name}: answered {now}, was {before}")
-            for item in _items(request["answer"]["body"]):
+            elif lost := list(_lost(kept, said)):
+                result.failures.append(f"{name}: the answer has no {', '.join(lost)} any more")
+            for item in _items(kept):
                 if item["answer"] in _HAS_RECEIPT:
                     result.records.add(item["record_id"])
                     result.failures += self._not_as_stored(name, item)
@@ -176,6 +183,7 @@ class _Replay:
                 mobile=phone.mobile,
                 install_id=uuid.UUID(phone.install_id),
             )
+            db.execute(_NAME, {"id": phone.member_id, "name": phone.name})
             tokens = start_session(
                 db, self._app.state.sessions, phone.member_id, phone.device_id
             ).tokens
@@ -187,7 +195,7 @@ class _Replay:
             "upload_credential": credential,
         }
 
-    def _ask(self, name: str, request: Request) -> object:
+    def _ask(self, name: str, request: Request) -> tuple[int, Any]:
         """The request with secrets of today in the places of those that were taken out."""
         phone = self._phones.get(name)
         headers, body = dict(request["headers"]), request["body"]
@@ -215,7 +223,7 @@ class _Replay:
         said = answer.json() if answer.content else None
         if phone is not None and isinstance(said, dict):
             phone.given |= {part: said[part] for part in phone.given if said.get(part)}
-        return _kind(answer.status_code, said)
+        return answer.status_code, said
 
     def _bring_about(self, phone: Phone, answer: Any) -> None:  # noqa: ANN401
         """What nobody asks of the server by a request, and yet changed its answer."""
@@ -250,6 +258,22 @@ def _kind(status: int, body: Any) -> object:  # noqa: ANN401
     if status >= 400:  # noqa: PLR2004
         return status, body["error"]["code"]
     return status, [{part: item.get(part) for part in _OF_AN_ITEM} for item in _items(body)]
+
+
+def _lost(before: Any, now: Any, at: str = "") -> Iterator[str]:  # noqa: ANN401
+    """What had a value in the answer then and has none now, wherever it stands. The phones of that
+    build go on reading it: without its receipt a household never counts as sent there."""
+    if isinstance(before, dict):
+        for name, value in before.items():
+            inner = now.get(name) if isinstance(now, dict) else None
+            if value is not None and inner is None:
+                yield f"{at}{name}"
+            else:
+                yield from _lost(value, inner, f"{at}{name}.")
+    elif isinstance(before, list):
+        for number, value in enumerate(before):
+            inner = now[number] if isinstance(now, list) and number < len(now) else None
+            yield from _lost(value, inner, f"{at}{number}.")
 
 
 def _refusal(body: Any) -> str | None:  # noqa: ANN401
