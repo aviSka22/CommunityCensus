@@ -56,6 +56,22 @@ async function choose(place: PlaceRow) {
   }
 }
 
+/** The rows that the page has moved to since the last look at it. */
+const looked = () => View.prototype.measureLayout as jest.Mock;
+const inSight = () => {
+  const rows = looked().mock.contexts as { props: { children: ReactElement<Row> } }[];
+  return rows.map(({ props }) => props.children.props.level);
+};
+
+it('is changed from Review beginning with its first row', async () => {
+  await openForm({ at: 'review', isFilled: true, family: familyOf(1) });
+  looked().mockClear();
+  await press('review-place');
+  await pageMoved();
+  expect(inRows()).toEqual(ITS);
+  expect(inSight()).toEqual(['district']);
+});
+
 describe('a village that is not offered any more', () => {
   const GONE = 'The place chosen before is no longer in the list. Please choose again.';
 
@@ -88,12 +104,7 @@ describe('a village that is not offered any more', () => {
   });
 
   it('is told of as soon as the page opens, at its row, and by no other text after Next', async () => {
-    const looked = View.prototype.measureLayout as jest.Mock;
-    const inSight = () => {
-      const rows = looked.mock.contexts as { props: { children: ReactElement<Row> } }[];
-      return rows.map(({ props }) => props.children.props.level);
-    };
-    looked.mockClear();
+    looked().mockClear();
     await comeBack('place', [HOBLI, THERE]);
     expect(screen.getByTestId('step-place')).toBeOnTheScreen();
     expect(problems()).toEqual([GONE]);
