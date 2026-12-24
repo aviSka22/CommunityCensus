@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { comparisonKey } from '@/services/text/comparison-key';
-import { STEPS } from '@/storage/migrations/steps';
+import { STEPS, STRUCTURE_VERSION } from '@/storage/migrations/steps';
 import { nodeSha256 } from '@/storage/node';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
@@ -195,6 +195,27 @@ describe('a phone that had households before it had a place for their keys', () 
     expect(await rowsIn(opened.member, 'household_key')).toHaveLength(3);
     await opened.member.database.write((to) => to.run('DELETE FROM household_key'));
     expect(await standing(await openStoreOn(phone))).toEqual(new Set());
+  });
+
+  it('has them all wherever the app was ended in that start, and asks for every rule', async () => {
+    const { phone } = await phoneBefore();
+    const { member } = await openStoreOn(phone, ANNA, STEPS.slice(0, 5));
+    await member.database.write((to) => to.run('UPDATE form_state SET marker = 41'));
+    await member.database.close();
+    const kills = await killedAtEachStep(
+      phone,
+      (one) => Promise.resolve(one),
+      (one) => openStoreOn(one),
+      async (one) => {
+        const opened = await openStoreOn(one);
+        expect(opened.member.structure).toBe(STRUCTURE_VERSION);
+        await isInStep(opened);
+        expect((await standing(opened)).size).toBe(3);
+        expect(await rowsIn(opened.member, 'form_state')).toMatchObject([{ marker: 0 }]);
+        await opened.member.database.close();
+      },
+    );
+    expect(kills).toBeGreaterThan(30);
   });
 
   it('has the name of one whose bytes say nothing', async () => {
