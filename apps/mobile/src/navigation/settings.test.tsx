@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StyleSheet, type ViewStyle } from 'react-native';
 
 import { colors, scale } from '@/design-system/tokens';
-import { FAMILY_OF_FIVE, fillForm } from '@/dev/fill/fill-form';
+import { fillForm, givenFamily } from '@/dev/fill/fill-form';
 import { Phone } from '@/dev/phone';
 import { choose, chosenOnPhone, scalePhone } from '@/dev/render';
 import {
@@ -118,7 +118,8 @@ describe('Settings', () => {
 describe('a choice in Settings', () => {
   it('changes every open page at once, and a form that is open keeps every answer', async () => {
     const { app } = await open();
-    const filled = await act(() => fillForm(running.collection, running.places, FAMILY_OF_FIVE));
+    const family = givenFamily('family-of-five');
+    const filled = await act(() => fillForm(running.collection, running.places, family!));
     expect(filled).toBe('filled');
     await press('add-household');
     await press('review-head_name');

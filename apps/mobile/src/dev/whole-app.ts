@@ -14,6 +14,7 @@ import type { Collection } from '@/services/collection';
 import { createCollection } from '@/services/collection/flow';
 import { createTiming } from '@/services/collection/timing';
 import { createOnlineCheck } from '@/services/duplicates/online-check';
+import { pageOf } from '@/services/form-engine/definitions/testing';
 import type { LocalStore } from '@/services/local-store/local-store';
 import { createOwnEntries, type OwnEntries } from '@/services/own-entries/own-entries';
 import type { FakeLocation } from '@/services/location/testing';
@@ -21,8 +22,11 @@ import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
 import { progressOf } from '@/services/sending/progress';
 import { phoneClock } from '@/services/sync/adapters/clock';
+import { createCheckin } from '@/services/sync/checkin';
+import { FACTS, FakeCheckins, newId } from '@/services/sync/checkin-testing';
 import { createEngine, type Engine } from '@/services/sync/engine';
 import type { TrustedKeys } from '@/services/sync/keys';
+import { FakeServer } from '@/services/sync/testing';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers, type Triggers } from '@/services/sync/triggers';
 import { createDatabaseKeys } from '@/storage/key-manager';
@@ -215,13 +219,18 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   });
   running.store.subscribe(running.collection.followMember);
   running.server = server;
+  const transport = createTransport({ server, credentialOf: running.auth.uploadCredential });
+  // The app's own. It is loaded here, where the test has said what stands in for the store.
+  const { reference } =
+    jest.requireActual<typeof import('@/services/reference')>('@/services/reference');
   running.engine = createEngine({
-    open: running.store,
-    transport: createTransport({ server, credentialOf: running.auth.uploadCredential }),
-    keys,
-    clock: phoneClock,
+    ...{ open: running.store, transport, keys, clock: phoneClock },
     chance: Math.random,
     serverTime: running.auth.serverTime,
+    afterBatches: createCheckin({
+      ...{ open: running.store, transport, keys, now: phoneClock.now },
+      ...{ facts: () => Promise.resolve(FACTS), reference, newId },
+    }),
   });
   running.sending = createTriggers({
     engine: running.engine,
@@ -276,6 +285,39 @@ export async function openApp(phone: Phone, initialUrl = '/', keys?: TrustedKeys
     if (store.state().protection === 'checking') await store.check();
   });
   return app;
+}
+
+/**
+ * What a server says at a check-in: beside all that it keeps of it, what the servers of the form and
+ * of the places have for this member that the phone does not (S17). Without one it has nothing new.
+ */
+export function checkinsOf({ reference }: Phone): FakeCheckins {
+  const checkins = new FakeCheckins();
+  checkins.more = ({ memberId, isOnSession, report: { markers } }) => {
+    if (!isOnSession) return {};
+    const { forms, places } = reference;
+    const page = forms && pageOf(forms, memberId, markers.forms);
+    return {
+      form_test_group: page?.test_group ?? false,
+      reference: {
+        forms_marker: page?.marker ?? markers.forms,
+        places: {
+          list_id: places?.listId ?? 'synthetic-1',
+          version: places?.version ?? markers.places_version ?? 1,
+        },
+      },
+    };
+  };
+  return checkins;
+}
+
+/** From here on the phone finds a server for its households, and to check in with. */
+export function censusFor(phone: Phone, member: string): FakeServer {
+  const census = new FakeServer();
+  census.sessions.set(`cca_${member}`, member);
+  census.checkIn = checkinsOf(phone).answer;
+  phone.census = census;
+  return census;
 }
 
 /** A member has signed in on this phone, and the app is closed. */

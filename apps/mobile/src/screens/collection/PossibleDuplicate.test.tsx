@@ -4,6 +4,7 @@ import { SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import { draw, keptOn, newPhone, press, setFault } from '@/dev/form-on-phone';
 import { renderIn, type Cell } from '@/dev/render';
 import { appOn, familyOf, fillPage, fillUpTo, HERE, type App } from '@/services/collection/testing';
+import { forgetNumber } from '@/services/record-store/household-keys';
 import type { OnlineCheck } from '@/services/record-store/types';
 
 import { PossibleDuplicateView } from './PossibleDuplicate';
@@ -38,15 +39,17 @@ const YES: OnlineCheck = {
 interface Opened extends Partial<Cell> {
   /** What is on the phone already: this family, saved or begun, with another name of its head. */
   readonly before?: 'saved' | 'draft' | 'nothing';
+  readonly name?: string;
   readonly online?: OnlineCheck | null;
 }
 /** The household questions are answered. What Next finds is up to the test. */
-async function openHousehold({ before = 'saved', online = null, ...cell }: Opened = {}) {
+async function openHousehold(opened: Opened = {}) {
+  const { before = 'saved', name = OTHER_HEAD, online = null, ...cell } = opened;
   const phone = newPhone();
   const app: App = await appOn(phone);
   const { flow, world } = app;
   world.askOnline = () => Promise.resolve(online);
-  const known = { ...FAMILY, household: { ...FAMILY.household, head_name: OTHER_HEAD } };
+  const known = { ...FAMILY, household: { ...FAMILY.household, head_name: name } };
   if (before !== 'nothing') {
     await fillUpTo(app, 'review', known);
     if (before === 'saved') await flow.save();
@@ -87,6 +90,19 @@ it('both households stand one above the other, and what is different says so', a
   expect(screen.getAllByRole('button').map(({ props }) => String(props['testID']))).toEqual([
     ...['back', 'another-family', 'same-family'],
   ]);
+});
+
+it('a household whose details are gone from this phone says nothing of its number', async () => {
+  const { store } = await openHousehold({ name: HEAD });
+  const [saved] = await store.listRecords();
+  await store.checkin.write((transaction) => forgetNumber(transaction, saved?.id ?? ''));
+  await press('next');
+  expect(wordsOf(2)).toEqual([
+    ...[`Household ${saved?.reference}`, 'Head of the family', HEAD],
+    ...['Village or ward', HERE.names.en, 'Date', '8 Mar 2027'],
+  ]);
+  // The number of this family stands above, and a draft without one still says so.
+  expect(wordsOf(1)).toContain(NUMBER);
 });
 
 it('another family: the form goes on, and its answers stand', async () => {

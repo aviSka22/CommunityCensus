@@ -125,7 +125,7 @@ export const PAGES: readonly Page[] = [
     ['not-invited', ['ready'], 'default'],
     // Home, Sync details and Update (S18).
     ['home', ['ready', 'loading', 'offline'], 'many'],
-    ['home', ['error'], 'unread'],
+    ['home', ['error'], 'many'],
     ['home', ['ready'], 'one'],
     ['home', ['empty'], 'none'],
     ['home', ['ready'], 'declined', 'everywhere'],
@@ -183,12 +183,15 @@ export const PAGES: readonly Page[] = [
     ['place', ['error'], 'not-kept'],
     ['place', ['error'], 'not-opened'],
     // The list that opens from a row (S14). `taluk` has found more than it shows.
-    ['place-picker', ['ready', 'loading', 'error'], 'village'],
-    ['place-picker', ['empty'], 'nothing'],
+    ['place-picker', ['ready', 'loading'], 'village'],
+    ['place-picker', ['empty'], 'village'],
+    ['place-picker', ['error'], 'village'],
     ['place-picker', ['ready'], 'taluk'],
     // Why the app asks for the location, and how it stands with it (S15).
     ['why-location', ['ready'], 'default'],
-    ['location-status', ['ready', 'loading', 'empty', 'error', 'offline'], 'try'],
+    ['location-status', ['ready', 'loading', 'offline'], 'try'],
+    ['location-status', ['empty'], 'try'],
+    ['location-status', ['error'], 'try'],
     ['location-status', ['empty'], 'elsewhere'],
     ['location-status', ['ready'], 'refused'],
     ['location-status', ['ready'], 'why-none'],

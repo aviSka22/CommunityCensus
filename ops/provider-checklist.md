@@ -16,7 +16,7 @@ For choosing the host (D14) and for gate G1. No provider is named anywhere in th
 | 8 | A private network between server and database, and no public address on the database | A connection from outside fails (FV-S03-04) |
 | 9 | Encrypted disks under the server, the database and the stores | The provider's documents |
 | 10 | S3-compatible object storage, private by default, with a key pair for each bucket | The file-store tests pass against it |
-| 11 | A second storage account, under another sign-in than the first, whose bucket has object lock switched on when it is made (it cannot be added later at every provider) | The bucket's settings. The 90-day lock itself comes with S44 |
+| 11 | A second storage account, under another sign-in than the first, whose bucket has object lock switched on when it is made (it cannot be added later at every provider) | The bucket's settings. The 90-day lock itself comes with S44. A rule that removes old copies can be limited to keys that begin with `nightly/`, because what lies under `resend/` is kept for the whole census (S17) |
 | 12 | Traffic on ports 80 and 443 reaches the server itself, with nothing in between that ends TLS, because the key must be one that the team holds | `ops/smoke/run` from outside shows the held key's hash |
 | 13 | A connection limit on the database above the two pools plus 5, which is 25 with the defaults, and with room for the desk process's two small pools (S58) | `ops status` says `connections_fit: true` |
 | 14 | An access log of every sign-in to the console and to the database | The log's page |

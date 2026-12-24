@@ -37,8 +37,11 @@ export class Phone {
   otherwise: ((route: string) => Reply) | null = null;
   /** What the households go to. Without one they find no network. */
   census: Pick<FakeServer, 'fetch'> | null = null;
-  /** What knows the form, and what the places. Without one there is no network for it. */
-  readonly reference: { forms?: Pick<FakeForms, 'fetch'>; places?: Pick<FakePlaces, 'fetch'> } = {};
+  /**
+   * What knows the form, and what the places. Without one there is no network for it. The app asks
+   * them for something new when the census has said that there is some (`checkinsOf`).
+   */
+  readonly reference: { forms?: FakeForms; places?: FakePlaces } = {};
   /** What knows the member's own households. Without one there is no network for it. */
   entries: Pick<FakeOwnEntries, 'fetch'> | null = null;
   /** What says where it is. The member was asked for it already, unless a test says otherwise. */
@@ -105,8 +108,8 @@ export class Phone {
     });
     this.server = {
       send: (method, route, request) => {
-        const hasServer = ['/v1/sync/batch', '/v1/me/entries'].includes(route);
-        if (hasServer || route.startsWith('/v1/reference/')) {
+        const isPlayed = /^\/v1\/(sync\/|reference\/|me\/entries$)/.test(route);
+        if (isPlayed) {
           return client.send(method, route, request);
         }
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };

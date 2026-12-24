@@ -2,103 +2,121 @@
  * Nothing saved is ever removed or changed (CLAUDE.md, rules 1 and 2). The database refuses it by
  * its triggers; this refuses the SQL that would try, or that would take the triggers away.
  *
- * Only a draft is ever deleted, and by one file: inside Save, by a decline, by a discard, or when
- * nothing was given in it (S13). S17 adds the one guarded trim, and changes this list with it.
- *
- * The list of places holds no record: it is a file of its own, and the server has all of it (S14).
- * One file changes it, and may take away what the search reads and what it has put aside. A place
- * itself is never taken away there either, because a record may hold it.
- *
- * What households are compared by only repeats what they say, and one file keeps it (S15). Whether a
- * district wants the location is the server's to say, and one file keeps what it said (S15).
- *
- * The state of a household is written in one file, which asks for the evidence of every move (S16).
+ * What is ever written or removed beside that has one file, which knows when it may be. Every other
+ * file is refused it.
  */
 const KEPT = 'A saved record is never removed, replaced or changed: write a new row.';
 const DRAFT = 'A draft goes only by the ways out in draft-erase.ts, and by Save.';
 const STATE = 'The state of a household is written by applyMove alone, with the evidence for it.';
-
-const ERASES_DRAFTS = 'src/services/record-store/draft-rows.ts';
-const CHANGES_PLACES = 'src/services/places/update.ts';
-const KEEPS_KEYS = 'src/services/record-store/household-keys.ts';
-const KEEPS_RULES = 'src/services/form-engine/definitions/store.ts';
-const MAKES_MOVES = 'src/services/record-store/moves.ts';
-/** The tests of the storage put a household there without a store above it. */
-const TESTS_STORAGE = 'src/storage/testing.ts';
+const EVENT = 'What the phone has to tell the server goes only by applyEventsAck in events-out.ts.';
+const PERMIT = 'Only trim.ts permits that the bytes of a household go, and takes the permit back.';
 
 /** A table as SQL may write it: also with the name of its file before it, and in quotes. */
 const table = (names) => String.raw`(main\s*\.\s*)?["\[]?(${names})\b["\]]?`;
 const UPDATE = String.raw`\bUPDATE\s+(OR\s+\w+\s+)?`;
+/** Rows go only from a table that is called by its plain name, so that everybody sees which. */
+const from = (names) => String.raw`/\bDELETE\s+FROM\s+(${names})\b/i`;
+const PLACES = 'place_word|place_alias|place_staging|alias_staging';
 
-const DELETE = String.raw`/\bDELETE\s+FROM\b(?!\s+draft\b)/i`;
-const REPLACE = String.raw`/\b(OR\s+REPLACE|REPLACE\s+INTO)\b/i`;
+const ONE_FILE_EACH = [
+  {
+    // Inside Save, by a decline, by a discard, or when nothing was given in it (S13).
+    files: ['src/services/record-store/draft-rows.ts'],
+    refused: [from('draft')],
+    message: DRAFT,
+  },
+  {
+    // The list of places holds no record: it is a file of its own, and the server has all of it
+    // (S14). What the search reads and what is put aside may go. A place itself never does, there
+    // either, because a record may hold it.
+    files: ['src/services/places/update.ts'],
+    refused: [from(PLACES), String.raw`/\bREPLACE\s+INTO\s+(${PLACES})\b/i`],
+    message: KEPT,
+  },
+  {
+    // What households are compared by only repeats what they say (S15).
+    files: ['src/services/record-store/household-keys.ts'],
+    refused: [from('household_key')],
+    message: KEPT,
+  },
+  {
+    // Whether a district wants the location is the server's to say (S15).
+    files: ['src/services/form-engine/definitions/store.ts'],
+    refused: [from('location_rule')],
+    message: KEPT,
+  },
+  {
+    // It asks for the evidence of every move (S16). The tests of the storage put a household there
+    // without a store above it.
+    files: ['src/services/record-store/moves.ts', 'src/storage/testing.ts'],
+    refused: [
+      String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+${table('record')}/i`,
+      // What is set stands behind SET or behind a comma. Or its name comes from somewhere else.
+      String.raw`/${UPDATE}${table('record')}(\s+(AS\s+)?\w+)?\s+SET\s*(\(|([^;]*,\s*)?(["\[]?state["\]]?\s*=|$))/i`,
+    ],
+    message: STATE,
+  },
+  {
+    // Eight days after the server said that it has the event. No household is in one (S17).
+    files: ['src/services/sync/events-out.ts'],
+    refused: [from('phone_event_out')],
+    message: EVENT,
+  },
+  {
+    // The one guarded trim (S17).
+    files: ['src/services/sync/trim.ts'],
+    refused: [from('revision')],
+    message: KEPT,
+  },
+  {
+    files: ['src/services/sync/trim.ts'],
+    refused: [String.raw`/(\bINTO\s+|${UPDATE}|\bDELETE\s+FROM\s+)${table('trim_permit')}/i`],
+    message: PERMIT,
+  },
+  {
+    // It puts the guard of the trim in the place of this one, in the same transaction (S17).
+    files: ['src/storage/migrations/0007-checkin.ts'],
+    refused: [String.raw`/\bDROP\s+TRIGGER\s+revision_never_deleted\b/i`],
+    message: KEPT,
+  },
+];
+
+const REMOVED = `draft|${PLACES}|household_key|location_rule|phone_event_out|revision|trim_permit`;
+/** Beside the statements above, these are refused in every file. */
 const REFUSED = [
+  String.raw`/\bDELETE\s+FROM\b(?!\s+(${REMOVED})\b)/i`,
   `/${UPDATE}${table('revision|receipt')}/i`,
   // The name of the table comes from somewhere else, so nobody can see which one it is.
   String.raw`/(?<!BEFORE\s)\bUPDATE\s+(OR\s+\w+\s+)?$/i`,
-  String.raw`/\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b/i`,
-];
-const OF_PLACES = String.raw`(place_word|place_alias|place_staging|alias_staging)\b`;
-const WRITES_STATE = [
-  String.raw`/\bINSERT\s+(OR\s+\w+\s+)?INTO\s+${table('record')}/i`,
-  // What is set stands behind SET or behind a comma. Or its name comes from somewhere else.
-  String.raw`/${UPDATE}${table('record')}(\s+(AS\s+)?\w+)?\s+SET\s*(\(|([^;]*,\s*)?(["\[]?state["\]]?\s*=|$))/i`,
+  String.raw`/\bREPLACE\s+INTO\b(?!\s+(${PLACES})\b)/i`,
+  // Any other form of it, such as UPDATE OR REPLACE.
+  String.raw`/\bOR\s+REPLACE\b(?!\s+INTO\b)/i`,
+  String.raw`/\bDROP\s+(TABLE|TRIGGER|INDEX|VIEW|COLUMN)\b(?!\s+revision_never_deleted\b)/i`,
 ];
 
-const refusing = (patterns, message) =>
-  patterns.flatMap((pattern) => [
+const refusing = ({ refused, message }) =>
+  refused.flatMap((pattern) => [
     { selector: `Literal[value=${pattern}]`, message },
     { selector: `TemplateElement[value.raw=${pattern}]`, message },
   ]);
-const always = refusing([...REFUSED, DELETE, REPLACE], KEPT);
-const exceptOfPlaces = refusing(
-  [
-    ...REFUSED,
-    String.raw`/\bDELETE\s+FROM\b(?!\s+${OF_PLACES})/i`,
-    String.raw`/\bREPLACE\s+INTO\b(?!\s+${OF_PLACES})/i`,
-    // Any other form of it, such as UPDATE OR REPLACE.
-    String.raw`/\bOR\s+REPLACE\b(?!\s+INTO\b)/i`,
+const refuse = (lists) => ({
+  'no-restricted-syntax': [
+    'error',
+    ...[{ refused: REFUSED, message: KEPT }, ...lists].flatMap(refusing),
   ],
-  KEPT,
-);
-const exceptOf = (name) =>
-  refusing([...REFUSED, String.raw`/\bDELETE\s+FROM\b(?!\s+${name}\b)/i`, REPLACE], KEPT);
-const drafts = refusing([String.raw`/\bDELETE\s+FROM\s+draft\b/i`], DRAFT);
-const states = refusing(WRITES_STATE, STATE);
+});
+const named = [...new Set(ONE_FILE_EACH.flatMap(({ files }) => files))];
 
 export default [
   {
     name: 'communitycensus/kept-records',
     files: ['src/**/*.ts'],
-    ignores: [
-      '**/*.test.ts',
-      ...[ERASES_DRAFTS, CHANGES_PLACES, KEEPS_KEYS, KEEPS_RULES, MAKES_MOVES, TESTS_STORAGE],
-    ],
-    rules: { 'no-restricted-syntax': ['error', ...always, ...drafts, ...states] },
+    ignores: ['**/*.test.ts', ...named],
+    rules: refuse(ONE_FILE_EACH),
   },
-  {
-    name: 'communitycensus/kept-records/drafts',
-    files: [ERASES_DRAFTS],
-    rules: { 'no-restricted-syntax': ['error', ...always, ...states] },
-  },
-  {
-    name: 'communitycensus/kept-records/moves',
-    files: [MAKES_MOVES, TESTS_STORAGE],
-    rules: { 'no-restricted-syntax': ['error', ...always, ...drafts] },
-  },
-  {
-    name: 'communitycensus/kept-records/places',
-    files: [CHANGES_PLACES],
-    rules: { 'no-restricted-syntax': ['error', ...exceptOfPlaces, ...states] },
-  },
-  {
-    name: 'communitycensus/kept-records/household-keys',
-    files: [KEEPS_KEYS],
-    rules: { 'no-restricted-syntax': ['error', ...exceptOf('household_key'), ...states] },
-  },
-  {
-    name: 'communitycensus/kept-records/location-rules',
-    files: [KEEPS_RULES],
-    rules: { 'no-restricted-syntax': ['error', ...exceptOf('location_rule'), ...states] },
-  },
+  ...named.map((file) => ({
+    name: `communitycensus/kept-records/${file}`,
+    files: [file],
+    rules: refuse(ONE_FILE_EACH.filter(({ files }) => !files.includes(file))),
+  })),
 ];

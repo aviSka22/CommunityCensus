@@ -1,10 +1,12 @@
 /**
  * What the flows of the form fill in and look for, from the files of the repository, whose folder
- * is `root`. Nothing of the app is read: the driver runs without it.
+ * is `root`. The driver runs without the app, and has of it only how the families are counted.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+
+import { familyNumber } from '../../src/dev/fill/families.ts';
 
 import type { Texts } from './enrol.ts';
 import type { Household } from './household.ts';
@@ -29,6 +31,24 @@ export const twentyIn = (root: string) =>
 /** `family-of-five` and the others beside it (`tools/synthetic/families.py`). */
 export const familyIn = (root: string, name: string) =>
   reader(root)(`tools/synthetic/${name}.json`) as Household;
+
+/** A household, and the name by which the page `fill` knows it. */
+export interface Fillable {
+  readonly name: string;
+  readonly household: Household;
+}
+/**
+ * Household `number`, and family of five `number`. A phone that holds so many has met neither: the
+ * app asks about a family that it holds already, which only the flows of S15 are about.
+ */
+export const householdIn = (root: string, number: number): Fillable => ({
+  name: `${number}`,
+  household: familyNumber(number, twentyIn(root)),
+});
+export const fiveIn = (root: string, number: number): Fillable => ({
+  name: `family-of-five-${number}`,
+  household: familyNumber(number, [familyIn(root, 'family-of-five')]),
+});
 
 /** The two names of a place of the list that `build-bundle` gave to the app of this checkout. */
 function namesIn(root: string): (id: string) => InBoth | undefined {

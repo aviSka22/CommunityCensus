@@ -20,7 +20,9 @@ from tools.synthetic.submissions import append_submissions
 
 from app.core import audit
 from app.core.actor import SYSTEM, Actor, acting_as
+from app.core.config import load_settings
 from app.core.db import transaction
+from app.core.ops.offsite import OffsiteStore
 from app.modules.people.add_member import add_member
 from tests.stack.conftest import ROOT, in_stack, run
 from tests.stack_settings import FOLDER, container, from_host, image_in_service
@@ -349,3 +351,72 @@ def restore_verify(manifest: str) -> str:
         left = admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", [target]).fetchone()
     assert left is None
     return said
+
+
+@pytest.fixture
+def _server_stopped() -> Iterator[None]:
+    """As after a restore. What the test then did to the ledger is taken back before it starts."""
+    in_stack("docker", "compose", "stop", "api", "worker")
+    with psycopg.connect(from_host()["DATABASE_URL_ADMIN"], autocommit=True) as admin:
+        before = admin.execute("SELECT epoch, last_no, last_entry_hash FROM ledger_head").fetchone()
+        assert before is not None
+        yield
+        # Nobody may do this. Here the triggers are told to look away.
+        admin.execute("SET session_replication_role = replica")
+        admin.execute("DELETE FROM resend_instruction WHERE ledger_epoch > %s", before[:1])
+        admin.execute("DELETE FROM ledger_entry WHERE ledger_no > %s", before[1:2])
+        admin.execute(
+            "UPDATE ledger_head SET (epoch, last_no, last_entry_hash) = (%s, %s, %s)", before
+        )
+    store = OffsiteStore(load_settings(settings_from_host()))
+    for key in store.keys("resend/test/"):
+        store._client.delete_object(Bucket=store._bucket, Key=key)
+    in_stack("docker", "compose", "start", "api", "worker")
+    run(*SMOKE, "--wait", "30")
+
+
+def settings_from_host() -> dict[str, str]:
+    environment = {**from_host(), "BACKUP_SCRATCH_DIR": "/scratch"}
+    del environment["DATABASE_URL_ADMIN"]
+    return environment
+
+
+def by_script(*words: str, ends_with: int = 0) -> Json:
+    """What a script of the host prints, without the log."""
+    done = subprocess.run(
+        ["ops/compose/stack", "run", *words], check=False, cwd=ROOT, capture_output=True, text=True
+    )
+    assert done.returncode == ends_with, done.stderr
+    printed: Json = json.loads(done.stdout)
+    return printed
+
+
+def test_the_scripts_after_a_restore_wait_until_the_server_is_stopped() -> None:
+    for script in ("ops/sync/record-restore", "ops/sync/raise-epoch"):
+        said = in_stack(script, fails=True)
+        assert "Nothing was done, because this runs: api worker. Stop it first." in said
+
+
+def test_a_new_epoch_by_the_scripts_of_the_host(
+    register: Engine, request: pytest.FixtureRequest
+) -> None:
+    """As after an alarm, or when the raise was refused: nothing is restored. A copy is made of the
+    server as it is, while it is shut, and the epoch is raised from that one."""
+    append_submissions(register, seed=secrets.randbelow(2**31), count=3)
+    request.getfixturevalue("_server_stopped")
+    beside = ("ops/compose/one-off", "--while-stopped", "ops", "backup", "nightly-copy")
+    copied = by_script(*beside)
+    epoch = copied["ledger_epoch"]
+
+    refused = ("ops/sync/raise-epoch", "--reason", "restored_from_copy", "--restore")
+    assert "There is no record of this restore." in in_stack(*refused, copied["run"], fails=True)
+    recorded = by_script("ops/sync/record-restore", "--manifest", copied["manifest"])
+    assert recorded["highest_ledger_no"] == copied["highest_ledger_no"]
+    raised = by_script(*refused, recorded["run"])
+    assert raised.pop("why_lower").startswith("The recorded copy was made of this very database")
+    assert raised == {"ledger_epoch": epoch + 1, "floor": 0}
+    # Nobody ever got a receipt for these three.
+    found = by_script("ops/reconcile/run", ends_with=1)
+    assert (found["result"], found["ledger_epoch"]) == ("difference", epoch + 1)
+    assert found["totals"]["unmatched_receipts"] >= 3
+    assert by_script("ops/reconcile/show") == found

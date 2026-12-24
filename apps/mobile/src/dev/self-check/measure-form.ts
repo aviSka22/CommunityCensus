@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { Collection, Mark } from '@/services/collection';
 import { appForm } from '@/services/collection/app-form';
 
-import { FAMILY_OF_FIVE } from '../fill/fill-form';
+import { givenFamily } from '../fill/fill-form';
 import { numberAsked } from '../to-driver';
 
 import { enterAll } from './enter-households';
@@ -24,10 +24,7 @@ async function press(mark: Mark, button: () => Promise<void>): Promise<void> {
   await pause(SETTLED_MS);
   const before = taken();
   await button();
-  // From the second time on the family is on the phone. The page that asks about it is no step.
-  const isAsked = () => appForm.state().stage === 'duplicate';
-  const goesOn = () => taken() !== before || isAsked();
-  for (let ms = 0; !goesOn() && ms < LONGEST_MS; ms += LOOK_MS) await pause(LOOK_MS);
+  for (let ms = 0; taken() === before && ms < LONGEST_MS; ms += LOOK_MS) await pause(LOOK_MS);
 }
 
 /** The app's form with its pages on the screen, from Home on. */
@@ -40,7 +37,6 @@ const onTheScreen = (form: Collection): Collection => ({
       return opened;
     }),
   next: (passed) => press('step', () => form.next(passed)),
-  passDuplicate: () => press('step', () => form.passDuplicate()),
   save: () => press('save', () => form.save()),
   async close() {
     await form.close();
@@ -49,9 +45,15 @@ const onTheScreen = (form: Collection): Collection => ({
   },
 });
 
+function familyOfFive(number: number) {
+  const family = givenFamily(`family-of-five-${number}`);
+  if (family === null) throw new Error('There is no family of five.');
+  return family;
+}
+
 /**
- * Enters `family-of-five` ten times through the pages that a member sees, so that their times can
- * be read here: Add household, one step to the next, and Save (S12, FV-S12-01).
+ * Enters ten families of five through the pages that a member sees, so that their times can be read
+ * here: Add household, one step to the next, and Save (S12, FV-S12-01).
  */
 export const measureForm: Action = {
   id: 'measure-form',
@@ -61,7 +63,7 @@ export const measureForm: Action = {
     const { hasBegun, lines } = await enterAll({
       count: TIMES,
       form: onTheScreen(appForm),
-      household: () => FAMILY_OF_FIVE,
+      household: familyOfFive,
       // The form stands before this screen as long as it runs.
       isStillThere: () => true,
     });

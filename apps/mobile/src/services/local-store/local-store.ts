@@ -14,7 +14,7 @@ import {
 } from '@/services/record-store/store';
 import type { OtherFile, OtherFiles } from '@/services/sync/other-members';
 import { NoCipher, readCipherVersion } from '@/storage/database';
-import { openDeviceIndex, type DeviceIndex } from '@/storage/device-index';
+import { NOTHING_KNOWN, openDeviceIndex, type DeviceIndex } from '@/storage/device-index';
 import { createDatabaseKeys } from '@/storage/key-manager';
 import {
   createMemberFiles,
@@ -88,6 +88,8 @@ export interface LocalStore {
    * all that anybody is told of them.
    */
   readonly othersWaiting: () => number;
+  /** What the phone knows of a member beside their files. For the check-in, and nobody else (S17). */
+  readonly beside: Pick<DeviceIndex, 'of' | 'change'>;
   /** The versions of the form in the same file. Where none is open, the form of the app. */
   readonly forms: () => HeldDefinitions;
   /** The villages that they have chosen before, from the same file. Where none is open, none. */
@@ -103,6 +105,9 @@ interface Attempt {
   readonly forms: HeldDefinitions;
   readonly recentPlaces: RecentPlaces;
 }
+
+/** Every household that the server holds is after this one. */
+const FROM_THE_FIRST = '0';
 
 const isOpen = (member: OpenedMember): member is OpenMember => typeof member !== 'string';
 /** Nothing of the file can be used. */
@@ -177,6 +182,7 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
       if (stage !== 'open') return 'no_answer';
       if (memberId === null || device === null) return 'open';
       current = await attempt(memberId, device, current?.member, wasSeen);
+      if (phone?.index.of(memberId).hasSignedIn === true) await tellOfSignIn(current);
       return protectionOf(current);
     } catch (error) {
       return error instanceof NoCipher ? 'no_cipher' : 'no_answer';
@@ -188,15 +194,23 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     one.member.database.close().catch(() => undefined);
   };
 
-  /** What the server said of the session before says nothing of the new one (PA-34). */
-  async function askSessionAgain(records: RecordStore | null): Promise<void> {
-    try {
-      const notes = await records?.sending.notes();
-      if (notes?.sending_on_credential === undefined) return;
-      await records?.sending.note({ sending_on_credential: null });
-    } catch {
+  /**
+   * What the server said of the session before says nothing of the new one (PA-34). And the next
+   * check-in names the households that it holds because there was no session (S17). A file that
+   * cannot be told now, because it does not open, hears of it once it can, also after a new start.
+   */
+  async function tellOfSignIn({ memberId, records }: Attempt): Promise<void> {
+    const said = { sending_on_credential: null, held_to_list: FROM_THE_FIRST };
+    const isTold = await records?.sending.note(said).then(
+      () => true,
+      () => false,
+    );
+    const hasSignedIn = isTold !== true;
+    if ((phone?.index.of(memberId).hasSignedIn ?? false) === hasSignedIn) return;
+    await phone?.index
+      .change(memberId, (here) => ({ ...here, hasSignedIn }))
       // Then the credential goes on, and the server holds what comes on it. Nothing is lost.
-    }
+      .catch(() => undefined);
   }
 
   // The sign-in waits for this. A file that does not open is no reason to refuse it: the gate says
@@ -208,7 +222,7 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
     next = await attempt(memberId, device, earlier, true).catch((): Attempt => {
       return { memberId, device, member: 'no_answer', ...closed };
     });
-    await askSessionAgain(next.records);
+    await tellOfSignIn(next);
     if (dropped?.member !== current?.member) close(dropped, next);
   });
 
@@ -290,8 +304,8 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         const member = await phone.members.openToSend(memberId, fileNo);
         if (member === null) return null;
         const { takenBack, close: giveBack } = member;
-        const sending = openToBeSent({ member, isKept, clock, sha256 });
-        return { sending, takenBack, close: giveBack };
+        const households = openToBeSent({ member, isKept, clock, sha256 });
+        return { ...households, takenBack, close: giveBack };
       },
     },
 
@@ -302,6 +316,11 @@ export function createLocalStore(parts: LocalStoreParts): LocalStore {
         .reduce((sum, { waiting }) => sum + waiting, 0);
     },
 
+    beside: {
+      of: (memberId) => phone?.index.of(memberId) ?? NOTHING_KNOWN,
+      change: (memberId, change) =>
+        phone?.index.change(memberId, change) ?? Promise.reject(new Error('No phone is open.')),
+    },
     forms: () => current?.forms ?? APP_FORM_ONLY,
     recentPlaces: () => current?.recentPlaces ?? NO_RECENT_PLACES,
   };

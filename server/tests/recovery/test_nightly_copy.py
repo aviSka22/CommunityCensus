@@ -69,8 +69,10 @@ def test_a_copy_holds_one_moment_and_its_manifest_says_which(
     manifest = json.loads(store.get(row.manifest_key))
     assert row.checksum == manifest["dump_sha256"]
     assert row.detail == {
-        "ledger_epoch": 1, "highest_ledger_no": 20, "dump_bytes": manifest["dump_bytes"],
+        "ledger_epoch": 1, "highest_ledger_no": 20, "compared_up_to": 20,
+        "highest_entry_hash": manifest["highest_entry_hash"], "dump_bytes": manifest["dump_bytes"],
     }  # fmt: skip
+    assert manifest["compared_up_to"] == 20
     assert (manifest["format_version"], manifest["environment"]) == (1, "test")
     assert (manifest["run_id"], manifest["image_digest"]) == (str(run.id), "sha256:synthetic")
     assert manifest["encryption"]["scheme"] == "age-x25519"

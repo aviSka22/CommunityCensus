@@ -89,6 +89,8 @@ export function createDuplicates(desk: Desk, passSoft: Reviewing['pass']): Dupli
     });
   }
 
+  /** The phone has let go of its details (S17). Of its number nobody here can say anything. */
+  const isNumberGone = ({ kind, mobile }: Match): boolean => kind === 'record' && mobile === null;
   const villageOf = ({ villageId }: Match): Promise<PlaceRow | null> =>
     villageId === null ? Promise.resolve(null) : places.get(villageId).catch(() => null);
 
@@ -102,7 +104,7 @@ export function createDuplicates(desk: Desk, passSoft: Reviewing['pass']): Dupli
       at: one.savedAt,
       differs: [
         ...(comparisonKey(one.headName ?? '') === (headKey ?? '') ? [] : ['headName' as const]),
-        ...(one.mobile === mobile ? [] : ['mobile' as const]),
+        ...(one.mobile === mobile || isNumberGone(one) ? [] : ['mobile' as const]),
         ...(one.villageId === villageId ? [] : ['village' as const]),
       ],
     }));

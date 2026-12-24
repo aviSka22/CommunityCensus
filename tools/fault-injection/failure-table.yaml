@@ -7,7 +7,7 @@
 #   app      tests in Jest: <file>::<the words that their names begin with>
 #   stages   what is not in those three: a flow on an emulator, or what a stage has still to build
 #
-# S17 completes the list. A stage that builds its tests writes them here in the place of its line.
+# A stage that builds its tests writes them here in the place of its line.
 
 - case: App crashes during a form
   app:
@@ -39,11 +39,26 @@
     - 'tests/sync/test_batch.py::test_a_lost_reply_costs_nothing'
 
 - case: The database is restored to an earlier point
-  stages:
-    S17: >-
-      `restore-and-resend`, `joined-after-copy`, `old-epoch-after-resend`,
-      `reply-lost-then-restore`, `two-restores-offline`, `floor-is-head`, `same-copy-twice`,
-      `held-before-trim`, `restore-shared-phone`
+  run:
+    - restore-and-resend
+    - joined-after-copy
+    - old-epoch-after-resend
+    - reply-lost-then-restore
+    - two-restores-offline
+    - floor-is-head
+    - same-copy-twice
+    - later-copy-after-earlier
+    - lost-between-two-copies
+    - held-before-trim
+    - restore-shared-phone
+    - a restore does not hide a loss
+  server:
+    - 'tests/sync/test_raise_epoch.py::test_a_receipt_that_was_given_since_ends_the_raise'
+    - 'tests/sync/test_raise_epoch.py::test_the_advice_of_that_refusal_loses_nothing'
+    - 'tests/sync/test_raise_epoch.py::test_no_epoch_ever_comes_twice'
+  app:
+    - 'src/services/sync/resend.test.ts::old-epoch-after-resend'
+    - 'src/services/sending/trim.test.ts::held-before-trim'
 
 - case: The phone restarts or the battery dies
   run: [kill-during-upload, kill-during-receipt-write, random-faults-edits]
@@ -67,10 +82,11 @@
     S16: '`storage-full-on-receipt`, on an emulator'
 
 - case: The phone’s clock is wrong
-  run: [clock-jump, random-faults-edits]
+  run: [clock-jump, random-faults-edits, clock-forward-no-trim]
+  app:
+    - 'src/services/sync/trim.test.ts::time is never that of the phone'
   stages:
     S16: '`clock-jump` on an emulator, where the certificate looks out of date'
-    S17: '`clock-forward-no-trim`'
 
 - case: The member signs out
   run: [shared-phone]

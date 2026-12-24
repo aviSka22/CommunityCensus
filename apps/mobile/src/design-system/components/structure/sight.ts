@@ -26,7 +26,8 @@ const wordsOf = ({ top }: Span) => top - space.lg;
  *
  * Above an open keyboard a small phone has room for two or three lines. So where the member is
  * typing, that line comes before the words, and the field under it. Null says that not even the
- * line has room, as with the largest text.
+ * line has room, as with the largest text. `tools/phone/keyboard-flow` works that out once more
+ * from what a phone shows.
  */
 export function placeFor(question: Span, wrong: Span, height: number, isTypedInto: boolean) {
   const words = wordsOf(question);

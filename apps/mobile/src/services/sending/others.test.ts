@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import type { Phone } from '@/dev/phone';
 import { ANNA, BINA, saveAny, saveOne, syntheticHouseholds } from '@/services/record-store/testing';
+import type { AfterBatches } from '@/services/sync/engine';
 import { FakeServer } from '@/services/sync/testing';
 import { currentName, keptName } from '@/storage/member-files';
 import { failing, Killed } from '@/storage/node/phone';
@@ -96,8 +97,12 @@ describe('a phone that two members share', () => {
     spies.forEach((spy) => spy.mockRestore());
   });
 
-  it('sends them also where nobody is signed in, and asks for no check-in then', async () => {
-    const afterBatches = jest.fn(() => Promise.resolve());
+  it('sends them also where nobody is signed in, and has a check-in for her then too', async () => {
+    const seen: unknown[] = [];
+    const afterBatches: AfterBatches = ({ own, moment }) => {
+      seen.push([own, moment]);
+      return Promise.resolve();
+    };
     const { phone, server, clock, app } = await appWith(3);
     end(app);
     phone.keys.delete('member.current');
@@ -105,8 +110,16 @@ describe('a phone that two members share', () => {
     expect(next.auth.state().memberId).toBeNull();
     expect(on(server)).toEqual([CCU]);
     expect(await expectSafe(phone, server)).toEqual(Array(3).fill('held'));
-    expect(afterBatches).not.toHaveBeenCalled();
+    expect(seen).toEqual([[null, 'opened']]);
     expect(await next.triggers.syncNow()).toBeNull();
+    expect(seen).toEqual([
+      [null, 'opened'],
+      [null, 'sync_now'],
+    ]);
+    // Back within five minutes, nobody is asked for anything.
+    await next.leave();
+    await next.toFront();
+    expect(seen).toHaveLength(2);
     expect(server.requests).toHaveLength(1);
   });
 
@@ -369,9 +382,9 @@ describe('the first member, who signs in again while the phone sends hers for he
   });
 
   /** One sign-in for each step of the sending, in parts that take turns with the steps. */
-  const PARTS = Array.from({ length: 16 }, (_, part) => part);
+  const PARTS = Array.from({ length: 32 }, (_, part) => part);
   it.each(PARTS)(
-    'finds each of them in her file, sent once, at whichever step she comes (%i of 16)',
+    'finds each of them in her file, sent once, at whichever step she comes (%i of 32)',
     async (part) => {
       const prepared = await shared();
       for (let at = part; ; at += PARTS.length) {

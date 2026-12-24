@@ -77,6 +77,17 @@ def new_database(copy_of: CensusDatabase | None = None) -> Iterator[CensusDataba
             admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(name))
 
 
+def put_back(database: CensusDatabase, copy: CensusDatabase) -> None:
+    """The database is lost, and what a copy of it holds takes its place. Nobody is connected."""
+    name = sql.Identifier(database.name)
+    with psycopg.connect(ADMIN_ADDRESS, connect_timeout=5, autocommit=True) as admin:
+        admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(name))
+        create = sql.SQL("CREATE DATABASE {} TEMPLATE {}")
+        admin.execute(create.format(name, sql.Identifier(copy.name)))
+        admin.execute(sql.SQL("ALTER DATABASE {} SET synchronous_commit = off").format(name))
+    bootstrap_alone(database)
+
+
 def prepare(database: CensusDatabase, revision: str = "head") -> None:
     """The two steps of a real host: the admin's, then the release login's."""
     bootstrap_alone(database)

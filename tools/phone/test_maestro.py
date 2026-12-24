@@ -26,6 +26,10 @@ esac
 echo "Running on a phone"
 echo "Tap on id: continue... COMPLETED"
 case "$PLAYS" in
+  "taps again")
+    for how in "" COMPLETED SKIPPED COMPLETED FAILED; do
+      echo "    Run tap-again.yaml when true is true... $how"
+    done ;;
   "never ends") hang ;;
   fails)
     printf '%s' "$STEPS" >"$4/.maestro/tests/$starts/commands-(run).json"
@@ -44,7 +48,12 @@ echo "$*" >>"$FOLDER/asked"
 case "$*" in
   "shell pm list packages dev.mobile.maestro") sed 's/^/package:/' "$FOLDER/helper" ;;
   "shell pm list packages org.example.app")
-    (($(grep -c "org.example.app" "$FOLDER/asked") > 1)) && echo "package:org.example.app" ;;
+    (($(grep -c "packages org.example.app" "$FOLDER/asked") > 1)) &&
+      echo "package:org.example.app" ;;
+  "shell pm grant "*)
+    case "$PHONE" in
+      "gives nothing") echo "Operation not allowed: it is not one of its own" >&2; exit 1 ;;
+    esac ;;
   "install -r "*)
     tries="$(grep -c "^install" "$FOLDER/asked")"
     case "$PHONE" in
@@ -61,6 +70,10 @@ HELPER = ("dev.mobile.maestro", "dev.mobile.maestro.test")
 HELPER_ASKED = "shell pm list packages dev.mobile.maestro"
 OUR_APP_ASKED = "shell pm list packages org.example.app"
 HELPER_STOPPED = "shell am force-stop dev.mobile.maestro"
+ALLOWED = [
+    f"shell pm grant org.example.app android.permission.ACCESS_{how}_LOCATION"
+    for how in ("FINE", "COARSE")
+]
 FAILED = {
     "command": {"tapOnElement": {"selector": {"idRegex": "sync-now"}}},
     "metadata": {"status": "FAILED", "error": {"message": "sync-now is not visible"}},
@@ -159,7 +172,7 @@ def test_a_flow_that_passes_runs_once(maestro: Played) -> None:
     assert maestro.summary == []
     # The helper is there, so one question is all that it costs. A helper that goes on running
     # keeps everybody else from reading the screen.
-    assert maestro.asked == [HELPER_ASKED, HELPER_STOPPED]
+    assert maestro.asked == [HELPER_ASKED, *ALLOWED, HELPER_STOPPED]
 
 
 @pytest.mark.parametrize(
@@ -177,8 +190,8 @@ def test_what_the_phone_lacks_of_the_helper_is_there_before_maestro_starts(
     for _ in range(2):
         assert maestro.run("passes").returncode == 0
     assert maestro.asked == [
-        *[HELPER_ASKED, *installed, HELPER_STOPPED],
-        *[HELPER_ASKED, HELPER_STOPPED],
+        *[HELPER_ASKED, *installed, *ALLOWED, HELPER_STOPPED],
+        *[HELPER_ASKED, *ALLOWED, HELPER_STOPPED],
     ]
     assert maestro.summary == []
 
@@ -191,7 +204,8 @@ def test_an_install_that_hangs_is_ended_and_made_once_more(maestro: Played) -> N
     # Not before the phone's installer answers again.
     app, server = "install maestro-app.apk", "install maestro-server.apk"
     waited = [*[OUR_APP_ASKED] * 2, HELPER_ASKED]
-    assert maestro.asked == [HELPER_ASKED, app, *waited, app, server, HELPER_STOPPED]
+    taken = [HELPER_ASKED, app, *waited, app, server]
+    assert maestro.asked == [*taken, *ALLOWED, HELPER_STOPPED]
     again = "MAESTRO'S HELPER INSTALLED AGAIN"
     assert f"{again}: no step of a flow had run" in done.stdout
     assert maestro.summary == [
@@ -226,6 +240,25 @@ def test_without_its_helper_maestro_does_not_start(
     assert maestro.asked.count("install maestro-app.apk") == installs
     assert len(maestro.summary) == installs - 1
     assert maestro.starts == []
+
+
+def test_the_summary_tells_of_choices_that_took_a_second_tap(maestro: Played) -> None:
+    told = "TAPPED AGAIN: 2 choices were not chosen after the first tap (a.yaml, b.yaml)"
+    done = maestro.run("taps again")
+    assert done.returncode == 0
+    assert done.stdout.splitlines()[-1] == told
+    assert maestro.summary == [f"- {told}"]
+
+
+def test_a_phone_that_does_not_give_the_location_is_told_of(maestro: Played) -> None:
+    done = maestro.run("passes", "gives nothing")
+    # The flows run all the same: most of them open no form, and one that does says what it met.
+    assert done.returncode == 0
+    assert [line for line in done.stdout.splitlines() if "GIVE" in line] == [
+        f"THE PHONE DOES NOT GIVE org.example.app ACCESS_{how}_LOCATION: "
+        "Operation not allowed: it is not one of its own"
+        for how in ("FINE", "COARSE")
+    ]
 
 
 def test_a_flow_that_fails_is_told_and_not_tried_again(maestro: Played) -> None:
@@ -271,7 +304,8 @@ def test_the_second_start_may_pass(maestro: Played) -> None:
     assert len(maestro.starts) == 2
     assert done.stdout.count("MAESTRO STARTED AGAIN") == 1
     # Not before the phone's installer answers again.
-    assert maestro.asked == [HELPER_ASKED, "devices -l", *[OUR_APP_ASKED] * 2, HELPER_STOPPED]
+    waited = ["devices -l", *[OUR_APP_ASKED] * 2]
+    assert maestro.asked == [HELPER_ASKED, *ALLOWED, *waited, HELPER_STOPPED]
     assert "The phone says what is installed, after 1 seconds" in done.stdout
     assert done.stdout.endswith("Tap on id: continue... COMPLETED\n")
 

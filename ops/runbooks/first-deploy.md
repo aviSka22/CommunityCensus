@@ -42,6 +42,8 @@ What only a person can do is below. Everything else is `ops/deploy/provision`. D
    ```
 
    Both must say `"result": "verified"`. The target is dropped by the command.
+
+   Only then write `OFFSITE_STORE_VERIFIED=true` into `/etc/communitycensus/server.env` and run `provision` again. Until then live tells no phone that its households are in a copy, and every phone keeps their details. After a change of the store the setting is taken out, until a copy came back from the new one.
 10. **Record it.** Fill in the rows FV-S03-01 to FV-S03-04 of `docs/FIELD-VERIFICATION.md`, tick `ops/access-policy.md` and put the names in `ops/secrets-inventory.md`. Two nights later look at `entry ops status`: `nightly_copy_result` is `verified` with that night's time.
 
 **If a step stops.** Each script names what is missing or wrong and can be run again. A failed deployment puts the earlier image back; the first one has none, so both programs stay stopped. `docker compose -p communitycensus logs` shows the server's own words, which never hold a family's data.

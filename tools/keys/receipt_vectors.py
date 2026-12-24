@@ -1,26 +1,21 @@
-"""The receipts by which the server and the phone check that they mean the same.
+"""The receipts by which the server and the phone check that they mean the same, and the writer of
+all files of ``data/reference/receipt/``.
 
 The server's own signer makes them. The wrong ones are changed after signing, or signed for
 something else.
 """
 
-import base64
-import hashlib
-import json
 import uuid
 from collections.abc import Iterator
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from app.core.instants import as_utc_text
-from app.core.receipt_key import key_id_of, public_half, receipt_key
 from app.modules.sync.receipts import ReceiptSigner, signed_text
+from tools.keys.checkin_vectors import checkin_vectors
 from tools.keys.published import CURRENT, PUBLISHED_KEYS, SPARE, UNKNOWN, PublishedKey
-
-FOLDER = Path(__file__).resolve().parents[2] / "data/reference/receipt"
-_AT = datetime(2027, 3, 8, 5, 46, 9, 120_457, tzinfo=UTC)
+from tools.keys.vector_parts import AT, FOLDER, a_hash, an_id, as_file, bytes_changed, public
 
 type Fields = dict[str, str | int]
 
@@ -33,16 +28,8 @@ class Vector(NamedTuple):
     fails: str | None = None
 
 
-def _id(name: str) -> uuid.UUID:
-    return uuid.uuid5(uuid.NAMESPACE_OID, f"receipt:{name}")
-
-
-def _hash(name: str) -> str:
-    return hashlib.sha256(f"receipt:{name}".encode()).hexdigest()
-
-
-_RECORD = _id("record")
-_REVISIONS = {rev: _hash(f"revision {rev}") for rev in (1, 2, 3)}
+_RECORD = an_id("record")
+_REVISIONS = {rev: a_hash(f"revision {rev}") for rev in (1, 2, 3)}
 
 
 def _signed(
@@ -53,7 +40,7 @@ def _signed(
     payload_hash: str | None = None,
     ledger_no: int = 1042,
     ledger_epoch: int = 1,
-    server_time: datetime = _AT,
+    server_time: datetime = AT,
 ) -> Fields:
     """The receipt as it stands in an answer."""
     receipt = ReceiptSigner(by.setting()).receipt(
@@ -71,13 +58,6 @@ def _signed(
     }
 
 
-def _bytes_changed(signature: str, *, length: int = 64) -> str:
-    """The last byte of a signature turned round, or the signature cut short."""
-    signed = base64.b64decode(signature)
-    changed = signed[:-1] + bytes([signed[-1] ^ 1]) if length == len(signed) else signed[:length]
-    return base64.b64encode(changed).decode("ascii")
-
-
 def vectors() -> Iterator[Vector]:
     good = _signed()
     signature = str(good["signature"])
@@ -90,7 +70,7 @@ def vectors() -> Iterator[Vector]:
     yield Vector(
         "whole-second",
         "A time without a fraction keeps its six decimals",
-        _signed(rev=2, server_time=_AT.replace(microsecond=0)),
+        _signed(rev=2, server_time=AT.replace(microsecond=0)),
     )
     yield Vector(
         "later-epoch", "The number of the epoch is in the text", _signed(rev=2, ledger_epoch=2)
@@ -99,13 +79,13 @@ def vectors() -> Iterator[Vector]:
     yield Vector(
         "another-record",
         "A true receipt, but of another household",
-        _signed(record_id=_id("another record")),
+        _signed(record_id=an_id("another record")),
         fails="record_id",
     )
     yield Vector(
         "another-hash",
         "A true receipt, but for bytes that this phone never had",
-        _signed(payload_hash=_hash("other bytes")),
+        _signed(payload_hash=a_hash("other bytes")),
         fails="payload_hash",
     )
     yield Vector(
@@ -135,7 +115,7 @@ def vectors() -> Iterator[Vector]:
     for field, changed in (
         ("ledger_no", 1043),
         ("ledger_epoch", 2),
-        ("server_time", as_utc_text(_AT + timedelta(microseconds=1))),
+        ("server_time", as_utc_text(AT + timedelta(microseconds=1))),
     ):
         yield Vector(
             f"changed-{field.replace('_', '-')}",
@@ -152,13 +132,13 @@ def vectors() -> Iterator[Vector]:
     yield Vector(
         "one-bit-changed",
         "One bit of the signature was changed",
-        {**good, "signature": _bytes_changed(signature)},
+        {**good, "signature": bytes_changed(signature)},
         fails="signature",
     )
     yield Vector(
         "signature-cut-short",
         "63 bytes are no signature",
-        {**good, "signature": _bytes_changed(signature, length=63)},
+        {**good, "signature": bytes_changed(signature, length=63)},
         fails="signature",
     )
     yield Vector("signature-empty", "Nor is nothing", {**good, "signature": ""}, fails="signature")
@@ -177,27 +157,15 @@ def _text_of(receipt: Fields) -> str:
     )
 
 
-def _public(key: PublishedKey) -> dict[str, str]:
-    public = public_half(receipt_key(key.setting()))
-    return {
-        "key_id": key_id_of(public),
-        "public_key": base64.b64encode(public).decode("ascii"),
-    }
-
-
-def _as_file(content: object) -> str:
-    return json.dumps(content, ensure_ascii=False, indent=2) + "\n"
-
-
 def files() -> dict[str, str]:
-    """The two files of the folder, by name."""
+    """Every file of the folder but its README, by name."""
     return {
-        "test-public-keys.json": _as_file(
-            [{**_public(key), "from": key.source} for key in PUBLISHED_KEYS]
+        "test-public-keys.json": as_file(
+            [{**public(key), "from": key.source} for key in PUBLISHED_KEYS]
         ),
-        "vectors.json": _as_file(
+        "vectors.json": as_file(
             {
-                "trusted_keys": [_public(CURRENT), _public(SPARE)],
+                "trusted_keys": [public(CURRENT), public(SPARE)],
                 "phone_holds": {
                     "record_id": str(_RECORD),
                     "revisions": [
@@ -216,6 +184,7 @@ def files() -> dict[str, str]:
                 ],
             }
         ),
+        "checkin-vectors.json": as_file(checkin_vectors()),
     }
 
 

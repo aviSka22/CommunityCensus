@@ -19,6 +19,8 @@ export const phone = existsSync(file)
       begun: 0,
       /** How many did not agree, by their village. */
       declined: {},
+      /** The name of the head and the number of each household that was saved. */
+      families: [],
       /** Values of the database in which the words stand that the self-check screen looks for. */
       marked: 0,
       /** The checks that were passed in the newest household. */

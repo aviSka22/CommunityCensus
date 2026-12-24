@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Tell the phones of a test server that their households are in an off-site copy, without a copy.
+#
+#   tools/ops/standin-marker --up-to 120
+#
+# Needs ENVIRONMENT, DATABASE_URL_APP, RECEIPT_SIGNING_KEY and SECURED_STANDIN_ENABLED=true as the
+# server has them, and OPERATOR_ID (named in ops/env/). On live it refuses, and a released app
+# takes no marker of this kind.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../server"
+exec uv run --locked --quiet python -m app.modules.sync.standin_marker "$@"

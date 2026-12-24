@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
+import { isInLedger, type KnownLedger } from '@/services/record-store/known-ledger';
 import type { Receipt } from '@/services/record-store/types';
 import { nodeFiles, nodeStorage } from '@/storage/node';
 import type { PhoneFolder } from '@/storage/node/phone';
@@ -63,19 +64,51 @@ export async function filesOf(phone: PhoneFolder, memberId: string): Promise<rea
 
 const about = (rows: readonly Row[], id: unknown) => rows.filter((one) => one['record_id'] === id);
 
-export const householdsIn = ({ records, revisions, receipts }: Rows): readonly OnPhone[] =>
-  records.map((record) => {
+/** The last entry that counts of each epoch that a restore has begun, as this file has it. */
+export const floorsIn = (status: Row): Readonly<Record<string, number>> =>
+  JSON.parse((status['epoch_floors'] as string | undefined) || '{}') as Record<string, number>;
+
+/** What the server has signed of its ledger, and of the restores since, as this file has it. */
+const ledgerOf = ({ status }: Rows): KnownLedger => ({
+  ledgerEpoch: Number(status['ledger_epoch'] ?? 1),
+  floors: floorsIn(status),
+});
+
+/** A receipt as its row has it. */
+type Stored = Receipt & { readonly answer: string; readonly stored_at: string };
+
+/**
+ * The newest one of a household that the phone still believes, or else the newest of all. What the
+ * server had lost meanwhile has older ones too.
+ */
+function newestOf(file: Rows, id: unknown): Stored | undefined {
+  const all = (about(file.receipts, id) as unknown as readonly Stored[]).toSorted(
+    (one, two) => one.ledger_epoch - two.ledger_epoch || one.ledger_no - two.ledger_no,
+  );
+  const ledger = ledgerOf(file);
+  return all.findLast((one) => isInLedger(one, ledger)) ?? all.at(-1);
+}
+
+/** What goes once more keeps the receipt that it had, and that says nothing any more. */
+function receiptOf(file: Rows, id: unknown): Receipt | null {
+  const newest = newestOf(file, id);
+  if (newest === undefined) return null;
+  const { answer: _answer, stored_at: _storedAt, ...receipt } = newest;
+  return receipt;
+}
+
+export const householdsIn = (file: Rows): readonly OnPhone[] =>
+  file.records.map((record) => {
     const id = record['id'] as string;
-    const [row] = about(receipts, id);
-    const { answer: _answer, stored_at: _storedAt, ...receipt } = row ?? {};
+    const state = record['state'] as string;
     return {
       id,
-      state: record['state'] as string,
+      state,
       hold_reason: record['hold_reason'] as string | null,
       revisions: Object.fromEntries(
-        about(revisions, id).map(({ rev, hash }) => [String(rev), hash as string]),
+        about(file.revisions, id).map(({ rev, hash }) => [String(rev), hash as string]),
       ),
-      receipt: row === undefined ? null : (receipt as unknown as Receipt),
+      receipt: state === 'saved' ? null : receiptOf(file, id),
     };
   });
 
@@ -88,16 +121,28 @@ export function mustAgree(file: Rows): void {
     const now = createHash('sha256').update(bytes as Uint8Array);
     assert.equal(now.digest('hex'), hash, `${String(id)}, revision ${String(rev)}`);
   }
-  for (const { id, state, latest_rev: latest, stuck, change_not_sent: isLeft } of file.records) {
-    const [receipt] = about(file.receipts, id);
+  const ledger = ledgerOf(file);
+  for (const record of file.records) {
+    const { id, state, latest_rev: latest, stuck, change_not_sent: isLeft } = record;
+    const receipt = newestOf(file, id);
+    // Lost by a restore, or named as lost where this household was due: then it goes again, unless
+    // only its summary is left.
+    const isLost =
+      state !== 'trimmed' &&
+      receipt !== undefined &&
+      (!isInLedger(receipt, ledger) || (record['resend_rev'] ?? null) !== null);
     const [tried] = about(file.attempts, id);
     const isWaiting = state === 'saved';
     const hasFailed = Number(tried?.['consecutive_failures'] ?? 0) >= STUCK_AFTER;
-    const said = { isWaiting: receipt === undefined, isStuck: stuck === 1, isLeft: isLeft === 1 };
+    const said = {
+      isWaiting: receipt === undefined || isLost,
+      isStuck: stuck === 1,
+      isLeft: isLeft === 1,
+    };
     const is = {
       isWaiting,
       isStuck: isWaiting && hasFailed,
-      isLeft: receipt !== undefined && Number(latest) > Number(receipt['rev']),
+      isLeft: receipt !== undefined && Number(latest) > receipt.rev,
     };
     assert.deepEqual(said, is, `${String(id)} is ${String(state)}`);
   }

@@ -150,10 +150,26 @@ def run_program(name: str, *arguments: str, environ: Mapping[str, str] | None = 
         capture_output=True,
         check=False,
     )
-    if done.returncode != 0:
-        _logger.warning(
-            "program_failed", extra={"fields": {"program": name, "exit": done.returncode}}
-        )
+    _require_success(name, done.returncode)
+
+
+def lines_of(name: str, *arguments: str) -> Iterator[str]:
+    """What a program of the image writes, line by line. Only at its end is it known to be whole."""
+    with subprocess.Popen(  # noqa: S603  # As above.
+        [name, *arguments],
+        env={"PATH": os.environ["PATH"]},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    ) as program:
+        for line in program.stdout or ():
+            yield line.decode()
+    _require_success(name, program.returncode)
+
+
+def _require_success(name: str, exit_code: int) -> None:
+    if exit_code != 0:
+        _logger.warning("program_failed", extra={"fields": {"program": name, "exit": exit_code}})
         raise CodeError(f"{name}_failed")
 
 

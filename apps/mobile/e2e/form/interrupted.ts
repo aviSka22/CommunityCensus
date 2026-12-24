@@ -6,8 +6,16 @@
 import { setTimeout as pause } from 'node:timers/promises';
 
 import { endedByACall } from './call.ts';
-import { FIVE, mustHold, mustStand, storedNow, TEXTS, type Check, type Run } from './check.ts';
-import { at, PAUSE_MS, STEPS } from './cut-short.ts';
+import {
+  fiveNumber,
+  mustHold,
+  mustStand,
+  storedNow,
+  TEXTS,
+  type Check,
+  type Run,
+} from './check.ts';
+import { at, PAUSE_MS, stepsWith } from './cut-short.ts';
 import { lastDiscarded } from './drafts.ts';
 import { inputWhileFull } from './full.ts';
 import { whichOf, type Stands } from './kills.ts';
@@ -16,9 +24,6 @@ import { closeApp, input, screenWith, withApp, type App } from './phone.ts';
 /** For the app, to write an answer down and to draw what it says of it. */
 const SETTLED_MS = PAUSE_MS * 3;
 const LANGUAGES = ['kn', 'en'] as const;
-
-/** A question on the last card of a family. The others are killed there too (`kill-each-step`). */
-const [STEP] = STEPS.filter(({ page }) => page === 'members');
 
 /** Nothing but the answer to the question has changed, and that has. */
 function mustHaveAnother(given: Stands, found: Stands, otherwise: string) {
@@ -31,16 +36,19 @@ async function withOneForm(
   { appId, maestro }: Run,
   act: (app: App, step: ReturnType<typeof at>, given: Stands) => Promise<void>,
 ): Promise<number> {
-  if (STEP === undefined) throw new Error('no step has a card');
   const before = await storedNow(appId);
   const { records } = before;
   mustHold(records, before);
+  const five = fiveNumber(records);
+  // On the last card of the family. The others are killed there too (`kill-each-step`).
+  const onCard = stepsWith(five).find(({ page }) => page === 'members');
+  if (onCard === undefined) throw new Error('no step has a card');
   await withApp(appId, async (app) => {
-    const step = at(STEP, app, appId);
+    const step = at(onCard, five, app, appId);
     await act(app, step, await step.filled(true));
-    screenWith(STEP.sight);
+    screenWith(onCard.sight);
   });
-  maestro(lastDiscarded(FIVE.kn));
+  maestro(lastDiscarded(five.household));
   mustHold(records, await storedNow(appId));
   return records;
 }

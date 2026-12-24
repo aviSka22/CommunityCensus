@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Compare submissions, receipts, ledger and phones now, as the worker does every night, and print
+# what was found. After a restore this comes when the epoch is raised, and before the API starts.
+#
+#   sudo ops/reconcile/run
+#
+# It ends with 1 when something differs. From the environment: as for ops/compose/one-off.
+set -euo pipefail
+exec "$(dirname "${BASH_SOURCE[0]}")/../compose/one-off" ops reconcile run

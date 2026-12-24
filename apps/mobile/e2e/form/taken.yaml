@@ -1,0 +1,19 @@
+# On an iPhone, after a tap on a choice: the app has taken it. Then it is chosen, or the page has
+# moved on and it is out of sight. Where it still stands there and is not chosen, it is tapped once
+# more, and tools/phone/maestro says in the job's summary how often that was.
+appId: ${APP_ID}
+---
+- evalScript: ${output.taken = 'no'}
+- runFlow:
+    when:
+      notVisible:
+        id: 'choice-${OPTION}'
+        text: '.*, unchecked'
+        childOf:
+          id: 'field-${CODE}'
+    commands:
+      - evalScript: ${output.taken = 'yes'}
+- runFlow:
+    when:
+      true: ${output.taken === 'no'}
+    file: tap-again.yaml

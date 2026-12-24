@@ -85,10 +85,10 @@ A gate opens only when every row under it has passed. A stage becomes ACCEPTED w
 | [S10](stages/S10-versioned-form-definitions.md) | Versioned form definitions | IMPLEMENTED | S08, S09 |
 | [S11](stages/S11-form-engine-conditions-checks.md) | Form engine: conditions, checks and form behaviour | IMPLEMENTED | S04, S10 |
 | [S12](stages/S12-household-member-entry-review.md) | Household and member entry, review and saved | IMPLEMENTED | S07, S11 |
-| [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | IN PROGRESS | S12 |
+| [S13](stages/S13-drafts-consent-resume.md) | Drafts, crash safety, consent and resume | IMPLEMENTED | S12 |
 | [S14](stages/S14-place-lists-pickers.md) | Place lists and pickers | IMPLEMENTED | S10, S12, S13 |
 | [S15](stages/S15-location-duplicate-warnings.md) | Location rule and the duplicate warnings | IMPLEMENTED | S13, S14 |
-| [S16](stages/S16-full-sync-engine.md) | The full sync engine | PLANNED | S09, S12, S13 |
+| [S16](stages/S16-full-sync-engine.md) | The full sync engine | IN PROGRESS | S09, S12, S13 |
 | [S17](stages/S17-checkins-secured-trim-reconciliation.md) | Check-ins, the secured marker, trimming and nightly reconciliation | PLANNED | S03, S10, S13, S14, S15, S16 |
 | [S18](stages/S18-home-my-entries-settings-shell.md) | Home, My entries, sync details and the settings shell | PLANNED | S13, S16, S17 |
 | [S19](stages/S19-app-lock-step-up-sign-out-nudges.md) | App lock, step-up proof, guarded sign-out and nudges | PLANNED | S18 |

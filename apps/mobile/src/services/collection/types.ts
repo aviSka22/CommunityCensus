@@ -64,6 +64,7 @@ export interface AlikeHousehold {
   readonly id: string;
   readonly isDraft: boolean;
   readonly headName: string | null;
+  /** Null in a draft that has none yet, and in a household whose details are gone from the phone. */
   readonly mobile: string | null;
   /** The names of the village or ward, or null while there is none, or none that can be read. */
   readonly village: Named['names'] | null;

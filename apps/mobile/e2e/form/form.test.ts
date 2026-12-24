@@ -31,7 +31,7 @@ import {
   withTheMarker,
 } from './drafts';
 import { asPattern, checksOnScreen, enrol } from './enrol';
-import { familyIn, MARKER, textsIn, twentyIn } from './given';
+import { familyIn, fiveIn, householdIn, MARKER, textsIn, twentyIn } from './given';
 import {
   asOneRun,
   cardFlows,
@@ -194,6 +194,7 @@ describe('a household through the screens', () => {
     const setting = { language: 'kn', isOffline: true } as const;
     const checked = {
       one: first,
+      five: fiveIn(ROOT, 22).name,
       sixteen: familyIn(ROOT, 'family-of-sixteen'),
       nextYear: 2027,
     };
@@ -203,7 +204,7 @@ describe('a household through the screens', () => {
       flow('refuse', levelsOf(first.place, TEXTS)),
       ...enrol(familyIn(ROOT, 'family-of-five'), 1, setting, TEXTS),
       ...checksOnScreen(checked, 2, setting, TEXTS),
-      ...placeStep([first, second], 2, setting, TEXTS),
+      ...placeStep([householdIn(ROOT, 24), householdIn(ROOT, 25)], 2, setting, TEXTS),
       ...withTheMarker(first, TEXTS),
       ...refusedAfterAll(first, TEXTS),
       ...leftByMaestro(),
@@ -458,6 +459,8 @@ describe('the driver, with a phone that is played', () => {
           XCRUN: path.join(__dirname, '../sync/fake-xcrun.mjs'),
           FAKE_PHONE: phone,
           FAKE_FAULT: fault,
+          // The played phone counts the families as the app does, in a file of the app.
+          NODE_OPTIONS: '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
           // Only a page that never shows is waited for to the end, and a lost one for half of it.
           FORM_PATIENCE_MS: { 'nothing shows': '300', [LOST]: '2000' }[fault] ?? '30000',
           FORM_DOUBLE_TAPS: '3',
@@ -616,7 +619,8 @@ describe('the driver, with a phone that is played', () => {
       expect(told[at + 1]).toMatch(/^am start .*:\/\/reopen\?n=/);
       expect(told[at + 2]).toMatch(/uiautomator/);
     }
-    const fills = told.flatMap((line) => /fill\?household=family-of-five(.*?)&n=/.exec(line) ?? []);
+    const filled = /fill\?household=family-of-five-0(.*?)&n=/;
+    const fills = told.flatMap((line) => filled.exec(line) ?? []);
     expect(fills.filter((_one, at) => at % 2 === 1)).toEqual([
       '&until=consent&at=consent_contact&beside=yes',
       '&until=place',

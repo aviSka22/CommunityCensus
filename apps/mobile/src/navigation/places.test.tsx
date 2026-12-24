@@ -2,7 +2,15 @@ import { act } from '@testing-library/react-native';
 
 import { ANNA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { listOfApp, loadPages, openApp, running, signInOn, until } from '@/dev/whole-app';
+import {
+  censusFor,
+  listOfApp,
+  loadPages,
+  openApp,
+  running,
+  signInOn,
+  until,
+} from '@/dev/whole-app';
 import { FakeForms } from '@/services/form-engine/definitions/testing';
 import { FakePlaces } from '@/services/places/testing';
 
@@ -32,6 +40,7 @@ async function setUp() {
   server.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
   const phone = await signInOn(new Phone(), ANNA_ID, ANNA, { device_id: ANNA_ID });
   phone.reference.places = server;
+  censusFor(phone, ANNA_ID);
   return { server, phone, renamed, retired, taluk: renamed.taluk_id ?? '' };
 }
 /** The app is opened, and goes on until its list has this version. */
@@ -97,6 +106,7 @@ it('keeps the list of before where the answer is cut off, until the next opening
 it('has the list of the app on a phone that finds no network', async () => {
   const { phone, taluk } = await setUp();
   phone.reference.places = undefined;
+  phone.census = null;
   await openUntil(phone, 1);
   expect(await found('bellipura', taluk)).toEqual(['Bellipura']);
 });

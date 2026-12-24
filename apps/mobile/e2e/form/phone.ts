@@ -141,9 +141,9 @@ export interface App {
   /** What the bytes of the newest household say of the checks that were passed in it. */
   flags(): Promise<string>;
   /**
-   * Leads to Review, or as far as `left` says, with the answers of a synthetic household: one of
-   * the twenty by its number, or a family by its name. They are given now, or they were kept since
-   * the last time, whichever is `wanted`. Gives the hash of all that the form then holds.
+   * Leads to Review, or as far as `left` says, with the answers of a synthetic household, by its
+   * number, or of a family, by its name. They are given now, or they were kept since the last time,
+   * whichever is `wanted`. Gives the hash of all that the form then holds.
    */
   fill(household: number | string, wanted: 'filled' | 'kept', left?: Left): Promise<string>;
 }

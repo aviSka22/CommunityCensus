@@ -41,7 +41,6 @@ const COUNTED: Readonly<Record<string, HomeCounts>> = {
   others: counts(0, { othersWaiting: 5 }),
 };
 const HOME: Readonly<Record<string, Partial<HomeViewProps>>> = {
-  unread: { counted: { state: 'error' } },
   declined: { isDeclined: true },
   sending: { progress: { isSending: true, stopped: null } },
   'sign-in': { progress: { isSending: false, stopped: 'sign_in_needed' } },

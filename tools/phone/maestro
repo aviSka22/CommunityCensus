@@ -13,8 +13,10 @@ What hung there was the installing of Maestro's own helper, which the phone neve
 helper is put on an Android phone before the first start (maestro_helper.py), and stays there.
 It would also go on running there, and as long as it does nothing else can read the screen: so it is
 stopped after every run.
+Before every run the app is also allowed to read the location: Maestro fails to do so on Android 7.
 A flow that has begun has one limit, and a second try in no case. The summary of a job counts what
-hung.
+hung, and how often a choice on an iPhone was tapped again, because the app had not taken the first
+tap (form/taken.yaml).
 
 MAESTRO names another program to use as Maestro, for the tests. MAESTRO_START_SECONDS,
 MAESTRO_INSTALL_SECONDS and MAESTRO_FLOW_SECONDS set other limits.
@@ -39,6 +41,8 @@ from tools.phone.maestro_helper import count, say
 ON_MAC = sys.platform == "darwin"
 # What Maestro says when it has reached the phone, before the first step of a flow.
 REACHED = "Running on "
+# And what it says when it has gone through this flow, which it does not say when it left it out.
+TAPPED_AGAIN = re.compile(r"\s*Run (?:\S*/)?tap-again\.yaml\b.*\.\.\. COMPLETED\s*")
 # On a Mac it builds up its helper on the simulator first, which has taken minutes.
 START_SECONDS = float(os.environ.get("MAESTRO_START_SECONDS", "660" if ON_MAC else "90"))
 # The longest run enters twenty households through the real screens.
@@ -111,6 +115,15 @@ def explain(run: subprocess.Popen[bytes], folder: Path) -> None:
         tell("The phones", ["adb", "devices", "-l"])
 
 
+def tell_of_taps(lost: int, flows: list[str]) -> None:
+    """A choice that was chosen only by a second tap: an app that loses taps would show here."""
+    line = f"TAPPED AGAIN: {lost} choices were not chosen after the first tap ({', '.join(flows)})"
+    say(line)
+    summary = Path(os.environ.get("GITHUB_STEP_SUMMARY") or os.devnull)
+    with summary.open("a", encoding="utf-8") as lines:
+        lines.write(f"- {line}\n")
+
+
 def once(command: list[str], folder: Path) -> tuple[int, bool]:
     """How one Maestro ended, and whether it had reached the phone."""
     run = subprocess.Popen(
@@ -121,6 +134,7 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
         start_new_session=True,
     )
     reached = threading.Event()
+    lost: list[str] = []
 
     def repeat() -> None:
         for said in run.stdout or ():
@@ -128,6 +142,8 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
             say(line.rstrip("\n"))
             if line.startswith(REACHED):
                 reached.set()
+            elif TAPPED_AGAIN.fullmatch(line):
+                lost.append(line)
 
     reader = threading.Thread(target=repeat, daemon=True)
     reader.start()
@@ -148,6 +164,8 @@ def once(command: list[str], folder: Path) -> tuple[int, bool]:
         return result, reached.is_set()
     finally:
         end(run)
+        if lost:
+            tell_of_taps(len(lost), [Path(word).name for word in command if word.endswith(".yaml")])
 
 
 def explain_failure(folder: Path, began: str, result: int) -> None:
@@ -174,6 +192,8 @@ def main(out: str, *given: str) -> int:
     if not ON_MAC and not maestro_helper.put_there(Path(program), apps):
         say("MAESTRO'S HELPER IS NOT ON THE PHONE: no flow has run")
         return 1
+    if not ON_MAC:
+        maestro_helper.allow_location(apps)
     # An iPhone simulator has never hung there, and is left as it is.
     keep_helper = [] if ON_MAC else ["--no-reinstall-driver"]
     command = [program, "test", *keep_helper, "--debug-output", str(folder), *given]

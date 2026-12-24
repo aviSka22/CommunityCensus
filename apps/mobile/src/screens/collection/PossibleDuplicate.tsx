@@ -26,6 +26,7 @@ function Households({ form, others }: { form: CollectionState; others: Alike['on
   const found = others ?? [];
   const all = [
     {
+      isDraft: true,
       headName: headNameIn(form),
       mobile: mobileIn(form.answers[CORE.mobile]),
       village: placeOf(form.place) === null ? null : (form.place?.names ?? null),
@@ -35,7 +36,7 @@ function Households({ form, others }: { form: CollectionState; others: Alike['on
   const line = (
     what: (typeof found)[number]['differs'][number],
     question: Words,
-    answerOf: (one: (typeof all)[number]) => Words,
+    answerOf: (one: (typeof all)[number]) => Words | null,
   ): ComparedLine => ({
     ...{ id: what, question, answers: all.map(answerOf) },
     differs: found.flatMap(({ differs }, at) => (differs.includes(what) ? [at + 1] : [])),
@@ -54,8 +55,9 @@ function Households({ form, others }: { form: CollectionState; others: Alike['on
       ]}
       lines={[
         line('headName', 'glossary.family_head', (one) => said(one.headName, 'drafts.no_name')),
+        // One whose details are gone from this phone has no such line: the family did answer.
         line('mobile', 'glossary.mobile_number', (one) =>
-          said(one.mobile, 'glossary.not_answered'),
+          !one.isDraft && one.mobile === null ? null : said(one.mobile, 'glossary.not_answered'),
         ),
         line('village', 'place.village_or_ward', (one) =>
           said(one.village?.[language], 'glossary.not_answered'),

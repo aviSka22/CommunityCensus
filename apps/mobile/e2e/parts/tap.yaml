@@ -1,20 +1,13 @@
-# Taps what the flow has just scrolled to: ID. Maestro scrolls until that lies within the edges of
-# the screen. Android leaves out what a bar covers. An iPhone tells the whole frame of a thing also
-# behind the bar with Next, and a tap in its middle presses Next. So there the page moves on until
-# the thing stands well above the bar. Where the page ends before that, nothing is behind the bar.
-# This is a step of its own because Maestro counts its swipes: after the fifth of one step it asks
-# only for the edges of the screen again.
+# Taps what the flow has just scrolled to: ID, which nothing else on the page is named. On an iPhone
+# it is brought from behind the bars first.
 appId: ${APP_ID}
 ---
 - runFlow:
     when:
       platform: iOS
-    commands:
-      - scrollUntilVisible:
-          element:
-            id: ${ID}
-          direction: DOWN
-          timeout: 60000
-          centerElement: true
+    file: in-reach.yaml
+    env:
+      ID: ${ID}
+      FROM: '.*'
 - tapOn:
     id: ${ID}

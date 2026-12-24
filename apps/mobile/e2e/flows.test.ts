@@ -62,32 +62,50 @@ it('are given all that they ask for by whoever starts them', () => {
 
 interface Scroll {
   readonly element?: { readonly childOf?: { readonly id?: string } };
-  readonly centerElement?: boolean;
 }
 const told = (step: Step | undefined, command: string) =>
   typeof step === 'object' ? step[command] : undefined;
 const scrollOf = (step: Step | undefined) => told(step, 'scrollUntilVisible') as Scroll | undefined;
 const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
-/** On the iPhone alone, directly before the tap: the page moves on until this is clear of the bar. */
-function bringsClear(step: Step | undefined, element: unknown): boolean {
-  const { when, commands } = (told(step, 'runFlow') ?? {}) as {
+/** On the iPhone alone, directly before the tap: the thing comes from behind the bars. */
+function comesInReach(step: Step | undefined, element: unknown): boolean {
+  const { when, file, env, commands } = (told(step, 'runFlow') ?? {}) as {
     readonly when?: { readonly platform?: string };
+    readonly file?: string;
+    readonly env?: { readonly ID?: string };
     readonly commands?: readonly Step[];
   };
-  const last = scrollOf(commands?.at(-1));
-  return when?.platform === 'iOS' && last?.centerElement === true && isSame(last.element, element);
+  if (when?.platform !== 'iOS') return false;
+  if (file !== undefined) {
+    return path.basename(file) === 'in-reach.yaml' && env?.ID === (element as { id?: string }).id;
+  }
+  // What has no ID of its own is looked for in the flow itself, and moved in the same way.
+  const looks = (commands ?? []).map((one) => told(one, 'runFlow') as Look | undefined);
+  const [first, up, second, down] = looks.filter((one) => one !== undefined);
+  const isSought = ({ when: { visible: { above, below, ...own } = {} } = {} }: Look = {}) =>
+    (above ?? below) !== undefined && isSame(own, element);
+  return (
+    isSought(first) &&
+    path.basename(up?.file ?? '') === 'page-up.yaml' &&
+    isSought(second) &&
+    path.basename(down?.file ?? '') === 'page-down.yaml'
+  );
+}
+interface Look {
+  readonly file?: string;
+  readonly when?: { readonly visible?: Readonly<Record<string, unknown>> };
 }
 
-/** For an iPhone a thing behind the bar with Next is in sight: `parts/tap.yaml` says more. */
-it('tap nothing that they have scrolled to before it is clear of the bar', () => {
+/** For an iPhone a thing behind a bar is in sight: `parts/in-reach.yaml` says more. */
+it('tap nothing that they have scrolled to before it is clear of the bars', () => {
   const bare = [...flows].flatMap(([file, { steps }]) =>
     steps.flatMap((step, at) => {
       const element = told(step, 'tapOn');
       const isScrolledTo = steps
         .slice(0, at)
         .some((one) => isSame(scrollOf(one)?.element ?? null, element ?? undefined));
-      if (!isScrolledTo || bringsClear(steps[at - 1], element)) return [];
+      if (!isScrolledTo || comesInReach(steps[at - 1], element)) return [];
       // This list goes down to the edge of the screen, and nothing lies over it.
       if ((element as Scroll['element'])?.childOf?.id === 'picker-list') return [];
       return [`${path.relative(__dirname, file)}: ${JSON.stringify(element)}`];

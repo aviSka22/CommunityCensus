@@ -1,5 +1,7 @@
 import type { Sending } from '@/services/record-store/sending';
 
+import type { CheckinFile } from './answer-part';
+
 /** A file on this phone other than the one in which its member is at work (PA-47, D12). */
 export interface OtherFile {
   readonly memberId: string;
@@ -13,6 +15,7 @@ export interface OtherFile {
 /** One of them, open only to send from it. No screen, no read model and no event ever sees it. */
 export interface LentHouseholds {
   readonly sending: Sending;
+  readonly checkin: CheckinFile;
   /** Its member has signed in and wants the file, which is being closed. */
   readonly takenBack: AbortSignal;
   close(): Promise<void>;
@@ -38,7 +41,8 @@ export interface OtherMembers {
 
 const keyOf = ({ memberId, fileNo }: OtherFile): string => `${memberId} ${fileNo}`;
 
-const inOrder = (one: OtherFile, two: OtherFile): number =>
+/** One member after the other, and the current file of each before those that were set aside. */
+export const inOrder = (one: OtherFile, two: OtherFile): number =>
   one.memberId === two.memberId
     ? Number(one.isKept) - Number(two.isKept) || one.fileNo - two.fileNo
     : Number(one.memberId > two.memberId) * 2 - 1;

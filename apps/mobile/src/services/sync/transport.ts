@@ -3,11 +3,12 @@ import { NoSignIn } from '@/network/errors';
 import type { components } from '@/network/generated/api-types';
 
 export type SentRecord = components['schemas']['SentRecord'];
+export type CheckinReport = components['schemas']['CheckinReport'];
 
 /** The member's own session, or the phone's upload credential, which then goes alone. */
 export type Way = 'session' | 'credential';
 
-/** What carries a batch to the server. The sender knows of nothing beyond it. */
+/** What carries the two requests of the engine to the server. It knows of nothing beyond it. */
 export interface Transport {
   /**
    * Gives what came with a 200, unread: the sender believes none of it before it has looked. Every
@@ -18,6 +19,13 @@ export interface Transport {
     way: Way,
     items: readonly SentRecord[],
     /** Ends the request, which is then `stopped`. */
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+  /** The check-in, on the same terms (S17). */
+  checkIn(
+    memberId: string,
+    way: Way,
+    report: CheckinReport,
     signal?: AbortSignal,
   ): Promise<unknown>;
 }
@@ -42,6 +50,14 @@ export function createTransport({ server, credentialOf }: TransportParts): Trans
       return server.send('post', '/v1/sync/batch', {
         ...{ as, status: 200, packed: true },
         body: { items: [...items] },
+        ...(signal && { signal }),
+      });
+    },
+    async checkIn(memberId, way, report, signal) {
+      const as = await askerFor(memberId, way);
+      return server.send('post', '/v1/sync/checkin', {
+        ...{ as, status: 200, packed: true },
+        body: report,
         ...(signal && { signal }),
       });
     },

@@ -9,7 +9,8 @@ import pytest
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from tools.keys.receipt_vectors import FOLDER, files
+from tools.keys.receipt_vectors import files
+from tools.keys.vector_parts import FOLDER
 
 GIVEN: dict[str, Any] = json.loads((FOLDER / "vectors.json").read_text("utf-8"))
 SIGNED = ("record_id", "rev", "payload_hash", "ledger_no", "ledger_epoch", "server_time", "key_id")

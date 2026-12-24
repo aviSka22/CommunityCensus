@@ -1,11 +1,13 @@
 """The nightly off-site copy (release-and-operations section 7).
 
-A manifest exists only for a copy that was stored and read back in full. The secured marker,
-on which phones trim their records, is published from the manifest and from nothing else (S17).
+A manifest exists only for a copy that was stored and read back in full. It says up to which ledger
+number every record was read out of the copy's own file and found right (compare.py). The secured
+marker, on which phones trim their records, is published from it and from nothing else (S17).
 """
 
 import hashlib
 import json
+import logging
 import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -15,6 +17,7 @@ from sqlalchemy import Engine, text
 
 from app.core.config import Settings
 from app.core.instants import INDIAN_TIME, as_utc_text
+from app.core.ops.compare import right_up_to
 from app.core.ops.facts import Facts, foreign_schemas, read_facts
 from app.core.ops.offsite import OffsiteStore
 from app.core.ops.runs import (
@@ -30,6 +33,8 @@ from app.core.ops.runs import (
     write_row,
 )
 from app.core.settings import ConfigTable
+
+_logger = logging.getLogger("app.ops")
 
 KIND = "nightly_copy"
 FORMAT_VERSION = 1
@@ -89,6 +94,7 @@ class NightlyCopy:
 
     def _copy(self, folder: Path) -> None:
         dump = self._dump(folder)
+        compared_up_to = self._compare(dump)
         with step("encrypt"):
             run_program(
                 *("age", "--encrypt", "--recipient", self._public_key),
@@ -109,6 +115,7 @@ class NightlyCopy:
             "run_id": str(self.run.id),
             "snapshot_at": dump.snapshot_at,
             **asdict(dump.facts),
+            "compared_up_to": compared_up_to,
             "dump_object_key": object_key,
             "dump_bytes": size,
             "dump_sha256": stored_sha256,
@@ -123,6 +130,8 @@ class NightlyCopy:
         self.run.detail = {
             "ledger_epoch": dump.facts.ledger_epoch,
             "highest_ledger_no": dump.facts.highest_ledger_no,
+            "highest_entry_hash": dump.facts.highest_entry_hash,
+            "compared_up_to": compared_up_to,
             "dump_bytes": size,
         }
 
@@ -160,6 +169,20 @@ class NightlyCopy:
                     environ=postgres_environment(address),
                 )
         return _Dump(plain, folder / "dump.pgc.age", facts, as_utc_text(at))
+
+    def _compare(self, dump: _Dump) -> int:
+        """A wrong record does not end the run: a copy with one is still far better than none.
+
+        It ends the markers, because the number stays below the highest one of the copy.
+        """
+        with step("compare"):
+            compared_up_to = right_up_to(dump.plain, dump.facts)
+        if compared_up_to < dump.facts.highest_ledger_no:
+            _logger.error(
+                "copy_holds_wrong_record",
+                extra={"fields": {"run": str(self.run.id), "ledger_no": compared_up_to + 1}},
+            )
+        return compared_up_to
 
     def _publish(self, manifest: dict[str, object]) -> None:
         with step("manifest"):

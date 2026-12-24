@@ -1,6 +1,7 @@
 /** A phone without a screen: the app's own sign-in, store and engine, on real files. */
 import assert from 'node:assert/strict';
 
+import type { components } from '@/network/generated/api-types';
 import type { Auth } from '@/services/auth/auth';
 import { finalLocation } from '@/services/location/service';
 import type {
@@ -69,6 +70,18 @@ export const batchesIn = (exchanges: readonly Exchange[]): readonly Batch[] =>
       return { on, items, ids: items.map(({ record_id }) => record_id), status };
     });
 
+type Report = components['schemas']['CheckinReport'];
+/** What a phone has said of itself, whatever became of the answers. */
+export const reportsIn = (exchanges: readonly Exchange[]): readonly Report[] =>
+  exchanges
+    .filter(({ path }) => path === '/v1/sync/checkin')
+    .map(({ body }) => JSON.parse(body) as Report);
+/** How many receipts have failed since the time before, in each check-in that tells of any. */
+export const failedReceiptsIn = (exchanges: readonly Exchange[]): readonly number[] =>
+  reportsIn(exchanges)
+    .flatMap(({ events }) => events)
+    .flatMap(({ detail }) => ('count' in detail ? [detail.count] : []));
+
 /** How often the server gave each answer. */
 export function counted(answers: readonly Answered[]): Counts {
   const counts: Record<string, number> = {};
@@ -76,7 +89,10 @@ export function counted(answers: readonly Answered[]): Counts {
   return counts;
 }
 
-/** How many households stand where. What is not named is 0. */
+/**
+ * How many households stand where. `received` and `held` is what the server has said of them, also
+ * where a copy has secured them since and where their details are gone. What is not named is 0.
+ */
 export interface Holding {
   readonly saved?: number;
   readonly received?: number;
@@ -128,7 +144,7 @@ export class TestPhone {
   build = APP;
   /** Whose receipts the app believes: the key that signs now, and the spare. */
   trusts: readonly ReceiptKey[] = [STACK.receiptKey];
-  /** What stands in the place of the check-in, until S17 brings it. */
+  /** What stands in the place of the app's own check-in, if anything does. */
   checkIn: AfterBatches | undefined;
   /** From 0 to 1, for the random part of each wait. */
   chance: () => number = Math.random;
@@ -470,8 +486,10 @@ export class TestPhone {
     }
     unsure.clear();
     assert.deepEqual(new Set(records.map(({ id }) => id)), new Set(promised.keys()));
-    for (const { id, revisions } of records) {
-      assert.deepEqual(revisions, Object.fromEntries(promised.get(id) ?? []), id);
+    for (const { id, state, revisions } of records) {
+      // Only what the server has just signed for, and has in a copy, is ever let go.
+      const kept = state === 'trimmed' ? [] : (promised.get(id) ?? []);
+      assert.deepEqual(revisions, Object.fromEntries(kept), id);
     }
     files.forEach(mustAgree);
     if (this.app.memberId === memberId) {
@@ -480,11 +498,12 @@ export class TestPhone {
     }
     const { stored, problems } = await register.compare(deviceId, records);
     assert.deepEqual(problems, []);
-    const inState = (state: string) => records.filter((one) => one.state === state).length;
+    const sent = records.filter(({ state }) => state !== 'saved');
+    const held = sent.filter(({ hold_reason: reason }) => reason !== null).length;
     const states = {
-      saved: inState('saved'),
-      received: inState('received'),
-      held: inState('held'),
+      saved: records.length - sent.length,
+      received: sent.length - held,
+      held,
     };
     const stuck = files.flatMap((file) => file.records).filter((one) => one['stuck'] === 1).length;
     return { stored, states, stuck };

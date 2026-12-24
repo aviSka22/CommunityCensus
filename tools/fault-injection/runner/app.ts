@@ -1,6 +1,7 @@
 /**
  * The app without a screen, put together as it puts itself together (`src/services/sending`): the
- * sign-in, the members' files, the engine and what starts it. It asks the real server.
+ * sign-in, the members' files, the engine with its check-in, and what starts it. It asks the real
+ * server.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -8,11 +9,16 @@ import { join } from 'node:path';
 
 import { createClient, type Client } from '@/network/client';
 import { createAuth, type Auth } from '@/services/auth/auth';
+import { usableVersion } from '@/services/form-engine/understand';
 import { createLocalStore } from '@/services/local-store/local-store';
+import { createFormsFetch } from '@/services/reference/forms';
 import { gzip } from '@/services/sync/batching';
+import { createCheckin } from '@/services/sync/checkin';
+import type { PhoneFacts } from '@/services/sync/checkin-report';
 import { createEngine, type AfterBatches } from '@/services/sync/engine';
 import { trustedKeys } from '@/services/sync/keys';
 import { either } from '@/services/sync/one-run';
+import { createReferenceRun } from '@/services/sync/reference-run';
 import type { EngineClock } from '@/services/sync/scheduler';
 import { createTransport } from '@/services/sync/transport';
 import { createTriggers } from '@/services/sync/triggers';
@@ -40,9 +46,16 @@ export interface AppParts {
   readonly isSeen: () => boolean;
   /** From 0 to 1, for the random part of each wait. */
   readonly chance: () => number;
-  /** In the place of the check-in, until S17 brings it. */
+  /** In the place of the app's own check-in, for a test of when one comes. */
   readonly afterBatches: AfterBatches | undefined;
 }
+
+/** What a check-in says of the phone. */
+const factsOf = ({ version, build }: typeof APP): PhoneFacts => ({
+  ...{ app_version: version, app_build: build, platform: SYSTEM.platform },
+  ...{ os_version: SYSTEM.osVersion, model: 'Synthetic One', cipher_version: '4.6.1' },
+  ...{ rooted: false, free_space_mb: 2048 },
+});
 
 /** What the server answers to a sign-in that the register has entered. */
 const answerTo = (entry: PhoneEntry) => ({
@@ -134,10 +147,22 @@ export function openApp(parts: AppParts) {
     ...{ clock, random: nodeRandom, auth, app: build, isSeen },
   });
   const transport = createTransport({ server: client, credentialOf: auth.uploadCredential });
+  const keys = trustedKeys(parts.trusts);
+  const reference = createReferenceRun({
+    forms: () => local.forms(),
+    formInUse: () => usableVersion(local.forms(), clock.now()).versionNo,
+    // This phone has no list of places, so it asks for none.
+    places: () => Promise.resolve(null),
+    fetchForms: () => createFormsFetch({ server: client, open: local })(),
+    fetchPlaces: () => Promise.resolve(),
+  });
+  const checkin = createCheckin({
+    ...{ transport, keys, open: local, reference, newId: randomUUID },
+    ...{ now: () => clock.now(), facts: () => Promise.resolve(factsOf(build)) },
+  });
   const engine = createEngine({
-    ...{ open: local, transport, keys: trustedKeys(parts.trusts), clock, chance },
-    serverTime: auth.serverTime,
-    ...(afterBatches && { afterBatches }),
+    ...{ open: local, transport, keys, clock, chance, serverTime: auth.serverTime },
+    afterBatches: afterBatches ?? checkin,
   });
   const fronts = new Set<(isInFront: boolean) => void>();
   const networks = new Set<() => void>();

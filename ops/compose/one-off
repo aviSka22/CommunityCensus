@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# One command of the image in a container of its own, beside the server or while it is stopped: after
+# a restore the API and the worker stay stopped. It takes the image that was last in service.
+#
+#   ops/compose/one-off [--while-stopped] <the words of ops/image/entry>
+#
+# With --while-stopped it refuses as long as the API or the worker runs.
+#
+# From the environment: CENSUS_SETTINGS, COMPOSE_FILE, COMPOSE_PROJECT_NAME and OPERATOR_ID, as
+# for ops/deploy/deploy.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+export CENSUS_SETTINGS="${CENSUS_SETTINGS:-/etc/communitycensus}"
+export COMPOSE_FILE="${COMPOSE_FILE:-$here/compose/live.yaml}"
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-communitycensus}"
+export OPERATOR_ID="${OPERATOR_ID:-${SUDO_USER:-$(id -un)}}"
+# Compose wants a value even where the image plays no part.
+export CENSUS_IMAGE=none
+
+if [[ "${1:-}" == --while-stopped ]]; then
+  shift
+  running="$(docker compose ps --services)"
+  running="$(grep --extended-regexp '^(api|worker)$' <<< "$running" | paste --serial --delimiters ' ' || true)"
+  if [[ -n "$running" ]]; then
+    echo "Nothing was done, because this runs: $running. Stop it first." >&2
+    exit 2
+  fi
+fi
+CENSUS_IMAGE="$(docker inspect --format '{{.Image}}' "$(docker compose ps --all --quiet worker)")"
+exec docker compose --progress quiet run --rm --no-deps -T --env OPERATOR_ID worker "${@:?}"

@@ -128,12 +128,6 @@ _ENTRIES = (
         en="Some of the details sent are not correct.",
     ),
     ErrorEntry(
-        code="bad_language",
-        status=422,
-        kn="ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್ ಆಯ್ಕೆಮಾಡಿ.",
-        en="Choose Kannada or English.",
-    ),
-    ErrorEntry(
         code="bad_cursor",
         status=422,
         kn="ಪಟ್ಟಿಯನ್ನು ಮುಂದುವರಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಅದನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ.",
@@ -144,6 +138,12 @@ _ENTRIES = (
         status=422,
         kn="ಈ ಪಟ್ಟಿಯನ್ನು ತೋರಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
         en="This list could not be shown. Please try again.",
+    ),
+    ErrorEntry(
+        code="bad_language",
+        status=422,
+        kn="ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್ ಆಯ್ಕೆಮಾಡಿ.",
+        en="Choose Kannada or English.",
     ),
     ErrorEntry(
         code="code_wrong",

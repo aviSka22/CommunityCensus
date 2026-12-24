@@ -1,6 +1,6 @@
-# rule-change: the app is opened once, and the phone then holds the rules RULES of the location: it
-# asked for them by itself. The page says what is held when it is opened, so it is opened again until
-# the answer of the server is in the file. Ends in the app again.
+# rule-change: one check-in, and the phone then holds the rules RULES of the location: it asked for
+# them by itself, because the answer said that there are new ones. The page says what is held when
+# it is opened, so it is opened again until all of it is in the file. Ends in the app again.
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -9,6 +9,7 @@ appId: ${APP_ID}
     visible:
       id: 'home'
     timeout: 60000
+- runFlow: ../parts/check-in.yaml
 - repeat:
     times: 10
     while:

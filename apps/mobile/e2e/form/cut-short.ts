@@ -1,7 +1,8 @@
 /** The flows that end the app while an answer is given (S13). */
 import { setTimeout as pause } from 'node:timers/promises';
 
-import { FIVE, HOUSEHOLDS, TEXTS, type Check } from './check.ts';
+import { fiveNumber, HOUSEHOLDS, TEXTS, type Check } from './check.ts';
+import type { Fillable } from './given.ts';
 import { around, FIRST_AIM, steer, whichOf, type Aim, type Fate, type Stands } from './kills.ts';
 import {
   closeApp,
@@ -24,12 +25,12 @@ export const PAUSE_MS = Number(process.env['FORM_PAUSE_MS'] ?? 1000);
 /** The app writes down what was typed so long after the last key (`TYPING_PAUSE_MS` there). */
 const AFTER_TYPING: Aim = { ...FIRST_AIM, wait: FIRST_AIM.wait + 1000 };
 
-/** The page `fill` of the test builds knows the family by this name. */
-const FAMILY = 'family-of-five';
-export const STEPS = stepsOf(FIVE.kn, `${HOUSEHOLDS.at(-1)?.place.village_id}`, TEXTS);
+/** The questions of such a family at which it is ended. */
+export const stepsWith = ({ household }: Fillable) =>
+  stepsOf(household, `${HOUSEHOLDS.at(-1)?.place.village_id}`, TEXTS);
 
-/** The form at one of its steps. Whoever opens it here has ended the app before. */
-export function at(step: AtStep, app: App, appId: string) {
+/** The form of a family at one of its steps. Whoever opens it here has ended the app before. */
+export function at(step: AtStep, family: Fillable, app: App, appId: string) {
   /**
    * Goes to where this answer is given, and gives the words of `input` that give it. The form has
    * just opened, so its question has to be in sight already.
@@ -61,7 +62,7 @@ export function at(step: AtStep, app: App, appId: string) {
     async filled(isFirst: boolean): Promise<Stands> {
       const { page, question, card } = step;
       closeApp(appId);
-      const all = await app.fill(FAMILY, 'filled', {
+      const all = await app.fill(family.name, 'filled', {
         until: page,
         // The page of the place asks nothing else.
         ...(question === page ? {} : { at: question }),
@@ -87,9 +88,15 @@ export function at(step: AtStep, app: App, appId: string) {
  * Both ways in which the form can open at a step are read from the phone first, in peace. Then each
  * kill falls around the moment at which the other answer is written.
  */
-async function killsAt(step: AtStep, app: App, appId: string, isFirst: boolean): Promise<string> {
+async function killsAt(
+  step: AtStep,
+  family: Fillable,
+  app: App,
+  appId: string,
+  isFirst: boolean,
+): Promise<string> {
   const { question } = step;
-  const { filled, give, cut } = at(step, app, appId);
+  const { filled, give, cut } = at(step, family, app, appId);
   const given = await filled(isFirst);
   const other = await give(step.other);
   whichOf(other, [{ ...given, all: other.all }]);
@@ -118,11 +125,13 @@ async function killsAt(step: AtStep, app: App, appId: string, isFirst: boolean):
 export const killEachStep: Check = ({ appId }) =>
   withApp(appId, async (app) => {
     const before = await app.stored();
+    const five = fiveNumber(before.records);
+    const steps = stepsWith(five);
     const fell: string[] = [];
-    for (const step of STEPS) fell.push(await killsAt(step, app, appId, fell.length === 0));
+    for (const step of steps) fell.push(await killsAt(step, five, app, appId, fell.length === 0));
     // The family is saved in peace. The app says itself that every answer stands there.
     closeApp(appId);
-    await app.fill(FAMILY, 'kept');
+    await app.fill(five.name, 'kept');
     tap(spotOf('save'));
     spotOf('reference');
     const { records, verified, unfinished } = await app.stored();
@@ -132,7 +141,7 @@ export const killEachStep: Check = ({ appId }) =>
     if (unfinished.size !== before.unfinished.size) {
       throw new Error(`${unfinished.size} unfinished after ${before.unfinished.size}`);
     }
-    const kills = KILLS * STEPS.length;
+    const kills = KILLS * steps.length;
     return [
       `${kills} of ${kills} kills left the form at its question, in sight, with every answer but at`,
       `most the one that was being given (killed before it was written, or after it:`,

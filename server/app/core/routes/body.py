@@ -1,4 +1,4 @@
-"""The body of a route that sets a limit to it (``largest_body``). It may come in gzip."""
+"""The body of a write: read up to the limit of its route (``largest_body``), plain or in gzip."""
 
 import asyncio
 import zlib

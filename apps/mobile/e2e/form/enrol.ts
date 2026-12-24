@@ -11,7 +11,6 @@ import {
   levelsOf,
   nameOnCard,
   QUESTIONS,
-  toMembers,
   upToReview,
   type Flow,
   type Household,
@@ -112,6 +111,8 @@ export const PASSED_IN_SIXTEEN = ['family_over_15', 'head_under_18', 'same_name_
 interface Checked {
   /** One person, who comes to be stopped four times and is then not saved. */
   readonly one: Household;
+  /** The name of the family that is left without a head. */
+  readonly five: string;
   /** They raise the three soft checks. */
   readonly sixteen: Household;
   /** In which nobody can be born yet. */
@@ -119,7 +120,7 @@ interface Checked {
 }
 /** `checks-on-screen`. Two families are saved in the end, and Home counts `count` then. */
 export function checksOnScreen(
-  { one, sixteen, nextYear }: Checked,
+  { one, five, sixteen, nextYear }: Checked,
   count: number,
   setting: Setting,
   texts: Texts,
@@ -146,7 +147,7 @@ export function checksOnScreen(
     stopped('mobile_not_ten_digits', 'household', 'field-mobile'),
     flow('clear', { FIELD: 'field-mobile' }),
     type('field-mobile', `${mobile}`),
-    toMembers,
+    flow('go-on', { PAGE: 'members' }),
     type('people-count', '1'),
     answerFlow('gender', `${one.people[0]?.['gender']}`),
     type('age', '121'),
@@ -156,7 +157,7 @@ export function checksOnScreen(
     stopped('date_in_future', 'members', 'field-birth'),
     flow('leave', place),
 
-    flow('filled', { FAMILY: 'family-of-five', HOW: 'without=head', AT: 'review' }),
+    flow('filled', { FAMILY: five, HOW: 'without=head', AT: 'review' }),
     stopped('no_head', 'members', 'field-relation', 'save'),
     flow('relation', { OPTION: 'head' }),
     flow('go-on', { PAGE: 'review' }),

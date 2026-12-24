@@ -21,24 +21,25 @@ KEYBOARD_ASKED = "dumpsys input_method"
 LIST = "/data/local/tmp/window.xml"
 LOOK = [f"rm -f {LIST}", f"uiautomator dump {LIST}", f"cat {LIST}"]
 
+# Where the page ends that is in sight above Next: over the open keyboard, which is higher on the
+# newest Android than on the oldest, and without it.
+NEWEST, OLDEST, FULL = 405, 478, 923
 
-def screen(question: str, line: str, page_ends_at: int) -> str:
+
+def screen(page_ends_at: int, question: str = "", line: str = "") -> str:
     """As the phone lists it, with what is wrong further down too, which is out of sight there."""
     end = page_ends_at
+    problems = f"""
+<node text="It is wrong." resource-id="question-error" bounds="{line}" />
+<node text="" resource-id="field-{question}" bounds="[32,420][608,{end}]" />
+<node text="It is missing." resource-id="question-error" bounds="[96,1300][608,{end}]" />
+<node text="" resource-id="field-q002" bounds="[32,1360][608,{end}]" />"""
     return f"""<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">
 <node text="" resource-id="step-household" scrollable="false" bounds="[0,0][640,1136]">
-<node text="" resource-id="" scrollable="true" bounds="[0,160][640,{end}]">
-<node text="More &gt; 1" resource-id="" bounds="[32,192][608,240]" />
-<node text="It is wrong." resource-id="question-error" bounds="{line}" />
-<node text="" resource-id="field-{question}" bounds="[32,300][608,{end}]" />
-<node text="It is missing." resource-id="question-error" bounds="[96,1300][608,{end}]" />
-<node text="" resource-id="field-q002" bounds="[32,1360][608,{end}]" />
-</node><node text="Next" resource-id="next" bounds="[32,{end + 24}][608,{end + 120}]" />
+<node text="" resource-id="" scrollable="true" bounds="[0,262][640,{end}]">
+<node text="More &gt; 1" resource-id="" bounds="[32,263][608,274]" />{problems if question else ""}
+</node><node text="Next" resource-id="next" bounds="[32,{end + 26}][608,{end + 140}]" />
 </node></hierarchy>"""
-
-
-# Where the page ends that is in sight above Next: over the open keyboard, and without it.
-LOW, HIGH = 328, 990
 
 
 class Shown(NamedTuple):
@@ -48,12 +49,14 @@ class Shown(NamedTuple):
     screen: str = ""
 
 
+# As the oldest Android showed it: what is wrong has 126 dots there, and with its gaps 158.
 RIGHT = {
-    "elsewhere": Shown(keyboard=True),
-    "elsewhere next": Shown(False, screen("sub_community", "[96,256][608,304]", HIGH)),
-    "here": Shown(keyboard=True),
-    "here next": Shown(True, screen("mobile", "[96,176][608,272]", LOW)),
+    "elsewhere": Shown(True, screen(OLDEST)),
+    "elsewhere next": Shown(False, screen(FULL, "sub_community", "[96,444][372,507]")),
+    "here": Shown(True, screen(OLDEST)),
+    "here next": Shown(True, screen(OLDEST, "mobile", "[96,278][608,404]")),
 }
+CLOSED = Shown(False, screen(FULL, "mobile", "[96,444][608,570]"))
 
 
 def play(folder: Path, name: str, *lines: str) -> Path:
@@ -114,15 +117,12 @@ def test_next_is_tapped_while_the_keyboard_is_open_and_leads_to_what_is_wrong(
         "wm density 320",
         *[
             line
-            for flow in ("elsewhere", "here")
-            for line in (
-                *[HELPER_ASKED, flow, HELPER_STOPPED, PICTURE, KEYBOARD_ASKED],
-                *[HELPER_ASKED, f"{flow} next", HELPER_STOPPED, PICTURE, *LOOK, KEYBOARD_ASKED],
-            )
+            for flow in ("elsewhere", "elsewhere next", "here", "here next")
+            for line in (HELPER_ASKED, flow, HELPER_STOPPED, PICTURE, *LOOK, KEYBOARD_ASKED)
         ],
         *RESET,
     ]
-    assert done.stdout.count("stands whole in sight") == 2
+    assert done.stderr.count("stands whole in sight at") == 2
     pictures = sorted((tmp_path / "out").glob("*.png"))
     assert [picture.stem for picture in pictures] == [
         f"keyboard-{flow}-{shown}" for flow in ("elsewhere", "here") for shown in ("next", "open")
@@ -131,29 +131,50 @@ def test_next_is_tapped_while_the_keyboard_is_open_and_leads_to_what_is_wrong(
 
 
 IS_CLOSED = "the phone does not say mInputShown=true"
+IS_OPEN = "the phone does not say mInputShown=false"
 CUT = "is not whole in sight"
+# The line and its gaps end at the very edge of this page.
+JUST_ENOUGH = 262 + 158
+
+
+@pytest.mark.parametrize("page_ends_at", [NEWEST, JUST_ENOUGH - 1])
+def test_a_keyboard_that_leaves_no_room_for_what_is_wrong_has_to_close(
+    tmp_path: Path, page_ends_at: int
+) -> None:
+    before = {"here": Shown(True, screen(page_ends_at))}
+    done, _ = run(tmp_path, before | {"here next": CLOSED})
+    assert done.returncode == 0, done.stderr
+    room = page_ends_at - 262
+    assert f"{room} dots of the page above the keyboard, 158 needed" in done.stderr
+    # The line can stand whole there, and closer to the edges than the app lets it.
+    left_open = Shown(True, screen(page_ends_at, "mobile", "[96,270][608,396]"))
+    done, _ = run(tmp_path, before | {"here next": left_open})
+    assert (done.returncode, IS_OPEN in done.stderr) == (1, True)
+
+
+@pytest.mark.parametrize("page_ends_at", [OLDEST, JUST_ENOUGH])
+def test_a_keyboard_that_leaves_room_has_to_stay(tmp_path: Path, page_ends_at: int) -> None:
+    before = {"here": Shown(True, screen(page_ends_at))}
+    done, _ = run(tmp_path, before | {"here next": CLOSED})
+    assert (done.returncode, IS_CLOSED in done.stderr) == (1, True)
 
 
 @pytest.mark.parametrize(
     ("flow", "shown", "says"),
     [
-        ("elsewhere", Shown(keyboard=False), IS_CLOSED),
-        ("here", Shown(keyboard=False), IS_CLOSED),
+        ("elsewhere", Shown(False, screen(FULL)), IS_CLOSED),
+        ("here", Shown(False, screen(FULL)), IS_CLOSED),
+        ("here", Shown(keyboard=True), "no page that scrolls is in sight"),
         # Maestro takes each of these lines for one that is there.
-        ("here next", Shown(True, screen("mobile", "[96,280][608,328]", LOW)), CUT),
-        ("here next", Shown(True, screen("mobile", "[96,160][608,190]", LOW)), CUT),
-        ("here next", Shown(True, screen("mobile", "[96,400][608,328]", LOW)), CUT),
-        ("elsewhere next", Shown(False, screen("sub_community", "[0,0][0,0]", HIGH)), CUT),
+        ("here next", Shown(True, screen(OLDEST, "mobile", "[96,400][608,478]")), CUT),
+        ("here next", Shown(True, screen(OLDEST, "mobile", "[96,262][608,300]")), CUT),
+        ("here next", Shown(True, screen(OLDEST, "mobile", "[96,500][608,478]")), CUT),
+        ("elsewhere next", Shown(False, screen(FULL, "sub_community", "[0,0][0,0]")), CUT),
         ("elsewhere next", RIGHT["here next"], "not at sub_community"),
         ("here next", RIGHT["elsewhere next"], "not at mobile"),
         ("elsewhere next", Shown(False, "<hierarchy></hierarchy>"), "nowhere"),
         ("elsewhere next", Shown(keyboard=False), "nowhere"),
-        (
-            "elsewhere next",
-            RIGHT["elsewhere next"]._replace(keyboard=True),
-            "the phone does not say mInputShown=false",
-        ),
-        ("here next", RIGHT["here next"]._replace(keyboard=False), IS_CLOSED),
+        ("elsewhere next", RIGHT["elsewhere next"]._replace(keyboard=True), IS_OPEN),
     ],
 )
 def test_it_fails_where_a_member_would_not_see_it(
@@ -163,6 +184,7 @@ def test_it_fails_where_a_member_would_not_see_it(
     assert done.returncode == 1
     assert says in done.stderr
     assert told.count(EXPLAINED) == 1
+    assert "== In front" in done.stdout
     assert [line for line in told if line in RIGHT][-1] == flow
     assert told[-2:] == RESET
 

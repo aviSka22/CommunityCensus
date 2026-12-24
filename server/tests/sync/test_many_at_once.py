@@ -10,14 +10,23 @@ import hashlib
 import os
 import threading
 import time
+import uuid
 from collections import Counter
+from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import UTC, datetime
 from typing import Any
 
+import pytest
+from sqlalchemy.orm import Session
+
+from app.core.actor import Actor
 from app.core.db import transaction
 from app.modules.ledger import verify_audit_checkpoints, verify_chain
+from app.modules.sync.checkin.parts import releases
+from app.modules.sync.release import Listed, release
 from app.worker.jobs.audit_checkpoint import write_checkpoint
-from tests.sync.conftest import MEMBERS, Json, Sender, SyncWorld
+from tests.sync.conftest import FIRST_MARKERS, MEMBERS, Json, Sender, SyncWorld
 
 RECORDS_PER_PHONE = int(os.environ.get("CENSUS_SYNC_RECORDS_PER_PHONE", "60"))
 LOCK_ORDER_SECONDS = float(os.environ.get("CENSUS_SYNC_LOCK_ORDER_SECONDS", "10"))
@@ -81,11 +90,15 @@ def test_ten_phones_at_once_leave_a_chain_without_a_gap(sync_world: SyncWorld) -
     print(f"{expected} records in {took:.1f} s, {expected / took:.0f} a second")  # noqa: T201
 
 
-def test_no_deadlock_between_arrivals_and_checkpoints(sync_world: SyncWorld) -> None:
+def test_no_deadlock_between_arrivals_and_checkpoints(
+    sync_world: SyncWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Records that write an audit row after the ledger entry, beside a checkpoint every second,
-    which takes the same two locks (PA-35).
+    which takes the same two locks (PA-35). A phone that checks in does all of it in one
+    transaction: it releases households, and then it shows the receipt of a lost one (S17).
     """
     phones = ten_phones(sync_world)
+    monkeypatch.setattr(releases, "release_after_expiry", _release_all)
     stop = threading.Event()
 
     def send(phone: Sender) -> Counter[str]:
@@ -108,17 +121,19 @@ def test_no_deadlock_between_arrivals_and_checkpoints(sync_world: SyncWorld) -> 
                 written += write_checkpoint(db) > 0
         return written
 
-    with ThreadPoolExecutor(PHONES + 1) as pool:
+    with ThreadPoolExecutor(PHONES + 2) as pool:
         checkpoints = pool.submit(checkpoint)
+        coming_back = pool.submit(_come_back, sync_world, stop)
         sending = [pool.submit(send, phone) for phone in phones]
         ends = time.monotonic() + LOCK_ORDER_SECONDS
         # None of them is done before it is told to stop, unless it failed.
-        everyone: list[Future[Any]] = [checkpoints, *sending]
+        everyone: list[Future[Any]] = [checkpoints, coming_back, *sending]
         while time.monotonic() < ends and not any(one.done() for one in everyone):
             time.sleep(0.2)
         stop.set()
         said = sum((one.result() for one in sending), Counter[str]())
         covered = checkpoints.result()
+        released = coming_back.result()
 
     with transaction(sync_world.engine) as db:
         write_checkpoint(db)
@@ -137,7 +152,53 @@ def test_no_deadlock_between_arrivals_and_checkpoints(sync_world: SyncWorld) -> 
     }
     assert rounds > 0
     assert covered >= LOCK_ORDER_SECONDS / 4
+    assert sync_world.one(
+        "SELECT (SELECT count(*) FROM household_release),"
+        " (SELECT count(*) FROM audit_event WHERE action = 'ledger.behind_phone')"
+    ) == (released, released / 2)
+    assert released > 0
     print(  # noqa: T201
-        f"{LOCK_ORDER_SECONDS:.0f} seconds: {4 * rounds} records, {covered} checkpoints,"
-        " 0 deadlocks"
+        f"{LOCK_ORDER_SECONDS:.0f} seconds: {4 * rounds} records, {released} releases,"
+        f" {covered} checkpoints, 0 deadlocks"
+    )
+
+
+def _come_back(world: SyncWorld, stop: threading.Event) -> int:
+    """A phone sends without a session, signs in, and checks in. Gives the households released."""
+    phone = world.sender(PHONES)
+    receipt = world.app.state.receipt_signer.receipt(
+        record_id=uuid.uuid4(), rev=1, payload_hash=EMPTY, ledger_no=1, ledger_epoch=1,
+        server_time=datetime.now(UTC),
+    )  # fmt: skip
+    lost = {name: str(value) for name, value in dataclasses.asdict(receipt).items()}
+    known = {"epoch": 1, "ledger_no": 0}
+    released = 0
+    while not stop.is_set():
+        waiting = phone.records(2)
+        phone.answers(*waiting, headers=phone.alone)
+        answer = phone.check_in(
+            held_listed=[
+                {"record_id": str(one.record_id), "payload_hash": one.payload_hash}
+                for one in waiting
+            ],
+            trim_due=[lost],
+            markers=FIRST_MARKERS | {"status": known},
+        )
+        known = answer["status_marker"]
+        released += [one["status"] for one in answer["statuses"]].count("released")
+        world.end_pause()
+    return released
+
+
+def _release_all(
+    db: Session, member_id: uuid.UUID, device_id: uuid.UUID, listed: Sequence[Listed]
+) -> None:
+    """As S26 will do it after a sign-in."""
+    release(
+        db,
+        [one.record_id for one in listed],
+        held_for=["no_live_sign_in"],
+        reason_code="signed_in_again",
+        actor=Actor("member", id=member_id, device_id=device_id),
+        device_id=device_id,
     )

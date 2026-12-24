@@ -1,5 +1,6 @@
 """The route registry: closed by default."""
 
+import gzip
 import uuid
 from collections.abc import Callable, Iterator
 
@@ -119,6 +120,25 @@ def test_a_known_caller_passes_and_leaves_no_refusal(
     assert answer.json() == {"place": 4, "member": str(CALLER.member_id)}
     assert fixture_client.post("/v1/test/upload", json={"count": 1}).status_code == 401
     assert len(refusals(engine)) == 1
+
+
+def test_a_route_that_names_no_limit_takes_64_kilobytes(
+    fixture_client: TestClient, standard_error: ErrorBodyCheck
+) -> None:
+    """Any phone can send any number of bytes, and the server would hold them all to read them."""
+    assert isinstance(fixture_client.app, FastAPI)
+    fixture_client.app.state.resolvers["device-upload"] = lambda _request: CALLER
+    answers = []
+    fits = b'{"count": 4}'.ljust(64 * 1024)
+    for sent, encoding in (
+        (fits, "identity"), (gzip.compress(fits), "gzip"),
+        (fits + b" ", "identity"), (gzip.compress(fits + b" "), "gzip"),
+    ):  # fmt: skip
+        headers = {"Content-Type": "application/json", "Content-Encoding": encoding}
+        answers.append(fixture_client.post("/v1/test/upload", content=sent, headers=headers))
+    assert [answer.status_code for answer in answers] == [200, 200, 413, 413]
+    assert [answer.json() for answer in answers[:2]] == [4, 4]
+    assert [standard_error(answer.json())["code"] for answer in answers[2:]] == ["too_large"] * 2
 
 
 def test_a_refusal_stands_without_the_database(

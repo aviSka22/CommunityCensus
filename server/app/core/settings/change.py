@@ -25,6 +25,10 @@ def change(engine: Engine, name: str, value: Value) -> Value:
     key = KEYS.get(name)
     if key is None:
         raise RefusedValueError(f"There is no setting {name}.")
+    if key.taken_back_by is not None:
+        raise RefusedValueError(
+            f"{name} is not set by hand. Only {key.taken_back_by} takes it back."
+        )
     if not key.accepts(value):
         bounds = "" if key.value_type == "boolean" else f" from {key.least} to {key.most}"
         raise RefusedValueError(f"{name} takes a value of type {key.value_type}{bounds}.")
