@@ -3,7 +3,7 @@ import { currentName } from '@/storage/member-files';
 import { STEPS, STRUCTURE_VERSION } from '@/storage/migrations/steps';
 import { failing, mustBeOpen, PhoneFolder } from '@/storage/node/phone';
 
-import { ANNA, fillIn, openStoreOn, syntheticHouseholds } from './testing';
+import { ANNA, fillIn, finalOf, openStoreOn, syntheticHouseholds } from './testing';
 
 const FILE = currentName(ANNA);
 const households = syntheticHouseholds(20, 9);
@@ -84,5 +84,30 @@ describe.each(OLDER)('20 households that were saved on structure $from', ({ from
     const later = await openStoreOn(phone);
     expect(later.member.structure).toBe(STRUCTURE_VERSION);
     expect(await later.store.verifyAllHashes()).toEqual({ looked: 21, wrong: [] });
+  });
+
+  it('can be changed there too, and the change given up or saved', async () => {
+    const { phone } = await phoneBefore();
+    phone.fault = failing(next);
+    const { member, store } = await openStoreOn(phone);
+    phone.fault = () => undefined;
+    expect(member.structure).toBe(from);
+    const [first, second] = await store.listRecords();
+    if (first === undefined || second === undefined) throw new Error('Two are needed.');
+    await store.openChangeDraft(first.id);
+    await store.discardChangeDraft(first.id);
+    const { answers, persons } = await store.openChangeDraft(second.id);
+    const said = Object.fromEntries(persons.map((person) => [person.id, person.answers]));
+    const saved = await store.save(second.id, finalOf({ ...answers, head_name: 'another' }, said));
+    expect(saved).toMatchObject({ rev: 2, reference: second.reference });
+    expect(await store.listDrafts()).toEqual([]);
+    await member.database.close();
+
+    const later = await openStoreOn(phone);
+    expect(later.member.structure).toBe(STRUCTURE_VERSION);
+    expect(await later.store.verifyAllHashes()).toEqual({ looked: 21, wrong: [] });
+    expect((await later.store.listRecords()).map(({ latestRev }) => latestRev)).toEqual(
+      households.map((_, at) => (at === 1 ? 2 : 1)),
+    );
   });
 });

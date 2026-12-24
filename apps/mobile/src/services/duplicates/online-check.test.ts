@@ -135,6 +135,14 @@ describe('the server is asked about a mobile number', () => {
     expect(others).toHaveLength(5);
     expect(new Set([first, ...others]).size).toBe(6);
   });
+
+  it('with another ID where it has refused the one before', async () => {
+    const { ask, asked } = phoneWith(refused(403, 'forbidden'), good(NO));
+    expect(await ask(NUMBER)).toBeNull();
+    expect(await ask(NUMBER)).toMatchObject({ counted: false });
+    const [first, second] = asked.map(({ key }) => key);
+    expect(second).not.toBe(first);
+  });
 });
 
 describe('nobody is told of it, and the form goes on, where', () => {
