@@ -101,8 +101,7 @@ const heldForWantOfSignIn = (from: From, after: string) =>
     `SELECT DISTINCT record.id AS record_id, receipt.payload_hash
      FROM record JOIN receipt
        ON receipt.record_id = record.id AND receipt.rev = record.received_rev
-     WHERE record.hold_reason = 'no_live_sign_in' AND record.server_status IS NULL
-       AND record.state <> 'saved' AND record.id > ?
+     WHERE record.hold_reason = 'no_live_sign_in' AND record.state <> 'saved' AND record.id > ?
      ORDER BY record.id LIMIT ?`,
     after,
     MOST.held,

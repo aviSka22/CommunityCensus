@@ -12,7 +12,7 @@ import {
   syntheticHouseholds,
 } from '@/services/record-store/testing';
 import type { AnswerPart, CheckinFile } from '@/services/sync/answer-part';
-import { createCheckin, type CheckinRun } from '@/services/sync/checkin';
+import { createCheckin } from '@/services/sync/checkin';
 import { markersIn } from '@/services/sync/checkin-markers';
 import { FACTS, FakeCheckins, newId, NOTHING_NEW } from '@/services/sync/checkin-testing';
 import type { ReferenceRun } from '@/services/sync/reference-run';
@@ -38,7 +38,7 @@ const [HERS, HER_CREDENTIAL] = [`cca_${ANNA}`, `ccu_${ANNA}`];
 const [HIS, HIS_CREDENTIAL] = [`cca_${BINA}`, `ccu_${BINA}`];
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 
-/** In the place of the server's instruction after a restore, for the one test that gives it. */
+/** In the place of the server's instruction after a restore, where a test gives one. */
 let mockInstruction: AnswerPart | null = null;
 function mockOr(real: AnswerPart): AnswerPart {
   return (...asked) => (mockInstruction ?? real)(...asked);
@@ -303,6 +303,7 @@ describe('two members of one phone', () => {
     ['cannot be reached', (server) => void cut(server)],
     ['is busy', (server) => void (server.checkIn = () => [429, 'too_many_requests', 60])],
     ['is down', (server) => void (server.checkIn = () => [503, 'try_later'])],
+    ['is not the one that answers', (server) => void (server.checkIn = () => ({ ok: true }))],
   ])('are not both asked about where the server %s: one request tells it', async (_how, spoil) => {
     const { server, app } = await shared();
     spoil(server);
@@ -445,6 +446,18 @@ describe('the later words of the server', () => {
     ]);
   });
 
+  it('are told to whoever shows the households, and an answer that changes nothing is not', async () => {
+    const { app } = await ofAnna();
+    const [id = ''] = await app.save(1);
+    const heard: string[] = [];
+    app.records().subscribe((what) => void heard.push(what));
+    await app.triggers.syncNow();
+    expect(heard).toEqual([]);
+    census.say(ANNA, id, 'returned', 'incomplete');
+    await app.triggers.syncNow();
+    expect(heard).toEqual(['records']);
+  });
+
   it('come in ten requests at most, and the rest at the next moment', async () => {
     const { phone, server, app } = await ofAnna();
     const households = await putAnswered(app.records().checkin, 12);
@@ -539,6 +552,23 @@ describe('households that wait for a sign-in', () => {
       named.push(last(server).held_listed);
     }
     expect(named).toEqual([all.slice(0, 200), all.slice(200), [], []]);
+  });
+
+  it('stay to be named where the session is over once more before the check-in', async () => {
+    const { server, app } = await held(2);
+    const connect = cut(server);
+    await app.save(1);
+    await app.signIn(ANNA);
+    connect();
+    server.checkins.length = 0;
+    // The household that waits is the first to hear of it.
+    await app.triggers.syncNow();
+    expect(asked(server)).toEqual([HER_CREDENTIAL]);
+    expect(last(server).held_listed).toEqual([]);
+    server.refused.clear();
+    await app.signIn(ANNA);
+    expect(asked(server)).toEqual([HER_CREDENTIAL, HERS]);
+    expect(last(server).held_listed).toHaveLength(3);
   });
 
   it('are named, and the session is used, also where her file opens only after the sign-in', async () => {
@@ -721,56 +751,54 @@ describe('a file that was set aside', () => {
 });
 
 describe('households that the server has lost', () => {
-  /** What its instruction does in a file: they are Saved again, under an epoch that is one higher. */
-  async function lose({ own, onLost }: CheckinRun, ids: readonly string[]) {
-    await own?.checkin.write(async (to) => {
-      for (const id of ids) {
+  /** It was put back to a day on which it had none of them, and says so at the next check-in. */
+  function lose(server: FakeServer, ids: readonly string[]): void {
+    mockInstruction = async (to, { changed }) => {
+      if ((await markersIn(to)).epoch > 1) return;
+      server.stored.clear();
+      server.epoch = 2;
+      await writeStatus(to, 'ledger_epoch', '2');
+      const here = await to.all<{ id: string }>('SELECT id FROM record');
+      const lost = here.filter(({ id }) => ids.includes(id));
+      for (const { id } of lost) {
         await to.run("UPDATE record SET state = 'saved', received_rev = NULL WHERE id = ?", id);
       }
-      await writeStatus(to, 'ledger_epoch', '2');
-    });
-    await own?.checkin.member.noteWaiting();
-    own?.checkin.tell('saved');
-    onLost();
+      if (lost.length > 0) changed('saved');
+    };
   }
   const statesIn = async (app: SendingApp) =>
     (await app.records().listRecords()).map(({ state }) => state);
 
   it('go again in the run that has heard of it, after that check-in', async () => {
-    let lost: readonly string[] = [];
-    const { server, app } = await appOfAnna({
-      afterBatches: async (run) => {
-        if (lost.length === 0) return;
-        const ids = lost;
-        lost = [];
-        // It was put back to a day on which it had none of them.
-        server.stored.clear();
-        server.epoch = 2;
-        await lose(run, ids);
-      },
-    });
+    const { server, app } = await ofAnna();
     const ids = await app.save(3);
     server.requests.length = 0;
-    lost = ids.slice(0, 2);
+    const told: string[] = [];
+    app.records().subscribe((what) => void told.push(what));
+    lose(server, ids.slice(0, 2));
     await app.triggers.syncNow();
+    expect(told.slice(0, 2)).toEqual(['records', 'saved']);
     expect(server.requests).toHaveLength(1);
     expect([...server.stored.keys()]).toEqual(ids.slice(0, 2));
     expect(await statesIn(app)).toEqual(Array(3).fill('received'));
     expect(app.engine.status()).toMatchObject({ waiting: 0, nextRunAt: null });
   });
 
+  it('of another member go again in that run too, on the credential of that member', async () => {
+    const { server, app } = await ofAnna();
+    const ids = await app.save(2);
+    await app.signIn(BINA);
+    server.requests.length = 0;
+    lose(server, ids);
+    await app.triggers.syncNow();
+    expect(server.requests.map(({ on }) => on)).toEqual([HER_CREDENTIAL]);
+    expect([...server.stored.keys()]).toEqual(ids);
+    expect(app.engine.status()).toMatchObject({ waiting: 0, nextRunAt: null });
+  });
+
   it('that this very run has sent wait for the next one, and it is planned', async () => {
-    let isFirst = false;
-    const { server, app, ids } = await appWith(3, {
-      afterBatches: async (run) => {
-        if (!isFirst) return;
-        isFirst = false;
-        server.stored.clear();
-        server.epoch = 2;
-        await lose(run, ids);
-      },
-    });
-    isFirst = true;
+    const { server, app, ids } = await appWith(3, { server: newServer(), checkin });
+    lose(server, ids);
     await app.triggers.syncNow();
     // Each is tried once in a run (PA-51).
     expect(server.requests).toHaveLength(1);

@@ -70,7 +70,7 @@ Three flags sit beside the state and change only what the member is told:
 | Saved | Sending | A sync run picks the record | Nothing (in memory) |
 | Sending | Saved | No reply, a partial reply, a server error, `try_later`, an expired sign-in, or a receipt that fails a check | Attempt count, next attempt time, answer code |
 | Sending | Received | A receipt that passes the checks in section 5 | Receipt, state, ledger number and epoch |
-| Sending | Held | The same, with the receipt marked held | Receipt, state, hold reason |
+| Sending | Held | The same, with the receipt marked held. Where its first answer was lost and a check-in has brought a later `released` since, it is Received at once | Receipt, state, hold reason |
 | Held | Received | Check-in lists the record as released | State. A change of the member's word only: nothing about bytes, sending or trimming depends on it, because Received and Held are secured and trimmed alike. |
 | Received or Held | Secured | A signed secured marker of the phone's epoch covers the receipt's ledger number, and the receipt is of that epoch or passes the floor rule of section 5 | State; trim time = server time + 7 days |
 | Secured | Trimmed | Server time, as last heard at a check-in, has passed the trim time, and the same check-in's signed `held` list names the record at its received revision | Details removed; summary and receipt kept |

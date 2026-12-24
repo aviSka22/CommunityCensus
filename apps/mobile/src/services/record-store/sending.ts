@@ -110,10 +110,13 @@ const WAITS = `record.state = 'saved'
 const BEFORE_ITS_HOUR = `record.stuck = 1 AND EXISTS (SELECT 1 FROM sync_attempt
   WHERE sync_attempt.record_id = record.id AND next_attempt_at > ? AND next_attempt_at <= ?)`;
 
-/** The first structure that says which revision goes again of a household that the server has lost. */
-const WITH_RESEND = 7;
-/** Below it, one that is Saved and was received before is always one of those. */
-const goesAgain = (structure: number) => (structure < WITH_RESEND ? 'received_rev' : 'resend_rev');
+/**
+ * The first structure that says which revision goes again of a household that the server has lost,
+ * and under which number of the ledger its later word on a household came (S17).
+ */
+const WITH_CHECKIN = 7;
+/** Below it, one that is Saved and was received before is always one that goes again. */
+const goesAgain = (structure: number) => (structure < WITH_CHECKIN ? 'received_rev' : 'resend_rev');
 
 /** What waits, and how large each one is: SQLite knows that without reading the bytes. */
 const waiting = (structure: number, where: string) => `SELECT record.id AS recordId,
@@ -167,6 +170,25 @@ export function createSending(
 
   const untilItsHour = () => [now(), anHourAfter(now())] as const;
 
+  /**
+   * Where the first answer was lost, the word that the server has let a household go can be here
+   * before the answer that holds it. It comes only once, so nothing would let it go later.
+   */
+  async function asItIsNow(
+    transaction: Transaction,
+    { record_id: recordId, ledger_no: ledgerNo }: VerifiedReceipt,
+    taken: Taken,
+  ): Promise<Taken> {
+    if (taken.to !== 'held' || structure < WITH_CHECKIN) return taken;
+    const released = await transaction.all(
+      `SELECT id FROM record
+       WHERE id = ? AND server_status = 'released' AND server_status_ledger_no > ?`,
+      recordId,
+      ledgerNo,
+    );
+    return released.length === 0 ? taken : { ...taken, to: 'received', holdReason: null };
+  }
+
   return {
     async pick(most, limits = {}) {
       const { canCount } = attempts;
@@ -204,8 +226,9 @@ export function createSending(
       return { revisions, ...(await ledgerIn(database)) };
     },
 
-    keep: (receipt, { to, answer, holdReason }) =>
+    keep: (receipt, taken) =>
       write(async (transaction) => {
+        const { to, answer, holdReason } = await asItIsNow(transaction, receipt, taken);
         // Read again: a change may have been saved while the request was on its way.
         const [record] = await transaction.all<{ latestRev: number }>(
           `SELECT record.latest_rev AS latestRev
@@ -241,7 +264,7 @@ export function createSending(
           receipt.rev < record.latestRev ? 1 : 0,
           receipt.record_id,
         );
-        if (structure >= WITH_RESEND) {
+        if (structure >= WITH_CHECKIN) {
           await transaction.run(
             'UPDATE record SET resend_rev = NULL WHERE id = ?',
             receipt.record_id,

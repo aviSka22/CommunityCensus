@@ -60,6 +60,31 @@ describe('a household that was held', () => {
     expect(await row()).toMatchObject({ state: 'secured', hold_reason: null });
   });
 
+  /** One that the server holds, and whose answer was lost. The server has let it go since then. */
+  async function releasedAt(place: (receipt: number) => number) {
+    const app = await openToCheckIn();
+    const { recordId } = await saveAny(app.store);
+    app.server.leaving = () => Promise.reject(new TypeError());
+    await expect(app.send({ isSessionOver: true })).rejects.toThrow();
+    app.server.leaving = () => undefined;
+    const number = place(app.server.stored.get(recordId)?.receipt.ledger_no ?? 0);
+    const row = async () => (await rowsOf(app.member)).records[0];
+    await app.hear({ statuses: [said(recordId, 'released', number)], ...upTo(number) });
+    expect(await row()).toMatchObject({ state: 'saved', server_status: 'released' });
+    await app.send({ isSessionOver: true });
+    return row();
+  }
+
+  it('is received at once where the word was here before the answer that holds it', async () => {
+    const released = await releasedAt((receipt) => receipt + 1);
+    expect(released).toMatchObject({ state: 'received', hold_reason: null });
+  });
+
+  it('is held where the word is older: the server has lost it since, and holds it anew', async () => {
+    const held = await releasedAt((receipt) => receipt - 1);
+    expect(held).toMatchObject({ state: 'held', hold_reason: 'no_live_sign_in' });
+  });
+
   it('is not received by any other word', async () => {
     const { first, hear, row } = await withTwo({ isHeld: true });
     for (const [at, status] of ['returned', 'duplicate', 'withdrawn', 'cleared'].entries()) {
