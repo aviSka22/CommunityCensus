@@ -13,6 +13,7 @@ import {
   pressBack,
   running,
   signInOn,
+  take,
 } from '@/dev/whole-app';
 import { putMixed } from '@/services/entries/testing';
 import { FakeOwnEntries, type Registered } from '@/services/own-entries/testing';
@@ -50,10 +51,12 @@ const records = () => {
 };
 /** Until a run that was started is over, and all that is read after it. */
 const settle = () =>
-  act(async () => {
-    do await jest.advanceTimersByTimeAsync(20);
-    while (running.engine.status().isRunning);
-    await jest.advanceTimersByTimeAsync(100);
+  take(async () => {
+    await act(async () => {
+      do await jest.advanceTimersByTimeAsync(20);
+      while (running.engine.status().isRunning);
+      await jest.advanceTimersByTimeAsync(100);
+    });
   });
 let app: Awaited<ReturnType<typeof openApp>>;
 const path = () => app.getPathname();
@@ -72,10 +75,12 @@ const word = () => {
 /** A household that the form can be opened on again. It is saved as the member would do it. */
 async function saveOne(number: number) {
   const family = givenHousehold(number);
-  await act(async () => {
-    await fillForm(running.collection, running.places, family);
-    await running.collection.save();
-    await running.collection.close();
+  await take(async () => {
+    await act(async () => {
+      await fillForm(running.collection, running.places, family);
+      await running.collection.save();
+      await running.collection.close();
+    });
   });
   const [newest] = await records().listRecords();
   if (newest === undefined) throw new Error('Nothing was saved.');
@@ -96,18 +101,26 @@ beforeEach(async () => {
 });
 
 describe('My entries of a phone in use, without a network', () => {
-  /** The fixture `entries-mixed` of stage S18, with the newest of it saved today. */
-  async function openMixed(address = '/entries') {
-    const { phone, server } = await phoneAndServer();
+  /**
+   * The fixture `entries-mixed` of stage S18, with the newest of it saved today. It is made once,
+   * and each test opens the app on another phone that holds the same.
+   */
+  let inUse: Phone;
+  let ids: Awaited<ReturnType<typeof putMixed>>;
+  beforeAll(async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(NOW);
+    ({ phone: inUse } = await phoneAndServer());
     const time = { now: NOW - 9 * DAY_MS };
     const clock = { now: () => new Date(time.now) };
-    const { member, store } = await openStoreOn(phone.disk, ANNA, undefined, clock);
-    const ids = await putMixed({ member, store, later: (ms) => (time.now += ms) });
+    const { member, store } = await openStoreOn(inUse.disk, ANNA, undefined, clock);
+    ids = await putMixed({ member, store, later: (ms) => (time.now += ms) });
     await member.database.close();
-    app = await openApp(phone, address, server.keys);
+  });
+  async function openMixed(address = '/entries') {
+    app = await openApp(inUse.twin(), address);
     await connect(false);
     await settle();
-    return { phone, ids };
   }
   const OF = {
     draft: ['No name yet', 'Old'],
@@ -163,7 +176,7 @@ describe('My entries of a phone in use, without a network', () => {
   });
 
   it('opens what was trimmed as a summary: head, village, reference and that it is safe', async () => {
-    const { ids } = await openMixed();
+    await openMixed();
     await press('entry-2');
     await settle();
     expect(path()).toBe(`/record/${ids['trimmed 2']}`);
@@ -177,7 +190,7 @@ describe('My entries of a phone in use, without a network', () => {
   });
 
   it('opens a draft in the form, which leads back to the list', async () => {
-    const { ids } = await openMixed();
+    await openMixed();
     await press('chip-draft');
     await settle();
     await press('entry-2');

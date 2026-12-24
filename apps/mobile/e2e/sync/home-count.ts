@@ -17,7 +17,8 @@ export const save = (many: number): readonly Flow[] =>
     flow('../form/save', { COUNT: `${number + 1}` }),
   ]).flat();
 
-/** The third one has no card. */
-export const changeTheNewest = flow('change-saved', {
-  ...{ CODE: 'ration_card', PAGE: 'household', ANSWER: 'apl' },
-});
+/** The third one has no card. A member then goes back to Home from its page. */
+export const changeTheNewest: readonly Flow[] = [
+  flow('change-saved', { CODE: 'ration_card', PAGE: 'household', ANSWER: 'apl' }),
+  flow('back-home'),
+];

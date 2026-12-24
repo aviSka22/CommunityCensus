@@ -57,7 +57,7 @@ it('Home counts what the database holds, after three saves, a restart, a change 
   await run(...save(3), counts(3, 0));
   await played.stop();
   await run(counts(3, 0));
-  await run(changeTheNewest, counts(3, 0));
+  await run(...changeTheNewest, counts(3, 0));
   expect(await revisions()).toEqual([2, 1, 1]);
   expect(census.stored.size).toBe(0);
   phone.census = census;

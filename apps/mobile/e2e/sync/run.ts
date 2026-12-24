@@ -272,7 +272,7 @@ const homeCount: Check = async (run) => {
   run.entered = THREE;
   run.phone.end(run.appId);
   run.maestro([holds(THREE, 0), counts(THREE, 0)]);
-  run.maestro([changeTheNewest, counts(THREE, 0)]);
+  run.maestro([...changeTheNewest, counts(THREE, 0)]);
   await run.relay.open(AT_ONCE);
   run.phone.network(true);
   run.maestro([flow('sync-now')]);
