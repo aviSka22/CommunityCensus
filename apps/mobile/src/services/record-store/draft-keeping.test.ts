@@ -65,12 +65,16 @@ const OTHERS: Readonly<Record<string, Call>> = {
   openChangeDraft: (store, { saved }) => store.openChangeDraft(saved.recordId),
   discardChangeDraft: (store, { draftId }) =>
     expect(store.discardChangeDraft(draftId)).rejects.toMatchObject({ trouble: 'not_saved' }),
+  // It takes a change in which nothing was changed, and this is a form of its own.
+  eraseEmptyChange: (store, { draftId }) =>
+    expect(store.eraseEmptyChange(draftId)).resolves.toBe(false),
   getRecord: (store, { saved }) => store.getRecord(saved.recordId),
   listRecords: (store) => store.listRecords(),
   countWaiting: (store) => store.countWaiting(),
   countStuck: (store) => store.countStuck(),
   countByState: (store) => store.countByState(),
   readRevision: (store, { saved }) => store.readRevision(saved.recordId, 1),
+  readContent: (store, { saved }) => store.readContent(saved.recordId),
   verifyAllHashes: (store) => store.verifyAllHashes(),
   readStatus: (store) => store.readStatus(['ref_counter']),
   writeStatus: (store) => store.writeStatus({ update_told: 'required:9' }),

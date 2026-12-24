@@ -23,6 +23,14 @@ export interface ListedRecord extends Marks {
   readonly firstSavedAt: string;
 }
 
+/** One saved household by itself. */
+export interface OneRecord extends ListedRecord {
+  /** Of its newest revision. */
+  readonly lastSavedAt: string;
+  /** A change of it is open, so it is not sent until that is saved or given up (S16). */
+  readonly isOpen: boolean;
+}
+
 /** Where a page of a list ends. Two households can be of one second, so the ID counts too. */
 export interface Cursor {
   readonly at: string;
@@ -58,6 +66,10 @@ export interface EntryQueries {
     after: Cursor | null,
     most: number,
   ): Promise<readonly ListedRecord[]>;
+  /** Null where the file has no saved household with this ID. */
+  get(id: string): Promise<OneRecord | null>;
+  /** Those of these households that are saved in this file. */
+  whichAreHere(ids: readonly string[]): Promise<ReadonlySet<string>>;
   /** The oldest first, as they are sent. */
   listWaiting(): Promise<readonly WaitingRecord[]>;
   oldestWaitingAt(): Promise<string | null>;
@@ -145,6 +157,23 @@ export function createEntryQueries({
         most,
       );
       return rows.map(listed);
+    },
+
+    async get(id) {
+      const [row] = await database.all<
+        ListedRow & { readonly last_saved_at: string; readonly is_open: 0 | 1 }
+      >(`SELECT ${LISTED}, last_saved_at, ${IS_OPEN} AS is_open FROM record WHERE id = ?`, id);
+      if (row === undefined) return null;
+      return { ...listed(row), lastSavedAt: row.last_saved_at, isOpen: row.is_open === 1 };
+    },
+
+    async whichAreHere(ids) {
+      if (ids.length === 0) return new Set();
+      const rows = await database.all<{ id: string }>(
+        `SELECT id FROM record WHERE id IN (${ids.map(() => '?').join(', ')})`,
+        ...ids,
+      );
+      return new Set(rows.map(({ id }) => id));
     },
 
     async listWaiting() {

@@ -1,8 +1,8 @@
 import type { Transaction } from '@/storage/database';
 import type { Sha256 } from '@/storage/ports';
 
+import { contentOf } from './content';
 import { addDraft, atBeginningOf, draftIn } from './draft-rows';
-import { hashOf } from './hash';
 import type { InFlight } from './in-flight';
 import type { StoreTools } from './tools';
 import { RecordStoreError } from './trouble';
@@ -56,13 +56,6 @@ export function createChanging(
   inFlight: InFlight,
   sha256: Sha256,
 ): Changing {
-  /** The one time that the bytes of a household are read for its answers. They never change. */
-  async function contentOf({ bytes, hash }: NewestRevision): Promise<RecordContent> {
-    // A change of what the storage has spoilt would be sent as if the family had said it.
-    if ((await hashOf(sha256, bytes)) !== hash) throw new RecordStoreError('storage_failed');
-    return JSON.parse(new TextDecoder().decode(bytes)) as RecordContent;
-  }
-
   /** The sender takes its households in the same turns, so that no change opens on its way. */
   async function openIn(transaction: Transaction, recordId: string): Promise<Draft> {
     const [newest] = await transaction.all<NewestRevision>(
@@ -78,7 +71,7 @@ export function createChanging(
     if ((await draftIn(transaction, recordId)) !== null) {
       throw new RecordStoreError('already_open');
     }
-    const said = await contentOf(newest);
+    const said = await contentOf(sha256, newest);
     const at = now();
     const draft: Draft = {
       recordId,

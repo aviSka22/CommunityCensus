@@ -50,7 +50,7 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
   return {
     memberId,
     ...createDrafts(tools, random),
-    ...createErasing(tools),
+    ...createErasing(tools, sha256),
     ...createSaving(tools, parts),
     ...createChanging(tools, inFlight, sha256),
     ...createRecords(database, sha256),

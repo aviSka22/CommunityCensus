@@ -3,7 +3,8 @@ import { countWaiting } from '@/storage/member-files';
 import type { Sha256 } from '@/storage/ports';
 import { verifyHashes } from '@/storage/verify-hashes';
 
-import type { Revision, SavedRecord } from './types';
+import { contentOf } from './content';
+import type { RecordContent, Revision, SavedRecord } from './types';
 
 /** What is read of the households that are saved. Nothing here writes. */
 export interface Records {
@@ -16,6 +17,8 @@ export interface Records {
   countStuck(): Promise<number>;
   countByState(): Promise<Readonly<Record<SavedRecord['state'], number>>>;
   readRevision(recordId: string, rev: number): Promise<Revision | null>;
+  /** What its newest revision says. Null where the phone holds none of it any more (S17). */
+  readContent(recordId: string): Promise<RecordContent | null>;
   verifyAllHashes(): ReturnType<typeof verifyHashes>;
 }
 
@@ -53,6 +56,13 @@ export const createRecords = (database: Database, sha256: Sha256): Records => ({
       rev,
     );
     return row ?? null;
+  },
+  async readContent(recordId) {
+    const [newest] = await database.all<Revision>(
+      `${REVISIONS} WHERE record_id = ? ORDER BY rev DESC LIMIT 1`,
+      recordId,
+    );
+    return newest === undefined ? null : contentOf(sha256, newest);
   },
   verifyAllHashes: () => verifyHashes(database, sha256),
 });
