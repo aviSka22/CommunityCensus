@@ -130,6 +130,7 @@ Every stage that adds or changes a screen must show, as [A] criteria: all five s
 
 - Each state that applies to the screen (loading, empty, error, offline, too-old version) is captured at least in Kannada, Light, Extra large. The offline state is also captured at 320 by 568 at 200 percent. A page entry that is there for such a state, as the one for a Save that failed, has it in every cell, and the session looks at it in that state.
 - The probe's three counts are 0 on every page: texts clipped, targets under 48 by 48, and words broken across lines.
+- A name may end its line after a hyphen, a dash or a slash between two letters. `AppText` draws a space without a width there, because a phone ends no line at a hyphen from Android 8 on. What is kept, searched and read aloud is the name itself.
 - Leaders' screens are also captured at 320 by 568, Extra large, Kannada. The small profile is an Android 7 (API 24) image with 2 GB of memory.
 - The gallery, the form, and the screens of S13 (the notice, a family that declines, the unfinished households, Home after it) are captured at 320 by 568 and at 800 by 1280, Extra large, in both languages.
 - A change to `kn.json`, or to any file in `data/reference/forms/`, runs the matrix (S11's Form preview for a form file).
