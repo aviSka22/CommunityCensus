@@ -22,6 +22,9 @@ const pass = (milliseconds: number) => act(() => jest.advanceTimersByTimeAsync(m
 const settle = () => pass(20);
 const sheet = () => within(screen.getByTestId('risky-action'));
 const taken = () => screen.queryByTestId(/^probe-taken-/);
+/** Also behind another page: on a phone a sheet that is left open lies above every page. */
+const isSheetOpen = () =>
+  screen.queryByTestId('risky-action', { includeHiddenElements: true }) !== null;
 
 /**
  * Anna's phone, whose secret the server holds since she has signed in there, at the page that tries
@@ -86,7 +89,7 @@ it('asks the phone to be unlocked, and only then sends the action with a proof',
   await settle();
   expect(server.done).toEqual(['{"reason":"test"}']);
   expect(taken()).toHaveTextContent('The server has taken the confirmation.');
-  expect(screen.queryByTestId('risky-action')).toBeNull();
+  expect(isSheetOpen()).toBe(false);
   expect(tells).toContain('probe taken');
 });
 
@@ -146,7 +149,7 @@ it('says in the sheet what helps after ten wrong tries, and leads there', async 
     /^The PIN was wrong ten times\./,
   );
   await press('confirm-with-code');
-  expect(screen.queryByTestId('risky-action')).toBeNull();
+  expect(isSheetOpen()).toBe(false);
   expect(screen.getByTestId('mobile')).toBeOnTheScreen();
   expect(server.requests).toHaveLength(asked);
 });
@@ -158,6 +161,7 @@ it('leads to Set PIN where there is neither a screen lock nor a PIN', async () =
   await press('confirm-set_pin');
   await settle();
   expect(screen.getByTestId('set-pin')).toBeOnTheScreen();
+  expect(isSheetOpen()).toBe(false);
   expect(server.done).toEqual([]);
 });
 
@@ -194,6 +198,7 @@ it('first asks for a sign-in with a code where the time to register was over', a
   expect(phone.ownLock.asked).toEqual([]);
   await press('confirm-sign_in');
   expect(screen.getByTestId('mobile')).toBeOnTheScreen();
+  expect(isSheetOpen()).toBe(false);
   server.signIn('anna', 'cca_anna_3');
   phone.replies = [sentCode, signedIn('anna', { access_token: 'cca_anna_3' })];
   await press('send-code');
