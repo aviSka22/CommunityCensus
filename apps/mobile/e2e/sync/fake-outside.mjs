@@ -42,8 +42,18 @@ async function whileFull() {
 /** All that stands in the file of who is signed in. */
 const content = () => Object.fromEntries(Object.keys(NOTHING).map((name) => [name, phone()[name]]));
 
+/** Two thousand bytes for each household with its details, and a hundred for a summary. */
+function sizeOfFile() {
+  const { saved, received, held, secured, trimmed } = phone();
+  const whole = saved.length + received.length + held.length + Object.keys(secured).length;
+  return (
+    (whole + (fault === 'leaves the details' ? trimmed.length : 0)) * 2000 + trimmed.length * 100
+  );
+}
+
 /** What is done to the members' files in one command. */
 function toFiles(command) {
+  if (command.includes('wc -c')) return `${sizeOfFile()}\n`;
   if (command.includes('md5sum')) {
     const sum = createHash('md5').update(JSON.stringify(content())).digest('hex');
     return `${sum}  member-${phone().member}.db\n`;

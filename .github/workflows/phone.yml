@@ -234,7 +234,7 @@ jobs:
             'adb install -r out/android/preview-emulator.apk'
             'adb reverse tcp:8443 tcp:8443'
             'tools/phone/sign-in org.example.communitycensus.preview out/server out/android/maestro'
-            'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync storage-full-on-receipt migration-failure clock-jump newer-schema kill-during-request kill-during-receipt-write shared-phone'
+            'tools/phone/sync-flows org.example.communitycensus.preview out/server out/android/sync storage-full-on-receipt migration-failure clock-jump newer-schema migration-with-200 secure-and-trim kill-during-request kill-during-receipt-write shared-phone'
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

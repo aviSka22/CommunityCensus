@@ -12,6 +12,10 @@
 #   tools/phone/job-server places out/server …    tools/load-places/load on its database
 #   tools/phone/job-server ask out/server         answers what the server holds, one question a line
 #                                                 (tools/fault-injection/compare says which)
+#   tools/phone/job-server secured out/server 57  phones hear that all up to this entry of the ledger
+#                                                 is in a copy off the site, which there is not
+#   tools/phone/job-server ahead out/server 7     at a check-in phones hear a clock that is so many
+#                                                 days ahead, until 0 puts it right
 #   tools/phone/job-server said out/server        after a failure: the end of the server's own log
 #   tools/phone/job-server stop out/server
 #
@@ -22,7 +26,8 @@
 # phone and the server, and the road takes the port that the app knows.
 # Everything else in the folder is made anew for the job and is worth nothing after it.
 set -euo pipefail
-command="${1:?usage: tools/phone/job-server authority|start|code|forms|places|ask|said|stop <folder>}"
+usage="usage: tools/phone/job-server authority|start|code|forms|places|ask|secured|ahead|said|stop"
+command="${1:?$usage <folder>}"
 folder="$(mkdir -p "${2:?a folder}" && cd "$2" && pwd)"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly command folder root port="${JOB_SERVER_PORT:-8443}"
@@ -120,8 +125,10 @@ start() {
   if ask --insecure; then fail "something else answers on port $port"; fi
   umask 077
   "$root/tools/dev/db-prepare" --fresh "communitycensus_phone_$port" >"$folder/settings"
-  printf 'API_PORT=%s\nTLS_KEY_FILE=%s\nTLS_CERT_FILE=%s\nOPERATOR_ID=phone-job\n' \
-    "$port" "$folder/keys/key.pem" "$folder/certificate.pem" >>"$folder/settings"
+  # The last two are for "secured" and "ahead" (S17). Live refuses to start with either.
+  printf 'API_PORT=%s\nTLS_KEY_FILE=%s\nTLS_CERT_FILE=%s\nOPERATOR_ID=phone-job\n%s\n%s\n' \
+    "$port" "$folder/keys/key.pem" "$folder/certificate.pem" \
+    SECURED_STANDIN_ENABLED=true FAULT_SWITCHES_ENABLED=true >>"$folder/settings"
   # In the place of the key that db-prepare made: the app was built with this one's public half.
   printf 'RECEIPT_SIGNING_KEY=%s\n' "$(<"$folder/receipt.key")" >>"$folder/settings"
 
@@ -161,6 +168,16 @@ answer_questions() {
     exec uv run --locked --quiet --project "$root/server" python compare
 }
 
+# The one switch of a test server that a flow asks for (server/app/modules/sync/faults.py). It is for
+# more check-ins than any flow makes.
+set_ahead() {
+  local on='{"name": "server_time_offset_days", "count": 1000, "days": '"$1"'}'
+  [[ "$1" != 0 ]] || on=
+  curl --silent --show-error --fail --noproxy '*' --cacert "$folder/authority.pem" \
+    --request PUT --header 'Content-Type: application/json' --data "{\"switches\": [$on]}" \
+    "https://localhost:$port/v1/test/faults"
+}
+
 # Also after it was stopped. Its lines hold routes, codes, IDs and times, and no word of a request.
 # Six digits that stand alone are left out all the same, as they are everywhere in a job's log.
 said() {
@@ -190,6 +207,8 @@ case "$command" in
   forms) with_settings "$root/tools/ops/forms" "${@:3}" ;;
   places) with_settings "$root/tools/load-places/load" "${@:3}" ;;
   ask) answer_questions ;;
+  secured) with_settings "$root/tools/ops/standin-marker" --up-to "${3:?which entry}" ;;
+  ahead) set_ahead "${3:?how many days}" ;;
   said) said ;;
   stop) stop ;;
   *) fail "unknown command $command" ;;

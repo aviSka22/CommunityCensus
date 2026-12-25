@@ -1,5 +1,7 @@
-"""The certificate of a job's server, and what its log says after a flow has failed."""
+"""The certificate of a job's server, the clock that phones hear, and what its log says after a flow
+has failed."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -42,6 +44,28 @@ def test_only_a_date_that_is_years_off_makes_the_certificate_look_wrong(
         "receipt-public.json",
         "receipt.key",
     ]
+
+
+@pytest.mark.parametrize(
+    ("days", "switches"),
+    [("7", [{"name": "server_time_offset_days", "count": 1000, "days": 7}]), ("0", [])],
+)
+def test_the_clock_that_phones_hear_is_one_switch_of_the_server(
+    days: str, switches: list[object], tmp_path: Path
+) -> None:
+    """For the flow `secure-and-trim`, in which seven days go by (S17)."""
+    curl = tmp_path / "curl"
+    curl.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >{tmp_path}/asked\n', "utf-8")
+    curl.chmod(0o755)
+    path = f"{tmp_path}:{os.environ['PATH']}"
+    subprocess.run(
+        [HERE / "job-server", "ahead", tmp_path / "server", days],
+        env={**os.environ, "PATH": path, "JOB_SERVER_PORT": "8444"},
+        check=True,
+    )
+    asked = (tmp_path / "asked").read_text("utf-8").splitlines()
+    assert asked[-1] == "https://localhost:8444/v1/test/faults"
+    assert json.loads(asked[asked.index("--data") + 1]) == {"switches": switches}
 
 
 def said(folder: Path) -> list[str]:

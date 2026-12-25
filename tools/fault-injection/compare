@@ -71,6 +71,7 @@ _CHANGES = {
 _NEWEST_FORM = text("SELECT definition_text FROM form_version ORDER BY version_no DESC LIMIT 1")
 # As the server does it for every record that it stores.
 _HOLD_LEDGER = text("SELECT 1 FROM ledger_head WHERE id = 1 FOR UPDATE")
+_LAST_ENTRY = text("SELECT last_no FROM ledger_head WHERE id = 1")
 _STORED_SO_FAR = text("SELECT count(*) FROM submission WHERE device_id = :device_id")
 _LONGEST_WAIT_SECONDS = 10
 # A record that the server took twice would stand twice in one of the last three. What the register
@@ -279,16 +280,17 @@ def verify(engine: Engine) -> Json:
 def whole(engine: Engine) -> Json:
     """How many records the server holds, and what is wrong with any of them: one that stands
     twice, a receipt that is not over its bytes or that this server did not sign, or a ledger that
-    was changed. The phone's side of it is not looked at."""
+    was changed. The phone's side of it is not looked at. And the number of its last entry."""
     with transaction(engine) as db:
         rows = db.execute(_STORED, _OF_ALL_PHONES).all()
+        last = db.execute(_LAST_ENTRY).scalar_one()
         broken_at, wrong = verify_chain(db), verify_submissions(db)
     problems = [f"{row.record_id} {problem}" for row in rows for problem in _wrong_with(row)]
     problems += [f"ledger number {number} does not hold its submission" for number in wrong]
     if broken_at is not None:
         problems.append(f"the ledger is broken at number {broken_at}")
     held = sum(row.answer == "held" for row in rows)
-    return {"stored": len(rows), "held": held, "problems": problems}
+    return {"stored": len(rows), "held": held, "problems": problems, "last": last}
 
 
 def _wrong_with(row: Row[Any]) -> list[str]:

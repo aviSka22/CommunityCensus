@@ -8,9 +8,10 @@
 #   tools/phone/sync-flows org.example.communitycensus.preview out/server out/ios/sync --iphone 'iPhone 17'
 #
 # Those of S16 run where they are named: storage-full-on-receipt, migration-failure, clock-jump,
-# newer-schema, kill-during-request, kill-during-receipt-write and shared-phone. The clock and the
-# files of the app need an emulator that has "su" ("google_apis", not "playstore"). The
-# iPhone simulator takes the end to end and the two kills of S16.
+# newer-schema, kill-during-request, kill-during-receipt-write and shared-phone. So do those of S17:
+# migration-with-200 and secure-and-trim. The clock and the files of the app need an emulator that
+# has "su" ("google_apis", not "playstore"). The iPhone simulator takes the end to end and the two
+# kills of S16.
 #
 # The app was built to trust the authority of out/server (tools/phone/job-server). The server
 # starts anew for these flows, on a port of its own: the port that the app knows is the driver's.
