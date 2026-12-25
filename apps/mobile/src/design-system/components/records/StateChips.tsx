@@ -55,8 +55,10 @@ export function StateChips({ counts, chosen, onChoose, testID }: StateChipsProps
           >
             <View style={styles.inside}>
               <Icon name={icon} tone={isChosen ? 'background' : tone} />
-              <AppText words={words} tone={front} />
-              <AppText words={count} role="labelStrong" tone={front} />
+              <View style={styles.words}>
+                <AppText words={words} tone={front} />
+                <AppText words={count} role="labelStrong" tone={front} />
+              </View>
               {/* Not by the colour alone: a tap takes it off again. */}
               {isChosen ? <Icon name="close" tone="background" /> : null}
             </View>
@@ -79,4 +81,6 @@ const styles = StyleSheet.create({
     borderRadius: shape.radius,
   },
   inside: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // At 200 percent the longest word fills a small phone. The number goes under it then.
+  words: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm },
 });

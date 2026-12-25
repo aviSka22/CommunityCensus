@@ -477,6 +477,14 @@ describe('the states that a list is narrowed to', () => {
     expect(chose.mock.calls.slice(1)).toEqual([[null], ['draft']]);
   });
 
+  it('let the number go under the word, where a small phone has no room for both', async () => {
+    await draw(null);
+    for (const chip of chips()) {
+      const beside = within(chip).getByText(/^[\d,]+$/).parent;
+      expect(beside).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1 });
+    }
+  });
+
   it('stand under each other at 200 percent, and beside each other at every size of the app', async () => {
     await renderIn(
       { textSize: 'extraLarge' },
