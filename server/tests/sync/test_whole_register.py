@@ -63,7 +63,7 @@ def signed_for(receipt: dict[str, Any], epoch: int) -> dict[str, Any]:
 
 
 def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
-    assert whole(sync_world) == {"stored": 0, "held": 0, "problems": []}
+    assert whole(sync_world) == {"stored": 0, "held": 0, "last": 0, "problems": []}
     one, other = sync_world.senders[:2]
     records = one.records(3)
     one.answers(*records)
@@ -71,7 +71,7 @@ def test_the_whole_register_is_counted_and_right(sync_world: SyncWorld) -> None:
     other.answers(*other.records(2))
     nowhere = {"location": {"reason": "no_reading"}, "flags": ["location_missing", "head_under_18"]}
     other.answers(other.record(2, **nowhere), other.record(3, format=2))
-    assert whole(sync_world) == {"stored": 7, "held": 1, "problems": []}
+    assert whole(sync_world) == {"stored": 7, "held": 1, "last": 7, "problems": []}
 
 
 @pytest.mark.parametrize(
@@ -273,7 +273,8 @@ def test_a_household_is_counted_whatever_was_said_about_the_visit(sync_world: Sy
     sender = sync_world.senders[0]
     records = [sender.record(number, **said) for number, said in enumerate(STRANGE_VISITS)]
     assert {answer["answer"] for answer in sender.answers(*records)} == {"received"}
-    assert whole(sync_world) == {"stored": len(records), "held": 0, "problems": []}
+    n = len(records)
+    assert whole(sync_world) == {"stored": n, "held": 0, "last": n, "problems": []}
 
 
 def test_a_held_household_is_compared_as_well(sync_world: SyncWorld) -> None:
@@ -281,7 +282,7 @@ def test_a_held_household_is_compared_as_well(sync_world: SyncWorld) -> None:
     sender = sync_world.senders[0]
     (answer,) = sender.answers(sender.record(0), headers=sender.alone)
     assert (answer["answer"], answer["reason"]) == ("held", "no_live_sign_in")
-    assert whole(sync_world) == {"stored": 1, "held": 1, "problems": []}
+    assert whole(sync_world) == {"stored": 1, "held": 1, "last": 1, "problems": []}
     sync_world.as_admin("UPDATE household SET location_accuracy = location_accuracy + 1")
     (problem,) = whole(sync_world)["problems"]
     assert problem.endswith("has another location_accuracy in the register than in its bytes")

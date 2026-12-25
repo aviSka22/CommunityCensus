@@ -128,6 +128,19 @@ def test_a_report_that_is_not_there_does_not_pass(tmp_path: Path) -> None:
     ]
 
 
+def test_the_parts_of_the_app_are_read_together_and_one_that_is_gone_is_missed(
+    tmp_path: Path,
+) -> None:
+    kept, gone = "src/a.test.ts::is kept", "src/b.test.ts::is gone"
+    rows = [{"case": "A case", "app": [kept, gone]}]
+    for part, test in ((1, kept), (2, gone)):
+        write_reports(tmp_path, {("app", test): True})
+        (tmp_path / "app.json").rename(tmp_path / f"app-{part}.json")
+    assert list(problems_of_tests(rows, tmp_path)) == []
+    (tmp_path / "app-2.json").unlink()
+    assert list(problems_of_tests(rows, tmp_path)) == [f"A case: app {gone}: no such test has run"]
+
+
 def test_the_list_as_it_is_passes_where_all_have_passed(tmp_path: Path) -> None:
     """And with any one of its tests failing it does not."""
     named = [(suite, name) for row in ROWS for suite in PASSED for name in row.get(suite) or []]

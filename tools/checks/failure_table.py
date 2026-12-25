@@ -63,11 +63,12 @@ def _of_app(report: Path) -> Results:
     ]
 
 
-# Where a test can stand: the report that says how it went, and who reads that.
+# Where a test can stand: the report that says how it went, and who reads that. The app's tests run
+# in parts, each with a report of its own. A part that is gone is a test that has not run.
 SUITES: Mapping[str, tuple[str, Callable[[Path], Results]]] = {
     "run": ("run.json", _of_run),
     "server": ("server.xml", _of_server),
-    "app": ("app.json", _of_app),
+    "app": ("app*.json", _of_app),
 }
 
 
@@ -99,8 +100,9 @@ def problems_of_rows(rows: list[Row], plan: str, stages: set[str]) -> Iterator[s
 def problems_of_tests(rows: list[Row], reports: Path) -> Iterator[str]:
     """Which of the tests that the list names did not run, or did not pass."""
     results = {
-        suite: read(reports / name) if (reports / name).is_file() else None
+        suite: [result for file in sorted(files) for result in read(file)] if files else None
         for suite, (name, read) in SUITES.items()
+        for files in [list(reports.glob(name))]
     }
     for row in rows:
         for suite, tests in results.items():

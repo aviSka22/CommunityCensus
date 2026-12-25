@@ -343,12 +343,6 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npm test -- --json --outputFile "$RUNNER_TEMP/app.json"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: results-app
-          path: ${{ runner.temp }}/app.json
-          retention-days: 1
       - name: No test route in a production bundle
         run: ../../tools/phone/production-bundle
       - name: Contrast of every pair of colours
@@ -365,10 +359,51 @@ jobs:
         with:
           started: ${{ env.STARTED }}
 
+  # All tests of the app, in three parts beside one another. In one they took 15 of the 20 minutes
+  # that they may take (S17). Jest shares the files out, and each stands in exactly one part.
+  mobile-tests:
+    needs: repo-checks
+    if: needs.repo-checks.outputs.code == 'true'
+    strategy:
+      fail-fast: false # what is red in one part says nothing about the others
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+        working-directory: .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # No commit has the file of the places that the app carries.
+      - run: ../../tools/load-places/build-bundle
+      - run: npm test -- --shard "$PART/3" --json --outputFile "$RUNNER_TEMP/app-$PART.json"
+        env:
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-app-${{ matrix.part }}
+          path: ${{ runner.temp }}/app-${{ matrix.part }}.json
+          retention-days: 1
+      - if: always()
+        uses: ./.github/actions/minutes
+        with:
+          started: ${{ env.STARTED }}
+
   # Whatever the plan says can go wrong has a test that passed in this very run, or a stage that
   # will bring one (S16).
   failure-table:
-    needs: [server, sync-faults, mobile]
+    needs: [server, sync-faults, mobile-tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -385,7 +420,7 @@ jobs:
           cache-dependency-glob: server/uv.lock
       - name: What the tests of this run said
         run: |
-          for suite in server run app; do
+          for suite in server run app-1 app-2 app-3; do
             gh run download "$GITHUB_RUN_ID" --name "results-$suite" --dir out/results
           done
       - run: tools/checks/failure-table out/results
