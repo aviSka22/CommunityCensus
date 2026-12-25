@@ -19,11 +19,12 @@ from tests.db.conftest import Logins
 
 APPEND_ONLY = (
     "submission", "ledger_entry", "audit_event", "audit_checkpoint", "backup_run", "receipt_log",
-    "household_version", "person_version", "already_counted_check",
+    "household_version", "person_version", "already_counted_check", "phone_event",
+    "secured_marker", "resend_instruction", "reconciliation_run", "household_release",
 )  # fmt: skip
 MAY_UPDATE = {
     "ledger_head", "household", "person", "member", "device", "session", "idempotency_key",
-    "config", "job", "job_schedule",
+    "config", "job", "job_schedule", "device_report",
 }  # fmt: skip
 # Of these rows only the columns named here ever change.
 MAY_UPDATE_SOME_COLUMNS = {
@@ -54,6 +55,11 @@ A_COLUMN = {
     "household_version": "data",
     "person_version": "data",
     "already_counted_check": "counted",
+    "phone_event": "detail",
+    "secured_marker": "signature",
+    "resend_instruction": "floor",
+    "reconciliation_run": "result",
+    "household_release": "reason_code",
 }
 APPEND_ONLY_REFUSED = "CC001"
 LEDGER_HEAD_REFUSED = "CC002"
@@ -92,6 +98,28 @@ _RECEIPT_AND_HISTORY = text("""
     FROM sent
 """)
 
+_CHECK_INS_AND_RELEASES = text("""
+    WITH sent AS (
+        SELECT record_id, member_id, device_id, ledger_no FROM submission WHERE ledger_no = 1
+    ), told AS (
+        INSERT INTO phone_event (id, member_id, device_id, received_at, kind, detail)
+        SELECT record_id, member_id, device_id, now(), 'failed_receipts', '{"count": 1}' FROM sent
+    ), secured AS (
+        INSERT INTO secured_marker
+            (ledger_epoch, secured_up_to, source, published_at, key_id, signature)
+        VALUES (1, 1, 'standin', now(), repeat('0', 16), 'none')
+    ), restored AS (
+        INSERT INTO resend_instruction
+            (ledger_epoch, floor, issued_at, reason_code, key_id, signature)
+        VALUES (2, 1, now(), 'restore', repeat('0', 16), 'none')
+    ), compared AS (
+        INSERT INTO reconciliation_run (started_at, finished_at, result, ledger_epoch, head_no)
+        VALUES (now(), now(), 'failed', 1, 1)
+    )
+    INSERT INTO household_release (id, household_id, reason_code, released_at, ledger_no)
+    SELECT record_id, record_id, 'signed_in_again', now(), ledger_no FROM sent
+""")
+
 
 @pytest.fixture
 def stored(engine: Engine) -> None:
@@ -114,6 +142,7 @@ def stored(engine: Engine) -> None:
                 SELECT gen_random_uuid(), member_id, id, now(), repeat('0', 64), false FROM device
             """)
         )
+        db.execute(_CHECK_INS_AND_RELEASES)
 
 
 def refusal(connection: psycopg.Connection, statement: str) -> str | None:
@@ -142,7 +171,7 @@ def test_every_table_is_listed_here(two_logins: Logins) -> None:
         ORDER BY 1
     """).fetchall()
     assert [name for (name,) in found] == sorted([*TABLES, "alembic_version"])
-    assert len(TABLES) == 28
+    assert len(TABLES) == 34
 
 
 @pytest.mark.usefixtures("stored")

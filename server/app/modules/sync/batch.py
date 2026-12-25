@@ -55,10 +55,22 @@ _SAME_RECORD = "submission_record_id_key"
 _IN_THE_WAY = (psycopg.errors.LockNotAvailable, psycopg.errors.DeadlockDetected)
 
 _LOCK_WAIT = text("SELECT set_config('lock_timeout', :milliseconds, true)")
+# ``epoch_again``: the epoch in which its receipt has to be signed again. That is so after a later
+# copy was restored that followed an earlier one: the ledger holds the entry, and the floor of the
+# earlier restore lies below it, so no phone believes the stored receipt any more.
 _FIND = text("""
     SELECT record_id, rev, payload_hash, ledger_no, ledger_epoch, server_time, key_id, signature,
-        answer, hold_reason, member_id, device_id
-    FROM receipt_log WHERE record_id = :record_id
+        answer, hold_reason, member_id, device_id,
+        (SELECT epoch FROM ledger_head WHERE EXISTS (
+             SELECT FROM resend_instruction i
+             WHERE i.ledger_epoch > r.ledger_epoch AND i.floor < r.ledger_no
+         ) AND EXISTS (
+             SELECT FROM ledger_entry e JOIN submission s USING (ledger_no)
+             WHERE e.ledger_no = r.ledger_no AND e.event_type = 'submission.received'
+                 AND (e.subject_id, e.content_hash) = (r.record_id, r.payload_hash)
+                 AND (s.record_id, s.payload_hash) = (r.record_id, r.payload_hash)
+         )) AS epoch_again
+    FROM receipt_log r WHERE record_id = :record_id
 """)
 _ADD_SUBMISSION = text("""
     INSERT INTO submission
@@ -236,18 +248,27 @@ class BatchHandler:
         return Answer(
             record_id=item.record_id,
             answer="already_held",
-            receipt=Receipt(
-                record_id=found.record_id,
-                rev=found.rev,
-                payload_hash=found.payload_hash,
-                ledger_no=found.ledger_no,
-                ledger_epoch=found.ledger_epoch,
-                server_time=found.server_time,
-                key_id=found.key_id,
-                signature=found.signature,
-            ),
+            receipt=self._receipt_of(found),
             original_answer=found.answer if is_theirs else None,
             hold_reason=found.hold_reason if is_theirs else None,
+        )
+
+    def _receipt_of(self, found: Row[Any]) -> Receipt:
+        """The stored one as it stands, or one of the same entry that a phone can believe again.
+
+        The second is worked out each time and kept nowhere.
+        """
+        said = {
+            name: getattr(found, name)
+            for name in ("record_id", "rev", "payload_hash", "ledger_no", "server_time")
+        }
+        if found.epoch_again is not None:
+            return self.signer.receipt(**said, ledger_epoch=found.epoch_again)
+        return Receipt(
+            **said,
+            ledger_epoch=found.ledger_epoch,
+            key_id=found.key_id,
+            signature=found.signature,
         )
 
     def _stranger(self, named: Parsed | Named) -> str | None:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On a running phone, after the flows of signing in (tools/phone/entry-flows): a village that was
-# added, one with another name and one that was retired reach the phone when the app is opened once,
-# with no new app. A household that was begun in the retired one still shows it (S14: place-update).
+# added, one with another name and one that was retired reach the phone with one check-in, and with
+# no new app (S14: place-update, S17). A household that was begun in the retired one still shows it.
 #
 #   tools/phone/place-update-flow org.example.communitycensus.preview out/server out/android/maestro
 #
@@ -28,4 +28,4 @@ rm -rf "$next"
 "${JOB_SERVER:-$root/tools/phone/job-server}" places "$server" synthetic-1 --folder "$next"
 flow places/held.yaml "VERSION=$(<"$next/VERSION")"
 flow places/changed.yaml
-echo "place-update: a new, a renamed and a retired village came with one opening of the app" >&2
+echo "place-update: a new, a renamed and a retired village came with one check-in" >&2

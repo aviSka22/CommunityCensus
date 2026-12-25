@@ -23,6 +23,8 @@ class Key:
     most: int = 0
     # The row of job_schedule whose interval this number is.
     schedule: str | None = None
+    # The command that takes it back, where the server sets it itself and nobody may by hand.
+    taken_back_by: str | None = None
 
     @property
     def value_type(self) -> ValueType:
@@ -80,6 +82,18 @@ _KEYS = (
     # A question of the last seven days is still answered again.
     Key("already_counted_daily_limit", default=40, least=0, most=1000),
     Key("location_try_seconds", default=60, least=1, most=600),
+    # The check-in: S17. A phone names at most 500 due records unless it was told more, and keeps
+    # each of them 7 days, so these two may be raised and never lowered.
+    Key("app.android.min_collect_build", default=0, least=0, most=99_999_999),
+    Key("app.ios.min_collect_build", default=0, least=0, most=99_999_999),
+    Key("app.android.min_collect_now", default=False),
+    Key("app.ios.min_collect_now", default=False),
+    Key("checkin.status_page", default=200, least=1, most=1000),
+    Key("checkin.trim_days", default=7, least=7, most=365),
+    Key("checkin.trim_cap", default=500, least=500, most=2000),
+    # Set when the ledger turns out to have lost entries, and read from the table itself. Taken
+    # back by hand, it would let phones trim on a marker whose numbers stand for other records.
+    Key("markers_paused", default=False, taken_back_by="ops/sync/raise-epoch"),
 )
 
 KEYS: Mapping[str, Key] = MappingProxyType({key.name: key for key in _KEYS})

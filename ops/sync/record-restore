@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# After the server's database was restored from a nightly copy: write down where its ledger ends.
+# The manifest of the copy says it, so that nobody has to type it.
+#
+#   sudo ops/sync/record-restore --manifest <key>
+#
+# The API and the worker are stopped, and stay so until the epoch is raised: the run that this
+# prints is what ops/sync/raise-epoch asks for. The key is the one that `ops backup nightly-copy`
+# printed, or stands beside the copy in the off-site store. From the environment: as for
+# ops/compose/one-off.
+set -euo pipefail
+exec "$(dirname "${BASH_SOURCE[0]}")/../compose/one-off" --while-stopped ops sync record-restore "$@"

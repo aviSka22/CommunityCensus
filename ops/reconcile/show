@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# What the last comparison found, as JSON: numbers, codes and IDs only.
+#
+#   sudo ops/reconcile/show
+#
+# From the environment: as for ops/compose/one-off.
+set -euo pipefail
+exec "$(dirname "${BASH_SOURCE[0]}")/../compose/one-off" ops reconcile show

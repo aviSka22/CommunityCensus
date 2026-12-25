@@ -1,6 +1,7 @@
 """The only code that writes ``household``, ``person`` and their versions."""
 
 import json
+from collections.abc import Sequence
 from dataclasses import fields
 
 import psycopg
@@ -9,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from app.modules.ledger import LedgerEntry
 from app.modules.sync.format1 import UnreadableRecord
 from app.modules.sync.projector.rows import RECEIVED, HouseholdRow, PersonRow, Projection, as_data
 
@@ -45,6 +47,30 @@ _WRITE = text(
     .as_string()
 )
 
+# The columns that a release changes stand here twice, in the row and in the data of its version.
+_LET_IN = text("""
+    WITH event AS (
+        SELECT * FROM unnest(
+            CAST(:household_ids AS uuid[]), CAST(:ledger_nos AS bigint[]),
+            CAST(:times AS timestamptz[])
+        ) AS event (household_id, ledger_no, at)
+    ), changed AS (
+        UPDATE household
+        SET status = 'active', hold_reason = NULL, version = household.version + 1,
+            ledger_no = event.ledger_no
+        FROM event WHERE household.id = event.household_id
+        RETURNING household.id, household.version, event.ledger_no, event.at
+    )
+    INSERT INTO household_version (household_id, version, ledger_no, event_type, at, data)
+    SELECT changed.id, changed.version, changed.ledger_no, :event_type, changed.at,
+        earlier.data || jsonb_build_object(
+            'status', 'active', 'hold_reason', NULL, 'version', changed.version,
+            'ledger_no', changed.ledger_no)
+    FROM changed JOIN household_version AS earlier
+        ON earlier.household_id = changed.id AND earlier.version = changed.version - 1
+    RETURNING household_id
+""")
+
 # The classes of SQLSTATE in which the database refuses a value: its form, a constraint, a limit.
 _REFUSED = ("22", "23", "54")
 
@@ -75,6 +101,24 @@ def write(connection: Session, projection: Projection) -> None:
             # Not chained: the database's own words hold the value.
             raise UnreadableRecord("refused_by_database") from None
         raise
+
+
+def let_in(connection: Session, entries: Sequence[LedgerEntry]) -> None:
+    """Make each household active that one of these ledger entries names, with a new version.
+
+    The caller has locked the rows and knows that they are held.
+    """
+    done = connection.execute(
+        _LET_IN,
+        {
+            "household_ids": [entry.subject_id for entry in entries],
+            "ledger_nos": [entry.ledger_no for entry in entries],
+            "times": [entry.at for entry in entries],
+            "event_type": entries[0].event_type,
+        },
+    ).all()
+    if len(done) != len(entries):
+        raise RuntimeError("a household to be released has no history")
 
 
 def _json(value: object) -> str:

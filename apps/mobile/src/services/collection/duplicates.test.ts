@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { forgetNumber } from '@/services/record-store/household-keys';
 import { BINA, copyAsChange, openStoreOn } from '@/services/record-store/testing';
 import type { Match, OnlineCheck } from '@/services/record-store/types';
 import { failing, PhoneFolder } from '@/storage/node/phone';
@@ -83,6 +84,24 @@ describe('a family that is on this phone already', () => {
     await flow.save();
     expect(flow.state().stage).toBe('saved');
     expect((await lastSaved(store)).flags).toEqual(flags);
+  });
+
+  it('is known by the name of its head where its details are gone, and its number is no difference', async () => {
+    const app = await appOn(new PhoneFolder());
+    const { flow, store } = app;
+    await saveOne(app);
+    const [first] = await store.listRecords();
+    await store.checkin.write((transaction) => forgetNumber(transaction, first?.id ?? ''));
+    await atHousehold(app);
+    await flow.next();
+    expect(flow.state().alike?.onPhone).toMatchObject([
+      { id: first?.id, isDraft: false, headName: NAME, mobile: null, differs: [] },
+    ]);
+    await flow.passDuplicate();
+    await fillUpTo(app, 'review');
+    await flow.save();
+    // Whether the number is counted already, only the server can say of this one.
+    expect((await lastSaved(store)).flags).toEqual([]);
   });
 
   it('is looked for within the time of the step, and the page that asks is timed as none', async () => {

@@ -1,0 +1,52 @@
+{
+ "method": "POST",
+ "path": "/v1/sync/batch",
+ "headers": {
+  "x-app-version": "0.1.0",
+  "x-app-build": "1",
+  "x-platform": "android",
+  "x-os-version": "14",
+  "x-install-id": "12991c3a-9668-47a2-adeb-7bd08e6b9e9d",
+  "idempotency-key": "0c17ab5e-0000-4000-8000-000000000000",
+  "content-encoding": "gzip"
+ },
+ "asked_with": [
+  "session"
+ ],
+ "caller": {
+  "member_id": "c313b2df-3eb9-4b21-bbf1-8cd74a2193d3",
+  "device_id": "4f011928-5ac8-4400-9102-d62b9231abdc"
+ },
+ "body": {
+  "items": [
+   {
+    "record_id": "1a784ca0-debf-42d4-be9f-e1aeb1258078",
+    "rev": 1,
+    "payload_hash": "df4e5c9a60a033b60afc20a8af6b89d1781873cdde1c5a23a8e005e8d0402489",
+    "payload": "eyJhbnN3ZXJzIjp7ImNvbnNlbnRfY29udGFjdCI6InllcyIsImNvbnNlbnRfY291bnQiOiJ5ZXMiLCJoZWFkX25hbWUiOiLgso4uIOCytuCzjeCysOCzgOCyqOCyv+CyteCyvuCyuCIsImhvdXNlX293bmVyc2hpcCI6bnVsbCwiaG91c2VfdHlwZSI6InNlbWlfcHVjY2EiLCJpbmNvbWVfYmFuZCI6InVwdG9fNTAwMDAiLCJsYW5kIjoidXB0b18xX2FjcmUiLCJtb2JpbGUiOiIwNTIwODA0MTQ1IiwicmF0aW9uX2NhcmQiOiJub25lIiwic3ViX2NvbW11bml0eSI6InNjMTYifSwiYXBwIjp7ImJ1aWxkIjoxLCJ2ZXJzaW9uIjoiMC4xLjAifSwiYXRfaG9tZSI6Im5vIiwiY29uc2VudCI6eyJhdCI6IjIwMjYtMTItMjRUMTc6MDQ6MjZaIiwibm90aWNlX3ZlcnNpb24iOjF9LCJkZXZpY2VfaWQiOiI0ZjAxMTkyOC01YWM4LTQ0MDAtOTEwMi1kNjJiOTIzMWFiZGMiLCJmbGFncyI6W10sImZvcm1fdmVyc2lvbiI6MSwiZm9ybWF0IjoxLCJsb2NhdGlvbiI6eyJyZWFzb24iOiJtZXRfZWxzZXdoZXJlIn0sIm1lbWJlcl9pZCI6ImMzMTNiMmRmLTNlYjktNGIyMS1iYmYxLThjZDc0YTIxOTNkMyIsInBlcnNvbnMiOltdLCJwbGFjZSI6eyJkaXN0cmljdF9pZCI6IjUzYzI1ZTU5LWY1ZjItNDk1Ni1hNGYwLWRhMGEzY2JmYmI0MyIsImhvYmxpX2lkIjoiOTE1OWU2ZTUtNTFlNS00Mzc4LWJhOGEtNTIxNmUwOWQzMDFmIiwidGFsdWtfaWQiOiJhNDFhMjM2MS0wY2MzLTRiMzktYTc2OS03NjQ2NmY5MGNmMTUiLCJ2aWxsYWdlX2lkIjoiNGU0ZmExNjgtNGU1Ny00MGU0LWEyN2EtMjYwYzE2YjM1MmVlIn0sInJlY29yZF9pZCI6IjFhNzg0Y2EwLWRlYmYtNDJkNC1iZTlmLWUxYWViMTI1ODA3OCIsInJlZmVyZW5jZSI6IlE0SFktMDAwMSIsInJldiI6MSwic2F2ZWRfYXQiOiIyMDI2LTEyLTI0VDE3OjA0OjI2WiJ9"
+   }
+  ]
+ },
+ "answer": {
+  "status": 200,
+  "body": {
+   "server_time": "2026-12-24T17:04:30.658061Z",
+   "items": [
+    {
+     "record_id": "1a784ca0-debf-42d4-be9f-e1aeb1258078",
+     "answer": "received",
+     "receipt": {
+      "record_id": "1a784ca0-debf-42d4-be9f-e1aeb1258078",
+      "rev": 1,
+      "payload_hash": "df4e5c9a60a033b60afc20a8af6b89d1781873cdde1c5a23a8e005e8d0402489",
+      "ledger_no": 9,
+      "ledger_epoch": 1,
+      "server_time": "2026-12-24T17:04:30.649026Z",
+      "key_id": "ec8ca0f3b8e8ba9e",
+      "signature": "A4CPqznXy/mGx4bG4P+3cSdfY9ZZRvALIjj2Ero8vKgJk389AEwGRtKSBbMNflv5Fj6xrha+KjELD78izpoLAQ=="
+     }
+    }
+   ]
+  }
+ }
+}

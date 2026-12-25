@@ -20,6 +20,16 @@ _WHO_ASKS = text("""
         ) AS last_change
     FROM member WHERE id = :member_id
 """)
+# A rule that was replaced has a successor with a higher number, so the highest is one in use.
+_NEWEST_CHANGE = text("""
+    SELECT form_test_group AS in_group,
+        greatest(0, rule.last, (SELECT max(change_seq) FROM form_version)) AS last_change,
+        greatest(0, rule.last, (
+            SELECT max(change_seq) FROM form_version WHERE status <> 'testing' OR form_test_group
+        )) AS last_seen
+    FROM member CROSS JOIN (SELECT max(change_seq) AS last FROM location_rule) AS rule
+    WHERE id = :member_id
+""")
 # Versions and rules have numbers of one sequence, and the marker says that a phone has all up to
 # it. So both come from one statement, which sees one moment: with two, a version that is loaded
 # between them would have a lower number than a rule after it, and would be passed for ever.
@@ -60,6 +70,25 @@ class Changes:
     has_more: bool
     # The number to ask from the next time.
     marker: int
+
+
+@dataclass(frozen=True, slots=True)
+class NewestChange:
+    """Whether this member tries versions out, and the marker that their phone should have."""
+
+    in_group: bool
+    marker: int
+
+
+def newest_change(db: Session, member_id: uuid.UUID, known: int) -> NewestChange:
+    """``known`` itself when ``changes_since(known)`` has nothing for this member.
+
+    So a phone asks only when the two differ. A version that is only tried out is no news to one
+    who does not get it, and after a restore the phone may know a number that was never given.
+    """
+    row = db.execute(_NEWEST_CHANGE, {"member_id": member_id}).one()
+    has_all = row.last_seen <= known <= row.last_change
+    return NewestChange(row.in_group, known if has_all else row.last_seen)
 
 
 def changes_since(db: Session, member_id: uuid.UUID, since: int, most: int) -> Changes:

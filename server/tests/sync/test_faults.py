@@ -4,6 +4,7 @@ import base64
 import json
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -252,6 +253,41 @@ def test_a_reply_that_breaks_off_after_seven_answers(world: SyncWorld) -> None:
     assert answers == ["already_held"] * 7 + ["received"] * 13
 
 
+def test_a_check_in_can_hear_the_time_of_a_later_day(world: SyncWorld) -> None:
+    """So a phone trims after its seven days, and nobody waits for them (S17)."""
+    phone, other = world.senders[:2]
+    due = [answer["receipt"] for answer in phone.answers(*phone.records(1))]
+    code = phone.phone.device_code
+    ahead = {"name": "server_time_offset_days", "count": 2, "days": 7, "device_code": code}
+    switch(world, ahead, {"name": "busy", "count": 1})
+
+    def days_ahead(sender: Sender, **report: Any) -> int:  # noqa: ANN401
+        """The signed list of an answer always tells the same time as the answer."""
+        answer = sender.check_in(**report)
+        for held in [answer["held"]] if report else []:
+            records = [f"{one['record_id']} {one['payload_hash']}" for one in held["records"]]
+            assert len(records) == 1
+            assert held["server_time"] == answer["server_time"]
+            assert world.signed(
+                held, "census-held-v1", held["server_time"], *records, held["key_id"]
+            )
+        told = datetime.fromisoformat(answer["server_time"])
+        return round((told - datetime.now(UTC)) / timedelta(days=1))
+
+    assert days_ahead(other) == 0
+    assert days_ahead(phone, trim_due=due) == 7
+    # A request with households uses up none of these, and a check-in none of the others.
+    assert [phone.answers(phone.record(1))[0]["answer"] for _ in range(2)] == [
+        "try_later", "received"
+    ]  # fmt: skip
+    assert days_ahead(phone) == 7
+    assert days_ahead(phone, trim_due=due) == 0
+    # What is stored has the true time.
+    assert world.one("SELECT max(received_at) < now() + interval '1 day' FROM device_report") == (
+        True,
+    )
+
+
 def test_an_answer_can_wait(world: SyncWorld) -> None:
     sender = world.senders[0]
     switch(world, {"name": "delay", "count": 1, "delay_ms": 300})
@@ -274,6 +310,9 @@ def test_an_answer_can_wait(world: SyncWorld) -> None:
         {"name": "item_try_later", "count": 1, "record_ids": [SOMEBODYS]},
         {"name": "item_try_later", "count": 1, "record_ids": [SOMEBODYS], "reason": "not_yet"},
         {"name": "busy", "count": 1, "reason": "busy"},
+        {"name": "server_time_offset_days", "count": 1},
+        {"name": "server_time_offset_days", "count": 1, "days": 0},
+        {"name": "busy", "count": 1, "days": 7},
     ],
 )
 def test_a_switch_that_says_nothing_is_refused(

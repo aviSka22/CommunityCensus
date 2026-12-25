@@ -14,17 +14,13 @@ async function phoneWithKept() {
   const phone = await TestPhone.with(HOUSEHOLDS_20);
   const { memberId, device } = phone.app;
   const kept = phone.saved;
-  const { keys } = phone.folder;
-  const name = `dbkey.${memberId}`;
-  const key = keys.get(name) ?? '';
-  await phone.close();
-  keys.delete(name);
-  await phone.start({ isSetAside: true });
+  const key = phone.folder.keys.get(`dbkey.${memberId}`) ?? '';
+  const findKey = await phone.loseKey();
   await phone.save(seededHouseholds(20, 5));
   const current = phone.saved.slice(kept.length);
   await phone.close();
   const file = { name: keptName(memberId, 1), key };
-  return { phone, deviceId: device.id, kept, current, file, findKey: () => keys.set(name, key) };
+  return { phone, deviceId: device.id, kept, current, file, findKey };
 }
 const askedFor = (phone: TestPhone) => batchesIn(phone.exchanges).map(({ ids }) => ids);
 
@@ -35,9 +31,8 @@ test('kept-file-reopens', async (t) => {
     await phone.start();
     await phone.sendsTheRest({ received: 25 });
     assert.deepEqual(askedFor(phone), [current, kept]);
-    assert.equal(phone.exchanges.length, 2);
     await phone.sync();
-    assert.equal(phone.exchanges.length, 2);
+    assert.deepEqual(askedFor(phone), [current, kept]);
   });
 
   await t.test('and one household in it is damaged', async () => {

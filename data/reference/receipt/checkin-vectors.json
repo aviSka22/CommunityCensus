@@ -1,0 +1,878 @@
+{
+  "trusted_keys": [
+    {
+      "key_id": "21fe31dfa154a261",
+      "public_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+    },
+    {
+      "key_id": "39f713d0a644253f",
+      "public_key": "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw="
+    }
+  ],
+  "secured": {
+    "phone_holds": {
+      "ledger_epoch": 2,
+      "secured_up_to": 1042,
+      "accepts_standin": false
+    },
+    "vectors": [
+      {
+        "name": "higher-number",
+        "shows": "The next marker of the phone's epoch",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBA=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": null
+      },
+      {
+        "name": "same-number",
+        "shows": "The marker that the phone has already: it is taken, and changes nothing",
+        "answer": {
+          "secured_up_to": 1042,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "7XZ9sgjnM92VsnOO0PTp9TymSg3KKFU5Cjs03qNcytLnfg7RXsxYGln2aqoK66X98RsGNc6uaXArDLlRFLM/Ag=="
+        },
+        "signed_text": "census-secured-v1\n1042\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": null
+      },
+      {
+        "name": "whole-second",
+        "shows": "A time without a fraction keeps its six decimals",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.000000Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "J03uDh3ClUvbLx1JaxbqAVwGRmWPzJnmdhLtCUOhG7/BY9RnRGeKc69DkHa4WSce2oJ3GnVeX8Tdmsz6nYfWBA=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.000000Z\n21fe31dfa154a261",
+        "fails": null
+      },
+      {
+        "name": "spare-key",
+        "shows": "Signed with the spare: its key ID says so",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "39f713d0a644253f",
+          "signature": "Hu0tk1B9bnIrpOcqlcH7Up4a/MFK8g6NssswXSUkNY0BT14OmOzGR5YtoIethNOYg/HZLHxh/DmbrzQbdkLSAA=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n39f713d0a644253f",
+        "fails": null
+      },
+      {
+        "name": "unsigned",
+        "shows": "Nothing stands for a signature",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": ""
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "unknown-key",
+        "shows": "Signed with a key that the app does not know",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "dac073e0123bdea5",
+          "signature": "3/D4lnXk/zQ5dxAmf4anpqlIJYpf+FdsexkSGdqoAinaXsfuyLLeThqOIASP6iBanD7n8X6jorEJOrsmiqS9Dg=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\ndac073e0123bdea5",
+        "fails": "key_id"
+      },
+      {
+        "name": "unknown-key-under-a-known-name",
+        "shows": "The same, with the key ID of the key that the app knows",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "3/D4lnXk/zQ5dxAmf4anpqlIJYpf+FdsexkSGdqoAinaXsfuyLLeThqOIASP6iBanD7n8X6jorEJOrsmiqS9Dg=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "one-bit-changed",
+        "shows": "One bit of the signature was changed",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBQ=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "changed-secured-up-to",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "secured_up_to": 2001,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBA=="
+        },
+        "signed_text": "census-secured-v1\n2001\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "changed-ledger-epoch",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 3,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBA=="
+        },
+        "signed_text": "census-secured-v1\n2000\n3\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "changed-published-at",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120458Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBA=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120458Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "stand-in-called-offsite",
+        "shows": "A stand-in marker whose source was changed after signing",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "xV2wajnJB7d55Hw+fPD5BX14DRbpbWZrmbwepgk0p3sqlCkVeuyBnA8T4iYh8cuPiTh3GnL86aWP8bOR+S03Bg=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "signature-of-another-kind",
+        "shows": "The signature is good, but it was given for another kind of text",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "w6ZjGlHGD9RCBjneSvMmFP3dkUD3Vy3pPEmGmjae2Ss6FoKY9oCXTzcT3aSNWCoXH7UOzwgKwnFmLyIdncGgDg=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "old-epoch",
+        "shows": "A true marker from before the last restore",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 1,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "QojWt1mcZssbl8BC6QQ+RjaAvYBGC7pvllwGTsM2qq49FmYSLseQR9KMKm2RaNEABhXg8KcqXS8ERI4f70mfCQ=="
+        },
+        "signed_text": "census-secured-v1\n2000\n1\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "ledger_epoch"
+      },
+      {
+        "name": "later-epoch",
+        "shows": "Only a resend instruction takes a phone to the next epoch",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 3,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "FZfoqUYV8d3Tv78yN65mUs5Fj1t8fM2u/CG2oLC2L/i+enRJl/B72EAim6Ii7fRa+ImrmcyrNVSbeP59CANxCA=="
+        },
+        "signed_text": "census-secured-v1\n2000\n3\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "ledger_epoch"
+      },
+      {
+        "name": "lower-number",
+        "shows": "A true marker, but an older one: the number never goes down",
+        "answer": {
+          "secured_up_to": 1041,
+          "ledger_epoch": 2,
+          "source": "offsite",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "M3EODctsdBW6VVhgVZp+LYELNsSwEVcbDoJV79YOjkhFX3Ip+OKqLQJJpd631+cfWisCe4hdMqIlBMpZx6GqBQ=="
+        },
+        "signed_text": "census-secured-v1\n1041\n2\noffsite\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "secured_up_to"
+      },
+      {
+        "name": "stand-in",
+        "shows": "A stand-in for a copy that does not exist: no phone of a member takes it",
+        "answer": {
+          "secured_up_to": 2000,
+          "ledger_epoch": 2,
+          "source": "standin",
+          "published_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "xV2wajnJB7d55Hw+fPD5BX14DRbpbWZrmbwepgk0p3sqlCkVeuyBnA8T4iYh8cuPiTh3GnL86aWP8bOR+S03Bg=="
+        },
+        "signed_text": "census-secured-v1\n2000\n2\nstandin\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "source"
+      }
+    ]
+  },
+  "resend": {
+    "phone_holds": {
+      "ledger_epoch": 2
+    },
+    "vectors": [
+      {
+        "name": "next-epoch",
+        "shows": "The epoch after the phone's",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "w6ZjGlHGD9RCBjneSvMmFP3dkUD3Vy3pPEmGmjae2Ss6FoKY9oCXTzcT3aSNWCoXH7UOzwgKwnFmLyIdncGgDg=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": null
+      },
+      {
+        "name": "nothing-was-left",
+        "shows": "A restore to before the first entry has the floor 0: everything goes again",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 0,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "I6nPF7edBOMzxXEl+PqbMGHMZT01/zcE6rHpCi7E6BedWbfKwiPq8xaKQXEAPT5eiYh8ykXT0CvbFLq/b8qUDQ=="
+        },
+        "signed_text": "census-resend-v1\n3\n0\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": null
+      },
+      {
+        "name": "whole-second",
+        "shows": "A time without a fraction keeps its six decimals",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.000000Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "vs6e2eIj8n8WpF21jOPgrbN30Gi8FUvYNipBie+B6SfHn+HraO18MhC310jvAHpqkDPFGOrlP8kBWeHhJxEIAw=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.000000Z\n21fe31dfa154a261",
+        "fails": null
+      },
+      {
+        "name": "spare-key",
+        "shows": "Signed with the spare: its key ID says so",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "39f713d0a644253f",
+          "signature": "G8dX0VMtQ74pXPVekYMWsQAulfXeQ+Wo5Tu2uBjBMaorbSxpdPRhuxKK7FbFQlqAQEcxxr8gZ11OFyVHBmckBw=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\n39f713d0a644253f",
+        "fails": null
+      },
+      {
+        "name": "unsigned",
+        "shows": "Nothing stands for a signature",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": ""
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "unknown-key",
+        "shows": "Signed with a key that the app does not know",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "dac073e0123bdea5",
+          "signature": "M9amV9EqxC5gcL3I201N1BvE0gwyUQt4P6zDV9semj2XvS4EJ9Iq5fZ80SWa2XuAjXz+bgGO+brjAs6tB97AAQ=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\ndac073e0123bdea5",
+        "fails": "key_id"
+      },
+      {
+        "name": "unknown-key-under-a-known-name",
+        "shows": "The same, with the key ID of the key that the app knows",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "M9amV9EqxC5gcL3I201N1BvE0gwyUQt4P6zDV9semj2XvS4EJ9Iq5fZ80SWa2XuAjXz+bgGO+brjAs6tB97AAQ=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "one-bit-changed",
+        "shows": "One bit of the signature was changed",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "w6ZjGlHGD9RCBjneSvMmFP3dkUD3Vy3pPEmGmjae2Ss6FoKY9oCXTzcT3aSNWCoXH7UOzwgKwnFmLyIdncGgDw=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "changed-ledger-epoch",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "ledger_epoch": 4,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "w6ZjGlHGD9RCBjneSvMmFP3dkUD3Vy3pPEmGmjae2Ss6FoKY9oCXTzcT3aSNWCoXH7UOzwgKwnFmLyIdncGgDg=="
+        },
+        "signed_text": "census-resend-v1\n4\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "changed-floor",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 701,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "w6ZjGlHGD9RCBjneSvMmFP3dkUD3Vy3pPEmGmjae2Ss6FoKY9oCXTzcT3aSNWCoXH7UOzwgKwnFmLyIdncGgDg=="
+        },
+        "signed_text": "census-resend-v1\n3\n701\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "changed-issued-at",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120458Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "w6ZjGlHGD9RCBjneSvMmFP3dkUD3Vy3pPEmGmjae2Ss6FoKY9oCXTzcT3aSNWCoXH7UOzwgKwnFmLyIdncGgDg=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120458Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "signature-of-another-kind",
+        "shows": "The signature is good, but it was given for another kind of text",
+        "answer": {
+          "ledger_epoch": 3,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBA=="
+        },
+        "signed_text": "census-resend-v1\n3\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "signature"
+      },
+      {
+        "name": "epoch-left-out",
+        "shows": "A true instruction, but the one before it is missing, and with it its floor",
+        "answer": {
+          "ledger_epoch": 4,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "PdHeGGjrhugIC5SdntPBUJMDxeQTVp++TpmQ5WCGuz95yH30ZUAUqQtQ68xtMuZ66X7LHDRzRAwhSgnw8LRjAA=="
+        },
+        "signed_text": "census-resend-v1\n4\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "ledger_epoch"
+      },
+      {
+        "name": "epoch-of-the-phone",
+        "shows": "A true instruction that the phone has applied already",
+        "answer": {
+          "ledger_epoch": 2,
+          "floor": 700,
+          "issued_at": "2027-03-08T05:46:09.120457Z",
+          "key_id": "21fe31dfa154a261",
+          "signature": "g04khhv9TWfqO4IvqavzWOvNSy46wqTq5KfFZjfacPQxuENfEVIfuwukAhfLsl9uPiy+jvPPGnarmPyi/Jp7Cg=="
+        },
+        "signed_text": "census-resend-v1\n2\n700\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": "ledger_epoch"
+      }
+    ]
+  },
+  "held": {
+    "phone_holds": {
+      "server_time": "2027-03-08T05:46:09.120457Z",
+      "due": [
+        {
+          "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+          "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+        },
+        {
+          "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+          "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+        },
+        {
+          "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+          "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+        }
+      ]
+    },
+    "vectors": [
+      {
+        "name": "all-are-held",
+        "shows": "Every record that is due",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Q4dSlaD8nPQcBvVJiloSyPB9roug18Ai74uIVf2JCv2iDgQTf3R3toJRAgV/MONPVZVQZLBjxzdD42nC2A56Bg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": null,
+        "confirms": [
+          "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+          "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+          "f3c8ced7-2055-52b9-a479-9b260254dec8"
+        ]
+      },
+      {
+        "name": "one-is-missing",
+        "shows": "The server does not hold the second",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "95DyF4gegeqh+BqkK2mi5J2qdabZe6i39ORj9xv6dJesnrrlpJvf+FQ/OAknx97TqR1zO4EewvgQE3vs7PcgBg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": null,
+        "confirms": [
+          "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+          "f3c8ced7-2055-52b9-a479-9b260254dec8"
+        ]
+      },
+      {
+        "name": "none-is-held",
+        "shows": "A list of none is signed like any other",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [],
+          "key_id": "21fe31dfa154a261",
+          "signature": "FqmxSL683BpWMdF2ersGvPZSnCVsyi1YxIkUuM2ymjuGYTcDTDlkE5aju1unAECtb0g31sLW/d+rDl58uYBVCQ=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n21fe31dfa154a261",
+        "fails": null,
+        "confirms": []
+      },
+      {
+        "name": "held-in-another-revision",
+        "shows": "A true list, but of other bytes than the phone has for the second",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "8048dbb610ed5d253d4a6a90271a108d16e200cb455be48c530165b4fc99929c"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Av2UZIrjVgcr0NHu+ODE8/n8T4RpnX6lZyGqDFG2gmFNmQLYeXFXd++qBeGqSkJQRvk1UVVV+qpACWJJWPF0DA=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 8048dbb610ed5d253d4a6a90271a108d16e200cb455be48c530165b4fc99929c\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": null,
+        "confirms": [
+          "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+          "f3c8ced7-2055-52b9-a479-9b260254dec8"
+        ]
+      },
+      {
+        "name": "spare-key",
+        "shows": "Signed with the spare: its key ID says so",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "39f713d0a644253f",
+          "signature": "WQy8eZCrzfmtqKINzcHU1LfRUdECE6FxHKQR1D5Q8qWkcKM5WeYJcmCMyHbKTIimiJ9BbGZiSAv+MehaXlLlCg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n39f713d0a644253f",
+        "fails": null,
+        "confirms": [
+          "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+          "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+          "f3c8ced7-2055-52b9-a479-9b260254dec8"
+        ]
+      },
+      {
+        "name": "unsigned",
+        "shows": "Nothing stands for a signature",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": ""
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "unknown-key",
+        "shows": "Signed with a key that the app does not know",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "dac073e0123bdea5",
+          "signature": "w7pp/vF1BOnQMv06qqAVsyJlp2omHR7dBmzwkw1GWE76uJyTpsw5rvquuMniW4LCByDdlnuXv1IPynhA3aiWDA=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\ndac073e0123bdea5",
+        "fails": "key_id",
+        "confirms": []
+      },
+      {
+        "name": "unknown-key-under-a-known-name",
+        "shows": "The same, with the key ID of the key that the app knows",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "w7pp/vF1BOnQMv06qqAVsyJlp2omHR7dBmzwkw1GWE76uJyTpsw5rvquuMniW4LCByDdlnuXv1IPynhA3aiWDA=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "one-bit-changed",
+        "shows": "One bit of the signature was changed",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Q4dSlaD8nPQcBvVJiloSyPB9roug18Ai74uIVf2JCv2iDgQTf3R3toJRAgV/MONPVZVQZLBjxzdD42nC2A56Bw=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "changed-server-time",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120458Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Q4dSlaD8nPQcBvVJiloSyPB9roug18Ai74uIVf2JCv2iDgQTf3R3toJRAgV/MONPVZVQZLBjxzdD42nC2A56Bg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120458Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "changed-records",
+        "shows": "One field was changed after signing",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "73e8c61af2158e6de5377f1d1f356e12ae1d7f9bf50913a54f261dd1e64895ac"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Q4dSlaD8nPQcBvVJiloSyPB9roug18Ai74uIVf2JCv2iDgQTf3R3toJRAgV/MONPVZVQZLBjxzdD42nC2A56Bg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 73e8c61af2158e6de5377f1d1f356e12ae1d7f9bf50913a54f261dd1e64895ac\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "one-added",
+        "shows": "The signed list has two records, and a third was written into it",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "YWn1Zu/4oemaSwszeVgLuFEo7YYtUrXSjtc2OiTJ7jbV+dIH0gTVZykmnfQZ0R+8+h4HFzMKG1UwGPFDmzSUDQ=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "one-taken-out",
+        "shows": "The signed list has three records, and one was taken out",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Q4dSlaD8nPQcBvVJiloSyPB9roug18Ai74uIVf2JCv2iDgQTf3R3toJRAgV/MONPVZVQZLBjxzdD42nC2A56Bg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "another-order",
+        "shows": "The records stand in another order than the signed one",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "Q4dSlaD8nPQcBvVJiloSyPB9roug18Ai74uIVf2JCv2iDgQTf3R3toJRAgV/MONPVZVQZLBjxzdD42nC2A56Bg=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "signature-of-another-kind",
+        "shows": "The signature is good, but it was given for another kind of text",
+        "answer": {
+          "server_time": "2027-03-08T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "9VfWlVa9r3R32Yv4GBayu+4B6iUMTZWPiGPhS0bPV4QX916Pf+HCM+v1i8Mf24OsEkZiFjK2kQ/n0LrdtS6ZBA=="
+        },
+        "signed_text": "census-held-v1\n2027-03-08T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "signature",
+        "confirms": []
+      },
+      {
+        "name": "of-another-answer",
+        "shows": "A true list, but not of this answer, whose server_time is another",
+        "answer": {
+          "server_time": "2027-03-07T05:46:09.120457Z",
+          "records": [
+            {
+              "record_id": "70bf3fab-2d81-5a56-b762-400490fa6d8c",
+              "payload_hash": "9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6"
+            },
+            {
+              "record_id": "adacbe87-c46c-5f27-95b5-c3bf6c500e20",
+              "payload_hash": "5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a"
+            },
+            {
+              "record_id": "f3c8ced7-2055-52b9-a479-9b260254dec8",
+              "payload_hash": "ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb"
+            }
+          ],
+          "key_id": "21fe31dfa154a261",
+          "signature": "lTR9V4sZe0xzf5F0n/Lfe5vXuMX75KIEs7XOp/anq5qllmzlxr3XG+3zffrLOKpbbDkqUsnR8moxqpJMcfTgAw=="
+        },
+        "signed_text": "census-held-v1\n2027-03-07T05:46:09.120457Z\n70bf3fab-2d81-5a56-b762-400490fa6d8c 9fe5038a84368e060c7ad10ee9a93ba2c493fbecafa8e1fae69f4463bca576d6\nadacbe87-c46c-5f27-95b5-c3bf6c500e20 5ebaa50b2203a97596cf6f10c64b5b546ffdaaa845565fb8753a764ed55e7b8a\nf3c8ced7-2055-52b9-a479-9b260254dec8 ed129bff332796dcbbb8e22417442f9f5fbd22844c5f8207a40036b0ef2b06bb\n21fe31dfa154a261",
+        "fails": "server_time",
+        "confirms": []
+      }
+    ]
+  }
+}

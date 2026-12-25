@@ -10,6 +10,7 @@ from app.core.config.settings import (
     OperatorSettings,
     PlaceSettings,
     Settings,
+    StandinMarkerSettings,
     StandinSettings,
     declared_settings,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "OperatorSettings",
     "PlaceSettings",
     "Settings",
+    "StandinMarkerSettings",
     "StandinSettings",
     "declared_settings",
     "load",

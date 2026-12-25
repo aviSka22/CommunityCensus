@@ -20,12 +20,13 @@ from app.core.routes import check_served_routes, member_of
 from app.core.settings import ConfigTable
 from app.core.testing import RequestRecorder
 from app.modules.forms import routes as forms
+from app.modules.people import routes as people
 from app.modules.quality.already_counted import routes as already_counted
 from app.modules.signin import routes as signin
 from app.modules.signin.otp import OtpService
 from app.modules.signin.sessions import SessionService, no_roles
 from app.modules.signin.sms import SmsProvider, make_sms_provider
-from app.modules.sync import faults
+from app.modules.sync import faults, own_entries
 from app.modules.sync import routes as sync
 from app.modules.sync.receipts import ReceiptSigner
 from app.modules.sync.resolver import uploader_of
@@ -51,8 +52,8 @@ def _version_one(extra: Sequence[APIRouter]) -> APIRouter:
         responses=_ANY_ROUTE_ANSWERS,
     )
     for module in (
-        health.router, signin.router, forms.router, places.router, sync.router,
-        already_counted.router, *extra,
+        health.router, signin.router, people.router, forms.router, places.router, sync.router,
+        own_entries.router, already_counted.router, *extra,
     ):  # fmt: skip
         router.include_router(module)
     return router

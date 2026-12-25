@@ -86,6 +86,13 @@ export interface Database {
    * it. Nothing is lost when that does not work, so it does not fail, and the next one does it.
    */
   emptyLog(): Promise<void>;
+  /**
+   * After the bytes of a household went (S17). Where SQLite has moved rows from one page of the file
+   * to another, the old page can keep a copy, and what is erased later is not erased there. So the
+   * file is written anew from the rows that stand in it, which SQLite does whole or not at all, and
+   * the log is emptied. It does not fail either.
+   */
+  writeAnew(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -107,11 +114,18 @@ export function createDatabase(
     return turn;
   }
 
+  const tidyUp = (statement: string) =>
+    inTurn(() => connection.run(statement)).catch(() => undefined);
+  const emptyLog = () => tidyUp('PRAGMA wal_checkpoint(TRUNCATE)');
+
   return {
     all: (statement, ...values) => inTurn(() => connection.all(statement, ...values)),
     write: (work) => inTurn(() => inTransaction(connection, work)),
-    emptyLog: () =>
-      inTurn(() => connection.run('PRAGMA wal_checkpoint(TRUNCATE)')).catch(() => undefined),
+    emptyLog,
+    async writeAnew() {
+      await tidyUp('VACUUM');
+      await emptyLog();
+    },
     close: () => inTurn(() => connection.close()),
   };
 }

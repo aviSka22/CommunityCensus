@@ -41,6 +41,14 @@ class OffsiteStore:
             ):
                 out.write(part)
 
+    def keys(self, prefix: str) -> list[str]:
+        """Every key that begins like this, however many there are."""
+        with store_errors():
+            pages = self._client.get_paginator("list_objects_v2").paginate(
+                Bucket=self._bucket, Prefix=prefix
+            )
+            return [item["Key"] for page in pages for item in page.get("Contents", [])]
+
     def put(self, key: str, content: bytes) -> None:
         with store_errors():
             self._client.put_object(

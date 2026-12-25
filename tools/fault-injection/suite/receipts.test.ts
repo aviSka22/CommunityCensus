@@ -6,7 +6,7 @@ import test from 'node:test';
 import type { FailedCheck } from '@/services/sync/receipt-check';
 
 import { HOUSEHOLDS_20 } from '../runner/households';
-import { TestPhone } from '../runner/phone';
+import { failedReceiptsIn, TestPhone } from '../runner/phone';
 import { STACK, type ReceiptKey, type Switch } from '../runner/stack';
 
 /** The server holds all 20, and what it says of them fails in one point only. */
@@ -19,10 +19,12 @@ async function isNotBelieved(name: Switch['name'], check: FailedCheck): Promise<
     { ending: 'some_left', received: 0, failedChecks: 20, answers: { received: 20 } },
   );
   await phone.mustHold({ saved: 20, onServer: 20 });
-  const { attempts, status } = await phone.rows();
+  const { attempts } = await phone.rows();
   assert.deepEqual(new Set(attempts.map((one) => one['last_answer'])), new Set([check]));
-  assert.equal(status['failed_receipts'], '20');
+  // The check-in of the same run has told the server how many there were, and does so once.
+  assert.deepEqual(failedReceiptsIn(phone.exchanges), [20]);
   await phone.sendsTheRest({ already_held: 20 });
+  assert.deepEqual(failedReceiptsIn(phone.exchanges), [20]);
 }
 
 test('receipt-bad-signature', () => isNotBelieved('corrupt_signature', 'receipt_signature'));

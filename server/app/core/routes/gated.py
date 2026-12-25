@@ -61,7 +61,6 @@ class GatedRoute(APIRoute):
     def get_route_handler(self) -> _Handler:
         handler = super().get_route_handler()
         floor = self.declaration.answer_floor if self.declaration else None
-        largest = self.declaration.largest_body if self.declaration else None
 
         async def gated(request: Request) -> Response:
             waiting_since = time.monotonic()
@@ -71,8 +70,9 @@ class GatedRoute(APIRoute):
                 await run_in_threadpool(_record_refusal, request, refusal.entry.code)
                 raise
             request.state.caller = caller
-            if largest is not None:
+            if self.declaration is not None and self.declaration.write:
                 began = time.monotonic()
+                largest = self.declaration.largest_body
                 body = await read(request, largest)
                 # A slow connection is not the server's doing, and takes nothing from its time.
                 waiting_since += time.monotonic() - began
@@ -94,7 +94,7 @@ def _add_to_contract(declaration: Declaration, route: dict[str, Any]) -> None:
     if declaration.repeat == "key":
         answers |= {400: "The Idempotency-Key is missing", 409: "The key was used for another"}
         headers.append(REPEAT_KEY_PARAMETER)
-    if declaration.largest_body is not None:
+    if declaration.write:
         answers |= {413: "The body is too large"}
         headers.append(ENCODING_PARAMETER)
     if headers:

@@ -14,7 +14,7 @@ from app.modules.sync.projector.registry import (
     project_unreadable,
 )
 from app.modules.sync.projector.rows import Arrival, Projection
-from app.modules.sync.projector.write import write
+from app.modules.sync.projector.write import let_in, write
 
 __all__ = [
     "Arrival",
@@ -22,6 +22,7 @@ __all__ = [
     "Parsed",
     "Projection",
     "UnreadableRecord",
+    "let_in",
     "named_in",
     "parse",
     "project",

@@ -97,6 +97,20 @@ export async function eraseKey(
   await add(transaction, others);
 }
 
+/**
+ * With the bytes of a household goes its number, which only they and this row say (S17). The name
+ * and the village stay, so the phone still warns of the family.
+ */
+export const forgetNumber = (transaction: Transaction, recordId: string): Promise<void> =>
+  transaction.run('UPDATE household_key SET mobile = NULL WHERE record_id = ?', recordId);
+
+/** The family asked to be erased (S39): nothing here may say its name any more. */
+export const forgetHead = (transaction: Transaction, recordId: string): Promise<void> =>
+  transaction.run(
+    'UPDATE household_key SET head_name = NULL, head_key = NULL WHERE record_id = ?',
+    recordId,
+  );
+
 /** The name stands beside a record too. The number is only in the bytes that were saved last. */
 const SAVED_BEFORE = `SELECT record.id AS recordId, record.village_id AS villageId,
     record.last_saved_at AS savedAt, record.head_name AS headName,

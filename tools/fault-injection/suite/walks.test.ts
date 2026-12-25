@@ -4,7 +4,7 @@ import { rmSync } from 'node:fs';
 import test from 'node:test';
 
 import { inTurns } from '../runner/in-turns';
-import { batchesIn } from '../runner/phone';
+import { batchesIn, failedReceiptsIn } from '../runner/phone';
 import { ACTS, KINDS, takeWalk, Walk } from '../runner/walk';
 
 const RUNS = 500;
@@ -59,12 +59,12 @@ test('random-faults-edits', async (t) => {
     met.stuck += stuck;
     met.savesCutOff += cutOff;
     for (const member of members) {
-      const { records, status } = await phone.rows(member);
+      const { records } = await phone.rows(member);
       met.changesNotSent += records.filter((one) => one['change_not_sent'] === 1).length;
-      met.failedReceipts += Number(status['failed_receipts'] ?? 0);
       met.received += records.filter(({ state }) => state === 'received').length;
       met.held += records.filter(({ state }) => state === 'held').length;
     }
+    met.failedReceipts += failedReceiptsIn(phone.exchanges).reduce((sum, one) => sum + one, 0);
     for (const { on } of batchesIn(phone.exchanges)) {
       if (on === 'session') met.onSession += 1;
       else met.onCredential += 1;

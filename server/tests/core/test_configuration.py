@@ -88,6 +88,7 @@ def test_refuses_a_value_of_the_wrong_type(name: str, wrong: str) -> None:
     [
         ("API_DOCS_ENABLED", "true"),
         ("FAULT_SWITCHES_ENABLED", "true"),
+        ("SECURED_STANDIN_ENABLED", "true"),
         ("REQUEST_RECORDER_DIR", "/synthetic-folder"),
     ],
 )

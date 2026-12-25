@@ -95,6 +95,8 @@ export const register = {
   signIn: (installId: string, known?: { readonly member_id: string; readonly mobile: string }) =>
     ask<PhoneEntry>({ ask: 'phone', install_id: installId, ...known }),
   change: (memberId: string, to: Change) => ask<object>({ ask: to, member_id: memberId }),
+  /** What came on the upload credential alone is let into the counts, as after a sign-in (S26). */
+  release: (recordId: string) => ask<{ released: number }>({ ask: 'release', record_id: recordId }),
   /** Two more versions of the form, both of which have started. The second is withdrawn again. */
   addForms: () => ask<{ in_use: number; withdrawn: number }>({ ask: 'forms' }),
   /**

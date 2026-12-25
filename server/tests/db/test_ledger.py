@@ -13,9 +13,15 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 from tools.synthetic.submissions import append_submissions, phone_of
 
-from app.core.actor import Actor
+from app.core.actor import SYSTEM, Actor
 from app.core.db import driver_address, transaction
-from app.modules.ledger import LedgerEntry, append, verify_chain, verify_submissions
+from app.modules.ledger import (
+    LedgerEntry,
+    append,
+    begin_epoch,
+    verify_chain,
+    verify_submissions,
+)
 from tests.databases import CensusDatabase
 
 MEMBER = phone_of(1)
@@ -125,6 +131,24 @@ def test_an_event_must_have_the_right_subject(
 ) -> None:
     with transaction(engine) as db, pytest.raises(ValueError, match="wrong subject"):
         append(db, event, subject_id=subject, content_hash=SOME_HASH, actor=MEMBER)
+
+
+def test_a_new_epoch_goes_on_from_the_last_entry(engine: Engine) -> None:
+    """After a restore (S17). An epoch never comes twice, and one that was skipped is no fault."""
+    add_entries(engine, 3)
+    with transaction(engine) as db:
+        entry = begin_epoch(db, 3, content_hash=SOME_HASH, actor=SYSTEM)
+    assert (entry.ledger_no, entry.epoch, entry.event_type) == (4, 3, "ledger.epoch_raised")
+    for epoch in (2, 3):
+        with transaction(engine) as db, pytest.raises(ValueError, match="never comes twice"):
+            begin_epoch(db, epoch, content_hash=SOME_HASH, actor=SYSTEM)
+    add_entries(engine, 2)
+    with transaction(engine) as db:
+        assert verify_chain(db) is None
+        epochs = db.execute(
+            text("SELECT array_agg(epoch ORDER BY ledger_no) FROM ledger_entry")
+        ).scalar_one()
+    assert epochs == [1, 1, 1, 3, 3, 3]
 
 
 FORGERIES = {

@@ -145,6 +145,9 @@ class Settings(Declaring):
         str | None, Declared("BACKUP_PUBLIC_KEY"), Field(pattern=r"^age1[0-9a-z]+$")
     ] = None
     backup_scratch_dir: Annotated[Path | None, Declared("BACKUP_SCRATCH_DIR")] = None
+    # Set by a person when the off-site store is real and a copy was restored from it. Until then
+    # live publishes no secured marker, and elsewhere a marker says that it is a stand-in (S17).
+    offsite_store_verified: Annotated[bool, Declared("OFFSITE_STORE_VERIFIED")] = False
     # The seed of an Ed25519 key, in base64: tools/keys/receipt-keypair makes one.
     receipt_signing_key: Annotated[
         SecretStr,
@@ -180,6 +183,10 @@ class Settings(Declaring):
     # The test route that makes sending fail on purpose (app/modules/sync/faults.py).
     fault_switches_enabled: Annotated[
         bool, Declared("FAULT_SWITCHES_ENABLED", development_only=True)
+    ] = False
+    # tools/ops/standin-marker, which publishes a secured marker without any copy behind it.
+    secured_standin_enabled: Annotated[
+        bool, Declared("SECURED_STANDIN_ENABLED", development_only=True)
     ] = False
     # The folder where every request is kept without its secrets (app/core/testing/recorder.py).
     request_recorder_dir: Annotated[
@@ -286,6 +293,20 @@ class StandinSettings(Declaring):
     ]
     otp_standin_outbox_dir: Annotated[
         Path, Declared("OTP_STANDIN_OUTBOX_DIR", required=True, development_only=True)
+    ]
+
+
+class StandinMarkerSettings(OperatorSettings):
+    """What the stand-in marker reads. On live it is refused with the name of its switch."""
+
+    environment: Annotated[Environment, Declared("ENVIRONMENT", required=True)]
+    receipt_signing_key: Annotated[
+        SecretStr,
+        Declared("RECEIPT_SIGNING_KEY", required=True, secret=True),
+        _RECEIPT_KEY,
+    ]
+    secured_standin_enabled: Annotated[
+        bool, Declared("SECURED_STANDIN_ENABLED", required=True, development_only=True)
     ]
 
 

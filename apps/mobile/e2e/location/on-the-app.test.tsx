@@ -10,7 +10,7 @@ import { act } from '@testing-library/react-native';
 
 import { ANNA, BELA, Phone, sentCode, signedIn } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { loadPages, running, signInOn } from '@/dev/whole-app';
+import { checkinsOf, loadPages, running, signInOn } from '@/dev/whole-app';
 import { contentOf } from '@/services/collection/testing';
 import { FakeForms } from '@/services/form-engine/definitions/testing';
 import { STATE_ID } from '@/services/location/rule';
@@ -77,6 +77,7 @@ async function begin() {
   }
   forms.setRule(STATE_ID, 'try');
   phone.reference.forms = forms;
+  census.checkIn = checkinsOf(phone).answer;
   phone.census = census;
   const pictures: string[] = [];
   const play = playerOn(phoneWithTheApp(phone, pictures, 'Android', census.keys));

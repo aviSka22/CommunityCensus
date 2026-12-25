@@ -18,6 +18,9 @@ const STANDARD_OUTPUT = 1;
 const say = (line: string) => writeSync(STANDARD_OUTPUT, `${line}\n`);
 
 const phone = new TestPhone(new PhoneFolder(folder));
+// The households alone, so that each part of the run is one request. What an end of the app does to
+// a check-in is asked at every one of its steps in Jest, and by the walks.
+phone.checkIn = () => Promise.resolve();
 for (const [name, value] of Object.entries(JSON.parse(keys) as Record<string, string>)) {
   phone.folder.keys.set(name, value);
 }

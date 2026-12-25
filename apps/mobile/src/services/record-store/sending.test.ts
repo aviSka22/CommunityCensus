@@ -371,7 +371,7 @@ describe('a household that is refused each time', () => {
     await store.openChangeDraft(first);
     await fail(5);
     expect(await store.sending.nextDue()).toBeNull();
-    const kept = openToBeSent({ member, isKept: true, clock, sha256: nodeSha256 });
+    const { sending: kept } = openToBeSent({ member, isKept: true, clock, sha256: nodeSha256 });
     const waits = async () => (await kept.pick(20)).map(({ recordId }) => recordId);
     expect(await kept.nextDue()).toBe('2027-03-08T06:46:03Z');
     expect(await waits()).toEqual([second]);
@@ -414,12 +414,20 @@ it('knows what a receipt is checked against, and the epoch that the phone goes b
   const { store, member, first } = await phoneWith(1);
   const change = await saveChange(member, first.recordId);
   const revisions = [first, change].map(({ rev, hash }) => ({ rev, hash }));
-  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ledgerEpoch: 1 });
+  expect(await store.sending.known(first.recordId)).toEqual({
+    revisions,
+    ledgerEpoch: 1,
+    floors: {},
+  });
   await member.database.write((transaction) =>
-    transaction.run("INSERT INTO phone_status (key, value) VALUES ('ledger_epoch', '3')"),
+    transaction.run(
+      `INSERT INTO phone_status (key, value)
+       VALUES ('ledger_epoch', '3'), ('epoch_floors', '{"2":700,"3":900}')`,
+    ),
   );
-  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ledgerEpoch: 3 });
-  expect(await store.sending.known('none')).toEqual({ revisions: [], ledgerEpoch: 3 });
+  const known = { ledgerEpoch: 3, floors: { '2': 700, '3': 900 } };
+  expect(await store.sending.known(first.recordId)).toEqual({ revisions, ...known });
+  expect(await store.sending.known('none')).toEqual({ revisions: [], ...known });
 });
 
 it('knows the newest time of the server that stands in a receipt', async () => {

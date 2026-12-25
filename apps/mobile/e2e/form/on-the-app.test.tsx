@@ -10,7 +10,7 @@ import { screen } from '@testing-library/react-native';
 
 import { ANNA, Phone } from '@/dev/phone';
 import { choose } from '@/dev/render';
-import { listOfApp, loadPages, running, signInOn } from '@/dev/whole-app';
+import { censusFor, listOfApp, loadPages, running, signInOn } from '@/dev/whole-app';
 import { NoAnswer } from '@/network/errors';
 import { contentOf } from '@/services/collection/testing';
 import { FakeForms } from '@/services/form-engine/definitions/testing';
@@ -201,12 +201,13 @@ it('go on with no place that is half chosen, and find a village by its name', as
   expect(pictures).toEqual([...thrice('kn'), ...thrice('en')]);
 }, 180_000);
 
-it('bring a new, a renamed and a retired village with one opening, and ask again where the household lives', async () => {
+it('bring a new, a renamed and a retired village with one check-in, and ask again where the household lives', async () => {
   const server = new FakePlaces(listOfApp());
   server.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
   const phone = new Phone();
   const { run, pictures } = await begin(phone);
   phone.reference.places = server;
+  censusFor(phone, ANNA_ID);
   await run([flow('../places/begun')]);
   const [renamed, retired] = [server.named('Bellipura'), server.named('Kogilekoppa')];
   // What `tools/synthetic/places --next` changes in this taluk, for the small list of this app.
@@ -382,6 +383,7 @@ it('keep the version that a form was begun on, and take the new one for the next
   forms.sessions.set(`cca_${ANNA_ID}`, ANNA_ID);
   const { run, saved } = await begin(phone);
   phone.reference.forms = forms;
+  censusFor(phone, ANNA_ID);
   await run([flow('../form-versions/begun')]);
   forms.load(
     2,

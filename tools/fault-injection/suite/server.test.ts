@@ -85,13 +85,14 @@ test('held-on-credential', async () => {
   const { ending, answers } = await phone.sync();
   assert.deepEqual({ ending, answers }, { ending: 'all_sent', answers: { held: 20 } });
   // The same batch twice: refused in the member's name, then on the credential alone.
-  const asked = phone.exchanges.map(({ headers, status, body }) => ({
+  const batches = phone.exchanges.filter(({ path }) => path === '/v1/sync/batch');
+  const asked = batches.map(({ headers, status, body }) => ({
     isInName: 'Authorization' in headers,
     isOnCredential: 'X-Upload-Credential' in headers,
     status,
     body,
   }));
-  const body = phone.exchanges[0]?.body;
+  const body = batches[0]?.body;
   assert.deepEqual(asked, [
     { isInName: true, isOnCredential: false, status: 403, body },
     { isInName: false, isOnCredential: true, status: 200, body },

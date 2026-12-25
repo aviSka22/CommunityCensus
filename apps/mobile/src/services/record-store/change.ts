@@ -46,9 +46,10 @@ export function createChanging(
 
   /** The sender takes its households in the same turns, so that no change opens on its way. */
   async function openIn(transaction: Transaction, recordId: string): Promise<Draft> {
+    // Of one that was trimmed no revision is left, and it is not saved: the server has it.
     const [newest] = await transaction.all<NewestRevision>(
       `SELECT record.state, revision.rev, revision.bytes, revision.hash
-       FROM record JOIN revision
+       FROM record LEFT JOIN revision
          ON revision.record_id = record.id AND revision.rev = record.latest_rev
        WHERE record.id = ?`,
       recordId,
