@@ -69,8 +69,9 @@ number_of_app() {
 #   Request[@+1s0ms HIGH_ACCURACY, …, WorkSource{10215 com.google.android.gms chains=}]
 # (LocationEventLog, CallerIdentity, LocationRequest and WorkSource in Android's source.) The app
 # asks by way of Google's part of the phone. That may name the app (WorkSource{10237 org.example…}),
-# and on the emulator of Android 17 it names itself. So whoever asks the phone's receivers counts:
-# nobody else does while these flows run.
+# and on the emulator of Android 17 it names itself. So whoever asks the phone's receivers counts,
+# but for a part of Google's own that says for what it asks, as its alerts in a crisis once did:
+#   WorkSource{10229 com.google.android.gms chains=WorkChain{(10229, com.google…crisisalerts)}}
 # The permission service has when the app was last told a place, and whether it listened for one, as
 # far as Google's part says so: the location service does not note that of a request like this one.
 #   Access: [top-s] 2026-12-24 11:15:05.413 (-14s656ms)
@@ -118,7 +119,8 @@ watch() {
   now_uses="$(all_uses)"
   asked="$(
     new_notes "$notes" "$now_notes" | grep -F ' provider +registration ' |
-      grep -E ": gps provider |[ {]${app_number}[ /,}]" || true
+      grep -E ": gps provider |[ {(]${app_number}[ /,}]" |
+      grep -vE "chains=WorkChain\{\([0-9]+, com\.google\.android\.gms\.[a-z.]+\)\}" || true
     LC_ALL=C comm -13 <(echo "$uses") <(echo "$now_uses")
   )"
 }

@@ -23,6 +23,15 @@ const ANSWERED = 2;
 const stateNow = () =>
   Math.max(...[...telephony().matchAll(/^ *mCallState=(\d)/gm)].map(([, one]) => Number(one)));
 const isNow = (state: number) => () => stateNow() === state;
+/**
+ * When Android's service for calls last had one that was taken, as its log says it. The radio's own
+ * list once went on ringing while the call was taken, and also when it was over.
+ */
+const lastTaken = () => `${shell("dumpsys telecom | grep 'Enter SIM_CALL' | tail -1 || true")}`;
+/** Its list of calls, and right behind it the next list where there is none. */
+const isOver = () =>
+  isNow(NO_CALL)() ||
+  /mCalls:\s*mCallAudioManager:/.test(`${shell("dumpsys telecom | grep -A1 'mCalls:' || true")}`);
 
 /**
  * Android's service for calls hears of one a little after the radio, and a key before that does
@@ -32,12 +41,12 @@ const isNow = (state: number) => () => stateNow() === state;
 const LOOKS_FOR_A_KEY = 6;
 /** The emulator once ended a call a second after it was taken. Whoever calls then calls again. */
 const CALLS = 3;
-async function takeTheCall() {
+async function takeTheCall(takenBefore: string) {
   let look = 0;
   let calls = 1;
   await until('the call is answered', () => {
     const state = stateNow();
-    if (state === ANSWERED) return true;
+    if (state === ANSWERED || lastTaken() !== takenBefore) return true;
     const isTime = look % LOOKS_FOR_A_KEY === 0;
     look += 1;
     if (state === RINGING && isTime) input('keyevent KEYCODE_CALL');
@@ -76,14 +85,15 @@ export async function endedByACall(appId: string) {
   airplaneMode(false);
   try {
     await until('the phone can be called', canBeCalled);
+    const takenBefore = lastTaken();
     onTheLine('call');
     await until('the phone rings', isNow(RINGING));
-    await takeTheCall();
+    await takeTheCall(takenBefore);
     input('keyevent KEYCODE_HOME');
     await until('the app is out of sight and ended', () => isEndedBehind(appId));
   } finally {
     onTheLine('cancel');
     airplaneMode(true);
   }
-  await until('the call is over', isNow(NO_CALL));
+  await until('the call is over', isOver);
 }

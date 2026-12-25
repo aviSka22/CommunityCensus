@@ -36,6 +36,12 @@ OTHERS = [
     f"gps provider -registration {NUMBER}/{APP}/2F4A19C0",
     f"fused provider delivered location[1] to {NUMBER}/{APP}/2F4A19C0",
     "gps provider added mock provider override",
+    # Google's part for one of its own programs, in the words of run 51715876626.
+    (
+        f"gps provider +registration {GOOGLE} -> Request[@0 HIGH_ACCURACY, hiddenFromAppOps, "
+        "WorkSource{10229 com.google.android.gms "
+        "chains=WorkChain{(10229, com.google.android.gms.crisisalerts)}}]"
+    ),
 ]
 ADB = r"""
 echo "adb: $*" >>"$TOLD"
@@ -227,6 +233,15 @@ SIGNS = [
     (NOTE.format(by="fused", who=GOOGLE, of=f"{NUMBER} {APP}"), ""),
     (NOTE.format(by="network", who=GOOGLE, of=NUMBER), ""),
     (NOTE.format(by="network", who=GOOGLE, of=f"10215 com.google.android.gms, {NUMBER} {APP}"), ""),
+    # In a chain, as one asks for another.
+    (
+        NOTE.format(
+            by="gps",
+            who=GOOGLE,
+            of=f"10215 com.google.android.gms chains=WorkChain{{({NUMBER}, {APP})}}",
+        ),
+        "",
+    ),
     # Without Google's part between them.
     (NOTE.format(by="network", who=f"{NUMBER}/{APP}/2F4A19C0", of=f"{NUMBER} {APP}"), ""),
     ("", "FINE_LOCATION"),

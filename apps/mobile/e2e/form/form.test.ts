@@ -664,6 +664,16 @@ describe('the driver, with a phone that is played', () => {
     expect(started(told, 'answer-discard')).toEqual(['maestro answer-discard discard']);
   }, 60_000);
 
+  it('sees that a call was taken also where the radio goes on ringing', () => {
+    const { status, told, summary, stderr } = run(['call-interrupt'], 'the radio goes on ringing');
+    expect(stderr).toBe('');
+    expect(summary).toMatch(
+      /^- call-interrupt \(\d+ s\): a call rang over the form and was answered/,
+    );
+    expect(status).toBe(0);
+    expect(told.filter((one) => one === 'emu gsm call 0123456789')).toHaveLength(1);
+  }, 60_000);
+
   it('is called again where a call was over before anybody saw it taken', () => {
     const { status, told, summary, stderr } = run(['call-interrupt'], 'a call ends at once');
     expect(stderr).toBe('');

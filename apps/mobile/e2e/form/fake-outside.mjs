@@ -4,8 +4,10 @@ import { closed, fault, phone } from './fake-phone.mjs';
 
 /** The emulator's own console: `gsm call <number>` and `gsm cancel <number>`. */
 export function onTheLine([, does]) {
-  if (does === 'cancel') phone.call = 0;
-  else if (phone.hasFoundNetwork && fault !== 'no call comes') phone.call = 1;
+  if (does === 'cancel') {
+    if (fault !== 'the radio goes on ringing') phone.call = 0;
+    phone.isCancelled = true;
+  } else if (phone.hasFoundNetwork && fault !== 'no call comes') phone.call = 1;
 }
 
 /** Two cards, and below them what the phone remembers of earlier calls. */
@@ -58,12 +60,21 @@ export function outside(command) {
     const isEnded = phone.address === null || fault === 'the app ends too early';
     return isEnded ? '' : '4711\n';
   }
+  if (command.startsWith("dumpsys telecom | grep 'Enter SIM_CALL'")) {
+    return phone.takenCalls > 0 ? `      03:48:5${phone.takenCalls}.909659 - Enter SIM_CALL\n` : '';
+  }
+  if (command.startsWith("dumpsys telecom | grep -A1 'mCalls:'")) {
+    return phone.isCancelled ? '  mCalls: \n  mCallAudioManager:\n' : '  mCalls: \n    TC@1\n';
+  }
   if (command.startsWith('dumpsys telecom')) return 'no call is known\n';
   if (isKey('CALL')) {
     // The service for calls has not heard of it when the first key comes.
     if (phone.isCallKnown && fault !== 'nobody answers') {
-      phone.call = fault === 'a call ends at once' && !phone.hasLostACall ? 0 : 2;
+      const isLost = fault === 'a call ends at once' && !phone.hasLostACall;
       phone.hasLostACall = true;
+      // The radio's list has it as taken, or, on a day like 25 December's, goes on ringing.
+      if (fault === 'the radio goes on ringing') phone.takenCalls = 1;
+      else phone.call = isLost ? 0 : 2;
     }
     phone.isCallKnown = phone.call === 1;
   } else if (isKey('HOME')) phone.isOutOfSight = true;
