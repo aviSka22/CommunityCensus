@@ -21,6 +21,7 @@ export async function enrolIn(store: RecordStore, family: string): Promise<Recor
   const places = placesIn(() => [villageAt(given.place, 1)]);
   const form = createCollection({
     records: () => store,
+    ownBeside: () => 0,
     forms: () => APP_FORM_ONLY,
     freeBytes: () => PLENTY,
     clock: { now: () => new Date() },

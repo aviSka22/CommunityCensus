@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { openStoreOn, rowsIn } from '@/services/record-store/testing';
+import { openFileOn, rowsIn } from '@/services/record-store/testing';
 import { failing, PhoneFolder } from '@/storage/node/phone';
 
 import { appOn, contentOf, familyOf, fillPage, fillUpTo, THERE } from './testing';
@@ -30,10 +30,8 @@ async function changing() {
     return picked.some(({ recordId }) => recordId === id);
   };
   /** The unfinished households of the phone, by what stands on its storage. */
-  const drafts = async () => {
-    const { member } = await openStoreOn(phone.twin());
-    return (await rowsIn(member, 'draft')).map((row) => row['record_id']);
-  };
+  const drafts = async () =>
+    (await rowsIn(await openFileOn(phone.twin()), 'draft')).map((row) => row['record_id']);
   return { ...app, phone, id, before, open, isSent, drafts };
 }
 /** One tap on the phone's own Back, and all that comes of it. */

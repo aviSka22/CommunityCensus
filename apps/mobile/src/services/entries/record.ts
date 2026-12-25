@@ -71,7 +71,7 @@ export async function readRecord(
   }
   return {
     ...memberWord(row.state, flags),
-    ...{ id, reference: row.reference, headName: isErased ? null : row.headName, place },
+    ...{ id, reference: row.reference, headName: row.headName, place },
     ...{ savedAt: row.lastSavedAt, flags, said: said(), isOpen: row.isOpen },
     canChange: row.state === 'saved',
   };

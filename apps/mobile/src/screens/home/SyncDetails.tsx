@@ -203,7 +203,8 @@ function WaitingRow({ record, isInFlight, offline, number }: WaitingRowProps) {
     lines.push({ key: 'syncDetails.tried', count: attempts.count });
     // While it is on its way, how it went last is no news.
     if (!isInFlight) {
-      lines.push(ANSWER[lastAnswerOf(attempts.lastAnswer)]);
+      const answer = lastAnswerOf(attempts.lastAnswer);
+      if (answer !== null) lines.push(ANSWER[answer]);
       // Without a network it goes when there is one, and at no hour.
       if (attempts.nextAt !== null && !offline) {
         const when = format.dateTime(new Date(attempts.nextAt));

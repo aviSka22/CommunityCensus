@@ -192,6 +192,15 @@ describe('the lines of My entries', () => {
     expect(hasMore).toBe(false);
   });
 
+  it('name no family that was erased, also while the phone still has its name', async () => {
+    const { store, entries, parts, member } = await openedPhone();
+    const id = await save(store, 'Anjali');
+    await become(member, id, { state: 'secured', server_status: 'erased' });
+    const { lines } = await readList({ entries, places: parts.places, now: NOW }, null, 50);
+    expect(lines).toMatchObject([{ id, headName: null, reference: 'K7FM-0001' }]);
+    expect((await store.getRecord(id))?.headName).toBe('Anjali');
+  });
+
   it('are as many as are asked for, and the numbers of the chips are those of all', async () => {
     const app = await openedPhone();
     await putMixed(app);

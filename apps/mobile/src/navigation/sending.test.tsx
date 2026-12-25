@@ -15,7 +15,7 @@ import {
   type,
   user,
 } from '@/dev/whole-app';
-import { ANNA, BINA, finalOf, openStoreOn, rowsOf, saveAny } from '@/services/record-store/testing';
+import { ANNA, BINA, finalOf, openFileOn, rowsOf, saveAny } from '@/services/record-store/testing';
 import { FakeServer } from '@/services/sync/testing';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
@@ -122,7 +122,7 @@ describe('Home and Sync details', () => {
     phone.census = null;
     /** What has no receipt, counted by hand in the rows of the phone. */
     const unproven = async () => {
-      const { member } = await openStoreOn(phone.disk);
+      const member = await openFileOn(phone.disk);
       const { records: all, receipts } = await rowsOf(member);
       await member.database.close();
       const proven = new Set(receipts.map(({ record_id }) => record_id));

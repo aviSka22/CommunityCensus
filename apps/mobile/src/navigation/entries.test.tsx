@@ -274,6 +274,26 @@ describe('a household that waits on this phone', () => {
     expect(word()).toBe('icon-sent');
   });
 
+  it('goes after a stop of the app, where somebody had only looked into it', async () => {
+    const { phone, server } = await phoneAndServer();
+    app = await openApp(phone, '/', server.keys);
+    const { id } = await saveOne(0);
+    await act(() => router.push(`/record/${id}`));
+    await settle();
+    await press('change');
+    await settle();
+    expect(path()).toBe('/household');
+    expect(await records().getDraft(id)).not.toBeNull();
+    // A call comes, and the phone ends the app behind it.
+    await app.unmount();
+    phone.census = server;
+    app = await openApp(phone, '/', server.keys);
+    await settle();
+    expect([...server.stored.values()].map(({ rev }) => rev)).toEqual([1]);
+    expect(await records().listDrafts()).toEqual([]);
+    expect(screen.getByTestId('sync-status')).toHaveTextContent(/^All sent/);
+  });
+
   it('cannot be changed while it is in a request, nor once the server has it', async () => {
     const { phone, server } = await phoneAndServer();
     app = await openApp(phone, '/', server.keys);

@@ -1,9 +1,10 @@
+import type { Database } from '@/storage/database';
 import type { SendableFile } from '@/storage/lending';
 import type { OpenMember } from '@/storage/member-files';
 import type { Clock, Random } from '@/storage/ports';
 
 import { createChanging, type Changing } from './change';
-import { createErasing, type Erasing } from './draft-erase';
+import { createErasing, takeBackEmptyChanges, type Erasing } from './draft-erase';
 import { createDrafts, type Drafts } from './drafts';
 import { createEntryQueries, type EntryQueries } from './entries';
 import { createMatching, keyWhatWasHere, type Matching } from './household-keys';
@@ -35,6 +36,9 @@ export interface RecordStore extends Drafts, Erasing, Saving, Changing, Records,
   subscribe(listener: (what: Changed) => void): () => void;
 }
 
+/** A member who signs in again gets a second store on the same file. A form can stand on the first. */
+const known = new WeakSet<Database>();
+
 /** The households of one member on this phone. It runs without a phone: every part is given. */
 export async function openRecordStore(parts: RecordStoreParts): Promise<RecordStore> {
   const { member, memberId, device, clock, random, sha256 } = parts;
@@ -48,11 +52,14 @@ export async function openRecordStore(parts: RecordStoreParts): Promise<RecordSt
   // The app may have been ended right after a family's draft was erased.
   await database.emptyLog();
   await keyWhatWasHere(tools);
+  const erasing = createErasing(tools, sha256);
+  if (!known.has(database)) await takeBackEmptyChanges(tools, erasing);
+  known.add(database);
 
   return {
     memberId,
     ...createDrafts(tools, random),
-    ...createErasing(tools, sha256),
+    ...erasing,
     ...createSaving(tools, parts),
     ...createChanging(tools, inFlight, sha256),
     ...createRecords(database, sha256),

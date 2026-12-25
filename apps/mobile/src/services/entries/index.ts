@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { localStore, useLocalStore } from '@/services/local-store';
 import type { RecordStore } from '@/services/record-store/store';
@@ -42,8 +42,14 @@ export function useStored<What>(
     of: records,
     read: LOADING,
   });
+  /** How often it was asked for, and which of these readings stands on the page. */
+  const readings = useRef({ asked: 0, shown: 0 });
   const readAgain = useCallback(() => {
+    const mine = (readings.current.asked += 1);
     const become = (read: Read<What>) => {
+      // One that was asked for later can be there sooner: that of a chip which has fewer of them.
+      if (mine < readings.current.shown) return;
+      readings.current.shown = mine;
       // Someone else may have signed in meanwhile. Their own households are on their way.
       if (localStore.records() === records) setNow({ of: records, read });
     };

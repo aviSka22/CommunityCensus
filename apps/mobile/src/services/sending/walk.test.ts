@@ -62,7 +62,7 @@ const LATER = ['returned', 'duplicate', 'withdrawn', 'corrected', 'cleared'] as 
 const met = {
   ...{ kills: 0, changesNotSent: 0, stuck: 0, held: 0, received: 0, onCredential: 0 },
   ...{ checkins: 0, newerLedgers: 0, busyAnswers: 0, stoppedRequests: 0 },
-  ...{ reportsTaken: 0, wordsHeard: 0, letGo: 0, notAskedAgain: 0 },
+  ...{ reportsTaken: 0, wordsHeard: 0, letGo: 0, notAskedAgain: 0, takenBack: 0 },
 };
 
 /**
@@ -276,6 +276,7 @@ async function begin(seed: number) {
   /** What the phone holds now, as the next start would find it, against all that was noted. */
   async function look(): Promise<{ readonly saved: number; readonly records: number }> {
     const found = { saved: 0, records: 0 };
+    const before = changing;
     changing = new Set();
     for (const memberId of MEMBERS) {
       const { store, member } = await openStoreOn(phone.disk.twin(), memberId);
@@ -323,7 +324,21 @@ async function begin(seed: number) {
       met.changesNotSent += records.filter(({ change_not_sent }) => change_not_sent === 1).length;
       met.stuck += records.filter(({ stuck }) => stuck === 1).length;
     }
+    met.takenBack += [...before].filter((id) => !changing.has(id)).length;
     return found;
+  }
+
+  /**
+   * This member's file is opened anew now. A change in which nothing was changed is taken back then
+   * (S18), and its household may go.
+   */
+  async function openAnew(memberId: Member): Promise<void> {
+    const { member } = await openStoreOn(phone.disk.twin(), memberId);
+    const { all } = member.database;
+    const open = await all<{ id: string }>('SELECT record_id AS id FROM draft');
+    await member.database.close();
+    const isOpen = (id: string) => open.some((draft) => draft.id === id);
+    for (const id of householdsOf(memberId)) if (!isOpen(id)) changing.delete(id);
   }
 
   /** Until an app is there that nothing has ended. */
@@ -399,6 +414,7 @@ async function begin(seed: number) {
     expired.delete(member);
     server.refused.delete(member);
     tokens += 1;
+    if (records()?.memberId !== member) await openAnew(member);
     given = signedIn(member, { device_id: member, access_token: `cca_${member}_${tokens}` });
     server.sessions.set(given.access_token, member);
     server.credentials.set(given.upload_credential, member);
@@ -421,6 +437,8 @@ async function begin(seed: number) {
       if (id === undefined) return;
       if ((await store.openChangeDraft(id).catch(refused)) === null) return;
       changing.add(id);
+      // One in three only looks into it.
+      if (saved.size % 3 > 0) await store.putAnswer(id, null, 'head_name', 'ಬದಲು');
       await wait(20);
       // The app may have been ended meanwhile. Whoever was changing this then does no more.
       if (isDead || store !== records()) return;
@@ -489,6 +507,7 @@ async function begin(seed: number) {
     },
     async restart() {
       end();
+      for (const member of MEMBERS) await openAnew(member);
       await start();
     },
     async kill() {
