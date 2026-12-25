@@ -17,7 +17,7 @@ export interface Marks {
 export interface ListedRecord extends Marks {
   readonly id: string;
   readonly reference: string;
-  /** Null of a household whose name was erased. */
+  /** Null of a family that was erased, also while its name still waits here to be trimmed (S17). */
   readonly headName: string | null;
   readonly villageId: string;
   readonly firstSavedAt: string;
@@ -115,7 +115,7 @@ const listed = (row: ListedRow): ListedRecord => ({
   ...marksIn(row),
   id: row.id,
   reference: row.reference,
-  headName: row.head_name,
+  headName: row.server_status === 'erased' ? null : row.head_name,
   villageId: row.village_id,
   firstSavedAt: row.first_saved_at,
 });
