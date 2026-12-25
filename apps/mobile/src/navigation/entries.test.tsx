@@ -23,6 +23,7 @@ import { FakeOwnEntries, type Registered } from '@/services/own-entries/testing'
 import { ANNA, BINA, openStoreOn, saveAny } from '@/services/record-store/testing';
 import type { RecordContent } from '@/services/record-store/types';
 import { FakeServer } from '@/services/sync/testing';
+import { failing } from '@/storage/node/phone';
 
 const mockWhole = () => jest.requireActual<typeof import('@/dev/whole-app')>('@/dev/whole-app');
 jest.mock('@/services/auth', () => mockWhole().auth);
@@ -277,6 +278,31 @@ describe('a household that waits on this phone', () => {
     expect(await records().listRecords()).toMatchObject([{ id, latestRev: 1 }]);
     expect(screen.queryByTestId('change')).toBeNull();
     expect(word()).toBe('icon-sent');
+  });
+
+  it('says so where its change cannot be given up, and has it until it can', async () => {
+    const { phone, server } = await phoneAndServer();
+    app = await openApp(phone, '/', server.keys);
+    const { id } = await saveOne(0);
+    await act(async () => {
+      await records().openChangeDraft(id);
+      await records().putAnswer(id, null, 'mobile', '0123456789');
+    });
+    await act(() => router.push(`/record/${id}`));
+    await settle();
+    phone.disk.fault = failing(/DELETE FROM draft/, 13);
+    await press('give-up');
+    await press('confirm-give-up');
+    await settle();
+    expect(screen.getByTestId('trouble-not_given_up')).toBeOnTheScreen();
+    expect((await records().getDraft(id))?.answers['mobile']).toBe('0123456789');
+    phone.disk.fault = () => undefined;
+    await press('give-up');
+    await press('confirm-give-up');
+    await settle();
+    expect(screen.queryByTestId('trouble-not_given_up')).toBeNull();
+    expect(screen.getByTestId('change')).toBeEnabled();
+    expect(await records().getDraft(id)).toBeNull();
   });
 
   it('goes after a stop of the app, where somebody had only looked into it', async () => {

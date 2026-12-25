@@ -150,6 +150,24 @@ describe('what a page shows of the households', () => {
     expect(shown(again)).toEqual(ready(4));
   });
 
+  it('waits while another page covers this one, and is read once that is gone', async () => {
+    const store = new MemberStore(3);
+    mockStore = store;
+    const page = await renderHook(
+      ({ isInFront }: { readonly isInFront: boolean }) => useEntries(look, isInFront),
+      { initialProps: { isInFront: true } },
+    );
+    await page.rerender({ isInFront: false });
+    store.waiting = Promise.resolve(4);
+    await act(async () => store.tell('records'));
+    await engineSays(RUN_IS_OVER);
+    expect(look).toHaveBeenCalledTimes(1);
+    expect(shown(page)).toEqual(ready(3));
+    await page.rerender({ isInFront: true });
+    expect(look).toHaveBeenCalledTimes(2);
+    expect(shown(page)).toEqual(ready(4));
+  });
+
   it('is an error where it cannot be read, until it can', async () => {
     const store = new MemberStore(3);
     store.waiting = Promise.reject(new Error('disk I/O error'));

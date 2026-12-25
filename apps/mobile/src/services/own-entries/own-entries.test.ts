@@ -186,6 +186,27 @@ describe('how many households of the member are not on this phone', () => {
     expect(limits()).toEqual([1, 1]);
   });
 
+  it('is asked for three times at most, however many go out meanwhile', async () => {
+    const { own, run, limits, server, store, send } = await world();
+    server.added.set(ANNA, fromElsewhere(4));
+    server.arriving = async () => {
+      await saveAny(store);
+      await send();
+    };
+    await run();
+    expect(limits()).toEqual([1, 1, 1]);
+    expect(own.elsewhere()).toBe(4);
+  });
+
+  it('is none, and never fewer, where the server has lost some that came from here', async () => {
+    const { own, run, store, send, census } = await world();
+    for (let one = 0; one < 3; one += 1) await saveAny(store);
+    await send();
+    census.stored.delete([...census.stored.keys()][0] ?? '');
+    await run();
+    expect(own.elsewhere()).toBe(0);
+  });
+
   it('is nothing that the phone knows while there is no answer, and is asked for after the next run', async () => {
     const { own, run, limits, server, app } = await world();
     server.added.set(ANNA, fromElsewhere(2));
@@ -335,6 +356,16 @@ describe('the list of them', () => {
     expect(own.state().entries).toHaveLength(3);
   });
 
+  it('is asked for anew when the member says so, however fresh it is', async () => {
+    const { own, server, limits } = await world();
+    server.added.set(ANNA, fromElsewhere(2));
+    await own.list();
+    server.added.set(ANNA, fromElsewhere(3));
+    await own.list({ isAskedFor: true });
+    expect(limits()).toEqual([1, 100, 1, 100]);
+    expect(own.state().entries).toHaveLength(3);
+  });
+
   it('is asked for with the number that is known, where the run has asked for that already', async () => {
     const { own, run, server, limits } = await world();
     server.added.set(ANNA, fromElsewhere(2));
@@ -390,6 +421,19 @@ describe('the list of them', () => {
     await Promise.all([own.more(), own.more()]);
     expect(limits()).toEqual([1, 100, 100]);
     expect(new Set(own.state().entries.map(({ id }) => id)).size).toBe(130);
+  });
+
+  it('has each of them once, also one that the server has put further back meanwhile', async () => {
+    const { own, server } = await world();
+    const all = fromElsewhere(130);
+    server.added.set(ANNA, all);
+    await own.list();
+    // It could not be read, stood where it came in, and stands now where it was collected.
+    const [first, ...others] = all;
+    server.added.set(ANNA, [...others, { ...first!, collected_at: '2020-01-01T00:00:00.000Z' }]);
+    await own.more();
+    const ids = own.state().entries.map(({ id }) => id);
+    expect(ids).toEqual(all.map(({ record_id: id }) => id));
   });
 
   it('writes nothing on the phone', async () => {
