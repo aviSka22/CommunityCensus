@@ -143,7 +143,7 @@ describe('a household that the server has', () => {
   });
 
   it.each([
-    ['released', 'Your leader has looked at it. It is counted.'],
+    ['released', 'It is no longer with your leader. It is counted.'],
     ['duplicate', 'This family was counted already, so it is not counted twice.'],
     ['withdrawn', 'This family was taken out of the census.'],
     ['corrected', 'It was corrected after you sent it.'],

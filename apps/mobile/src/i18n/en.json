@@ -346,7 +346,7 @@
   "record.status.corrected": "It was corrected after you sent it.",
   "record.status.duplicate": "This family was counted already, so it is not counted twice.",
   "record.status.erased": "The details of this family were erased.",
-  "record.status.released": "Your leader has looked at it. It is counted.",
+  "record.status.released": "It is no longer with your leader. It is counted.",
   "record.status.returned": "Your leader has returned this family.",
   "record.status.withdrawn": "This family was taken out of the census.",
   "record.stored_safely": "All its details are stored safely at the census server. This phone keeps only this summary.",
