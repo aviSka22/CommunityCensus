@@ -254,6 +254,10 @@ describe('a saved household on a phone with a screen lock', () => {
     await press('change');
     await until(() => app.getPathname() === '/household');
     await pass(20 * MINUTE);
+    // Nor for who was in another app meanwhile, and comes back to the form.
+    await leaveApp();
+    await bringToFront();
+    await settle();
     expect(phone.ownLock.asked).toHaveLength(1);
     expect(running.collection.state().stage).toBe('form');
     expect(screen.queryByTestId('unlock-page')).toBeNull();
@@ -344,7 +348,11 @@ describe('a phone without a screen lock', () => {
     await bringToFront();
     await settle();
     expect(wait()).toHaveTextContent(/in 18 seconds/);
+    // At the end of the countdown too: where the phone counted less, the rest is still to come.
+    phone.startedAt += 10 * SECOND;
     await pass(18 * SECOND);
+    expect(wait()).toHaveTextContent(/in 10 seconds/);
+    await pass(10 * SECOND);
     expect(screen.queryByTestId('pin-wait')).toBeNull();
     await enter('4071');
     expect(page()).toBeOnTheScreen();

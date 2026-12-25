@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { ANNA, renewed, sentCode } from '@/dev/phone';
+import { ANNA, refusal, renewed, sentCode } from '@/dev/phone';
 import { NoAnswer } from '@/network/errors';
 import { failing } from '@/storage/node/phone';
 
@@ -326,6 +326,46 @@ describe('a risky action', () => {
     await expect(action.send()).resolves.toEqual({ ok: true });
     const keys = server.to('probe').map(({ headers }) => headers.get('Idempotency-Key'));
     expect(new Set(keys).size).toBe(1);
+    expect(server.done).toHaveLength(1);
+  });
+
+  it.each([
+    [500, 'internal'],
+    [403, 'frozen'],
+    [403, 'member_switched_off'],
+    [403, 'phone_replaced'],
+    [403, 'phone_lost'],
+  ])(
+    'is still the same one after an answer that says nothing of it: %i %s',
+    async (status, code) => {
+      const world = await ready();
+      const { server } = world;
+      const action = actionOf(world);
+      const said = { error: { code, message: { kn: 'ಇಲ್ಲ.', en: 'No.' } } };
+      server.instead = ({ route }) => (route.endsWith('probe') ? [status, said] : null);
+      await expect(press(world, action)).rejects.toMatchObject({ code });
+      server.instead = () => null;
+      await expect(press(world, action)).resolves.toEqual({ ok: true });
+      expect(server.done).toHaveLength(1);
+      expect(server.to('challenge')).toHaveLength(1);
+    },
+  );
+
+  it('is still the same one when the session was over and the member has signed in again', async () => {
+    const world = await ready();
+    const { app, server, phone, signIn } = world;
+    const action = actionOf(world);
+    server.leaving = ({ route }) => {
+      if (route.endsWith('probe')) cutTheLine();
+    };
+    await expect(press(world, action)).rejects.toThrow(NoAnswer);
+    server.leaving = () => undefined;
+    server.sessions.clear();
+    phone.replies = [refusal(401, 'session_expired')];
+    await expect(press(world, action)).rejects.toMatchObject({ status: 401 });
+    // The secret is another one since. The first answer is given all the same.
+    await signIn(app);
+    await expect(press(world, action)).resolves.toEqual({ ok: true });
     expect(server.done).toHaveLength(1);
   });
 

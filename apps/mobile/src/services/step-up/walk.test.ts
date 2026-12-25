@@ -16,7 +16,8 @@ const saying = (code: string) => ({ error: { code, message: { kn: 'ಇಲ್ಲ.
 const ROUTES = ['probe', 'challenge', 'secret'] as const;
 const TROUBLES = [
   ...['none', 'none', 'it never comes', 'its answer is lost', 'it takes too long'],
-  ...['the action is refused', 'the server breaks', 'the server has lost the secret'],
+  ...['the action is refused', 'the server breaks', 'it breaks when all is done'],
+  'the server has lost the secret',
   ...['the server has another secret', 'the question is closed', 'a new sign-in'],
 ] as const;
 
@@ -32,6 +33,7 @@ async function walk(seed: number) {
   const story: string[] = [];
   const well = () => {
     [server.arriving, server.leaving, server.refusal] = [() => undefined, () => undefined, null];
+    server.instead = () => null;
   };
 
   for (let number = 1; number <= ACTIONS; number += 1) {
@@ -54,6 +56,10 @@ async function walk(seed: number) {
       }
       if (trouble === 'the action is refused') server.refusal = [409, saying('not_now')];
       if (trouble === 'the server breaks') server.refusal = [500, saying('internal')];
+      if (trouble === 'it breaks when all is done') {
+        server.instead = (asked) =>
+          asked.route.endsWith(route) ? [500, saying('internal')] : null;
+      }
       if (trouble === 'the server has lost the secret') server.secrets.clear();
       if (trouble === 'the server has another secret') {
         server.secrets.set('anna', Buffer.alloc(32, press).toString('base64'));

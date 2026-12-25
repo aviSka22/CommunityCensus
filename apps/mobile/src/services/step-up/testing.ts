@@ -48,6 +48,8 @@ export class FakeConfirming {
   /** Before anything is done, and after everything is. What one throws is a lost connection. */
   arriving: (asked: Asked) => void = () => undefined;
   leaving: (asked: Asked) => void = () => undefined;
+  /** What is answered in place of the truth, after everything was done. */
+  instead: (asked: Asked) => Said | null = () => null;
   readonly #clock: { elapsed(): number };
   readonly #challenges = new Map<string, Challenge>();
   readonly #first = new Map<string, { readonly what: string; readonly said: Said }>();
@@ -75,8 +77,9 @@ export class FakeConfirming {
     this.requests.push(asked);
     await Promise.resolve();
     this.arriving(asked);
-    const [status, body] = this.#answer(asked);
+    const truth = this.#answer(asked);
     this.leaving(asked);
+    const [status, body] = this.instead(asked) ?? truth;
     return new Response(JSON.stringify(body), { status });
   };
 
