@@ -50,7 +50,9 @@ export async function lineOf(
     step: stepNumber(canOpen ? opensAt(draft, definition).page : pageLeft(draft)),
     isOld: isOld(draft, now),
     canOpen,
-    // Nobody gives up what they cannot look into first, and a saved household is never given up.
+    isChange: baseRev > 0,
+    // Nobody gives up what they cannot look into first. A change is given up where its household
+    // is shown.
     canDiscard: canOpen && baseRev === 0,
   };
 }

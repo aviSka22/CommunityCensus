@@ -1,6 +1,6 @@
 import type { SenderState } from '@/services/sync/sender';
 
-/** How the sending goes, as far as a screen shows it. */
+/** How the sending goes, as far as a screen shows it. Only the engine of S16 tells of the date. */
 export interface Progress {
   /** Households of the member are in a request now. */
   readonly isSending: boolean;
@@ -13,6 +13,8 @@ export interface Progress {
  * that a leader or the server has stopped something, and S26 gives them their own words.
  */
 const ASKS_FOR_SIGN_IN: readonly string[] = ['session_expired', 'sign_in_required', 'no_session'];
+export const asksForSignIn = (sessionOver: string | null): boolean =>
+  ASKS_FOR_SIGN_IN.includes(sessionOver ?? '');
 
 /**
  * For one member: how it went with another's households is nothing that they are shown.
@@ -25,7 +27,7 @@ export function progressOf(
   sessionOver: string | null,
 ): Progress {
   const isSending = memberId !== null && sendingFor === memberId;
-  if (memberId !== null && ASKS_FOR_SIGN_IN.includes(sessionOver ?? '')) {
+  if (memberId !== null && asksForSignIn(sessionOver)) {
     return { isSending, stopped: 'sign_in_needed' };
   }
   if (last === null || last.memberId !== memberId) return { isSending, stopped: null };

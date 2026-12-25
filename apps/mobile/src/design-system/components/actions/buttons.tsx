@@ -112,7 +112,12 @@ export function TextButton({
   testID,
 }: Omit<ButtonProps, 'busy' | 'disabled'>) {
   return (
-    <AppPressable name={name ?? words} onPress={onPress} testID={testID} style={styles.plain}>
+    <AppPressable
+      name={name ?? words}
+      onPress={onceForTwo(onPress)}
+      testID={testID}
+      style={styles.plain}
+    >
       <View style={styles.inside}>
         {icon === undefined ? null : <Icon name={icon} tone="brand" />}
         <AppText words={words} role="labelStrong" tone="brand" />

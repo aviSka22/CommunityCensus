@@ -7,6 +7,8 @@ import { Path, Svg } from 'react-native-svg';
 import { AppearanceProvider } from '@/design-system/theme/appearance';
 import type { Language } from '@/i18n';
 import { devicePreferences, type Appearance, type Preferences } from '@/storage/device-prefs';
+import { preferenceFiles } from '@/storage/device-prefs/files';
+import { openPreferences } from '@/storage/device-prefs/store';
 
 // React Native loads a part when it is first used. With nothing cached that takes longer than a
 // test may, so the parts that the app is made of are loaded here, where no limit runs.
@@ -40,6 +42,17 @@ export function choose(cell: Partial<Preferences>): void {
     devicePreferences.set(key as keyof Preferences, value);
   }
 }
+
+/** The phone's own file of what was chosen. */
+export const chosenOnPhone = {
+  /** What the next start of the app finds there. */
+  read: () => openPreferences(preferenceFiles).all(),
+  /** The phone has no space for it, until this is restored. */
+  refuse: () =>
+    jest.spyOn(preferenceFiles, 'replace').mockImplementation(() => {
+      throw new Error('No space is left.');
+    }),
+};
 
 /** The smallest phone that the app supports, with a status bar and a line for gestures. */
 const SMALL_PHONE: Metrics = {

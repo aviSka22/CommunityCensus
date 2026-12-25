@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { BackHandler } from 'react-native';
 
 import { onceForTwo, SECOND_TAP_MS } from '@/design-system/base/second-tap';
 import type { Client } from '@/network/client';
@@ -15,6 +16,7 @@ import { createTiming } from '@/services/collection/timing';
 import { createOnlineCheck } from '@/services/duplicates/online-check';
 import { pageOf } from '@/services/form-engine/definitions/testing';
 import type { LocalStore } from '@/services/local-store/local-store';
+import { createOwnEntries, type OwnEntries } from '@/services/own-entries/own-entries';
 import type { FakeLocation } from '@/services/location/testing';
 import type { HeldPlaces } from '@/services/places/store';
 import { carriedList, startPlaces } from '@/services/places/testing';
@@ -43,6 +45,7 @@ export interface Running {
   location: FakeLocation;
   engine: Engine;
   sending: Triggers;
+  ownEntries: OwnEntries;
   /** What looks into the members' files beside the store. */
   memberFiles: MemberFileParts;
 }
@@ -99,6 +102,25 @@ export const sending = {
     const { sessionOver } = useFollowed({ subscribe, state: status });
     return progressOf(useFollowed(running.engine), memberId, sessionOver);
   },
+  useSyncStatus: () => useFollowed({ ...running.engine, state: running.engine.status }),
+};
+/** In place of `services/own-entries`. */
+export const ownEntries = {
+  ownEntries: {
+    start: () => running.ownEntries.start(running.engine),
+    list: (how?: { isAskedFor?: boolean }) => running.ownEntries.list(how),
+    more: () => running.ownEntries.more(),
+  },
+  useElsewhere: () => {
+    const { subscribe, elsewhere } = running.ownEntries;
+    return useSyncExternalStore(subscribe, elsewhere, elsewhere);
+  },
+  useOwnEntries(isInFront: boolean, offline: boolean) {
+    useEffect(() => {
+      if (isInFront && !offline) void running.ownEntries.list();
+    }, [isInFront, offline]);
+    return useFollowed(running.ownEntries);
+  },
 };
 /** In place of `self-check/toolchain/phone-parts`. The toolchain's own checks need a phone. */
 export const phoneParts = {
@@ -131,6 +153,26 @@ export const leaveApp = () => act(() => front.forEach((listener) => listener(fal
 /** The app was behind another one. */
 export const bringToFront = () => act(() => front.forEach((listener) => listener(true)));
 
+/** Android asks who wants its Back button, the last one who listens first. */
+const wantBack = new Set<() => boolean | null | undefined>();
+/** For a `beforeEach`: from here on the test can press that button. */
+export function followBack(): void {
+  wantBack.clear();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+    const wants = () => handler({} as never);
+    wantBack.add(wants);
+    return { remove: () => void wantBack.delete(wants) };
+  });
+}
+/** False: nobody in the app wanted it, so the phone leaves the app. */
+export async function pressBack(): Promise<boolean> {
+  let isTaken = false;
+  await act(() => {
+    isTaken = [...wantBack].reverse().some((wants) => wants() === true);
+  });
+  return isTaken;
+}
+
 /** The test that the open app belongs to, and the newest step of its hand. */
 let test: string | undefined;
 let step: Promise<unknown> = Promise.resolve();
@@ -161,6 +203,7 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
   const clock = { now: () => new Date() };
   running.collection = createCollection({
     records: () => running.store.records(),
+    ownBeside: () => running.store.keptWaiting() + running.ownEntries.elsewhere(),
     forms: () => running.store.forms(),
     freeBytes: () => phone.disk.freeBytes,
     clock,
@@ -206,6 +249,10 @@ export function assemble(phone: Phone, keys: TrustedKeys = new Map()): Running {
       hearing.add(hear);
       return () => void hearing.delete(hear);
     },
+  });
+  running.ownEntries = createOwnEntries({
+    ...{ server, open: running.store, places: running.places, clock: phoneClock },
+    isOffline: () => Promise.resolve(!hasNetwork),
   });
   running.memberFiles = {
     storage: phone.disk.parts().storage,

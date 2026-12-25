@@ -36,6 +36,7 @@ export const CLOSED: CollectionState = {
   passed: [],
   lastSubCommunity: null,
   isChanging: false,
+  isOfSaved: false,
   trouble: null,
   isDeclined: false,
   saved: null,

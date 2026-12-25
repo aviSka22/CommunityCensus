@@ -36,7 +36,7 @@ Every screen, before its stage is TESTED:
 
 ## Record states
 
-- Draft shows as Draft; Saved as On this phone ("Sending now" while a request is in flight); Received, Secured and Trimmed as Sent; held by the server as Sent, "with your leader"; a flag the collector must act on as Needs attention, with the reason and what to do (PA-34).
+- Draft shows as Draft; Saved as On this phone ("Sending now" while a request is in flight); Received, Secured and Trimmed as Sent; held by the server as Sent, "with your leader"; a flag the collector must act on as Needs attention, with the reason and what to do (PA-34). `memberWord` in `src/services/entries/` is the only place where the word is chosen, and `StateWord` in `src/screens/entries/` draws it (S18).
 - Three answer words are fixed and never mixed: Not asked, Not answered, Not said.
 
 ## Language
@@ -68,7 +68,7 @@ Every screen, before its stage is TESTED:
 - `eslint/design-system.mjs` refuses literal text, colours and sizes, cut text, capitals, and React Native's own `Text`, `TextInput` and `Pressable`. A fixture in `eslint/fixtures` proves each rule.
 
 - Questions stand under each other in `Questions`, which keeps each with its own answers. `InSight` brings one to the top of the page: the next without an answer, or the first with a problem. It moves each time that `look` is a new object (S07).
-- The second tap of a double tap lands on what came in place of the first, so `onceForTwo` (`base/second-tap.ts`) takes it from the filled and the secondary button on the same spot, and from `ChoiceRow`, `ShortChips`, `ReviewRow`, the head of `MemberCard` and `ChosenField`, which opens a list, wherever it falls (`ANYWHERE`). A new kind of button, or of row that answers or opens something, does the same. Tick rows take every tap of their own, however fast, but not one that comes right after any of those (`unlessSecond`).
+- The second tap of a double tap lands on what came in place of the first, so `onceForTwo` (`base/second-tap.ts`) takes it from every button, Back and a tab on the same spot, and from `ChoiceRow`, `ShortChips`, `ReviewRow`, the head of `MemberCard`, `ListRow` and `ChosenField`, which opens a list, wherever it falls (`ANYWHERE`). A new kind of button, or of row that answers or opens something, does the same. Tick rows take every tap of their own, however fast, but not one that comes right after any of those (`unlessSecond`).
 - A group with a `testID` in which a flow looks for one answer has `collapsable={false}`: on Android its rows would otherwise stand beside it.
 
 **To add a component:** write it in its group; add an example to a page in `src/dev/gallery/pages/`; add its name to `INVENTORY` in `pages.test.tsx`. That test then draws it in the 16 cells and checks names and target sizes.

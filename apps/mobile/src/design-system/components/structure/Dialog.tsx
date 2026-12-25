@@ -19,7 +19,7 @@ export interface DialogProps {
 }
 
 export function Dialog({ open, title, body, actions, onClose, testID }: DialogProps) {
-  const { color } = useAppearance();
+  const { color, stacks } = useAppearance();
   const insets = useSafeAreaInsets();
   return (
     <Modal
@@ -48,7 +48,8 @@ export function Dialog({ open, title, body, actions, onClose, testID }: DialogPr
           style={[styles.box, { backgroundColor: color.background }]}
         >
           <ScrollView style={styles.scroll} contentContainerStyle={styles.words}>
-            <AppText words={title} role="heading" header />
+            {/* At 200 percent a long name in it would be broken in two on the smallest phone. */}
+            <AppText words={title} role={stacks ? 'labelStrong' : 'heading'} header />
             <AppText words={body} />
           </ScrollView>
           <View style={styles.actions}>{actions}</View>

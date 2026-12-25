@@ -12,8 +12,9 @@ import { ForcedStateContext, type ShownState } from '../states/forced-state';
 import { LoadingState, SLOW_AFTER_MS } from '../states/LoadingState';
 import { ScreenStates } from '../states/ScreenStates';
 import { SuccessState } from '../states/SuccessState';
+import { type } from '../tokens';
 
-import { MainButton } from './actions/buttons';
+import { MainButton, TextButton } from './actions/buttons';
 import { RiskyActionSheet } from './actions/RiskyActionSheet';
 import { ChoiceRows, TickRows, type Option } from './choices/ChoiceRow';
 import { ChosenField } from './choices/ChosenField';
@@ -30,10 +31,15 @@ import { AreaShapes } from './map/AreaShapes';
 import { initialsOf } from './people/initials';
 import { MemberCard } from './records/MemberCard';
 import { RecordComparison } from './records/RecordComparison';
+import { RecordSummary } from './records/RecordSummary';
 import { ReviewRow } from './records/ReviewRow';
+import { StateChips } from './records/StateChips';
 import { BottomSheet } from './structure/BottomSheet';
 import { Card } from './structure/Card';
 import { Dialog } from './structure/Dialog';
+import { ListRow } from './structure/ListRow';
+import { TabBar } from './structure/TabBar';
+import { TopBar } from './structure/TopBar';
 
 const nothing = () => undefined;
 
@@ -50,6 +56,13 @@ const DAYS: readonly Option<'monday' | 'tuesday'>[] = [
   { id: 'monday', words: 'gallery.monday' },
   { id: 'tuesday', words: 'gallery.tuesday' },
 ];
+
+const COUNTS = { draft: 2, onThisPhone: 3, sent: 1204, needsAttention: 0 } as const;
+
+const TABS = [
+  { id: 'news', icon: 'news', words: 'glossary.tab_news' },
+  { id: 'home', icon: 'home', words: 'glossary.tab_home' },
+] as const;
 
 describe('status', () => {
   it.each(Object.keys(STATUS) as Status[])(
@@ -81,9 +94,25 @@ describe('takes no tap right after another, for the page has moved under it:', (
   const pressed = jest.fn();
   const rows = { label: 'gallery.days', options: DAYS, value: null, onChange: pressed } as const;
 
-  it.each<[string, 'radio' | 'button', ReactElement]>([
+  it.each<[string, 'radio' | 'button' | 'tab', ReactElement]>([
     ['a row with an answer', 'radio', <ChoiceRows key="row" {...rows} />],
     ['a chip', 'radio', <ShortChips key="chip" {...rows} />],
+    [
+      'a row that opens a page',
+      'button',
+      <ListRow key="open" title="gallery.days" onPress={pressed} />,
+    ],
+    ['a tab', 'tab', <TabBar key="tab" tabs={TABS} selected="home" onSelect={pressed} />],
+    [
+      'Back, which would go two pages back',
+      'button',
+      <TopBar key="back" title="gallery.days" onBack={pressed} />,
+    ],
+    [
+      'a button of words alone, as Close of a sheet',
+      'button',
+      <TextButton key="words" words="common.close" onPress={pressed} />,
+    ],
     [
       'the field that opens a list',
       'button',
@@ -93,6 +122,22 @@ describe('takes no tap right after another, for the page has moved under it:', (
       'an answer on Review',
       'button',
       <ReviewRow key="review" question="gallery.name" answer={{ text: 'x' }} onChange={pressed} />,
+    ],
+    [
+      'a household in a list',
+      'button',
+      <RecordSummary
+        key="record"
+        title="gallery.name"
+        lines={[]}
+        status="sent"
+        onPress={pressed}
+      />,
+    ],
+    [
+      'the state that a list is narrowed to, which would show all again',
+      'button',
+      <StateChips key="chips" counts={COUNTS} chosen={null} onChoose={pressed} />,
     ],
     [
       'the head of a card, which would fold again',
@@ -365,6 +410,21 @@ it('a card and a dialog hold what stands on them, on a phone too, where the flow
   }
 });
 
+it('a dialog has a smaller title at 200 percent, where a long name needs the width', async () => {
+  const title = { text: 'Discard the draft for Krishnamurthy?' };
+  await renderIn(
+    { textSize: 'extraLarge' },
+    <Dialog open title={title} body="gallery.days" actions={null} onClose={nothing} />,
+  );
+  const sizeOf = (role: 'heading' | 'labelStrong', scale: number) => ({
+    fontSize: type[role].size * scale,
+  });
+  expect(screen.getByRole('header')).toHaveStyle(sizeOf('heading', 1.3));
+  await act(() => scalePhone(2));
+  // On 320 points the word is 281 wide as a heading and 250 as this. The box has 256 for it.
+  expect(screen.getByRole('header')).toHaveStyle(sizeOf('labelStrong', 2));
+});
+
 describe('a sheet', () => {
   it('has Close under its title at 200 percent, and beside it at every size of the app', async () => {
     await renderIn(
@@ -381,7 +441,86 @@ describe('a sheet', () => {
   });
 });
 
+describe('the states that a list is narrowed to', () => {
+  const chips = () => screen.getAllByTestId(/^chip-/);
+  const draw = (chosen: Status | null, chose = jest.fn()) =>
+    renderIn({}, <StateChips counts={COUNTS} chosen={chosen} onChoose={chose} testID="chips" />);
+
+  it('have each their icon, their word and their number, and are told so', async () => {
+    await draw(null);
+    expect(chips().map(({ props }) => props['accessibilityLabel'] as string)).toEqual([
+      'Draft, 2',
+      'On this phone, 3',
+      'Sent, 1,204',
+      'Needs attention, 0',
+    ]);
+    for (const [at, status] of (Object.keys(STATUS) as Status[]).entries()) {
+      const chip = within(chips()[at]!);
+      const { icon } = STATUS[status];
+      expect(chip.getByTestId(`icon-${icon}`, { includeHiddenElements: true })).toBeTruthy();
+      expect(chips()[at]).not.toBeSelected();
+    }
+  });
+
+  it('are narrowed by a tap, and show all again by a tap on the same', async () => {
+    const chose = jest.fn();
+    const { rerender } = await draw(null, chose);
+    await userEvent.press(screen.getByTestId('chip-sent'));
+    expect(chose.mock.calls).toEqual([['sent']]);
+    await rerender(<StateChips counts={COUNTS} chosen="sent" onChoose={chose} />);
+    expect(screen.getByTestId('chip-sent')).toBeSelected();
+    // Not by the colour alone.
+    const closes = screen.getAllByTestId('icon-close', { includeHiddenElements: true });
+    expect(closes).toHaveLength(1);
+    await userEvent.press(screen.getByTestId('chip-sent'));
+    await userEvent.press(screen.getByTestId('chip-draft'));
+    expect(chose.mock.calls.slice(1)).toEqual([[null], ['draft']]);
+  });
+
+  it('let the number go under the word, where a small phone has no room for both', async () => {
+    await draw(null);
+    for (const chip of chips()) {
+      const beside = within(chip).getByText(/^[\d,]+$/).parent;
+      expect(beside).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1 });
+    }
+  });
+
+  it('stand under each other at 200 percent, and beside each other at every size of the app', async () => {
+    await renderIn(
+      { textSize: 'extraLarge' },
+      <StateChips counts={COUNTS} chosen={null} onChoose={nothing} testID="chips" />,
+    );
+    expect(screen.getByTestId('chips')).toHaveStyle({ flexDirection: 'row', flexWrap: 'wrap' });
+    await act(() => scalePhone(2));
+    expect(screen.getByTestId('chips')).not.toHaveStyle({ flexDirection: 'row' });
+  });
+});
+
 describe('figures and records', () => {
+  it('a household in a list says all that it shows, and one without a page is no button', async () => {
+    const record = {
+      title: { text: 'R. Sudha' },
+      lines: [{ text: 'Sample' }, { text: 'K7FM-0001' }],
+      status: 'sent',
+      statusDetail: 'glossary.with_your_leader',
+      mark: { icon: 'waiting', words: 'gallery.short', tone: 'waiting' },
+      testID: 'record',
+    } as const;
+    const said = 'R. Sudha, Sample, K7FM-0001, Sent, With your leader, A short line';
+    const { rerender } = await renderIn({}, <RecordSummary {...record} onPress={nothing} />);
+    expect(screen.getByRole('button', { name: said })).toBe(screen.getByTestId('record'));
+    await rerender(<RecordSummary {...record} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('record')).toHaveAccessibleName(said);
+  });
+
+  it('an answer that can only be read is one line for a screen reader, and no button', async () => {
+    await renderIn({}, <ReviewRow question="gallery.name" answer={{ text: 'x' }} testID="row" />);
+    expect(screen.getByTestId('row')).toHaveAccessibleName('Name, x');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Change')).toBeNull();
+  });
+
   it('a figure that the server has not given is never shown as 0', async () => {
     await renderIn({}, <Figure value={null} at={null} label="gallery.families_counted" />);
     expect(screen.getByText('No number yet')).toBeOnTheScreen();

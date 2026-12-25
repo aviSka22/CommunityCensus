@@ -43,6 +43,8 @@ export interface AuthState {
   readonly device: ThisDevice | null;
   /** The number that this member signed in with, for signing in again. */
   readonly mobile: string | null;
+  /** The member's own name, as the server gave it at the sign-in. Null where it is not known. */
+  readonly name: string | null;
   readonly asked: Asked | null;
 }
 
@@ -98,6 +100,7 @@ const NOBODY: AuthState = {
   memberId: null,
   device: null,
   mobile: null,
+  name: null,
   asked: null,
 };
 const thisDevice = ({ deviceId, deviceCode }: DeviceEntry): ThisDevice => ({
@@ -213,7 +216,8 @@ export function createAuth(parts: AuthParts): Auth {
     const others = (await membersHere(entries)).filter((one) => one !== memberId);
     // The newest first, so that a number that changed hands finds who has it now.
     await entries.write('members.here', { memberIds: [memberId, ...others] });
-    const device = { deviceId: given.device_id, deviceCode: given.device_code, mobile };
+    const { name } = given;
+    const device = { deviceId: given.device_id, deviceCode: given.device_code, mobile, name };
     await entries.writeOf('device', memberId, device);
     if (given.upload_credential !== null) {
       await entries.writeOf('upload', memberId, { credential: given.upload_credential });
@@ -231,7 +235,7 @@ export function createAuth(parts: AuthParts): Auth {
     // Last: until everything is held, the member has not signed in.
     await entries.write('member.current', { memberId });
     hold(memberId, tokens);
-    become({ memberId, device: thisDevice(device), mobile });
+    become({ memberId, device: thisDevice(device), mobile, name });
   }
 
   async function renewOnce(): Promise<string | null> {
@@ -292,6 +296,7 @@ export function createAuth(parts: AuthParts): Auth {
           memberId,
           device: thisDevice(device),
           mobile: device.mobile,
+          name: device.name ?? null,
         });
       } catch {
         become({ stage: 'failed' });

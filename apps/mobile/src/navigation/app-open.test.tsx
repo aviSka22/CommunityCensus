@@ -23,8 +23,8 @@ jest.mock('@/services/entries', () => {
   const real = jest.requireActual<typeof import('@/services/entries')>('@/services/entries');
   return {
     ...real,
-    useCounted() {
-      const counted = real.useCounted();
+    useEntries(look: Parameters<typeof real.useEntries>[0]) {
+      const counted = real.useEntries(look);
       const [isWaiting, setWaiting] = useState(mockIsSlow);
       mockGiveCount = () => setWaiting(false);
       return isWaiting ? { state: 'loading', readAgain: counted.readAgain } : counted;

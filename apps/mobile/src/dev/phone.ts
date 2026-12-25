@@ -4,6 +4,7 @@ import { createAuth, type Auth } from '@/services/auth/auth';
 import { createLocalStore } from '@/services/local-store/local-store';
 import type { FakeForms } from '@/services/form-engine/definitions/testing';
 import { FakeLocation } from '@/services/location/testing';
+import type { FakeOwnEntries } from '@/services/own-entries/testing';
 import type { FakePlaces } from '@/services/places/testing';
 import { gzip } from '@/services/sync/batching';
 import type { FakeServer } from '@/services/sync/testing';
@@ -41,6 +42,8 @@ export class Phone {
    * them for something new when the census has said that there is some (`checkinsOf`).
    */
   readonly reference: { forms?: FakeForms; places?: FakePlaces } = {};
+  /** What knows the member's own households. Without one there is no network for it. */
+  entries: Pick<FakeOwnEntries, 'fetch'> | null = null;
   /** What says where it is. The member was asked for it already, unless a test says otherwise. */
   readonly location = new FakeLocation();
   /** Of the app that was started last. */
@@ -93,14 +96,20 @@ export class Phone {
       },
       gzip,
       fetch: ((...request: Parameters<FakeServer['fetch']>) => {
-        const list = /\/v1\/reference\/(\w+)/.exec(String(request[0]))?.[1];
-        const asked = list === undefined ? this.census : this.reference[list as 'forms' | 'places'];
+        const address = String(request[0]);
+        const list = /\/v1\/reference\/(\w+)/.exec(address)?.[1];
+        const asked = address.includes('/v1/me/entries')
+          ? this.entries
+          : list === undefined
+            ? this.census
+            : this.reference[list as 'forms' | 'places'];
         return asked?.fetch(...request) ?? Promise.reject(new TypeError());
       }) as typeof fetch,
     });
     this.server = {
       send: (method, route, request) => {
-        if (route.startsWith('/v1/sync/') || route.startsWith('/v1/reference/')) {
+        const isPlayed = /^\/v1\/(sync\/|reference\/|me\/entries$)/.test(route);
+        if (isPlayed) {
           return client.send(method, route, request);
         }
         const { repeatKey, body } = request as { repeatKey?: string; body?: object };

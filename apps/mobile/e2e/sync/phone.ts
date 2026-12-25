@@ -115,6 +115,8 @@ export interface App {
    */
   markStructure(as: 'newer' | 'older' | 'own' | 'before'): Promise<string>;
   home(): void;
+  /** The page with Sync now. */
+  syncDetails(): void;
 }
 
 /** Opens pages of the app by their addresses, and reads what they say to the log of the phone. */
@@ -156,6 +158,7 @@ function opened(appId: string, phone: Speaking, log: Log): App {
     markStructure: (as) => letIt(`structure-${as}`, 'records-structure'),
 
     home: () => phone.open(`${appId}:///`, appId),
+    syncDetails: () => phone.open(`${appId}:///sync-details`, appId),
   };
 }
 

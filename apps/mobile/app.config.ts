@@ -5,6 +5,7 @@ import publishedKeys from '../../data/reference/receipt/test-public-keys.json';
 import {
   APP_SLUG,
   IDENTITY,
+  STORE_URL,
   readApiBaseUrl,
   readBuildNumber,
   readHasCipher,
@@ -161,12 +162,15 @@ export default function appConfig(_context: ConfigContext): ExpoConfig {
     extra: {
       variant,
       apiBaseUrl: readApiBaseUrl(variant, process.env.API_BASE_URL),
+      storeUrl: STORE_URL,
       receiptKeys: readReceiptKeys(
         variant,
         process.env.RECEIPT_PUBLIC_KEYS,
         productionKeys,
         publishedKeys,
       ),
+      // Settings leads a tester to the checks of the build. Production has no such page.
+      ...(variant === 'production' ? {} : { testPage: '/self-check' }),
     },
   };
   const testAuthority = process.env.TEST_AUTHORITY || undefined;

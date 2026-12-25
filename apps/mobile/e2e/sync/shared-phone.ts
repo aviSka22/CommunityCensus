@@ -38,7 +38,7 @@ export const sharedPhone: Check = async (run) => {
     await enterTwenty(run, app);
     await ready(run, app);
   });
-  // The road opens while Home stands there and the app waits an hour for its next try. So nothing
+  // The road opens while Sync details stands there and the app waits an hour for its next try. So nothing
   // goes in the name of the first member before the second one is signed in.
   await relay.open(AT_ONCE);
   signInNext(run, again);

@@ -34,18 +34,18 @@ Never more than four. The data team has no Team tab; their work is reached from 
 | Why we ask for location (once on a phone, and not where every rule is Off) | All | Before the first form | W | S15 |
 | Why we ask for alerts | All | Onboarding; first reminder | W | S19 |
 | Unlock | All | A record opened from My entries; Team tab; data team area | W | S19 |
-| + Encryption not available (four messages: no cipher in the build; the phone's storage or key store does not answer, also before it is known who is signed in; earlier work was kept, Continue; the records are of a newer app) | All | Start-up gate; it stands in place of every other screen, so no link leads past it | W | S06; the fourth message moves to the Update screen in S18 |
+| + Encryption not available (three messages: no cipher in the build; the phone's storage or key store does not answer, also before it is known who is signed in; earlier work was kept, Continue) | All | Start-up gate; it stands in place of every other screen, so no link leads past it | W | S06 |
 
 ## Home
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| Home (profile row, Add household, second button "Add a helper" or "Add people" for leaders, own count as thanks, waiting count, needs-attention line, important announcement, reminders) | All | Tab | W | S07 minimal: Add household, the count of families on this phone, and Sign in again in the top bar; S18 replaces it; profile row completed in S25; second button in S24 |
+| Home (profile row, Add household, second button "Add a helper" or "Add people" for leaders, own count as thanks, waiting count with the last sync, needs-attention line, the count of families that others on this phone have not sent, important announcement, reminders) | All | Tab | W | S18; profile row completed in S25; second button in S24 |
 | + Add a helper (number typed or from contacts, Add, Share; own invitations below it, each with its state in words; no passcode or limit, PA-37; a sanchalaka's addition waits for a leader's approval, PA-53) | All | Home second button | N | S24 |
-| Sync details | All | Home waiting count | W | S18 |
-| Update available or required (driven by the latest and minimum build in the check-in; its button opens the store, PA-46; when required, a dated notice, then a grace period before Add household stops, PA-34) | All | Start-up gate; Home | W | S18 |
+| Sync details (how many wait, the last sync, why they are still here, one row for each by its reference, Sync now) | All | Home waiting count | W | S18 |
+| Update available or required (driven by the latest and minimum build in the check-in; its button opens the store, PA-46; when required, a dated notice, then a grace period before Add household stops, PA-34; also where the records are of a newer app, and then with no way past it) | All | Start-up gate; Home | W | S18 |
 
-From S09 the minimal Home has Sync now, a secondary button under Add household, and one line on how the sending goes: sending now, all sent, how many families are not yet sent, could not send, or sign in again to send. Both show once a family is on the phone. Without a network the button says that it needs one. From S16 the line can also ask to check the phone's date, it asks to sign in again while the families go on being sent, and a second line counts the families that the server has refused five times in a row. S18 gives them their place in the waiting count and Sync details.
+Home names the member and no family. Its line on the sending reads sending now, all sent, or how many families are not yet sent, and shows once a family is on the phone. Another line counts those that need attention, among them the ones that the server has refused five times in a row (S16). Why families are not sent is on Sync details; Home says it only where the member has to do something, and then above the counts: sign in again, also while the families go on being sent, or look at the phone's date. The start-up gate of the update says each thing once: that a newer version is there, that one is needed by a day, and that the day has come. Home keeps saying the last two (S18).
 
 ## Collection
 
@@ -63,7 +63,7 @@ From S09 the minimal Home has Sync now, a secondary button under Add household, 
 | Review (every answer in groups, each line opening its question and leading back) | All | Who is answering | W | S12 |
 | Saved (thank you, own count, reference) | All | Review | W | S12 |
 | Possible duplicate | All | Household questions; Review | W | S15 |
-| Resume draft (every unfinished household, the newest first, with Resume and Discard; main button Start new) | All | Add household with a draft open; My entries | W | S13 |
+| Resume draft (every unfinished household, the newest first, with Resume and Discard; main button Start new. The change of a saved one is resumed here, and given up on its own page) | All | Add household with a draft open | W | S13 |
 | + Little space left (a bottom sheet with one button, Continue; it never stops a form) | All | Add household, from Home or Saved | W | S07 |
 
 The pages up to Saved are one route, with Resume draft and the page for the village of a family that declined, and the form's service says which of them stands, so no link leads into the middle of a form. The header counts five steps: the meeting place and the notice are the first, the added questions stand in the third, and who is answering in the fourth.
@@ -72,16 +72,16 @@ The pages up to Saved are one route, with Resume draft and the page for the vill
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| List, with four fixed state chips | All | Tab | W | S18 |
-| Record view (asks for an unlock first, PA-36) | All | List | W: a record still on the phone shows in full; a trimmed record shows the summary the phone keeps | S18 |
+| List, with four fixed state chips (a draft opens the form, a saved household its page. At the end, under a heading of their own, stand those that only the server has: reference, village, date and status, with the time at which it was asked; no page opens for them) | All | Tab; Home's line for what needs attention, narrowed to it | W; those that only the server has: L, and N until they were fetched | S18 |
+| Record view (asks for an unlock first, PA-36. Change, while the server has not the household, opens Review over it and leads back; while a change is open, Go on and Give up stand there) | All | List | W: a record still on the phone shows in full; a trimmed record shows the summary the phone keeps | S18 |
 | Correction request | All | Record view | N | S38 |
-| Held or returned record (a held one reads "Sent, with your leader", PA-34) | All | List; Home needs-attention line for a returned one | W | S18; reasons in S38 |
+| Held or returned record: the same page, which says why and what to do (a held one reads "Sent, with your leader", PA-34) | All | List; Home needs-attention line for a returned one | W | S18; reasons in S38 |
 
 ## Announcements
 
 | Screen | Roles | Reached from | Offline | Stage |
 | --- | --- | --- | --- | --- |
-| Inbox | All | Tab | W (cached) | S26 |
+| Inbox | All | Tab | W (cached) | S18, empty; S26 |
 | Announcement or notice | All | Inbox; push tap | W (cached) | S26 |
 | Compose | L and above | Inbox | N | S55 |
 | Sent (what was sent, to whom, how many people; no read counts: PA-30) | L and above | Inbox | L | S55 |

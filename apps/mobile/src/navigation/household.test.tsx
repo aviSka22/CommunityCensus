@@ -17,7 +17,7 @@ import {
   until,
   user,
 } from '@/dev/whole-app';
-import { syntheticHouseholds } from '@/services/record-store/testing';
+import { saveAny, syntheticHouseholds } from '@/services/record-store/testing';
 import type { RecordStore } from '@/services/record-store/store';
 import { StorageError } from '@/storage/ports';
 
@@ -189,7 +189,9 @@ describe('a household', () => {
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
     await press('done');
     expect(app.getPathname()).toBe('/');
-    expect(screen.getByTestId('home-count')).toHaveTextContent('1 family on this phone');
+    expect(screen.getByTestId('home-count')).toHaveTextContent(
+      'Thank you. You have added 1 family.',
+    );
     expect(router.canGoBack()).toBe(false);
     expect(await stored()).toEqual({ drafts: 0, records: 1 });
   });
@@ -407,7 +409,9 @@ describe('a household', () => {
     saysSo();
     expect(screen.getByTestId('reference')).toHaveTextContent('K7FM-0001');
     await press('done');
-    expect(screen.getByTestId('home-count')).toHaveTextContent('1 family on this phone');
+    expect(screen.getByTestId('home-count')).toHaveTextContent(
+      'Thank you. You have added 1 family.',
+    );
     expect(phone.sent).toHaveLength(0);
   });
 
@@ -420,10 +424,32 @@ describe('a household', () => {
       await press('done');
       expect(await records().countWaiting()).toBe(count);
       expect(screen.getByTestId('home-count')).toHaveTextContent(
-        count === 1 ? '1 family on this phone' : `${count} families on this phone`,
+        count === 1
+          ? 'Thank you. You have added 1 family.'
+          : `Thank you. You have added ${count} families.`,
       );
     }
   }, 120_000);
+});
+
+it('is counted alike on Saved and on Home, also beside a file that was set aside', async () => {
+  const { phone, app } = await openHome();
+  await act(async () => {
+    for (let one = 0; one < 2; one += 1) await saveAny(records());
+  });
+  await app.unmount();
+  // At the next start the key store has lost the key of the file (PA-47).
+  phone.keys.delete(`dbkey.${ANNA_ID}`);
+  await openHome(phone);
+  await press('carry-on');
+  await answerAll();
+  await press('add-household');
+  await press('save');
+  expect(screen.getByText('You have added 3 families')).toBeOnTheScreen();
+  await press('done');
+  expect(screen.getByTestId('home-count')).toHaveTextContent(
+    'Thank you. You have added 3 families.',
+  );
 });
 
 describe('leaving and coming back', () => {

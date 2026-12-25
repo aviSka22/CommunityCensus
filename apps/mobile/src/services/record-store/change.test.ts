@@ -11,6 +11,7 @@ import {
   fillIn,
   finalOf,
   killedAtEachStep,
+  openFileOn,
   openStoreOn,
   PLACE,
   rowsIn,
@@ -483,12 +484,16 @@ describe('an app that is ended', () => {
       openStoreOn,
       ({ store }) => store.openChangeDraft(recordId),
       async (left) => {
+        const file = await openFileOn(left);
+        const asLeft = await holds(file);
+        expect({ ...asLeft, drafts: [] }).toEqual(before);
+        seen.add(asLeft.drafts.length);
+        await file.database.close();
+        // Nothing was changed in it yet, so the next start takes it back (S18). The member asks for
+        // it again.
         const { store, member } = await openStoreOn(left);
-        const after = await holds(member);
-        expect({ ...after, drafts: [] }).toEqual(before);
-        seen.add(after.drafts.length);
-        // Where it is not there, the member asks for it again.
-        const draft = (await store.getDraft(recordId)) ?? (await store.openChangeDraft(recordId));
+        expect(await holds(member)).toEqual(before);
+        const draft = await store.openChangeDraft(recordId);
         expect(draft).toMatchObject({ baseRev: 2, answers: { head_name: 'second' } });
       },
     );

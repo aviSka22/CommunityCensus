@@ -1,0 +1,15 @@
+# From the page of a household, by its own Back and the tab.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: 'back'
+- extendedWaitUntil:
+    visible:
+      id: 'tab-home'
+    timeout: 10000
+- tapOn:
+    id: 'tab-home'
+- extendedWaitUntil:
+    visible:
+      id: 'home'
+    timeout: 10000

@@ -6,6 +6,7 @@ import { withFile } from './device-index';
 import { currentName, keptName } from './member-files';
 import { STEPS } from './migrations/steps';
 import { Killed, mustBeOpen, PhoneFolder } from './node/phone';
+import type { Value } from './ports';
 
 /** For the tests of the files on a phone. */
 export const ANNA = 'anna';
@@ -26,6 +27,21 @@ export async function putRecord(database: Database, id: string): Promise<void> {
     );
     await run('INSERT INTO revision VALUES (?, 1, ?, ?, 1, ?)', id, bytes, hash, 't');
   });
+}
+
+/**
+ * Another state, or another flag, than the moves of the household have led to: for what is counted
+ * and shown of it. The moves themselves are proven where they are made.
+ */
+export async function setRecord(
+  database: Database,
+  id: string,
+  columns: Readonly<Record<string, Value>>,
+): Promise<void> {
+  const set = Object.keys(columns).map((name) => `${name} = ?`);
+  await database.write(({ run }) =>
+    run(`UPDATE record SET ${set.join(', ')} WHERE id = ?`, ...Object.values(columns), id),
+  );
 }
 export const idsIn = async (database: Database) =>
   (await database.all<{ id: string }>('SELECT id FROM record ORDER BY id')).map(({ id }) => id);

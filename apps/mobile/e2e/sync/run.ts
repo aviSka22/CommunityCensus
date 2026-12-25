@@ -1,6 +1,6 @@
 /**
- * The flows of the sending (S09, S16 and S17, tier 2) on a running phone, against the server of the
- * job:
+ * The flows of the sending (S09, S16 and S17, tier 2), and what Home counts of it (S18), on a
+ * running phone against the server of the job:
  *
  *   node e2e/sync/run.ts <application id> <server folder> <folder> [--iphone <name>] [flow ...]
  *
@@ -36,6 +36,7 @@ import {
   type Run,
 } from './check.ts';
 import { clockJump } from './clock.ts';
+import { changeTheNewest, counts, save } from './home-count.ts';
 import { iPhone } from './iphone.ts';
 import { killDuringReceiptWrite, killDuringRequest, killDuringUpload } from './kills.ts';
 import { android, withApp } from './phone.ts';
@@ -117,11 +118,38 @@ const networkLost: Check = (run) =>
     ].join(' ');
   });
 
+/** What a member saves by hand to see Home count it. */
+const THREE = 3;
+/** Home says the same as the database of the phone at four points: 4 of 4 (S18). */
+const homeCount: Check = async (run) => {
+  await loseNetwork(run);
+  run.maestro([...save(THREE), counts(THREE, 0)]);
+  run.entered = THREE;
+  run.phone.end(run.appId);
+  run.maestro([holds(THREE, 0), counts(THREE, 0)]);
+  run.maestro([...changeTheNewest, counts(THREE, 0)]);
+  await run.relay.open(AT_ONCE);
+  run.phone.network(true);
+  run.maestro([flow('sync-now')]);
+  await until('all three are on the server', async () => (await heldNow(run)).stored >= THREE);
+  await run.relay.quiet(SENT_MS);
+  run.maestro([counts(0, THREE)]);
+  const { stored, held, problems } = await heldNow(run);
+  if (stored !== THREE || held > 0 || problems.length > 0) {
+    throw new Error(`the server: ${stored} stored, ${held} held; ${problems.join('; ')}`);
+  }
+  return [
+    `what Home counts is what the database holds after ${THREE} saves without a network, a restart,`,
+    `a change and a sync: 4 of 4; the server holds each of the ${THREE} once`,
+  ].join(' ');
+};
+
 /** What runs where nothing is named. */
 const USUAL: Readonly<Record<string, Check>> = {
   'phase1-end-to-end': endToEnd,
   'kill-during-upload': killDuringUpload,
   'network-lost-during-upload': networkLost,
+  'home-count': homeCount,
 };
 const CHECKS: Readonly<Record<string, Check>> = {
   ...USUAL,
@@ -139,7 +167,7 @@ const CHECKS: Readonly<Record<string, Check>> = {
 /** The others need what only adb can do. */
 const ON_IPHONE = ['phase1-end-to-end', 'kill-during-request', 'kill-during-receipt-write'];
 /** They begin as on a new phone, whatever went before. */
-const ON_A_NEW_PHONE = ['phase1-end-to-end', 'migration-with-200', 'shared-phone'];
+const ON_A_NEW_PHONE = ['phase1-end-to-end', 'home-count', 'migration-with-200', 'shared-phone'];
 /**
  * What it leaves is no beginning for another one: a phone that has heard of a time to come, and a
  * server that holds households for a leader.

@@ -1,10 +1,13 @@
+import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { AppText } from '@/design-system/base/AppText';
 import { MainButton } from '@/design-system/components/actions/buttons';
 import { BottomSheet } from '@/design-system/components/structure/BottomSheet';
+import type { TooOldBannerProps } from '@/design-system/states/TooOldBanner';
 import { useFormat } from '@/i18n';
 import { useFlow } from '@/services/collection';
+import { stopsNew, useUpdates } from '@/services/update-status';
 
 export interface LowSpaceSheetProps {
   /** Bytes. Null while there is enough. */
@@ -31,12 +34,21 @@ export function LowSpaceSheet({ left, onContinue, onClose }: LowSpaceSheetProps)
   );
 }
 
-/** Add household, from Home and from Saved: the warning where it is due, and then the form. */
+/** Set where this app is too old for new households. The page says so, and begins none. */
+export type TooOld = TooOldBannerProps | undefined;
+
+/**
+ * Add household, from Home, from Saved and from the list of drafts: the warning where it is due,
+ * and then the form.
+ */
 export function useAddHousehold(open: () => void): {
   readonly add: () => void;
   readonly sheet: ReactNode;
+  readonly tooOld: TooOld;
 } {
   const flow = useFlow();
+  const router = useRouter();
+  const { status } = useUpdates();
   const [left, setLeft] = useState<number | null>(null);
   function goOn() {
     setLeft(null);
@@ -50,5 +62,6 @@ export function useAddHousehold(open: () => void): {
   return {
     add,
     sheet: <LowSpaceSheet left={left} onContinue={goOn} onClose={() => setLeft(null)} />,
+    tooOld: stopsNew(status) ? { onUpdate: () => router.navigate('/update') } : undefined,
   };
 }

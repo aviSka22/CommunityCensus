@@ -167,7 +167,7 @@ Quality flags (soft checks, location, speed, an entry outside the collector's ar
 | The member wants to | Record is | What happens |
 | --- | --- | --- |
 | Change an answer | Draft | Edits the draft |
-| Change an answer | Saved | A new draft opens from the saved answers; Save writes the next revision |
+| Change an answer | Saved | A new draft opens from the saved answers; Save writes the next revision. Until then the household is not sent. The member can give the change up, after a question that names the family; one in which nothing was changed goes when it is left, or at the next start of the app (S18) |
 | Change an answer | Sending | The Change button waits for the attempt to end. If a receipt came, the next row applies. |
 | Change an answer | Received or later | Not possible on the phone. The member raises a correction request (online). |
 | Abandon an unfinished form | Draft | Discard, after a confirmation that names the family. The draft is erased, because a family that stops part-way has not agreed to be recorded. Never offered for a saved record. (Engineering default; see OQ-21.) |

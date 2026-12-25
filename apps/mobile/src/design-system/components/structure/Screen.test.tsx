@@ -10,6 +10,7 @@ import {
   type ViewProps,
 } from 'react-native';
 
+import { playList } from '@/dev/played-list';
 import { pageMoved, renderIn } from '@/dev/render';
 
 import { AppText } from '../../base/AppText';
@@ -19,7 +20,7 @@ import { OfflineStrip } from '../../states/OfflineStrip';
 import { space } from '../../tokens';
 
 import { InSight } from './InSight';
-import { Screen } from './Screen';
+import { Screen, type Rows } from './Screen';
 
 /** What scrolls an element, if anything does. */
 function scrollerOf(testID: string) {
@@ -357,4 +358,102 @@ it('moves to a question with the gap above it that a page has at its top', async
   await renderIn({}, <>{page.props.children}</>);
   expect(screen.getByTestId('state-offline')).toBeOnTheScreen();
   await pageMoved();
+});
+
+describe('a long list under the pieces of a page', () => {
+  const HEIGHT = 600;
+  const rowsOf = (count: number, onNearEnd?: () => void): Rows => ({
+    keys: Array.from({ length: count }, (_, at) => `key-${at}`),
+    lowest: 56,
+    draw: (at) => <AppText words={{ text: `row ${at}` }} testID={`row-${at}`} />,
+    onNearEnd,
+  });
+  const page = (rows: Rows, offline = false) => (
+    <Screen strip={offline ? <OfflineStrip /> : undefined} rows={rows}>
+      <AppText words="gallery.short" testID="content" />
+    </Screen>
+  );
+  const drawn = () => screen.getAllByTestId(/^row-/).map(({ props }) => String(props['testID']));
+  /** The phone lays the list out: every row is 100 high. */
+  async function layOut(count: number) {
+    const scroller = scrollerOf('content')!;
+    await fireEvent(scroller, 'layout', {
+      nativeEvent: { layout: { height: HEIGHT, width: 320 } },
+    });
+    await fireEvent(scroller, 'contentSizeChange', 320, count * 100);
+  }
+  const moveTo = (y: number, count: number) =>
+    fireEvent.scroll(scrollerOf('content')!, {
+      nativeEvent: {
+        contentOffset: { x: 0, y },
+        contentSize: { height: count * 100, width: 320 },
+        layoutMeasurement: { height: HEIGHT, width: 320 },
+      },
+    });
+
+  it('scrolls with them, and the strip too', async () => {
+    await renderIn({}, page(rowsOf(3), true));
+    expect(drawn()).toEqual(['row-0', 'row-1', 'row-2']);
+    const scroller = scrollerOf('content');
+    expect(scroller).not.toBeNull();
+    expect(scrollerOf('state-offline')).toBe(scroller);
+    expect(scrollerOf('row-0')).toBe(scroller);
+  });
+
+  describe('has never more than thirty rows, and all that are in sight', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    // Of the small phone, of a phone and of a tablet, with rows as low as they are said to be, and
+    // with a little and a lot above the first of them.
+    it.each([
+      [110, 56, 90],
+      [340, 56, 90],
+      [1100, 56, 300],
+      [340, 120, 300],
+      [680, 120, 300],
+      [1100, 120, 300],
+    ])('in %i points, each %i high, under %i of others', async (height, rowHeight, above) => {
+      await renderIn({}, page({ ...rowsOf(2000), lowest: rowHeight }));
+      const list = playList({
+        ...{ testID: 'rows', row: 'row-', count: 2000, height, rowHeight },
+        above: { testID: 'above-rows', height: above },
+      });
+      await list.begin();
+      expect(list.mounted()).toEqual(expect.arrayContaining(list.inSight(0)));
+      // By a finger, in one long throw, back again, and to the end.
+      for (const y of [30, 400, 800, 48_000, 47_600, 100, list.end]) {
+        await list.moveTo(y);
+        expect(list.mounted()).toEqual(expect.arrayContaining(list.inSight(y)));
+      }
+      expect(list.most.rows).toBeGreaterThanOrEqual(8);
+      expect(list.most.rows).toBeLessThanOrEqual(30);
+    });
+  });
+
+  it('says when the member comes near its end, and not before', async () => {
+    const onNearEnd = jest.fn();
+    await renderIn({}, page(rowsOf(10, onNearEnd)));
+    await layOut(40);
+    await moveTo(0, 40);
+    expect(onNearEnd).not.toHaveBeenCalled();
+    await moveTo(3000, 40);
+    expect(onNearEnd).toHaveBeenCalled();
+  });
+
+  it('gives the strip its place as any page does', async () => {
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    const { rerender } = await renderIn({}, page(rowsOf(50)));
+    await layOut(50);
+    await moveTo(700, 50);
+    await rerender(page(rowsOf(50), true));
+    const strip = () => screen.getByTestId('state-offline').parent;
+    expect(strip()).toHaveStyle({ transform: [{ translateY: 700 }] });
+    await fireEvent(strip()!, 'layout', { nativeEvent: { layout: { height: 64 } } });
+    await moveTo(690, 50);
+    expect(strip()).toHaveStyle({ transform: [{ translateY: 0 }] });
+    scrollTo.mockClear();
+    await rerender(page(rowsOf(50)));
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ y: 626 }));
+  });
 });

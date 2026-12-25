@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/design-system/base/AppText';
-import { Icon } from '@/design-system/base/Icon';
+import { Mark } from '@/design-system/base/Mark';
 import {
   MainButton,
   SecondaryButton,
@@ -10,14 +10,14 @@ import {
 } from '@/design-system/components/actions/buttons';
 import { Card } from '@/design-system/components/structure/Card';
 import { Dialog } from '@/design-system/components/structure/Dialog';
-import type { IconName } from '@/design-system/icons/paths';
 import { ScreenStates } from '@/design-system/states/ScreenStates';
 import { useAppearance } from '@/design-system/theme/appearance';
-import { space, type TextTone } from '@/design-system/tokens';
+import { space } from '@/design-system/tokens';
 import { useFormat, useLanguage, useSpoken, type Words } from '@/i18n';
 import type { DraftLine } from '@/services/collection';
 import { STEPS } from '@/services/form-engine';
 
+import type { TooOld } from './LowSpace';
 import { aroundStep, type PageProps } from './StepPage';
 
 /** What a family is called where it must not be taken for another one: also without a name yet. */
@@ -55,18 +55,6 @@ export const DiscardQuestion = ({ name, onDiscard, onKeep }: DiscardQuestionProp
   />
 );
 
-interface MarkProps {
-  readonly icon: IconName;
-  readonly words: Words;
-  readonly tone: TextTone;
-}
-const Mark = ({ icon, words, tone }: MarkProps) => (
-  <View style={styles.mark}>
-    <Icon name={icon} tone={tone} />
-    <AppText words={words} tone={tone} />
-  </View>
-);
-
 interface DraftCardProps {
   readonly draft: DraftLine;
   /** From 1. */
@@ -75,7 +63,7 @@ interface DraftCardProps {
   readonly onDiscard: () => void;
 }
 function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
-  const { headName, village, changedAt, step, isOld, canOpen, canDiscard } = draft;
+  const { headName, village, changedAt, step, isOld, isChange, canOpen, canDiscard } = draft;
   const { stacks } = useAppearance();
   const language = useLanguage();
   const format = useFormat();
@@ -102,6 +90,8 @@ function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
         tone="textSecondary"
       />
       {isOld ? <Mark icon="waiting" words="drafts.old" tone="waiting" /> : null}
+      {/* Its household waits for it, and nothing else says so to whoever comes by Add household. */}
+      {isChange ? <Mark icon="edit" words="syncDetails.being_changed" tone="text" /> : null}
       {canOpen ? (
         <SecondaryButton
           words="drafts.resume"
@@ -125,8 +115,10 @@ function DraftCard({ draft, number, onResume, onDiscard }: DraftCardProps) {
 }
 
 /** Add household, where households are unfinished: one of them, or a new one. */
-export function DraftsView(props: PageProps<'startNew' | 'resume' | 'discard'>) {
-  const { form, flow } = props;
+export function DraftsView(
+  props: PageProps<'startNew' | 'resume' | 'discard'> & { readonly tooOld: TooOld },
+) {
+  const { form, flow, tooOld } = props;
   const { drafts, trouble } = form;
   const nameOf = useDraftName();
   const [asked, setAsked] = useState<DraftLine | null>(null);
@@ -141,12 +133,15 @@ export function DraftsView(props: PageProps<'startNew' | 'resume' | 'discard'>) 
     <>
       <ScreenStates
         {...aroundStep(props, 'drafts.title')}
+        tooOld={tooOld}
         action={
           trouble?.at === 'discard' ? undefined : (
             <Button
               words="drafts.start_new"
               icon="add"
               onPress={() => void flow.startNew()}
+              // One that is there can still be finished (PA-34).
+              disabled={tooOld !== undefined}
               testID="start-new"
             />
           )
@@ -178,5 +173,4 @@ export function DraftsView(props: PageProps<'startNew' | 'resume' | 'discard'>) 
 
 const styles = StyleSheet.create({
   drafts: { gap: space.lg },
-  mark: { flexDirection: 'row', gap: space.sm },
 });

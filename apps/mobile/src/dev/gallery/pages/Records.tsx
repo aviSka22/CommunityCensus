@@ -1,19 +1,23 @@
 import { ShortChips } from '@/design-system/components/choices/ShortChips';
 import { MemberCard } from '@/design-system/components/records/MemberCard';
 import { RecordComparison } from '@/design-system/components/records/RecordComparison';
-import { RecordSummary } from '@/design-system/components/records/RecordSummary';
+import {
+  RecordSummary,
+  type RecordSummaryProps,
+} from '@/design-system/components/records/RecordSummary';
 import { ReviewRow } from '@/design-system/components/records/ReviewRow';
+import { StateChips } from '@/design-system/components/records/StateChips';
 import type { Status } from '@/design-system/components/feedback/StatusPill';
 import { useLanguage, type Words } from '@/i18n';
 
 import { Example, Kept, nothing } from '../Example';
 import { heads, nameOf, people, referenceOf, relationOf } from '../family';
 
-const RECORDS: readonly { status: Status; detail?: Words }[] = [
-  { status: 'draft' },
-  { status: 'onThisPhone', detail: 'glossary.sending_now' },
-  { status: 'sent', detail: 'glossary.with_your_leader' },
-  { status: 'needsAttention', detail: 'gallery.fix_mobile' },
+const RECORDS: readonly Pick<RecordSummaryProps, 'status' | 'statusDetail' | 'mark'>[] = [
+  { status: 'draft', mark: { icon: 'waiting', words: 'gallery.short', tone: 'waiting' } },
+  { status: 'onThisPhone', statusDetail: 'glossary.sending_now' },
+  { status: 'sent', statusDetail: 'glossary.with_your_leader' },
+  { status: 'needsAttention', statusDetail: 'gallery.fix_mobile' },
 ];
 
 export function RecordsPage() {
@@ -32,6 +36,7 @@ export function RecordsPage() {
           onChange={nothing}
         />
         <ReviewRow question="gallery.where" answer="glossary.not_answered" onChange={nothing} />
+        <ReviewRow question="glossary.village" answer="gallery.place" />
       </Example>
       <Example name="MemberCard">
         <Kept first={1}>
@@ -60,17 +65,26 @@ export function RecordsPage() {
         </Kept>
       </Example>
       <Example name="RecordSummary">
-        {RECORDS.map(({ status, detail }, at) => (
+        {RECORDS.map((record, at) => (
           <RecordSummary
-            key={status}
-            reference={referenceOf(at)}
-            familyHead={nameOf(heads[at % heads.length], language)}
-            place="gallery.place"
-            status={status}
-            statusDetail={detail}
-            onPress={nothing}
+            key={record.status}
+            {...record}
+            title={{ text: nameOf(heads[at % heads.length], language) }}
+            lines={['gallery.place', { text: referenceOf(at) }]}
+            onPress={at === 3 ? undefined : nothing}
           />
         ))}
+      </Example>
+      <Example name="StateChips">
+        <Kept<Status | null> first="sent">
+          {(chosen, keep) => (
+            <StateChips
+              counts={{ draft: 2, onThisPhone: 38, sent: 1204, needsAttention: 0 }}
+              chosen={chosen}
+              onChoose={keep}
+            />
+          )}
+        </Kept>
       </Example>
       <Example name="RecordComparison">
         <RecordComparison

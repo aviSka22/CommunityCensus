@@ -243,10 +243,13 @@ export function createMemberFiles(given: MemberFilesParts): MemberFiles {
   };
 }
 
-/** Saved records without a receipt. */
+/** What it means that a household waits: it is saved, and no receipt for it is here. */
+export const WAITS = "record.state = 'saved'";
+
+/** The one way to count them. */
 export async function countWaiting(file: Pick<Connection, 'all'>): Promise<number> {
   const [row] = await file.all<{ waiting: number }>(
-    "SELECT count(*) AS waiting FROM record WHERE state = 'saved'",
+    `SELECT count(*) AS waiting FROM record WHERE ${WAITS}`,
   );
   return row?.waiting ?? 0;
 }

@@ -5,7 +5,7 @@ import type { RecordContent } from '@/services/record-store/types';
 import { shortHash } from '../hash';
 import { tellDriver } from '../to-driver';
 
-import { enterHouseholds } from './enter-households';
+import { enterHouseholds, fillPhone } from './enter-households';
 import { searchForMarker } from './search';
 import type { Line, Section } from './sections';
 import { markStructure } from './structure';
@@ -82,7 +82,7 @@ const declinedIn = async (store: Pick<RecordStore, 'declinedTally'>): Promise<st
 export const recordsSection: Section = {
   id: 'records',
   title: 'self_check.records',
-  actions: [enterHouseholds, searchForMarker, ...markStructure],
+  actions: [enterHouseholds, fillPhone, searchForMarker, ...markStructure],
 
   async lines() {
     const store = localStore.records();

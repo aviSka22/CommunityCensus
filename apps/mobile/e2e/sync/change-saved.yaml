@@ -1,0 +1,58 @@
+# The newest household is opened from My entries, and changed while it still waits.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: '/'
+- extendedWaitUntil:
+    visible:
+      id: 'tab-entries'
+    timeout: 30000
+- tapOn:
+    id: 'tab-entries'
+- extendedWaitUntil:
+    visible:
+      id: 'entry-1'
+    timeout: 30000
+- tapOn:
+    id: 'entry-1'
+- extendedWaitUntil:
+    visible:
+      id: 'change'
+      enabled: true
+    timeout: 30000
+- takeScreenshot: 'record-on-this-phone'
+- tapOn:
+    id: 'change'
+- extendedWaitUntil:
+    visible:
+      id: 'save'
+    timeout: 30000
+- runFlow: ../form/review-change.yaml
+- runFlow:
+    file: ../form/choose.yaml
+    env:
+      OPTION: ${ANSWER}
+- tapOn:
+    id: 'next'
+- extendedWaitUntil:
+    visible:
+      id: 'save'
+    timeout: 10000
+- tapOn:
+    id: 'save'
+- extendedWaitUntil:
+    visible:
+      id: 'done'
+    timeout: 10000
+- tapOn:
+    id: 'done'
+# It leads back to the page of the household, which can be changed again.
+- extendedWaitUntil:
+    visible:
+      id: 'record-name'
+    timeout: 10000
+- assertVisible:
+    id: 'change'
+    enabled: true

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react-native';
+import { act, screen, within } from '@testing-library/react-native';
 import type { ComponentProps, ReactElement } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -39,10 +39,13 @@ afterEach(() => jest.restoreAllMocks());
 const lines = () =>
   screen
     .queryAllByTestId(/^review-/)
-    .map(({ props }) => [
-      String(props['testID']).replace('review-', ''),
-      String(props['accessibilityLabel']),
-    ]);
+    .map(
+      ({ props }) =>
+        [
+          String(props['testID']).replace('review-', ''),
+          String(props['accessibilityLabel']),
+        ] as const,
+    );
 const line = (code: string) => screen.getByTestId(`review-${code}`);
 type LineProps = ComponentProps<typeof row.ReviewRow>;
 const step = () => screen.getByTestId(/^step-(?!progress|help)/).props['testID'] as string;
@@ -106,6 +109,29 @@ describe('Review', () => {
       for (const [, name] of lines()) expect(name).not.toMatch(/undefined|null|\{\{/);
     },
   );
+
+  it('of a household that is saved lets everything be changed but what was said to the notice', async () => {
+    const { flow, store } = await openForm({ at: 'review' });
+    await press('save');
+    await press('done');
+    const [saved] = await store.listRecords();
+    await act(async () => {
+      await store.openChangeDraft(saved?.id ?? '');
+      await flow.resume(saved?.id ?? '');
+    });
+    const fixed = lines().filter(([, name]) => !name.endsWith(', Change'));
+    expect(fixed).toEqual([
+      ['consent_count', 'Does the family agree to be counted?, Yes'],
+      ['consent_contact', 'May we contact the family later about schemes and help?, No'],
+    ]);
+    // They are read as before, and there is nothing to press.
+    for (const [code] of fixed) expect(line(code)).toHaveProp('accessible', true);
+    expect(within(line('consent_count')).queryAllByText('Change')).toEqual([]);
+    await press('review-consent_count');
+    expect(step()).toBe('step-review');
+    await press('review-mobile');
+    expect(step()).toBe('step-household');
+  });
 
   it('leads to the question of a line, and back, with what was changed', async () => {
     const { flow, store } = await openForm({ at: 'review' });

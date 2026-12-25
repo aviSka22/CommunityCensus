@@ -12,6 +12,7 @@ import {
   readBuildNumber,
   readHasCipher,
   readVariant,
+  STORE_URL,
   VARIANTS,
   type Variant,
 } from './identity';
@@ -32,7 +33,13 @@ interface ResolvedConfig extends Record<string, unknown> {
   orientation: string;
   android: { package: string; versionCode: number };
   ios: { bundleIdentifier: string; buildNumber: string };
-  extra: { apiBaseUrl: string; receiptKeys: unknown; router: Record<string, unknown> };
+  extra: {
+    apiBaseUrl: string;
+    storeUrl: string;
+    receiptKeys: unknown;
+    testPage?: string;
+    router: Record<string, unknown>;
+  };
   _internal: {
     modResults: {
       android: {
@@ -202,6 +209,12 @@ describe('the three variants', () => {
     expect(resolved[variant].extra.router).toMatchObject({ sitemap: false });
   });
 
+  it('name the page with their own checks, but the real app has none', () => {
+    expect(resolved.development.extra.testPage).toBe('/self-check');
+    expect(resolved.preview.extra.testPage).toBe('/self-check');
+    expect(resolved.production.extra).not.toHaveProperty('testPage');
+  });
+
   it('keep the developer launcher text and local network out of test and real builds', () => {
     for (const variant of ['preview', 'production'] as const) {
       const { infoPlist } = resolved[variant]._internal.modResults.ios;
@@ -234,6 +247,11 @@ describe('what a build may talk to', () => {
       expect(IDENTITY[variant].apiBaseUrl).toMatch(/^https:/);
       expect(resolved[variant].extra.apiBaseUrl).toBe(IDENTITY[variant].apiBaseUrl);
     }
+  });
+
+  it('says where a newer app is found, until the server has said it', () => {
+    expect(STORE_URL).toMatch(/^https:/);
+    for (const variant of VARIANTS) expect(resolved[variant].extra.storeUrl).toBe(STORE_URL);
   });
 
   it('is another server in a test build only, and never the real app', () => {

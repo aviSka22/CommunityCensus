@@ -5,6 +5,7 @@ import type { Words } from '@/i18n';
 import { AppPressable } from '../../base/AppPressable';
 import { AppText } from '../../base/AppText';
 import { Icon } from '../../base/Icon';
+import { onceForTwo } from '../../base/second-tap';
 import type { IconName } from '../../icons/paths';
 import { useAppearance } from '../../theme/appearance';
 import { space } from '../../tokens';
@@ -36,7 +37,7 @@ export function TabBar<Id extends string>({ tabs, selected, onSelect }: TabBarPr
             name={words}
             role="tab"
             state={{ selected: chosen }}
-            onPress={() => onSelect(id)}
+            onPress={onceForTwo(() => onSelect(id))}
             pressedGround="background"
             testID={`tab-${id}`}
             style={[styles.tab, { borderTopColor: chosen ? color.brand : color.surface }]}

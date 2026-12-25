@@ -136,6 +136,24 @@ describe('a start', () => {
     expect(store.keptWaiting()).toBe(0);
   });
 
+  it('counts for a member those of the others, in every file of theirs', async () => {
+    const { phone } = await phoneOfAnna(2);
+    // Two of hers are set aside with the file whose key was lost, and one stands in the new file.
+    phone.keys.delete(KEY);
+    const { auth, store } = await start(phone);
+    await store.carryOn();
+    await saveOne(store);
+    expect(store.othersWaiting()).toBe(0);
+    await signIn(phone, auth, BINA);
+    expect(store.othersWaiting()).toBe(3);
+    // Their own are none of them.
+    await saveOne(store);
+    expect(store.othersWaiting()).toBe(3);
+    await signIn(phone, auth, ANNA);
+    expect(store.othersWaiting()).toBe(1);
+    expect((await start(phone)).store.othersWaiting()).toBe(1);
+  });
+
   it('leaves a file of a newer app alone', async () => {
     const { phone } = await phoneOfAnna();
     const raw = await phone.disk.parts().storage.open(currentName(ANNA));

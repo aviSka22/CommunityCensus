@@ -192,7 +192,7 @@ describe('a member who is signed in', () => {
     const phone = await signedInPhone();
     const app = await open(phone);
     phone.replies = [sentCode, signedIn('anna', { upload_credential: null })];
-    await press('sign-in-again');
+    await act(() => router.navigate('/mobile'));
     expect(screen.getByTestId('mobile-number')).toHaveDisplayValue(ANNA);
     await press('send-code');
     await type('otp-code', '123456');
@@ -203,7 +203,7 @@ describe('a member who is signed in', () => {
 
   it('goes back to the app from the number', async () => {
     const app = await open(await signedInPhone());
-    await press('sign-in-again');
+    await act(() => router.navigate('/mobile'));
     await user.press(screen.getByRole('button', { name: 'Back' }));
     expect(app.getPathname()).toBe('/');
   });

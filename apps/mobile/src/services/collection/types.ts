@@ -53,7 +53,9 @@ export interface DraftLine {
   readonly isOld: boolean;
   /** False where this app cannot draw the version that it was begun on. It is kept as it is. */
   readonly canOpen: boolean;
-  /** False for a household that was saved, and for a draft that nobody can look into first. */
+  /** The change of a household that is saved, which is not sent until this is saved or given up. */
+  readonly isChange: boolean;
+  /** False for a change, and for a draft that nobody can look into first. */
   readonly canDiscard: boolean;
 }
 
@@ -151,6 +153,8 @@ export interface CollectionState {
   readonly lastSubCommunity: string | null;
   /** The page was opened from Review, and leads back to it. */
   readonly isChanging: boolean;
+  /** The household is saved, and this is a change of it (S16). What was said to the notice stands. */
+  readonly isOfSaved: boolean;
   readonly trouble: Trouble | null;
   /** The last family did not agree, and nothing about it is stored. */
   readonly isDeclined: boolean;
@@ -216,8 +220,9 @@ export interface Collection {
   /** `passed` are the soft problems that the member has passed just now. */
   next(passed?: readonly SoftProblem[]): Promise<void>;
   /**
-   * The page before, or what stood there before the trouble. From the first page, and where an
-   * answer or a form was in trouble, the form is closed.
+   * The page before, or what stood there before the trouble. From the first page, from Review of a
+   * household that is being changed, and where an answer or a form was in trouble, the form is
+   * closed.
    */
   back(): void;
   /** From Review to one question; `at_home` and `place` for the two that are none. */
@@ -235,7 +240,10 @@ export interface Collection {
   decline(villageId: string): Promise<void>;
   /** After trouble. */
   tryAgain(): Promise<void>;
-  /** The member leaves the form, or the screen after it. A draft stays if it holds a family. */
+  /**
+   * The member leaves the form, or the screen after it. A draft stays if it holds a family, and the
+   * change of a household if anything was changed in it.
+   */
   close(): Promise<void>;
 }
 
@@ -250,6 +258,7 @@ export type CollectionRecords = Pick<
   | 'putOnlineCheck'
   | 'putProgress'
   | 'eraseEmptyDraft'
+  | 'eraseEmptyChange'
   | 'discardDraft'
   | 'decline'
   | 'lastPlace'
@@ -270,6 +279,8 @@ export interface Forms extends DefinitionStore {
 export interface CollectionParts {
   /** The households of who is signed in; null where nobody is. */
   readonly records: () => CollectionRecords | null;
+  /** How many more of theirs there are: in files that were set aside, and at the server alone. */
+  readonly ownBeside: () => number;
   readonly forms: () => Forms;
   readonly freeBytes: () => number;
   readonly clock: Clock;

@@ -95,6 +95,8 @@ describe('the preferences file', () => {
   });
 
   it('is open to a module on the list', () => {
-    expect(rulesBroken('imports-preferences.ts', 'src/i18n/index.ts')).toEqual([]);
+    for (const asPath of ['src/i18n/index.ts', 'src/services/settings/index.ts']) {
+      expect(rulesBroken('imports-preferences.ts', asPath)).toEqual([]);
+    }
   });
 });

@@ -66,6 +66,27 @@ export async function enterAll({ count, form, household, isStillThere }: Enterin
   return { hasBegun, lines };
 }
 
+/** As many as the plan's limits are said for: those of Home, My entries and a household (S18). */
+const FULL = 500;
+
+/** Enters as many as are missing until the phone holds so many. */
+export async function fillUpTo(most: number, isStillThere: StillThere): Promise<readonly Line[]> {
+  const held = ((await localStore.records()?.listRecords()) ?? []).length;
+  const { lines } = await enterAll({
+    count: Math.max(0, most - held),
+    form: appForm,
+    household: givenHousehold,
+    isStillThere,
+  });
+  appForm.timing.forget();
+  return lines.map((line) => ({ ...line, id: `fill-${line.id}` }));
+}
+export const fillPhone: Action = {
+  id: 'fill-phone',
+  words: 'self_check.fill',
+  run: (isStillThere) => fillUpTo(FULL, isStillThere),
+};
+
 /** Enters the 20 synthetic households of the fixture. Pressed again, it enters 20 others. */
 export const enterHouseholds: Action = {
   id: 'enter-households',

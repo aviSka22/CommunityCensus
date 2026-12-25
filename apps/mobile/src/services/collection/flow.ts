@@ -109,6 +109,12 @@ export function createCollection(parts: CollectionParts): Collection {
     // The family said No, so the way out leads past the page for the village too, once: a member
     // who came back from there without confirming leaves the household unfinished.
     if (isWritten && isRefused(state()) && !desk.isTurnedBack) return askVillage();
+    if (left !== null && left.baseRev > 0 && isWritten) {
+      // Whoever has only looked does not hold the household back. What cannot be taken back now
+      // stays in the list, as any other change does.
+      await left.records.eraseEmptyChange(left.draftId).catch(() => undefined);
+      if (desk.form !== left) return;
+    }
     const isEmpty = state().atHome === null;
     // Nothing is open after Save or a decline, and what those said stays for the page that comes.
     if (state().stage !== 'closed') desk.leave();
@@ -161,7 +167,9 @@ export function createCollection(parts: CollectionParts): Collection {
       if (trouble !== null && STAYS.includes(trouble.at)) return set({ trouble: null });
       if (stage === 'duplicate' && trouble === null) return duplicates.turnBack();
       if (stage === 'declining' && trouble === null) return turnBack();
-      const before = isChanging ? 'review' : neighbours(page, state()).before;
+      // The change of a saved household begins on Review, from which every answer can be reached.
+      const isFirst = desk.form !== null && desk.form.baseRev > 0;
+      const before = isChanging ? 'review' : isFirst ? null : neighbours(page, state()).before;
       const isLast = stage !== 'form' || trouble !== null || before === null;
       void (isLast ? desk.alone(close) : onward(() => moveTo(before, null, false)));
     },

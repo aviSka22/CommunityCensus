@@ -1,8 +1,10 @@
-# From inside the app to Mobile number.
+# From inside the app to Mobile number, by its link: Home leads there only when a sign-in is asked for.
 appId: ${APP_ID}
 ---
-- tapOn:
-    id: 'sign-in-again'
+- runFlow:
+    file: open.yaml
+    env:
+      PAGE: 'mobile'
 - extendedWaitUntil:
     visible:
       id: 'mobile'

@@ -106,13 +106,13 @@ export function install() {
   endApp();
   change(() => ({ ...FRESH, isCleared: true }));
 }
-export const enter = () =>
+export const enter = (many = BATCH) =>
   change(({ made, saved, starts, member, writes }) => ({
-    made: made + BATCH,
+    made: made + many,
     writes: writes + 1,
     saved: [
       ...saved,
-      ...Array.from({ length: BATCH }, (_, at) => `${member}-${starts}-${made + at}`),
+      ...Array.from({ length: many }, (_, at) => `${member}-${starts}-${made + at}`),
     ],
   }));
 

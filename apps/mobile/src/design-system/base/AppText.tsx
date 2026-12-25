@@ -18,7 +18,10 @@ import { MeasureContext } from './measure';
 
 export interface AppTextProps {
   readonly words: Words;
-  /** Shown and read in this language, whatever the member chose. Only the consent notice needs it. */
+  /**
+   * Shown and read in this language, whatever the member chose. The consent notice needs it, and the
+   * sample in Settings.
+   */
   readonly language?: Language;
   readonly role?: TextRole;
   /** `background` is for the words on a filled control. */

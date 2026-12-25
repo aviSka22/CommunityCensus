@@ -232,6 +232,24 @@ describe('Discard', () => {
   });
 });
 
+it('the change of a saved household says that it holds it back, and cannot be discarded', async () => {
+  const phone = newPhone();
+  const app = await appOn(phone);
+  await fillUpTo(app, 'review', ONE);
+  await app.flow.save();
+  await app.flow.close();
+  const [saved] = await app.store.listRecords();
+  await app.store.openChangeDraft(saved?.id ?? '');
+  await app.flow.start();
+  await draw(app);
+  expect(wordsOf(1)).toEqual([
+    ...[HEAD, 'Sample village 1', 'Last changed: 8 Mar 2027, 11:16 AM', 'Step 5 of 5'],
+    ...['You are changing it. It is sent once you save.', 'Resume'],
+  ]);
+  await press('resume-1');
+  expect(step()).toBe('step-review');
+});
+
 it('a household on a form that this app cannot draw stands there, and has no button', async () => {
   const phone = newPhone();
   const app = await appOn(phone);

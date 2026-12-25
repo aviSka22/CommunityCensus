@@ -160,6 +160,8 @@ describe('the cells', () => {
     expect(names).toContain('review.error.full.kn.light.normal.100');
     expect(names).toContain('review.error.full.kn.light.extraLarge.200');
     expect(names).toContain('home.empty.none.kn.light.extraLarge.200');
+    expect(names).toContain('home.error.many.kn.light.extraLarge.200');
+    expect(names).toContain('place-picker.empty.village.kn.light.extraLarge.200');
   });
 
   it('use displays of 411, 320, 800 and 360 points', () => {

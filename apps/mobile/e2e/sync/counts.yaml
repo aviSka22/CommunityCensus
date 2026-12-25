@@ -1,0 +1,26 @@
+# Home says what the database of the phone holds: so many households wait, and so many were added.
+appId: ${APP_ID}
+---
+- runFlow:
+    file: ../parts/open.yaml
+    env:
+      PAGE: '/'
+- extendedWaitUntil:
+    visible:
+      id: 'sync-status'
+      text: '${LINE}'
+    timeout: 60000
+- assertVisible:
+    id: 'home-count'
+    text: '(.* )?${ALL} .*'
+- takeScreenshot: 'counts-${WAITING}-waiting'
+- runFlow: ../parts/toolchain.yaml
+- scrollUntilVisible:
+    element:
+      id: 'check-records-saved'
+      text: '.*: ${WAITING}'
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: 'check-records-received'
+      text: '.*: ${RECEIVED}'

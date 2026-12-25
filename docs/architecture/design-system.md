@@ -53,10 +53,10 @@ Each has a stated purpose, works in both languages, both themes and every text s
 | --- | --- |
 | Structure | The app's mark with its name (a placeholder until D17; it does not grow with the text), screen scaffold (safe areas, keyboard, sticky main action, slots for the offline strip and the practice banner), top bar, tab bar, step header, card, list row, bottom sheet, dialog |
 | Actions | Main button, secondary button, text button, warning button, risky-action sheet (reason, what will change, step-up proof) |
-| Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks |
+| Choices | Choice row (one answer), tick row (several), short chips, switch, searchable picker with recent picks, the four state chips of My entries (icon, word and number; a second tap shows all again) |
 | Entry | Text field, multi-line field, number field, date-or-age field, OTP field, PIN pad |
 | Feedback | Status pill, banner, short notice, empty state, loading shape, counter, figure with its refresh time |
-| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary, stacked record comparison (records one above the other, differences marked) |
+| Records | Review row, member card (one person on the Members screen: opens to that person's questions, folds to one line; PA-52), record summary (a household in a list; it opens as a whole), stacked record comparison (records one above the other, differences marked) |
 | People | Photo or initials |
 | Map | District and taluk shapes, legend with patterns |
 
@@ -101,7 +101,7 @@ One pair of words is used everywhere for a leader's action on a member's access:
 - The sub-community list is one list of large rows, last used first, even past seven choices. Optional questions come last (PA-39).
 - Each form step has a help "?" beside its header, opening a short help topic (S50, PA-39).
 - Changing an answer from Review returns to Review.
-- A double tap on Save makes one record. The second tap of a double tap never presses, answers or opens what has come in place of the first (engineering default, S07). Within 400 milliseconds of a tap a button takes none on the same spot; a row that answers or opens something takes none anywhere, because the page has moved on to the next question. Next still counts right after an answer. Rows to tick take one tap after another, however fast, but not one that comes right after an answer to the question before them (S11). The Saved screen says thank you and shows the member's own count of households (PA-39).
+- A double tap on Save makes one record. The second tap of a double tap never presses, answers or opens what has come in place of the first (engineering default, S07). Within 400 milliseconds of a tap a button, Back or a tab takes none on the same spot; a row that answers or opens something takes none anywhere, because the page has moved on. Next still counts right after an answer. Rows to tick take one tap after another, however fast, but not one that comes right after an answer to the question before them (S11). The Saved screen says thank you and shows the member's own count of households (PA-39).
 - Leaving a form never asks a question, because the draft is already saved. Nothing times out while a form is open.
 - The step header says "Step 2 of 5". From the Place page on a line of its own under the title says in one word how it stands with the location, and opens the sheet that says more. Nothing on the page moves when the word changes (S15).
 

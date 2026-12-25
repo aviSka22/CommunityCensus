@@ -3,16 +3,21 @@ import { useMemo } from 'react';
 import { devicePreferences, usePreference } from '@/storage/device-prefs';
 
 import { formatterFor, type Formatter } from './format';
-import { translate, type Language, type Words } from './translate';
+import { translate, type Language, type TextKey, type Words } from './translate';
 
 export { MISSING_MARK, markMissingText, translate } from './translate';
 export type { Language, TextKey, Words } from './translate';
 export { formatterFor, type Formatter } from './format';
 
+/** Each language under its own name, whichever is chosen. */
+export const LANGUAGES: readonly { readonly id: Language; readonly words: TextKey }[] = [
+  { id: 'kn', words: 'language.kn' },
+  { id: 'en', words: 'language.en' },
+];
+
 /** The member's choice. It applies at once, with no restart, and is remembered by the phone. */
 export function setLanguage(language: Language): void {
-  devicePreferences.set('language', language);
-  devicePreferences.set('languageChosen', 'yes');
+  devicePreferences.change({ language, languageChosen: 'yes' });
 }
 
 /** False only before the first choice, while Kannada stands in. */

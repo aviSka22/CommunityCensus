@@ -26,9 +26,8 @@ export function SampleScreen() {
       {heads.map((head, at) => (
         <RecordSummary
           key={head.en}
-          reference={referenceOf(at)}
-          familyHead={nameOf(head, language)}
-          place="gallery.place"
+          title={{ text: nameOf(head, language) }}
+          lines={['gallery.place', { text: referenceOf(at) }]}
           status="onThisPhone"
           onPress={nothing}
         />
