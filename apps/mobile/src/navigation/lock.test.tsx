@@ -558,6 +558,37 @@ describe('what the lock never stands before', () => {
     },
   );
 
+  // Its household is not sent while the change is open. So whoever cannot unlock has to be able to
+  // finish it (PA-70). The page of the household asks all the same.
+  it('an open change of a saved household, from the list of drafts up to its Save', async () => {
+    const phone = await phoneWithPin();
+    await openAt(phone, '/');
+    await addHousehold(0);
+    const all = await records().listRecords();
+    const id = all.find((one) => one.id !== household.recordId)?.id ?? '';
+    await act(async () => {
+      await records().openChangeDraft(id);
+      await records().putAnswer(id, null, 'mobile', '0987654321');
+    });
+    await tryWrong(10);
+    await openForm();
+    await press('resume-1');
+    const isAsked = () => screen.queryByTestId('unlock-page') !== null;
+    await until(() => isAsked() || running.collection.state().stage === 'form');
+    expect(isAsked()).toBe(false);
+    expect(screen.getByTestId('review-mobile')).toHaveTextContent(/0987654321/);
+    await press('save');
+    await settle();
+    expect(await records().listDrafts()).toEqual([]);
+    expect(await records().readRevision(id, 2)).not.toBeNull();
+    expect(isAsked()).toBe(false);
+    await press('done');
+    await go(`/record/${id}`);
+    await settle();
+    expect(page()).toBeNull();
+    expect(isAsked()).toBe(true);
+  });
+
   it.each([
     ...['/', '/entries', '/announcements', '/sync-details', '/settings', '/settings/app-lock'],
     ...['/settings/language', '/settings/theme-text-size', '/update'],
